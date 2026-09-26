@@ -33,7 +33,7 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
 
 ## Tests
 
-- Node (desde la raíz del repo): `node --test tests/tracker_test.cjs tests/report_js_test.cjs tests/amd_loading_test.cjs`
+- Node (WSL no tiene node: correr desde Windows en `\\wsl$\Ubuntu\home\user\projects\datcursoheatmap`): `node --test tests/tracker_test.cjs tests/report_js_test.cjs tests/amd_loading_test.cjs`
 - PHPUnit (desde WSL, en el contenedor):
   `cd /home/user/projects/moodle-dev && docker exec ddev-moodle-dev-web bash -c "cd /var/www/html/moodle && vendor/bin/phpunit --no-progress public/local/datcursoheatmap/tests/<archivo>_test.php"`
   Listar archivos explícitamente (el directorio imprime "No tests executed").
