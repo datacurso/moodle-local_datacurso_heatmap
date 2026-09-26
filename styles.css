@@ -1,0 +1,58 @@
+.local-datcursoheatmap {
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+}
+
+.local-datcursoheatmap-controls {
+    flex: 3 1 0;
+    min-width: 15rem;
+}
+
+.local-datcursoheatmap-preview {
+    flex: 7 1 0;
+    min-width: 0;
+}
+
+.local-datcursoheatmap-frame {
+    display: block;
+    width: 100%;
+    height: 1px;
+    min-height: 0;
+    border: 0;
+    background: transparent;
+}
+
+.local-datcursoheatmap-frame[hidden] {
+    display: none;
+}
+
+.local-datcursoheatmap-analysis {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.local-datcursoheatmap-legend {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.local-datcursoheatmap-gradient {
+    flex: 1;
+    height: .75rem;
+    border-radius: 1rem;
+    background: linear-gradient(to right, #2386d8, #24c29d, #efd341, #df3b2c);
+}
+
+@media (max-width: 767.98px) {
+    .local-datcursoheatmap {
+        flex-direction: column;
+    }
+
+    .local-datcursoheatmap-controls,
+    .local-datcursoheatmap-preview {
+        width: 100%;
+        min-width: 0;
+    }
+}

@@ -1,0 +1,105 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datcursoheatmap/report
+
+    Teacher report with authorized filters, escaped AI output and same-origin preview.
+
+    Example context (json):
+    {
+        "courseid": 2,
+        "formurl": "/local/datcursoheatmap/view.php",
+        "from": "2026-09-01",
+        "to": "2026-09-25",
+        "groups": [{"value": 0, "label": "All participants", "selected": true}],
+        "groupid": 0,
+        "nogroups": false,
+        "iframeurl": "/course/view.php?id=2&datcursoheatmappreview=1",
+        "totalclicks": 42,
+        "totalseconds": "120.0",
+        "scroll": "80.0",
+        "sesskey": "example",
+        "analysissubmitted": false,
+        "analysis": ""
+    }
+}}
+<div class="local-datcursoheatmap" data-region="datcursoheatmap-report">
+    <aside class="local-datcursoheatmap-controls">
+        <form action="{{formurl}}" method="get" class="mb-4">
+            <input type="hidden" name="courseid" value="{{courseid}}">
+            <div class="mb-3">
+                <label for="datcursoheatmap-from">{{#str}}datefrom, local_datcursoheatmap{{/str}}</label>
+                <input type="date" class="form-control" id="datcursoheatmap-from" name="from" value="{{from}}" required>
+            </div>
+            <div class="mb-3">
+                <label for="datcursoheatmap-to">{{#str}}dateto, local_datcursoheatmap{{/str}}</label>
+                <input type="date" class="form-control" id="datcursoheatmap-to" name="to" value="{{to}}" required>
+            </div>
+            <div class="mb-3">
+                <label for="datcursoheatmap-group">{{#str}}groupfilter, local_datcursoheatmap{{/str}}</label>
+                <select class="form-control" id="datcursoheatmap-group" name="groupid" {{#nogroups}}disabled{{/nogroups}}>
+                    {{#groups}}
+                        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                    {{/groups}}
+                </select>
+                {{#nogroups}}<p class="alert alert-info mt-2">{{#str}}nogroups, local_datcursoheatmap{{/str}}</p>{{/nogroups}}
+            </div>
+            <button type="submit" class="btn btn-primary">{{#str}}applyfilters, local_datcursoheatmap{{/str}}</button>
+        </form>
+
+        <section class="mb-4" aria-labelledby="datcursoheatmap-summary">
+            <h3 id="datcursoheatmap-summary" class="h5">{{#str}}summaryheading, local_datcursoheatmap{{/str}}</h3>
+            <dl>
+                <dt>{{#str}}clicks, local_datcursoheatmap{{/str}}</dt><dd>{{totalclicks}}</dd>
+                <dt>{{#str}}visibletime, local_datcursoheatmap{{/str}}</dt><dd>{{totalseconds}}</dd>
+                <dt>{{#str}}maxscroll, local_datcursoheatmap{{/str}}</dt><dd>{{scroll}}%</dd>
+            </dl>
+            <p class="small text-muted">{{#str}}metricnotice, local_datcursoheatmap{{/str}}</p>
+        </section>
+
+        <section aria-labelledby="datcursoheatmap-analysis-heading">
+            <h3 id="datcursoheatmap-analysis-heading" class="h5">{{#str}}analysisheading, local_datcursoheatmap{{/str}}</h3>
+            <form action="{{formurl}}" method="post">
+                <input type="hidden" name="courseid" value="{{courseid}}">
+                <input type="hidden" name="from" value="{{from}}">
+                <input type="hidden" name="to" value="{{to}}">
+                <input type="hidden" name="groupid" value="{{groupid}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="analysis" value="1">
+                <button type="submit" class="btn btn-outline-primary">{{#str}}analysisbutton, local_datcursoheatmap{{/str}}</button>
+            </form>
+            <div class="local-datcursoheatmap-analysis mt-3" aria-live="polite">{{!
+                }}{{#analysissubmitted}}{{analysis}}{{/analysissubmitted}}</div>
+        </section>
+    </aside>
+
+    <section class="local-datcursoheatmap-preview" aria-label="{{#str}}iframetitle, local_datcursoheatmap{{/str}}">
+        <h3 class="h5">{{#str}}iframetitle, local_datcursoheatmap{{/str}}</h3>
+        <p class="small text-muted">{{#str}}previewnotice, local_datcursoheatmap{{/str}}</p>
+        <div class="local-datcursoheatmap-legend mb-2" aria-label="{{#str}}heatlegend, local_datcursoheatmap{{/str}}">
+            <span>{{#str}}heatlow, local_datcursoheatmap{{/str}}</span>
+            <span class="local-datcursoheatmap-gradient" aria-hidden="true"></span>
+            <span>{{#str}}heathigh, local_datcursoheatmap{{/str}}</span>
+        </div>
+        <div class="alert alert-warning" data-region="frame-error" hidden role="status"></div>
+        <p class="text-muted" data-region="frame-loading" role="status">{{#str}}frameloading, local_datcursoheatmap{{/str}}</p>
+        <p class="alert alert-info" data-region="frame-empty" hidden role="status">{{#str}}frameempty, local_datcursoheatmap{{/str}}</p>
+        <iframe src="{{iframeurl}}" title="{{#str}}iframetitle, local_datcursoheatmap{{/str}}"
+            sandbox="allow-same-origin allow-scripts" data-region="course-preview"
+            class="local-datcursoheatmap-frame" hidden></iframe>
+    </section>
+</div>

@@ -1,0 +1,79 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+/**
+ * Same-origin POST endpoint for batched student telemetry and sendBeacon.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+define('AJAX_SCRIPT', true);
+
+// Reject oversized requests before bootstrapping Moodle; do not log request data.
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'errorcode' => 'methodnotallowed']);
+    exit;
+}
+if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 65536) {
+    http_response_code(413);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'errorcode' => 'requesttoolarge']);
+    exit;
+}
+
+require_once(__DIR__ . '/../../../config.php');
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+try {
+    $courseid = required_param('courseid', PARAM_INT);
+    $course = get_course($courseid);
+    require_login($course, false, null, false, true);
+    require_sesskey();
+    $context = \local_datcursoheatmap\local\ingestor::require_tracking_access($courseid);
+    $PAGE->set_context($context);
+
+    $raw = required_param('events', PARAM_RAW);
+    if (strlen($raw) > 32768) {
+        throw new invalid_parameter_exception('Event batch exceeds maximum length.');
+    }
+    $events = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+    if (!is_array($events) || !str_starts_with(ltrim($raw), '[')) {
+        throw new invalid_parameter_exception('Event batch must be a JSON array.');
+    }
+
+    // Release Moodle's session lock only after login, sesskey and permission checks.
+    // The ingestion service uses its own cross-request lock for idempotency.
+    \core\session\manager::write_close();
+    $accepted = \local_datcursoheatmap\local\ingestor::save_batch($courseid, $events);
+    echo json_encode(['success' => true, 'accepted' => $accepted]);
+} catch (\JsonException | invalid_parameter_exception $exception) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'errorcode' => 'invalidbatch']);
+} catch (dml_exception | coding_exception $exception) {
+    // Database failures are retryable, not permission errors.
+    http_response_code(500);
+    echo json_encode(['success' => false, 'errorcode' => 'savefailed']);
+} catch (moodle_exception $exception) {
+    // Do not disclose SQL, exception messages, stack traces or enrolment details.
+    $retry = in_array($exception->errorcode, ['errorbusy', 'errorratelimit'], true);
+    http_response_code($retry ? 429 : 403);
+    if ($retry) {
+        header('Retry-After: 20');
+    }
+    echo json_encode(['success' => false, 'errorcode' => $retry ? 'retrylater' : 'accessdenied']);
+} catch (\Throwable $exception) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'errorcode' => 'savefailed']);
+}
