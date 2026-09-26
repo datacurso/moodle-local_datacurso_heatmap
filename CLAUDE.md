@@ -16,9 +16,12 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
 
 - Fuente de verdad: `/home/user/projects/datcursoheatmap` (WSL). Raíz del repo = raíz del plugin.
 - DDEV (`/home/user/projects/moodle-dev`) lo monta en `public/local/datcursoheatmap` vía
-  `.ddev/docker-compose.heatmap.yaml`. Hasta el próximo `ddev restart`, el sitio sirve la copia
-  del monorepo: tras cambios, `rsync -a --delete --exclude .git --exclude .gitignore ./ /home/user/projects/moodle-dev/moodle/public/local/datcursoheatmap/`.
-- `C:\moodle-dev\moodle\public\local\datcursoheatmap` es una copia obsoleta: NO editar.
+  `.ddev/docker-compose.heatmap.yaml` (bind mount activo desde el 26-sep-2026 03:43Z): lo que
+  editás acá es lo que sirve el sitio, sin sincronizar nada.
+- DDEV es compartido con la suite ERP. Reinicios y cambios en `.ddev/` los coordina la sesión
+  "Docker setup para ddev-moodle-dev": avisale antes. Purgas o PHPUnit: bajo
+  `/home/user/projects/moodle-dev/qa-lock.sh acquire HEATMAP-<tarea>` → `release`.
+- La copia vieja de Windows quedó en `C:\moodle-dev\_stale\`: NO editar.
 
 ## Reglas
 
