@@ -27,6 +27,13 @@
     page at once, since every tab panel is server-rendered up front and only ever hidden, never
     removed) -- a static aria-label on the group is used instead of aria-labelledby.
 
+    UX round 7 (item 3, binding user feedback: "same colour = same meaning"): each swatch's own
+    `rangelabel` is now printed VISIBLY under its colour patch (`data-region="legend-swatch-label"`,
+    keyed by `data-bucket` so amd/src/map.js can update it on a client-side metric switch without
+    re-rendering the whole legend), not just as a title/sr-only tooltip -- every swatch's own
+    numeric meaning (e.g. "20-40%", "5-15 min", "1-2 students") is always on screen, never hidden
+    behind a hover.
+
     Example context (json):
     {
         "legendunit": "% de estudiantes alcanzados",
@@ -39,9 +46,12 @@
         {{#str}}legend:caption, local_datcursoheatmap{{/str}}
         <span data-region="legend-unit" class="local-datcursoheatmap-legend-unit">{{legendunit}}</span>
     </p>
-    <div class="local-datcursoheatmap-legend-bar">
+    <div class="local-datcursoheatmap-legend-bar" data-region="legend-bar">
         {{#legendswatches}}
-            <span class="local-datcursoheatmap-legend-segment" data-bucket="{{bucket}}" title="{{rangelabel}}"><span class="sr-only visually-hidden">{{rangelabel}}</span></span>
+            <span class="local-datcursoheatmap-legend-item" data-region="legend-item">
+                <span class="local-datcursoheatmap-legend-segment" data-bucket="{{bucket}}" title="{{rangelabel}}"></span>
+                <span class="local-datcursoheatmap-legend-value" data-region="legend-swatch-label" data-bucket="{{bucket}}">{{rangelabel}}</span>
+            </span>
         {{/legendswatches}}
     </div>
     <div class="local-datcursoheatmap-legend-ends" aria-hidden="true">

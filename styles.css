@@ -233,6 +233,24 @@
     outline-offset: 2px;
 }
 
+/* UX round 7 (item 1): the "Mostrar actividad entre" intro sentence above the always-visible
+   Desde/Hasta inputs. */
+.local-datcursoheatmap-periodintro {
+    margin: 0 0 .35rem;
+}
+
+/* UX round 7 (item 1): the small "Últimos 7 días · Últimos 30 días · Todo el curso" preset LINKS
+   row below the always-visible date inputs -- plain inline links (not chips/buttons), since they
+   are a shortcut to fill the dates, never their own separate control state. */
+.local-datcursoheatmap-periodpresetlinks {
+    margin: .5rem 0 0;
+}
+
+.local-datcursoheatmap-periodpresetlink {
+    color: var(--dchm-accent);
+    text-decoration: underline;
+}
+
 /* The custom date-range reveal (Periodo: "Personalizado"). */
 .local-datcursoheatmap-customrange {
     display: flex;
@@ -890,23 +908,34 @@
     max-width: 100%;
 }
 
+/* Compact grid: 24 hour columns + a date column fit the ~50% middle column without scrolling on
+   desktop; it only scrolls inside its own container on narrow screens (min-width below). */
 .local-datcursoheatmap-calendar-table {
     border-collapse: collapse;
     width: 100%;
-    min-width: 40rem;
+    min-width: 32rem;
+    table-layout: fixed;
 }
 
 .local-datcursoheatmap-calendar-table th,
 .local-datcursoheatmap-calendar-table td {
     border: 1px solid var(--dchm-border);
-    padding: .35rem .5rem;
+    padding: .25rem 0;
     text-align: center;
-    font-size: .8rem;
+    font-size: .72rem;
+    overflow: hidden;
 }
 
 .local-datcursoheatmap-calendar-table th[scope="row"] {
     text-align: left;
     white-space: nowrap;
+    width: 7.5rem;
+    padding: .25rem .4rem;
+    text-overflow: ellipsis;
+}
+
+.local-datcursoheatmap-calendar-table thead th:first-child {
+    width: 7.5rem;
 }
 
 /* Item 3: same discrete YlOrRd scale as the course map, applied via data-bucket. */
@@ -1170,14 +1199,34 @@
 
 .local-datcursoheatmap-legend-bar {
     display: flex;
-    height: .75rem;
-    border-radius: .375rem;
-    overflow: hidden;
-    border: 1px solid var(--dchm-border);
+    gap: .2rem;
+}
+
+/* UX round 7 (item 3): each swatch is now its own colour-patch + visible numeric label pair,
+   stacked vertically, so "same colour = same meaning" is always on screen rather than hidden
+   behind a hover tooltip (the old flat, borderless single bar this replaces). */
+.local-datcursoheatmap-legend-item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .2rem;
+    min-width: 0;
 }
 
 .local-datcursoheatmap-legend-segment {
-    flex: 1 1 0;
+    display: block;
+    height: .75rem;
+    border-radius: .25rem;
+    border: 1px solid var(--dchm-border);
+}
+
+.local-datcursoheatmap-legend-value {
+    font-size: .68rem;
+    line-height: 1.1;
+    text-align: center;
+    color: var(--bs-secondary-color, #6c757d);
+    overflow-wrap: anywhere;
 }
 
 .local-datcursoheatmap-legend-segment[data-bucket="1"] { background: var(--dchm-scale-1); }

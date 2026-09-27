@@ -66,13 +66,15 @@ function tabFormFixture() {
             value,
             dataset: data || {},
             addEventListener(name, fn) { listeners[name] = [...(listeners[name] || []), fn]; },
-            fire(name) { (listeners[name] || []).forEach(fn => fn()); },
+            fire(name, event) { (listeners[name] || []).forEach(fn => fn(event || {preventDefault() { /* no-op */ }})); },
         };
     }
 
-    const periodRadios = [
+    // UX round 7 rescope: the "Periodo" card's own preset chips became plain LINKS (the two date
+    // inputs are now always visible and ARE the period, so there is no more "custom" radio option
+    // to reveal -- see amd/src/filters.js's own wirePresetLinks()).
+    const periodLinks = [
         makeControl('7', {from: '2026-09-19', to: '2026-09-25'}),
-        makeControl('custom', {}),
     ];
     const cohortRadio = makeControl('high');
     const groupSelect = makeControl('3');
@@ -115,8 +117,8 @@ function tabFormFixture() {
             if (selector.includes('compare-preset')) {
                 return comparePresetRadios;
             }
-            if (selector.includes('period-preset')) {
-                return periodRadios;
+            if (selector.includes('period-preset-link')) {
+                return periodLinks;
             }
             if (selector.includes('cohort-option')) {
                 return [cohortRadio, groupSelect];
@@ -143,7 +145,7 @@ function tabFormFixture() {
     };
     const document = {querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; }};
     return {
-        root, document, form, requestSubmitCalls, fromInput, toInput, customRange, periodRadios, cohortRadio, groupSelect,
+        root, document, form, requestSubmitCalls, fromInput, toInput, customRange, periodLinks, cohortRadio, groupSelect,
         compareFromInput, compareToInput, compareCustomRange, comparePresetRadios,
     };
 }
@@ -288,23 +290,16 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         return context.module;
     };
 
-    test(`${implementation}: selecting a fixed period preset fills from/to and submits that tab's own form`, () => {
+    test(`${implementation}: clicking a period preset link fills from/to and submits that tab's own form, ` +
+        'without navigating (UX round 7: the dates are always visible now, no more custom radio)', () => {
         const fx = tabFormFixture();
         loadTabForm(fx).init();
-        fx.periodRadios[0].fire('change');
+        let prevented = false;
+        fx.periodLinks[0].fire('click', {preventDefault() { prevented = true; }});
+        assert.equal(prevented, true, 'a JS-enabled click must never fall through to the link\'s own navigation.');
         assert.equal(fx.fromInput.value, '2026-09-19');
         assert.equal(fx.toInput.value, '2026-09-25');
         assert.equal(fx.requestSubmitCalls.length, 1);
-        assert.equal(fx.customRange.hidden, true);
-    });
-
-    test(`${implementation}: selecting "Personalizado" reveals the custom range without submitting`, () => {
-        const fx = tabFormFixture();
-        loadTabForm(fx).init();
-        fx.periodRadios[1].fire('change');
-        assert.equal(fx.customRange.hidden, false);
-        assert.equal(fx.requestSubmitCalls.length, 0);
-        assert.equal(fx.fromInput.focused, true);
     });
 
     test(`${implementation}: selecting the "Período anterior" compare-with preset fills the ` +

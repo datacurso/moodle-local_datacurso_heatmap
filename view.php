@@ -80,55 +80,85 @@ function local_datcursoheatmap_view_group(\stdClass $course, int $groupid): arra
 }
 
 /**
- * Build one tab's period-preset chip list (7/30/90/whole course/custom) plus which chip is active
- * and its display label -- shared by every tab, each picking its own period independently but
- * offering the exact same presets (round-4 UX rescope: "si a veces se repite el tipo de filtro, no
- * pasa nada").
+ * Build one tab's own date-range href for one of the fixed period-preset LINKS (UX round 7,
+ * binding decision #1: replaces the old preset radio chips with plain links that fill both date
+ * inputs and submit via JS, or -- with JS disabled -- just navigate straight to this href, which
+ * already carries the same dates): every OTHER tab's own currently-resolved params, plus THIS tab's
+ * own from/to overridden to the preset's own dates, so following the link (or a screen reader/
+ * no-JS click) reproduces exactly what submitting the form with those dates filled in would have
+ * done.
  *
- * @param string $prefix Tab GET-param prefix (map|cal|cmp|fnd), used only to build unique ids.
- * @param array $presets {@see report::period_presets()} result, shared/precomputed once.
- * @param array $labels Localized labels for '7'/'30'/'90'/'all', precomputed once.
- * @param string $from Tab's own resolved "from" date.
- * @param string $to Tab's own resolved "to" date.
- * @return array{periodpresets: array, activelabel: string, iscustomactive: bool, allcapped: bool}
+ * @param int $courseid Course id.
+ * @param array $allparams Every tab's own currently-resolved param name => value.
+ * @param string $prefix This tab's own GET-param prefix.
+ * @param string $tabname This tab's own `data-tab` name (map|calendar|compare|findings).
+ * @param string $from The preset's own "from" date.
+ * @param string $to The preset's own "to" date.
+ * @return string Absolute URL, with `#dchm-tab=<tabname>` already appended.
  */
-function local_datcursoheatmap_view_period_context(string $prefix, array $presets, array $labels, string $from, string $to): array {
-    $active = null;
-    foreach ($presets as $key => $range) {
-        if ($range['from'] === $from && $range['to'] === $to) {
-            $active = $key;
-            break;
-        }
+function local_datcursoheatmap_view_preset_url(
+    int $courseid, array $allparams, string $prefix, string $tabname, string $from, string $to
+): string {
+    $params = ['courseid' => $courseid];
+    foreach ($allparams as $name => $value) {
+        $params[$name] = $value;
     }
-    $iscustomactive = $active === null;
+    $params[$prefix . 'from'] = $from;
+    $params[$prefix . 'to'] = $to;
+    return (new moodle_url('/local/datcursoheatmap/view.php', $params))->out(false) . '#dchm-tab=' . $tabname;
+}
+
+/**
+ * Build one tab's own "Periodo" card context (UX round 7 rescope, binding user feedback: "if I
+ * choose the last 7 days I expect to see those 7 days up to today, but it shows the same grid with
+ * other colours ... dates are for showing the heatmap between given dates"): the period is now an
+ * always-visible, always-editable date range (never a hidden "custom" reveal gated behind a preset
+ * chip), plus a handful of small preset LINKS ("Últimos 7 días · Últimos 30 días · Todo el curso")
+ * that just fill both date inputs and submit -- there is no separate "which preset is active" radio
+ * state to track any more, since the two date inputs ARE the period, always.
+ *
+ * @param string $prefix Tab GET-param prefix (map|cal|cmp|fnd).
+ * @param string $tabname Tab's own `data-tab` name (map|calendar|compare|findings).
+ * @param array $presets {@see report::period_presets()} result, shared/precomputed once.
+ * @param array $labels Localized labels for '7'/'30'/'all', precomputed once.
+ * @param array $dates Tab's own resolved {@see report::date_filters()} result.
+ * @param array $allparams Every tab's own currently-resolved param name => value.
+ * @param int $courseid Course id.
+ * @return array{periodpresets: array, rangelabel: string, allcapped: bool}
+ */
+function local_datcursoheatmap_view_period_context(
+    string $prefix, string $tabname, array $presets, array $labels, array $dates, array $allparams, int $courseid
+): array {
     $periodpresets = [];
-    foreach ($presets as $key => $range) {
+    $presetkeys = ['7', '30', 'all'];
+    foreach ($presetkeys as $index => $key) {
+        $range = $presets[$key];
         $periodpresets[] = [
             'value' => $key,
             'label' => $labels[$key],
             'from' => $range['from'],
             'to' => $range['to'],
-            'active' => $active === $key,
             'capped' => !empty($range['capped']),
-            'inputid' => 'dchm-' . $prefix . '-period-' . $key,
+            'href' => local_datcursoheatmap_view_preset_url(
+                $courseid, $allparams, $prefix, $tabname, $range['from'], $range['to']
+            ),
+            // Mustache has no "is this the last item" built-in: precomputed here so the template
+            // can skip the " · " separator after the final link (templates/tabfilters.mustache).
+            'last' => $index === count($presetkeys) - 1,
         ];
     }
-    $periodpresets[] = [
-        'value' => 'custom',
-        'label' => get_string('period:custom', 'local_datcursoheatmap'),
-        'from' => '',
-        'to' => '',
-        'active' => $iscustomactive,
-        'capped' => false,
-        'inputid' => 'dchm-' . $prefix . '-period-custom',
-    ];
-    $activelabel = $iscustomactive
-        ? get_string('period:customrange', 'local_datcursoheatmap', (object) ['from' => $from, 'to' => $to])
-        : $labels[$active];
+    // Exact-dates summary (binding: "the Mostrando card must state the exact dates"), e.g.
+    // "Del 21 sep al 27 sep" -- day + localized abbreviated month, never a preset's own name (a
+    // teacher may have arrived at these exact dates via a preset OR a hand-typed custom range;
+    // either way, this reads the same).
+    $shortformat = '%d %b';
+    $rangelabel = get_string('period:daterangelabel', 'local_datcursoheatmap', (object) [
+        'from' => userdate($dates['start'], $shortformat),
+        'to' => userdate($dates['end'] - DAYSECS, $shortformat),
+    ]);
     return [
         'periodpresets' => $periodpresets,
-        'activelabel' => $activelabel,
-        'iscustomactive' => $iscustomactive,
+        'rangelabel' => $rangelabel,
         'allcapped' => !empty($presets['all']['capped']),
     ];
 }
@@ -332,7 +362,7 @@ function local_datcursoheatmap_view_tabfilters(
         'hiddenfields' => $hiddenfields,
         'periodpresets' => $periodctx['periodpresets'],
         'allcapped' => $periodctx['allcapped'],
-        'iscustomactive' => $periodctx['iscustomactive'],
+        'rangelabel' => $periodctx['rangelabel'],
         'fromval' => $fromval,
         'toval' => $toval,
         'periodname' => $prefix . 'periodpick',
@@ -597,12 +627,12 @@ $tabownkeys = [
 ];
 
 // Map tab's own filters row (period/cohort/group + the metric selector).
-$mapperiodctx = local_datcursoheatmap_view_period_context('map', $presets, $periodlabels, $dates['from'], $dates['to']);
+$mapperiodctx = local_datcursoheatmap_view_period_context('map', 'map', $presets, $periodlabels, $dates, $allparams, $courseid);
 $mapcohortsdata = cohorts::compute($course->id, $groups['groupid']);
 $mapcohortoptions = local_datcursoheatmap_view_cohort_options('map', $mapcohort, $mapcohortsdata['available']);
 $mapgroupctx = local_datcursoheatmap_view_group_options($groups, $context);
 $mapsummary = implode(' · ', array_values(array_filter([
-    $mapperiodctx['activelabel'],
+    $mapperiodctx['rangelabel'],
     $cohortlabels[$mapcohort],
     ($mapgroupctx['hasgroups'] && $groups['groupid'] && $mapgroupctx['selectedname'] !== null) ? $mapgroupctx['selectedname'] : null,
 ], fn($value) => $value !== null && $value !== '')));
@@ -619,10 +649,10 @@ $mapfilters = local_datcursoheatmap_view_tabfilters(
 
 // Calendar tab's own filters row (period/group only -- no cohort control, spec P2/Cohort filter
 // does not apply).
-$calperiodctx = local_datcursoheatmap_view_period_context('cal', $presets, $periodlabels, $caldates['from'], $caldates['to']);
+$calperiodctx = local_datcursoheatmap_view_period_context('cal', 'calendar', $presets, $periodlabels, $caldates, $allparams, $courseid);
 $calgroupctx = local_datcursoheatmap_view_group_options($calgroups, $context);
 $calsummary = implode(' · ', array_values(array_filter([
-    $calperiodctx['activelabel'],
+    $calperiodctx['rangelabel'],
     ($calgroupctx['hasgroups'] && $calgroups['groupid'] && $calgroupctx['selectedname'] !== null) ? $calgroupctx['selectedname'] : null,
 ], fn($value) => $value !== null && $value !== '')));
 $calfilters = local_datcursoheatmap_view_tabfilters(
@@ -638,7 +668,7 @@ $calfilters = local_datcursoheatmap_view_tabfilters(
 
 // Compare tab's own filters row (current period + cohort + group, plus the second "compare with"
 // range).
-$cmpperiodctx = local_datcursoheatmap_view_period_context('cmp', $presets, $periodlabels, $cmpdates['from'], $cmpdates['to']);
+$cmpperiodctx = local_datcursoheatmap_view_period_context('cmp', 'compare', $presets, $periodlabels, $cmpdates, $allparams, $courseid);
 $cmpcohortsdata = cohorts::compute($course->id, $cmpgroups['groupid']);
 $cmpcohortoptions = local_datcursoheatmap_view_cohort_options('cmp', $cmpcohort, $cmpcohortsdata['available']);
 $cmpgroupctx = local_datcursoheatmap_view_group_options($cmpgroups, $context);
@@ -658,7 +688,7 @@ if ($comparedates !== null) {
     ]);
 }
 $cmpsummary = implode(' · ', array_values(array_filter([
-    $cmpperiodctx['activelabel'],
+    $cmpperiodctx['rangelabel'],
     $cohortlabels[$cmpcohort],
     ($cmpgroupctx['hasgroups'] && $cmpgroups['groupid'] && $cmpgroupctx['selectedname'] !== null) ? $cmpgroupctx['selectedname'] : null,
 ], fn($value) => $value !== null && $value !== '')));
@@ -680,12 +710,12 @@ $cmpfilters = local_datcursoheatmap_view_tabfilters(
 );
 
 // Findings tab's own filters row (period + cohort + group).
-$fndperiodctx = local_datcursoheatmap_view_period_context('fnd', $presets, $periodlabels, $finddates['from'], $finddates['to']);
+$fndperiodctx = local_datcursoheatmap_view_period_context('fnd', 'findings', $presets, $periodlabels, $finddates, $allparams, $courseid);
 $fndcohortsdata = cohorts::compute($course->id, $fndgroups['groupid']);
 $fndcohortoptions = local_datcursoheatmap_view_cohort_options('fnd', $fndcohort, $fndcohortsdata['available']);
 $fndgroupctx = local_datcursoheatmap_view_group_options($fndgroups, $context);
 $fndsummary = implode(' · ', array_values(array_filter([
-    $fndperiodctx['activelabel'],
+    $fndperiodctx['rangelabel'],
     $cohortlabels[$fndcohort],
     ($fndgroupctx['hasgroups'] && $fndgroups['groupid'] && $fndgroupctx['selectedname'] !== null) ? $fndgroupctx['selectedname'] : null,
 ], fn($value) => $value !== null && $value !== '')));

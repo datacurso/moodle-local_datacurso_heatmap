@@ -445,6 +445,119 @@ final class report_page_test extends \advanced_testcase {
         $this->assertSame(0, $detail['scrollpct']);
     }
 
+    /**
+     * UX round 7 (item 3, binding user feedback: "same colour = same meaning regardless of the
+     * dates"): the "tiempo" metric's colour bucket must depend ONLY on its own fixed, absolute
+     * minute thresholds -- never on the current range's own observed maximum. Two cms with the SAME
+     * real average time must land in the SAME bucket, even though one of them shares the page with
+     * a much busier cm that would previously have pulled the range's own maximum (and therefore
+     * every OTHER cm's bucket) up.
+     */
+    public function test_tiempo_bucket_is_fixed_never_relative_to_the_range_maximum(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $quiet = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $busy = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $now = time();
+        $day = $now - ($now % DAYSECS);
+
+        // "quiet": one student, 6 real minutes on task (falls in the "5-15 min" bucket, #2).
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $quiet->cmid, 'userid' => $student->id, 'day' => $day,
+            'clicks' => 0, 'seconds' => 6 * 60, 'maxscroll' => 0, 'views' => 1,
+            'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
+        ]);
+        // "busy": same student, a much longer 200 real minutes on task -- large enough that the OLD
+        // range-relative normalisation would have pulled "quiet"'s own level/bucket down.
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $busy->cmid, 'userid' => $student->id, 'day' => $day,
+            'clicks' => 0, 'seconds' => 200 * 60, 'maxscroll' => 0, 'views' => 1,
+            'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
+        ]);
+
+        $extra = $this->base_extra($now - 60, $now + 60);
+        $page = new report_page($course, 'tiempo', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cms = [];
+        foreach ($context['sections'][0]['children'] as $child) {
+            $cms[$child['cmid']] = $child;
+        }
+        // currentlevelbucket reflects the currently selected metric ('tiempo' here). Under the OLD
+        // range-relative normalisation, 6 minutes next to a 200-minute cm would have quantized to
+        // bucket 1 (roughly 3% of the range's own observed maximum); the fixed scale instead always
+        // reads 6 real minutes as the "5-15 min" bucket (#2), regardless of what else is on the page.
+        $this->assertSame(2, $cms[$quiet->cmid]['currentlevelbucket'], '6 real minutes falls in the "5-15 min" bucket (#2).');
+        // The much busier cm's own 200 real minutes clears the ">60 min" top bucket (#5).
+        $this->assertSame(5, $cms[$busy->cmid]['currentlevelbucket']);
+    }
+
+    /**
+     * UX round 7 (item 3): "frustracion" must be a per-CONTRIBUTING-student average (matching
+     * `unitlabel:frustracion`, "frustration events per active student"), never a raw class-wide
+     * total that grows with class size.
+     */
+    public function test_frustracion_metric_value_is_a_per_student_average(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $studenta = $this->getDataGenerator()->create_user();
+        $studentb = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($studenta->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($studentb->id, $course->id, 'student');
+        $now = time();
+        $day = $now - ($now % DAYSECS);
+        foreach ([$studenta, $studentb] as $student) {
+            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $activity->cmid, 'userid' => $student->id, 'day' => $day,
+                'clicks' => 0, 'seconds' => 30, 'maxscroll' => 0, 'views' => 1,
+                'rageclicks' => 2, 'deadclicks' => 0, 'timemodified' => $now,
+            ]);
+        }
+
+        $extra = $this->base_extra($now - 60, $now + 60);
+        $page = new report_page($course, 'frustracion', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cm = $context['sections'][0]['children'][0];
+        $frustracion = array_values(array_filter($cm['metrics'], fn(array $m): bool => $m['name'] === 'frustracion'))[0];
+        // 2 students, 2 rageclicks each = 4 total events / 2 contributing students = 2.0 average,
+        // never the raw total (4).
+        $this->assertSame('2.0', $frustracion['display']);
+    }
+
+    /**
+     * UX round 7 (item 3): the map legend's own swatch labels are metric-specific fixed ranges
+     * (e.g. "20–40%" for a percentage metric, "5–15 min" for tiempo), not a generic 0-100 range
+     * shared by every metric.
+     */
+    public function test_legend_swatches_are_metric_specific_fixed_labels(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+
+        $mapcontext = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->export_for_template($this->get_renderer());
+        $this->assertSame('20–40%', $mapcontext['legendswatches'][1]['rangelabel']);
+
+        $timecontext = (new report_page($course, 'tiempo', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->export_for_template($this->get_renderer());
+        $this->assertSame('5–15 min', $timecontext['legendswatches'][1]['rangelabel']);
+
+        $data = json_decode($timecontext['datajson'], true);
+        $this->assertArrayHasKey('metricswatchlabels', $data);
+        $this->assertArrayHasKey('tiempo', $data['metricswatchlabels']);
+        $this->assertSame('5–15 min', $data['metricswatchlabels']['tiempo'][1]);
+    }
+
     /** @return \renderer_base A renderer instance; export_for_template() never actually uses it. */
     private function get_renderer(): \renderer_base {
         global $PAGE;

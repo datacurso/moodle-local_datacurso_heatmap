@@ -34,22 +34,32 @@
     `filters.hascalnote` is always true, printing a one-line privacy note inside the sidebar's own
     "Periodo" card instead.
 
+    UX round 7 (item 2, binding user feedback: "if I choose the last 7 days I expect to see those 7
+    days up to today"): `isdatemode` (report_page.php's own export_calendar()) picks between two
+    very different headings/subtitles -- "Actividad por fecha y hora" with the exact selected range
+    for a short (<=31 day) range, where each row below is a REAL calendar date, or "Promedio por
+    día de la semana y hora" plus a one-line explanation for a longer range, where rows stay the
+    original weekday average. Either way every row's own `dayname` is already the right label for
+    that mode (a real date's short name in `date` mode, a plain weekday name in `weekly` mode) --
+    this template never has to branch on `isdatemode` again past this header.
+
     Example context (json):
     {
         "available": true,
         "suppressed": false,
+        "isdatemode": true,
         "population": 12,
         "timezone": "Europe/Madrid",
         "legendunit": "promedio de estudiantes activos por hora",
         "legendswatches": [{"bucket": 1, "rangelabel": "0–20"}],
         "hours": [{"hour": "00"}, {"hour": "01"}],
         "rows": [
-            {"dow": 0, "dayname": "Sunday", "cells": [
-                {"hour": 0, "nodata": false, "level": 40, "bucket": 2, "display": "3.0",
-                 "label": "Sunday at 0:00: 3.0 active students on average."}
+            {"dayname": "Lun 21 sep", "cells": [
+                {"hour": 0, "nodata": false, "bucket": 2, "display": "3",
+                 "label": "Lun 21 sep at 0:00: 3 active students."}
             ]}
         ],
-        "filters": {"prefix": "cal", "hascalnote": true}
+        "filters": {"prefix": "cal", "hascalnote": true, "rangelabel": "21 sep – 27 sep"}
     }
 }}
 <section class="local-datcursoheatmap-calendar" data-region="calendar" aria-labelledby="datcursoheatmap-calendar-heading">
@@ -67,6 +77,26 @@
             <p class="alert alert-info" role="status">{{#str}}calendar:suppressed, local_datcursoheatmap{{/str}}</p>
         {{/suppressed}}
         {{^suppressed}}
+            {{! UX round 7 (item 2): a VISIBLE mode-dependent title + subtitle, since the calendar
+                is exactly the part of the report the user found confusing -- unlike the sr-only
+                tabheader above (kept purely for the accessible name, same pattern every tab uses),
+                this one is meant to be seen. }}
+            <div class="local-datcursoheatmap-calendar-modeheader" data-region="calendar-modeheader">
+                <p class="local-datcursoheatmap-calendar-modetitle h6" data-region="calendar-modetitle">
+                    {{#isdatemode}}{{#str}}calendar:heading:date, local_datcursoheatmap{{/str}}{{/isdatemode}}
+                    {{^isdatemode}}{{#str}}calendar:heading:weekly, local_datcursoheatmap{{/str}}{{/isdatemode}}
+                </p>
+                {{#filters}}
+                    <p class="small text-muted" data-region="calendar-modesubtitle">
+                        {{#str}}calendar:subtitle, local_datcursoheatmap, {{rangelabel}}{{/str}}
+                    </p>
+                {{/filters}}
+                {{^isdatemode}}
+                    <p class="small text-muted" data-region="calendar-weeklyexplain">
+                        {{#str}}calendar:explain:weekly, local_datcursoheatmap{{/str}}
+                    </p>
+                {{/isdatemode}}
+            </div>
             {{! Round-3 UX redesign, item 2: hovering/focusing a cell used to grow this line from
                 zero height (empty text) to one line of text, visibly shifting the whole calendar
                 down -- exactly the "hovering shifts the layout" complaint. amd/src/calendar.js only

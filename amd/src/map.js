@@ -62,6 +62,7 @@ export const init = config => {
     const nodatalabel = (data.labels && data.labels.nodata) || '—';
     const cms = new Map();
     (Array.isArray(data.cms) ? data.cms : []).forEach(cm => cms.set(String(cm.cmid), cm));
+    const metricswatchlabels = data.metricswatchlabels || {};
 
     let activeindex = cells.findIndex(cell => cell.getAttribute('aria-pressed') === 'true');
     if (activeindex < 0) {
@@ -150,5 +151,37 @@ export const init = config => {
         });
     };
 
-    root.addEventListener('dchm:metric', event => recolor(event.detail.metric));
+    /**
+     * Item 3 (UX round 7, fixed colour scale): switching metric changes what a bucket MEANS (a
+     * bucket 5 for "tiempo" is "> 60 min", for "alcance" it is "80-100%"), so the sidebar's own
+     * course-map legend must update its visible swatch labels on the same client-side switch that
+     * already recolors the map -- never just the unit caption, which was the only thing this used
+     * to touch. Scoped to `[data-region="sidebar-legend"]` only: the calendar's own legend
+     * (`[data-region="sidebar-calendar-legend"]`) reuses the same partial but is population-based,
+     * never metric-based, and must stay untouched by a map-only metric switch.
+     *
+     * @param {string} metric Newly selected metric name.
+     */
+    const updateLegendLabels = metric => {
+        const labels = metricswatchlabels[metric];
+        if (!Array.isArray(labels)) {
+            return;
+        }
+        const legendroot = root.querySelector('[data-region="sidebar-legend"]');
+        if (!legendroot) {
+            return;
+        }
+        labels.forEach((label, index) => {
+            const bucket = index + 1;
+            const node = legendroot.querySelector(`[data-region="legend-swatch-label"][data-bucket="${bucket}"]`);
+            if (node) {
+                node.textContent = label;
+            }
+        });
+    };
+
+    root.addEventListener('dchm:metric', event => {
+        recolor(event.detail.metric);
+        updateLegendLabels(event.detail.metric);
+    });
 };
