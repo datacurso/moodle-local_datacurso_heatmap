@@ -1,0 +1,83 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datcursoheatmap/detail_panel
+
+    Static shell for the per-activity detail panel (spec P1/Detail Panel; item 4, polish round 2:
+    full UI/UX redesign of this drawer). amd/src/detail_panel.js fills every `[data-region]` below
+    from the cm's own `detail`/`metrics` data already present in the JSON island (no extra
+    request), and nothing here ever links to or acts on the course (spec P1/Report Never
+    Navigates). A sibling backdrop closes the panel on click; both the panel and the backdrop start
+    `hidden`, and detail_panel.js traps focus inside the panel and returns it to the control that
+    opened it on close (Esc, the close icon/button, or a backdrop click).
+
+    Layout: a header row (activity icon + name as h3 + a top-right "X" icon button, clearly
+    separated by `justify-content: space-between`), a "Resumen" metric-card grid (2 columns desktop
+    / 1 mobile), an optional highlighted "N students have not opened this yet" callout, an optional
+    "Notas altas vs. En riesgo" cohort-bars section, an optional "Tendencia" section, related
+    findings, and a secondary Close button at the bottom (kept alongside the header's icon button,
+    per spec item 4).
+
+    Example context (json): {}
+}}
+<div class="local-datcursoheatmap-detail-backdrop" data-region="detail-backdrop" hidden></div>
+<aside class="local-datcursoheatmap-detail" data-region="detail-panel" aria-live="polite"
+    role="dialog" aria-modal="true" aria-labelledby="datcursoheatmap-detail-title" hidden>
+    <div class="local-datcursoheatmap-detail-header">
+        <img class="local-datcursoheatmap-detail-icon" data-region="detail-icon" src="" alt="" hidden>
+        <h3 class="h5 local-datcursoheatmap-detail-title" id="datcursoheatmap-detail-title" data-region="detail-title"></h3>
+        <button type="button" class="local-datcursoheatmap-detail-closeicon" data-region="detail-close-icon"
+            aria-label="{{#str}}closepanel, local_datcursoheatmap{{/str}}">
+            <span aria-hidden="true">&times;</span>
+        </button>
+    </div>
+
+    <section class="local-datcursoheatmap-detail-summary" aria-labelledby="datcursoheatmap-detail-summary-heading">
+        <h4 class="h6" id="datcursoheatmap-detail-summary-heading">{{#str}}detail:summaryheading, local_datcursoheatmap{{/str}}</h4>
+        <div class="local-datcursoheatmap-detail-cards" data-region="detail-cards"></div>
+    </section>
+
+    <p class="local-datcursoheatmap-detail-callout" data-region="detail-callout" hidden></p>
+
+    <section class="local-datcursoheatmap-detail-intervene" data-region="detail-intervene" hidden>
+        <button type="button" class="btn btn-sm btn-primary" data-region="detail-intervene-button"></button>
+        <div class="local-datcursoheatmap-detail-intervene-history" data-region="detail-intervene-history" hidden></div>
+    </section>
+
+    <section class="local-datcursoheatmap-detail-cohort" data-region="detail-cohort" hidden
+        aria-labelledby="datcursoheatmap-detail-cohort-heading">
+        <h4 class="h6" id="datcursoheatmap-detail-cohort-heading">{{#str}}detail:cohortheading, local_datcursoheatmap{{/str}}</h4>
+        <div data-region="detail-cohort-body"></div>
+    </section>
+
+    <section class="local-datcursoheatmap-detail-trend" data-region="detail-trend" hidden
+        aria-labelledby="datcursoheatmap-detail-trend-heading">
+        <h4 class="h6" id="datcursoheatmap-detail-trend-heading">{{#str}}detail:trendheading, local_datcursoheatmap{{/str}}</h4>
+        <p data-region="detail-trend-body"></p>
+    </section>
+
+    <section class="local-datcursoheatmap-detail-findings" data-region="detail-findings" hidden>
+        <h4 class="h6">{{#str}}detail:findingsheading, local_datcursoheatmap{{/str}}</h4>
+        <ul data-region="detail-findings-list"></ul>
+    </section>
+
+    <div class="local-datcursoheatmap-detail-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-region="detail-close">
+            {{#str}}closepanel, local_datcursoheatmap{{/str}}
+        </button>
+    </div>
+</aside>

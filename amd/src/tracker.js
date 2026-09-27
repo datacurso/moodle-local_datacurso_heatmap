@@ -22,10 +22,14 @@
  */
 
 let initialized = false;
-const INTERVAL = 20000;
-const IDLE = 30000;
+const INTERVAL = 60000; // Fallback when the server does not send config.interval (D5: 60s default).
+const IDLE = 30000; // Fallback when the server does not send config.idle.
 const MAX_QUEUE = 300;
 const MAX_BATCH = 100;
+const MAX_SECONDS = 3600; // A flush's accumulated 'time' value is capped at one hour (D5).
+const FRUSTRATION_WINDOW = 1000; // Rage-click burst window: "<1 second" (spec P3).
+const RAGE_MIN_CLICKS = 3; // Rage-click detection threshold (spec P3).
+const RAGE_MAX_CLICKS = 50; // Sanity ceiling on a reported burst; the server enforces the same bound.
 
 /**
  * Initialise one tracker in a top-level, authorised course page.
@@ -38,8 +42,10 @@ export const init = config => {
         return;
     }
     initialized = true;
-    const allowed = new Set(config.cmids.map(Number));
     const currentcm = Number(config.cmid) || null;
+    const interval = Number.isFinite(config.interval) && config.interval > 0 ? config.interval : INTERVAL;
+    const idle = Number.isFinite(config.idle) && config.idle > 0 ? config.idle : IDLE;
+    const types = new Set(Array.isArray(config.types) ? config.types : ['click', 'scroll', 'time']);
     let queue = [];
     let busy = false;
     let stopped = false;
@@ -50,6 +56,98 @@ export const init = config => {
     let peakdepth = 0;
     let sentdepth = 0;
 
+    // event_type -> the config.types category an administrator actually toggles (server mirror:
+    // ingestor::EVENT_CATEGORY). 'rageclick' and 'deadclick' both live under one 'frustration' type.
+    const CATEGORY = {click: 'click', scroll: 'scroll', time: 'time', rageclick: 'frustration', deadclick: 'frustration'};
+
+    // Closed, deliberately coarse vocabulary (config::VALID_ELEMENT_KINDS on the server) -- never
+    // a CSS selector, DOM path or element text ever leaves the browser (spec P3/No Selector or
+    // Text Ever Stored). Order matters: the first matching kind wins.
+    const KIND_SELECTORS = [
+        ['heading', 'h1,h2,h3,h4,h5,h6,[role="heading"]'],
+        ['image', 'img,svg,picture,[role="img"]'],
+        ['media', 'video,audio,source,track'],
+        ['embed', 'iframe,embed,object'],
+        ['formfield', 'input,select,textarea,fieldset,legend,output'],
+        ['button', 'button,[role="button"]'],
+        ['link', 'a,[role="link"]'],
+        ['text', 'p,span,li,dt,dd,blockquote,figcaption,strong,em,small,mark,cite,time,code,pre,td,th'],
+    ];
+
+    // A tiny, self-contained "closest ancestor matches one of these selectors" walk. Deliberately
+    // not Element.prototype.closest()/matches(): it only ever needs to recognise the handful of
+    // simple selector shapes above (bare tag name, [attr], [attr="value"]), and staying
+    // independent of the DOM API keeps this classification logic testable with the plain object
+    // harness this plugin's other Node tests already use (no jsdom dependency).
+    const matchesSelector = (el, selector) => {
+        const attr = selector.match(/^\[([a-z-]+)(?:="([^"]*)")?\]$/i);
+        if (attr) {
+            const value = el.getAttribute ? el.getAttribute(attr[1]) : null;
+            return value !== null && value !== undefined && (attr[2] === undefined || value === attr[2]);
+        }
+        return typeof el.tagName === 'string' && el.tagName.toLowerCase() === selector.toLowerCase();
+    };
+
+    const closestMatch = (el, selectorlist) => {
+        const selectors = selectorlist.split(',');
+        for (let node = el; node; node = node.parentElement || null) {
+            if (selectors.some(selector => matchesSelector(node, selector))) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    /**
+     * Spike-derived rule (task 3.1), refined so the closed vocabulary's own 'link'/'button' kinds
+     * are reachable rather than dead code: a plain `<a>`/`<button>`/form control only counts as
+     * interactive while it is actually operable (an `<a>` needs `href`; a `<button>`/form control
+     * must not be `disabled`) -- a link with no destination or a disabled control is exactly the
+     * "looks clickable, does nothing" case rage/dead-click detection exists to surface. `label`,
+     * `summary`, the listed ARIA widget roles, an explicit `[onclick]` and a non-negative
+     * `tabindex` are always interactive, unconditionally, per the spike list. Walks the ancestor
+     * chain, since a click on an icon INSIDE a real link/button must still count as hitting that
+     * link/button.
+     *
+     * @param {Object} el Clicked element (or an ancestor during the walk).
+     * @return {boolean} True if this element, or an ancestor, is genuinely interactive.
+     */
+    const isInteractiveElement = el => {
+        for (let node = el; node; node = node.parentElement || null) {
+            const tag = typeof node.tagName === 'string' ? node.tagName.toLowerCase() : '';
+            const attr = name => (node.getAttribute ? node.getAttribute(name) : null);
+            if (tag === 'a' && attr('href') !== null) {
+                return true;
+            }
+            if (['button', 'input', 'select', 'textarea'].includes(tag) && attr('disabled') === null) {
+                return true;
+            }
+            if (['label', 'summary'].includes(tag)) {
+                return true;
+            }
+            if (['button', 'link', 'tab', 'menuitem'].includes(attr('role'))) {
+                return true;
+            }
+            if (attr('onclick') !== null) {
+                return true;
+            }
+            const tabindex = Number(attr('tabindex'));
+            if (attr('tabindex') !== null && Number.isFinite(tabindex) && tabindex >= 0) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const classifyElementKind = el => {
+        for (const [kind, selector] of KIND_SELECTORS) {
+            if (closestMatch(el, selector)) {
+                return kind;
+            }
+        }
+        return 'other';
+    };
+
     // UUIDs are stable across retries. The server deduplicates (userid, eventid).
     const uuid = () => {
         const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -59,25 +157,71 @@ export const init = config => {
         return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
     };
 
-    const enqueue = (type, cmid, value) => {
-        if (stopped || queue.length >= MAX_QUEUE) {
+    const enqueue = (type, cmid, value, elementkind = null) => {
+        if (stopped || queue.length >= MAX_QUEUE || !types.has(CATEGORY[type] || type)) {
             return;
         }
-        queue.push({
+        const record = {
             eventid: uuid(),
             event_type: type,
             cmid,
             element_selector: cmid ? '#module-' + cmid : '#region-main',
             value,
-        });
+        };
+        if (elementkind !== null) {
+            record.element_kind = elementkind;
+        }
+        queue.push(record);
+    };
+
+    // Frustration capture (spec P3) is gated end-to-end by the server: config::track_types()
+    // only ever includes 'frustration' in config.types once the element_kind column actually
+    // exists (config::frustration_schema_ready()) AND an admin enabled it. Nothing below runs at
+    // all otherwise -- no listeners, no per-click bookkeeping -- so this is a strict no-op on any
+    // site that has not reached the B14 schema bump yet.
+    const frustrationEnabled = types.has('frustration');
+    const region = frustrationEnabled && typeof document.querySelector === 'function' ?
+        document.querySelector('#region-main') : null;
+    // Keyed by the actual clicked node (not by element kind): repeated clicks on the very same
+    // spot are what "rage" means here, not unrelated clicks that merely share a coarse category.
+    const clickbursts = frustrationEnabled ? new WeakMap() : null;
+    const burstreported = frustrationEnabled ? new WeakSet() : null;
+
+    const handleFrustrationClick = target => {
+        if (!target || !region || (region.contains && !region.contains(target)) || isInteractiveElement(target)) {
+            return;
+        }
+        const now = performance.now();
+        let stamps = clickbursts.get(target);
+        if (!stamps) {
+            stamps = [];
+            clickbursts.set(target, stamps);
+        }
+        stamps.push(now);
+        while (stamps.length && now - stamps[0] > FRUSTRATION_WINDOW) {
+            stamps.shift();
+        }
+        if (stamps.length >= RAGE_MIN_CLICKS) {
+            if (!burstreported.has(target)) {
+                enqueue('rageclick', currentcm, Math.min(stamps.length, RAGE_MAX_CLICKS), classifyElementKind(target));
+                burstreported.add(target);
+            }
+            // A burst in progress is reported as rage; the clicks that make it up are not also
+            // separately reported as dead clicks.
+            return;
+        }
+        // Below the rage threshold, a click on a non-interactive element is -- by the very
+        // definition of "non-interactive" used here -- one with no visible effect (spec P3).
+        enqueue('deadclick', currentcm, 1, classifyElementKind(target));
     };
 
     const accrue = () => {
         const now = performance.now();
         if (visible) {
-            // Cap both inactivity and abnormal timer gaps (sleep/suspended browser).
-            seconds += Math.max(0, Math.min(now, lastactivity + IDLE) - lastsample) / 1000;
-            seconds = Math.min(seconds, 60);
+            // Cap both inactivity and abnormal timer gaps (sleep/suspended browser, a
+            // long-throttled background tab catching up in one jump).
+            seconds += Math.max(0, Math.min(now, lastactivity + idle) - lastsample) / 1000;
+            seconds = Math.min(seconds, MAX_SECONDS);
         }
         lastsample = now;
     };
@@ -162,25 +306,24 @@ export const init = config => {
                 }
             }
         } catch {
-            // Keep stable IDs in memory for the next 20-second tick; never block navigation.
+            // Keep stable IDs in memory for the next flush tick; never block navigation.
         } finally {
             busy = false;
         }
     };
 
+    // D10: the tracker only runs on a single activity's own page now (server-injected cmid), not
+    // on a course overview listing several modules, so a click is always attributed to the
+    // current activity directly. There is no longer a ".activity[id^=module-]" element lookup to
+    // resolve which OTHER module on the page was clicked.
     document.addEventListener('click', event => {
-        if (!visible) {
+        if (!visible || !currentcm) {
             return;
         }
         interact();
-        const element = event.target.closest?.('.activity[id^="module-"], .activity[data-id], [data-cmid]');
-        if (!element) {
-            return;
-        }
-        const match = /^module-(\d+)$/.exec(element.id || '');
-        const cmid = Number(match ? match[1] : element.dataset.cmid || element.dataset.id);
-        if (Number.isSafeInteger(cmid) && allowed.has(cmid)) {
-            enqueue('click', cmid, 1);
+        enqueue('click', currentcm, 1);
+        if (frustrationEnabled) {
+            handleFrustrationClick(event && event.target);
         }
     }, {capture: true});
     document.addEventListener('scroll', measureScroll, {passive: true});
@@ -220,5 +363,5 @@ export const init = config => {
     window.setInterval(() => {
         sample();
         void flush();
-    }, INTERVAL);
+    }, interval);
 };

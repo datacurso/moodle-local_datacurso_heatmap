@@ -33,12 +33,24 @@ class datacurso_provider {
      * timeouts and server-side credentials. Never send raw logs or user identifiers.
      * Return plain text: the report escapes it and does not interpret provider HTML.
      *
+     * B10 (P2, spec/AI Provider Output Is Escaped): the deterministic finding structs from
+     * {@see \local_datcursoheatmap\localindings::compute()} are now passed in as `$findings`
+     * so an implementation can narrate/prioritize them, but every finding already exists and is
+     * fully rendered without this method ever being called (spec P2/Panel Functions Without AI) —
+     * this parameter is additive context only, never a dependency for a finding to appear.
+     *
      * @param int $courseid Authorized course ID.
      * @param array $heatmap_data Authorized group/date-scoped aggregate metrics.
+     * @param array $findings Deterministic finding structs for this same course/range/group, see
+     *                        {@see \local_datcursoheatmap\localindings::compute()}. Empty when
+     *                        none were computed by the caller.
      * @return string|null Plain-text analysis; null means intentionally unimplemented.
      */
-    public function get_course_analysis(int $courseid, array $heatmap_data): ?string {
-        // Intentionally empty: inject the proprietary DataCurso IA integration here.
+    public function get_course_analysis(int $courseid, array $heatmap_data, array $findings = []): ?string {
+        // Intentionally empty: inject the proprietary DataCurso IA integration here. $findings is
+        // available to narrate/prioritize but must never be required: any implementation must
+        // still make sense of an empty $findings array (e.g. a pre-P2 caller, or a period with no
+        // findings at all) without erroring.
         return null;
     }
 }

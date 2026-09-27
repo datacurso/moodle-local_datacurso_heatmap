@@ -1,0 +1,597 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Deterministic finding rules (spec P2): every rule is plain SQL/PHP over
+ * {@see \local_datcursoheatmap\local\report}'s aggregate queries — never raw logs or the
+ * logstore live — and every rule is self-contained: the AI layer ({@see
+ * \local_datcursoheatmap\ai\datacurso_provider}) only narrates/prioritizes these structs, it is
+ * never required for a finding to exist (spec P2/Panel Functions Without AI).
+ *
+ * Every rule is gated by k-anonymity ({@see config::min_cohort_size()}, default 5): a
+ * cm/cohort/section with fewer contributing students than the floor is silently skipped rather
+ * than partially reported. Wording is deliberately non-accusatory (spec P2/Non-Accusatory
+ * Wording): every finding string names measurable facts (percentages, counts) and never blames a
+ * named student or the teacher; `suggestedcauses` are possible-cause hints, not a verdict.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class findings {
+    /** @var string Cold-activity rule id (spec P2/Finding — Cold Activity). */
+    public const TYPE_COLD_ACTIVITY = 'coldactivity';
+
+    /** @var string Section-drop rule id (spec P2/Finding — Scope Drop by Section). */
+    public const TYPE_SECTION_DROP = 'sectiondrop';
+
+    /** @var string Cohort-gap rule id (spec P2/Finding — Cohort Gap in Time-on-Task). */
+    public const TYPE_COHORT_GAP = 'cohortgap';
+
+    /** @var string Low-scroll rule id (spec P2/Finding — Low Scroll Depth). */
+    public const TYPE_SHALLOW_READ = 'shallowread';
+
+    /** @var string High-frustration rule id (spec P2/Finding — High Frustration, P3 data). */
+    public const TYPE_HIGH_FRUSTRATION = 'highfrustration';
+
+    /** @var string Before/after trend rule id (spec P2/Finding — Before/After Trend). */
+    public const TYPE_TREND = 'trend';
+
+    /** @var int Rule catalogue version, bumped whenever a threshold or formula changes. */
+    private const RULE_VERSION = 1;
+
+    /** @var string[] Course-module types treated as "expects full reading" (spec/Low Scroll Depth). */
+    private const READING_MODNAMES = ['page', 'book'];
+
+    /** @var float Cold-activity threshold: at/below this % of the course median is flagged. */
+    private const COLD_ACTIVITY_PCT = 25.0;
+
+    /** @var float Section-drop threshold, in percentage points. */
+    private const SECTION_DROP_PP = 40.0;
+
+    /** @var float Cohort-gap threshold: at-risk average at/below this fraction of the high average. */
+    private const COHORT_GAP_RATIO = 0.5;
+
+    /** @var float Low-scroll threshold: median scroll depth below this % is flagged. */
+    private const SHALLOW_READ_PCT = 40.0;
+
+    /** @var float High-frustration threshold: average rage+dead events per active student. */
+    private const HIGH_FRUSTRATION_AVG = 3.0;
+
+    /** @var float Before/after trend threshold, in percentage points. */
+    private const TREND_PP = 20.0;
+
+    /**
+     * Compute every within-period finding for a course (cold activity, section drop against the
+     * automatic prior comparable period, cohort gap, low scroll depth, high frustration).
+     * Before/after trend findings against a teacher-chosen second range are computed separately
+     * by {@see self::trend()} (spec P2/Before/After Comparison is a distinct, opt-in UI feature).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return array List of finding structs, see {@see self::build()}.
+     */
+    public static function compute(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        return array_merge(
+            self::cold_activity($course, $start, $end, $groupid),
+            self::section_drop($course, $start, $end, $groupid),
+            self::cohort_gap($course, $start, $end, $groupid),
+            self::low_scroll($course, $start, $end, $groupid),
+            self::high_frustration($course, $start, $end, $groupid)
+        );
+    }
+
+    /**
+     * Finding — Cold Activity: an activity flagged when its views fall at/below
+     * {@see self::COLD_ACTIVITY_PCT} of the course's median activity views for the same period,
+     * with at least {@see config::min_cohort_size()} eligible (trackable) students.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID.
+     * @return array Finding structs.
+     */
+    private static function cold_activity(\stdClass $course, int $start, int $end, int $groupid): array {
+        $matrix = report::matrix($course, $start, $end, $groupid);
+        if ($matrix['suppressed'] || $matrix['population'] < config::min_cohort_size()) {
+            return [];
+        }
+        $map = course_map::build($course);
+        $views = [];
+        foreach ($matrix['metrics'] as $cmid => $row) {
+            if (!isset($map['cms'][$cmid]) || !$map['cms'][$cmid]['trackable']) {
+                continue;
+            }
+            $views[$cmid] = (int) $row['views'];
+        }
+        if (count($views) < 2) {
+            return [];
+        }
+        $median = self::median(array_values($views));
+        if ($median <= 0) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($views as $cmid => $value) {
+            $pct = $value / $median * 100;
+            if ($pct > self::COLD_ACTIVITY_PCT) {
+                continue;
+            }
+            $out[] = self::build(
+                self::TYPE_COLD_ACTIVITY,
+                $cmid,
+                null,
+                'alcance',
+                round($pct, 1),
+                $median,
+                self::severity(self::COLD_ACTIVITY_PCT - $pct, self::COLD_ACTIVITY_PCT),
+                ['notpromoted', 'duedatefar'],
+                get_string('finding:coldactivity', 'local_datcursoheatmap', (object) [
+                    'pct' => round($pct), 'views' => $value, 'median' => round($median, 1),
+                ])
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Finding — Scope Drop by Section: a section flagged when its aggregate reach share drops
+     * {@see self::SECTION_DROP_PP} points or more versus the same section in the automatic prior
+     * comparable period (same length, immediately before the requested range).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID.
+     * @return array Finding structs.
+     */
+    private static function section_drop(\stdClass $course, int $start, int $end, int $groupid): array {
+        $current = report::matrix($course, $start, $end, $groupid);
+        if ($current['suppressed'] || $current['population'] < config::min_cohort_size()) {
+            return [];
+        }
+        $length = $end - $start;
+        $prior = report::matrix($course, $start - $length, $start, $groupid);
+        if ($prior['suppressed'] || $prior['population'] < config::min_cohort_size()) {
+            return [];
+        }
+
+        $map = course_map::build($course);
+        $out = [];
+        foreach ($map['sections'] as $section) {
+            $cmids = self::flatten_section_cmids($section);
+            if (!$cmids) {
+                continue;
+            }
+            $curpct = self::section_reach_pct($cmids, $current);
+            $priorpct = self::section_reach_pct($cmids, $prior);
+            if ($curpct === null || $priorpct === null) {
+                continue;
+            }
+            $droppp = $priorpct - $curpct;
+            if ($droppp < self::SECTION_DROP_PP) {
+                continue;
+            }
+            $out[] = self::build(
+                self::TYPE_SECTION_DROP,
+                // Tech debt fix: a section-level finding is not tied to a single activity, same
+                // convention {@see db/install.xml}'s own local_datcursoheatmap_interventions.cmid
+                // already uses ("0 = not tied to a single activity") -- never null, which this
+                // struct still reserves for "no target at all" on OTHER finding types. The actual
+                // target is `$sectionid` below; {@see \local_datcursoheatmap\output\report_page}
+                // must not read this 0 as the course-page sentinel it means for every other type.
+                0,
+                null,
+                'alcance',
+                round($curpct, 1),
+                round($priorpct, 1),
+                self::severity($droppp, self::SECTION_DROP_PP),
+                ['contentchange', 'accessissue'],
+                get_string('finding:sectiondrop', 'local_datcursoheatmap', (object) [
+                    'section' => $section['name'], 'droppp' => round($droppp),
+                    'before' => round($priorpct), 'after' => round($curpct),
+                ]),
+                (int) $section['id']
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Finding — Cohort Gap in Time-on-Task: fires when the at-risk cohort's average seconds on a
+     * cm is at/below {@see self::COHORT_GAP_RATIO} of the high cohort's average, both meeting
+     * k-anonymity independently at the per-cm grain (a cohort can pass the whole-course k floor in
+     * {@see cohorts::compute()} yet still have too few contributors on any one activity).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID.
+     * @return array Finding structs.
+     */
+    private static function cohort_gap(\stdClass $course, int $start, int $end, int $groupid): array {
+        $high = report::matrix($course, $start, $end, $groupid, 'high');
+        $risk = report::matrix($course, $start, $end, $groupid, 'risk');
+        if ($high['suppressed'] || $risk['suppressed'] || !$high['metrics'] || !$risk['metrics']) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($risk['metrics'] as $cmid => $riskrow) {
+            if (!isset($high['metrics'][$cmid])) {
+                continue;
+            }
+            $highrow = $high['metrics'][$cmid];
+            if ($riskrow['reach'] < config::min_cohort_size() || $highrow['reach'] < config::min_cohort_size()) {
+                continue;
+            }
+            $riskavg = $riskrow['seconds'] / $riskrow['reach'];
+            $highavg = $highrow['seconds'] / $highrow['reach'];
+            if ($highavg <= 0 || $riskavg > $highavg * self::COHORT_GAP_RATIO) {
+                continue;
+            }
+            $out[] = self::build(
+                self::TYPE_COHORT_GAP,
+                $cmid,
+                'risk',
+                'tiempo',
+                round($riskavg),
+                round($highavg),
+                self::severity($highavg - $riskavg, $highavg * self::COHORT_GAP_RATIO),
+                ['cohortgap', 'readingdifficulty'],
+                get_string('finding:cohortgap', 'local_datcursoheatmap', (object) [
+                    // B14 fix: format_time() returns "now" for 0 seconds (an elapsed-since-instant
+                    // reading, not a duration), which misread as "…versus now for at-risk
+                    // students" whenever a cohort's average rounded to zero -- a normal, real data
+                    // point here, not the current moment. report::format_duration() is this
+                    // plugin's own duration formatter and returns an explicit zero-duration string
+                    // instead (see its docblock for why every duration call site must use it).
+                    'riskavg' => report::format_duration((int) round($riskavg)),
+                    'highavg' => report::format_duration((int) round($highavg)),
+                ])
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Finding — Low Scroll Depth: a "full reading" activity (`mod_page`/`mod_book`) flagged when
+     * the MEDIAN per-student maximum scroll depth is below {@see self::SHALLOW_READ_PCT}. Needs a
+     * per-(cmid, userid) query directly over the daily table: {@see report::matrix()} only carries
+     * the course-wide MAX per cm, which cannot answer a per-student median.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID.
+     * @return array Finding structs.
+     */
+    private static function low_scroll(\stdClass $course, int $start, int $end, int $groupid): array {
+        global $DB;
+
+        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+            return [];
+        }
+        $map = course_map::build($course);
+        $targets = array_keys(array_filter(
+            $map['cms'],
+            fn(array $cm): bool => in_array($cm['modname'], self::READING_MODNAMES, true)
+        ));
+        if (!$targets) {
+            return [];
+        }
+        $trackable = population::trackable_userids($course->id, $groupid);
+        if (count($trackable) < config::min_cohort_size()) {
+            return [];
+        }
+
+        [$userinsql, $userparams] = $DB->get_in_or_equal($trackable, SQL_PARAMS_NAMED, 'user');
+        [$cminsql, $cmparams] = $DB->get_in_or_equal($targets, SQL_PARAMS_NAMED, 'cm');
+        $params = array_merge($userparams, $cmparams, [
+            'courseid' => $course->id,
+            'end' => $end,
+            'periodstart' => $start - DAYSECS,
+        ]);
+        $sql = "SELECT cmid, userid, MAX(maxscroll) AS maxscroll
+                  FROM {local_datcursoheatmap_daily}
+                 WHERE courseid = :courseid AND day < :end AND day > :periodstart
+                       AND userid $userinsql AND cmid $cminsql
+              GROUP BY cmid, userid";
+        // get_recordset_sql(), not get_records_sql(): the latter keys its return array by the
+        // first selected column ("cmid"), which is not unique here (grouped by cmid AND userid) --
+        // get_records_sql() would silently keep only one user's row per cm.
+        $rowset = $DB->get_recordset_sql($sql, $params);
+
+        $bycm = [];
+        foreach ($rowset as $row) {
+            $maxscroll = (float) $row->maxscroll;
+            if ($maxscroll <= 0.0) {
+                // B11 fix: amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
+                // `peakdepth > sentdepth` (sentdepth starts at 0), so the tracker can NEVER send a
+                // genuine scroll depth of 0 -- a stored maxscroll of exactly 0 here is always
+                // merge_daily()'s own "no scroll event this day" SQL default (MAX(CASE WHEN
+                // event_type = 'scroll' ...)), never a real recorded reading. Counting it as a
+                // real 0% data point poisoned the median toward "low" (often firing a false
+                // "high" severity finding) for any activity with no scroll tracking at all, e.g.
+                // one browsed too briefly to ever cross the depth>0 threshold, or a modname the
+                // tracker never measures scroll on. Skipping it here means only students with an
+                // ACTUAL recorded scroll sample count toward this cm's median and toward the
+                // k-anonymity floor below.
+                continue;
+            }
+            $bycm[(int) $row->cmid][] = $maxscroll;
+        }
+        $rowset->close();
+
+        $out = [];
+        foreach ($bycm as $cmid => $values) {
+            if (count($values) < config::min_cohort_size()) {
+                continue;
+            }
+            $median = self::median($values);
+            if ($median >= self::SHALLOW_READ_PCT) {
+                continue;
+            }
+            $out[] = self::build(
+                self::TYPE_SHALLOW_READ,
+                $cmid,
+                null,
+                'scroll',
+                round($median),
+                self::SHALLOW_READ_PCT,
+                self::severity(self::SHALLOW_READ_PCT - $median, self::SHALLOW_READ_PCT),
+                ['readingdifficulty', 'contentlength'],
+                get_string('finding:shallowread', 'local_datcursoheatmap', round($median))
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Finding — High Frustration: fires when average rage+dead-click events per active student on
+     * a cm reaches {@see self::HIGH_FRUSTRATION_AVG}, with at least {@see config::min_cohort_size()}
+     * contributing students. Dormant until P3 lands the client-side capture (rageclicks/deadclicks
+     * are 0 in every daily row until then), by design (spec P2/Finding — High Frustration is
+     * specified now so the rule and its wording exist ahead of P3, not so it fires early).
+     *
+     * B14 fix: the denominator is `metrics[cmid]['frustrationreach']`
+     * ({@see report::fold_matrix_rows()}), NOT the general `reach` (views/seconds/clicks only) used
+     * by every other rule in this class — a student whose only signal on this cm is a rage/dead
+     * click never had a view/second/click counted, so the old code (dividing by `reach`) silently
+     * excluded them from the population entirely, understating "contributing students" and
+     * skewing the average up. `frustrationreach` counts a student who contributed ANY signal,
+     * including frustration alone, per spec P2's own wording ("per active student" /
+     * "contributing students").
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID.
+     * @return array Finding structs.
+     */
+    private static function high_frustration(\stdClass $course, int $start, int $end, int $groupid): array {
+        $matrix = report::matrix($course, $start, $end, $groupid);
+        if ($matrix['suppressed']) {
+            return [];
+        }
+        $out = [];
+        foreach ($matrix['metrics'] as $cmid => $row) {
+            if ($row['frustrationreach'] < config::min_cohort_size() || $row['frustration'] <= 0) {
+                continue;
+            }
+            $avg = $row['frustration'] / $row['frustrationreach'];
+            if ($avg < self::HIGH_FRUSTRATION_AVG) {
+                continue;
+            }
+            $out[] = self::build(
+                self::TYPE_HIGH_FRUSTRATION,
+                $cmid,
+                null,
+                'frustracion',
+                round($avg, 1),
+                self::HIGH_FRUSTRATION_AVG,
+                self::severity($avg - self::HIGH_FRUSTRATION_AVG, self::HIGH_FRUSTRATION_AVG),
+                ['frustrationux'],
+                get_string('finding:highfrustration', 'local_datcursoheatmap', (object) ['avg' => round($avg, 1)])
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Finding — Before/After Trend (spec P2): fires when reach share or average time-on-task
+     * changes {@see self::TREND_PP} percentage points or more between two teacher-chosen,
+     * already-validated ranges (validation is the caller's responsibility, spec P2/Before-After
+     * Comparison — Invalid or Overlapping Ranges — {@see report::date_filters()}-style checks
+     * belong to the endpoint/UI layer, not this deterministic rule).
+     *
+     * @param \stdClass $course Course record.
+     * @param array{start:int,end:int} $rangea Earlier range.
+     * @param array{start:int,end:int} $rangeb Later range.
+     * @param int $groupid Requested group ID.
+     * @param string $cohort One of 'all', 'high', 'risk'.
+     * @return array Finding structs.
+     */
+    public static function trend(\stdClass $course, array $rangea, array $rangeb, int $groupid = 0, string $cohort = 'all'): array {
+        $matrixa = report::matrix($course, $rangea['start'], $rangea['end'], $groupid, $cohort);
+        $matrixb = report::matrix($course, $rangeb['start'], $rangeb['end'], $groupid, $cohort);
+        if ($matrixa['suppressed'] || $matrixb['suppressed']) {
+            return [];
+        }
+        $popa = max(1, $matrixa['population']);
+        $popb = max(1, $matrixb['population']);
+
+        $out = [];
+        $cmids = array_unique(array_merge(array_keys($matrixa['metrics']), array_keys($matrixb['metrics'])));
+        foreach ($cmids as $cmid) {
+            $rowa = $matrixa['metrics'][$cmid] ?? null;
+            $rowb = $matrixb['metrics'][$cmid] ?? null;
+            if (!$rowa || !$rowb || $rowa['reach'] < config::min_cohort_size() || $rowb['reach'] < config::min_cohort_size()) {
+                continue;
+            }
+            $pcta = $rowa['reach'] / $popa * 100;
+            $pctb = $rowb['reach'] / $popb * 100;
+            $deltapp = $pctb - $pcta;
+            if (abs($deltapp) >= self::TREND_PP) {
+                $direction = $deltapp >= 0 ? 'up' : 'down';
+                $out[] = self::build(
+                    self::TYPE_TREND,
+                    $cmid,
+                    $cohort === 'all' ? null : $cohort,
+                    'alcance',
+                    round($pctb),
+                    round($pcta),
+                    self::severity(abs($deltapp), self::TREND_PP),
+                    ['trendshift'],
+                    get_string('finding:trend' . $direction, 'local_datcursoheatmap', (object) [
+                        'droppp' => round(abs($deltapp)), 'before' => round($pcta), 'after' => round($pctb),
+                    ])
+                );
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Flatten a course-map section (and its nested delegated subsections) into cmids.
+     *
+     * @param array $section Section node from {@see course_map::build()}.
+     * @return int[] Cmids in this section, including nested subsections.
+     */
+    private static function flatten_section_cmids(array $section): array {
+        $cmids = [];
+        foreach ($section['children'] as $child) {
+            if ($child['type'] === 'cm') {
+                $cmids[] = (int) $child['cmid'];
+            } else {
+                $cmids = array_merge($cmids, self::flatten_section_cmids($child));
+            }
+        }
+        return $cmids;
+    }
+
+    /**
+     * Average reach-share percentage across a set of cmids for one matrix result, or null when
+     * none of them have any data at all.
+     *
+     * @param int[] $cmids Course module ids in the section.
+     * @param array $matrix A {@see report::matrix()} result.
+     * @return ?float Average reach share (0-100), or null.
+     */
+    private static function section_reach_pct(array $cmids, array $matrix): ?float {
+        $population = max(1, $matrix['population']);
+        $shares = [];
+        foreach ($cmids as $cmid) {
+            if (isset($matrix['metrics'][$cmid])) {
+                $shares[] = $matrix['metrics'][$cmid]['reach'] / $population * 100;
+            }
+        }
+        if (!$shares) {
+            return null;
+        }
+        return array_sum($shares) / count($shares);
+    }
+
+    /**
+     * Median of a list of numeric values.
+     *
+     * @param float[] $values Non-empty list of values.
+     * @return float Median.
+     */
+    private static function median(array $values): float {
+        sort($values);
+        $count = count($values);
+        $mid = intdiv($count, 2);
+        if ($count % 2) {
+            return (float) $values[$mid];
+        }
+        return ((float) $values[$mid - 1] + (float) $values[$mid]) / 2.0;
+    }
+
+    /**
+     * Map a magnitude (how far past the threshold) to a severity tier: 'info' just past the
+     * threshold, 'warn' at 1.5x, 'high' at 2x or more.
+     *
+     * @param float $magnitude How far past the threshold this finding is, same unit as $threshold.
+     * @param float $threshold The rule's own threshold value.
+     * @return string One of 'info', 'warn', 'high'.
+     */
+    private static function severity(float $magnitude, float $threshold): string {
+        if ($threshold <= 0) {
+            return 'warn';
+        }
+        $ratio = $magnitude / $threshold;
+        if ($ratio >= 1.0) {
+            return 'high';
+        }
+        if ($ratio >= 0.5) {
+            return 'warn';
+        }
+        return 'info';
+    }
+
+    /**
+     * Build one finding struct (design/Hallazgos).
+     *
+     * @param string $type Rule id, one of the self::TYPE_* constants.
+     * @param ?int $cmid Course module id, or null for a section/course-wide finding.
+     * @param ?string $cohort One of 'high', 'risk', or null when not cohort-specific.
+     * @param string $metric Metric name this finding is about.
+     * @param float $value Measured value.
+     * @param float $baseline Value being compared against.
+     * @param string $severity One of 'info', 'warn', 'high'.
+     * @param string[] $suggestedcauses Possible-cause hint ids (never a verdict).
+     * @param string $text Rendered, non-accusatory, evidence-carrying finding text.
+     * @param ?int $sectionid Section id this finding is about (tech debt fix), or null for every
+     *                        finding type except {@see self::TYPE_SECTION_DROP} (or any future
+     *                        section-level rule) -- never derived from `$text` by the caller.
+     * @return array Finding struct.
+     */
+    private static function build(
+        string $type,
+        ?int $cmid,
+        ?string $cohort,
+        string $metric,
+        float $value,
+        float $baseline,
+        string $severity,
+        array $suggestedcauses,
+        string $text,
+        ?int $sectionid = null
+    ): array {
+        return [
+            'type' => $type,
+            'ruleversion' => self::RULE_VERSION,
+            'cmid' => $cmid,
+            'cohort' => $cohort,
+            'metric' => $metric,
+            'value' => $value,
+            'baseline' => $baseline,
+            'severity' => $severity,
+            'suggestedcauses' => $suggestedcauses,
+            'text' => $text,
+            'sectionid' => $sectionid,
+        ];
+    }
+}

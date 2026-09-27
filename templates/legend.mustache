@@ -1,0 +1,55 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datcursoheatmap/legend
+
+    Round-3 UX redesign, item 2: the compact 5-segment colour legend (caption, bar, less/more
+    ends, no-data sample), extracted into its own partial so the course map toolbar and the
+    calendar toolbar render the EXACT same markup instead of two hand-maintained copies that could
+    drift apart. Reads only `legendunit` and `legendswatches` from whatever scope includes it --
+    both report.mustache's own top-level context (course map) and the `calendar` sub-object
+    report_page.php builds already carry both keys with the same shape. Deliberately has no `id`
+    of its own (the caption/group would otherwise collide when both toolbars render on the same
+    page at once, since every tab panel is server-rendered up front and only ever hidden, never
+    removed) -- a static aria-label on the group is used instead of aria-labelledby.
+
+    Example context (json):
+    {
+        "legendunit": "% de estudiantes alcanzados",
+        "legendswatches": [{"bucket": 1, "rangelabel": "0–20"}]
+    }
+}}
+<div class="local-datcursoheatmap-legend" data-region="legend" role="group"
+    aria-label="{{#str}}legend:caption, local_datcursoheatmap{{/str}}">
+    <p class="local-datcursoheatmap-legend-caption">
+        {{#str}}legend:caption, local_datcursoheatmap{{/str}}
+        <span data-region="legend-unit" class="local-datcursoheatmap-legend-unit">{{legendunit}}</span>
+    </p>
+    <div class="local-datcursoheatmap-legend-bar">
+        {{#legendswatches}}
+            <span class="local-datcursoheatmap-legend-segment" data-bucket="{{bucket}}" title="{{rangelabel}}"><span class="sr-only visually-hidden">{{rangelabel}}</span></span>
+        {{/legendswatches}}
+    </div>
+    <div class="local-datcursoheatmap-legend-ends" aria-hidden="true">
+        <span>{{#str}}legend:less, local_datcursoheatmap{{/str}}</span>
+        <span>{{#str}}legend:more, local_datcursoheatmap{{/str}}</span>
+    </div>
+    <p class="local-datcursoheatmap-legend-nodata">
+        <span class="local-datcursoheatmap-nodata-sample" aria-hidden="true"></span>
+        {{#str}}nodata, local_datcursoheatmap{{/str}}
+    </p>
+</div>
