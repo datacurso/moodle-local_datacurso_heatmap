@@ -1,0 +1,67 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datcursoheatmap/health_panel
+
+    Data-health panel (D15), embedded as the "Salud de datos" tab of the admin settings page. Only
+    rendered when this specific admin_setting is actually output -- see
+    local_datcursoheatmap\admin\setting_health::output_html(). Theme-neutral: no colour is load
+    bearing, everything reads fine in a plain table with headers under any admin theme.
+
+    Example context (json):
+    {
+        "available": true,
+        "warnings": [{"message": "The aggregation task has not merged new data recently. Check that cron is running."}],
+        "notices": [{"message": "Historical backfill in progress: 42% complete. Some data may still be missing from older dates."}],
+        "metriclabel": "Metric",
+        "valuelabel": "Value",
+        "rows": [
+            {"label": "Raw event rows", "value": 12345},
+            {"label": "Daily aggregate rows", "value": 890}
+        ]
+    }
+}}
+<div class="local-datcursoheatmap-health" data-region="health-panel">
+    {{^available}}
+        <div class="alert alert-warning" role="alert">{{schemapendingmessage}}</div>
+    {{/available}}
+    {{#available}}
+        {{#warnings}}
+            <div class="alert alert-warning" role="alert">{{message}}</div>
+        {{/warnings}}
+        {{#notices}}
+            <div class="alert alert-info" role="alert">{{message}}</div>
+        {{/notices}}
+        <table class="local-datcursoheatmap-health-table generaltable">
+            <caption class="sr-only accesshide">{{#str}}health:heading, local_datcursoheatmap{{/str}}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{{metriclabel}}</th>
+                    <th scope="col">{{valuelabel}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr>
+                    <th scope="row">{{label}}</th>
+                    <td>{{value}}</td>
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    {{/available}}
+</div>
