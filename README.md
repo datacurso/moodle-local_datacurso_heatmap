@@ -7,8 +7,12 @@ esto NO certifica una matriz de ejecución en todas esas versiones.
 ## 1. Versión e idiomas
 
 `version.php` declara Moodle 4.5 como mínimo (`2024100700`), versión de plugin
-`2026092500` y madurez beta. `lang/en/local_datcursoheatmap.php` contiene los
-textos base; `lang/es/local_datcursoheatmap.php`, las traducciones españolas.
+`2026092500` (release `0.2.0`) y madurez beta. La configuración de administrador
+de esta release no requiere subir el número de versión: `upgrade.php` aplica los
+valores por defecto de los settings nuevos igual, y evitarlo evita marcar el
+sitio compartido como pendiente de actualización mientras se coordina la ventana
+de PHPUnit. `lang/en/local_datcursoheatmap.php` contiene los textos base;
+`lang/es/local_datcursoheatmap.php`, las traducciones españolas.
 
 ## 2. Esquema XMLDB
 
@@ -76,6 +80,32 @@ cliente. Limita el JSON a 32 KiB, la petición a 64 KiB y los eventos por minuto
 Usa `$DB`, transacción y bloqueo nativo de Moodle; no SQL interpolado.
 Los datos del navegador siguen siendo manipulables por el propio estudiante:
 los límites y permisos reducen abuso, no convierten telemetría en prueba fiable.
+
+## 5b. Configuración del administrador
+
+`settings.php` agrega `local_datcursoheatmap` bajo **Plugins locales**, leído
+únicamente a través de `classes/local/config.php` (getters estáticos con
+valores por defecto y acotamiento, nunca acceso directo a `get_config()` desde
+otro lugar):
+
+- **Habilitar el seguimiento** (`enabled`, checkbox, por defecto activado):
+  interruptor general. Si se desactiva, `lib.php` no inyecta el tracker y
+  `ingestor::save_batch()` ignora cualquier evento entrante sin generar error.
+- **Retención** (`retentiondays`, por defecto 90, acotado 1–3650 días): usado
+  por la tarea programada `purge_logs`.
+- **Intervalo de envío del cliente** (`flushinterval`, por defecto 20 s,
+  acotado 5–300) e **inactividad** (`idletimeout`, por defecto 30 s, acotado
+  5–600): se envían al tracker en milisegundos junto con la config de la página.
+- **Límite de eventos** (`ratelimit`, por defecto 600 por usuario y minuto,
+  acotado 60–10000): validado en `ingestor::save_batch()`.
+- **Tipos de evento registrados** (`tracktypes`, checkboxes de clic/scroll/
+  tiempo, todos activos por defecto): controla qué inyecta el tracker y qué
+  acepta el servidor; un tipo deshabilitado se descarta también del lado del
+  servidor, por si un cliente en caché todavía lo envía.
+
+`MAX_BATCH_SIZE` (100) y la cola en memoria del cliente (300) siguen siendo
+constantes fijas, no configurables: cliente y servidor deben coincidir en ese
+límite sin depender de un ajuste de administrador.
 
 ## 6. Proveedor DataCurso IA
 

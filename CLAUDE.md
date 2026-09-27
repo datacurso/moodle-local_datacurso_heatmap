@@ -8,8 +8,9 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
 - Este repo es SOLO el plugin Heatmap. **No tiene relación con la suite ERP Datacurso**
   (`local_erp_datacurso*`, repo `datacurso/moodle-erp-datacurso`). No leer, editar ni
   razonar sobre el ERP desde acá.
-- Repo de QA propio: `/home/user/projects/datcursoheatmap-qa` → `datacurso/datcursoheatmap-qa`.
-  No usar el arnés del ERP (`moodle-plugins-qa`).
+- QA: workspace `/home/user/projects/moodle-plugins-qa/workspaces/datcursoheatmap`
+  (`datacurso/datcursoheatmap-qa`) sobre el motor compartido `moodle-plugins-qa`. Lo maneja la
+  sesión "Suite QA para ERP DataCurso".
 - Contexto histórico (sesiones Codex del 25-sep-2026): `docs/CONTEXTO-CODEX.md`.
 
 ## Dónde vive el código
@@ -29,9 +30,25 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
 - Mínimo Moodle 4.5 (`2024100700`); referencia local Moodle 5.1.3. Nada deprecated de 4.x
   (hooks API `before_standard_head_html_generation`, no `before_standard_html_head`).
 - Strict TDD: test rojo primero.
-- `amd/build/*.min.js` se escriben a mano (no minificados) y **requieren** su `.min.js.map`:
-  sin él, `requirejs.php` con `rev=-1` sirve el ES crudo → `Unexpected token 'export'`.
-- Cambios de esquema/capacidades/tareas → subir `version.php`.
+- `amd/build/*.min.js` no se minifican y **requieren** su `.min.js.map`: sin él,
+  `requirejs.php` con `rev=-1` sirve el ES crudo → `Unexpected token 'export'`. Generarlos con
+  `node tools/gen_amd_build.cjs <modulo> .` (build + map) desde la raíz del repo, en Windows;
+  `tools/gen_map.cjs` solo regenera el map. Excluir `tools/` y `cli/seed_demo.php` del ZIP.
+- Cambios de esquema/capacidades/tareas → subir `version.php`. **Solo dentro de la ventana de
+  `qa-lock.sh` y con `upgrade.php` en la misma ventana**: el árbol está montado en el sitio
+  compartido, y un bump suelto deja `moodle_needs_upgrading()=YES` para TODOS los proyectos
+  (26-sep-2026: 70 páginas del ERP dieron 500). Agregar solo settings NO requiere bump.
+- **Nada nuevo en `db/access.php`, `messages.php`, `services.php`, `events.php`, `caches.php` ni
+  `tasks.php` fuera de una ventana de bump.** Moodle los lee del disco en vivo (p. ej.
+  `reset_role_capabilities()`), y una capacidad declarada que no está en la BD revienta el RBAC de
+  todo el sitio (26-sep-2026: rompió `role_sync` del ERP). Mientras tanto, dejar las piezas en
+  archivos `*.pending` y restaurarlas dentro del mismo script que sube la versión y corre upgrade.
+- **Pre-flight obligatorio dentro de la ventana, ANTES de `upgrade.php`**: cargar con config.php
+  cada `db/*.php` (incluidas las piezas restauradas): `load_capability_def()`,
+  `message_get_providers_from_file()`, tasks/caches/events; abortar si alguno lanza. `php -l` no
+  detecta constantes inexistentes (26-sep-2026: `MESSAGE_DEFAULT_LOGGEDIN`, eliminada en 4.0, dejó
+  el upgrade a medias y `needs_upgrading=YES` durante 6 min). En 4.5–5.x los providers usan
+  `MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED`.
 - Commits convencionales, sin atribución de IA.
 
 ## Tests
