@@ -34,4 +34,16 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '*',
     ],
+    [
+        // Re-added now that classes/task/aggregate_task.php exists (B2). It was removed after B1
+        // because it referenced a class that did not exist yet, which would have broken any
+        // PHPUnit init on the shared site that instantiates every scheduled task class.
+        'classname' => '\\local_datcursoheatmap\\task\\aggregate_task',
+        'blocking' => 0,
+        'minute' => '*/15',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
 ];
