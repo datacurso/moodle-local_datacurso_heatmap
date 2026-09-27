@@ -49,16 +49,27 @@ use local_datcursoheatmap\output\report_page;
  * would give a brand-new visit, rather than crashing pages that still use the OTHER three tabs'
  * still-valid links.
  *
+ * UI round 8 (binding decision): every tab now enforces its OWN maximum span ($maxdays --
+ * {@see report::MAX_CALENDAR_RANGE_DAYS}/{@see report::MAX_STANDARD_RANGE_DAYS}/
+ * {@see report::MAX_COMPARE_RANGE_DAYS}), and a request past that cap is CLAMPED, never rejected
+ * (report::date_filters()'s own "never throw" contract) -- the resolved result's own `clamped`/
+ * `requestedfrom`/`maxdays` keys are what {@see local_datcursoheatmap_view_period_context()} turns
+ * into the visible "Mostrando los últimos N días del rango elegido" notice.
+ *
  * @param string $from Requested "from" date (already defaulted from the legacy param upstream).
  * @param string $to Requested "to" date (already defaulted from the legacy param upstream).
+ * @param int $maxdays Longest span (inclusive days) this tab allows.
  * @return array{dates: array, error: string} {@see report::date_filters()} result plus an error
  *              string (empty when the range was valid).
  */
-function local_datcursoheatmap_view_dates(string $from, string $to): array {
+function local_datcursoheatmap_view_dates(string $from, string $to, int $maxdays): array {
     try {
-        return ['dates' => report::date_filters($from, $to), 'error' => ''];
+        return ['dates' => report::date_filters($from, $to, $maxdays), 'error' => ''];
     } catch (moodle_exception $exception) {
-        return ['dates' => report::date_filters('', ''), 'error' => get_string('invaliddates', 'local_datcursoheatmap')];
+        return [
+            'dates' => report::date_filters('', '', $maxdays),
+            'error' => get_string('invaliddates', 'local_datcursoheatmap'),
+        ];
     }
 }
 
@@ -124,7 +135,8 @@ function local_datcursoheatmap_view_preset_url(
  * @param array $dates Tab's own resolved {@see report::date_filters()} result.
  * @param array $allparams Every tab's own currently-resolved param name => value.
  * @param int $courseid Course id.
- * @return array{periodpresets: array, rangelabel: string, allcapped: bool}
+ * @return array{periodpresets: array, rangelabel: string, allcapped: bool, rangeclamped: bool,
+ *               clampednotice: string}
  */
 function local_datcursoheatmap_view_period_context(
     string $prefix, string $tabname, array $presets, array $labels, array $dates, array $allparams, int $courseid
@@ -156,10 +168,44 @@ function local_datcursoheatmap_view_period_context(
         'from' => userdate($dates['start'], $shortformat),
         'to' => userdate($dates['end'] - DAYSECS, $shortformat),
     ]);
+    // UI round 8 (binding decision, "never throw"): a request past this tab's own max span was
+    // clamped (never rejected) by {@see report::date_filters()} -- surfaced here as a visible
+    // notice in the "Mostrando" card, naming the actual span shown, rather than silently serving a
+    // shorter range than the teacher asked for.
+    $rangeclamped = !empty($dates['clamped']);
+    $clampednotice = $rangeclamped
+        ? get_string('period:rangeclamped', 'local_datcursoheatmap', $dates['maxdays'] ?? 0)
+        : '';
+
     return [
         'periodpresets' => $periodpresets,
         'rangelabel' => $rangelabel,
         'allcapped' => !empty($presets['all']['capped']),
+        'rangeclamped' => $rangeclamped,
+        'clampednotice' => $clampednotice,
+    ];
+}
+
+/**
+ * Client-side `min`/`max` attributes for one tab's own Desde/Hasta date inputs (UI round 8: "client-
+ * side date inputs also get min/max attributes"): `to` cannot be in the future, and `from` cannot
+ * be earlier than $maxdays-1 days before the CURRENTLY resolved `to` value nor later than it -- a
+ * light client-side nudge alongside the authoritative SERVER-side clamp in
+ * {@see report::date_filters()} (which still applies regardless of whether the browser enforces
+ * these attributes, e.g. an old bookmarked link or a non-conforming browser).
+ *
+ * @param string $tovalue Tab's own currently resolved "to" date (ISO).
+ * @param int $maxdays Tab's own max span (inclusive days).
+ * @return array{tomax: string, frommin: string, frommax: string}
+ */
+function local_datcursoheatmap_view_range_bounds(string $tovalue, int $maxdays): array {
+    $timezone = \core_date::get_user_timezone_object();
+    $today = (new \DateTimeImmutable('today', $timezone))->format('Y-m-d');
+    $todate = \DateTimeImmutable::createFromFormat('!Y-m-d', $tovalue, $timezone) ?: new \DateTimeImmutable('today', $timezone);
+    return [
+        'tomax' => $today,
+        'frommin' => $todate->modify('-' . ($maxdays - 1) . ' days')->format('Y-m-d'),
+        'frommax' => $tovalue,
     ];
 }
 
@@ -334,6 +380,7 @@ function local_datcursoheatmap_view_reset_url(int $courseid, array $allparams, a
  *                           tab has no second, "compare with" range at all (every tab except
  *                           compare).
  * @param bool $calnote Whether to show the "cohort does not apply" privacy note (calendar only).
+ * @param array $rangebounds {@see local_datcursoheatmap_view_range_bounds()} result for this tab.
  * @return array Context ready for templates/tabfilters.mustache.
  */
 function local_datcursoheatmap_view_tabfilters(
@@ -351,7 +398,8 @@ function local_datcursoheatmap_view_tabfilters(
     ?array $groupctx,
     bool $hasmetric,
     ?array $comparectx,
-    bool $calnote
+    bool $calnote,
+    array $rangebounds = []
 ): array {
     $context = [
         'prefix' => $prefix,
@@ -363,8 +411,13 @@ function local_datcursoheatmap_view_tabfilters(
         'periodpresets' => $periodctx['periodpresets'],
         'allcapped' => $periodctx['allcapped'],
         'rangelabel' => $periodctx['rangelabel'],
+        'rangeclamped' => $periodctx['rangeclamped'] ?? false,
+        'clampednotice' => $periodctx['clampednotice'] ?? '',
         'fromval' => $fromval,
         'toval' => $toval,
+        'frommin' => $rangebounds['frommin'] ?? '',
+        'frommax' => $rangebounds['frommax'] ?? '',
+        'tomax' => $rangebounds['tomax'] ?? '',
         'periodname' => $prefix . 'periodpick',
         'summarytext' => get_string('filterssummary', 'local_datcursoheatmap', $summaryjoined),
         'reseturl' => $reseturl,
@@ -394,6 +447,10 @@ function local_datcursoheatmap_view_tabfilters(
         $context['comparepresets'] = $comparectx['presets'] ?? [];
         $context['iscomparecustomactive'] = $comparectx['iscustomactive'] ?? false;
         $context['comparesummarytext'] = $comparectx['summary'] ?? '';
+        $comparebounds = local_datcursoheatmap_view_range_bounds($comparectx['to'], report::MAX_COMPARE_RANGE_DAYS);
+        $context['comparefrommin'] = $comparebounds['frommin'];
+        $context['comparefrommax'] = $comparebounds['frommax'];
+        $context['comparetomax'] = $comparebounds['tomax'];
     }
     return $context;
 }
@@ -448,22 +505,22 @@ if (!in_array($fndcohort, ['all', 'high', 'risk'], true)) {
 // docblocks above). $dates/$groups (unprefixed) are kept as the MAP tab's own resolved values,
 // since the map/detail-panel/AI-analysis machinery below is all inherited unchanged from before
 // this rescope and was always "the" report's primary filter set.
-$mapdatesresolved = local_datcursoheatmap_view_dates($mapfromparam, $maptoparam);
+$mapdatesresolved = local_datcursoheatmap_view_dates($mapfromparam, $maptoparam, report::MAX_STANDARD_RANGE_DAYS);
 $dates = $mapdatesresolved['dates'];
 $mapgroupresolved = local_datcursoheatmap_view_group($course, $mapgroupidparam);
 $groups = $mapgroupresolved['group'];
 
-$caldatesresolved = local_datcursoheatmap_view_dates($calfromparam, $caltoparam);
+$caldatesresolved = local_datcursoheatmap_view_dates($calfromparam, $caltoparam, report::MAX_CALENDAR_RANGE_DAYS);
 $caldates = $caldatesresolved['dates'];
 $calgroupresolved = local_datcursoheatmap_view_group($course, $calgroupidparam);
 $calgroups = $calgroupresolved['group'];
 
-$cmpdatesresolved = local_datcursoheatmap_view_dates($cmpfromparam, $cmptoparam);
+$cmpdatesresolved = local_datcursoheatmap_view_dates($cmpfromparam, $cmptoparam, report::MAX_COMPARE_RANGE_DAYS);
 $cmpdates = $cmpdatesresolved['dates'];
 $cmpgroupresolved = local_datcursoheatmap_view_group($course, $cmpgroupidparam);
 $cmpgroups = $cmpgroupresolved['group'];
 
-$finddatesresolved = local_datcursoheatmap_view_dates($fndfromparam, $fndtoparam);
+$finddatesresolved = local_datcursoheatmap_view_dates($fndfromparam, $fndtoparam, report::MAX_STANDARD_RANGE_DAYS);
 $finddates = $finddatesresolved['dates'];
 $fndgroupresolved = local_datcursoheatmap_view_group($course, $fndgroupidparam);
 $fndgroups = $fndgroupresolved['group'];
@@ -486,12 +543,14 @@ $comparedates = null;
 $compareerror = '';
 if ($comparesubmitted) {
     try {
-        $comparedates = report::date_filters($comparefrom, $compareto);
+        $comparedates = report::date_filters($comparefrom, $compareto, report::MAX_COMPARE_RANGE_DAYS);
+        $compareto = $comparedates['to'];
+        $comparefrom = $comparedates['from'];
     } catch (moodle_exception $exception) {
         $compareerror = get_string('invalidcomparerange', 'local_datcursoheatmap');
     }
 } else {
-    $comparedates = report::default_compare_range($cmpdates['from'], $cmpdates['to']);
+    $comparedates = report::default_compare_range($cmpdates['from'], $cmpdates['to'], report::MAX_COMPARE_RANGE_DAYS);
     $comparefrom = $comparedates['from'];
     $compareto = $comparedates['to'];
 }
@@ -580,6 +639,10 @@ if ($fndcohort !== 'all') {
     }));
 }
 $calendardata = calendar::build($course, $caldates['start'], $caldates['end'], $calgroups['groupid']);
+// UI round 8: distinct-active-student daily trend chart, same range/group as the grid above.
+$calendartrend = $schemaready
+    ? calendar::daily_trend($course, $caldates['start'], $caldates['end'], $calgroups['groupid'])
+    : null;
 
 $analysis = '';
 $analysissubmitted = optional_param('analysis', false, PARAM_BOOL);
@@ -596,15 +659,27 @@ if ($analysissubmitted) {
     }
 }
 
-// Shared building blocks for every tab's own tabfilters context.
+// Shared building blocks for every tab's own tabfilters context. UI round 8 (binding decision):
+// each tab enforces its OWN max span, so "Todo el curso" is capped differently per tab -- presets
+// are no longer shared across all four (report::period_presets()'s own docblock).
 $formurl = (new moodle_url('/local/datcursoheatmap/view.php'))->out(false);
-$presets = report::period_presets($course);
-$periodlabels = [
+$mappresets = report::period_presets($course, report::MAX_STANDARD_RANGE_DAYS);
+$calpresets = report::period_presets($course, report::MAX_CALENDAR_RANGE_DAYS);
+$cmppresets = report::period_presets($course, report::MAX_COMPARE_RANGE_DAYS);
+$fndpresets = report::period_presets($course, report::MAX_STANDARD_RANGE_DAYS);
+// UI round 8: the "Todo el curso" chip's own label now names its tab's max span (binding decision:
+// "'Todo el curso' preset becomes 'Desde el inicio del curso (máx. N días)'"), so it is built once
+// per tab's own maxdays rather than shared.
+$periodlabelsfor = fn(int $maxdays): array => [
     '7' => get_string('period:7', 'local_datcursoheatmap'),
     '30' => get_string('period:30', 'local_datcursoheatmap'),
     '90' => get_string('period:90', 'local_datcursoheatmap'),
-    'all' => get_string('period:all', 'local_datcursoheatmap'),
+    'all' => get_string('period:all', 'local_datcursoheatmap', $maxdays),
 ];
+$mapperiodlabels = $periodlabelsfor(report::MAX_STANDARD_RANGE_DAYS);
+$calperiodlabels = $periodlabelsfor(report::MAX_CALENDAR_RANGE_DAYS);
+$cmpperiodlabels = $periodlabelsfor(report::MAX_COMPARE_RANGE_DAYS);
+$fndperiodlabels = $periodlabelsfor(report::MAX_STANDARD_RANGE_DAYS);
 $cohortlabels = [
     'all' => get_string('cohort:all', 'local_datcursoheatmap'),
     'high' => get_string('cohort:high', 'local_datcursoheatmap'),
@@ -627,7 +702,7 @@ $tabownkeys = [
 ];
 
 // Map tab's own filters row (period/cohort/group + the metric selector).
-$mapperiodctx = local_datcursoheatmap_view_period_context('map', 'map', $presets, $periodlabels, $dates, $allparams, $courseid);
+$mapperiodctx = local_datcursoheatmap_view_period_context('map', 'map', $mappresets, $mapperiodlabels, $dates, $allparams, $courseid);
 $mapcohortsdata = cohorts::compute($course->id, $groups['groupid']);
 $mapcohortoptions = local_datcursoheatmap_view_cohort_options('map', $mapcohort, $mapcohortsdata['available']);
 $mapgroupctx = local_datcursoheatmap_view_group_options($groups, $context);
@@ -644,12 +719,13 @@ $mapfilters = local_datcursoheatmap_view_tabfilters(
     $mapsummary,
     ['options' => $mapcohortoptions, 'available' => $mapcohortsdata['available'], 'needsupdate' => $mapcohortsdata['needsupdate']],
     ['hasgroups' => $mapgroupctx['hasgroups'], 'options' => $mapgroupctx['options'], 'nogroups' => $mapgroupctx['nogroups']],
-    true, null, false
+    true, null, false,
+    local_datcursoheatmap_view_range_bounds($dates['to'], report::MAX_STANDARD_RANGE_DAYS)
 );
 
 // Calendar tab's own filters row (period/group only -- no cohort control, spec P2/Cohort filter
 // does not apply).
-$calperiodctx = local_datcursoheatmap_view_period_context('cal', 'calendar', $presets, $periodlabels, $caldates, $allparams, $courseid);
+$calperiodctx = local_datcursoheatmap_view_period_context('cal', 'calendar', $calpresets, $calperiodlabels, $caldates, $allparams, $courseid);
 $calgroupctx = local_datcursoheatmap_view_group_options($calgroups, $context);
 $calsummary = implode(' · ', array_values(array_filter([
     $calperiodctx['rangelabel'],
@@ -663,12 +739,13 @@ $calfilters = local_datcursoheatmap_view_tabfilters(
     $calsummary,
     null,
     ['hasgroups' => $calgroupctx['hasgroups'], 'options' => $calgroupctx['options'], 'nogroups' => $calgroupctx['nogroups']],
-    false, null, true
+    false, null, true,
+    local_datcursoheatmap_view_range_bounds($caldates['to'], report::MAX_CALENDAR_RANGE_DAYS)
 );
 
 // Compare tab's own filters row (current period + cohort + group, plus the second "compare with"
 // range).
-$cmpperiodctx = local_datcursoheatmap_view_period_context('cmp', 'compare', $presets, $periodlabels, $cmpdates, $allparams, $courseid);
+$cmpperiodctx = local_datcursoheatmap_view_period_context('cmp', 'compare', $cmppresets, $cmpperiodlabels, $cmpdates, $allparams, $courseid);
 $cmpcohortsdata = cohorts::compute($course->id, $cmpgroups['groupid']);
 $cmpcohortoptions = local_datcursoheatmap_view_cohort_options('cmp', $cmpcohort, $cmpcohortsdata['available']);
 $cmpgroupctx = local_datcursoheatmap_view_group_options($cmpgroups, $context);
@@ -706,11 +783,12 @@ $cmpfilters = local_datcursoheatmap_view_tabfilters(
         'presets' => $cmpcomparerangectx['presets'], 'iscustomactive' => $cmpcomparerangectx['iscustomactive'],
         'summary' => $cmpcomparesummary,
     ],
-    false
+    false,
+    local_datcursoheatmap_view_range_bounds($cmpdates['to'], report::MAX_COMPARE_RANGE_DAYS)
 );
 
 // Findings tab's own filters row (period + cohort + group).
-$fndperiodctx = local_datcursoheatmap_view_period_context('fnd', 'findings', $presets, $periodlabels, $finddates, $allparams, $courseid);
+$fndperiodctx = local_datcursoheatmap_view_period_context('fnd', 'findings', $fndpresets, $fndperiodlabels, $finddates, $allparams, $courseid);
 $fndcohortsdata = cohorts::compute($course->id, $fndgroups['groupid']);
 $fndcohortoptions = local_datcursoheatmap_view_cohort_options('fnd', $fndcohort, $fndcohortsdata['available']);
 $fndgroupctx = local_datcursoheatmap_view_group_options($fndgroups, $context);
@@ -727,7 +805,8 @@ $fndfilters = local_datcursoheatmap_view_tabfilters(
     $fndsummary,
     ['options' => $fndcohortoptions, 'available' => $fndcohortsdata['available'], 'needsupdate' => $fndcohortsdata['needsupdate']],
     ['hasgroups' => $fndgroupctx['hasgroups'], 'options' => $fndgroupctx['options'], 'nogroups' => $fndgroupctx['nogroups']],
-    false, null, false
+    false, null, false,
+    local_datcursoheatmap_view_range_bounds($finddates['to'], report::MAX_STANDARD_RANGE_DAYS)
 );
 
 // Freshness + partial-data notices (D15/DD7): the report's own aggregates can lag behind live
@@ -768,6 +847,7 @@ $template = [
     'rawfindings' => $findings,
     'rawtrendfindings' => $trendfindings,
     'rawcalendar' => $calendardata,
+    'rawcalendartrend' => $calendartrend,
     'rawcompare' => $comparedata,
 ];
 

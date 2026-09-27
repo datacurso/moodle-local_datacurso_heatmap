@@ -37,8 +37,10 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(600, config::rate_limit());
         $this->assertEqualsCanonicalizing(['click', 'scroll', 'time'], config::track_types());
         $this->assertSame(365, config::aggretentiondays());
-        $this->assertSame(20000, config::aggregate_batch());
-        $this->assertSame(60, config::aggregate_timelimit());
+        // Perf P0 (2026092800): defaults raised from 20000/60 -- see the docblocks on
+        // config::DEFAULT_AGGREGATE_BATCH / DEFAULT_AGGREGATE_TIMELIMIT for why.
+        $this->assertSame(50000, config::aggregate_batch());
+        $this->assertSame(120, config::aggregate_timelimit());
     }
 
     /** The global kill switch reads the stored checkbox value. */

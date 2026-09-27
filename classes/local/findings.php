@@ -91,6 +91,42 @@ final class findings {
      * @return array List of finding structs, see {@see self::build()}.
      */
     public static function compute(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        global $DB;
+
+        // Perf P0: {@see self::low_scroll()} previously bypassed every cache (it queries the daily
+        // table directly, not via {@see report::matrix()}), so it re-ran its full per-(cmid,
+        // userid) scan on every single page render. Wrapping the whole computed list -- not just
+        // low_scroll() -- in the same MUC 'reportdata' cache {@see report::matrix()} already uses,
+        // keyed the same way (course/range/group + aggrevision), means a warm render pays for this
+        // once per (course, range, group) tuple, not once per render.
+        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+            // Pre-upgrade fallback: no aggrevision to key a cache on, same convention as
+            // report::get_data()/matrix()'s own table_exists() guard.
+            return self::compute_uncached($course, $start, $end, $groupid);
+        }
+
+        $cache = \cache::make('local_datcursoheatmap', 'reportdata');
+        $cachekey = sha1(json_encode(['findings', $course->id, $start, $end, $groupid, state::get('aggrevision', 0)]));
+        $cached = $cache->get($cachekey);
+        if ($cached !== false) {
+            return $cached;
+        }
+
+        $data = self::compute_uncached($course, $start, $end, $groupid);
+        $cache->set($cachekey, $data);
+        return $data;
+    }
+
+    /**
+     * Uncached body of {@see self::compute()}: runs every within-period finding rule.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return array List of finding structs, see {@see self::build()}.
+     */
+    private static function compute_uncached(\stdClass $course, int $start, int $end, int $groupid): array {
         return array_merge(
             self::cold_activity($course, $start, $end, $groupid),
             self::section_drop($course, $start, $end, $groupid),
@@ -306,9 +342,15 @@ final class findings {
             return [];
         }
 
-        [$userinsql, $userparams] = $DB->get_in_or_equal($trackable, SQL_PARAMS_NAMED, 'user');
+        // Perf P0: deliberately NO `userid IN (...)` (previously hundreds of ids) -- same reasoning
+        // as {@see report::compute_matrix()}: MariaDB could pick the single-column userid
+        // FK-support index over (courseid, day, cmid, userid) with a large IN-list, regardless of
+        // its apparent selectivity. `cmid IN (...)` stays: targets is the small list of
+        // page/book activities in the course (dozens at most, never "hundreds of ids"), so it is
+        // never the query shape that caused the bad plan. The trackable-population intersection
+        // moves to the PHP hash-set check below.
         [$cminsql, $cmparams] = $DB->get_in_or_equal($targets, SQL_PARAMS_NAMED, 'cm');
-        $params = array_merge($userparams, $cmparams, [
+        $params = array_merge($cmparams, [
             'courseid' => $course->id,
             'end' => $end,
             'periodstart' => $start - DAYSECS,
@@ -316,15 +358,19 @@ final class findings {
         $sql = "SELECT cmid, userid, MAX(maxscroll) AS maxscroll
                   FROM {local_datcursoheatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
-                       AND userid $userinsql AND cmid $cminsql
+                       AND cmid $cminsql
               GROUP BY cmid, userid";
         // get_recordset_sql(), not get_records_sql(): the latter keys its return array by the
         // first selected column ("cmid"), which is not unique here (grouped by cmid AND userid) --
         // get_records_sql() would silently keep only one user's row per cm.
         $rowset = $DB->get_recordset_sql($sql, $params);
 
+        $trackableset = array_flip($trackable);
         $bycm = [];
         foreach ($rowset as $row) {
+            if (!isset($trackableset[(int) $row->userid])) {
+                continue;
+            }
             $maxscroll = (float) $row->maxscroll;
             if ($maxscroll <= 0.0) {
                 // B11 fix: amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when

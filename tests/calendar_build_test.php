@@ -17,10 +17,11 @@
 namespace local_datcursoheatmap\local;
 
 /**
- * UX round 7 (item 2, binding user feedback: "if I choose the last 7 days I expect to see those
- * 7 days up to today, but it shows the same grid with other colours"): {@see calendar::build()}
- * now returns real per-date rows (`mode` = `date`) for a short range, or the original weekday-
- * averaged rows (`mode` = `weekly`) for a longer one.
+ * UI round 8 (binding decision, replaces UX round 7's two-mode design): {@see calendar::build()}
+ * always returns one row per REAL calendar date now -- the old weekday-averaged `weekly` fallback
+ * is gone. A range longer than {@see calendar::MAX_RANGE_DAYS} is clamped (never thrown), and
+ * {@see calendar::daily_trend()} provides the distinct-active-student trend the chart below the
+ * grid renders.
  *
  * @package local_datcursoheatmap
  * @copyright 2026 DataCurso
@@ -46,6 +47,24 @@ final class calendar_build_test extends \advanced_testcase {
             'hourstart' => $hourstart,
             'activeusers' => $activeusers,
             'seconds' => 0,
+        ]);
+    }
+
+    /** Insert one daily aggregate row (used by {@see calendar::daily_trend()}). */
+    private function insert_daily(int $courseid, int $userid, int $day): void {
+        global $DB;
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $courseid,
+            'cmid' => 0,
+            'userid' => $userid,
+            'day' => $day,
+            'clicks' => 1,
+            'seconds' => 10,
+            'maxscroll' => 0,
+            'views' => 1,
+            'rageclicks' => 0,
+            'deadclicks' => 0,
+            'timemodified' => time(),
         ]);
     }
 
@@ -77,13 +96,40 @@ final class calendar_build_test extends \advanced_testcase {
         $this->assertFalse($cell['nodata']);
         $this->assertSame(3, $cell['count'], 'date mode must show the EXACT recorded count, never an average.');
 
-        // Every other hour on every other date has no row at all -- genuinely no data, not a zero.
+        // Before the course's first aggregated hour there is genuinely no data, not a zero.
         $othercell = $result['grid'][0]['cells'][10];
         $this->assertTrue($othercell['nodata']);
     }
 
-    /** A range longer than 31 days falls back to the original weekday x hour AVERAGED grid. */
-    public function test_long_range_uses_weekly_averaged_mode(): void {
+    /** An hour the aggregator already processed without any activity is a real 0, not "no data". */
+    public function test_processed_hour_without_activity_is_zero_not_nodata(): void {
+        $this->resetAfterTest();
+        [$course] = $this->course_with_one_student();
+
+        $timezone = \core_date::get_user_timezone_object();
+        $today = new \DateTimeImmutable('today', $timezone);
+        $start = $today->modify('-6 days');
+        $end = $today->modify('+1 day');
+
+        $first = $start->modify('10:00');
+        $this->insert_hourly($course->id, 0, $first->getTimestamp(), 2);
+        \local_datcursoheatmap\local\state::set('wm_hour', $end->getTimestamp());
+
+        $result = calendar::build($course, $start->getTimestamp(), $end->getTimestamp(), 0);
+
+        $quiet = $result['grid'][3]['cells'][15];
+        $this->assertFalse($quiet['nodata'], 'a processed hour with no row must count as 0.');
+        $this->assertSame(0, $quiet['count']);
+        $beforefirst = $result['grid'][0]['cells'][9];
+        $this->assertTrue($beforefirst['nodata'], 'hours before the first aggregated hour stay "no data".');
+    }
+
+    /**
+     * A range longer than {@see calendar::MAX_RANGE_DAYS} is CLAMPED to that many days, ending at
+     * $end -- never thrown, and never falls back to an averaged view (UI round 8: the weekly mode
+     * this replaces no longer exists at all).
+     */
+    public function test_range_over_the_cap_is_clamped_to_max_range_days(): void {
         $this->resetAfterTest();
         [$course] = $this->course_with_one_student();
 
@@ -95,20 +141,12 @@ final class calendar_build_test extends \advanced_testcase {
         $result = calendar::build($course, $start->getTimestamp(), $end->getTimestamp(), 0);
 
         $this->assertTrue($result['available']);
-        $this->assertSame('weekly', $result['mode']);
-        // 7 weekday rows, never one per real date.
-        $this->assertCount(7, $result['grid']);
-        foreach ($result['grid'] as $row) {
-            $this->assertArrayHasKey('dow', $row);
-            $this->assertCount(24, $row['cells']);
-            foreach ($row['cells'] as $cell) {
-                $this->assertArrayHasKey('avg', $cell);
-            }
-        }
+        $this->assertSame('date', $result['mode']);
+        $this->assertCount(calendar::MAX_RANGE_DAYS, $result['grid']);
     }
 
-    /** A range of exactly 31 days is still date mode; 32 days tips over into weekly mode. */
-    public function test_31_days_is_the_boundary_between_date_and_weekly_mode(): void {
+    /** A range of exactly 31 days is untouched; a longer one is clamped to exactly 31 rows. */
+    public function test_31_days_is_the_boundary_before_clamping_kicks_in(): void {
         $this->resetAfterTest();
         [$course] = $this->course_with_one_student();
         $timezone = \core_date::get_user_timezone_object();
@@ -119,6 +157,55 @@ final class calendar_build_test extends \advanced_testcase {
         $this->assertCount(31, $result31['grid']);
 
         $result32 = calendar::build($course, $today->modify('-31 days')->getTimestamp(), $today->modify('+1 day')->getTimestamp(), 0);
-        $this->assertSame('weekly', $result32['mode']);
+        $this->assertSame('date', $result32['mode']);
+        $this->assertCount(31, $result32['grid']);
+    }
+
+    /** The daily trend counts DISTINCT active students per day, with an explicit 0 on a quiet day. */
+    public function test_daily_trend_counts_distinct_users_per_day_including_zero_days(): void {
+        $this->resetAfterTest();
+        [$course, $student] = $this->course_with_one_student();
+        $other = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($other->id, $course->id, 'student');
+
+        $timezone = \core_date::get_user_timezone_object();
+        $today = new \DateTimeImmutable('today', $timezone);
+        $start = $today->modify('-2 days');
+        $end = $today->modify('+1 day');
+
+        $day0 = (int) $start->getTimestamp();
+        $day0 = $day0 - ($day0 % DAYSECS);
+        $day1 = $day0 + DAYSECS;
+
+        // Day 0: both students active (two distinct rows, even if one clicks twice via cmid 0/1).
+        $this->insert_daily($course->id, $student->id, $day0);
+        $this->insert_daily($course->id, $other->id, $day0);
+        // Day 1: nobody active at all (must show an explicit 0, not a gap).
+        // Day 2 (today): only $student active.
+        $this->insert_daily($course->id, $student->id, $day1 + DAYSECS);
+
+        $result = calendar::daily_trend($course, $start->getTimestamp(), $end->getTimestamp(), 0);
+
+        $this->assertTrue($result['available']);
+        $this->assertFalse($result['suppressed']);
+        $this->assertCount(3, $result['days']);
+        $this->assertSame(2, $result['days'][0]['count']);
+        $this->assertSame(0, $result['days'][1]['count'], 'a quiet day must be an explicit 0, never a gap.');
+        $this->assertSame(1, $result['days'][2]['count']);
+    }
+
+    /** The daily trend is suppressed (k-anonymity) exactly like the grid, below the cohort floor. */
+    public function test_daily_trend_is_suppressed_below_the_cohort_floor(): void {
+        $this->resetAfterTest();
+        set_config('mincohortsize', 5, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+
+        $result = calendar::daily_trend($course, time() - 2 * DAYSECS, time(), 0);
+
+        $this->assertTrue($result['available']);
+        $this->assertTrue($result['suppressed']);
+        $this->assertSame([], $result['days']);
     }
 }

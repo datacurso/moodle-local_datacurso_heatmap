@@ -34,14 +34,15 @@
     `filters.hascalnote` is always true, printing a one-line privacy note inside the sidebar's own
     "Periodo" card instead.
 
-    UX round 7 (item 2, binding user feedback: "if I choose the last 7 days I expect to see those 7
-    days up to today"): `isdatemode` (report_page.php's own export_calendar()) picks between two
-    very different headings/subtitles -- "Actividad por fecha y hora" with the exact selected range
-    for a short (<=31 day) range, where each row below is a REAL calendar date, or "Promedio por
-    día de la semana y hora" plus a one-line explanation for a longer range, where rows stay the
-    original weekday average. Either way every row's own `dayname` is already the right label for
-    that mode (a real date's short name in `date` mode, a plain weekday name in `weekly` mode) --
-    this template never has to branch on `isdatemode` again past this header.
+    UI round 8 (binding decision, replaces UX round 7's two-mode header): the old weekday-averaged
+    `weekly` mode is gone entirely -- every row is now a REAL calendar date, always, so this
+    template no longer branches on `isdatemode` for the header at all. The visible title/subtitle
+    now match the reference design verbatim: "Concurrencia por día y hora" / "Estudiantes activos
+    en cada hora del día (más cálido = más actividad)" (`calendar:title`/`calendar:subtitle2`).
+    Below the grid, in the SAME panel, a daily-trend line/area chart (`trendchart`, pre-rendered
+    server-side HTML from `\core\chart_line` via report_page.php's own build_calendar_trend_chart())
+    shows distinct active students per day over the same range -- suppressed (`hastrend` false)
+    exactly like the grid itself under k-anonymity.
 
     Example context (json):
     {
@@ -50,15 +51,16 @@
         "isdatemode": true,
         "population": 12,
         "timezone": "Europe/Madrid",
-        "legendunit": "promedio de estudiantes activos por hora",
+        "legendunit": "estudiantes activos por hora",
         "legendswatches": [{"bucket": 1, "rangelabel": "0–20"}],
         "hours": [{"hour": "00"}, {"hour": "01"}],
         "rows": [
             {"dayname": "Lun 21 sep", "cells": [
-                {"hour": 0, "nodata": false, "bucket": 2, "display": "3",
-                 "label": "Lun 21 sep at 0:00: 3 active students."}
+                {"hour": 0, "nodata": false, "bucket": 2, "display": "3"}
             ]}
         ],
+        "hastrend": true,
+        "trendchart": "<div class=\"chart\">...</div>",
         "filters": {"prefix": "cal", "hascalnote": true, "rangelabel": "21 sep – 27 sep"}
     }
 }}
@@ -83,35 +85,43 @@
                 this one is meant to be seen. }}
             <div class="local-datcursoheatmap-calendar-modeheader" data-region="calendar-modeheader">
                 <p class="local-datcursoheatmap-calendar-modetitle h6" data-region="calendar-modetitle">
-                    {{#isdatemode}}{{#str}}calendar:heading:date, local_datcursoheatmap{{/str}}{{/isdatemode}}
-                    {{^isdatemode}}{{#str}}calendar:heading:weekly, local_datcursoheatmap{{/str}}{{/isdatemode}}
+                    {{#str}}calendar:title, local_datcursoheatmap{{/str}}
+                </p>
+                <p class="small text-muted" data-region="calendar-modesubtitle">
+                    {{#str}}calendar:subtitle2, local_datcursoheatmap{{/str}}
                 </p>
                 {{#filters}}
-                    <p class="small text-muted" data-region="calendar-modesubtitle">
+                    <p class="small text-muted" data-region="calendar-rangesubtitle">
                         {{#str}}calendar:subtitle, local_datcursoheatmap, {{rangelabel}}{{/str}}
                     </p>
                 {{/filters}}
-                {{^isdatemode}}
-                    <p class="small text-muted" data-region="calendar-weeklyexplain">
-                        {{#str}}calendar:explain:weekly, local_datcursoheatmap{{/str}}
-                    </p>
-                {{/isdatemode}}
             </div>
-            {{! Round-3 UX redesign, item 2: hovering/focusing a cell used to grow this line from
-                zero height (empty text) to one line of text, visibly shifting the whole calendar
-                down -- exactly the "hovering shifts the layout" complaint. amd/src/calendar.js only
-                ever sets this line's textContent (never inserts/removes elements, see that
-                module's own docblock), so the fix is a fixed min-height reserved in styles.css
+            {{! Round-3 UX redesign, item 2: hovering a cell used to grow this line from zero height
+                (empty text) to one line of text, visibly shifting the whole calendar down --
+                exactly the "hovering shifts the layout" complaint. amd/src/calendar.js only ever
+                sets this line's textContent (never inserts/removes elements, see that module's own
+                docblock), so the fix is a fixed min-height reserved in styles.css
                 (.local-datcursoheatmap-calendar-status) sized for 2 lines of text: the line is
-                always exactly that tall, whether empty or holding the longest aria-label, so no
-                hover/focus ever changes the calendar's layout. }}
+                always exactly that tall, whether empty or holding the longest status text, so no
+                hover interaction ever changes the calendar's layout. Round-9: keyboard users no
+                longer focus individual cells at all (see the table's own comment below), so this
+                status line is now a mouse-hover-only affordance, never wired to focus/blur. }}
             <p class="small text-muted local-datcursoheatmap-calendar-status" data-region="calendar-status" aria-live="polite"></p>
             <div class="local-datcursoheatmap-calendar-scroll" data-region="calendar-scroll">
-                <table class="local-datcursoheatmap-calendar-table" data-region="calendar-table">
+                {{! Round-9 perf/a11y fix: no per-cell tabindex/aria-label any more (744 cells made
+                    every keyboard user Tab 744 times, and doubled markup weight). Screen readers
+                    navigate a real <table> via its <th scope="row">/<th scope="col"> headers
+                    natively ("date, hour, value"), so keyboard users rely on that instead. The
+                    hover/focus status line (amd/src/calendar.js) now builds its text from those
+                    same headers plus the cell's own text, using data-status-format/data-nodata-text
+                    exported ONCE here rather than a label baked into every cell. }}
+                <table class="local-datcursoheatmap-calendar-table" data-region="calendar-table"
+                       data-status-format="{{#str}}calendar:statusformat, local_datcursoheatmap{{/str}}"
+                       data-nodata-text="{{#str}}calendar:statusnodata, local_datcursoheatmap{{/str}}">
                     <caption class="sr-only">{{#str}}calendar:heading, local_datcursoheatmap{{/str}}</caption>
                     <thead>
                         <tr>
-                            <th scope="col"></th>
+                            <th scope="col">{{#str}}calendar:cornerlabel, local_datcursoheatmap{{/str}}</th>
                             {{#hours}}<th scope="col">{{hour}}</th>{{/hours}}
                         </tr>
                     </thead>
@@ -119,20 +129,26 @@
                         {{#rows}}
                             <tr>
                                 <th scope="row">{{dayname}}</th>
-                                {{#cells}}
-                                    <td class="{{^nodata}}local-datcursoheatmap-calendar-cell{{/nodata}}{{#nodata}}local-datcursoheatmap-calendar-nodata{{/nodata}}"
-                                        data-region="calendar-cell" tabindex="0"
-                                        {{^nodata}}data-bucket="{{bucket}}"{{/nodata}}
-                                        aria-label="{{label}}">
-                                        {{^nodata}}{{display}}{{/nodata}}
-                                        {{#nodata}}<span class="sr-only">{{#str}}nodata, local_datcursoheatmap{{/str}}</span>—{{/nodata}}
-                                    </td>
-                                {{/cells}}
+                                {{#cells}}<td class="{{^nodata}}local-datcursoheatmap-calendar-cell{{/nodata}}{{#nodata}}local-datcursoheatmap-calendar-nodata{{/nodata}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}<span class="sr-only">{{#str}}nodata, local_datcursoheatmap{{/str}}</span>—{{/nodata}}</td>{{/cells}}
                             </tr>
                         {{/rows}}
                     </tbody>
                 </table>
             </div>
+            {{#hastrend}}
+                {{! UI round 8: the daily-trend chart, BELOW the grid, same panel. Chart.js (loaded
+                    by core/chart_output_chartjs, which the trendchart HTML below already pulls in)
+                    renders at zero/wrong size if it is built while its container is `hidden`
+                    (this tab may not be the active one on first paint) -- amd/src/tabs.js dispatches
+                    a window 'resize' event whenever the calendar tab becomes the active one, which
+                    is the same signal core's own Chart.js integration already listens for to
+                    recompute its canvas size, so no bespoke JS is needed in this plugin's own
+                    calendar.js for it. }}
+                <div class="local-datcursoheatmap-calendar-trend" data-region="calendar-trend">
+                    <h4 class="h6" data-region="calendar-trend-heading">{{#str}}calendar:trendheading, local_datcursoheatmap{{/str}}</h4>
+                    {{{trendchart}}}
+                </div>
+            {{/hastrend}}
         {{/suppressed}}
     {{/available}}
 </section>

@@ -48,7 +48,64 @@ function xmldb_local_datcursoheatmap_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026092700, 'local', 'datcursoheatmap');
     }
 
+    if ($oldversion < 2026092800) {
+        reorder_daily_covering_index($dbman);
+
+        upgrade_plugin_savepoint(true, 2026092800, 'local', 'datcursoheatmap');
+    }
+
     return true;
+}
+
+/**
+ * Perf P0 (2026092800): replace the daily table's `courseid-cmid-userid-day` unique index and its
+ * separate `courseid-day` index with a single unique index over the SAME 4 columns as the first one
+ * -- (courseid, cmid, userid, day) -- reordered to (courseid, day, cmid, userid): equality column
+ * first, the range column ({@see \local_datcursoheatmap\local\report}'s queries always filter
+ * `day` as a range, never an equality) second, then the two grouping columns.
+ *
+ * This is the fix for the perf-benchmark FAIL (memory topic `heatmap/perf-benchmark`): with the old
+ * column order, {@see \local_datcursoheatmap\local\report::compute_matrix()} and friends' `courseid
+ * + day-range` query could not use that index past its first column, and MariaDB sometimes chose the
+ * single-column `userid` FK-support index instead (22+ seconds per call at benchmark scale). Once
+ * `courseid, day` lead this index, the same query becomes the obviously cheap plan -- combined with
+ * the matching code change (this batch) that stops filtering by `userid IN (...)` in SQL at all, so
+ * there is no longer a userid predicate to tempt the optimizer away from it in the first place.
+ *
+ * Uniqueness is preserved (same 4 columns, so this is still the merge-lookup/idempotency guard
+ * {@see \local_datcursoheatmap\local\aggregator::merge_daily()} relies on via `$DB->get_record()`
+ * on the same 4-column condition), and the old standalone `courseid-day` NOTUNIQUE index is dropped
+ * because it is now a strict, redundant prefix of this one -- keeping it would only cost extra
+ * write-time index maintenance during aggregation with no read benefit.
+ *
+ * Both drops/add are guarded by `index_exists()`/`!index_exists()` so a retried CLI upgrade is a
+ * no-op the second time, same convention as every other step in this file. `index_exists()`
+ * compares field SETS, not order or name (see the `courseid-cmid-userid-day` gotcha comment in
+ * install.xml/this file's history), so both the old-order and new-order index defs below correctly
+ * resolve to the SAME on-disk index until the drop actually runs, and to nothing afterwards.
+ *
+ * @param \database_manager $dbman Manager bound to the current DB connection.
+ * @return void
+ */
+function reorder_daily_covering_index(\database_manager $dbman): void {
+    $daily = new xmldb_table('local_datcursoheatmap_daily');
+
+    $oldcombined = new xmldb_index('courseid-cmid-userid-day', XMLDB_INDEX_UNIQUE,
+        ['courseid', 'cmid', 'userid', 'day']);
+    if ($dbman->index_exists($daily, $oldcombined)) {
+        $dbman->drop_index($daily, $oldcombined);
+    }
+
+    $olddayonly = new xmldb_index('courseid-day', XMLDB_INDEX_NOTUNIQUE, ['courseid', 'day']);
+    if ($dbman->index_exists($daily, $olddayonly)) {
+        $dbman->drop_index($daily, $olddayonly);
+    }
+
+    $newcombined = new xmldb_index('courseid-day-cmid-userid', XMLDB_INDEX_UNIQUE,
+        ['courseid', 'day', 'cmid', 'userid']);
+    if (!$dbman->index_exists($daily, $newcombined)) {
+        $dbman->add_index($daily, $newcombined);
+    }
 }
 
 /**

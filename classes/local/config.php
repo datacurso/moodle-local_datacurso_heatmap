@@ -59,8 +59,20 @@ final class config {
     /** @var int Maximum aggregate retention window in days. */
     private const MAX_AGGREGATE_RETENTION_DAYS = 3650;
 
-    /** @var int Default number of raw/logstore ids the aggregation task merges per batch. */
-    public const DEFAULT_AGGREGATE_BATCH = 20000;
+    /**
+     * @var int Default number of raw/logstore ids the aggregation task merges per batch.
+     *
+     * Perf P0 (2026092800): was 20000. Raised alongside {@see self::DEFAULT_AGGREGATE_TIMELIMIT} so
+     * a large backlog (e.g. a first-time backfill on a site with weeks of unmerged raw logs, or the
+     * perf-benchmark's ~5M-row seed) clears in far fewer scheduled-task/cron runs. This alone does
+     * not change the per-row cost of {@see \local_datcursoheatmap\local\aggregator::merge_daily()}'s
+     * select-then-update-or-insert loop (still one to two round trips per distinct
+     * (courseid, cmid, userid, day) key in the batch, since Moodle's DML layer has no portable
+     * cross-DB upsert primitive) -- it only changes how many keys one run is willing to attempt
+     * before {@see aggregator::run()}'s own deadline check between batches, still safely bounded on
+     * the low end (1000) for a small/shared host where a single batch must stay affordable.
+     */
+    public const DEFAULT_AGGREGATE_BATCH = 50000;
 
     /** @var int Minimum ids per batch. */
     private const MIN_AGGREGATE_BATCH = 1000;
@@ -68,8 +80,20 @@ final class config {
     /** @var int Maximum ids per batch. */
     private const MAX_AGGREGATE_BATCH = 200000;
 
-    /** @var int Default wall-clock time budget, in seconds, for one aggregation task run. */
-    public const DEFAULT_AGGREGATE_TIMELIMIT = 60;
+    /**
+     * @var int Default wall-clock time budget, in seconds, for one aggregation task run.
+     *
+     * Perf P0 (2026092800): was 60. {@see \local_datcursoheatmap\local\aggregator::run()} only
+     * checks this deadline BETWEEN whole batches (a single {@see aggregator::stage_raw()}/
+     * {@see aggregator::stage_log()} batch is never interrupted mid-merge), so at the old 60-second
+     * default a bigger {@see self::DEFAULT_AGGREGATE_BATCH} could routinely overrun its own budget
+     * by a wide margin before the loop's next deadline check ever ran, defeating the point of a
+     * time limit. 120 seconds gives a batch of 50000 realistic headroom to finish a pass under
+     * typical single-vCPU load without the scheduled task perpetually running over budget, while
+     * staying well under the 300-second ceiling most shared-hosting cron/task-runner setups treat
+     * as a reasonable single-task allowance.
+     */
+    public const DEFAULT_AGGREGATE_TIMELIMIT = 120;
 
     /** @var int Minimum time budget in seconds. */
     private const MIN_AGGREGATE_TIMELIMIT = 10;

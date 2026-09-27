@@ -20,7 +20,9 @@ use local_datcursoheatmap\local\report;
 
 /**
  * Date-range shortcut presets (spec/UI round 3): 7/30/90-day shortcuts plus "Todo el curso", the
- * latter capped at 365 days.
+ * latter capped at {@see report::MAX_STANDARD_RANGE_DAYS} days (UI round 8: was a flat 365-day
+ * cap for every tab; now each tab passes its own ceiling -- these tests exercise the default,
+ * used by the map/findings tabs).
  *
  * @package local_datcursoheatmap
  * @copyright 2026 DataCurso
@@ -45,33 +47,36 @@ final class report_period_presets_test extends \advanced_testcase {
         }
     }
 
-    /** "Todo el curso" uses the real course start date when the course is 365 days old or less. */
+    /** "Todo el curso" uses the real course start date when the course is within the cap. */
     public function test_all_course_preset_uses_real_start_date_when_within_the_cap(): void {
         $this->resetAfterTest();
         $timezone = \core_date::get_user_timezone_object();
         $startdate = (new \DateTimeImmutable('-100 days', $timezone))->setTime(0, 0);
         $course = $this->getDataGenerator()->create_course(['startdate' => $startdate->getTimestamp()]);
 
-        $presets = report::period_presets($course);
+        $presets = report::period_presets($course, report::MAX_STANDARD_RANGE_DAYS);
 
         $this->assertArrayHasKey('all', $presets);
         $this->assertFalse($presets['all']['capped']);
         $this->assertSame($startdate->format('Y-m-d'), $presets['all']['from']);
     }
 
-    /** A course older than 365 days is capped to the last 365 days, not its real start date. */
-    public function test_all_course_preset_caps_a_course_older_than_365_days(): void {
+    /** A course older than the cap is capped to the last MAX_STANDARD_RANGE_DAYS days, not its real start date. */
+    public function test_all_course_preset_caps_a_course_older_than_the_cap(): void {
         $this->resetAfterTest();
         $timezone = \core_date::get_user_timezone_object();
         $startdate = (new \DateTimeImmutable('-900 days', $timezone))->setTime(0, 0);
         $course = $this->getDataGenerator()->create_course(['startdate' => $startdate->getTimestamp()]);
 
-        $presets = report::period_presets($course);
+        $presets = report::period_presets($course, report::MAX_STANDARD_RANGE_DAYS);
 
         $this->assertArrayHasKey('all', $presets);
         $this->assertTrue($presets['all']['capped']);
         $today = new \DateTimeImmutable('today', $timezone);
-        $this->assertSame($today->modify('-365 days')->format('Y-m-d'), $presets['all']['from']);
+        $this->assertSame(
+            $today->modify('-' . (report::MAX_STANDARD_RANGE_DAYS - 1) . ' days')->format('Y-m-d'),
+            $presets['all']['from']
+        );
         $this->assertNotSame($startdate->format('Y-m-d'), $presets['all']['from']);
     }
 
@@ -85,13 +90,16 @@ final class report_period_presets_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['startdate' => 0]);
 
-        $presets = report::period_presets($course);
+        $presets = report::period_presets($course, report::MAX_STANDARD_RANGE_DAYS);
 
         $this->assertArrayHasKey('all', $presets);
         $this->assertTrue($presets['all']['capped']);
         $timezone = \core_date::get_user_timezone_object();
         $today = new \DateTimeImmutable('today', $timezone);
-        $this->assertSame($today->modify('-365 days')->format('Y-m-d'), $presets['all']['from']);
+        $this->assertSame(
+            $today->modify('-' . (report::MAX_STANDARD_RANGE_DAYS - 1) . ' days')->format('Y-m-d'),
+            $presets['all']['from']
+        );
     }
 
     /** The "all" preset, capped or not, always ends today just like the short presets. */
@@ -99,7 +107,7 @@ final class report_period_presets_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['startdate' => 0]);
 
-        $presets = report::period_presets($course);
+        $presets = report::period_presets($course, report::MAX_STANDARD_RANGE_DAYS);
 
         $timezone = \core_date::get_user_timezone_object();
         $today = (new \DateTimeImmutable('today', $timezone))->format('Y-m-d');

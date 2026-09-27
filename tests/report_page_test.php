@@ -269,11 +269,12 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Item 3 (colour scale): every cm metric entry must carry a discrete `levelbucket` (1-5,
-     * ColorBrewer YlOrRd 5-class) alongside the existing continuous `level`, and the legend must
-     * expose exactly 5 swatches covering the full 0-100 range with no gap or overlap.
+     * Item 3 (colour scale), unification round: every cm metric entry must carry a discrete
+     * `levelbucket` (1-6, the SAME shared 6-step palette the calendar uses, bucket 1 an exact
+     * zero) alongside the existing continuous `level`, and the legend must expose exactly 6
+     * swatches with no gap or overlap.
      */
-    public function test_metrics_carry_a_discrete_level_bucket_and_legend_has_five_swatches(): void {
+    public function test_metrics_carry_a_discrete_level_bucket_and_legend_has_six_swatches(): void {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -283,8 +284,8 @@ final class report_page_test extends \advanced_testcase {
         // ({@see \local_datcursoheatmap\output\report_page::export_cm()}'s own early-return
         // branch), whose `levelbucket` is a deliberate 0 placeholder that templates/map_cm.mustache
         // and amd/src/map.js both explicitly skip rendering (`data-bucket` is only ever set
-        // `{{^currentnodata}}`) -- 0 is correct there, never a real 1-5 bucket. This test's own
-        // intent (every metric carries a discrete 1-5 bucket) only actually applies to a cm WITH
+        // `{{^currentnodata}}`) -- 0 is correct there, never a real 1-6 bucket. This test's own
+        // intent (every metric carries a discrete 1-6 bucket) only actually applies to a cm WITH
         // data, so it needs a real trackable student and a real daily row, not an empty course.
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
@@ -314,12 +315,12 @@ final class report_page_test extends \advanced_testcase {
             $this->assertArrayHasKey('levelbucket', $metric);
             $this->assertFalse($metric['nodata']);
             $this->assertGreaterThanOrEqual(1, $metric['levelbucket']);
-            $this->assertLessThanOrEqual(5, $metric['levelbucket']);
+            $this->assertLessThanOrEqual(6, $metric['levelbucket']);
         }
         $this->assertArrayHasKey('currentlevelbucket', $cm);
 
-        $this->assertCount(5, $context['legendswatches']);
-        $this->assertSame([1, 2, 3, 4, 5], array_column($context['legendswatches'], 'bucket'));
+        $this->assertCount(6, $context['legendswatches']);
+        $this->assertSame([1, 2, 3, 4, 5, 6], array_column($context['legendswatches'], 'bucket'));
         foreach ($context['legendswatches'] as $swatch) {
             $this->assertNotSame('', trim($swatch['rangelabel']));
         }
@@ -466,7 +467,7 @@ final class report_page_test extends \advanced_testcase {
         $now = time();
         $day = $now - ($now % DAYSECS);
 
-        // "quiet": one student, 6 real minutes on task (falls in the "5-15 min" bucket, #2).
+        // "quiet": one student, 6 real minutes on task (falls in the "5-15 min" bucket, #3).
         $DB->insert_record('local_datcursoheatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $quiet->cmid, 'userid' => $student->id, 'day' => $day,
             'clicks' => 0, 'seconds' => 6 * 60, 'maxscroll' => 0, 'views' => 1,
@@ -491,10 +492,12 @@ final class report_page_test extends \advanced_testcase {
         // currentlevelbucket reflects the currently selected metric ('tiempo' here). Under the OLD
         // range-relative normalisation, 6 minutes next to a 200-minute cm would have quantized to
         // bucket 1 (roughly 3% of the range's own observed maximum); the fixed scale instead always
-        // reads 6 real minutes as the "5-15 min" bucket (#2), regardless of what else is on the page.
-        $this->assertSame(2, $cms[$quiet->cmid]['currentlevelbucket'], '6 real minutes falls in the "5-15 min" bucket (#2).');
-        // The much busier cm's own 200 real minutes clears the ">60 min" top bucket (#5).
-        $this->assertSame(5, $cms[$busy->cmid]['currentlevelbucket']);
+        // reads 6 real minutes as the "5-15 min" bucket -- unification round: bucket #3 now that
+        // bucket #1 is reserved for an exact zero and bucket #2 is "<5 min" -- regardless of what
+        // else is on the page.
+        $this->assertSame(3, $cms[$quiet->cmid]['currentlevelbucket'], '6 real minutes falls in the "5-15 min" bucket (#3).');
+        // The much busier cm's own 200 real minutes clears the ">60 min" top bucket (#6).
+        $this->assertSame(6, $cms[$busy->cmid]['currentlevelbucket']);
     }
 
     /**
@@ -546,19 +549,95 @@ final class report_page_test extends \advanced_testcase {
 
         $mapcontext = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
             ->export_for_template($this->get_renderer());
-        $this->assertSame('20–40%', $mapcontext['legendswatches'][1]['rangelabel']);
+        // Unification round: bucket 1 (index 0) is now the dedicated "exact zero" swatch, shared
+        // with the calendar's own zero-anchored bucket 1; the metric-specific fixed ranges this
+        // test is really about start at bucket 2 (index 1).
+        $this->assertSame('0%', $mapcontext['legendswatches'][0]['rangelabel']);
+        $this->assertSame('1–20%', $mapcontext['legendswatches'][1]['rangelabel']);
+        $this->assertSame('20–40%', $mapcontext['legendswatches'][2]['rangelabel']);
 
         $timecontext = (new report_page($course, 'tiempo', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
             ->export_for_template($this->get_renderer());
-        $this->assertSame('5–15 min', $timecontext['legendswatches'][1]['rangelabel']);
+        $this->assertSame('0 min', $timecontext['legendswatches'][0]['rangelabel']);
+        $this->assertSame('< 5 min', $timecontext['legendswatches'][1]['rangelabel']);
+        $this->assertSame('5–15 min', $timecontext['legendswatches'][2]['rangelabel']);
 
         $data = json_decode($timecontext['datajson'], true);
         $this->assertArrayHasKey('metricswatchlabels', $data);
         $this->assertArrayHasKey('tiempo', $data['metricswatchlabels']);
-        $this->assertSame('5–15 min', $data['metricswatchlabels']['tiempo'][1]);
+        $this->assertSame('5–15 min', $data['metricswatchlabels']['tiempo'][2]);
     }
 
-    /** @return \renderer_base A renderer instance; export_for_template() never actually uses it. */
+    /**
+     * UI round 8, unification round: the calendar's own legend is a 6-bucket scale, population-
+     * share bucketed (never metric-threshold bucketed like the map's own legend above) -- the two
+     * legends share the same 6-step COLOUR palette since the unification round, but each still
+     * derives its own bucket boundaries from its own domain (population share here, metric
+     * thresholds for the map). The daily-trend chart is rendered via `$output->render($chart)` --
+     * this test
+     * feeds `export_for_template()` a hand-built `rawcalendar`/`rawcalendartrend` pair (bypassing
+     * {@see \local_datcursoheatmap\local\calendar}'s own DB queries, which are covered by
+     * calendar_build_test.php instead) to check the calendar sub-context's own shape in isolation.
+     */
+    public function test_calendar_legend_has_six_swatches_and_renders_a_trend_chart_when_available(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+
+        $rawcalendar = [
+            'available' => true,
+            'suppressed' => false,
+            'population' => 20,
+            'timezone' => 'UTC',
+            'mode' => 'date',
+            'grid' => [
+                ['date' => '2026-09-01', 'dow' => 2, 'cells' => array_fill(0, 24, ['hour' => 0, 'nodata' => true, 'count' => 0])],
+            ],
+        ];
+        $rawcalendartrend = [
+            'available' => true,
+            'suppressed' => false,
+            'population' => 20,
+            'days' => [
+                ['date' => '2026-09-01', 'count' => 5],
+                ['date' => '2026-09-02', 'count' => 0],
+            ],
+        ];
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawcalendar'] = $rawcalendar;
+        $extra['rawcalendartrend'] = $rawcalendartrend;
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $calendar = $context['calendar'];
+        $this->assertCount(6, $calendar['legendswatches'], 'UI round 8: the calendar legend must have 6 buckets.');
+        $this->assertSame([1, 2, 3, 4, 5, 6], array_column($calendar['legendswatches'], 'bucket'));
+        $this->assertTrue($calendar['hastrend']);
+        $this->assertNotSame('', $calendar['trendchart'], 'The trend chart must be pre-rendered HTML, not left for the template to build.');
+    }
+
+    /** A suppressed (below k-anonymity) trend never renders a chart, even with days available. */
+    public function test_calendar_trend_is_hidden_when_suppressed(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+
+        $rawcalendar = ['available' => true, 'suppressed' => true, 'population' => 2, 'timezone' => '', 'mode' => 'date', 'grid' => []];
+        $rawcalendartrend = ['available' => true, 'suppressed' => true, 'population' => 2, 'days' => []];
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawcalendar'] = $rawcalendar;
+        $extra['rawcalendartrend'] = $rawcalendartrend;
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $this->assertTrue($context['calendar']['suppressed']);
+        $this->assertFalse($context['calendar']['hastrend']);
+        $this->assertSame('', $context['calendar']['trendchart']);
+    }
+
+    /** @return \renderer_base A renderer instance; used to render the calendar's own trend chart. */
     private function get_renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('local_datcursoheatmap');

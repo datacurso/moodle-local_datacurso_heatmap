@@ -126,16 +126,17 @@
                 <div class="local-datcursoheatmap-filter">
                     <label for="{{prefix}}-from">{{#str}}datefrom, local_datcursoheatmap{{/str}}</label>
                     <input type="date" class="form-control" id="{{prefix}}-from" name="{{prefix}}from"
-                        value="{{fromval}}" data-region="range-from" required>
+                        value="{{fromval}}" data-region="range-from" required
+                        {{#frommin}}min="{{frommin}}"{{/frommin}} {{#frommax}}max="{{frommax}}"{{/frommax}}>
                 </div>
                 <div class="local-datcursoheatmap-filter">
                     <label for="{{prefix}}-to">{{#str}}dateto, local_datcursoheatmap{{/str}}</label>
                     <input type="date" class="form-control" id="{{prefix}}-to" name="{{prefix}}to"
-                        value="{{toval}}" data-region="range-to" required>
+                        value="{{toval}}" data-region="range-to" required {{#tomax}}max="{{tomax}}"{{/tomax}}>
                 </div>
                 <button type="submit" class="btn btn-primary btn-sm local-datcursoheatmap-applyrange-btn">{{#str}}period:applyrange, local_datcursoheatmap{{/str}}</button>
             </div>
-            {{#allcapped}}<p class="small text-muted mb-0">{{#str}}period:allcapped, local_datcursoheatmap{{/str}}</p>{{/allcapped}}
+            {{#rangeclamped}}<p class="alert alert-info py-1 px-2 mb-0" role="status" data-region="range-clamped-notice">{{clampednotice}}</p>{{/rangeclamped}}
             <p class="local-datcursoheatmap-periodpresetlinks small" data-region="period-preset-links">
                 {{#periodpresets}}<a href="{{href}}" class="local-datcursoheatmap-periodpresetlink"
                     data-region="period-preset-link" data-from="{{from}}" data-to="{{to}}">{{label}}</a>{{^last}} · {{/last}}{{/periodpresets}}
@@ -171,12 +172,15 @@
                         <label for="{{prefix}}-comparefrom">{{#str}}datefrom, local_datcursoheatmap{{/str}}</label>
                         <input type="date" class="form-control" id="{{prefix}}-comparefrom" name="comparefrom"
                             value="{{comparefrom}}" data-region="compare-range-from"
+                            {{#comparefrommin}}min="{{comparefrommin}}"{{/comparefrommin}}
+                            {{#comparefrommax}}max="{{comparefrommax}}"{{/comparefrommax}}
                             {{#compareerror}}aria-invalid="true" aria-describedby="{{prefix}}-compare-error"{{/compareerror}}>
                     </div>
                     <div class="local-datcursoheatmap-filter">
                         <label for="{{prefix}}-compareto">{{#str}}dateto, local_datcursoheatmap{{/str}}</label>
                         <input type="date" class="form-control" id="{{prefix}}-compareto" name="compareto"
                             value="{{compareto}}" data-region="compare-range-to"
+                            {{#comparetomax}}max="{{comparetomax}}"{{/comparetomax}}
                             {{#compareerror}}aria-invalid="true" aria-describedby="{{prefix}}-compare-error"{{/compareerror}}>
                     </div>
                     <button type="submit" class="btn btn-outline-primary btn-sm local-datcursoheatmap-applyrange-btn">{{#str}}compare:submit, local_datcursoheatmap{{/str}}</button>

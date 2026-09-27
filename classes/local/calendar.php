@@ -25,40 +25,39 @@ defined('MOODLE_INTERNAL') || die();
  * {@see aggregator::stage_hourly()}. The cohort filter deliberately never applies here (spec
  * P2/Cohort filter does not apply): hourly has no per-user grain to filter by cohort with.
  *
- * UX round 7 (binding user feedback: "if I choose the last 7 days I expect to see those 7 days up
- * to today, but it shows the same grid with other colours"): a teacher picking a short range wants
- * to see the ACTUAL dates in that range, not a weekday-averaged grid that looks identical no
- * matter which days were selected. {@see self::build()} therefore returns one of two modes:
- * `date` (one row per REAL calendar date in the range, cell = the exact recorded activeusers for
- * that date+hour, no averaging at all) when the range spans at most {@see self::MAX_DATE_MODE_DAYS}
- * days, or `weekly` (the original weekday x hour average) for a longer range, where showing one row
- * per date would either be unreadable (months of rows) or misleadingly implies day-to-day
- * precision an averaged view does not have. This class stays pure data either way (never resolves
- * day names or per-cell accessible labels -- {@see \local_datcursoheatmap\output\report_page
- * ::export_calendar()} does that, same division of responsibility as before this round).
+ * UI round 8 (binding decision, replaces UX round 7's two-mode design): the weekday-AVERAGED
+ * `weekly` fallback mode is gone entirely -- {@see self::build()} now always returns one row per
+ * REAL calendar date (`mode` is always `date`), because the caller ({@see \local_datcursoheatmap\local\report}
+ * date_filters()/view.php) enforces {@see \local_datcursoheatmap\local\report::MAX_CALENDAR_RANGE_DAYS}
+ * (31 days) server-side before this is ever called, so a range needing an averaged fallback should
+ * never reach here. {@see self::MAX_RANGE_DAYS} is still enforced defensively HERE too (clamped,
+ * never thrown, same "never throw" contract as {@see report::date_filters()}), so a direct/test
+ * caller that skips the view's own clamping still gets a bounded, real-dates grid rather than an
+ * unreadable wall of rows. This class stays pure data (never resolves day names or per-cell
+ * accessible labels -- {@see \local_datcursoheatmap\output\report_page::export_calendar()} does
+ * that, same division of responsibility as before this round).
  *
  * @package local_datcursoheatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class calendar {
-    /** @var int Days shown per week-row grouping; kept explicit for readability at call sites. */
-    private const DAYS_PER_WEEK = 7;
-
     /** @var int Hours per day. */
     private const HOURS_PER_DAY = 24;
 
     /**
-     * @var int Longest range (in days, inclusive) still shown as one row per real date (UX round
-     * 7). A longer range falls back to the weekday-averaged `weekly` mode instead.
+     * @var int Longest range (in days, inclusive) this class will ever build as one row per real
+     * date (UI round 8: kept here too as a defensive ceiling, mirroring
+     * {@see \local_datcursoheatmap\local\report::MAX_CALENDAR_RANGE_DAYS}, the actual single source
+     * of truth view.php enforces before calling in).
      */
-    private const MAX_DATE_MODE_DAYS = 31;
+    public const MAX_RANGE_DAYS = 31;
 
     /**
      * Build the 7x24 grid for a course/group over a date range, in the current user's timezone
-     * (spec P2/Teacher timezone rendering). Returns real per-date rows (`mode` = `date`) for a
-     * range of at most {@see self::MAX_DATE_MODE_DAYS} days, or the original weekday-averaged rows
-     * (`mode` = `weekly`) for a longer one (UX round 7, see this class's own docblock for why).
+     * (spec P2/Teacher timezone rendering). Always one row per REAL calendar date (UI round 8: the
+     * old weekday-averaged fallback is gone); a range longer than {@see self::MAX_RANGE_DAYS} is
+     * clamped to that many days, ending at $end, rather than thrown or averaged away.
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -74,7 +73,7 @@ final class calendar {
             'suppressed' => false,
             'population' => 0,
             'timezone' => '',
-            'mode' => 'weekly',
+            'mode' => 'date',
             'grid' => [],
         ];
         if (!$DB->get_manager()->table_exists('local_datcursoheatmap_hourly')) {
@@ -91,9 +90,13 @@ final class calendar {
                 'suppressed' => true,
                 'population' => $population,
                 'timezone' => '',
-                'mode' => 'weekly',
+                'mode' => 'date',
                 'grid' => [],
             ];
+        }
+
+        if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
+            $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
         }
 
         $rows = $DB->get_records_select(
@@ -105,27 +108,90 @@ final class calendar {
         );
 
         $timezone = \core_date::get_user_timezone_object();
-        $rangedays = (int) floor(($end - $start) / DAYSECS);
 
-        if ($rangedays > 0 && $rangedays <= self::MAX_DATE_MODE_DAYS) {
-            return [
-                'available' => true,
-                'suppressed' => false,
-                'population' => $population,
-                'timezone' => $timezone->getName(),
-                'mode' => 'date',
-                'grid' => self::build_date_grid($rows, $start, $end, $timezone),
-            ];
-        }
+        // An hour with no hourly row is a real 0 once the aggregator has processed it; it is only
+        // "no data" before the course's first aggregated hour or at/after the aggregation watermark.
+        $coveredfrom = (int) $DB->get_field_sql(
+            'SELECT MIN(hourstart) FROM {local_datcursoheatmap_hourly} WHERE courseid = :courseid',
+            ['courseid' => $course->id]
+        );
+        $coveredto = (int) state::get('wm_hour', 0);
 
         return [
             'available' => true,
             'suppressed' => false,
             'population' => $population,
             'timezone' => $timezone->getName(),
-            'mode' => 'weekly',
-            'grid' => self::build_weekly_grid($rows, $timezone),
+            'mode' => 'date',
+            'grid' => self::build_date_grid($rows, $start, $end, $timezone, $coveredfrom, $coveredto),
         ];
+    }
+
+    /**
+     * Distinct active-student daily trend (UI round 8): one point per REAL calendar day in
+     * [$start, $end), counting DISTINCT trackable user ids active that day from
+     * {@see \local_datcursoheatmap_daily} (D3/D6 aggregate, never raw logs). Group scoping reuses
+     * the exact same access rules as everywhere else in this report -- {@see population
+     * ::trackable_userids()} already resolves "who counts" for this (course, group) pair, and this
+     * method intersects it against the daily rows in PHP, rather than re-deriving a group filter in
+     * SQL. A day with genuinely zero active students still gets an explicit `count: 0` entry (never
+     * a gap), so the trend chart never silently skips a quiet day.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp (same range as {@see self::build()}).
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return array{available: bool, suppressed: bool, population: int, days: array}
+     *              `days` is a list of {date: 'Y-m-d', count: int}, one per calendar day in range,
+     *              in ascending order.
+     */
+    public static function daily_trend(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        global $DB;
+
+        $empty = ['available' => false, 'suppressed' => false, 'population' => 0, 'days' => []];
+        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+            return $empty;
+        }
+
+        $trackable = population::trackable_userids($course->id, $groupid);
+        $population = count($trackable);
+        if ($population < config::min_cohort_size()) {
+            return ['available' => true, 'suppressed' => true, 'population' => $population, 'days' => []];
+        }
+
+        if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
+            $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
+        }
+        $trackableset = array_flip($trackable);
+
+        // `day` is midnight UTC (see aggregator::stage_daily()'s own $dayexpr), so days are keyed
+        // and iterated in UTC here too, same convention every other daily-table reader in this
+        // plugin already relies on -- never re-derived per the teacher's own timezone, which the
+        // hourly-based grid above (a DIFFERENT table) already handles separately.
+        $recordset = $DB->get_recordset_sql(
+            'SELECT DISTINCT day, userid FROM {local_datcursoheatmap_daily}
+              WHERE courseid = :courseid AND day >= :start AND day < :end',
+            ['courseid' => $course->id, 'start' => $start, 'end' => $end]
+        );
+        $byday = [];
+        foreach ($recordset as $row) {
+            $userid = (int) $row->userid;
+            if (!isset($trackableset[$userid])) {
+                continue;
+            }
+            $byday[(int) $row->day][$userid] = true;
+        }
+        $recordset->close();
+
+        $days = [];
+        for ($cursor = $start - ($start % DAYSECS); $cursor < $end; $cursor += DAYSECS) {
+            $days[] = [
+                'date' => gmdate('Y-m-d', $cursor),
+                'count' => isset($byday[$cursor]) ? count($byday[$cursor]) : 0,
+            ];
+        }
+
+        return ['available' => true, 'suppressed' => false, 'population' => $population, 'days' => $days];
     }
 
     /**
@@ -137,9 +203,12 @@ final class calendar {
      * @param int $start Inclusive Unix timestamp (range start, same as {@see self::build()}).
      * @param int $end Exclusive Unix timestamp (range end).
      * @param \DateTimeZone $timezone Teacher's own timezone.
+     * @param int $coveredfrom First aggregated hour of the course (0 = nothing aggregated yet).
+     * @param int $coveredto Aggregation watermark: hours at or after it are not aggregated yet.
      * @return array List of {date: 'Y-m-d', dow: int, cells: {hour: int, nodata: bool, count: int}[]}.
      */
-    private static function build_date_grid(iterable $rows, int $start, int $end, \DateTimeZone $timezone): array {
+    private static function build_date_grid(iterable $rows, int $start, int $end, \DateTimeZone $timezone,
+            int $coveredfrom = 0, int $coveredto = 0): array {
         $bydate = [];
         foreach ($rows as $row) {
             $moment = (new \DateTimeImmutable('@' . $row->hourstart))->setTimezone($timezone);
@@ -156,54 +225,16 @@ final class calendar {
             $cells = [];
             for ($hour = 0; $hour < self::HOURS_PER_DAY; $hour++) {
                 $count = $bydate[$datekey][$hour] ?? null;
+                $hourstart = $cursor->setTime($hour, 0)->getTimestamp();
+                $covered = $coveredfrom > 0 && $hourstart >= $coveredfrom && $hourstart < $coveredto;
                 $cells[] = [
                     'hour' => $hour,
-                    'nodata' => $count === null,
+                    'nodata' => $count === null && !$covered,
                     'count' => $count ?? 0,
                 ];
             }
             $grid[] = ['date' => $datekey, 'dow' => (int) $cursor->format('w'), 'cells' => $cells];
             $cursor = $cursor->modify('+1 day');
-        }
-        return $grid;
-    }
-
-    /**
-     * Build the original weekday x hour AVERAGED grid (`weekly` mode, unchanged since round 3):
-     * used only for a range longer than {@see self::MAX_DATE_MODE_DAYS} days, where one row per
-     * real date would be unreadable.
-     *
-     * @param iterable $rows Raw {@see \local_datcursoheatmap_hourly} rows (id, hourstart, activeusers).
-     * @param \DateTimeZone $timezone Teacher's own timezone.
-     * @return array List of {dow: int, cells: {dow: int, hour: int, nodata: bool, avg: float}[]}.
-     */
-    private static function build_weekly_grid(iterable $rows, \DateTimeZone $timezone): array {
-        $buckets = [];
-        foreach ($rows as $row) {
-            $moment = (new \DateTimeImmutable('@' . $row->hourstart))->setTimezone($timezone);
-            $dow = (int) $moment->format('w');
-            $hour = (int) $moment->format('G');
-            $key = $dow . ':' . $hour;
-            if (!isset($buckets[$key])) {
-                $buckets[$key] = ['sum' => 0, 'count' => 0];
-            }
-            $buckets[$key]['sum'] += (int) $row->activeusers;
-            $buckets[$key]['count']++;
-        }
-
-        $grid = [];
-        for ($dow = 0; $dow < self::DAYS_PER_WEEK; $dow++) {
-            $cells = [];
-            for ($hour = 0; $hour < self::HOURS_PER_DAY; $hour++) {
-                $bucket = $buckets[$dow . ':' . $hour] ?? null;
-                if ($bucket === null) {
-                    $cells[] = ['dow' => $dow, 'hour' => $hour, 'nodata' => true, 'avg' => 0.0];
-                    continue;
-                }
-                $avg = $bucket['sum'] / $bucket['count'];
-                $cells[] = ['dow' => $dow, 'hour' => $hour, 'nodata' => false, 'avg' => round($avg, 1)];
-            }
-            $grid[] = ['dow' => $dow, 'cells' => $cells];
         }
         return $grid;
     }

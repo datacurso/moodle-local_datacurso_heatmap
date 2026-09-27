@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/datcursoheatmap/db" VERSION="20260927" COMMENT="XMLDB file for local_datcursoheatmap"
+<XMLDB PATH="local/datcursoheatmap/db" VERSION="20260928" COMMENT="XMLDB file for local_datcursoheatmap"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
@@ -51,8 +51,7 @@
         <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="courseid-cmid-userid-day" UNIQUE="true" FIELDS="courseid, cmid, userid, day" COMMENT="Merge lookup key; also the idempotency guard"/>
-        <INDEX NAME="courseid-day" UNIQUE="false" FIELDS="courseid, day" COMMENT="Range reads for the report matrix and purge"/>
+        <INDEX NAME="courseid-day-cmid-userid" UNIQUE="true" FIELDS="courseid, day, cmid, userid" COMMENT="Perf P0 (2026092800): same 4-column merge-lookup/idempotency-guard key as the old courseid-cmid-userid-day index, reordered so courseid (equality) then day (range) lead -- MariaDB can then use it directly for the report matrix's courseid+day-range query (report::compute_matrix()/compute_data(), findings::low_scroll()), instead of sometimes preferring the single-column userid FK-support index the way it did with the old column order. No separate courseid-day index is needed any more: it is now a strict prefix of this one."/>
         <INDEX NAME="day" UNIQUE="false" FIELDS="day" COMMENT="Retention purge scans across all courses, with no courseid predicate"/>
       </INDEXES>
     </TABLE>

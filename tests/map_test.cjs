@@ -73,7 +73,7 @@ function fixture(cmcount = 3) {
                 metrics: [
                     {
                         name: 'alcance', value: (index + 1) * 10, level: (index + 1) * 30,
-                        levelbucket: Math.min(5, Math.floor((index + 1) * 30 / 20) + 1),
+                        levelbucket: Math.min(6, Math.floor((index + 1) * 30 / 20) + 1),
                         nodata: false, display: String((index + 1) * 10),
                     },
                     {name: 'tiempo', value: 0, level: 0, levelbucket: 0, nodata: true, display: '0'},

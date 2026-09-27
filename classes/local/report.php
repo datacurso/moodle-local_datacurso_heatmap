@@ -25,6 +25,51 @@ namespace local_datcursoheatmap\local;
  */
 final class report {
     /**
+     * @var int UI round 8: max span (inclusive days) for the calendar + daily-trend chart, per
+     * binding decision. The weekly-averaged fallback mode is gone ({@see \local_datcursoheatmap\local\calendar}),
+     * so this is now a hard ceiling enforced by clamping (never throwing, see {@see self::date_filters()}),
+     * not merely the point where the view used to switch rendering mode.
+     */
+    public const MAX_CALENDAR_RANGE_DAYS = 31;
+
+    /** @var int UI round 8: max span (inclusive days) for the course map and findings tabs. */
+    public const MAX_STANDARD_RANGE_DAYS = 180;
+
+    /** @var int UI round 8: max span (inclusive days) per PERIOD for the before/after comparison. */
+    public const MAX_COMPARE_RANGE_DAYS = 90;
+
+    /**
+     * @var array<string,array> Per-request memoization of {@see self::matrix()} results, keyed by
+     * the exact same cache key {@see self::matrix()} uses for the MUC `reportdata` cache (course,
+     * range, group, cohort, aggrevision) -- so it never needs its own invalidation logic, it simply
+     * stops matching once new data has been merged, same as the MUC cache it sits in front of.
+     *
+     * matrix() is called several times per page render (course map, before/after compare, prior-
+     * period findings, cohort findings), each time with identical arguments for a given render:
+     * this avoids paying even a warm-cache backend round trip (APCu/Redis) more than once per
+     * distinct (course, range, group, cohort) tuple in a single request (perf P0).
+     *
+     * Reset explicitly by {@see self::reset_request_cache()}, same convention as
+     * {@see population::reset_cache()}: a process-lifetime static with no automatic per-PHPUnit-test
+     * invalidation, since {@see \advanced_testcase::resetAfterTest()}'s DB rollback and MUC purge do
+     * not touch plain PHP statics.
+     */
+    private static array $matrixcache = [];
+
+    /**
+     * Clear the per-request matrix() memoization (perf P0), so the next call recomputes from the
+     * MUC cache or the daily table. Call this wherever {@see population::reset_cache()} is already
+     * called in tests, and after anything that changes aggregated data mid-request (there is no
+     * such call site today; {@see \local_datcursoheatmap\local\aggregator::run()} runs in its own
+     * request/task).
+     *
+     * @return void
+     */
+    public static function reset_request_cache(): void {
+        self::$matrixcache = [];
+    }
+
+    /**
      * Format a duration in seconds as a short human string, handling zero explicitly (round-2
      * follow-up bugfix): core {@see format_time()} returns the localized word for "just now" (en:
      * "now", es: "ahora") for 0 seconds, which reads as a timestamp ("this just happened"), not as
@@ -51,28 +96,58 @@ final class report {
     /**
      * Validate date-only inputs in the current user's timezone.
      *
-     * @param string $from Inclusive ISO date; empty defaults to 30 days ago.
+     * UI round 8 (binding decision, replaces the old "throw past 365 days" behaviour): a range
+     * longer than $maxdays is never rejected -- it is CLAMPED to the last $maxdays days ending at
+     * the requested "to" date, and the result says so via `clamped`/`requestedfrom`, so the caller
+     * (view.php) can show a visible "Mostrando los últimos N días del rango elegido" notice instead
+     * of a hard error. A genuinely malformed date, or `to` before `from`, is still rejected (those
+     * are not "too long", they are not a valid range at all).
+     *
+     * @param string $from Inclusive ISO date; empty defaults to 30 days ago (or $maxdays ago if
+     *                      shorter).
      * @param string $to Inclusive ISO date; empty defaults to today.
-     * @return array Normalized dates and half-open Unix timestamp interval.
+     * @param int $maxdays Longest span (inclusive days) this range is allowed to keep; a longer
+     *                      request is clamped, ending at $to. One of
+     *                      {@see self::MAX_CALENDAR_RANGE_DAYS}/{@see self::MAX_STANDARD_RANGE_DAYS}/
+     *                      {@see self::MAX_COMPARE_RANGE_DAYS}, or another positive value for a
+     *                      caller with its own bespoke ceiling.
+     * @return array{from: string, to: string, start: int, end: int, clamped: bool,
+     *               requestedfrom: string, maxdays: int} Normalized dates and half-open Unix
+     *              timestamp interval; `requestedfrom` is the pre-clamp "from" the caller asked for
+     *              (equal to `from` when `clamped` is false).
      */
-    public static function date_filters(string $from = '', string $to = ''): array {
+    public static function date_filters(string $from = '', string $to = '', int $maxdays = self::MAX_STANDARD_RANGE_DAYS): array {
         $timezone = \core_date::get_user_timezone_object();
         $today = new \DateTimeImmutable('today', $timezone);
-        $from = $from === '' ? $today->modify('-29 days')->format('Y-m-d') : $from;
+        $defaultspan = min(30, $maxdays);
+        $from = $from === '' ? $today->modify('-' . ($defaultspan - 1) . ' days')->format('Y-m-d') : $from;
         $to = $to === '' ? $today->format('Y-m-d') : $to;
         $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $from, $timezone);
         $last = \DateTimeImmutable::createFromFormat('!Y-m-d', $to, $timezone);
         if (!$start || !$last || $start->format('Y-m-d') !== $from || $last->format('Y-m-d') !== $to) {
             throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
         }
-        if ($last < $start || $start->diff($last)->days > 365) {
+        if ($last < $start) {
             throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
         }
+
+        $requestedfrom = $from;
+        $clamped = false;
+        $spandays = $start->diff($last)->days + 1;
+        if ($spandays > $maxdays) {
+            $start = $last->modify('-' . ($maxdays - 1) . ' days');
+            $from = $start->format('Y-m-d');
+            $clamped = true;
+        }
+
         return [
             'from' => $from,
             'to' => $to,
             'start' => $start->getTimestamp(),
             'end' => $last->modify('+1 day')->getTimestamp(),
+            'clamped' => $clamped,
+            'requestedfrom' => $requestedfrom,
+            'maxdays' => $maxdays,
         ];
     }
 
@@ -87,17 +162,21 @@ final class report {
      *
      * @param string $from Current range's inclusive "from" date (already normalized ISO date).
      * @param string $to Current range's inclusive "to" date (already normalized ISO date).
+     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep (UI round
+     *                      8: {@see self::MAX_COMPARE_RANGE_DAYS} per period); a current range
+     *                      longer than this (already clamped upstream in the ordinary flow, but
+     *                      defended here too) clamps the compare-with period to the same ceiling.
      * @return array Same shape as {@see self::date_filters()}: normalized dates and half-open
      *               Unix timestamp interval, for the equal-length period right before $from.
      */
-    public static function default_compare_range(string $from, string $to): array {
+    public static function default_compare_range(string $from, string $to, int $maxdays = self::MAX_COMPARE_RANGE_DAYS): array {
         $timezone = \core_date::get_user_timezone_object();
         $fromdate = \DateTimeImmutable::createFromFormat('!Y-m-d', $from, $timezone);
         $todate = \DateTimeImmutable::createFromFormat('!Y-m-d', $to, $timezone);
-        $lengthdays = $fromdate->diff($todate)->days + 1;
+        $lengthdays = min($fromdate->diff($todate)->days + 1, $maxdays);
         $comparetodate = $fromdate->modify('-1 day');
         $comparefromdate = $comparetodate->modify('-' . ($lengthdays - 1) . ' days');
-        return self::date_filters($comparefromdate->format('Y-m-d'), $comparetodate->format('Y-m-d'));
+        return self::date_filters($comparefromdate->format('Y-m-d'), $comparetodate->format('Y-m-d'), $maxdays);
     }
 
     /**
@@ -110,31 +189,35 @@ final class report {
      * preset's own computed dates are exactly what the request already carries once a chip is
      * selected and the form auto-submits (spec item 1: "the server needs no new API").
      *
-     * "Todo el curso" is capped to the last 365 days (the same span {@see self::date_filters()}
-     * itself allows) when the course is older than that: the `capped` flag on that one preset lets
-     * the template explain the cap to the teacher, rather than silently truncating history.
+     * "Todo el curso" is capped to the last $maxdays days (UI round 8: the same span {@see
+     * self::date_filters()} itself allows for this tab) when the course is older than that: the
+     * `capped` flag on that one preset lets the template explain the cap to the teacher, rather
+     * than silently truncating history.
      *
      * @param \stdClass $course Course record (only `startdate` is read).
+     * @param int $maxdays Longest span (inclusive days) any preset here may keep -- one of
+     *                      {@see self::MAX_CALENDAR_RANGE_DAYS}/{@see self::MAX_STANDARD_RANGE_DAYS}/
+     *                      {@see self::MAX_COMPARE_RANGE_DAYS}, per calling tab (UI round 8).
      * @return array{'7': array, '30': array, '90': array, 'all': array} Each entry is a
      *              {@see self::date_filters()} result, and the 'all' entry additionally carries a
      *              boolean `capped` key.
      */
-    public static function period_presets(\stdClass $course): array {
+    public static function period_presets(\stdClass $course, int $maxdays = self::MAX_STANDARD_RANGE_DAYS): array {
         $timezone = \core_date::get_user_timezone_object();
         $today = new \DateTimeImmutable('today', $timezone);
         $todaystr = $today->format('Y-m-d');
 
         $presets = [
-            '7' => self::date_filters($today->modify('-6 days')->format('Y-m-d'), $todaystr),
-            '30' => self::date_filters($today->modify('-29 days')->format('Y-m-d'), $todaystr),
-            '90' => self::date_filters($today->modify('-89 days')->format('Y-m-d'), $todaystr),
+            '7' => self::date_filters($today->modify('-6 days')->format('Y-m-d'), $todaystr, $maxdays),
+            '30' => self::date_filters($today->modify('-29 days')->format('Y-m-d'), $todaystr, $maxdays),
+            '90' => self::date_filters($today->modify('-89 days')->format('Y-m-d'), $todaystr, $maxdays),
         ];
 
         // A course with no real start date (startdate 0/unset, e.g. an old or badly-seeded course)
         // has no meaningful "since the course began" reference at all -- treating it as "starts
         // today" would silently collapse "Todo el curso" to a useless single-day range, the exact
         // opposite of what a teacher asking for the whole course's history wants. Falling back to
-        // the same 365-day cap a genuinely long-running course gets is the safer, most-useful
+        // the same $maxdays-day cap a genuinely long-running course gets is the safer, most-useful
         // default (spec: "if the course is longer, cap and say so" -- 0 already IS "longer" than
         // any real span this report can show in one range).
         $hasrealstart = !empty($course->startdate);
@@ -142,9 +225,9 @@ final class report {
             ? (new \DateTimeImmutable('@' . $course->startdate))->setTimezone($timezone)->format('Y-m-d')
             : $todaystr;
         $coursestart = \DateTimeImmutable::createFromFormat('!Y-m-d', $coursestartstr, $timezone);
-        $capped = !$hasrealstart || $coursestart->diff($today)->days > 365;
-        $allfrom = $capped ? $today->modify('-365 days')->format('Y-m-d') : $coursestartstr;
-        $presets['all'] = self::date_filters($allfrom, $todaystr) + ['capped' => $capped];
+        $capped = !$hasrealstart || $coursestart->diff($today)->days > ($maxdays - 1);
+        $allfrom = $capped ? $today->modify('-' . ($maxdays - 1) . ' days')->format('Y-m-d') : $coursestartstr;
+        $presets['all'] = self::date_filters($allfrom, $todaystr, $maxdays) + ['capped' => $capped];
 
         return $presets;
     }
@@ -251,36 +334,62 @@ final class report {
         if (!$trackable) {
             return $empty;
         }
+        $trackableset = array_flip($trackable);
 
-        [$insql, $inparams] = $DB->get_in_or_equal($trackable, SQL_PARAMS_NAMED, 'user');
-        // A daily row's `day` is a UTC-midnight boundary (D1/DD13); a row overlaps the requested
-        // window whenever its [day, day+DAYSECS) range intersects [start, end). Comparing against
-        // start - DAYSECS instead of start alone is deliberately generous by up to one day at the
-        // early edge, which DD13 accepts as the cost of storing UTC days against a caller-timezone
-        // range, rather than risk silently dropping a day that does overlap.
-        $params = array_merge($inparams, [
+        // Perf P0: deliberately NO `userid IN (...)` here (previously hundreds of ids) -- with a
+        // handful of course/day-range predicates and hundreds of literal userids in the IN-list,
+        // MariaDB's optimizer sometimes preferred the single-column `userid` FK-support index over
+        // the (courseid, day) / (courseid, day, cmid, userid) index, turning a sub-second query into
+        // a 20+ second one (see the perf-benchmark memory, topic heatmap/perf-benchmark). Filtering
+        // by courseid + day range only keeps the WHERE clause cheap and index-friendly regardless of
+        // population size, and the trackable-population intersection happens here in PHP instead,
+        // against a hash set built once above -- exactly the same population::trackable_userids()
+        // population this query filtered in SQL before, just applied after the fact.
+        //
+        // GROUP BY cmid, userid (rather than cmid alone) is required to make that PHP-side filter
+        // possible: a per-cmid-only SQL aggregate would already have summed in every course
+        // enrolment's activity, including a viewreport holder's own course-module views this method
+        // must never surface (DD4/DD5), before this method ever saw a userid to filter on.
+        $params = [
             'courseid' => $course->id,
             'end' => $end,
+            // A daily row's `day` is a UTC-midnight boundary (D1/DD13); a row overlaps the requested
+            // window whenever its [day, day+DAYSECS) range intersects [start, end). Comparing
+            // against start - DAYSECS instead of start alone is deliberately generous by up to one
+            // day at the early edge, which DD13 accepts as the cost of storing UTC days against a
+            // caller-timezone range, rather than risk silently dropping a day that does overlap.
             'periodstart' => $start - DAYSECS,
-        ]);
-        $sql = "SELECT cmid,
+        ];
+        $sql = "SELECT cmid, userid,
                        SUM(clicks) AS clicks,
                        SUM(seconds) AS seconds,
                        MAX(maxscroll) AS maxscroll
                   FROM {local_datcursoheatmap_daily}
-                 WHERE courseid = :courseid AND day < :end AND day > :periodstart AND userid $insql
-              GROUP BY cmid";
-        $records = $DB->get_records_sql($sql, $params);
+                 WHERE courseid = :courseid AND day < :end AND day > :periodstart
+              GROUP BY cmid, userid";
+        // get_recordset_sql(), not get_records_sql(): the latter keys its return array by the first
+        // selected column ("cmid"), which is not unique here (grouped by cmid AND userid) -- same
+        // bugfix already applied to compute_matrix() below.
+        $recordset = $DB->get_recordset_sql($sql, $params);
 
         $data = $empty;
-        $modinfo = get_fast_modinfo($course);
-        foreach ($records as $record) {
+        $bycm = [];
+        foreach ($recordset as $record) {
+            if (!isset($trackableset[(int) $record->userid])) {
+                continue;
+            }
             $cmid = (int) $record->cmid;
-            $metric = [
-                'clicks' => (int) $record->clicks,
-                'seconds' => (float) $record->seconds,
-                'scroll' => (float) $record->maxscroll,
-            ];
+            if (!isset($bycm[$cmid])) {
+                $bycm[$cmid] = ['clicks' => 0, 'seconds' => 0.0, 'scroll' => 0.0];
+            }
+            $bycm[$cmid]['clicks'] += (int) $record->clicks;
+            $bycm[$cmid]['seconds'] += (float) $record->seconds;
+            $bycm[$cmid]['scroll'] = max($bycm[$cmid]['scroll'], (float) $record->maxscroll);
+        }
+        $recordset->close();
+
+        $modinfo = get_fast_modinfo($course);
+        foreach ($bycm as $cmid => $metric) {
             if ($cmid) {
                 if (!isset($modinfo->cms[$cmid]) || !$modinfo->cms[$cmid]->uservisible) {
                     continue;
@@ -412,17 +521,28 @@ final class report {
             return self::compute_matrix_from_raw_logs($course, $start, $end, $groupid, $useridfilter, $empty);
         }
 
-        $cache = \cache::make('local_datcursoheatmap', 'reportdata');
         $cachekey = sha1(json_encode([
             'matrix', $course->id, $start, $end, $groupid, $cohort, state::get('aggrevision', 0),
         ]));
+        // Perf P0: check the per-request static cache before ever touching the MUC 'reportdata'
+        // cache backend -- matrix() is called several times per page render (course map,
+        // before/after compare, prior-period findings, cohort findings) with identical arguments,
+        // and even a warm MUC hit still costs a backend round trip (APCu/Redis) that this avoids
+        // for every call after the first, within one request. See {@see self::$matrixcache}.
+        if (array_key_exists($cachekey, self::$matrixcache)) {
+            return self::$matrixcache[$cachekey];
+        }
+
+        $cache = \cache::make('local_datcursoheatmap', 'reportdata');
         $cached = $cache->get($cachekey);
         if ($cached !== false) {
+            self::$matrixcache[$cachekey] = $cached;
             return $cached;
         }
 
         $data = self::compute_matrix($course, $start, $end, $groupid, $useridfilter, $empty);
         $cache->set($cachekey, $data);
+        self::$matrixcache[$cachekey] = $data;
         return $data;
     }
 
@@ -464,12 +584,17 @@ final class report {
             return ['population' => count($trackable), 'suppressed' => true, 'metrics' => []];
         }
 
-        [$insql, $inparams] = $DB->get_in_or_equal($trackable, SQL_PARAMS_NAMED, 'user');
-        $params = array_merge($inparams, [
+        // Perf P0: deliberately NO `userid IN (...)` (previously hundreds of ids) -- see the
+        // matching comment in {@see self::compute_data()} for why: MariaDB could pick the
+        // single-column userid FK-support index over (courseid, day, cmid, userid), turning this
+        // into a 20+ second query regardless of how selective the IN-list looked on paper. Filter
+        // by courseid + day range only, and intersect with the trackable/cohort population as a PHP
+        // hash set while folding rows below.
+        $params = [
             'courseid' => $course->id,
             'end' => $end,
             'periodstart' => $start - DAYSECS,
-        ]);
+        ];
         $sql = "SELECT cmid, userid,
                        SUM(clicks) AS clicks,
                        SUM(seconds) AS seconds,
@@ -478,7 +603,7 @@ final class report {
                        SUM(rageclicks) AS rageclicks,
                        SUM(deadclicks) AS deadclicks
                   FROM {local_datcursoheatmap_daily}
-                 WHERE courseid = :courseid AND day < :end AND day > :periodstart AND userid $insql
+                 WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
         // B10 bugfix: get_records_sql() keys its return array by the first selected column, which
         // must be unique across the whole resultset or Moodle silently drops every row but the
@@ -490,7 +615,8 @@ final class report {
         $recordset = $DB->get_recordset_sql($sql, $params);
 
         $modinfo = get_fast_modinfo($course);
-        $metrics = self::fold_matrix_rows($recordset, $modinfo, true);
+        $trackableset = array_flip($trackable);
+        $metrics = self::fold_matrix_rows($recordset, $modinfo, true, $trackableset);
         $recordset->close();
         return ['population' => count($trackable), 'suppressed' => false, 'metrics' => $metrics];
     }
@@ -547,23 +673,39 @@ final class report {
         $recordset = $DB->get_recordset_sql($sql, $params);
 
         $modinfo = get_fast_modinfo($course);
-        $metrics = self::fold_matrix_rows($recordset, $modinfo, false);
+        // Raw-logs fallback query above already restricts to `userid $insql` in SQL (this pre-
+        // upgrade path is never the perf-P0 target -- it only runs on a site whose daily table does
+        // not exist yet), so every row here is already trackable; pass the full set through as a
+        // no-op filter rather than duplicating two code paths for fold_matrix_rows().
+        $trackableset = array_flip($trackable);
+        $metrics = self::fold_matrix_rows($recordset, $modinfo, false, $trackableset);
         $recordset->close();
         return ['population' => count($trackable), 'suppressed' => false, 'metrics' => $metrics];
     }
 
     /**
      * Fold (cmid, userid) grain records into per-cm totals plus a distinct "reach" (touched-by)
-     * count, skipping a non-course-page cmid no longer present in modinfo.
+     * count, skipping a non-course-page cmid no longer present in modinfo and any userid not in
+     * the trackable/cohort population (perf P0: the caller's SQL no longer filters by userid, so
+     * this is now the only place that intersection happens for {@see self::compute_matrix()}).
      *
-     * @param iterable $records Rows with cmid, clicks, seconds, maxscroll, views, rageclicks, deadclicks.
+     * @param iterable $records Rows with cmid, userid, clicks, seconds, maxscroll, views, rageclicks, deadclicks.
      * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
      * @param bool $hasfrustration Whether rageclicks/deadclicks columns carry real data.
+     * @param array<int,int> $trackableset Trackable/cohort userids as a hash set (array_flip'd).
      * @return array Per-cmid metrics: views, seconds, scroll, clicks, frustration, reach.
      */
-    private static function fold_matrix_rows(iterable $records, \course_modinfo $modinfo, bool $hasfrustration): array {
+    private static function fold_matrix_rows(
+        iterable $records,
+        \course_modinfo $modinfo,
+        bool $hasfrustration,
+        array $trackableset
+    ): array {
         $byrow = [];
         foreach ($records as $record) {
+            if (!isset($trackableset[(int) $record->userid])) {
+                continue;
+            }
             $cmid = (int) $record->cmid;
             if ($cmid && !isset($modinfo->cms[$cmid])) {
                 continue;

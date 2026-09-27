@@ -1,8 +1,8 @@
 /*
  * Theme-neutral tokens (DD24), with fallbacks that work on both Bootstrap 4.6 (Moodle 4.5 Boost)
  * and 5.3 (Moodle 5.x) — neither of which is assumed to define --bs-* at all versions, hence the
- * nested var() fallback chain. The heat scale itself (item 3) is now a discrete 5-bucket
- * --dchm-scale-* palette defined right below, not a continuous single-hue mix of these tokens.
+ * nested var() fallback chain. The heat scale itself (item 3) is a discrete 6-bucket
+ * --dchm-heat-* palette defined right below, not a continuous single-hue mix of these tokens.
  */
 .local-datcursoheatmap {
     --dchm-accent: var(--bs-primary, var(--primary, #0f6cbf));
@@ -11,26 +11,40 @@
     --dchm-border: var(--bs-border-color, var(--border-color, #ccc));
 
     /*
-     * Item 3: sequential multi-hue colour scale (ColorBrewer YlOrRd, 5 discrete classes) ending in
-     * red, replacing the old single-hue continuous --dchm-level scale. Fixed brand colours (not
-     * theme tokens): the 5 buckets must stay visually distinguishable from each other in both
-     * light and dark mode, which a --dchm-surface-relative color-mix() could not guarantee.
-     * Text-on-swatch colours are WCAG AA-computed (not assumed): against these exact 5 backgrounds,
-     * only bucket 5 (#bd0026) clears 4.5:1 with white text (6.58:1; black only reaches 3.19:1).
-     * Every other bucket -- including the "middle" bucket 3 one might expect to need white -- only
-     * clears 4.5:1 with BLACK text (bucket 3 #fd8d3c: 9.05:1 black vs 2.32:1 white; bucket 4
-     * #f03b20: 5.35:1 black vs 3.93:1 white, i.e. white fails normal-text AA there too).
+     * Unification round ("agrega el mismo esquema de colores para course map"): ONE shared
+     * 6-bucket dark-green -> deep-orange palette, `--dchm-heat-1..6`, used by BOTH the course map
+     * (`.local-datcursoheatmap-cm[data-bucket]`) and the 7x24 calendar
+     * (`.local-datcursoheatmap-calendar-cell[data-bucket]`), replacing the map's own former
+     * 5-bucket ColorBrewer YlOrRd `--dchm-scale-*` set (which the calendar never used) and the
+     * calendar's own former `--dchm-cal-scale-*` set (UI round 8) -- both are gone, this is now the
+     * single source of truth for every heat swatch on the page, so the map's legend and the
+     * calendar's legend (both rendered through the shared templates/legend.mustache partial) always
+     * show the exact same 6 colours. Fixed brand colours (not theme tokens): the 6 buckets must
+     * stay visually distinguishable from each other in both light and dark mode, which a
+     * --dchm-surface-relative color-mix() could not guarantee. Text-on-swatch colours are WCAG
+     * AA-computed (relative-luminance formula, not eyeballed) against both #ffffff and #1a1a1a --
+     * these are the SAME hex values UI round 8 already verified for the calendar, carried over
+     * unchanged now that the map reuses them too:
+     *   1 #0f6b3a vs white: 6.6:1  (dark green, exact zero / least activity)
+     *   2 #18834c vs white: 4.78:1 (green; the cell numbers are small bold text, which does NOT
+     *     qualify for the 3:1 large-text threshold -- that needs >=18.66px bold -- so 4.5:1 applies)
+     *   3 #7bd9a0 vs #1a1a1a: 10.2:1 (light green)
+     *   4 #f2c744 vs #1a1a1a: 10.8:1 (yellow)
+     *   5 #ef9a2e vs #1a1a1a: 7.7:1  (orange)
+     *   6 #c94b0d vs white: 4.7:1   (deep orange, most activity)
      */
-    --dchm-scale-1: #ffffb2;
-    --dchm-scale-2: #fecc5c;
-    --dchm-scale-3: #fd8d3c;
-    --dchm-scale-4: #f03b20;
-    --dchm-scale-5: #bd0026;
-    --dchm-scale-1-text: #1a1a1a;
-    --dchm-scale-2-text: #1a1a1a;
-    --dchm-scale-3-text: #1a1a1a;
-    --dchm-scale-4-text: #1a1a1a;
-    --dchm-scale-5-text: #ffffff;
+    --dchm-heat-1: #0f6b3a;
+    --dchm-heat-2: #18834c; /* 4.78:1 with white bold text (normal-size AA needs 4.5:1). */
+    --dchm-heat-3: #7bd9a0;
+    --dchm-heat-4: #f2c744;
+    --dchm-heat-5: #ef9a2e;
+    --dchm-heat-6: #c94b0d;
+    --dchm-heat-1-text: #ffffff;
+    --dchm-heat-2-text: #ffffff;
+    --dchm-heat-3-text: #1a1a1a;
+    --dchm-heat-4-text: #1a1a1a;
+    --dchm-heat-5-text: #1a1a1a;
+    --dchm-heat-6-text: #ffffff;
 
     /*
      * Round-5 UX rescope: neutral (non-brand) overlay tokens for the compare table's zebra
@@ -404,11 +418,12 @@
     border: 1px solid var(--dchm-border);
 }
 
-.local-datcursoheatmap-legend-swatch-color[data-bucket="1"] { background: var(--dchm-scale-1); }
-.local-datcursoheatmap-legend-swatch-color[data-bucket="2"] { background: var(--dchm-scale-2); }
-.local-datcursoheatmap-legend-swatch-color[data-bucket="3"] { background: var(--dchm-scale-3); }
-.local-datcursoheatmap-legend-swatch-color[data-bucket="4"] { background: var(--dchm-scale-4); }
-.local-datcursoheatmap-legend-swatch-color[data-bucket="5"] { background: var(--dchm-scale-5); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="1"] { background: var(--dchm-heat-1); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="2"] { background: var(--dchm-heat-2); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="3"] { background: var(--dchm-heat-3); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="4"] { background: var(--dchm-heat-4); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="5"] { background: var(--dchm-heat-5); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="6"] { background: var(--dchm-heat-6); }
 
 .local-datcursoheatmap-nodata-sample,
 .local-datcursoheatmap-nodata-pattern {
@@ -662,13 +677,15 @@
     width: 100%;
 }
 
-/* Item 3: discrete YlOrRd bucket, set via data-bucket by report_page.php (first paint) and
-   map.js's recolor() (client-side metric switch) -- see the --dchm-scale-* token comment above. */
-.local-datcursoheatmap-cm[data-bucket="1"] { background: var(--dchm-scale-1); color: var(--dchm-scale-1-text); }
-.local-datcursoheatmap-cm[data-bucket="2"] { background: var(--dchm-scale-2); color: var(--dchm-scale-2-text); }
-.local-datcursoheatmap-cm[data-bucket="3"] { background: var(--dchm-scale-3); color: var(--dchm-scale-3-text); }
-.local-datcursoheatmap-cm[data-bucket="4"] { background: var(--dchm-scale-4); color: var(--dchm-scale-4-text); }
-.local-datcursoheatmap-cm[data-bucket="5"] { background: var(--dchm-scale-5); color: var(--dchm-scale-5-text); }
+/* Item 3: discrete shared heat-scale bucket, set via data-bucket by report_page.php (first paint)
+   and map.js's recolor() (client-side metric switch) -- see the --dchm-heat-* token comment above.
+   Unification round: the SAME 6-bucket palette the calendar cells below also use. */
+.local-datcursoheatmap-cm[data-bucket="1"] { background: var(--dchm-heat-1); color: var(--dchm-heat-1-text); }
+.local-datcursoheatmap-cm[data-bucket="2"] { background: var(--dchm-heat-2); color: var(--dchm-heat-2-text); }
+.local-datcursoheatmap-cm[data-bucket="3"] { background: var(--dchm-heat-3); color: var(--dchm-heat-3-text); }
+.local-datcursoheatmap-cm[data-bucket="4"] { background: var(--dchm-heat-4); color: var(--dchm-heat-4-text); }
+.local-datcursoheatmap-cm[data-bucket="5"] { background: var(--dchm-heat-5); color: var(--dchm-heat-5-text); }
+.local-datcursoheatmap-cm[data-bucket="6"] { background: var(--dchm-heat-6); color: var(--dchm-heat-6-text); }
 
 .local-datcursoheatmap-cm-nodata {
     background: var(--dchm-surface);
@@ -909,9 +926,14 @@
 }
 
 /* Compact grid: 24 hour columns + a date column fit the ~50% middle column without scrolling on
-   desktop; it only scrolls inside its own container on narrow screens (min-width below). */
+   desktop; it only scrolls inside its own container on narrow screens (min-width below).
+   UI round 8 (reference design): `border-spacing` + a transparent border (instead of the old solid
+   1px --dchm-border grid lines) gives a tight, uniform grid with a thin GAP that always reads as
+   --dchm-surface -- i.e. white in light mode -- between cells, whatever bucket colour fills them,
+   rather than a visible border line drawn over the colour. */
 .local-datcursoheatmap-calendar-table {
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 2px;
     width: 100%;
     min-width: 32rem;
     table-layout: fixed;
@@ -919,31 +941,40 @@
 
 .local-datcursoheatmap-calendar-table th,
 .local-datcursoheatmap-calendar-table td {
-    border: 1px solid var(--dchm-border);
-    padding: .25rem 0;
+    border: none;
+    padding: .3rem 0;
     text-align: center;
     font-size: .72rem;
+    font-weight: 700;
     overflow: hidden;
 }
 
 .local-datcursoheatmap-calendar-table th[scope="row"] {
     text-align: left;
     white-space: nowrap;
-    width: 7.5rem;
-    padding: .25rem .4rem;
+    width: 5.5rem;
+    padding: .3rem .4rem;
     text-overflow: ellipsis;
+    font-weight: 600;
 }
 
 .local-datcursoheatmap-calendar-table thead th:first-child {
-    width: 7.5rem;
+    width: 5.5rem;
 }
 
-/* Item 3: same discrete YlOrRd scale as the course map, applied via data-bucket. */
-.local-datcursoheatmap-calendar-cell[data-bucket="1"] { background: var(--dchm-scale-1); color: var(--dchm-scale-1-text); }
-.local-datcursoheatmap-calendar-cell[data-bucket="2"] { background: var(--dchm-scale-2); color: var(--dchm-scale-2-text); }
-.local-datcursoheatmap-calendar-cell[data-bucket="3"] { background: var(--dchm-scale-3); color: var(--dchm-scale-3-text); }
-.local-datcursoheatmap-calendar-cell[data-bucket="4"] { background: var(--dchm-scale-4); color: var(--dchm-scale-4-text); }
-.local-datcursoheatmap-calendar-cell[data-bucket="5"] { background: var(--dchm-scale-5); color: var(--dchm-scale-5-text); }
+.local-datcursoheatmap-calendar-table thead th {
+    font-weight: 600;
+}
+
+/* UI round 8 (binding decision), unification round: the calendar's own 6-bucket dark-green ->
+   deep-orange scale (see the --dchm-heat-* token comment above) -- now the SAME shared palette the
+   course map cells above also use. */
+.local-datcursoheatmap-calendar-cell[data-bucket="1"] { background: var(--dchm-heat-1); color: var(--dchm-heat-1-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="2"] { background: var(--dchm-heat-2); color: var(--dchm-heat-2-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="3"] { background: var(--dchm-heat-3); color: var(--dchm-heat-3-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="4"] { background: var(--dchm-heat-4); color: var(--dchm-heat-4-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="5"] { background: var(--dchm-heat-5); color: var(--dchm-heat-5-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="6"] { background: var(--dchm-heat-6); color: var(--dchm-heat-6-text); }
 
 /*
  * Round-3 UX redesign, item 2 (the reported bug): hovering/focusing a calendar cell used to grow
@@ -968,6 +999,22 @@
 .local-datcursoheatmap-calendar-nodata:focus-visible {
     outline: 3px solid var(--dchm-accent);
     outline-offset: -2px;
+}
+
+/*
+ * UI round 8: the daily-trend chart panel, below the grid in the SAME calendar tab. `max-width:
+ * 100%` on the chart's own root (Moodle core's own chart-output markup) keeps a wide Chart.js
+ * canvas from ever forcing horizontal page scroll at narrow widths (375/768px) -- the calendar's
+ * own grid already scrolls inside `.local-datcursoheatmap-calendar-scroll` above; the chart below
+ * it must never do the same to the whole page.
+ */
+.local-datcursoheatmap-calendar-trend {
+    margin-top: 1.25rem;
+}
+
+.local-datcursoheatmap-calendar-trend .chart-container,
+.local-datcursoheatmap-calendar-trend canvas {
+    max-width: 100%;
 }
 
 /*
@@ -1229,11 +1276,19 @@
     overflow-wrap: anywhere;
 }
 
-.local-datcursoheatmap-legend-segment[data-bucket="1"] { background: var(--dchm-scale-1); }
-.local-datcursoheatmap-legend-segment[data-bucket="2"] { background: var(--dchm-scale-2); }
-.local-datcursoheatmap-legend-segment[data-bucket="3"] { background: var(--dchm-scale-3); }
-.local-datcursoheatmap-legend-segment[data-bucket="4"] { background: var(--dchm-scale-4); }
-.local-datcursoheatmap-legend-segment[data-bucket="5"] { background: var(--dchm-scale-5); }
+/*
+ * Unification round: the map's legend card and the calendar's legend card
+ * (templates/infobar.mustache, `[data-region="calendar-toolbar"]`) both render through the SAME
+ * legend.mustache partial AND now share the exact same 6-bucket --dchm-heat-* palette, so one
+ * unscoped rule set covers both -- the old calendar-only `[data-region="calendar-toolbar"]`
+ * override (UI round 8) is gone, it would now be a no-op duplicate of this same rule.
+ */
+.local-datcursoheatmap-legend-segment[data-bucket="1"] { background: var(--dchm-heat-1); }
+.local-datcursoheatmap-legend-segment[data-bucket="2"] { background: var(--dchm-heat-2); }
+.local-datcursoheatmap-legend-segment[data-bucket="3"] { background: var(--dchm-heat-3); }
+.local-datcursoheatmap-legend-segment[data-bucket="4"] { background: var(--dchm-heat-4); }
+.local-datcursoheatmap-legend-segment[data-bucket="5"] { background: var(--dchm-heat-5); }
+.local-datcursoheatmap-legend-segment[data-bucket="6"] { background: var(--dchm-heat-6); }
 
 .local-datcursoheatmap-legend-ends {
     display: flex;

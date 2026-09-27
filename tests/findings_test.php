@@ -37,6 +37,7 @@ final class findings_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
+        report::reset_request_cache();
     }
 
     /**

@@ -37,21 +37,42 @@ final class report_page implements \renderable, \templatable {
     /** @var string[] Metrics always offered, in display order. */
     private const CORE_METRICS = ['alcance', 'tiempo', 'scroll'];
 
-    /** @var int Number of discrete colour-scale buckets (ColorBrewer YlOrRd, 5-class). */
-    private const LEVEL_BUCKETS = 5;
+    /**
+     * @var int Number of discrete colour-scale buckets, SHARED by the course map and the 7x24
+     * calendar (unification round: "agrega el mismo esquema de colores para course map" -- both
+     * visualizations now render through the SAME 6-step dark-green -> deep-orange palette,
+     * {@see self::HEAT_TOKENS} in styles.css, `--dchm-heat-1..6`). Deliberately a single constant
+     * now (the map used to clamp at 5 buckets, ColorBrewer YlOrRd, with the calendar alone at 6 --
+     * see this constant's own git history for that prior split): bucket 1 is ALWAYS a genuine
+     * recorded zero for both visualizations (never "no data at all", which each caller renders as
+     * its own separate hatched "sin datos" pattern), buckets 2-6 are non-zero, in ascending order.
+     */
+    private const LEVEL_BUCKETS = 6;
 
     /**
      * @var array<string, float[]> UX round 7 (binding user decision #3: "same colour = same
-     * meaning regardless of the dates"): FIXED, absolute upper bounds for buckets 1-4 (bucket 5 is
-     * "more than the last bound"), one list per metric, in that metric's own natural unit -- never
-     * relative to the current date range's own observed maximum any more (the old behaviour this
-     * replaces). `alcance`/`scroll` are already 0-100 percentages; `tiempo`'s bounds are MINUTES
-     * ({@see self::metric_value()}'s own raw value is seconds, converted in
-     * {@see self::metric_fixed_bucket()}); `frustracion`'s are frustration events per CONTRIBUTING
-     * student (never a raw class-wide total, {@see self::metric_value()}'s own `frustracion`
-     * branch). These are the single source of truth for a metric's colour scale: the server-
-     * rendered markup, the JSON island's `metricswatchlabels` (map.js's client-side legend update
-     * on a metric switch) and the legend swatches below all derive from this same table.
+     * meaning regardless of the dates"), extended by the unification round to zero-anchor bucket 1:
+     * FIXED, absolute ascending bounds separating buckets 2-6 (bucket 1 is the singleton "exactly
+     * zero" case, handled directly in {@see self::metric_fixed_bucket()} before this table is ever
+     * consulted -- it holds no bound of its own), one list per metric, in that metric's own natural
+     * unit -- never relative to the current date range's own observed maximum. `alcance`/`scroll`
+     * are already 0-100 percentages; `tiempo`'s bounds are MINUTES ({@see self::metric_value()}'s
+     * own raw value is seconds, converted in {@see self::metric_fixed_bucket()}); `frustracion`'s
+     * are frustration events per CONTRIBUTING student (never a raw class-wide total,
+     * {@see self::metric_value()}'s own `frustracion` branch). These are the single source of
+     * truth for a metric's colour scale: the server-rendered markup, the JSON island's
+     * `metricswatchlabels` (map.js's client-side legend update on a metric switch) and the legend
+     * swatches below all derive from this same table.
+     *
+     * Bucketing convention (half-open intervals, documented once here rather than re-derived per
+     * caller): for domain value v and this metric's own bounds [b1, b2, b3, b4] --
+     *   bucket 1: v == 0 (exact zero, a real recorded value, never "no data")
+     *   bucket 2: 0 < v < b1
+     *   bucket 3: b1 <= v < b2
+     *   bucket 4: b2 <= v < b3
+     *   bucket 5: b3 <= v < b4
+     *   bucket 6: v >= b4
+     * Every non-negative value therefore lands in exactly one bucket, with no gap or overlap.
      */
     private const METRIC_THRESHOLDS = [
         'alcance' => [20.0, 40.0, 60.0, 80.0],
@@ -463,8 +484,11 @@ final class report_page implements \renderable, \templatable {
         // partial is only ever included scoped as `{{#calendar}}...{{/calendar}}`, so a key meant
         // for it must live inside that same sub-object, never rely on a cross-scope Mustache
         // fallback.
-        $context['calendar'] = $this->export_calendar($this->extra['rawcalendar'] ?? null)
-            + ['filters' => $this->extra['calfilters'] ?? null];
+        $context['calendar'] = $this->export_calendar(
+            $this->extra['rawcalendar'] ?? null,
+            $this->extra['rawcalendartrend'] ?? null,
+            $this->build_calendar_trend_chart($output, $this->extra['rawcalendartrend'] ?? null)
+        ) + ['filters' => $this->extra['calfilters'] ?? null];
         $context['compare'] = $this->export_compare($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
 
@@ -474,7 +498,8 @@ final class report_page implements \renderable, \templatable {
         $severityrank = ['high' => 0, 'warn' => 1, 'info' => 2];
 
         unset($this->extra['rawfindings'], $this->extra['rawtrendfindings'],
-            $this->extra['rawcalendar'], $this->extra['rawcompare'], $this->extra['calfilters']);
+            $this->extra['rawcalendar'], $this->extra['rawcalendartrend'],
+            $this->extra['rawcompare'], $this->extra['calfilters']);
 
         // `mapfilters`/`cmpfilters`/`fndfilters` (view.php) stay in `$this->extra` and merge in
         // via the `+` below, unchanged -- report.mustache/compare.mustache/findings.mustache are
@@ -553,40 +578,99 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * Render the calendar's daily-trend line chart (UI round 8) via Moodle's own chart API
+     * (`\core\chart_line` + `\core\chart_series`, rendered through `$output->render($chart)`):
+     * Moodle ships Chart.js through its OWN AMD modules (`core/chart_output_chartjs`), so this
+     * plugin's own AMD builds need no new dependency at all -- {@see \local_datcursoheatmap\local
+     * \calendar::daily_trend()} supplies the data, this method only shapes it into the chart
+     * object and lets core render the `<canvas>` + data island markup.
+     *
+     * Verified against this site's own Moodle 5.1 `chart_series`/`chart_line` (both `set_fill()`
+     * and `set_smooth()` exist on the series, confirmed by reading `public/lib/classes/chart_*.php`
+     * in the running container rather than assumed): a smooth line, no area fill under it.
+     *
+     * UX feedback round (binding): the area fill made the chart read as a thick, solid block
+     * rather than a legible line, so `set_fill(false)` replaces the earlier `set_fill('origin')`.
+     * `chart_series`/`chart_line` (`public/lib/classes/chart_series.php`, `chart_line.php` in this
+     * Moodle 5.1 checkout) expose exactly `set_color()`, `set_colors()`, `set_smooth()`,
+     * `set_fill()`, `set_labels()`, `set_type()`, `set_xaxis()`/`set_yaxis()` -- no line-width or
+     * point-radius setter exists anywhere on the series, the chart, or `chart_base`, so a thinner
+     * line / explicitly-sized per-day point markers are NOT achievable through this API without
+     * patching Moodle core or shipping a bespoke Chart.js config; not attempted here.
+     *
+     * @param \renderer_base $output Renderer to render the chart through (this class's own
+     *                      {@see self::export_for_template()} parameter -- {@see self::export_calendar()}
+     *                      itself never receives $output, so this is built by the caller and passed
+     *                      in as an already-rendered string, not built inside export_calendar()).
+     * @param ?array $trend {@see \local_datcursoheatmap\local\calendar::daily_trend()} result, or null.
+     * @return string Rendered chart HTML, or '' when unavailable/suppressed/empty.
+     */
+    private function build_calendar_trend_chart(\renderer_base $output, ?array $trend): string {
+        if ($trend === null || !$trend['available'] || $trend['suppressed'] || empty($trend['days'])) {
+            return '';
+        }
+
+        $labels = [];
+        $values = [];
+        foreach ($trend['days'] as $day) {
+            $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $day['date'], new \DateTimeZone('UTC'));
+            $labels[] = $moment !== false ? userdate($moment->getTimestamp(), '%d %b') : $day['date'];
+            $values[] = (int) $day['count'];
+        }
+
+        $series = new \core\chart_series(get_string('calendar:trendserieslabel', 'local_datcursoheatmap'), $values);
+        $series->set_smooth(true);
+        // UX feedback round (binding): no area fill -- it read as a thick, solid block rather than
+        // a legible line. `false` (Chart.js `fill: false`, passed through verbatim by
+        // core/chart_output_chartjs) draws a plain line with no area underneath it.
+        $series->set_fill(false);
+        $series->set_color('#0f6cbf');
+
+        $chart = new \core\chart_line();
+        $chart->set_smooth(true);
+        $chart->add_series($series);
+        $chart->set_labels($labels);
+        $chart->set_title(get_string('calendar:trendheading', 'local_datcursoheatmap'));
+
+        return $output->render($chart);
+    }
+
+    /**
      * Turn {@see \local_datcursoheatmap\local\calendar::build()}'s raw grid into a template-ready
      * 7x24 table: day names and the per-cell accessible label are resolved here (never in the
      * calendar class itself, which stays pure data), so the same raw grid could back a future
      * non-HTML consumer unchanged.
      *
-     * UX round 7 (item 2, binding user feedback: "if I choose the last 7 days I expect to see
-     * those 7 days ... heatmaps must be simpler"): the raw grid now carries its own `mode`
-     * ({@see \local_datcursoheatmap\local\calendar::build()}'s own docblock) -- `date` (one row per
-     * REAL calendar date, exact counts) for a range of at most 31 days, `weekly` (the original
-     * weekday x hour average) for a longer one. This method branches on it to build each row's own
-     * label/aria-text with the right wording (a real date never says "on average"; a weekday-
-     * average row always does), but both modes share the same per-cell shape afterwards
-     * (`isdatemode` lets calendar.mustache pick the right title/subtitle without duplicating the
-     * whole template).
+     * UI round 8 (binding decision, replaces UX round 7's two-mode design): the old `weekly`
+     * weekday-averaged fallback is GONE -- every row is now a REAL calendar date, always (`mode` is
+     * always `date`, {@see \local_datcursoheatmap\local\calendar::build()}'s own docblock), so this
+     * method no longer branches on it at all.
      *
      * @param ?array $raw {@see \local_datcursoheatmap\local\calendar::build()} result, or null.
+     * @param ?array $trend {@see \local_datcursoheatmap\local\calendar::daily_trend()} result, or
+     *                      null when not computed (e.g. no range resolved at all).
+     * @param string $trendchart Pre-rendered `\core\chart_line` HTML (built by the caller, which
+     *                      holds the `\renderer_base` this class's own {@see self::export_for_template()}
+     *                      only receives as a parameter, never stores) -- empty when the trend is
+     *                      unavailable/suppressed.
      * @return array{available: bool, suppressed: bool, isdatemode: bool, rows: array, hours: array,
-     *               timezone: string, population: int}
+     *               timezone: string, population: int, hastrend: bool, trendchart: string}
      *              Note: the caller ({@see self::export_for_template()}) always adds its own
      *              `filters` key (round-4 UX rescope: the calendar tab's own filters row) on top
      *              of whatever this method returns; it is never built in here.
      */
-    private function export_calendar(?array $raw): array {
+    private function export_calendar(?array $raw, ?array $trend, string $trendchart): array {
         $empty = ['available' => false, 'suppressed' => false, 'isdatemode' => false, 'rows' => [],
-            'hours' => [], 'timezone' => '', 'population' => 0];
+            'hours' => [], 'timezone' => '', 'population' => 0, 'hastrend' => false, 'trendchart' => ''];
         if ($raw === null || !$raw['available']) {
             return $empty;
         }
         if ($raw['suppressed']) {
             return ['available' => true, 'suppressed' => true, 'isdatemode' => false, 'rows' => [],
-                'hours' => [], 'timezone' => '', 'population' => $raw['population']];
+                'hours' => [], 'timezone' => '', 'population' => $raw['population'],
+                'hastrend' => false, 'trendchart' => ''];
         }
 
-        $isdatemode = ($raw['mode'] ?? 'weekly') === 'date';
         $population = $raw['population'];
 
         $daynames = [
@@ -601,48 +685,31 @@ final class report_page implements \renderable, \templatable {
 
         $rows = [];
         foreach ($raw['grid'] as $row) {
-            if ($isdatemode) {
-                // A real date's own short label ("Lun 21 sep"): weekday name + day-of-month +
-                // localized abbreviated month, built from the date string calendar.php already
-                // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
-                // which would need the timezone threaded through here again).
-                $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($raw['timezone']));
-                $daylabel = get_string('calendar:datelabel', 'local_datcursoheatmap', (object) [
-                    'weekday' => $daynames[$row['dow']],
-                    'day' => (int) $moment->format('j'),
-                    'month' => userdate($moment->getTimestamp(), '%b'),
-                ]);
-                $cells = array_map(function (array $cell) use ($daylabel, $population): array {
-                    $display = $cell['nodata'] ? get_string('nodata', 'local_datcursoheatmap') : (string) $cell['count'];
-                    return [
-                        'hour' => $cell['hour'],
-                        'nodata' => $cell['nodata'],
-                        'bucket' => $cell['nodata'] ? 0 : self::calendar_bucket_for_count($cell['count'], $population),
-                        'display' => $display,
-                        'label' => get_string('calendar:cellariadate', 'local_datcursoheatmap', (object) [
-                            'day' => $daylabel, 'hour' => $cell['hour'], 'value' => $display,
-                        ]),
-                    ];
-                }, $row['cells']);
-                $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
-                continue;
-            }
-
-            $cells = array_map(function (array $cell) use ($daynames, $row, $population): array {
-                $display = $cell['nodata']
-                    ? get_string('nodata', 'local_datcursoheatmap')
-                    : format_float($cell['avg'], 1);
+            // A real date's own short label ("Lun 21 sep"): weekday name + day-of-month +
+            // localized abbreviated month, built from the date string calendar.php already
+            // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
+            // which would need the timezone threaded through here again).
+            $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($raw['timezone']));
+            $daylabel = get_string('calendar:datelabel', 'local_datcursoheatmap', (object) [
+                'weekday' => get_string('dayshort:' . $row['dow'], 'local_datcursoheatmap'),
+                'day' => (int) $moment->format('j'),
+                'month' => userdate($moment->getTimestamp(), '%b'),
+            ]);
+            // Round-9 perf/a11y fix: no more per-cell accessible label built here -- 744 of them
+            // doubled this template's markup weight for nothing a real <table>'s own <th scope>
+            // headers don't already give a screen reader for free. amd/src/calendar.js now builds
+            // its own hover status text client-side from those same headers plus the cell's own
+            // text, via a format string exported once on the table (see calendar.mustache).
+            $cells = array_map(function (array $cell) use ($population): array {
+                $display = $cell['nodata'] ? get_string('nodata', 'local_datcursoheatmap') : (string) $cell['count'];
                 return [
                     'hour' => $cell['hour'],
                     'nodata' => $cell['nodata'],
-                    'bucket' => $cell['nodata'] ? 0 : self::calendar_bucket_for_count((int) round($cell['avg']), $population),
+                    'bucket' => $cell['nodata'] ? 0 : self::calendar_bucket_for_count($cell['count'], $population),
                     'display' => $display,
-                    'label' => get_string('calendar:cellaria', 'local_datcursoheatmap', (object) [
-                        'day' => $daynames[$row['dow']], 'hour' => $cell['hour'], 'value' => $display,
-                    ]),
                 ];
             }, $row['cells']);
-            $rows[] = ['dayname' => $daynames[$row['dow']], 'cells' => $cells];
+            $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
         }
 
         $hours = [];
@@ -650,10 +717,12 @@ final class report_page implements \renderable, \templatable {
             $hours[] = ['hour' => sprintf('%02d', $hour)];
         }
 
+        $hastrend = $trend !== null && $trend['available'] && !$trend['suppressed'] && $trendchart !== '';
+
         return [
             'available' => true,
             'suppressed' => false,
-            'isdatemode' => $isdatemode,
+            'isdatemode' => true,
             'rows' => $rows,
             'hours' => $hours,
             // Item 3 (fixed colour scale): the calendar's own legend is bucketed against the
@@ -664,12 +733,15 @@ final class report_page implements \renderable, \templatable {
             // Item 2 (round-3 UX redesign): the calendar toolbar reuses the SAME legend partial as
             // the course map toolbar (templates/legend.mustache), which reads a generic
             // `legendunit` key -- this is the calendar's own short unit phrase, parallel to the map
-            // toolbar's per-metric `unitlabel:<metric>` strings, not the longer
-            // `calendar:legendcaption` sentence the old, calendar-only legend markup used.
-            // Date mode shows exact headcounts per hour; weekly mode averages per weekday-hour.
-            'legendunit' => get_string($isdatemode ? 'unitlabel:calendar:date' : 'unitlabel:calendar', 'local_datcursoheatmap'),
+            // toolbar's per-metric `unitlabel:<metric>` strings.
+            'legendunit' => get_string('unitlabel:calendar:date', 'local_datcursoheatmap'),
             'timezone' => $raw['timezone'],
             'population' => $population,
+            // UI round 8: the daily-trend line/area chart rendered BELOW the grid, same panel.
+            // Pre-rendered server-side HTML (never built here, see this method's own docblock for
+            // why) -- suppressed exactly like the grid itself (k-anonymity), never merely empty.
+            'hastrend' => $hastrend,
+            'trendchart' => $hastrend ? $trendchart : '',
         ];
     }
 
@@ -896,21 +968,28 @@ final class report_page implements \renderable, \templatable {
     /**
      * Quantize one metric's raw value into one of {@see self::LEVEL_BUCKETS} discrete colour-scale
      * buckets, using that metric's own FIXED, absolute thresholds ({@see self::METRIC_THRESHOLDS},
-     * UX round 7 binding decision #3) -- never relative to the current date range's own observed
-     * maximum (the behaviour this replaces): the same raw value always lands in the same bucket
-     * regardless of which dates are selected or how many other cms have data, so "same colour =
-     * same meaning" holds across the whole report and over time.
+     * UX round 7 binding decision #3, extended by the unification round to zero-anchor bucket 1
+     * -- see that constant's own docblock for the exact half-open convention) -- never relative to
+     * the current date range's own observed maximum (the behaviour this replaces): the same raw
+     * value always lands in the same bucket regardless of which dates are selected or how many
+     * other cms have data, so "same colour = same meaning" holds across the whole report and over
+     * time. Mirrors the calendar's own zero-handling ({@see self::calendar_bucket_for_count()}): an
+     * exact zero is bucket 1, a real recorded value, never confused with "no data at all" (the
+     * caller's own `nodata` flag, checked before this is ever reached, {@see self::export_cm()}).
      *
      * @param string $metricname Metric name.
      * @param float $rawvalue Raw value, in {@see self::metric_value()}'s own units for this metric
      *                        (a percentage for alcance/scroll, SECONDS for tiempo, frustration
      *                        events per contributing student for frustracion).
-     * @return int Bucket, 1 (lightest/coolest) to {@see self::LEVEL_BUCKETS} (darkest/warmest = red).
+     * @return int Bucket, 1 (exact zero) to {@see self::LEVEL_BUCKETS} (darkest/warmest = deep orange).
      */
     private static function metric_fixed_bucket(string $metricname, float $rawvalue): int {
         $domainvalue = $metricname === 'tiempo' ? $rawvalue / 60 : $rawvalue;
+        if ($domainvalue <= 0.0) {
+            return 1;
+        }
         $bounds = self::METRIC_THRESHOLDS[$metricname] ?? self::METRIC_THRESHOLDS['alcance'];
-        $bucket = 1;
+        $bucket = 2;
         foreach ($bounds as $bound) {
             if ($domainvalue < $bound) {
                 break;
@@ -921,11 +1000,12 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 5 legend swatches for ONE metric (item 3), one per colour-scale bucket, each carrying
-     * its own FIXED, localized, unit-labelled range (e.g. "20–40%", "5–15 min", "1–2") straight
-     * from {@see self::METRIC_THRESHOLDS} -- never a generic 0-100 range shared by every metric
-     * (the behaviour this replaces): switching metric changes what a bucket MEANS, so its own
-     * legend label must say so.
+     * The 6 legend swatches for ONE metric (item 3; unification round: grew from 5 to 6, bucket 1
+     * now a dedicated "exact zero" swatch, mirroring the calendar's own zero-anchored bucket 1),
+     * one per colour-scale bucket, each carrying its own FIXED, localized, unit-labelled range
+     * (e.g. "0%", "1–20%", "20–40%", "5–15 min", "1–2") straight from {@see self::METRIC_THRESHOLDS}
+     * -- never a generic 0-100 range shared by every metric (the behaviour this replaces):
+     * switching metric changes what a bucket MEANS, so its own legend label must say so.
      *
      * @param string $metricname Metric name.
      * @return array{bucket: int, rangelabel: string}[]
@@ -947,13 +1027,14 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 5 legend swatches for the 7x24 CALENDAR (item 3): FIXED per course (bounds derive only
-     * from the course's own trackable population, never from which dates are selected), so the
-     * same colour always means the same share of the class regardless of the chosen range. Bucket
-     * 1 is a genuine recorded zero (never confused with "no data at all", which the calendar
-     * already renders as its own distinct "sin datos" pattern); buckets 2-5 are the population
-     * shares the spec calls for (≤10%/≤25%/≤50%/>50%), shown here as the resulting ABSOLUTE
-     * headcounts (spec: "the legend shows the resulting absolute numbers").
+     * The 6 legend swatches for the 7x24 CALENDAR (item 3; UI round 8: grew from 5 to 6 buckets):
+     * FIXED per course (bounds derive only from the course's own trackable population, never from
+     * which dates are selected), so the same colour always means the same share of the class
+     * regardless of the chosen range. Bucket 1 is a genuine recorded zero (never confused with "no
+     * data at all", which the calendar already renders as its own distinct "sin datos" pattern);
+     * buckets 2-6 are the population shares UI round 8 calls for (≤5%/≤10%/≤25%/≤50%/>50%), shown
+     * here as the resulting ABSOLUTE headcounts (spec: "the legend shows the resulting absolute
+     * numbers").
      *
      * @param int $population Trackable population for this course/group (never cohort-filtered:
      *                        the calendar has no cohort control at all, see {@see calendar}'s own
@@ -961,13 +1042,14 @@ final class report_page implements \renderable, \templatable {
      * @return array{bucket: int, rangelabel: string}[]
      */
     private static function calendar_legend_swatches(int $population): array {
-        [$b1, $b2, $b3, $b4] = self::calendar_population_bounds($population);
+        [$b1, $b2, $b3, $b4, $b5] = self::calendar_population_bounds($population);
         $labels = [
             get_string('legend:zero', 'local_datcursoheatmap'),
             self::range_or_single($b1 + 1, $b2),
             self::range_or_single($b2 + 1, $b3),
             self::range_or_single($b3 + 1, $b4),
-            get_string('legend:morethan', 'local_datcursoheatmap', $b4 + 1),
+            self::range_or_single($b4 + 1, $b5),
+            get_string('legend:morethan', 'local_datcursoheatmap', $b5 + 1),
         ];
         $swatches = [];
         foreach ($labels as $index => $label) {
@@ -977,33 +1059,37 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 3 ascending headcount bounds separating the calendar's 4 non-zero buckets (item 3):
-     * ≤10%/≤25%/≤50% of the trackable population, each rounded UP to the nearest whole student (a
-     * fractional threshold, e.g. "10% of 12 students" = 1.2, must still mean "1 student already
-     * crosses into the next bucket", never silently round down to 1.0 and require 2). Clamped
-     * non-decreasing so a very small population (where two thresholds round to the same headcount)
-     * never produces an inverted or empty bucket range.
+     * The 4 ascending headcount bounds separating the calendar's 5 non-zero buckets (item 3; UI
+     * round 8: one more threshold than before, 5%/10%/25%/50% instead of 10%/25%/50%): each rounded
+     * UP to the nearest whole student (a fractional threshold, e.g. "10% of 12 students" = 1.2,
+     * must still mean "1 student already crosses into the next bucket", never silently round down
+     * to 1.0 and require 2). Clamped non-decreasing so a very small population (where two
+     * thresholds round to the same headcount) never produces an inverted or empty bucket range.
      *
      * @param int $population Trackable population.
-     * @return int[] [$b1 (always 0), $b2, $b3, $b4] upper bounds for buckets 1-4.
+     * @return int[] [$b1 (always 0), $b2, $b3, $b4, $b5] upper bounds for buckets 1-5.
      */
     private static function calendar_population_bounds(int $population): array {
         $b1 = 0;
-        $b2 = max($b1, (int) ceil($population * 0.10));
-        $b3 = max($b2, (int) ceil($population * 0.25));
-        $b4 = max($b3, (int) ceil($population * 0.50));
-        return [$b1, $b2, $b3, $b4];
+        $b2 = max($b1, (int) ceil($population * 0.05));
+        $b3 = max($b2, (int) ceil($population * 0.10));
+        $b4 = max($b3, (int) ceil($population * 0.25));
+        $b5 = max($b4, (int) ceil($population * 0.50));
+        return [$b1, $b2, $b3, $b4, $b5];
     }
 
     /**
      * Bucket one calendar cell's real headcount against {@see self::calendar_population_bounds()}
-     * (item 3): a genuine zero is always bucket 1 (distinct from "no data at all", handled entirely
-     * by the caller's own `nodata` flag before this is ever called).
+     * (item 3; UI round 8: 5 bounds separating {@see self::LEVEL_BUCKETS} 6 buckets, the SAME
+     * bucket count the course map now shares, unification round): a genuine zero is always bucket 1
+     * (distinct from "no data at all", handled entirely by the caller's own `nodata` flag before
+     * this is ever called) -- exactly the same zero-anchoring convention
+     * {@see self::metric_fixed_bucket()} now uses for the map.
      *
-     * @param int $count Active-student headcount for this cell (an exact count in `date` mode, a
-     *                   rounded average in `weekly` mode).
+     * @param int $count Active-student headcount for this cell (an exact count, `date` mode is the
+     *                   only mode left, UI round 8).
      * @param int $population Trackable population.
-     * @return int Bucket, 1-5.
+     * @return int Bucket, 1-6.
      */
     private static function calendar_bucket_for_count(int $count, int $population): int {
         if ($count <= 0) {

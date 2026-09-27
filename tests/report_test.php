@@ -34,10 +34,16 @@ final class report_test extends \advanced_testcase {
      * population::trackable_userids() directly, outside any aggregator::run() cycle that would
      * otherwise clear it, so a stale entry from an earlier test can leak in here whenever Moodle's
      * PHPUnit id-reset makes two tests' courses share the same numeric id.
+     *
+     * Perf P0: {@see report::$matrixcache} is the same kind of process-lifetime static (added so
+     * matrix() only pays for one MUC-cache round trip per distinct args per request); it needs the
+     * same explicit reset for the same reason -- resetAfterTest() rolls back the DB and purges the
+     * MUC cache, but never touches a plain PHP static array.
      */
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
+        report::reset_request_cache();
     }
 
     /** Date filters use an exclusive end and reject invalid input. */
@@ -50,12 +56,28 @@ final class report_test extends \advanced_testcase {
         report::date_filters('2026-02-30', '2026-03-01');
     }
 
-    /** Date filters reject backwards and excessive windows. */
-    public function test_date_range_limit(): void {
+    /**
+     * UI round 8 (binding decision, "never throw"): a range longer than $maxdays is CLAMPED to end
+     * at the requested "to" date, never rejected with an exception -- the old "reject windows over
+     * 365 days" behaviour this replaces.
+     */
+    public function test_date_range_over_the_cap_is_clamped_not_rejected(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
-        $this->expectException(\moodle_exception::class);
-        report::date_filters('2024-01-01', '2026-01-01');
+        $filters = report::date_filters('2024-01-01', '2026-01-01', 180);
+        $this->assertTrue($filters['clamped']);
+        $this->assertSame('2024-01-01', $filters['requestedfrom']);
+        $this->assertSame('2026-01-01', $filters['to']);
+        $this->assertSame(180, (int) round(($filters['end'] - $filters['start']) / DAYSECS));
+    }
+
+    /** A range within the cap is never clamped. */
+    public function test_date_range_within_the_cap_is_not_clamped(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $filters = report::date_filters('2026-01-01', '2026-01-10', 31);
+        $this->assertFalse($filters['clamped']);
+        $this->assertSame('2026-01-01', $filters['from']);
     }
 
     /** An end before the beginning is invalid. */
