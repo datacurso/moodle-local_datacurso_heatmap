@@ -35,13 +35,21 @@ function local_datcursoheatmap_inject_tracker(): void {
     if (during_initial_install() || !isloggedin() || isguestuser() || empty($COURSE->id) || $COURSE->id == SITEID) {
         return;
     }
-    if (optional_param('datcursoheatmappreview', 0, PARAM_BOOL)) {
+    if (!\local_datcursoheatmap\local\config::is_enabled()) {
+        return;
+    }
+    $types = \local_datcursoheatmap\local\config::track_types();
+    if (!$types) {
         return;
     }
 
-    $iscourseview = str_starts_with($PAGE->pagetype, 'course-view-');
-    $ismodulepage = str_starts_with($PAGE->pagetype, 'mod-') && $PAGE->cm;
-    if (!$iscourseview && !$ismodulepage) {
+    // D10/B8 (1.10): the tracker only ever runs on a single activity's own page now, with the
+    // cmid injected server-side. A course overview listing (course-view-*) is no longer a
+    // tracked page at all: tracker.js's own click handler stopped resolving "which OTHER module
+    // on the page was clicked" back in B4/D10, and the report's own map (course_map.php) is built
+    // entirely from modinfo/aggregates, never from a live, in-DOM course rendering to compare
+    // against.
+    if (!str_starts_with($PAGE->pagetype, 'mod-') || !$PAGE->cm) {
         return;
     }
 
@@ -52,24 +60,19 @@ function local_datcursoheatmap_inject_tracker(): void {
         return;
     }
 
-    $cmids = [];
-    $modinfo = get_fast_modinfo($COURSE, $USER->id);
-    foreach ($modinfo->get_cms() as $cm) {
-        if ($cm->uservisible && !$cm->deletioninprogress) {
-            $cmids[] = (int)$cm->id;
-        }
-    }
-    $cmid = $ismodulepage ? (int)$PAGE->cm->id : 0;
-    if ($cmid && !in_array($cmid, $cmids, true)) {
+    $cm = $PAGE->cm;
+    if (!$cm->uservisible || $cm->deletioninprogress) {
         return;
     }
 
     $PAGE->requires->js_call_amd('local_datcursoheatmap/tracker', 'init', [[
         'courseid' => (int)$COURSE->id,
-        'cmid' => $cmid,
-        'cmids' => $cmids,
+        'cmid' => (int)$cm->id,
         'sesskey' => sesskey(),
         'endpoint' => (new moodle_url('/local/datcursoheatmap/ajax/save_batch.php'))->out(false),
+        'interval' => \local_datcursoheatmap\local\config::flush_interval() * 1000,
+        'idle' => \local_datcursoheatmap\local\config::idle_timeout() * 1000,
+        'types' => $types,
     ]]);
 }
 

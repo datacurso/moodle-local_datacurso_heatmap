@@ -25,16 +25,48 @@ namespace local_datcursoheatmap;
  */
 class observer {
     /**
-     * Erase course logs immediately instead of leaving data undiscoverable by Privacy API.
+     * Erase course logs and aggregates immediately instead of leaving data undiscoverable by the
+     * Privacy API.
      *
      * The course and its context no longer exist when this event is dispatched.
      * Use the event object ID, not a context lookup or the current user's course.
+     *
+     * The daily/hourly/frustkind/interventions cascade is guarded by `table_exists()`: this
+     * observer is registered and fires on the live, shared site before the P0/P3 aggregation
+     * schema exists there (HARD RULES — course deletion must not fatal on a pre-upgrade site).
+     * Raw logs deletion is unconditional and unchanged from before this batch.
+     *
+     * `local_datcursoheatmap_intrecip` has no courseid of its own (design), so its rows are
+     * deleted via the interventions they belong to, in the same pass as the interventions
+     * themselves, before those parent rows are removed.
      *
      * @param \core\event\course_deleted $event The deleted course event.
      * @return void
      */
     public static function course_deleted(\core\event\course_deleted $event): void {
         global $DB;
-        $DB->delete_records('local_datcursoheatmap_logs', ['courseid' => (int) $event->objectid]);
+        $courseid = (int) $event->objectid;
+        $DB->delete_records('local_datcursoheatmap_logs', ['courseid' => $courseid]);
+        $dbman = $DB->get_manager();
+        if ($dbman->table_exists('local_datcursoheatmap_daily')) {
+            $DB->delete_records('local_datcursoheatmap_daily', ['courseid' => $courseid]);
+        }
+        if ($dbman->table_exists('local_datcursoheatmap_hourly')) {
+            $DB->delete_records('local_datcursoheatmap_hourly', ['courseid' => $courseid]);
+        }
+        if ($dbman->table_exists('local_datcursoheatmap_frustkind')) {
+            $DB->delete_records('local_datcursoheatmap_frustkind', ['courseid' => $courseid]);
+        }
+        if ($dbman->table_exists('local_datcursoheatmap_interventions')) {
+            if ($dbman->table_exists('local_datcursoheatmap_intrecip')) {
+                $interventionids = $DB->get_fieldset_select(
+                    'local_datcursoheatmap_interventions', 'id', 'courseid = :courseid', ['courseid' => $courseid]
+                );
+                if ($interventionids) {
+                    $DB->delete_records_list('local_datcursoheatmap_intrecip', 'interventionid', $interventionids);
+                }
+            }
+            $DB->delete_records('local_datcursoheatmap_interventions', ['courseid' => $courseid]);
+        }
     }
 }
