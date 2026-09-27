@@ -1,0 +1,453 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\output;
+
+use local_datcursoheatmap\local\population;
+
+/**
+ * Report page export tests (B11 live-smoke-test fixes): finding/trend card activity names,
+ * the "average time per student" tiempo metric, and hiding untrackable-empty sections.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datcursoheatmap\output\report_page
+ */
+final class report_page_test extends \advanced_testcase {
+    /**
+     * {@see population::$cache} is a process-lifetime static cache with no per-test invalidation
+     * (see the matching note in population_test::setUp()); export_for_template() calls
+     * report::matrix() -> population::trackable_userids() directly.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+    }
+
+    /** Minimal $extra a real view.php would supply, enough for export_for_template() not to warn. */
+    private function base_extra(int $start, int $end): array {
+        return [
+            'start' => $start,
+            'end' => $end,
+            'rawfindings' => [],
+            'rawtrendfindings' => [],
+            'rawcalendar' => null,
+            'rawcompare' => null,
+        ];
+    }
+
+    /** One finding struct, matching {@see \local_datcursoheatmap\local\findings::build()}'s shape. */
+    private function finding(string $type, ?int $cmid, string $text, ?int $sectionid = null): array {
+        return [
+            'type' => $type,
+            'ruleversion' => 1,
+            'cmid' => $cmid,
+            'cohort' => null,
+            'metric' => 'alcance',
+            'value' => 20.0,
+            'baseline' => 100.0,
+            'severity' => 'warn',
+            'suggestedcauses' => ['notpromoted', 'duedatefar'],
+            'text' => $text,
+            'sectionid' => $sectionid,
+        ];
+    }
+
+    /**
+     * B11 bugfix: two findings of the same type with similar values were visually
+     * indistinguishable cards -- nothing in the exported context named which activity either one
+     * was about. Every finding/trend card with a `cmid` must now carry its own resolved name.
+     */
+    public function test_findings_and_trend_findings_carry_a_resolved_activity_name(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $pagea = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Page A']);
+        $pageb = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Page B']);
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawfindings'] = [
+            $this->finding('coldactivity', (int) $pagea->cmid, 'Low recent activity: 2 views, 20% of the course median (10.0).'),
+            $this->finding('coldactivity', (int) $pageb->cmid, 'Low recent activity: 4 views, 17% of the course median (23.0).'),
+        ];
+        $extra['rawtrendfindings'] = [
+            $this->finding('trend', (int) $pagea->cmid, 'Reach dropped 24 percentage points, from 60% to 36%, between the two selected ranges.'),
+        ];
+
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $this->assertCount(2, $context['findings']);
+        $this->assertSame('Page A', $context['findings'][0]['name']);
+        $this->assertTrue($context['findings'][0]['hasname']);
+        $this->assertSame('Page B', $context['findings'][1]['name']);
+        $this->assertNotSame(
+            $context['findings'][0]['name'],
+            $context['findings'][1]['name'],
+            'Two findings about different activities must never resolve to the same (or no) name.'
+        );
+
+        $this->assertCount(1, $context['trendfindings']);
+        $this->assertSame('Page A', $context['trendfindings'][0]['name']);
+        $this->assertTrue($context['trendfindings'][0]['hasname']);
+    }
+
+    /**
+     * A finding with no `cmid` (e.g. a section-wide or course-wide finding) has no cm to resolve a
+     * name from; the export must say so explicitly (`hasname` false) rather than guess.
+     */
+    public function test_finding_without_cmid_has_no_name(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawfindings'] = [$this->finding('sectiondrop', null, '"Week 1" dropped 40 percentage points of reach.')];
+
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $this->assertFalse($context['findings'][0]['hasname']);
+        $this->assertNull($context['findings'][0]['name']);
+    }
+
+    /**
+     * Tech debt fix: a section-drop finding carries `cmid` => 0 (not tied to a single activity,
+     * {@see \local_datcursoheatmap\local\findings::build()}'s own convention) and its own
+     * `sectionid`. The export must resolve its target from that `sectionid` directly (never a
+     * regex over `text`), must NOT show "Página del curso" (that cmid-0 name is reserved for a
+     * real course-page finding), and must NOT expose it as `hascmid` (its cmid is not a real
+     * per-activity target, the section is).
+     */
+    public function test_section_drop_finding_resolves_its_target_from_sectionid_not_cmid(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawfindings'] = [
+            $this->finding('sectiondrop', 0, '"Week 1" dropped 40 percentage points of reach.', 42),
+        ];
+
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $finding = $context['findings'][0];
+        $this->assertFalse($finding['hasname']);
+        $this->assertNull($finding['name']);
+        $this->assertFalse($finding['hascmid'], 'cmid 0 on a section-level finding is not a real per-activity target.');
+        $this->assertNull($finding['cmid']);
+        $this->assertTrue($finding['hassectionid']);
+        $this->assertSame(42, $finding['sectionid']);
+        $this->assertTrue($finding['hastarget']);
+    }
+
+    /**
+     * B11 bugfix: the causes DATA contract the template renders from. `hascauses` must be true and
+     * `causes` must be a non-empty list of resolved, localized strings (never empty, never the raw
+     * cause ids) whenever the underlying finding carries `suggestedcauses`.
+     */
+    public function test_finding_causes_are_resolved_and_non_empty(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawfindings'] = [$this->finding('coldactivity', (int) $activity->cmid, 'Low recent activity.')];
+
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $finding = $context['findings'][0];
+        $this->assertTrue($finding['hascauses']);
+        $this->assertNotEmpty($finding['causes'], 'The resolved causes list must not be empty.');
+        $this->assertCount(2, $finding['causes']);
+        foreach ($finding['causes'] as $cause) {
+            $this->assertIsString($cause);
+            $this->assertNotSame('', trim($cause));
+        }
+    }
+
+    /**
+     * B11 bugfix: `tiempo` previously displayed the raw class-wide TOTAL seconds (which grows with
+     * class size and is not meaningful on its own), instead of the average per contributing
+     * student (spec #913/design #915). 6 students, 2 of them touching the same activity for 40s
+     * and 60s: the total is 100s, but the average per student (reach=2) is 50s.
+     */
+    public function test_tiempo_metric_shows_average_seconds_per_student_not_the_total(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $studenta = $this->getDataGenerator()->create_user();
+        $studentb = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($studenta->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($studentb->id, $course->id, 'student');
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+
+        $now = time();
+        foreach ([[$studenta, 40], [$studentb, 60]] as [$student, $seconds]) {
+            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+                'courseid' => $course->id,
+                'cmid' => $activity->cmid,
+                'userid' => $student->id,
+                'day' => $now - ($now % DAYSECS),
+                'clicks' => 0,
+                'seconds' => $seconds,
+                'maxscroll' => 0,
+                'views' => 0,
+                'rageclicks' => 0,
+                'deadclicks' => 0,
+                'timemodified' => $now,
+            ]);
+        }
+
+        $extra = $this->base_extra($now - 60, $now + 60);
+        $page = new report_page($course, 'tiempo', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cm = $context['sections'][0]['children'][0];
+        $tiempo = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'tiempo'))[0];
+
+        // Average = (40 + 60) / 2 students = 50s = "50 secs", never format_time(100) ("1 min").
+        $this->assertSame(50.0, $tiempo['value']);
+        $this->assertStringContainsString('50', $tiempo['display']);
+        $this->assertStringNotContainsString('1 min', $tiempo['display']);
+    }
+
+    /**
+     * B11 bugfix: an empty section (or one holding only non-trackable cms, e.g. a label with no
+     * view page) rendered as a visually empty block with no signal for the teacher. It must be
+     * hidden entirely; a section with a real trackable activity must still appear.
+     */
+    public function test_untrackable_empty_sections_are_hidden_from_the_map(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course(['format' => 'topics', 'numsections' => 3]);
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1]);
+        // Section 2 is deliberately left with no course modules at all.
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $sectionnums = array_map(fn(array $section): int => $section['num'], $context['sections']);
+        $this->assertContains(1, $sectionnums, 'The section with a real activity must still appear.');
+        $this->assertNotContains(2, $sectionnums, 'A section with zero trackable activities must be hidden entirely.');
+    }
+
+    /** A section holding only a non-trackable cm (a label has no view page) is hidden too. */
+    public function test_section_with_only_a_label_is_hidden(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course(['format' => 'topics', 'numsections' => 2]);
+        $this->getDataGenerator()->create_module('label', ['course' => $course->id, 'section' => 1]);
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $sectionnums = array_map(fn(array $section): int => $section['num'], $context['sections']);
+        $this->assertNotContains(1, $sectionnums,
+            'A section with only a non-trackable cm (no view page) carries no heat signal and must be hidden.');
+    }
+
+    /**
+     * Item 3 (colour scale): every cm metric entry must carry a discrete `levelbucket` (1-5,
+     * ColorBrewer YlOrRd 5-class) alongside the existing continuous `level`, and the legend must
+     * expose exactly 5 swatches covering the full 0-100 range with no gap or overlap.
+     */
+    public function test_metrics_carry_a_discrete_level_bucket_and_legend_has_five_swatches(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        // Fix (this test was RED): a cm with NO data at all is a `nodata` metric entry
+        // ({@see \local_datcursoheatmap\output\report_page::export_cm()}'s own early-return
+        // branch), whose `levelbucket` is a deliberate 0 placeholder that templates/map_cm.mustache
+        // and amd/src/map.js both explicitly skip rendering (`data-bucket` is only ever set
+        // `{{^currentnodata}}`) -- 0 is correct there, never a real 1-5 bucket. This test's own
+        // intent (every metric carries a discrete 1-5 bucket) only actually applies to a cm WITH
+        // data, so it needs a real trackable student and a real daily row, not an empty course.
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        $now = time();
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $course->id,
+            'cmid' => $activity->cmid,
+            'userid' => $student->id,
+            'day' => $now - ($now % DAYSECS),
+            'clicks' => 0,
+            'seconds' => 30,
+            'maxscroll' => 40,
+            'views' => 1,
+            'rageclicks' => 0,
+            'deadclicks' => 0,
+            'timemodified' => $now,
+        ]);
+
+        $extra = $this->base_extra($now - 60, $now + 60);
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cm = $context['sections'][0]['children'][0];
+        $this->assertFalse($cm['currentnodata'], 'This cm has real data; it must not be the nodata placeholder case.');
+        foreach ($cm['metrics'] as $metric) {
+            $this->assertArrayHasKey('levelbucket', $metric);
+            $this->assertFalse($metric['nodata']);
+            $this->assertGreaterThanOrEqual(1, $metric['levelbucket']);
+            $this->assertLessThanOrEqual(5, $metric['levelbucket']);
+        }
+        $this->assertArrayHasKey('currentlevelbucket', $cm);
+
+        $this->assertCount(5, $context['legendswatches']);
+        $this->assertSame([1, 2, 3, 4, 5], array_column($context['legendswatches'], 'bucket'));
+        foreach ($context['legendswatches'] as $swatch) {
+            $this->assertNotSame('', trim($swatch['rangelabel']));
+        }
+    }
+
+    /**
+     * Item 4 (detail panel): a cm with no data at all still gets a coherent detail payload (0%
+     * reach, everyone counted as "not yet opened", no average time/frustration text), and no grade
+     * item means the cohort comparison is explicitly marked hidden rather than silently absent.
+     */
+    public function test_detail_payload_for_a_cm_with_no_data_and_no_grade_item(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        // Fix (this test was RED): a single enrolled student is a real, nonzero population, but it
+        // is below the DEFAULT k-anonymity floor (config::DEFAULT_MIN_COHORT_SIZE, 5) -- unlike
+        // every other test in this file, this one enrols a student at all, so its whole-course
+        // matrix() came back `suppressed => true` (population 0 is a DIFFERENT, unsuppressed case,
+        // {@see \local_datcursoheatmap\local\report::compute_matrix()}'s own `!$trackable` branch)
+        // and `sections` was empty, making `$context['sections'][0]` a fatal null-array access.
+        // Same k-floor override every other test with a real student already uses.
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cm = $context['sections'][0]['children'][0];
+        $detail = $cm['detail'];
+        $this->assertStringContainsString('0%', $detail['reachtext']);
+        $this->assertFalse($detail['hasavgtimetext']);
+        $this->assertNull($detail['avgtimetext']);
+        $this->assertTrue($detail['hasnotyettext'], 'Every trackable student has "not opened yet" when there is no data.');
+        $this->assertFalse($detail['hasfrustrationtext']);
+        $this->assertFalse($detail['hascohorttext']);
+        $this->assertTrue(
+            $detail['hascohorthiddentext'],
+            'With no course grade item, the cohort comparison must say it is hidden, not just be absent.'
+        );
+        $this->assertFalse($detail['hastrendtext'], 'No compare data was requested, so there must be no trend text.');
+        $this->assertSame([], $detail['findings']);
+        $this->assertFalse($detail['hasfindings']);
+    }
+
+    /**
+     * Item 4: a finding naming this cm's activity must show up in that cm's own `detail.findings`
+     * list (plain text, already localized -- the same string {@see self::export_findings()} shows
+     * on the Hallazgos tab), so the detail panel and the findings tab never disagree.
+     */
+    public function test_detail_payload_includes_related_findings_for_its_own_cmid(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $other = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawfindings'] = [
+            $this->finding('coldactivity', (int) $activity->cmid, 'Low recent activity on this one.'),
+            $this->finding('coldactivity', (int) $other->cmid, 'Low recent activity on the OTHER one.'),
+        ];
+
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cms = $context['sections'][0]['children'];
+        $activitycm = current(array_filter($cms, fn(array $cm): bool => $cm['cmid'] === (int) $activity->cmid));
+
+        $this->assertTrue($activitycm['detail']['hasfindings']);
+        $this->assertSame(['Low recent activity on this one.'], $activitycm['detail']['findings']);
+        $this->assertStringNotContainsString('OTHER', implode(' ', $activitycm['detail']['findings']));
+    }
+
+    /**
+     * Round-2 bugfix (coordinator item 2): a real live-site symptom on course 15's "Examen parcial
+     * 1" -- every enrolled student opened the activity (reach > 0) but NONE of them ever produced a
+     * real scroll sample (a quiz page with no scrollable content the tracker measures). The detail
+     * panel must say "no scroll data", never a fake "0%" (same B11 reasoning already applied in
+     * {@see \local_datcursoheatmap\local\findings::shallow_read()}: the tracker can never report a
+     * genuine depth of exactly 0, so a stored 0.0 here is always "no event", not a real reading).
+     */
+    public function test_detail_payload_has_no_scroll_data_when_reach_is_real_but_scroll_is_not(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+
+        $now = time();
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $course->id,
+            'cmid' => $activity->cmid,
+            'userid' => $student->id,
+            'day' => $now - ($now % DAYSECS),
+            'clicks' => 0,
+            'seconds' => 30,
+            // Real reach (the student opened it), but no real scroll sample ever recorded: this
+            // must NEVER be reported as a real "0%" scroll depth.
+            'maxscroll' => 0,
+            'views' => 1,
+            'rageclicks' => 0,
+            'deadclicks' => 0,
+            'timemodified' => $now,
+        ]);
+
+        $extra = $this->base_extra($now - 60, $now + 60);
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cm = $context['sections'][0]['children'][0];
+        $detail = $cm['detail'];
+        $this->assertGreaterThan(0, $detail['reachcount'], 'The student did open the activity.');
+        $this->assertFalse(
+            $detail['hasscrolldata'],
+            'reach > 0 alone must not be read as "has scroll data"; only a real positive scroll sample may.'
+        );
+        $this->assertSame(0, $detail['scrollpct']);
+    }
+
+    /** @return \renderer_base A renderer instance; export_for_template() never actually uses it. */
+    private function get_renderer(): \renderer_base {
+        global $PAGE;
+        return $PAGE->get_renderer('local_datcursoheatmap');
+    }
+}

@@ -17,6 +17,7 @@
 namespace local_datcursoheatmap;
 
 use local_datcursoheatmap\local\report;
+use local_datcursoheatmap\local\population;
 
 /**
  * Report aggregation and access tests.
@@ -27,6 +28,18 @@ use local_datcursoheatmap\local\report;
  * @covers \local_datcursoheatmap\local\report
  */
 final class report_test extends \advanced_testcase {
+    /**
+     * {@see population::$cache} is a process-lifetime static cache with no per-test invalidation
+     * (see the matching note in population_test::setUp()); report::get_data() calls
+     * population::trackable_userids() directly, outside any aggregator::run() cycle that would
+     * otherwise clear it, so a stale entry from an earlier test can leak in here whenever Moodle's
+     * PHPUnit id-reset makes two tests' courses share the same numeric id.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+    }
+
     /** Date filters use an exclusive end and reject invalid input. */
     public function test_date_filters(): void {
         $this->resetAfterTest();
@@ -71,18 +84,111 @@ final class report_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $other = $this->getDataGenerator()->create_course();
         $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        $this->insert_log($course->id, $user->id, $activity->cmid, 'click', 1);
-        $this->insert_log($course->id, $user->id, $activity->cmid, 'time', 12);
-        $this->insert_log($course->id, $user->id, null, 'scroll', 80);
-        $this->insert_log($course->id, $user->id, null, 'scroll', 50);
-        $this->insert_log($other->id, $user->id, null, 'scroll', 100);
+        // Course-page row (cmid 0, DD1) already carries the max of the two raw scroll samples
+        // (80 and 50) an aggregator merge would have produced; the daily table stores one row per
+        // (course, cm, user, day), not one per raw event.
+        $this->insert_daily($course->id, $user->id, $activity->cmid, 1, 12, 0);
+        $this->insert_daily($course->id, $user->id, 0, 0, 0, 80);
+        $this->insert_daily($other->id, $user->id, 0, 0, 0, 100);
         $data = report::get_data($course, time() - 60, time() + 60);
         $this->assertCount(1, $data['modules']);
         $this->assertSame(1, $data['modules'][0]['clicks']);
         $this->assertSame(12.0, $data['modules'][0]['seconds']);
         $this->assertSame(80.0, $data['page']['scroll']);
         $this->assertArrayNotHasKey('userid', $data['modules'][0]);
+    }
+
+    /** A course with no daily rows at all (before the first aggregator run) returns zeros. */
+    public function test_no_aggregates_returns_zeroed_data(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $data = report::get_data($course, time() - 60, time() + 60);
+        $this->assertSame([], $data['modules']);
+        $this->assertSame(0.0, $data['page']['seconds']);
+    }
+
+    /** A viewreport holder's own activity is never counted, even if daily rows exist for them. */
+    public function test_viewreport_holder_own_activity_excluded(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        // A teacher's own course_module_viewed events do land in daily via stage_log (which does
+        // not know about roles); population.php is what excludes them at report-read time.
+        $this->insert_daily($course->id, $teacher->id, 0, 0, 45, 0);
+        $this->setUser($teacher);
+        $data = report::get_data($course, time() - 60, time() + 60);
+        $this->assertSame(0.0, $data['page']['seconds']);
+    }
+
+    /**
+     * Pre-upgrade fallback: without the daily table (a live site before B6's lock window), the
+     * report must still work by reading raw logs directly, uncached, exactly as it did before B4.
+     */
+    public function test_falls_back_to_raw_logs_without_daily_schema(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_daily');
+        $this->assertTrue($dbman->table_exists($table));
+        $dbman->drop_table($table);
+
+        try {
+            // Population.php's own SQL does not touch this plugin's schema, so an unenrolled
+            // user's raw events are still counted here: the fallback path never filters by
+            // population, matching this method's pre-B4 behaviour exactly (see the docblock).
+            $DB->insert_record('local_datcursoheatmap_logs', (object) [
+                'courseid' => $course->id,
+                'userid' => $user->id,
+                'cmid' => $activity->cmid,
+                'event_type' => 'time',
+                'element_selector' => '#module-' . $activity->cmid,
+                'value' => 12,
+                'timecreated' => time(),
+                'eventid' => bin2hex(random_bytes(16)),
+            ]);
+
+            $data = report::get_data($course, time() - 60, time() + 60);
+            $this->assertCount(1, $data['modules']);
+            $this->assertSame(12.0, $data['modules'][0]['seconds']);
+        } finally {
+            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
+            // cannot undo drop_table(): restore it so later tests in this process are unaffected.
+            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
+        }
+    }
+
+    /** A cache hit is reused until the aggregation revision changes (D6). */
+    public function test_cache_invalidates_only_on_aggregation_revision(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
+        $this->insert_daily($course->id, $user->id, 0, 0, 10, 0);
+
+        $first = report::get_data($course, time() - 60, time() + 60);
+        $this->assertSame(10.0, $first['page']['seconds']);
+
+        // Write more data directly (bypassing the aggregator) without bumping aggrevision: the
+        // cached result must still be served unchanged.
+        $DB->set_field('local_datcursoheatmap_daily', 'seconds', 999,
+            ['courseid' => $course->id, 'userid' => $user->id, 'cmid' => 0]);
+        $stale = report::get_data($course, time() - 60, time() + 60);
+        $this->assertSame(10.0, $stale['page']['seconds'], 'unrelated writes must not bust the cache');
+
+        \local_datcursoheatmap\local\state::increment('aggrevision', 1);
+        $fresh = report::get_data($course, time() - 60, time() + 60);
+        $this->assertSame(999.0, $fresh['page']['seconds'], 'a bumped aggrevision must bust the cache');
     }
 
     /** Separate groups never expose all users to a restricted teacher. */
@@ -111,8 +217,8 @@ final class report_test extends \advanced_testcase {
         $this->assertTrue($this->getDataGenerator()->create_group_member([
             'groupid' => $second->id, 'userid' => $otherstudent->id,
         ]));
-        $this->insert_log($course->id, $student->id, null, 'time', 10);
-        $this->insert_log($course->id, $otherstudent->id, null, 'time', 50);
+        $this->insert_daily($course->id, $student->id, 0, 0, 10, 0);
+        $this->insert_daily($course->id, $otherstudent->id, 0, 0, 50, 0);
         $this->setUser($teacher);
         $data = report::get_data($course, time() - 60, time() + 60);
         $this->assertSame(10.0, $data['page']['seconds']);
@@ -131,33 +237,322 @@ final class report_test extends \advanced_testcase {
         $context = \context_course::instance($course->id);
         assign_capability('local/datcursoheatmap:viewreport', CAP_ALLOW, $roleid, $context->id);
         assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, $context->id);
-        $this->insert_log($course->id, $teacher->id, null, 'time', 30);
+        $this->insert_daily($course->id, $teacher->id, 0, 0, 30, 0);
         $this->setUser($teacher);
         $data = report::get_data($course, time() - 60, time() + 60);
         $this->assertSame(0.0, $data['page']['seconds']);
         $this->assertSame([], $data['modules']);
     }
 
+    /** DD14 matrix: separate groups and a cohort filter compose (spec P1/Combined filtering). */
+    public function test_matrix_group_and_cohort_combined(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $high = $this->getDataGenerator()->create_user();
+        $risk = $this->getDataGenerator()->create_user();
+        $outsidegroup = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($high->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($risk->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($outsidegroup->id, $course->id, 'student');
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $this->getDataGenerator()->create_group_member(['groupid' => $group->id, 'userid' => $high->id]);
+        $this->getDataGenerator()->create_group_member(['groupid' => $group->id, 'userid' => $risk->id]);
+
+        $gradeitem = $this->create_course_grade_item($course->id);
+        $this->set_final_grade($gradeitem, $high->id, 90);
+        $this->set_final_grade($gradeitem, $risk->id, 10);
+        $this->set_final_grade($gradeitem, $outsidegroup->id, 10);
+
+        $this->insert_daily_views($course->id, $high->id, $activity->cmid, 5);
+        $this->insert_daily_views($course->id, $risk->id, $activity->cmid, 2);
+        // Outside the selected group: must never contribute even though also "risk".
+        $this->insert_daily_views($course->id, $outsidegroup->id, $activity->cmid, 100);
+
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        $matrix = report::matrix($course, time() - 60, time() + 60, $group->id, 'risk');
+        $this->assertFalse($matrix['suppressed']);
+        $this->assertSame(1, $matrix['population']);
+        $this->assertSame(2, $matrix['metrics'][$activity->cmid]['views']);
+    }
+
+    /** Matrix never filters by the viewing teacher's own uservisible (spec P1/Hidden-restricted). */
+    public function test_matrix_includes_hidden_activity_data(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'visible' => 0]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        $this->insert_daily_views($course->id, $student->id, $activity->cmid, 7);
+
+        $matrix = report::matrix($course, time() - 60, time() + 60);
+        $this->assertSame(7, $matrix['metrics'][$activity->cmid]['views']);
+    }
+
+    /** A population below the k-anonymity floor is suppressed with a true count, no metrics. */
+    public function test_matrix_suppressed_under_k_anonymity(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->insert_daily_views($course->id, $student->id, $activity->cmid, 3);
+
+        $matrix = report::matrix($course, time() - 60, time() + 60);
+        $this->assertTrue($matrix['suppressed']);
+        $this->assertSame(1, $matrix['population']);
+        $this->assertSame([], $matrix['metrics']);
+    }
+
+    /** A cm with zero rows in the period never appears in `metrics` (DD21: explicit no-data). */
+    public function test_matrix_omits_cm_with_no_rows(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $touched = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $untouched = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        $this->insert_daily_views($course->id, $student->id, $touched->cmid, 4);
+
+        $matrix = report::matrix($course, time() - 60, time() + 60);
+        $this->assertArrayHasKey($touched->cmid, $matrix['metrics']);
+        $this->assertArrayNotHasKey($untouched->cmid, $matrix['metrics']);
+    }
+
+    /** An invalid cohort argument is rejected before any query runs. */
+    public function test_matrix_rejects_invalid_cohort(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $this->expectException(\moodle_exception::class);
+        report::matrix($course, time() - 60, time() + 60, 0, 'bogus');
+    }
+
+    /** matrix() also falls back to raw logs pre-B6, matching get_data()'s own fallback pattern. */
+    public function test_matrix_falls_back_to_raw_logs_without_daily_schema(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_daily');
+        $dbman->drop_table($table);
+        try {
+            $DB->insert_record('local_datcursoheatmap_logs', (object) [
+                'courseid' => $course->id,
+                'userid' => $user->id,
+                'cmid' => $activity->cmid,
+                'event_type' => 'click',
+                'element_selector' => '#module-' . $activity->cmid,
+                'value' => 1,
+                'timecreated' => time(),
+                'eventid' => bin2hex(random_bytes(16)),
+            ]);
+            $matrix = report::matrix($course, time() - 60, time() + 60);
+            $this->assertSame(1, $matrix['metrics'][$activity->cmid]['clicks']);
+            $this->assertSame(0, $matrix['metrics'][$activity->cmid]['views'], 'no logstore-derived views pre-schema');
+        } finally {
+            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
+        }
+    }
+
     /**
-     * Insert a valid telemetry record for the report tests.
+     * B10 bugfix: {@see report::compute_matrix()}'s query groups by (cmid, userid), so `cmid`
+     * alone is NOT a unique key across the resultset. `$DB->get_records_sql()` keys its return
+     * array by the first selected column and silently drops every row but the last one sharing
+     * that key (only a debugging() notice, never a fatal) — on any activity with more than one
+     * trackable student, this discarded all but one student's row, corrupting reach/views/seconds
+     * for the whole matrix. The fix switched to `get_recordset_sql()`. Asserting the SUMMED/
+     * counted values (not just that `metrics` is non-empty) is what would catch a regression: a
+     * reintroduced `get_records_sql()` would still produce a non-empty `metrics[$cmid]` entry,
+     * just with only one student's contribution instead of all three.
+     */
+    public function test_matrix_daily_path_keeps_every_student_on_same_activity(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $students = [];
+        foreach ([2, 3, 4] as $views) {
+            $student = $this->getDataGenerator()->create_user();
+            $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+            $this->insert_daily_views($course->id, $student->id, $activity->cmid, $views);
+            $students[] = $student;
+        }
+        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+
+        $matrix = report::matrix($course, time() - 60, time() + 60);
+
+        $this->assertFalse($matrix['suppressed']);
+        $this->assertSame(3, $matrix['population']);
+        $this->assertSame(3, $matrix['metrics'][$activity->cmid]['reach'],
+            'All three students must be counted, not just one surviving a first-column key collision.');
+        $this->assertSame(9, $matrix['metrics'][$activity->cmid]['views'],
+            'Views must be the SUM across all three students (2 + 3 + 4), not one student\'s value.');
+    }
+
+    /**
+     * Same B10 collapse-bug shape as
+     * {@see self::test_matrix_daily_path_keeps_every_student_on_same_activity()}, through the
+     * pre-B6 raw-log fallback path ({@see report::compute_matrix_from_raw_logs()}), which had the
+     * identical `get_records_sql()`-keyed-by-cmid bug over its own (cmid, userid) grouped query.
+     */
+    public function test_matrix_raw_log_fallback_keeps_every_student_on_same_activity(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $clickcounts = [1, 2, 3];
+        $students = [];
+        foreach ($clickcounts as $clicks) {
+            $student = $this->getDataGenerator()->create_user();
+            $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+            $students[] = [$student, $clicks];
+        }
+        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_daily');
+        $dbman->drop_table($table);
+        try {
+            $records = [];
+            $index = 0;
+            foreach ($students as [$student, $clicks]) {
+                for ($i = 0; $i < $clicks; $i++) {
+                    $records[] = (object) [
+                        'courseid' => $course->id,
+                        'userid' => $student->id,
+                        'cmid' => $activity->cmid,
+                        'event_type' => 'click',
+                        'element_selector' => '#module-' . $activity->cmid,
+                        'value' => 1,
+                        'timecreated' => time(),
+                        'eventid' => sprintf('00000000-0000-4000-8000-%012d', $index++),
+                    ];
+                }
+            }
+            $DB->insert_records('local_datcursoheatmap_logs', $records);
+
+            $matrix = report::matrix($course, time() - 60, time() + 60);
+
+            $this->assertFalse($matrix['suppressed']);
+            $this->assertSame(3, $matrix['metrics'][$activity->cmid]['reach'],
+                'All three students must be counted, not just one surviving a first-column key collision.');
+            $this->assertSame(array_sum($clickcounts), $matrix['metrics'][$activity->cmid]['clicks'],
+                'Clicks must be the SUM across all three students (1 + 2 + 3), not one student\'s value.');
+        } finally {
+            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
+        }
+    }
+
+    /**
+     * Insert a pre-aggregated daily row, as {@see \local_datcursoheatmap\local\aggregator} would
+     * have merged it, for the report tests.
      *
      * @param int $courseid Course ID.
      * @param int $userid User ID.
-     * @param int|null $cmid Module ID.
-     * @param string $type Event type.
-     * @param float $value Event value.
+     * @param int $cmid Module ID, or 0 for the course page (DD1).
+     * @param int $clicks Click count.
+     * @param int $seconds Summed seconds.
+     * @param int $maxscroll Maximum scroll depth percentage.
+     * @param int $day Day boundary; defaults to today (UTC).
      */
-    private function insert_log(int $courseid, int $userid, ?int $cmid, string $type, float $value): void {
+    private function insert_daily(
+        int $courseid,
+        int $userid,
+        int $cmid,
+        int $clicks,
+        int $seconds,
+        int $maxscroll,
+        int $day = 0
+    ): void {
         global $DB;
-        $DB->insert_record('local_datcursoheatmap_logs', (object) [
+        $now = time();
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
             'courseid' => $courseid,
-            'userid' => $userid,
             'cmid' => $cmid,
-            'event_type' => $type,
-            'element_selector' => $cmid ? '#module-' . $cmid : 'body',
-            'value' => $value,
-            'timecreated' => time(),
-            'eventid' => bin2hex(random_bytes(16)),
+            'userid' => $userid,
+            'day' => $day ?: ($now - ($now % DAYSECS)),
+            'clicks' => $clicks,
+            'seconds' => $seconds,
+            'maxscroll' => $maxscroll,
+            'views' => 0,
+            'rageclicks' => 0,
+            'deadclicks' => 0,
+            'timemodified' => $now,
         ]);
+    }
+
+    /**
+     * Insert a daily row carrying only `views` (D3/logstore-merged reach), for matrix() tests.
+     *
+     * @param int $courseid Course ID.
+     * @param int $userid User ID.
+     * @param int $cmid Module ID.
+     * @param int $views View count.
+     */
+    private function insert_daily_views(int $courseid, int $userid, int $cmid, int $views): void {
+        global $DB;
+        $now = time();
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $courseid,
+            'cmid' => $cmid,
+            'userid' => $userid,
+            'day' => $now - ($now % DAYSECS),
+            'clicks' => 0,
+            'seconds' => 0,
+            'maxscroll' => 0,
+            'views' => $views,
+            'rageclicks' => 0,
+            'deadclicks' => 0,
+            'timemodified' => $now,
+        ]);
+    }
+
+    /**
+     * Create a course-level grade item, for cohort-dependent matrix tests.
+     *
+     * @param int $courseid Course ID.
+     * @return \grade_item Course grade item.
+     */
+    private function create_course_grade_item(int $courseid): \grade_item {
+        return \grade_item::fetch_course_item($courseid);
+    }
+
+    /**
+     * Set one user's final grade on a grade item.
+     *
+     * @param \grade_item $item Grade item.
+     * @param int $userid User ID.
+     * @param float $grade Final grade, in the item's 0-100 default range.
+     */
+    private function set_final_grade(\grade_item $item, int $userid, float $grade): void {
+        $item->update_final_grade($userid, $grade, 'test');
+    }
+
+    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    private function restore_table_from_install_xml(string $tablename): void {
+        global $DB;
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table($tablename);
+        if ($dbman->table_exists($table)) {
+            return;
+        }
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile->loadXMLStructure();
+        $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }
 }

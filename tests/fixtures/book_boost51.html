@@ -1,0 +1,24 @@
+<!--
+Spike evidence (task 3.1, Batch B12): mod_book is NOT installed in any demo course on the live
+site (confirmed by querying {course_modules}/{modules} for every course -- zero rows for module
+'book'). This fixture is therefore reconstructed, NOT captured live, from reading
+public/mod/book/view.php (read-only, not executed): line ~130 --
+`$OUTPUT->box_start('generalbox book_content' . $hidden, 'mod_book-chapter');` -- the same
+#region-main/.generalbox convention as mod_page, just with an extra 'book_content' class and an
+id on the box instead of a wrapping div. Confirms the classification table's assumption
+(activity content always lives in #region-main > .generalbox, regardless of module type) holds
+for mod_book too, without needing to install it.
+-->
+<div id="page-content" class="row pb-3 d-print-block">
+  <div id="region-main-box" class="col-12">
+    <div id="region-main">
+      <div role="main">
+        <!-- mod/book/view.php: $OUTPUT->box_start('generalbox book_content', 'mod_book-chapter'); -->
+        <div id="mod_book-chapter" class="box generalbox book_content">
+          <h2>Chapter title</h2>
+          <p>Chapter body content.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
