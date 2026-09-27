@@ -74,6 +74,37 @@ function local_datcursoheatmap_view_dates(string $from, string $to, int $maxdays
 }
 
 /**
+ * Default range for the map and findings tabs when the teacher has not chosen dates: from the
+ * course start date until today, capped to $maxdays (a course open for years shows its last $maxdays
+ * days). A course without a start date, or starting in the future, falls back to the last $maxdays
+ * days / today respectively.
+ *
+ * @param \stdClass $course Course record.
+ * @param int $maxdays Longest span (inclusive days) this tab allows.
+ * @return array{from: string, to: string, coursestart: int, capped: bool}
+ */
+function local_datcursoheatmap_view_course_default(\stdClass $course, int $maxdays): array {
+    $timezone = \core_date::get_user_timezone_object();
+    $today = new \DateTimeImmutable('today', $timezone);
+    $earliest = $today->modify('-' . ($maxdays - 1) . ' days');
+    $coursestart = (int) $course->startdate;
+    if ($coursestart <= 0) {
+        return ['from' => $earliest->format('Y-m-d'), 'to' => $today->format('Y-m-d'), 'coursestart' => 0, 'capped' => true];
+    }
+    $start = (new \DateTimeImmutable('@' . $coursestart))->setTimezone($timezone)->setTime(0, 0);
+    if ($start > $today) {
+        $start = $today;
+    }
+    $capped = $start < $earliest;
+    return [
+        'from' => ($capped ? $earliest : $start)->format('Y-m-d'),
+        'to' => $today->format('Y-m-d'),
+        'coursestart' => $coursestart,
+        'capped' => $capped,
+    ];
+}
+
+/**
  * Resolve one tab's own group filter, same never-fatal degradation as
  * {@see local_datcursoheatmap_view_dates()} above for an invalid/inaccessible group id.
  *
@@ -168,6 +199,24 @@ function local_datcursoheatmap_view_period_context(
         'from' => userdate($dates['start'], $shortformat),
         'to' => userdate($dates['end'] - DAYSECS, $shortformat),
     ]);
+    // Default "since the course started" range: say so explicitly, including the cap.
+    if (!empty($dates['coursedefault'])) {
+        $default = $dates['coursedefault'];
+        $days = (int) round(($dates['end'] - $dates['start']) / DAYSECS);
+        $a = (object) [
+            'start' => $default['coursestart'] ? userdate($default['coursestart'], '%d %b %Y') : '',
+            'from' => userdate($dates['start'], $shortformat),
+            'days' => $days,
+            'max' => $dates['maxdays'] ?? $days,
+        ];
+        if (!$default['capped']) {
+            $rangelabel = get_string('period:sincecoursestart', 'local_datcursoheatmap', $a);
+        } else if ($default['coursestart']) {
+            $rangelabel = get_string('period:sincecoursestartcapped', 'local_datcursoheatmap', $a);
+        } else {
+            $rangelabel = get_string('period:lastmaxdays', 'local_datcursoheatmap', $a);
+        }
+    }
     // UI round 8 (binding decision, "never throw"): a request past this tab's own max span was
     // clamped (never rejected) by {@see report::date_filters()} -- surfaced here as a visible
     // notice in the "Mostrando" card, naming the actual span shown, rather than silently serving a
@@ -505,8 +554,19 @@ if (!in_array($fndcohort, ['all', 'high', 'risk'], true)) {
 // docblocks above). $dates/$groups (unprefixed) are kept as the MAP tab's own resolved values,
 // since the map/detail-panel/AI-analysis machinery below is all inherited unchanged from before
 // this rescope and was always "the" report's primary filter set.
-$mapdatesresolved = local_datcursoheatmap_view_dates($mapfromparam, $maptoparam, report::MAX_STANDARD_RANGE_DAYS);
+// Map and findings default to "since the course started" (max MAX_STANDARD_RANGE_DAYS days) when
+// the teacher has not picked dates; the Mostrando card says so explicitly.
+$coursedefault = local_datcursoheatmap_view_course_default($course, report::MAX_STANDARD_RANGE_DAYS);
+$mapdefaulted = $mapfromparam === '' && $maptoparam === '';
+$mapdatesresolved = local_datcursoheatmap_view_dates(
+    $mapdefaulted ? $coursedefault['from'] : $mapfromparam,
+    $mapdefaulted ? $coursedefault['to'] : $maptoparam,
+    report::MAX_STANDARD_RANGE_DAYS
+);
 $dates = $mapdatesresolved['dates'];
+if ($mapdefaulted) {
+    $dates['coursedefault'] = $coursedefault;
+}
 $mapgroupresolved = local_datcursoheatmap_view_group($course, $mapgroupidparam);
 $groups = $mapgroupresolved['group'];
 
@@ -520,8 +580,16 @@ $cmpdates = $cmpdatesresolved['dates'];
 $cmpgroupresolved = local_datcursoheatmap_view_group($course, $cmpgroupidparam);
 $cmpgroups = $cmpgroupresolved['group'];
 
-$finddatesresolved = local_datcursoheatmap_view_dates($fndfromparam, $fndtoparam, report::MAX_STANDARD_RANGE_DAYS);
+$fnddefaulted = $fndfromparam === '' && $fndtoparam === '';
+$finddatesresolved = local_datcursoheatmap_view_dates(
+    $fnddefaulted ? $coursedefault['from'] : $fndfromparam,
+    $fnddefaulted ? $coursedefault['to'] : $fndtoparam,
+    report::MAX_STANDARD_RANGE_DAYS
+);
 $finddates = $finddatesresolved['dates'];
+if ($fnddefaulted) {
+    $finddates['coursedefault'] = $coursedefault;
+}
 $fndgroupresolved = local_datcursoheatmap_view_group($course, $fndgroupidparam);
 $fndgroups = $fndgroupresolved['group'];
 
