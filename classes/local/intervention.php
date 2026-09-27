@@ -1,0 +1,402 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Intervention candidate lists and the send/revalidation pipeline (spec P4).
+ *
+ * Every public entry point re-checks `local/datcursoheatmap:intervene` itself (never trusts a
+ * caller to have done it) and re-derives the candidate list from the CURRENT database state, never
+ * from a client-supplied list, so a manipulated payload can never widen who gets contacted (spec
+ * P4/Server-Side Revalidation).
+ *
+ * Only ONE criterion ships this batch (B15): {@see self::CRITERION_NOTVIEWED}, the explicitly
+ * requested "N students who have not opened this activity yet" action already surfaced in the
+ * detail panel's own `notyettext` callout (spec P4 scope: "Enviar mensaje a los N estudiantes que
+ * aún no abren esta actividad", "and other criteria from the spec... if defined there" being
+ * explicitly optional). {@see self::match_criterion()} is written as a switch so a future criterion
+ * (e.g. low scroll, cohort gap) is a pure addition here plus in the UI, never a redesign.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class intervention {
+    /** @var string "Has not opened this activity yet" criterion id. */
+    public const CRITERION_NOTVIEWED = 'notviewed';
+
+    /** @var string[] Every criterion id this batch implements. */
+    public const VALID_CRITERIA = [self::CRITERION_NOTVIEWED];
+
+    /**
+     * Require the intervene capability for a course, throwing the same way every other gated
+     * entry point in this plugin does.
+     *
+     * @param int $courseid Course ID.
+     * @return \context_course The course context, for callers that need it afterwards.
+     */
+    public static function require_intervene(int $courseid): \context_course {
+        $context = \context_course::instance($courseid);
+        require_capability('local/datcursoheatmap:intervene', $context);
+        return $context;
+    }
+
+    /**
+     * Validate a criterion id against the closed vocabulary this batch implements.
+     *
+     * @param string $criterion Criterion id.
+     * @return void
+     * @throws \moodle_exception If the criterion is not recognised.
+     */
+    public static function validate_criterion(string $criterion): void {
+        if (!in_array($criterion, self::VALID_CRITERIA, true)) {
+            throw new \moodle_exception('invalidinterventioncriterion', 'local_datcursoheatmap');
+        }
+    }
+
+    /**
+     * Build the candidate recipient list for a course/cm/criterion, intersected with the trackable
+     * population, the requested group and (for separate groups) the calling teacher's own
+     * accessible groups (spec P4/Server-Side Revalidation, Group Access Enforced).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Course module id the criterion is evaluated against; must be a real
+     *      activity (0/course-page is not a valid intervention target this batch).
+     * @param string $criterion One of {@see self::VALID_CRITERIA}.
+     * @param int $start Inclusive Unix timestamp for the criterion's own lookback window.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group id; 0 = every group the teacher can access.
+     * @return array{id:int,fullname:string}[] Candidates, sorted by full name.
+     */
+    public static function candidates(
+        \stdClass $course,
+        int $cmid,
+        string $criterion,
+        int $start,
+        int $end,
+        int $groupid = 0
+    ): array {
+        global $DB;
+
+        self::require_intervene($course->id);
+        self::validate_criterion($criterion);
+        if ($cmid <= 0) {
+            throw new \moodle_exception('invalidinterventiontarget', 'local_datcursoheatmap');
+        }
+        $modinfo = get_fast_modinfo($course);
+        if (!isset($modinfo->cms[$cmid])) {
+            throw new \moodle_exception('invalidinterventiontarget', 'local_datcursoheatmap');
+        }
+
+        // report::group_filter() enforces the exact same "separate groups + no accessallgroups"
+        // restriction the report itself already applies (spec P4/Group Access Enforced), and
+        // throws on a group id the teacher cannot see -- reused here rather than re-implemented.
+        $filter = report::group_filter($course, $groupid);
+        if ($filter['empty']) {
+            return [];
+        }
+
+        $userids = self::match_criterion($course, $cmid, $criterion, $start, $end, $filter['groupid']);
+        if (!$userids) {
+            return [];
+        }
+
+        $userfields = \core_user\fields::for_name()->get_sql('', false, '', '', false)->selects;
+        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'cand');
+        $users = $DB->get_records_select('user', "id $insql AND deleted = 0", $params, '', "id, $userfields");
+
+        $out = [];
+        foreach ($users as $user) {
+            $out[] = ['id' => (int) $user->id, 'fullname' => fullname($user)];
+        }
+        usort($out, fn(array $left, array $right): int => strcoll($left['fullname'], $right['fullname']));
+        return $out;
+    }
+
+    /**
+     * Dispatch to the one rule matching a criterion id (see class docblock: a pure switch so a
+     * future criterion is additive).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Target course module id.
+     * @param string $criterion One of {@see self::VALID_CRITERIA}.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Already-resolved, access-checked group id.
+     * @return int[] Matching trackable user ids.
+     */
+    private static function match_criterion(
+        \stdClass $course,
+        int $cmid,
+        string $criterion,
+        int $start,
+        int $end,
+        int $groupid
+    ): array {
+        switch ($criterion) {
+            case self::CRITERION_NOTVIEWED:
+                return self::notviewed_userids($course, $cmid, $start, $end, $groupid);
+            default:
+                return [];
+        }
+    }
+
+    /**
+     * "Has not opened this activity yet" (spec P4 scope): trackable population minus every student
+     * with any reach signal (views/seconds/clicks, same signal {@see report::fold_matrix_rows()}
+     * folds into `reach`) on this cmid within the window. Queried directly against
+     * `local_datcursoheatmap_daily` rather than {@see report::matrix()} (whose folded output never
+     * carries individual userids, by design, DD14) -- the same per-user query shape
+     * {@see \local_datcursoheatmap\local\findings}'s own `low_scroll()` already uses for the same
+     * reason.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Target course module id.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Already-resolved group id.
+     * @return int[] Trackable user ids with zero reach on this cm in the window.
+     */
+    private static function notviewed_userids(\stdClass $course, int $cmid, int $start, int $end, int $groupid): array {
+        global $DB;
+
+        $trackable = population::trackable_userids($course->id, $groupid);
+        if (!$trackable) {
+            return [];
+        }
+        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+            // Pre-P0-upgrade site: no aggregate to check reach against, so nobody can be said to
+            // have "not viewed" it from this data source. Safer to return no candidates than a
+            // false positive for every trackable user.
+            return [];
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal($trackable, SQL_PARAMS_NAMED, 'user');
+        $params += ['courseid' => $course->id, 'cmid' => $cmid, 'end' => $end, 'periodstart' => $start - DAYSECS];
+        $sql = "SELECT DISTINCT userid
+                  FROM {local_datcursoheatmap_daily}
+                 WHERE courseid = :courseid AND cmid = :cmid AND day < :end AND day > :periodstart
+                       AND userid $insql AND (views > 0 OR seconds > 0 OR clicks > 0)";
+        $reached = array_map('intval', $DB->get_fieldset_sql($sql, $params));
+        return array_values(array_diff($trackable, $reached));
+    }
+
+    /**
+     * Revalidate, persist and send one intervention (spec P4/Server-Side Revalidation,
+     * Non-Transactional Messaging, Anti-Spam Limit).
+     *
+     * The DB write (intervention + intrecip rows) happens inside ONE transaction; `message_send()`
+     * and the `intervention_sent` event both fire strictly AFTER that transaction commits (spec
+     * P4/Message Send and Event Outside Transaction) -- a message-gateway failure can therefore
+     * never roll back the intervention record itself, and a DB failure can never leave a "sent"
+     * message with no record of who it went to.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Target course module id.
+     * @param string $criterion One of {@see self::VALID_CRITERIA}.
+     * @param int $start Inclusive Unix timestamp (criterion window).
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group id; 0 = every group the teacher can access.
+     * @param int[] $selectedids Recipient user ids the teacher left checked in the modal.
+     * @param string $subject Message subject, plain text.
+     * @param string $body Message body, plain text.
+     * @return array{interventionid:int,sent:int} How many recipients actually received the message.
+     */
+    public static function send(
+        \stdClass $course,
+        int $cmid,
+        string $criterion,
+        int $start,
+        int $end,
+        int $groupid,
+        array $selectedids,
+        string $subject,
+        string $body
+    ): array {
+        global $DB, $USER;
+
+        $context = self::require_intervene($course->id);
+        self::validate_criterion($criterion);
+        $subject = trim($subject);
+        $body = trim($body);
+        if ($subject === '' || $body === '') {
+            throw new \moodle_exception('invalidinterventionmessage', 'local_datcursoheatmap');
+        }
+
+        // Full server-side revalidation (spec P4): recompute the candidate set NOW, from scratch,
+        // and intersect with what the teacher left selected -- never trust the client's own list of
+        // ids for anything beyond "which of the CURRENTLY valid candidates do you still want".
+        $current = self::candidates($course, $cmid, $criterion, $start, $end, $groupid);
+        $currentids = array_column($current, 'id');
+        $selected = array_values(array_unique(array_map('intval', $selectedids)));
+        $recipientids = array_values(array_intersect($currentids, $selected));
+        if (!$recipientids) {
+            throw new \moodle_exception('nointerventionrecipients', 'local_datcursoheatmap');
+        }
+        if (count($recipientids) > config::intervention_max_recipients()) {
+            throw new \moodle_exception('toomanyinterventionrecipients', 'local_datcursoheatmap',
+                '', config::intervention_max_recipients());
+        }
+
+        self::check_rate_limits($course->id, $cmid, $criterion);
+
+        $recipientusers = $DB->get_records_list('user', 'id', $recipientids);
+        // A recipient can vanish between candidates() above and here in a genuine race (extremely
+        // unlikely inside one request, but cheap to guard): only send to full user records that
+        // still actually exist.
+        $recipientids = array_values(array_intersect($recipientids, array_keys($recipientusers)));
+        if (!$recipientids) {
+            throw new \moodle_exception('nointerventionrecipients', 'local_datcursoheatmap');
+        }
+
+        $interventionid = null;
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            $interventionid = $DB->insert_record('local_datcursoheatmap_interventions', (object) [
+                'courseid' => $course->id,
+                'cmid' => $cmid,
+                'criterion' => $criterion,
+                'criteriondata' => json_encode(['start' => $start, 'end' => $end, 'groupid' => $groupid]),
+                'senderid' => $USER->id,
+                'recipientcount' => count($recipientids),
+                'returnedcount' => null,
+                'timecreated' => time(),
+                'closedat' => null,
+            ]);
+            foreach ($recipientids as $userid) {
+                $DB->insert_record('local_datcursoheatmap_intrecip', (object) [
+                    'interventionid' => $interventionid,
+                    'userid' => $userid,
+                    'returnedat' => null,
+                ], false);
+            }
+            $transaction->allow_commit();
+        } catch (\Throwable $exception) {
+            $transaction->rollback($exception);
+        }
+
+        // Outside the transaction (spec P4/Non-Transactional Messaging): a message gateway failure
+        // must never undo the intervention record above.
+        $sent = 0;
+        foreach ($recipientids as $userid) {
+            $message = new \core\message\message();
+            $message->component = 'local_datcursoheatmap';
+            $message->name = 'intervention';
+            $message->userfrom = $USER;
+            $message->userto = $recipientusers[$userid];
+            $message->subject = $subject;
+            $message->fullmessage = $body;
+            $message->fullmessageformat = FORMAT_PLAIN;
+            $message->fullmessagehtml = nl2br(s($body));
+            $message->smallmessage = $subject;
+            // A REGISTERED provider (db/messages.php's own 'intervention' entry) must be sent as a
+            // notification (the default, set explicitly here for clarity): message_send() only
+            // ever accepts notification=0 (a legacy person-to-person conversation message) for
+            // core's own 'moodle'/'instantmessage' provider -- any other component/name pair with
+            // notification=0 is unconditionally rejected (silently returns false, no exception).
+            $message->notification = 1;
+            $message->courseid = $course->id;
+            if (message_send($message) !== false) {
+                $sent++;
+            }
+        }
+
+        \local_datcursoheatmap\event\intervention_sent::create([
+            'context' => $context,
+            'objectid' => $interventionid,
+            'other' => [
+                'cmid' => $cmid,
+                'criterion' => $criterion,
+                'recipientcount' => count($recipientids),
+            ],
+        ])->trigger();
+
+        return ['interventionid' => (int) $interventionid, 'sent' => $sent];
+    }
+
+    /**
+     * Anti-spam gate (spec P4/Anti-Spam Limit): a per-(course, cmid, criterion) cooldown, plus a
+     * per-(course, sender) daily send cap across every criterion/activity.
+     *
+     * @param int $courseid Course id.
+     * @param int $cmid Target course module id.
+     * @param string $criterion Criterion id.
+     * @return void
+     * @throws \moodle_exception If either limit would be exceeded.
+     */
+    private static function check_rate_limits(int $courseid, int $cmid, string $criterion): void {
+        global $DB, $USER;
+
+        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_interventions')) {
+            return;
+        }
+
+        $cooldownsince = time() - config::intervention_cooldown_seconds();
+        $recent = $DB->record_exists_select(
+            'local_datcursoheatmap_interventions',
+            'courseid = :courseid AND cmid = :cmid AND criterion = :criterion AND timecreated >= :since',
+            ['courseid' => $courseid, 'cmid' => $cmid, 'criterion' => $criterion, 'since' => $cooldownsince]
+        );
+        if ($recent) {
+            throw new \moodle_exception('interventioncooldown', 'local_datcursoheatmap');
+        }
+
+        $daystart = time() - DAYSECS;
+        $sendstoday = $DB->count_records_select(
+            'local_datcursoheatmap_interventions',
+            'courseid = :courseid AND senderid = :senderid AND timecreated >= :since',
+            ['courseid' => $courseid, 'senderid' => $USER->id, 'since' => $daystart]
+        );
+        if ($sendstoday >= config::intervention_max_per_day()) {
+            throw new \moodle_exception('toomanyinterventionstoday', 'local_datcursoheatmap');
+        }
+    }
+
+    /**
+     * Closed (7-day window elapsed) interventions for a course, grouped by cmid, most recent
+     * first: the raw material for the report's own "N contactados -> M volvieron" display (spec
+     * P4/Aggregate-Only Reporting After Closure). Carries no per-recipient identity at all (the
+     * `intrecip` rows are already gone by the time an intervention is closed, spec P4/7-Day
+     * Follow-up Window and List Purge), only `recipientcount`/`returnedcount`.
+     *
+     * @param int $courseid Course id.
+     * @return array<int,array{recipientcount:int,returnedcount:int,closedat:int}[]> Keyed by cmid.
+     */
+    public static function history_for_course(int $courseid): array {
+        global $DB;
+        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_interventions')) {
+            return [];
+        }
+        $records = $DB->get_records_select(
+            'local_datcursoheatmap_interventions',
+            'courseid = :courseid AND closedat IS NOT NULL',
+            ['courseid' => $courseid],
+            'timecreated DESC'
+        );
+        $out = [];
+        foreach ($records as $record) {
+            $out[(int) $record->cmid][] = [
+                'recipientcount' => (int) $record->recipientcount,
+                'returnedcount' => (int) $record->returnedcount,
+                'closedat' => (int) $record->closedat,
+            ];
+        }
+        return $out;
+    }
+}
