@@ -30,9 +30,19 @@ use local_datcursoheatmap\local\report;
  * @covers \local_datcursoheatmap\output\report_page
  */
 final class ui5_compare_export_test extends \advanced_testcase {
+    /**
+     * Bugfix: {@see report::$matrixcache} (perf P0, UI round 8) is a process-lifetime static, same
+     * kind as {@see population::$cache} above -- already reset in report_test::setUp() and
+     * findings_test::setUp(), but missed here even though {@see report_page::export_compare()}
+     * (this file's own subject) calls {@see report::matrix()} internally. Moodle's
+     * resetAfterTest() rolls back the DB (course ids get reused across tests in this same
+     * process), so a stale matrix() entry from an earlier test can leak into a later one that
+     * reuses the same course id/range/group/cohort cache key.
+     */
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
+        report::reset_request_cache();
     }
 
     /** Minimal $extra a real view.php would supply. */

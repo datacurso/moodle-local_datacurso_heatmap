@@ -17,6 +17,7 @@
 namespace local_datcursoheatmap\output;
 
 use local_datcursoheatmap\local\population;
+use local_datcursoheatmap\local\report;
 
 /**
  * Report page export tests (B11 live-smoke-test fixes): finding/trend card activity names,
@@ -32,10 +33,21 @@ final class report_page_test extends \advanced_testcase {
      * {@see population::$cache} is a process-lifetime static cache with no per-test invalidation
      * (see the matching note in population_test::setUp()); export_for_template() calls
      * report::matrix() -> population::trackable_userids() directly.
+     *
+     * Bugfix: {@see report::$matrixcache} (perf P0, UI round 8) is the SAME kind of process-
+     * lifetime static, already reset in report_test::setUp() and findings_test::setUp() but
+     * missed here. Moodle's resetAfterTest() rolls back the DB (course ids get reused across
+     * tests in this same process), so a stale matrix() entry from an earlier test in this file
+     * can collide on the exact same cache key (course id, start, end, groupid, cohort,
+     * aggrevision) and leak its result -- e.g. a subsequent test getting back a cached
+     * "no data" struct even though it just inserted a real row. See classes/local/report.php's
+     * own docblock on reset_request_cache(): "call this wherever population::reset_cache() is
+     * already called in tests".
      */
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
+        report::reset_request_cache();
     }
 
     /** Minimal $extra a real view.php would supply, enough for export_for_template() not to warn. */
