@@ -1786,17 +1786,19 @@ body.local-datcursoheatmap-noscroll {
     border-top: 1px solid var(--bs-border-color, #dee2e6);
 }
 
-@media (prefers-color-scheme: dark) {
-    .local-datcursoheatmap-availability:not([data-theme="light"]) {
-        --dchm-avail-selected-bg: rgba(24, 131, 76, .16);
-    }
+/*
+ * Dark variant follows the theme's Bootstrap colour mode, not the OS preference: Boost keeps a
+ * white page when the OS is dark, and an OS-driven light icon became unreadable on it.
+ */
+[data-bs-theme="dark"] .local-datcursoheatmap-availability {
+    --dchm-avail-selected-bg: rgba(24, 131, 76, .16);
+}
 
-    .local-datcursoheatmap-availability-headericon:not([data-theme="light"]) {
-        background: rgba(111, 66, 193, .25);
-        color: #c8b6f0;
-    }
+[data-bs-theme="dark"] .local-datcursoheatmap-availability-headericon {
+    background: rgba(111, 66, 193, .25);
+    color: #c8b6f0;
+}
 
-    .local-datcursoheatmap-availability-optionicon:not([data-theme="light"]) {
-        background: rgba(255, 255, 255, .08);
-    }
+[data-bs-theme="dark"] .local-datcursoheatmap-availability-optionicon {
+    background: rgba(255, 255, 255, .08);
 }
