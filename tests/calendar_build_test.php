@@ -30,13 +30,21 @@ namespace local_datcursoheatmap\local;
  */
 final class calendar_build_test extends \advanced_testcase {
     /**
-     * Clear per-request statics shared across tests (report-snapshots memo, population cache).
+     * Bugfix: {@see population::$cache} is a process-lifetime static memoized per "courseid:groupid"
+     * (see its own docblock), with no per-test invalidation. Moodle's resetAfterTest() rolls back
+     * the DB, so course ids get REUSED across tests in this same process -- without this reset, a
+     * later test's course can reuse an earlier test's course id and silently inherit its stale
+     * trackable-population list (e.g. a 1-student course's cached population leaking into a
+     * different, 2-student course that happens to land on the same id), exactly the kind of
+     * cross-test pollution population_test::setUp(), report_page_test::setUp() and friends already
+     * guard against.
+     *
+     * Report-snapshots: the snapshot layer's per-request statics (memo, crev memo) survive
+     * resetAfterTest() the same way and must be cleared alongside population's for the same reason.
      */
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
-        // Report-snapshots: the snapshot layer's per-request statics (memo, crev memo) survive
-        // resetAfterTest() and course ids repeat across tests; clear them like population's.
         report::reset_request_cache();
     }
 

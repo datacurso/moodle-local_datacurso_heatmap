@@ -29,11 +29,16 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class intervention_test extends \advanced_testcase {
     /**
-     * Report-snapshots: {@see \local_datcursoheatmap\local\population}'s per-request static cache
-     * survives {@see \advanced_testcase::resetAfterTest()}'s DB rollback, and course ids repeat
-     * across test methods -- without this reset, a course id reused from a PRIOR test can serve
-     * that test's stale trackable-userids list here (same convention already applied to
-     * calendar_build_test/cohorts_test/report_page_test/ui5_compare_export_test/course_map_test).
+     * Bugfix: {@see population::$cache} is a process-lifetime static memoized per "courseid:groupid"
+     * (see its own docblock), with no per-test invalidation. Moodle's resetAfterTest() rolls back
+     * the DB, so course ids get REUSED across tests in this same process -- {@see
+     * intervention::candidates()} calls {@see population::trackable_userids()} internally, so
+     * without this reset a later test's course can reuse an earlier test's course id and silently
+     * inherit its stale trackable-population list, exactly the kind of cross-test pollution
+     * population_test::setUp(), report_page_test::setUp() and friends already guard against.
+     *
+     * Report-snapshots: {@see \local_datcursoheatmap\local\report}'s per-request statics (memo,
+     * crev memo) survive resetAfterTest() the same way and must be cleared alongside population's.
      */
     protected function setUp(): void {
         parent::setUp();

@@ -9,13 +9,15 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
   (`local_erp_datacurso*`, repo `datacurso/moodle-erp-datacurso`). No leer, editar ni
   razonar sobre el ERP desde acá.
 - QA: workspace `/home/user/projects/moodle-plugins-qa/workspaces/datcursoheatmap`
-  (`datacurso/datcursoheatmap-qa`) sobre el motor compartido `moodle-plugins-qa`. Lo maneja la
+  (`datacurso/datacursoheatmap-qa`) sobre el motor compartido `moodle-plugins-qa`. Lo maneja la
   sesión "Suite QA para ERP DataCurso".
 - Contexto histórico (sesiones Codex del 25-sep-2026): `docs/CONTEXTO-CODEX.md`.
 
 ## Dónde vive el código
 
 - Fuente de verdad: `/home/user/projects/datcursoheatmap` (WSL). Raíz del repo = raíz del plugin.
+  GitHub: `datacurso/datacursoheatmap` (renombrado el 28-sep-2026 desde `datcursoheatmap`; el
+  componente Moodle sigue siendo `local_datcursoheatmap` — cambiarlo exige reinstalar y pierde datos).
 - DDEV (`/home/user/projects/moodle-dev`) lo monta en `public/local/datcursoheatmap` vía
   `.ddev/docker-compose.heatmap.yaml` (bind mount activo desde el 26-sep-2026 03:43Z): lo que
   editás acá es lo que sirve el sitio, sin sincronizar nada.
