@@ -240,6 +240,12 @@ final class config {
     private const MAX_SNAPSHOT_KEEPDAYS = 365;
 
     /**
+     * @var array<string,string> Maps an availability "kind" to its two stored setting names
+     * (design: setting_availability's `{kind}mode`/`{kind}ids` keys).
+     */
+    private const AVAILABILITY_KINDS = ['course' => 'course', 'category' => 'category'];
+
+    /**
      * Whether the plugin is currently allowed to track or accept new events.
      *
      * @return bool True unless an administrator has explicitly disabled the plugin.
@@ -479,6 +485,78 @@ final class config {
     public static function snapshot_keepdays(): int {
         return self::clamped_int('snapshotkeepdays', self::DEFAULT_SNAPSHOT_KEEPDAYS,
             self::MIN_SNAPSHOT_KEEPDAYS, self::MAX_SNAPSHOT_KEEPDAYS);
+    }
+
+    /**
+     * Effective availability mode for a course or category card (design/`config.php`).
+     *
+     * @param string $kind 'course' or 'category'.
+     * @return string One of {@see \local_datcursoheatmap\local\availability::MODES}, defaulting to
+     *      'all' when unset, blank, or not a recognised mode.
+     */
+    public static function availability_mode(string $kind): string {
+        if (!isset(self::AVAILABILITY_KINDS[$kind])) {
+            return 'all';
+        }
+        $stored = get_config(self::COMPONENT, $kind . 'mode');
+        if (!is_string($stored) || !in_array($stored, \local_datcursoheatmap\local\availability::MODES, true)) {
+            return 'all';
+        }
+        return $stored;
+    }
+
+    /**
+     * Stored id list for a course or category availability card.
+     *
+     * @param string $kind 'course' or 'category'.
+     * @return int[] Positive, unique, sorted ids, capped at
+     *      {@see \local_datcursoheatmap\local\availability::MAX_IDS}.
+     */
+    public static function availability_ids(string $kind): array {
+        if (!isset(self::AVAILABILITY_KINDS[$kind])) {
+            return [];
+        }
+        $stored = get_config(self::COMPONENT, $kind . 'ids');
+        if (!is_string($stored) || $stored === '') {
+            return [];
+        }
+        return self::parse_ids($stored);
+    }
+
+    /**
+     * Parse a stored CSV id list into positive, unique, sorted, capped integers.
+     *
+     * @param string $csv Raw stored value.
+     * @return int[] Parsed ids.
+     */
+    public static function parse_ids(string $csv): array {
+        $ids = [];
+        foreach (explode(',', $csv) as $piece) {
+            $piece = trim($piece);
+            if ($piece === '' || !ctype_digit($piece)) {
+                continue;
+            }
+            $id = (int) $piece;
+            if ($id > 0) {
+                $ids[$id] = true;
+            }
+        }
+        $ids = array_keys($ids);
+        sort($ids, SORT_NUMERIC);
+        $limit = \local_datcursoheatmap\local\availability::MAX_IDS;
+        return array_slice($ids, 0, $limit);
+    }
+
+    /**
+     * Format a list of ids back into the stored CSV form.
+     *
+     * @param int[] $ids Ids to format.
+     * @return string Comma-separated, sorted, unique, positive ids.
+     */
+    public static function format_ids(array $ids): string {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
+        sort($ids, SORT_NUMERIC);
+        return implode(',', $ids);
     }
 
     /**

@@ -109,6 +109,24 @@ final class refresh_test extends \advanced_testcase {
         $this->assertSame(0, (int) $DB->get_field('local_datcursoheatmap_crev', 'dirty', ['courseid' => $course->id]));
     }
 
+    /** A disabled course's refresh request is rejected and nothing is queued. */
+    public function test_refresh_rejected_for_disabled_course(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->enrol_teacher($course);
+        $this->setUser($teacher);
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        \local_datcursoheatmap\local\availability::reset_cache();
+
+        $this->expectException(\moodle_exception::class);
+        try {
+            refresh::request($course->id);
+        } finally {
+            $this->assertEmpty(\core\task\manager::get_adhoc_tasks(aggregate_now_adhoc::class));
+        }
+    }
+
     /** Without the capability, the request is rejected and nothing is queued. */
     public function test_capability_required(): void {
         $this->resetAfterTest();

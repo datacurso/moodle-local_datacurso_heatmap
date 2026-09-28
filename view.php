@@ -34,6 +34,7 @@
 require_once(__DIR__ . '/../../config.php');
 
 use local_datcursoheatmap\ai\datacurso_provider;
+use local_datcursoheatmap\local\availability;
 use local_datcursoheatmap\local\calendar;
 use local_datcursoheatmap\local\cohorts;
 use local_datcursoheatmap\local\course_revision;
@@ -44,6 +45,7 @@ use local_datcursoheatmap\local\snapshot;
 use local_datcursoheatmap\local\snapshot_pending;
 use local_datcursoheatmap\local\state;
 use local_datcursoheatmap\output\report_page;
+use local_datcursoheatmap\output\unavailable_notice;
 
 /**
  * Resolve one tab's own date range from its own GET params, never letting an invalid/expired range
@@ -549,6 +551,18 @@ $course = get_course($courseid);
 require_login($course);
 $context = context_course::instance($courseid);
 require_capability('local/datcursoheatmap:viewreport', $context);
+
+if (!availability::is_enabled($courseid, (int) $course->category)) {
+    $PAGE->set_url(new moodle_url('/local/datcursoheatmap/view.php', ['courseid' => $courseid]));
+    $PAGE->set_context($context);
+    $PAGE->set_pagelayout('report');
+    $PAGE->set_title(get_string('pluginname', 'local_datcursoheatmap'));
+    $PAGE->set_heading($course->fullname);
+    echo $OUTPUT->header();
+    echo $OUTPUT->render(new unavailable_notice(has_capability('moodle/site:config', context_system::instance())));
+    echo $OUTPUT->footer();
+    exit;
+}
 
 // Report snapshots: record the view (throttled to one write per course per hour inside
 // course_revision) so the cron builder only ever prebuilds courses teachers actually open, and

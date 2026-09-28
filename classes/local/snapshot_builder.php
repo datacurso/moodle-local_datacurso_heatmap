@@ -178,6 +178,13 @@ final class snapshot_builder {
         }
 
         $courseids = array_map(fn($row) => (int) $row->courseid, array_values($candidates));
+        // Availability (design/Enforcement #7): a course disabled after it was last viewed must
+        // never be prebuilt, even though it is still a `crev` candidate.
+        $courseids = availability::filter_courseids($courseids);
+        if (!$courseids) {
+            self::cleanup();
+            return 0;
+        }
         course_revision::sync_grade_fingerprints($courseids);
 
         $timezone = \core_date::get_user_timezone_object();

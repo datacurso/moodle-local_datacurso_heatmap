@@ -208,6 +208,26 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $unviewed->id]));
     }
 
+    /** Availability: run_stage() never prebuilds a course disabled after it was last viewed. */
+    public function test_run_stage_skips_disabled_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $disabled = $this->getDataGenerator()->create_course();
+        $enabled = $this->getDataGenerator()->create_course();
+        course_revision::bump([$disabled->id, $enabled->id]);
+        course_revision::touch_viewed($disabled->id);
+        course_revision::touch_viewed($enabled->id);
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $disabled->id, 'local_datcursoheatmap');
+        availability::reset_cache();
+
+        $built = snapshot_builder::run_stage(time() + 60);
+
+        $this->assertSame(1, $built);
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $disabled->id]));
+        $this->assertGreaterThan(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $enabled->id]));
+    }
+
     /** run_stage() stops starting new courses once the deadline has already passed. */
     public function test_run_stage_stops_at_deadline(): void {
         global $DB;

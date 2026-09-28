@@ -16,6 +16,7 @@
 
 namespace local_datcursoheatmap\task;
 
+use local_datcursoheatmap\local\availability;
 use local_datcursoheatmap\local\course_revision;
 use local_datcursoheatmap\local\snapshot;
 
@@ -46,6 +47,23 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $task->execute();
 
         $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap'));
+    }
+
+    /** Availability: a queued build for a since-disabled course no-ops instead of building or requeuing. */
+    public function test_bundle_mode_noops_for_disabled_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        availability::reset_cache();
+
+        $task = new snapshot_build_adhoc();
+        $task->set_custom_data(['courseid' => $course->id, 'groupid' => 0, 'tz' => 'UTC', 'lang' => 'en', 'mode' => 'bundle']);
+        $task->execute();
+
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertEmpty(\core\task\manager::get_adhoc_tasks(snapshot_build_adhoc::class));
     }
 
     /** Bundle mode rebuilds the whole standard groupid=0 bundle via snapshot_builder. */

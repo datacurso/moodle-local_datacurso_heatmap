@@ -835,6 +835,121 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(0, (int) $intervention->returnedcount);
     }
 
+    /** Availability: a disabled course's logstore views are skipped by stage_log, others still merge. */
+    public function test_disabled_course_skipped_by_stage_log(): void {
+        global $DB;
+        $this->resetAfterTest();
+        course_revision::reset_cache();
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        $disabled = $this->getDataGenerator()->create_course();
+        $enabled = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $disabledpage = $this->getDataGenerator()->create_module('page', ['course' => $disabled->id]);
+        $enabledpage = $this->getDataGenerator()->create_module('page', ['course' => $enabled->id]);
+        $this->insert_logstore_row([
+            'courseid' => $disabled->id, 'userid' => $user->id, 'contextinstanceid' => $disabledpage->cmid,
+            'contextid' => \context_module::instance($disabledpage->cmid)->id,
+        ]);
+        $this->insert_logstore_row([
+            'courseid' => $enabled->id, 'userid' => $user->id, 'contextinstanceid' => $enabledpage->cmid,
+            'contextid' => \context_module::instance($enabledpage->cmid)->id,
+        ]);
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $disabled->id, 'local_datcursoheatmap');
+        availability::reset_cache();
+
+        $this->assertTrue(aggregator::run(time() + 5));
+
+        $this->assertFalse($DB->record_exists('local_datcursoheatmap_daily', ['courseid' => $disabled->id]));
+        $this->assertTrue($DB->record_exists('local_datcursoheatmap_daily', ['courseid' => $enabled->id]));
+        // The watermark still advances past the excluded row: it is permanently skipped, not queued.
+        $this->assertGreaterThan(0, state::get('wm_logid', 0));
+    }
+
+    /** Availability: a disabled course's raw 'time' activity is excluded from the hourly merge. */
+    public function test_disabled_course_skipped_by_merge_hour_logstore_half(): void {
+        global $DB;
+        $this->resetAfterTest();
+        course_revision::reset_cache();
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        $disabled = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $disabled->id, 'student');
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $disabled->id]);
+
+        $safe = time() - self::SAFETY_MARGIN;
+        $hourstart = intdiv($safe, HOURSECS) * HOURSECS - HOURSECS;
+        state::set('wm_hour', $hourstart);
+        $this->insert_logstore_row([
+            'courseid' => $disabled->id, 'userid' => $user->id, 'contextinstanceid' => $page->cmid,
+            'contextid' => \context_module::instance($page->cmid)->id,
+            'timecreated' => $hourstart + 10,
+        ]);
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $disabled->id, 'local_datcursoheatmap');
+        availability::reset_cache();
+
+        aggregator::run(time() + 5);
+
+        $this->assertFalse($DB->record_exists('local_datcursoheatmap_hourly', ['courseid' => $disabled->id]));
+        // The hourly watermark still advances (design/Enforcement #5): the closed hour was processed,
+        // its disabled-course activity just contributed nothing.
+        $this->assertGreaterThan($hourstart, state::get('wm_hour', 0));
+    }
+
+    /** Availability: raw rows for a disabled course are still merged by stage_raw (design/stage_raw NOT filtered). */
+    public function test_disabled_course_raw_rows_still_merged(): void {
+        global $DB;
+        $this->resetAfterTest();
+        course_revision::reset_cache();
+        $disabled = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $old = time() - self::SAFETY_MARGIN - 100;
+        $this->create_raw_logs($disabled, $user, [$old]);
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $disabled->id, 'local_datcursoheatmap');
+        availability::reset_cache();
+
+        $this->assertTrue(aggregator::run(time() + 5));
+
+        $this->assertTrue($DB->record_exists('local_datcursoheatmap_daily', ['courseid' => $disabled->id]));
+    }
+
+    /** Availability: re-enabling a course after it was disabled resumes tracking without a backfill gap. */
+    public function test_reenabled_course_resumes_without_backfill(): void {
+        global $DB;
+        $this->resetAfterTest();
+        course_revision::reset_cache();
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        availability::reset_cache();
+        $this->insert_logstore_row([
+            'courseid' => $course->id, 'userid' => $user->id, 'contextinstanceid' => $page->cmid,
+            'contextid' => \context_module::instance($page->cmid)->id,
+        ]);
+        aggregator::run(time() + 5);
+        $this->assertFalse($DB->record_exists('local_datcursoheatmap_daily', ['courseid' => $course->id]));
+
+        // Re-enable, then a genuinely new event: this must be tracked, with no attempt to backfill
+        // the window that was skipped while disabled (the watermark already moved past it).
+        set_config('coursemode', 'all', 'local_datcursoheatmap');
+        availability::reset_cache();
+        $this->insert_logstore_row([
+            'courseid' => $course->id, 'userid' => $user->id, 'contextinstanceid' => $page->cmid,
+            'contextid' => \context_module::instance($page->cmid)->id,
+        ]);
+        aggregator::run(time() + 5);
+
+        $daily = $DB->get_record('local_datcursoheatmap_daily', ['courseid' => $course->id]);
+        $this->assertNotFalse($daily);
+        $this->assertSame(1, (int) $daily->views);
+    }
+
     /**
      * Recreate a single dropped field on an existing table from db/install.xml, mirroring
      * {@see self::restore_table_from_install_xml()} for the "dropped a field, not the whole

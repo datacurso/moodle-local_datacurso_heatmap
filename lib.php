@@ -42,6 +42,9 @@ function local_datcursoheatmap_inject_tracker(): void {
     if (!$types) {
         return;
     }
+    if (!\local_datcursoheatmap\local\availability::is_enabled((int) $COURSE->id, (int) ($COURSE->category ?? 0))) {
+        return;
+    }
 
     // D10/B8 (1.10): the tracker only ever runs on a single activity's own page now, with the
     // cmid injected server-side. A course overview listing (course-view-*) is no longer a
@@ -89,6 +92,9 @@ function local_datcursoheatmap_extend_navigation_course(
     context_course $context
 ): void {
     if ($course->id == SITEID || !has_capability('local/datcursoheatmap:viewreport', $context)) {
+        return;
+    }
+    if (!\local_datcursoheatmap\local\availability::is_enabled((int) $course->id, (int) ($course->category ?? 0))) {
         return;
     }
     $navigation->add(

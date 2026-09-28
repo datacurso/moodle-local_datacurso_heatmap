@@ -86,6 +86,7 @@ final class aggregator {
         }
 
         try {
+            availability::reset_cache();
             $start = time();
             $safe = $start - self::SAFETY_MARGIN_SECONDS;
             // Report-snapshots: keep part of the budget for the snapshot prebuild stage below
@@ -259,6 +260,10 @@ final class aggregator {
         $rawrecordset->close();
 
         if (logstore::is_enabled()) {
+            // Availability (design/Enforcement #5): same rule as stage_log(), only the logstore
+            // half of this hour's activity is filtered -- $rawsql above (this plugin's own raw
+            // interaction rows) is untouched.
+            [$avsql, $avparams] = availability::sql_filter('courseid', 'dchmavh');
             $viewsql = "SELECT courseid, userid
                           FROM {logstore_standard_log}
                          WHERE timecreated >= :start2 AND timecreated < :end2
@@ -266,6 +271,7 @@ final class aggregator {
                                AND target = :target AND action = :action
                                AND anonymous = 0 AND userid > 0 AND realuserid IS NULL
                                AND courseid > 1
+                               AND $avsql
                       GROUP BY courseid, userid";
             $viewparams = [
                 'start2' => $hourstart,
@@ -274,7 +280,7 @@ final class aggregator {
                 'crud' => 'r',
                 'target' => 'course_module',
                 'action' => 'viewed',
-            ];
+            ] + $avparams;
             $viewrecordset = $DB->get_recordset_sql($viewsql, $viewparams);
             foreach ($viewrecordset as $row) {
                 $courseid = (int) $row->courseid;
@@ -636,6 +642,11 @@ final class aggregator {
         }
         $upper = (int) max(array_keys($rows));
 
+        // Availability (design/Enforcement #4): the watermark's own boundary query above is NEVER
+        // filtered -- only the delta rows actually merged below are. Excluded events are therefore
+        // permanently skipped past the watermark, not merely deferred.
+        [$avsql, $avparams] = availability::sql_filter('l.courseid', 'dchmavl');
+
         $dayexpr = '(l.timecreated - ' . $DB->sql_modulo('l.timecreated', DAYSECS) . ')';
         $sql = "SELECT l.courseid, l.contextinstanceid AS cmid, l.userid, $dayexpr AS day,
                        COUNT(*) AS views, MAX(l.timecreated) AS maxtimecreated
@@ -649,6 +660,7 @@ final class aggregator {
                        AND l.userid > 0
                        AND l.realuserid IS NULL
                        AND l.courseid > 1
+                       AND $avsql
               GROUP BY l.courseid, l.contextinstanceid, l.userid, $dayexpr";
         $params = [
             'watermark' => $watermark,
@@ -657,7 +669,7 @@ final class aggregator {
             'crud' => 'r',
             'target' => 'course_module',
             'action' => 'viewed',
-        ];
+        ] + $avparams;
 
         $deltas = [];
         $recordset = $DB->get_recordset_sql($sql, $params);

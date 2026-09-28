@@ -16,6 +16,7 @@
 
 namespace local_datcursoheatmap\task;
 
+use local_datcursoheatmap\local\availability;
 use local_datcursoheatmap\local\calendar;
 use local_datcursoheatmap\local\cohorts;
 use local_datcursoheatmap\local\compute_guard;
@@ -61,6 +62,7 @@ class snapshot_build_adhoc extends \core\task\adhoc_task {
         // (a stale crev memo would persist rows under an outdated datarev).
         snapshot::reset_request_state();
         course_revision::reset_cache();
+        availability::reset_cache();
         if (!snapshot::available()) {
             return;
         }
@@ -68,6 +70,11 @@ class snapshot_build_adhoc extends \core\task\adhoc_task {
         $courseid = (int) ($data->courseid ?? 0);
         $course = $DB->get_record('course', ['id' => $courseid]);
         if (!$course) {
+            return;
+        }
+        // Availability (design/Enforcement #8): a queued build for a course disabled after it was
+        // queued simply no-ops; it is never re-queued (there is nothing to retry).
+        if (!availability::is_enabled((int) $course->id, (int) $course->category)) {
             return;
         }
 

@@ -47,6 +47,7 @@ final class refresh {
     public static function request(int $courseid): array {
         $context = \context_course::instance($courseid);
         require_capability('local/datcursoheatmap:viewreport', $context);
+        availability::require_enabled($courseid);
 
         $cache = \cache::make('local_datcursoheatmap', 'refreshthrottle');
         $key = 'course_' . $courseid;

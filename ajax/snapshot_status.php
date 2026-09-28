@@ -45,6 +45,7 @@ try {
     $course = get_course($courseid);
     require_login($course, false, null, false, true);
     require_sesskey();
+    \local_datcursoheatmap\local\availability::require_enabled($courseid, (int) $course->category);
 
     $filter = \local_datcursoheatmap\local\report::group_filter($course, $groupidparam);
 

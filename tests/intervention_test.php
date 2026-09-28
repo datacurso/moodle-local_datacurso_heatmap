@@ -74,6 +74,39 @@ final class intervention_test extends \advanced_testcase {
         intervention::candidates($course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time());
     }
 
+    /** A disabled course rejects candidates() with errornotavailable, even for a capable teacher. */
+    public function test_candidates_rejects_disabled_course(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->setUser($teacher);
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        availability::reset_cache();
+
+        $this->assert_throws_errorcode('errornotavailable', fn() =>
+            intervention::candidates($course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time()));
+    }
+
+    /** A disabled course rejects send() with errornotavailable, before any recipient is resolved. */
+    public function test_send_rejects_disabled_course(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->setUser($teacher);
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        availability::reset_cache();
+
+        $this->assert_throws_errorcode('errornotavailable', fn() =>
+            intervention::send($course, $activity->cmid, intervention::CRITERION_NOTVIEWED,
+                time() - DAYSECS, time(), 0, [1], 'Subject', 'Body'));
+    }
+
     /** cmid 0 (the course page) is never a valid intervention target this batch. */
     public function test_candidates_rejects_course_page_target(): void {
         $this->resetAfterTest();
