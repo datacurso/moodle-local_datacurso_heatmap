@@ -128,6 +128,15 @@ final class calendar {
      *      coveredfrom?: int, hours?: array}
      */
     public static function grid_payload(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        // Report-snapshots: clamp BEFORE routing through snapshot::fetch(), never inside the
+        // uncached compute closure -- fetch()'s own custom-range classification (design/Staleness
+        // policy: a custom range over MAX_INLINE_CUSTOM_DAYS always goes adhoc) must see the SAME
+        // bounded window this method actually builds, or a raw caller skipping view.php's own
+        // clamp (report::MAX_CALENDAR_RANGE_DAYS) would get routed to "always adhoc" for a range
+        // that is, once clamped, well within the inline-compute limit.
+        if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
+            $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
+        }
         if (!snapshot::available() && !snapshot::building()) {
             return self::grid_payload_uncached($course, $start, $end, $groupid);
         }
@@ -210,6 +219,11 @@ final class calendar {
      *              in ascending order.
      */
     public static function daily_trend(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        // Report-snapshots: same reason as {@see self::grid_payload()} -- clamp BEFORE fetch()
+        // classifies the range, not inside the uncached compute closure.
+        if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
+            $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
+        }
         if (!snapshot::available() && !snapshot::building()) {
             return self::daily_trend_uncached($course, $start, $end, $groupid);
         }
