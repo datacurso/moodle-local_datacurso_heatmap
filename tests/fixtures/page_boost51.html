@@ -1,0 +1,23 @@
+<!--
+Spike evidence (task 3.1, Batch B12): real, rendered HTML captured read-only from the live site
+(container ddev-moodle-dev-web, Moodle 5.1.x + Boost), via a throwaway admin-context CLI script
+(no HTTP request made, no course_module_viewed event triggered -- purely
+file_rewrite_pluginfile_urls()+format_text() on the stored mod_page content, mirroring exactly
+what public/mod/page/view.php itself does before echoing $OUTPUT->box(), never mod/page/view.php
+run end to end). Source: course 15, cmid=15 ("Prueba"). The #region-main/#page-content wrapper
+below is reconstructed from theme/boost/templates/columns2.mustache (read, not executed) since
+that part is emitted by the theme layout, not by mod/page itself.
+-->
+<div id="page-content" class="row pb-3 d-print-block">
+  <div id="region-main-box" class="col-12">
+    <div id="region-main">
+      <div role="main">
+        <!-- mod/page/view.php: echo $OUTPUT->box($content, "generalbox center clearfix"); -->
+        <div class="box generalbox center clearfix" data-region="mod-page-content">
+          <div class="no-overflow"><p>Prueba</p></div>
+        </div>
+        <div class="modified">Last modified: Friday, 26 September 2026, 12:00 AM</div>
+      </div>
+    </div>
+  </div>
+</div>

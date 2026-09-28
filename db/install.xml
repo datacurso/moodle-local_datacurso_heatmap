@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/datcursoheatmap/db" VERSION="20260925" COMMENT="XMLDB file for local_datcursoheatmap"
+<XMLDB PATH="local/datcursoheatmap/db" VERSION="20260928" COMMENT="XMLDB file for local_datcursoheatmap"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
@@ -14,6 +14,7 @@
         <FIELD NAME="element_selector" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Server-derived canonical selector, never arbitrary DOM content"/>
         <FIELD NAME="value" TYPE="number" LENGTH="10" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Server receipt time"/>
+        <FIELD NAME="element_kind" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Closed-vocabulary DOM element category for rageclick/deadclick events (spec P3); NULL for click/scroll/time"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -28,6 +29,125 @@
         <INDEX NAME="courseid-userid-timecreated" UNIQUE="false" FIELDS="courseid, userid, timecreated"/>
         <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
       </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_datcursoheatmap_daily" COMMENT="Per-user daily aggregates merged incrementally from raw logs and the standard logstore">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 = course page, never NULL so the unique key stays enforceable cross-DB"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="day" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Midnight UTC as a unix timestamp"/>
+        <FIELD NAME="clicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="seconds" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="maxscroll" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Percentage, 0-100"/>
+        <FIELD NAME="views" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="course_module_viewed events merged from the logstore"/>
+        <FIELD NAME="rageclicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="deadclicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="courseid-day-cmid-userid" UNIQUE="true" FIELDS="courseid, day, cmid, userid" COMMENT="Perf P0 (2026092800): same 4-column merge-lookup/idempotency-guard key as the old courseid-cmid-userid-day index, reordered so courseid (equality) then day (range) lead -- MariaDB can then use it directly for the report matrix's courseid+day-range query (report::compute_matrix()/compute_data(), findings::low_scroll()), instead of sometimes preferring the single-column userid FK-support index the way it did with the old column order. No separate courseid-day index is needed any more: it is now a strict prefix of this one."/>
+        <INDEX NAME="day" UNIQUE="false" FIELDS="day" COMMENT="Retention purge scans across all courses, with no courseid predicate"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_datcursoheatmap_hourly" COMMENT="Course/group hourly aggregates for the 7x24 calendar, deliberately without userid">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 = whole course, separate-groups mode also stores one row per group"/>
+        <FIELD NAME="hourstart" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Unix timestamp truncated to the hour, UTC"/>
+        <FIELD NAME="activeusers" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Distinct trackable users active in this hour"/>
+        <FIELD NAME="seconds" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="courseid-groupid-hourstart" UNIQUE="true" FIELDS="courseid, groupid, hourstart" COMMENT="Merge lookup key and range reads by course/group"/>
+        <INDEX NAME="hourstart" UNIQUE="false" FIELDS="hourstart" COMMENT="Retention purge by aggretentiondays"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_datcursoheatmap_state" COMMENT="Single-row-per-name watermarks and run bookkeeping for the aggregation task">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="e.g. wm_rawid, wm_logid, wm_hour, wm_rawts, wm_logts, aggrevision, lastrun, lastrunduration, lastpurge, lastpurgerows, backfilldone"/>
+        <FIELD NAME="value" TYPE="int" LENGTH="18" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="name" UNIQUE="true" FIELDS="name"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_datcursoheatmap_frustkind" COMMENT="Per-course/cm/day rage+dead click breakdown by closed-vocabulary element kind, deliberately without userid (spec P3/D9)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="day" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Midnight UTC as a unix timestamp"/>
+        <FIELD NAME="elementkind" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="One of config::VALID_ELEMENT_KINDS"/>
+        <FIELD NAME="rage" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="dead" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="cmid" TYPE="foreign" FIELDS="cmid" REFTABLE="course_modules" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="courseid-cmid-day-elementkind" UNIQUE="true" FIELDS="courseid, cmid, day, elementkind" COMMENT="Merge lookup key; also the idempotency guard"/>
+        <INDEX NAME="day" UNIQUE="false" FIELDS="day" COMMENT="Retention purge scans across all courses, with no courseid predicate"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_datcursoheatmap_interventions" COMMENT="Teacher-sent follow-up interventions and their aggregate return outcome (spec P4, inert until that phase's code lands)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 = not tied to a single activity"/>
+        <FIELD NAME="criterion" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="Rule id the recipient list was built from"/>
+        <FIELD NAME="criteriondata" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON params of the criterion, never containing student identities"/>
+        <FIELD NAME="senderid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Anonymized to 0 on the sender's own privacy deletion (DD19); the row itself is never deleted"/>
+        <FIELD NAME="recipientcount" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="returnedcount" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NULL while the 7-day follow-up window is still open"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="closedat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NULL while the 7-day follow-up window is still open"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="senderid" TYPE="foreign" FIELDS="senderid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="courseid-timecreated" UNIQUE="false" FIELDS="courseid, timecreated"/>
+        <INDEX NAME="closedat" UNIQUE="false" FIELDS="closedat" COMMENT="Follow-up task scans for interventions whose 7-day window just closed"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_datcursoheatmap_intrecip" COMMENT="Transitory per-recipient follow-up state, purged once its intervention's 7-day window closes (spec P4, inert until that phase's code lands)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="interventionid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="returnedat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NULL until the aggregator detects post-intervention activity from this recipient"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="interventionid" TYPE="foreign" FIELDS="interventionid" REFTABLE="local_datcursoheatmap_interventions" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="interventionid-userid" UNIQUE="true" FIELDS="interventionid, userid" COMMENT="One follow-up row per recipient per intervention; also serves privacy export/delete lookups by user"/>
+      </INDEXES>
+      <!-- No separate index on userid alone: the KEY userid foreign key above already gets a
+           supporting index on that column from the DB layer, and an XMLDB index with the exact
+           same field set as an existing key is rejected as a coding_exception, same gotcha
+           already documented for local_datcursoheatmap_daily's userid key in db/upgrade.php. -->
     </TABLE>
   </TABLES>
 </XMLDB>

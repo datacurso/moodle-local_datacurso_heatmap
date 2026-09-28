@@ -1,0 +1,104 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datcursoheatmap/infobar
+
+    Right-hand column (~25%, sticky on desktop): the status card ("Actualizado hace X / Actualizar
+    ahora" plus health notices), then the active tab's own legend card (map or calendar, shown by CSS
+    from the root's data-active-tab), then the DataCurso IA analysis card.
+
+    Example context (json):
+    {
+        "schemaready": true,
+        "freshnesstext": "Updated 3 minutes ago.",
+        "refreshurl": "/local/datcursoheatmap/ajax/refresh.php",
+        "sesskey": "example",
+        "courseid": 2,
+        "logstorepartial": false,
+        "analysissubmitted": false,
+        "analysis": "",
+        "formurl": "/local/datcursoheatmap/view.php",
+        "from": "2026-08-27",
+        "to": "2026-09-25",
+        "groupid": 0
+    }
+}}
+<aside class="local-datcursoheatmap-infobar" data-region="infobar" aria-label="{{#str}}infobar:heading, local_datcursoheatmap{{/str}}">
+    <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-statuscard" data-region="status-section">
+        {{^schemaready}}
+            <p class="alert alert-info" role="status">{{#str}}health:warning:schemapending, local_datcursoheatmap{{/str}}</p>
+        {{/schemaready}}
+        {{#logstorepartial}}
+            <p class="alert alert-warning" role="status">{{#str}}health:warning:nologstore, local_datcursoheatmap{{/str}}</p>
+        {{/logstorepartial}}
+        <div class="local-datcursoheatmap-freshness" data-region="freshness">
+            <span data-region="freshness-text">{{freshnesstext}}</span>
+            {{#schemaready}}
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-region="refresh-button"
+                    data-endpoint="{{refreshurl}}" data-sesskey="{{sesskey}}" data-courseid="{{courseid}}">
+                    {{#str}}refreshnow, local_datcursoheatmap{{/str}}
+                </button>
+            {{/schemaready}}
+            <span class="small text-muted" data-region="refresh-status" role="status" aria-live="polite"></span>
+        </div>
+    </section>
+
+    {{! NOTE FOR EDITORS: never write a literal double-brace token in this comment block itself --
+        Mustache closes a comment tag at the FIRST closing double-brace it finds, so any
+        double-brace example inside this comment (even describing the syntax in prose) truncates
+        the comment early and leaks the remainder of this block as visible page text (see the
+        matching note in findings.mustache). The analysis result below is rendered through the
+        escaping (double-brace, not triple-brace) variable syntax, so a provider response can
+        never inject HTML into the page. The analysis request form still posts the current MAP
+        tab's own from/to/groupid (the report's primary filter set), since the AI narration is a
+        whole-course read, not tied to any one secondary tab's own range. }}
+    <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-sidebar-legend" data-region="sidebar-legend">
+        {{> local_datcursoheatmap/legend}}
+        <p class="local-datcursoheatmap-maptoolbar-population small text-muted mb-0">{{#str}}calendar:population, local_datcursoheatmap, {{population}}{{/str}}</p>
+    </section>
+
+    {{#calendar}}{{#available}}{{^suppressed}}
+    <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-sidebar-legend" data-region="sidebar-calendar-legend">
+        <div class="local-datcursoheatmap-sidebar-calendarlegend" data-region="calendar-toolbar">
+            <div class="local-datcursoheatmap-filter">
+                <span class="local-datcursoheatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datcursoheatmap{{/str}}</span>
+                <span class="small text-muted">{{#str}}calendar:timezone, local_datcursoheatmap, {{timezone}}{{/str}}</span>
+            </div>
+            {{> local_datcursoheatmap/legend}}
+            <p class="local-datcursoheatmap-maptoolbar-population small text-muted">{{#str}}calendar:population, local_datcursoheatmap, {{population}}{{/str}}</p>
+        </div>
+    </section>
+    {{/suppressed}}{{/available}}{{/calendar}}
+
+    <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-analysis-section"
+        data-region="analysis-section" aria-labelledby="datcursoheatmap-analysis-heading">
+        <h3 id="datcursoheatmap-analysis-heading" class="h6">{{#str}}analysisheading, local_datcursoheatmap{{/str}}</h3>
+        <p class="small text-muted local-datcursoheatmap-analysis-explain">{{#str}}analysisexplain, local_datcursoheatmap{{/str}}</p>
+        <form action="{{formurl}}" method="post">
+            <input type="hidden" name="courseid" value="{{courseid}}">
+            <input type="hidden" name="from" value="{{from}}">
+            <input type="hidden" name="to" value="{{to}}">
+            <input type="hidden" name="groupid" value="{{groupid}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="analysis" value="1">
+            <button type="submit" class="btn btn-outline-primary btn-sm">{{#str}}analysisbutton, local_datcursoheatmap{{/str}}</button>
+        </form>
+        {{#analysissubmitted}}
+            <div class="local-datcursoheatmap-analysis mt-2" aria-live="polite">{{analysis}}</div>
+        {{/analysissubmitted}}
+    </section>
+</aside>

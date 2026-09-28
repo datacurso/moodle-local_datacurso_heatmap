@@ -16,15 +16,32 @@
 
 namespace local_datcursoheatmap\task;
 
+use local_datcursoheatmap\local\config;
+use local_datcursoheatmap\local\state;
+
 /**
- * Delete interaction events after their automatic retention period.
+ * Delete interaction events and daily/hourly aggregates after their automatic retention periods.
+ *
+ * Two-tier retention (D4/DD10): raw events are purged only once BOTH the aggregator's raw
+ * watermark (`wm_rawid`) and its hourly watermark (`wm_hour`) confirm a row has already been
+ * merged, so a row that has not yet reached `_daily` or `_hourly` is never deleted purely because
+ * it is old by clock time. Daily/hourly aggregates are purged separately, by
+ * {@see config::aggretentiondays()}, since they summarize data and are kept far longer than the
+ * raw events they were built from.
+ *
+ * Every new-schema code path here checks `table_exists()` first: this task is bind-mounted into
+ * the live, shared site and runs on cron TONIGHT, before the B1/B2 schema (`_state`, `_daily`,
+ * `_hourly`) exists there. Without these guards, an ordinary cron tick would fatal.
  *
  * @package local_datcursoheatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class purge_logs extends \core\task\scheduled_task {
-    /** @var int Default retention without requiring administrator configuration. */
+    /**
+     * @var int Default retention window, kept only for backwards-compatible reference; the
+     *      scheduled task itself reads {@see config::retention_days()}.
+     */
     public const RETENTION_DAYS = 90;
 
     /** @var int Maximum IDs selected/deleted per statement. */
@@ -40,16 +57,44 @@ class purge_logs extends \core\task\scheduled_task {
     }
 
     /**
-     * Remove data older than 90 days, using the site's normal cron.
+     * Remove raw data past its retention window, and daily/hourly aggregates past their own,
+     * longer retention window, using the site's normal cron.
      *
      * @return void
      */
     public function execute(): void {
-        $this->purge_before(time() - self::RETENTION_DAYS * DAYSECS);
+        global $DB;
+
+        $now = time();
+        $deleted = $this->purge_before($now - config::retention_days() * DAYSECS);
+
+        $aggcutoff = null;
+        if ($DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+            $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
+            $deleted += $this->purge_table_before('local_datcursoheatmap_daily', 'day', $aggcutoff);
+        }
+        if ($DB->get_manager()->table_exists('local_datcursoheatmap_hourly')) {
+            $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;
+            $deleted += $this->purge_table_before('local_datcursoheatmap_hourly', 'hourstart', $aggcutoff);
+        }
+        if ($DB->get_manager()->table_exists('local_datcursoheatmap_frustkind')) {
+            $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;
+            $deleted += $this->purge_table_before('local_datcursoheatmap_frustkind', 'day', $aggcutoff);
+        }
+
+        if ($DB->get_manager()->table_exists('local_datcursoheatmap_state')) {
+            state::set('lastpurge', $now);
+            state::set('lastpurgerows', $deleted);
+        }
     }
 
     /**
-     * Purge strictly older records in cross-database, bounded batches.
+     * Purge strictly older raw records, gated by the aggregator's watermarks so nothing
+     * unaggregated is ever deleted (D4's "purge never outruns the aggregator").
+     *
+     * On a site where the watermark schema does not exist yet (pre-B1-lock-window), falls back to
+     * the original unconditional time-based purge, unchanged from before this batch, so tonight's
+     * cron keeps working exactly as it did.
      *
      * Selection uses the timecreated index. Deletion uses primary keys and does not rely on
      * database-specific DELETE LIMIT syntax. The cutoff remains fixed throughout the run.
@@ -59,15 +104,55 @@ class purge_logs extends \core\task\scheduled_task {
      */
     public function purge_before(int $cutoff): int {
         global $DB;
+
+        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_state')) {
+            return $this->purge_table_before('local_datcursoheatmap_logs', 'timecreated', $cutoff);
+        }
+
+        $wmrawid = state::get('wm_rawid', 0);
+        $wmhour = state::get('wm_hour', 0);
+        if ($wmrawid <= 0 || $wmhour <= 0) {
+            // The aggregator has not confirmed anything merged yet (raw and/or hourly stage never
+            // ran): nothing is safe to delete regardless of how old it looks by the clock.
+            return 0;
+        }
+        $safecutoff = min($cutoff, $wmhour);
+
         $deleted = 0;
         do {
             $records = $DB->get_records_select('local_datcursoheatmap_logs',
-                'timecreated < :cutoff', ['cutoff' => $cutoff],
+                'timecreated < :cutoff AND id <= :wmrawid',
+                ['cutoff' => $safecutoff, 'wmrawid' => $wmrawid],
                 'timecreated ASC, id ASC', 'id', 0, self::DELETE_BATCH_SIZE);
             if (!$records) {
                 break;
             }
             $DB->delete_records_list('local_datcursoheatmap_logs', 'id', array_keys($records));
+            $deleted += count($records);
+        } while (count($records) === self::DELETE_BATCH_SIZE);
+        return $deleted;
+    }
+
+    /**
+     * Purge rows of any table strictly older than a cutoff, by a given time column, in
+     * cross-database, bounded batches. Used both as the raw-purge fallback (pre-schema) and for
+     * the daily/hourly aggregate tables, which have no "not yet merged" concept of their own.
+     *
+     * @param string $table Table name, without the Moodle prefix.
+     * @param string $column Time column to filter and order by.
+     * @param int $cutoff Records at or after this timestamp are retained.
+     * @return int Number of deleted records.
+     */
+    private function purge_table_before(string $table, string $column, int $cutoff): int {
+        global $DB;
+        $deleted = 0;
+        do {
+            $records = $DB->get_records_select($table, "$column < :cutoff", ['cutoff' => $cutoff],
+                "$column ASC, id ASC", 'id', 0, self::DELETE_BATCH_SIZE);
+            if (!$records) {
+                break;
+            }
+            $DB->delete_records_list($table, 'id', array_keys($records));
             $deleted += count($records);
         } while (count($records) === self::DELETE_BATCH_SIZE);
         return $deleted;

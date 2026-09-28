@@ -16,11 +16,45 @@ namespace local_datcursoheatmap\local;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class ingestor {
-    /** @var int Maximum events in one request. */
+    /** @var int Maximum events in one request. The client queue agrees on this same value. */
     public const MAX_BATCH_SIZE = 100;
 
-    /** @var int Generous ceiling for multiple tabs and delayed batches. */
-    public const MAX_EVENTS_PER_MINUTE = 600;
+    /**
+     * @var float Maximum accepted 'time' event value, in seconds.
+     *
+     * Was 60 when the tracker flushed one row every ~20s tick (accumulated time could never
+     * exceed one short interval). Now that the tracker accumulates per-activity time client-side
+     * and flushes once per {@see config::flush_interval()} (default 60s, D5/D10), a single row can
+     * legitimately represent up to one hour of continuous, uninterrupted activity on one cm — the
+     * client itself caps accumulated seconds at this same value before enqueueing a row.
+     */
+    private const MAX_TIME_VALUE = 3600;
+
+    /**
+     * @var int Minimum clicks in a rage-click burst (spec P3: "≥3 clicks... in <1 second").
+     *
+     * The tracker itself only ever sends a 'rageclick' once a burst crosses this threshold; this
+     * is the server-side floor on the reported burst size, defense in depth against a modified or
+     * malicious client.
+     */
+    private const MIN_RAGE_CLICKS = 3;
+
+    /** @var int Sanity ceiling on a single reported rage-click burst size. */
+    private const MAX_RAGE_CLICKS = 50;
+
+    /**
+     * @var array<string,string> Maps a raw `event_type` to the {@see config::VALID_TRACK_TYPES}
+     * category an administrator actually toggles. 'rageclick' and 'deadclick' are both raw event
+     * types belonging to the single 'frustration' category (spec P3): there is no admin setting
+     * to enable one without the other.
+     */
+    private const EVENT_CATEGORY = [
+        'click' => 'click',
+        'scroll' => 'scroll',
+        'time' => 'time',
+        'rageclick' => 'frustration',
+        'deadclick' => 'frustration',
+    ];
 
     /**
      * Require an actively enrolled student, excluding all report viewers.
@@ -61,14 +95,45 @@ final class ingestor {
         if (!$events) {
             return 0;
         }
+        if (!\local_datcursoheatmap\local\config::is_enabled()) {
+            // Ignored, not rejected: a client that has not reloaded its config yet is not abusive.
+            return 0;
+        }
 
         $now = time();
         $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();
+        $trackedtypes = \local_datcursoheatmap\local\config::track_types();
+        // The element_kind column (spec P3) does not exist yet on this batch's schema (it lands
+        // with the B13/B14 bump) -- gate whether we even attempt to set that property on the
+        // record, so a frustration event never fails a live insert against a column that is not
+        // there. See config::frustration_schema_ready().
+        $schemaready = \local_datcursoheatmap\local\config::frustration_schema_ready();
         $records = [];
         foreach ($events as $event) {
+            // Validate structure even for a disabled type, so a malformed batch is never
+            // partially accepted just because one of its events is currently untracked.
             $record = self::validate_event($event, $courseid, (int) $USER->id, $now, $modules);
-            // Validate even duplicate entries so invalid batches never partially succeed.
+            $category = self::EVENT_CATEGORY[$record->event_type] ?? $record->event_type;
+            if (!in_array($category, $trackedtypes, true)) {
+                // Dropped: cached client JS may still send a type an administrator disabled.
+                continue;
+            }
+            if ($category === 'frustration' && !$schemaready) {
+                // Defense in depth: config::track_types() already excludes 'frustration' from
+                // $trackedtypes until the schema exists, so this should be unreachable in
+                // practice -- but frustration data must never depend on a single gate to stay
+                // off a column that literally is not there yet (the live tracker runs for real
+                // students right now).
+                continue;
+            }
+            if ($schemaready) {
+                $record->element_kind = $record->elementkind;
+            }
+            unset($record->elementkind);
             $records[$record->eventid] = $record;
+        }
+        if (!$records) {
+            return 0;
         }
 
         $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
@@ -98,7 +163,7 @@ final class ingestor {
                 'courseid = :courseid AND userid = :userid AND timecreated >= :since',
                 ['courseid' => $courseid, 'userid' => $USER->id, 'since' => $now - MINSECS]
             );
-            if ($recent + count($records) > self::MAX_EVENTS_PER_MINUTE) {
+            if ($recent + count($records) > \local_datcursoheatmap\local\config::rate_limit()) {
                 throw new \moodle_exception('errorratelimit', 'local_datcursoheatmap');
             }
 
@@ -131,7 +196,7 @@ final class ingestor {
                 !array_key_exists('cmid', $event) || !is_string($event['eventid']) ||
                 !preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i',
                     $event['eventid']) ||
-                !in_array($event['event_type'], ['click', 'scroll', 'time'], true) ||
+                !is_string($event['event_type']) || !array_key_exists($event['event_type'], self::EVENT_CATEGORY) ||
                 (!is_int($event['value']) && !is_float($event['value'])) || !is_finite((float) $event['value'])) {
             throw new \invalid_parameter_exception('Invalid heatmap event.');
         }
@@ -140,16 +205,41 @@ final class ingestor {
                 (!is_string($event['element_selector']) || strlen($event['element_selector']) > 255)) {
             throw new \invalid_parameter_exception('Invalid heatmap selector.');
         }
+
+        $isfrustration = self::EVENT_CATEGORY[$event['event_type']] === 'frustration';
+
         $cmid = $event['cmid'];
+        if ($isfrustration && $cmid === null) {
+            // Spec P3: a frustration event is always about a specific activity's content; there
+            // is no course-page equivalent the way scroll/time have one.
+            throw new \invalid_parameter_exception('Invalid heatmap activity.');
+        }
         if ($cmid !== null && (!is_int($cmid) || $cmid <= 0 || !isset($modules[$cmid]) ||
                 !$modules[$cmid]->uservisible || $modules[$cmid]->deletioninprogress)) {
             throw new \invalid_parameter_exception('Invalid heatmap activity.');
         }
 
+        // Closed Vocabulary Enforcement (spec P3): only for frustration events, and only this
+        // coarse category -- never a selector, DOM path or text content -- is ever accepted.
+        $elementkind = null;
+        if ($isfrustration) {
+            if (!isset($event['element_kind']) || !is_string($event['element_kind']) ||
+                    !in_array($event['element_kind'], \local_datcursoheatmap\local\config::VALID_ELEMENT_KINDS, true)) {
+                throw new \invalid_parameter_exception('Invalid heatmap element kind.');
+            }
+            $elementkind = $event['element_kind'];
+        } else if (array_key_exists('element_kind', $event) && $event['element_kind'] !== null) {
+            // A non-frustration event carrying an element kind is malformed, not merely ignorable.
+            throw new \invalid_parameter_exception('Invalid heatmap element kind.');
+        }
+
         $value = (float) $event['value'];
         if (($event['event_type'] === 'click' && ($cmid === null || $value !== 1.0)) ||
                 ($event['event_type'] === 'scroll' && ($value < 0 || $value > 100)) ||
-                ($event['event_type'] === 'time' && ($value < 0.01 || $value > 60))) {
+                ($event['event_type'] === 'time' && ($value < 0.01 || $value > self::MAX_TIME_VALUE)) ||
+                ($event['event_type'] === 'rageclick' &&
+                    ($value < self::MIN_RAGE_CLICKS || $value > self::MAX_RAGE_CLICKS)) ||
+                ($event['event_type'] === 'deadclick' && $value !== 1.0)) {
             throw new \invalid_parameter_exception('Invalid heatmap value.');
         }
 
@@ -163,6 +253,10 @@ final class ingestor {
             'element_selector' => $cmid === null ? '#region-main' : '#module-' . $cmid,
             'value' => round($value, 2),
             'timecreated' => $now,
+            // Not a DB column: a temporary carrier for the (possibly null) validated element
+            // kind. save_batch() promotes it to the real `element_kind` column, or strips it
+            // entirely, depending on config::frustration_schema_ready() -- never both.
+            'elementkind' => $elementkind,
         ];
     }
 }

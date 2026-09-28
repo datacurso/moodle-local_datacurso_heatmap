@@ -1,0 +1,410 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Intervention candidate resolution, server-side revalidation and anti-spam limits (spec P4).
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datcursoheatmap\local\intervention
+ * @covers \local_datcursoheatmap\event\intervention_sent
+ */
+final class intervention_test extends \advanced_testcase {
+    /**
+     * Bugfix: {@see population::$cache} is a process-lifetime static memoized per "courseid:groupid"
+     * (see its own docblock), with no per-test invalidation. Moodle's resetAfterTest() rolls back
+     * the DB, so course ids get REUSED across tests in this same process -- {@see
+     * intervention::candidates()} calls {@see population::trackable_userids()} internally, so
+     * without this reset a later test's course can reuse an earlier test's course id and silently
+     * inherit its stale trackable-population list, exactly the kind of cross-test pollution
+     * population_test::setUp(), report_page_test::setUp() and friends already guard against.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+    }
+
+    /** Insert a daily aggregate row directly (bypassing the aggregator) so a student "has reach". */
+    private function give_reach(\stdClass $course, int $cmid, \stdClass $user, int $day): void {
+        global $DB;
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $user->id, 'day' => $day,
+            'clicks' => 0, 'seconds' => 30, 'maxscroll' => 0, 'views' => 1,
+            'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+        ]);
+    }
+
+    /**
+     * Test bugfix (B16 gate): every "rejects with the right error" test in this file originally
+     * asserted with `expectExceptionMessageMatches('/<errorcode>/')` -- but a {@see moodle_exception}'s
+     * `getMessage()` is the RENDERED, localized lang-string sentence (e.g. "That activity cannot be
+     * used as an intervention target."), never the raw errorcode identifier, so that regex could
+     * never match and every one of those assertions was structurally broken (always red, regardless
+     * of whether the production code raised the right error). The actual intent -- "the right kind
+     * of error was raised" -- is `$exception->errorcode`, which every call site in
+     * classes/local/intervention.php already sets correctly; this helper asserts on that instead.
+     *
+     * @param string $errorcode Expected {@see moodle_exception::$errorcode}.
+     * @param callable $callback Code expected to throw a moodle_exception.
+     * @return void
+     */
+    private function assert_throws_errorcode(string $errorcode, callable $callback): void {
+        try {
+            $callback();
+            $this->fail("Expected a moodle_exception with errorcode '$errorcode', none was thrown.");
+        } catch (\moodle_exception $exception) {
+            $this->assertSame($errorcode, $exception->errorcode);
+        }
+    }
+
+    /** A student without `intervene` (default student archetype) cannot list candidates. */
+    public function test_candidates_requires_capability(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->setUser($student);
+
+        $this->expectException(\required_capability_exception::class);
+        intervention::candidates($course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time());
+    }
+
+    /** cmid 0 (the course page) is never a valid intervention target this batch. */
+    public function test_candidates_rejects_course_page_target(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->setUser($teacher);
+
+        $this->assert_throws_errorcode('invalidinterventiontarget', fn() =>
+            intervention::candidates($course, 0, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time()));
+    }
+
+    /** An unrecognised criterion id is rejected before any query runs. */
+    public function test_candidates_rejects_unknown_criterion(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->setUser($teacher);
+
+        $this->assert_throws_errorcode('invalidinterventioncriterion', fn() =>
+            intervention::candidates($course, $activity->cmid, 'notarealcriterion', time() - DAYSECS, time()));
+    }
+
+    /** "notviewed" returns exactly the trackable students with zero reach on that cm, by name. */
+    public function test_candidates_returns_only_students_with_zero_reach(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $reached = $this->getDataGenerator()->create_user(['firstname' => 'Ana', 'lastname' => 'Reached']);
+        $notviewed1 = $this->getDataGenerator()->create_user(['firstname' => 'Beto', 'lastname' => 'Notviewed']);
+        $notviewed2 = $this->getDataGenerator()->create_user(['firstname' => 'Carla', 'lastname' => 'Notviewed']);
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        foreach ([$reached, $notviewed1, $notviewed2] as $user) {
+            $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
+        }
+        $today = (int) (time() - (time() % DAYSECS));
+        $this->give_reach($course, $activity->cmid, $reached, $today);
+        $this->setUser($teacher);
+
+        $candidates = intervention::candidates(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - (2 * DAYSECS), time() + DAYSECS
+        );
+
+        $ids = array_column($candidates, 'id');
+        $this->assertCount(2, $candidates);
+        $this->assertContains((int) $notviewed1->id, $ids);
+        $this->assertContains((int) $notviewed2->id, $ids);
+        $this->assertNotContains((int) $reached->id, $ids);
+        // Sorted by full name (Beto before Carla).
+        $this->assertSame('Beto Notviewed', $candidates[0]['fullname']);
+    }
+
+    /**
+     * Server-side revalidation (spec P4): a client payload that both drops a still-valid
+     * candidate and adds a userid who does NOT match the criterion only ever sends to the
+     * intersection of "currently valid" and "still selected".
+     */
+    public function test_send_revalidates_selection_against_current_state(): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectMessages();
+        $eventsink = $this->redirectEvents();
+
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $keep = $this->getDataGenerator()->create_user();
+        $deselected = $this->getDataGenerator()->create_user();
+        $alreadyreached = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        foreach ([$keep, $deselected, $alreadyreached] as $user) {
+            $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
+        }
+        // Test bugfix (B16 gate): this test's own docblock/intent is that $alreadyreached "does
+        // not match the criterion at all (never a candidate to begin with)" -- but nothing had
+        // ever actually given $alreadyreached a reach signal, so notviewed_userids() correctly
+        // (per its own logic) counted them as a REAL notviewed candidate too, and send() rightly
+        // sent to them, making `sent` 2 instead of the 1 this test expected. Giving them reach here
+        // is what actually establishes the "not a candidate" precondition the test claims to test.
+        $today = (int) (time() - (time() % DAYSECS));
+        $this->give_reach($course, $activity->cmid, $alreadyreached, $today);
+        $this->setUser($teacher);
+
+        $start = time() - (2 * DAYSECS);
+        $end = time() + DAYSECS;
+        // A manipulated payload: $alreadyreached does not match the criterion at all (never a
+        // candidate to begin with), and $deselected is a real candidate the "client" chose not to
+        // send to.
+        $result = intervention::send(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
+            [$keep->id, $alreadyreached->id], 'Subject', 'Body text'
+        );
+
+        $this->assertSame(1, $result['sent']);
+        // Test bugfix (B16 gate): $sink was started BEFORE the enrol_user() calls above, so it
+        // also captures this site's own automatic enrolment/welcome messages (one per student
+        // enrolled -- entirely unrelated to this plugin), inflating the raw count. Filtering to
+        // this plugin's own component isolates exactly what this test is actually about: how many
+        // INTERVENTION messages send() produced.
+        $messages = array_values(array_filter(
+            $sink->get_messages(), fn($message): bool => $message->component === 'local_datcursoheatmap'
+        ));
+        $this->assertCount(1, $messages);
+        $this->assertSame((int) $keep->id, (int) $messages[0]->useridto);
+        $this->assertSame('intervention', $messages[0]->eventtype);
+        $this->assertSame('Subject', $messages[0]->subject);
+
+        global $DB;
+        $intervention = $DB->get_record('local_datcursoheatmap_interventions', ['id' => $result['interventionid']]);
+        $this->assertSame(1, (int) $intervention->recipientcount);
+        $this->assertTrue($DB->record_exists(
+            'local_datcursoheatmap_intrecip', ['interventionid' => $result['interventionid'], 'userid' => $keep->id]
+        ));
+        $this->assertFalse($DB->record_exists(
+            'local_datcursoheatmap_intrecip', ['interventionid' => $result['interventionid'], 'userid' => $deselected->id]
+        ));
+
+        $events = array_filter(
+            $eventsink->get_events(),
+            fn($event): bool => $event instanceof \local_datcursoheatmap\event\intervention_sent
+        );
+        $this->assertCount(1, $events);
+        $event = reset($events);
+        $this->assertSame(1, $event->other['recipientcount']);
+        $this->assertSame(intervention::CRITERION_NOTVIEWED, $event->other['criterion']);
+    }
+
+    /** Separate groups: a teacher scoped to one group can never send to a student in another. */
+    public function test_send_enforces_group_access(): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectMessages();
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course(['groupmode' => SEPARATEGROUPS, 'forcegroupmode' => 1]);
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $ingroup = $this->getDataGenerator()->create_user();
+        $outsidegroup = $this->getDataGenerator()->create_user();
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, $roleid);
+        $this->getDataGenerator()->enrol_user($ingroup->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($outsidegroup->id, $course->id, 'student');
+
+        $context = \context_course::instance($course->id);
+        assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, $context->id, true);
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $this->getDataGenerator()->create_group_member(['groupid' => $group->id, 'userid' => $teacher->id]);
+        $this->getDataGenerator()->create_group_member(['groupid' => $group->id, 'userid' => $ingroup->id]);
+        $this->setUser($teacher);
+
+        $start = time() - (2 * DAYSECS);
+        $end = time() + DAYSECS;
+        $result = intervention::send(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, $group->id,
+            [$ingroup->id, $outsidegroup->id], 'Subject', 'Body'
+        );
+
+        $this->assertSame(1, $result['sent']);
+        // Test bugfix (B16 gate): same as test_send_revalidates_selection_against_current_state --
+        // $sink also captures this site's own automatic enrolment/welcome messages sent by the
+        // enrol_user() calls above (unrelated to this plugin); filter to this plugin's own
+        // component to isolate the actual intervention send this test cares about.
+        $messages = array_values(array_filter(
+            $sink->get_messages(), fn($message): bool => $message->component === 'local_datcursoheatmap'
+        ));
+        $this->assertCount(1, $messages);
+        $this->assertSame((int) $ingroup->id, (int) $messages[0]->useridto);
+    }
+
+    /** An empty subject or body is rejected before any candidate/rate-limit check runs. */
+    public function test_send_rejects_empty_message(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->setUser($teacher);
+
+        $this->assert_throws_errorcode('invalidinterventionmessage', fn() => intervention::send(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time(), 0, [1], '  ', ''
+        ));
+    }
+
+    /** No selected id still matches the current criterion state: rejected, nothing sent. */
+    public function test_send_with_no_matching_recipients_throws(): void {
+        $this->resetAfterTest();
+        $sink = $this->redirectMessages();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $reached = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($reached->id, $course->id, 'student');
+        $today = (int) (time() - (time() % DAYSECS));
+        $this->give_reach($course, $activity->cmid, $reached, $today);
+        $this->setUser($teacher);
+
+        $this->assert_throws_errorcode('nointerventionrecipients', fn() => intervention::send(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED,
+            time() - (2 * DAYSECS), time() + DAYSECS, 0, [$reached->id], 'Subject', 'Body'
+        ));
+        // Test bugfix (B16 gate): filter out this site's own automatic enrolment/welcome message
+        // (unrelated to this plugin) the same way as the two tests above -- this test's real intent
+        // is "this plugin sent no intervention message", not "the sink is empty".
+        $ownmessages = array_filter(
+            $sink->get_messages(), fn($message): bool => $message->component === 'local_datcursoheatmap'
+        );
+        $this->assertCount(0, $ownmessages);
+    }
+
+    /** Anti-spam: an immediate repeat send for the same (course, cmid, criterion) is blocked. */
+    public function test_send_cooldown_blocks_immediate_repeat(): void {
+        $this->resetAfterTest();
+        $this->redirectMessages();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $student1 = $this->getDataGenerator()->create_user();
+        $student2 = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($student1->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($student2->id, $course->id, 'student');
+        $this->setUser($teacher);
+
+        $start = time() - (2 * DAYSECS);
+        $end = time() + DAYSECS;
+        intervention::send(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
+            [$student1->id], 'Subject', 'Body'
+        );
+
+        $this->assert_throws_errorcode('interventioncooldown', fn() => intervention::send(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
+            [$student2->id], 'Subject', 'Body'
+        ));
+    }
+
+    /** Anti-spam: a single send cannot exceed the configured recipient cap. */
+    public function test_send_rejects_too_many_recipients(): void {
+        $this->resetAfterTest();
+        $this->redirectMessages();
+        set_config('interventionmaxrecipients', 2, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $students = [];
+        for ($i = 0; $i < 3; $i++) {
+            $students[] = $this->getDataGenerator()->create_user();
+        }
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        foreach ($students as $student) {
+            $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        }
+        $this->setUser($teacher);
+
+        $this->assert_throws_errorcode('toomanyinterventionrecipients', fn() => intervention::send(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED,
+            time() - (2 * DAYSECS), time() + DAYSECS, 0, array_column($students, 'id'), 'Subject', 'Body'
+        ));
+    }
+
+    /** Anti-spam: the per-course daily send cap applies across different cms/criteria too. */
+    public function test_send_rejects_beyond_daily_cap_across_different_activities(): void {
+        $this->resetAfterTest();
+        $this->redirectMessages();
+        set_config('interventionmaxperday', 1, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $activitya = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $activityb = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $student1 = $this->getDataGenerator()->create_user();
+        $student2 = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($student1->id, $course->id, 'student');
+        $this->getDataGenerator()->enrol_user($student2->id, $course->id, 'student');
+        $this->setUser($teacher);
+
+        $start = time() - (2 * DAYSECS);
+        $end = time() + DAYSECS;
+        intervention::send(
+            $course, $activitya->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
+            [$student1->id], 'Subject', 'Body'
+        );
+
+        $this->assert_throws_errorcode('toomanyinterventionstoday', fn() => intervention::send(
+            $course, $activityb->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
+            [$student2->id], 'Subject', 'Body'
+        ));
+    }
+
+    /** history_for_course() only ever surfaces CLOSED interventions, aggregate counts only. */
+    public function test_history_for_course_only_shows_closed_aggregate_counts(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+
+        $DB->insert_record('local_datcursoheatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => $activity->cmid, 'criterion' => 'notviewed',
+            'criteriondata' => '{}', 'senderid' => $teacher->id, 'recipientcount' => 12,
+            'returnedcount' => 7, 'timecreated' => time() - (10 * DAYSECS), 'closedat' => time() - (3 * DAYSECS),
+        ]);
+        $DB->insert_record('local_datcursoheatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => $activity->cmid, 'criterion' => 'notviewed',
+            'criteriondata' => '{}', 'senderid' => $teacher->id, 'recipientcount' => 4,
+            'returnedcount' => null, 'timecreated' => time() - DAYSECS, 'closedat' => null,
+        ]);
+
+        $history = intervention::history_for_course($course->id);
+
+        $this->assertArrayHasKey($activity->cmid, $history);
+        $this->assertCount(1, $history[$activity->cmid], 'Only the CLOSED intervention must appear.');
+        $this->assertSame(12, $history[$activity->cmid][0]['recipientcount']);
+        $this->assertSame(7, $history[$activity->cmid][0]['returnedcount']);
+    }
+}

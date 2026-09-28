@@ -1,0 +1,260 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datcursoheatmap/tabfilters
+
+    Round-6 UX rescope (binding, replaces round-4/5's single toolbar row this template used to
+    render): the user's own feedback was that having every filter (period, cohort, group, compare,
+    metric) crammed into one row/panel read as "crowded and hard to understand". Every tab's own
+    filters form now lives in the LEFT sidebar instead of its tab panel (see templates/sidebar.
+    mustache, which includes this same partial four times -- once per tab, each wrapped in its own
+    `[data-region="sidebar-filters-<tabname>"]` container CSS shows only while that tab is active,
+    the same technique already used for the map/calendar legend cards), and each filter CONCERN
+    renders as its own small card (reusing the `.local-datcursoheatmap-sidebar-section` look) inside
+    this ONE `<form>`, stacked vertically with breathing room between them, instead of one packed
+    row: "Mostrando" (summary + reset), "Periodo" (chips + custom reveal), "Comparar con" (compare
+    tab only), "Estudiantes" (cohort), "Grupo" (only when this course has groups), "Métrica" (map
+    only). Submit/auto-submit keeps working exactly as before (amd/src/filters.js only ever looks
+    up controls by `data-region`, never by their position in the DOM) since every card still lives
+    inside the SAME `<form data-region="tab-filters-form">` this module already wires.
+
+    This one partial is reused by all four tabs (templates/sidebar.mustache includes it once per
+    tab, reading `mapfilters`/`cmpfilters`/`fndfilters` at report.mustache's own root context and
+    `calendar.filters` nested one level, exactly as report_page.php/view.php already build them --
+    see that partial's own docblock); which optional cards render is controlled by the caller's own
+    `hascohort`/`hasgroups`/`hasmetric`/`hascomparerange`/`hascalnote` flags, so a single
+    markup+JS implementation covers every tab's own combination of controls.
+
+    Every id here is built from `prefix` (server-side, or precomputed per-item as `inputid` for
+    period/cohort options, since those are looped and cannot reference the parent `prefix` safely)
+    so four simultaneously server-rendered copies of this partial never collide on element ids
+    (spec: "ids únicos por pestaña ... cero ids duplicados").
+
+    This form's own hidden inputs (`hiddenfields`) carry every OTHER tab's currently resolved
+    params along on submit, so submitting THIS tab's filters never resets any other tab's own
+    state -- the whole point of "cada pestaña recuerde sus filtros".
+
+    Example context (json):
+    {
+        "prefix": "map",
+        "tabname": "map",
+        "formid": "dchm-map-filters-form",
+        "formurl": "/local/datcursoheatmap/view.php",
+        "courseid": 2,
+        "hiddenfields": [{"name": "calfrom", "value": "2026-08-27"}],
+        "periodpresets": [{"value": "30", "label": "Last 30 days", "from": "2026-08-27",
+            "to": "2026-09-25", "capped": false, "href": "/local/datcursoheatmap/view.php?...", "last": false}],
+        "allcapped": false,
+        "rangelabel": "27 Aug – 25 Sep",
+        "fromval": "2026-08-27",
+        "toval": "2026-09-25",
+        "periodname": "mapperiodpick",
+        "summarytext": "Showing: 27 Aug – 25 Sep · All participants",
+        "reseturl": "/local/datcursoheatmap/view.php?courseid=2#dchm-tab=map",
+        "hascohort": true,
+        "cohortoptions": [{"value": "all", "label": "All", "selected": true, "inputid": "dchm-map-cohort-all"}],
+        "cohortname": "mapcohort",
+        "cohortunavailable": false,
+        "cohortneedsupdate": false,
+        "hasgroups": false,
+        "groups": [],
+        "nogroups": false,
+        "hasmetric": true,
+        "metricoptions": [{"value": "alcance", "label": "Reach", "selected": true}],
+        "currentmetric": "alcance",
+        "hascomparerange": false,
+        "comparepresets": [{"value": "previous", "label": "Previous period", "from": "2026-07-29",
+            "to": "2026-08-27", "active": true, "inputid": "dchm-cmp-compare-previous"}],
+        "iscomparecustomactive": false,
+        "comparesummarytext": "Comparing 28 Aug - 26 Sep with 29 Jul - 27 Aug.",
+        "hascalnote": false
+    }
+}}
+<form action="{{formurl}}" method="get" class="local-datcursoheatmap-tabfilters" id="{{formid}}"
+    data-region="tab-filters-form" data-tab-target="{{tabname}}">
+    <input type="hidden" name="courseid" value="{{courseid}}">
+    {{#hiddenfields}}
+        <input type="hidden" name="{{name}}" value="{{value}}">
+    {{/hiddenfields}}
+
+    {{! "Mostrando" card: a human summary of every currently-active filter for this tab, plus the
+        per-tab "Restablecer" link -- always the first card, so it always reads as a quick answer
+        to "what am I looking at right now". }}
+    <div class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-filtercard" data-region="tabfilters-summary-card">
+        <p class="local-datcursoheatmap-filtercard-heading">{{#str}}filtercard:showing, local_datcursoheatmap{{/str}}</p>
+        <div class="local-datcursoheatmap-filterssummary" data-region="tabfilters-summary">
+            <span data-region="tabfilters-summary-text">{{summarytext}}</span>
+            <a href="{{reseturl}}" class="local-datcursoheatmap-filtersreset" data-region="reset-filters"
+                data-tab-target="{{tabname}}">
+                {{#str}}resetfilters, local_datcursoheatmap{{/str}}
+            </a>
+        </div>
+    </div>
+
+    {{! "Periodo" card (UX round 7 rescope, binding user feedback: "dates are for showing the
+        heatmap between given dates"): the two Desde/Hasta date inputs are now ALWAYS visible and
+        ARE the period -- there is no more "pick a chip, maybe reveal custom dates" two-step. A
+        small row of preset LINKS below just fills both inputs and submits (amd/src/filters.js); a
+        no-JS click just follows that link's own href, which already carries the same dates
+        (view.php's own local_datcursoheatmap_view_preset_url()). On the compare tab, this card
+        ALSO carries the short "Período actual" caption pairing it with the "Comparar con" card
+        right below (round-5 UX rescope's own pairing, kept). The calendar tab's own "cohort does
+        not apply" privacy note lives at the bottom of THIS card (spec: no cohort card exists there
+        at all, so the note needs a home). }}
+    <div class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-filtercard" data-region="period-filter-card">
+        {{#hascomparerange}}
+            <p class="local-datcursoheatmap-comparepairlabel small text-muted mb-1">{{#str}}compare:currentlegend, local_datcursoheatmap{{/str}}</p>
+        {{/hascomparerange}}
+        <fieldset class="local-datcursoheatmap-filterfieldset" data-region="period-filter">
+            <legend class="local-datcursoheatmap-filtercard-heading">{{#str}}periodfilter, local_datcursoheatmap{{/str}}</legend>
+            <p class="small text-muted local-datcursoheatmap-periodintro">{{#str}}period:between, local_datcursoheatmap{{/str}}</p>
+            <div class="local-datcursoheatmap-customrange" data-region="custom-range">
+                <div class="local-datcursoheatmap-filter">
+                    <label for="{{prefix}}-from">{{#str}}datefrom, local_datcursoheatmap{{/str}}</label>
+                    <input type="date" class="form-control" id="{{prefix}}-from" name="{{prefix}}from"
+                        value="{{fromval}}" data-region="range-from" required
+                        {{#frommin}}min="{{frommin}}"{{/frommin}} {{#frommax}}max="{{frommax}}"{{/frommax}}>
+                </div>
+                <div class="local-datcursoheatmap-filter">
+                    <label for="{{prefix}}-to">{{#str}}dateto, local_datcursoheatmap{{/str}}</label>
+                    <input type="date" class="form-control" id="{{prefix}}-to" name="{{prefix}}to"
+                        value="{{toval}}" data-region="range-to" required {{#tomax}}max="{{tomax}}"{{/tomax}}>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm local-datcursoheatmap-applyrange-btn">{{#str}}period:applyrange, local_datcursoheatmap{{/str}}</button>
+            </div>
+            {{#rangeclamped}}<p class="alert alert-info py-1 px-2 mb-0" role="status" data-region="range-clamped-notice">{{clampednotice}}</p>{{/rangeclamped}}
+            <p class="local-datcursoheatmap-periodpresetlinks small" data-region="period-preset-links">
+                {{#periodpresets}}<a href="{{href}}" class="local-datcursoheatmap-periodpresetlink"
+                    data-region="period-preset-link" data-from="{{from}}" data-to="{{to}}">{{label}}</a>{{^last}} · {{/last}}{{/periodpresets}}
+            </p>
+        </fieldset>
+        {{#hascalnote}}
+            <p class="small text-muted local-datcursoheatmap-calnote" data-region="cal-cohort-note">
+                {{#str}}calendar:cohortnotapplicable, local_datcursoheatmap{{/str}}
+            </p>
+        {{/hascalnote}}
+    </div>
+
+    {{! "Comparar con" card (compare tab only): "Período anterior"/"Personalizado" chips (+ its own
+        reveal) plus the "Comparando X con Y" sentence, all in their own card right below "Periodo"
+        so the pairing reads as two clearly separate, but related, blocks instead of one crowded
+        fieldset pair. }}
+    {{#hascomparerange}}
+        <div class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-filtercard" data-region="compare-range-filter-card">
+            <fieldset class="local-datcursoheatmap-filterfieldset" data-region="compare-range-filter">
+                <legend class="local-datcursoheatmap-filtercard-heading">{{#str}}compare:rangelegend, local_datcursoheatmap{{/str}}</legend>
+                <div class="local-datcursoheatmap-chipgroup" role="radiogroup" aria-label="{{#str}}compare:rangelegend, local_datcursoheatmap{{/str}}">
+                    {{#comparepresets}}
+                        <span class="local-datcursoheatmap-chip">
+                            <input type="radio" id="{{inputid}}" class="local-datcursoheatmap-chip-input"
+                                data-region="compare-preset" name="{{prefix}}comparepreset" value="{{value}}"
+                                data-from="{{from}}" data-to="{{to}}" {{#active}}checked{{/active}}>
+                            <label for="{{inputid}}" class="local-datcursoheatmap-chip-label">{{label}}</label>
+                        </span>
+                    {{/comparepresets}}
+                </div>
+                <div class="local-datcursoheatmap-customrange" data-region="compare-custom-range" {{^iscomparecustomactive}}hidden{{/iscomparecustomactive}}>
+                    <div class="local-datcursoheatmap-filter">
+                        <label for="{{prefix}}-comparefrom">{{#str}}datefrom, local_datcursoheatmap{{/str}}</label>
+                        <input type="date" class="form-control" id="{{prefix}}-comparefrom" name="comparefrom"
+                            value="{{comparefrom}}" data-region="compare-range-from"
+                            {{#comparefrommin}}min="{{comparefrommin}}"{{/comparefrommin}}
+                            {{#comparefrommax}}max="{{comparefrommax}}"{{/comparefrommax}}
+                            {{#compareerror}}aria-invalid="true" aria-describedby="{{prefix}}-compare-error"{{/compareerror}}>
+                    </div>
+                    <div class="local-datcursoheatmap-filter">
+                        <label for="{{prefix}}-compareto">{{#str}}dateto, local_datcursoheatmap{{/str}}</label>
+                        <input type="date" class="form-control" id="{{prefix}}-compareto" name="compareto"
+                            value="{{compareto}}" data-region="compare-range-to"
+                            {{#comparetomax}}max="{{comparetomax}}"{{/comparetomax}}
+                            {{#compareerror}}aria-invalid="true" aria-describedby="{{prefix}}-compare-error"{{/compareerror}}>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary btn-sm local-datcursoheatmap-applyrange-btn">{{#str}}compare:submit, local_datcursoheatmap{{/str}}</button>
+                </div>
+                {{#compareerror}}
+                    <p class="alert alert-danger" role="alert" id="{{prefix}}-compare-error" data-region="compare-error">{{compareerror}}</p>
+                {{/compareerror}}
+            </fieldset>
+            {{#comparesummarytext}}
+                <p class="local-datcursoheatmap-comparesummary small" data-region="compare-summary">{{comparesummarytext}}</p>
+            {{/comparesummarytext}}
+        </div>
+    {{/hascomparerange}}
+
+    {{! "Estudiantes" card: the segmented control stacks full-width in the narrow sidebar column
+        (styles.css), so its three options stay legible instead of squeezing into one row. }}
+    {{#hascohort}}
+        <div class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-filtercard" data-region="cohort-filter-card">
+            <fieldset class="local-datcursoheatmap-filterfieldset" data-region="cohort-filter">
+                <legend class="local-datcursoheatmap-filtercard-heading">{{#str}}cohortfilter, local_datcursoheatmap{{/str}}</legend>
+                <div class="local-datcursoheatmap-segmented local-datcursoheatmap-segmented-stacked" role="radiogroup" aria-label="{{#str}}cohortfilter, local_datcursoheatmap{{/str}}">
+                    {{#cohortoptions}}
+                        <span class="local-datcursoheatmap-segmented-item">
+                            <input type="radio" id="{{inputid}}" class="local-datcursoheatmap-segmented-input"
+                                data-region="cohort-option" name="{{cohortname}}" value="{{value}}"
+                                {{#selected}}checked{{/selected}} {{#disabled}}disabled{{/disabled}}>
+                            <label for="{{inputid}}" class="local-datcursoheatmap-segmented-label">{{label}}</label>
+                        </span>
+                    {{/cohortoptions}}
+                </div>
+                {{#cohortunavailable}}<p class="small text-muted mb-0">{{#str}}cohortunavailable, local_datcursoheatmap{{/str}}</p>{{/cohortunavailable}}
+                {{#cohortneedsupdate}}<p class="small text-muted mb-0">{{#str}}cohortneedsupdate, local_datcursoheatmap{{/str}}</p>{{/cohortneedsupdate}}
+            </fieldset>
+        </div>
+    {{/hascohort}}
+
+    {{! "Grupo" card: only rendered when this course actually has groups worth filtering by
+        (`hasgroups`) -- when it does not, `nogroups` prints a small note instead of an empty card. }}
+    {{#hasgroups}}
+        <div class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-filtercard" data-region="group-filter-card">
+            <div class="local-datcursoheatmap-filter" data-region="group-filter">
+                <label for="{{prefix}}-group" class="local-datcursoheatmap-filtercard-heading">{{#str}}groupfilter, local_datcursoheatmap{{/str}}</label>
+                <select class="form-control" id="{{prefix}}-group" name="{{prefix}}groupid" data-region="group-select">
+                    {{#groups}}
+                        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                    {{/groups}}
+                </select>
+            </div>
+        </div>
+    {{/hasgroups}}
+    {{#nogroups}}<p class="small text-muted local-datcursoheatmap-nogroupsnote" data-region="nogroups-note">{{#str}}nogroups, local_datcursoheatmap{{/str}}</p>{{/nogroups}}
+
+    {{! "Métrica" card (map tab only). }}
+    {{#hasmetric}}
+        <div class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-filtercard" data-region="metric-filter-card">
+            <div class="local-datcursoheatmap-filter" data-region="metric-filter">
+                <label for="{{prefix}}-metric" class="local-datcursoheatmap-filtercard-heading">{{#str}}metricfilter, local_datcursoheatmap{{/str}}</label>
+                <select class="form-control" id="{{prefix}}-metric" data-region="metric-select">
+                    {{#metricoptions}}
+                        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                    {{/metricoptions}}
+                </select>
+                {{! The metric switch itself never reloads the page (spec P1): this hidden input
+                    only carries the CURRENTLY selected metric along whenever some OTHER control in
+                    this same form auto-submits (period/cohort/group change), so a permalink after
+                    that reload still opens on the same metric. amd/src/filters.js keeps it in sync
+                    with the visible select on every change. }}
+                <input type="hidden" name="metric" value="{{currentmetric}}" data-region="metric-hidden">
+            </div>
+        </div>
+    {{/hasmetric}}
+
+    <noscript>
+        <style>.local-datcursoheatmap-customrange { display: flex !important; }</style>
+        <button type="submit" class="btn btn-primary mt-2">{{#str}}applyfilters, local_datcursoheatmap{{/str}}</button>
+    </noscript>
+</form>

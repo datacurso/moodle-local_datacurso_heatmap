@@ -1,0 +1,146 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\output;
+
+/**
+ * Template context for the data-health panel (D15): raw/daily/hourly counts, aggregation lag,
+ * backfill progress, logstore state, last purge and a retention recommendation.
+ *
+ * Takes an already-built {@see \local_datcursoheatmap\local\health::summary()} array rather than
+ * calling it itself, so nothing in this class ever touches the database -- the caller (either the
+ * standalone `health.php` redirect target's admin page or
+ * {@see \local_datcursoheatmap\admin\setting_health}) decides when that happens.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class health_panel implements \renderable, \templatable {
+    /** @var array Pre-built summary, see {@see \local_datcursoheatmap\local\health::summary()}. */
+    private array $summary;
+
+    /**
+     * @param array $summary Return value of {@see \local_datcursoheatmap\local\health::summary()}.
+     */
+    public function __construct(array $summary) {
+        $this->summary = $summary;
+    }
+
+    /**
+     * Build the template context for `local_datcursoheatmap/health_panel`.
+     *
+     * @param \renderer_base $output Renderer requesting this export (unused, kept for the
+     *   {@see \templatable} contract).
+     * @return array Template context.
+     */
+    public function export_for_template(\renderer_base $output): array {
+        $summary = $this->summary;
+
+        if (!$summary['available']) {
+            return [
+                'available' => false,
+                'schemapendingmessage' => get_string('health:warning:schemapending', 'local_datcursoheatmap'),
+            ];
+        }
+
+        $warningstrings = [
+            'stalelag' => get_string('health:warning:stalelag', 'local_datcursoheatmap'),
+            'nologstore' => get_string('health:warning:nologstore', 'local_datcursoheatmap'),
+        ];
+        $warnings = [];
+        foreach ($summary['warnings'] as $code) {
+            $warnings[] = ['message' => $warningstrings[$code] ?? $code];
+        }
+
+        $notices = [];
+        if ($summary['backfillinprogress']) {
+            $notices[] = ['message' => get_string(
+                'health:notice:backfillinprogress', 'local_datcursoheatmap', $summary['backfillpercent'])];
+        }
+        if ($summary['retentionrecommendation'] !== null) {
+            $notices[] = ['message' => get_string(
+                'health:notice:lowerretention', 'local_datcursoheatmap', $summary['retentionrecommendation'])];
+        }
+        // Item d (polish round 2): the aggregation task is running fine, there is simply nothing
+        // new to merge -- an informational notice, never the severe `stalelag` warning above
+        // (which now means the task itself is not executing on schedule).
+        if (!empty($summary['rawtsnonewevents'])) {
+            $notices[] = ['message' => get_string(
+                'health:notice:nonewevents', 'local_datcursoheatmap', userdate($summary['rawtsnonewevents']))];
+        }
+
+        return [
+            'available' => true,
+            'warnings' => $warnings,
+            'notices' => $notices,
+            'metriclabel' => get_string('health:column:metric', 'local_datcursoheatmap'),
+            'valuelabel' => get_string('health:column:value', 'local_datcursoheatmap'),
+            'rows' => $this->rows($summary),
+        ];
+    }
+
+    /**
+     * Build the metric/value row list, in the same order the previous `health.php` table used.
+     *
+     * @param array $summary Summary array (guaranteed 'available' by the caller).
+     * @return array List of ['label' => string, 'value' => string] rows.
+     */
+    private function rows(array $summary): array {
+        $never = get_string('health:value:never', 'local_datcursoheatmap');
+
+        return [
+            ['label' => get_string('health:label:rawrows', 'local_datcursoheatmap'), 'value' => $summary['rawrows']],
+            ['label' => get_string('health:label:dailyrows', 'local_datcursoheatmap'), 'value' => $summary['dailyrows']],
+            ['label' => get_string('health:label:hourlyrows', 'local_datcursoheatmap'), 'value' => $summary['hourlyrows']],
+            ['label' => get_string('health:label:lastrun', 'local_datcursoheatmap'),
+                'value' => $summary['lastrun'] ? userdate($summary['lastrun']) : $never],
+            ['label' => get_string('health:label:lastrunduration', 'local_datcursoheatmap'),
+                'value' => $summary['lastrunduration'] . 's'],
+            ['label' => get_string('health:label:rawlag', 'local_datcursoheatmap'),
+                'value' => $this->format_lag($summary['rawlag'])],
+            ['label' => get_string('health:label:loglag', 'local_datcursoheatmap'),
+                'value' => $this->format_lag($summary['loglag'])],
+            ['label' => get_string('health:label:backfillpercent', 'local_datcursoheatmap'),
+                'value' => $summary['backfillpercent'] . '%'],
+            ['label' => get_string('health:label:logstoreenabled', 'local_datcursoheatmap'),
+                'value' => $summary['logstoreenabled'] ? get_string('yes') : get_string('no')],
+            ['label' => get_string('health:label:loglifetimedays', 'local_datcursoheatmap'),
+                'value' => $summary['loglifetimedays']],
+            ['label' => get_string('health:label:lastpurge', 'local_datcursoheatmap'),
+                'value' => $summary['lastpurge'] ? userdate($summary['lastpurge']) : $never],
+            ['label' => get_string('health:label:lastpurgerows', 'local_datcursoheatmap'),
+                'value' => $summary['lastpurgerows']],
+            ['label' => get_string('health:label:retentiondays', 'local_datcursoheatmap'),
+                'value' => $summary['retentiondays']],
+            ['label' => get_string('health:label:aggretentiondays', 'local_datcursoheatmap'),
+                'value' => $summary['aggretentiondays']],
+        ];
+    }
+
+    /**
+     * Render a lag value in seconds as a short human string, or a placeholder if unknown.
+     *
+     * @param int|null $seconds Lag in seconds, or null if never recorded.
+     * @return string Localized duration, or an em-dash-equivalent placeholder.
+     */
+    private function format_lag(?int $seconds): string {
+        if ($seconds === null) {
+            return get_string('health:value:never', 'local_datcursoheatmap');
+        }
+        return format_time($seconds);
+    }
+}

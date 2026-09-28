@@ -33,4 +33,27 @@ class renderer extends \plugin_renderer_base {
     public function report(array $data): string {
         return $this->render_from_template('local_datcursoheatmap/report', $data);
     }
+
+    /**
+     * Render the B8 report page: own course map, filters and detail panel (no iframe).
+     *
+     * @param report_page $page Renderable.
+     * @return string Report HTML.
+     */
+    public function render_report_page(report_page $page): string {
+        $data = $page->export_for_template($this);
+        return $this->render_from_template('local_datcursoheatmap/report', $data);
+    }
+
+    /**
+     * Render the data-health panel (D15), used both by the standalone health.php redirect target
+     * and by the "Salud de datos" admin settings tab ({@see \local_datcursoheatmap\admin\setting_health}).
+     *
+     * @param health_panel $panel Renderable.
+     * @return string Panel HTML.
+     */
+    public function health_panel(health_panel $panel): string {
+        $data = $panel->export_for_template($this);
+        return $this->render_from_template('local_datcursoheatmap/health_panel', $data);
+    }
 }

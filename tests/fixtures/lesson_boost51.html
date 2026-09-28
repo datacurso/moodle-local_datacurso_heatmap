@@ -1,0 +1,28 @@
+<!--
+Spike evidence (task 3.1, Batch B12): mod_lesson is NOT installed in any demo course on the live
+site either (same empty-query check as book_boost51.html). Reconstructed from reading
+public/mod/lesson/renderer.php (read-only, not executed): every page renderer method wraps its
+content the same way, e.g. line ~98 --
+`$output = $this->output->box_start('generalbox boxaligncenter');` -- again the same
+#region-main/.generalbox convention, this time with a 'boxaligncenter' class. Confirms the
+classification table's assumption a third time without needing to install mod_lesson.
+-->
+<div id="page-content" class="row pb-3 d-print-block">
+  <div id="region-main-box" class="col-12">
+    <div id="region-main">
+      <div role="main">
+        <!-- mod/lesson/renderer.php: $this->output->box_start('generalbox boxaligncenter'); -->
+        <div class="box generalbox boxaligncenter">
+          <h3>Question or page title</h3>
+          <p>Lesson page content.</p>
+          <form method="post">
+            <div class="answeroption">
+              <label><input type="radio" name="answer" value="0"> Option A</label>
+            </div>
+            <input type="submit" value="Continue">
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

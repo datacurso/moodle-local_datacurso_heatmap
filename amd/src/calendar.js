@@ -1,0 +1,102 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gpl.org/licenses/>.
+
+/**
+ * 7x24 calendar (spec P2, D8): the table itself is fully accessible without JavaScript (a real
+ * <table>, <th scope="row">/<th scope="col"> headers), so a screen reader announces "day, hour,
+ * value" for every cell natively while navigating the table -- no per-cell tabindex or aria-label
+ * is needed (round-9 perf/a11y fix: 744 of those on a 31x24 grid made every keyboard user Tab 744
+ * times, and doubled the template's markup weight for a label a table already gives for free).
+ *
+ * This module only mirrors the same "day at hour: value" text into a visible, `aria-live` status
+ * line on MOUSE HOVER, for a sighted mouse user who would otherwise only ever see the bare
+ * number/colour in a cell. It is a single delegated listener pair on the table itself (`mouseover`/
+ * `mouseout`, which bubble -- `mouseenter`/`mouseleave` do not), never one listener per cell.
+ * Keyboard users rely entirely on the table's own native row/column header navigation, so there is
+ * deliberately no focus/blur wiring here at all.
+ *
+ * @module     local_datcursoheatmap/calendar
+ * @copyright  2026 DataCurso
+ * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/**
+ * Build the hover status text for one calendar cell from its row/column headers plus its own text.
+ *
+ * @param {Element} cell The <td> being hovered.
+ * @param {Element[]} headercells The <thead> row's own header cells, in column order.
+ * @param {string} format Data-bucket cell format, with {day}/{hour}/{value} placeholders.
+ * @param {string} nodataformat No-data cell format, with {day}/{hour} placeholders.
+ * @returns {string}
+ */
+const textFor = (cell, headercells, format, nodataformat) => {
+    const row = cell.parentElement;
+    const dayheader = row ? row.querySelector('th[scope="row"]') : null;
+    const day = dayheader ? dayheader.textContent.trim() : '';
+    const hourheader = headercells[cell.cellIndex];
+    const hour = hourheader ? hourheader.textContent.trim() : '';
+
+    if (cell.hasAttribute('data-bucket')) {
+        const value = cell.textContent.trim();
+        return format.replace('{day}', day).replace('{hour}', hour).replace('{value}', value);
+    }
+    return nodataformat.replace('{day}', day).replace('{hour}', hour);
+};
+
+/**
+ * Initialise the calendar's hover status line.
+ */
+export const init = () => {
+    const root = document.querySelector('[data-region="datcursoheatmap-report"]');
+    if (!root || root.dataset.calendarInitialised) {
+        return;
+    }
+    const status = root.querySelector('[data-region="calendar-status"]');
+    const table = root.querySelector('[data-region="calendar-table"]');
+    if (!status || !table) {
+        return;
+    }
+    root.dataset.calendarInitialised = '1';
+
+    const format = table.dataset.statusFormat || '';
+    const nodataformat = table.dataset.nodataText || '';
+    const headerrow = table.querySelector('thead tr');
+    const headercells = headerrow ? Array.from(headerrow.children) : [];
+
+    const show = cell => {
+        status.textContent = textFor(cell, headercells, format, nodataformat);
+    };
+    const hide = () => {
+        status.textContent = '';
+    };
+
+    // Event delegation (spec: one listener, not one per cell): mouseover/mouseout bubble, unlike
+    // mouseenter/mouseleave, so a single pair of listeners on the table itself covers every cell.
+    table.addEventListener('mouseover', event => {
+        const cell = event.target.closest('td');
+        if (cell && table.contains(cell)) {
+            show(cell);
+        }
+    });
+    table.addEventListener('mouseout', event => {
+        const cell = event.target.closest('td');
+        // relatedTarget is null when the mouse leaves the window/document entirely; contains()
+        // guards against clearing the status line when the pointer only moved to a child node
+        // still inside the same cell (e.g. the no-data cell's own sr-only <span>).
+        if (cell && !cell.contains(event.relatedTarget)) {
+            hide();
+        }
+    });
+};

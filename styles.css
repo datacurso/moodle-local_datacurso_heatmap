@@ -1,30 +1,721 @@
+/*
+ * Theme-neutral tokens (DD24), with fallbacks that work on both Bootstrap 4.6 (Moodle 4.5 Boost)
+ * and 5.3 (Moodle 5.x) — neither of which is assumed to define --bs-* at all versions, hence the
+ * nested var() fallback chain. The heat scale itself (item 3) is a discrete 6-bucket
+ * --dchm-heat-* palette defined right below, not a continuous single-hue mix of these tokens.
+ */
 .local-datcursoheatmap {
+    --dchm-accent: var(--bs-primary, var(--primary, #0f6cbf));
+    --dchm-surface: var(--bs-body-bg, var(--body-bg, #fff));
+    --dchm-text: var(--bs-body-color, var(--body-color, #333));
+    --dchm-border: var(--bs-border-color, var(--border-color, #ccc));
+
+    /*
+     * Unification round ("agrega el mismo esquema de colores para course map"): ONE shared
+     * 6-bucket dark-green -> deep-orange palette, `--dchm-heat-1..6`, used by BOTH the course map
+     * (`.local-datcursoheatmap-cm[data-bucket]`) and the 7x24 calendar
+     * (`.local-datcursoheatmap-calendar-cell[data-bucket]`), replacing the map's own former
+     * 5-bucket ColorBrewer YlOrRd `--dchm-scale-*` set (which the calendar never used) and the
+     * calendar's own former `--dchm-cal-scale-*` set (UI round 8) -- both are gone, this is now the
+     * single source of truth for every heat swatch on the page, so the map's legend and the
+     * calendar's legend (both rendered through the shared templates/legend.mustache partial) always
+     * show the exact same 6 colours. Fixed brand colours (not theme tokens): the 6 buckets must
+     * stay visually distinguishable from each other in both light and dark mode, which a
+     * --dchm-surface-relative color-mix() could not guarantee. Text-on-swatch colours are WCAG
+     * AA-computed (relative-luminance formula, not eyeballed) against both #ffffff and #1a1a1a --
+     * these are the SAME hex values UI round 8 already verified for the calendar, carried over
+     * unchanged now that the map reuses them too:
+     *   1 #0f6b3a vs white: 6.6:1  (dark green, exact zero / least activity)
+     *   2 #18834c vs white: 4.78:1 (green; the cell numbers are small bold text, which does NOT
+     *     qualify for the 3:1 large-text threshold -- that needs >=18.66px bold -- so 4.5:1 applies)
+     *   3 #7bd9a0 vs #1a1a1a: 10.2:1 (light green)
+     *   4 #f2c744 vs #1a1a1a: 10.8:1 (yellow)
+     *   5 #ef9a2e vs #1a1a1a: 7.7:1  (orange)
+     *   6 #c94b0d vs white: 4.7:1   (deep orange, most activity)
+     */
+    --dchm-heat-1: #0f6b3a;
+    --dchm-heat-2: #18834c; /* 4.78:1 with white bold text (normal-size AA needs 4.5:1). */
+    --dchm-heat-3: #7bd9a0;
+    --dchm-heat-4: #f2c744;
+    --dchm-heat-5: #ef9a2e;
+    --dchm-heat-6: #c94b0d;
+    --dchm-heat-1-text: #ffffff;
+    --dchm-heat-2-text: #ffffff;
+    --dchm-heat-3-text: #1a1a1a;
+    --dchm-heat-4-text: #1a1a1a;
+    --dchm-heat-5-text: #1a1a1a;
+    --dchm-heat-6-text: #ffffff;
+
+    /*
+     * Round-5 UX rescope: neutral (non-brand) overlay tokens for the compare table's zebra
+     * striping/row-hover, a translucent grey rather than a --dchm-surface-derived colour, so it
+     * reads correctly against --dchm-surface in both light and dark themes without needing a
+     * second light/dark-specific pair of literals.
+     */
+    --dchm-row-stripe: rgba(127, 127, 127, .06);
+    --dchm-row-hover: rgba(127, 127, 127, .14);
+}
+
+/*
+ * Three-column layout: left sidebar (~25%) with the active tab's filter cards, the tabbed content
+ * in the middle, and a right infobar (~25%) with status/refresh, the active tab's legend and the AI
+ * analysis. Both side columns are sticky with their own scroll on desktop. Below 992px everything
+ * stacks: filters, then info, then the content.
+ */
+.local-datcursoheatmap-layout {
     display: flex;
-    gap: 1.5rem;
     align-items: flex-start;
+    gap: 1.5rem;
 }
 
-.local-datcursoheatmap-controls {
-    flex: 3 1 0;
-    min-width: 15rem;
-}
-
-.local-datcursoheatmap-preview {
-    flex: 7 1 0;
+.local-datcursoheatmap-main {
+    flex: 1 1 0;
     min-width: 0;
 }
 
-.local-datcursoheatmap-frame {
-    display: block;
-    width: 100%;
-    height: 1px;
-    min-height: 0;
-    border: 0;
-    background: transparent;
+.local-datcursoheatmap-sidebar {
+    /*
+     * Every tab's own filters render here as stacked cards (see .local-datcursoheatmap-filtercard
+     * below); status, legends and the AI analysis live in the right-hand infobar.
+     */
+    flex: 0 0 25%;
+    max-width: 19rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
 }
 
-.local-datcursoheatmap-frame[hidden] {
+.local-datcursoheatmap-infobar {
+    flex: 0 0 25%;
+    max-width: 19rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+@media (min-width: 992px) {
+    .local-datcursoheatmap-sidebar,
+    .local-datcursoheatmap-infobar {
+        position: sticky;
+        top: 1rem;
+        max-height: calc(100vh - 2rem);
+        overflow-y: auto;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .local-datcursoheatmap-layout {
+        flex-direction: column;
+    }
+
+    .local-datcursoheatmap-sidebar,
+    .local-datcursoheatmap-infobar {
+        flex: 1 1 auto;
+        max-width: none;
+        width: 100%;
+    }
+
+    /* Stacked order: filters, then status/legend/AI, then the tabbed content. */
+    .local-datcursoheatmap-sidebar {
+        order: 1;
+    }
+
+    .local-datcursoheatmap-infobar {
+        order: 2;
+    }
+
+    .local-datcursoheatmap-main {
+        order: 3;
+    }
+}
+
+.local-datcursoheatmap-sidebar-section {
+    border: 1px solid var(--dchm-border);
+    border-radius: .25rem;
+    padding: .75rem;
+}
+
+/*
+ * Item 1: WAI-ARIA tablist/tab/tabpanel. Reuses Boost's own .nav/.nav-tabs classes (compatible
+ * with both Bootstrap 4.6, Moodle 4.5, and 5.3, Moodle 5.x) for visual styling; amd/src/tabs.js
+ * only ever toggles `hidden`/aria-selected/tabindex, all panels are already server-rendered.
+ */
+.local-datcursoheatmap-tablist {
+    flex-wrap: wrap;
+}
+
+.local-datcursoheatmap-tab {
+    cursor: pointer;
+}
+
+.local-datcursoheatmap-tab:focus-visible {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: 2px;
+}
+
+.local-datcursoheatmap-tabpanel[hidden] {
     display: none;
+}
+
+.local-datcursoheatmap-header {
+    margin-bottom: 1rem;
+}
+
+.local-datcursoheatmap-freshness {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+
+.local-datcursoheatmap-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.local-datcursoheatmap-filter {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+/*
+ * Round-3 UX redesign, item 1: the sidebar's Filters card. Each filter group is a real <fieldset>/
+ * <legend> pair (radiogroup semantics for Periodo/Estudiantes), stacked with breathing room between
+ * them, replacing the old single flex-wrapped row of plain selects.
+ */
+.local-datcursoheatmap-filterfieldset {
+    border: 0;
+    padding: 0;
+    margin: 0 0 1rem;
+}
+
+.local-datcursoheatmap-filterfieldset legend {
+    padding: 0;
+    margin-bottom: .4rem;
+}
+
+.local-datcursoheatmap-filterfieldset:last-of-type {
+    margin-bottom: .75rem;
+}
+
+/* "Periodo" preset chips: a native radio, visually hidden but still focusable/clickable via its
+   label (standard accessible "radio as button" technique) -- arrow-key navigation between chips
+   comes for free from the browser's own same-name radio-group behaviour. */
+.local-datcursoheatmap-chipgroup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.local-datcursoheatmap-chip-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.local-datcursoheatmap-chip-label {
+    display: inline-block;
+    padding: .35rem .8rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: 999px;
+    font-size: .85rem;
+    cursor: pointer;
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+}
+
+.local-datcursoheatmap-chip-input:checked + .local-datcursoheatmap-chip-label {
+    background: var(--dchm-accent);
+    border-color: var(--dchm-accent);
+    color: #fff;
+}
+
+.local-datcursoheatmap-chip-input:focus-visible + .local-datcursoheatmap-chip-label {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: 2px;
+}
+
+/* UX round 7 (item 1): the "Mostrar actividad entre" intro sentence above the always-visible
+   Desde/Hasta inputs. */
+.local-datcursoheatmap-periodintro {
+    margin: 0 0 .35rem;
+}
+
+/* UX round 7 (item 1): the small "Últimos 7 días · Últimos 30 días · Todo el curso" preset LINKS
+   row below the always-visible date inputs -- plain inline links (not chips/buttons), since they
+   are a shortcut to fill the dates, never their own separate control state. */
+.local-datcursoheatmap-periodpresetlinks {
+    margin: .5rem 0 0;
+}
+
+.local-datcursoheatmap-periodpresetlink {
+    color: var(--dchm-accent);
+    text-decoration: underline;
+}
+
+/* The custom date-range reveal (Periodo: "Personalizado"). */
+.local-datcursoheatmap-customrange {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem;
+    margin-top: .75rem;
+}
+
+.local-datcursoheatmap-customrange[hidden] {
+    display: none;
+}
+
+/* "Estudiantes" segmented control: same visually-hidden-radio + styled-label technique as the
+   period chips above, but rendered as one joined button group instead of separate pill chips. */
+.local-datcursoheatmap-segmented {
+    display: flex;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+    overflow: hidden;
+}
+
+.local-datcursoheatmap-segmented-item {
+    flex: 1 1 0;
+    position: relative;
+}
+
+.local-datcursoheatmap-segmented-item:not(:last-child) {
+    border-right: 1px solid var(--dchm-border);
+}
+
+.local-datcursoheatmap-segmented-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.local-datcursoheatmap-segmented-label {
+    display: block;
+    text-align: center;
+    padding: .4rem .5rem;
+    font-size: .85rem;
+    cursor: pointer;
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+}
+
+.local-datcursoheatmap-segmented-input:checked + .local-datcursoheatmap-segmented-label {
+    background: var(--dchm-accent);
+    color: #fff;
+}
+
+.local-datcursoheatmap-segmented-input:disabled + .local-datcursoheatmap-segmented-label {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.local-datcursoheatmap-segmented-input:focus-visible + .local-datcursoheatmap-segmented-label {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: -3px;
+}
+
+/*
+ * Round-3 UX redesign, item 1: the active-filters summary (report.mustache, top of the main
+ * column) -- period/cohort/group chips (plain, non-interactive pills, unlike the sidebar's
+ * clickable radio chips above) plus a Restablecer link, with the freshness/refresh line right
+ * below.
+ */
+.local-datcursoheatmap-filterssummary {
+    margin-bottom: 1rem;
+}
+
+.local-datcursoheatmap-filterchips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.local-datcursoheatmap-filterchip {
+    padding: .2rem .6rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: 999px;
+    font-size: .8rem;
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+}
+
+.local-datcursoheatmap-filterchip:not(:last-child)::after {
+    content: "\00b7";
+    margin-left: .4rem;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+.local-datcursoheatmap-filtersreset {
+    margin-left: .75rem;
+    font-size: .85rem;
+}
+
+.local-datcursoheatmap-toolbar-label {
+    font-weight: 600;
+}
+
+/*
+ * Round-3 UX redesign, item 3: the same title + one-line description pattern at the top of every
+ * tab panel (map, calendar, before/after, findings).
+ */
+.local-datcursoheatmap-tabheader {
+    margin-bottom: .75rem;
+}
+
+.local-datcursoheatmap-tabheader h3 {
+    margin-bottom: .15rem;
+}
+
+.local-datcursoheatmap-legend {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 1rem;
+}
+
+.local-datcursoheatmap-legend-scale {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    flex-wrap: wrap;
+}
+
+.local-datcursoheatmap-legend-swatch {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    font-size: .8rem;
+}
+
+.local-datcursoheatmap-legend-swatch-color {
+    display: inline-block;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: .2rem;
+    border: 1px solid var(--dchm-border);
+}
+
+.local-datcursoheatmap-legend-swatch-color[data-bucket="1"] { background: var(--dchm-heat-1); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="2"] { background: var(--dchm-heat-2); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="3"] { background: var(--dchm-heat-3); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="4"] { background: var(--dchm-heat-4); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="5"] { background: var(--dchm-heat-5); }
+.local-datcursoheatmap-legend-swatch-color[data-bucket="6"] { background: var(--dchm-heat-6); }
+
+.local-datcursoheatmap-nodata-sample,
+.local-datcursoheatmap-nodata-pattern {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1rem;
+    height: .75rem;
+    border: 1px solid var(--dchm-border);
+    background-image: repeating-linear-gradient(45deg, var(--dchm-border) 0 2px, transparent 2px 6px);
+}
+
+.local-datcursoheatmap-map {
+    min-width: 0;
+}
+
+/*
+ * Item 4: the detail panel is an overlay drawer sliding in from the right over the map tab
+ * (never a permanent column -- the left 30% is already the filters sidebar), with a
+ * dimmed backdrop. `hidden` still fully removes it from layout/AT when closed; the transform/
+ * transition only animates the OPEN state (amd/src/detail_panel.js removes `hidden` first, then
+ * the next frame adds `.local-datcursoheatmap-detail-open` to trigger the slide-in, and reverses
+ * the order on close so a screen reader never sees a mid-transition, hidden-attribute-inconsistent
+ * state). @media (prefers-reduced-motion: reduce) below disables the transform transition.
+ */
+.local-datcursoheatmap-detail {
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(26rem, 100vw);
+    z-index: 1050;
+    border-left: 1px solid var(--dchm-border);
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+    /* Item 3 (polish round 2): comfortable padding (>= 1.25rem) on every side, replacing the
+       cramped 1rem the redesign feedback called out. */
+    padding: 1.5rem;
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform .2s ease-in-out;
+    box-shadow: -0.5rem 0 1rem rgba(0, 0, 0, .2);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.local-datcursoheatmap-detail[hidden] {
+    display: none;
+}
+
+.local-datcursoheatmap-detail-open {
+    transform: translateX(0);
+}
+
+.local-datcursoheatmap-detail-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .3);
+    z-index: 1040;
+}
+
+.local-datcursoheatmap-detail-backdrop[hidden] {
+    display: none;
+}
+
+/*
+ * Item 3: header row -- activity icon + name (h3) clearly separated from a top-right "X" icon
+ * button (spec: "Close button glued to the text" is exactly what this fixes).
+ */
+.local-datcursoheatmap-detail-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.local-datcursoheatmap-detail-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+}
+
+.local-datcursoheatmap-detail-title {
+    flex: 1 1 auto;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-datcursoheatmap-detail-closeicon {
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    line-height: 1;
+    font-size: 1.25rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .25rem;
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+    cursor: pointer;
+}
+
+.local-datcursoheatmap-detail-closeicon:focus-visible {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: 2px;
+}
+
+/* Item 3: "Resumen" metric-card grid -- 2 columns desktop, 1 column mobile. */
+.local-datcursoheatmap-detail-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .75rem;
+}
+
+.local-datcursoheatmap-detail-card {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .35rem;
+    padding: .75rem;
+}
+
+.local-datcursoheatmap-detail-card-label {
+    font-size: .8rem;
+    font-weight: 600;
+    opacity: .8;
+}
+
+.local-datcursoheatmap-detail-card-value {
+    font-size: 1.4rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.local-datcursoheatmap-detail-card-sub {
+    font-size: .75rem;
+    opacity: .75;
+}
+
+.local-datcursoheatmap-detail-bar {
+    display: block;
+    width: 100%;
+    height: .4rem;
+    border-radius: .2rem;
+    background: var(--dchm-border);
+    overflow: hidden;
+}
+
+.local-datcursoheatmap-detail-bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--dchm-accent);
+}
+
+/* Item 3: highlighted "N students have not opened this yet" callout. */
+.local-datcursoheatmap-detail-callout {
+    margin: 0;
+    padding: .75rem;
+    border: 1px solid var(--dchm-accent);
+    border-radius: .35rem;
+    background: color-mix(in srgb, var(--dchm-accent) 12%, var(--dchm-surface));
+}
+
+.local-datcursoheatmap-detail-callout[hidden] {
+    display: none;
+}
+
+/* Item 3: "Notas altas vs. En riesgo" cohort comparison rows. */
+.local-datcursoheatmap-detail-cohort-row {
+    display: grid;
+    grid-template-columns: 8rem 1fr auto;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+
+.local-datcursoheatmap-detail-cohort-value {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.local-datcursoheatmap-detail-cohort-time,
+.local-datcursoheatmap-detail-cohort-hidden {
+    font-size: .875rem;
+    margin: .5rem 0 0;
+    opacity: .85;
+}
+
+.local-datcursoheatmap-detail-trend-body {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.local-datcursoheatmap-detail-trend-up {
+    color: #1e7e34;
+    font-weight: 700;
+}
+
+.local-datcursoheatmap-detail-trend-down {
+    color: #c0392b;
+    font-weight: 700;
+}
+
+.local-datcursoheatmap-detail-findings {
+    margin-top: 0;
+}
+
+.local-datcursoheatmap-detail-findings[hidden],
+.local-datcursoheatmap-detail-cohort[hidden],
+.local-datcursoheatmap-detail-trend[hidden] {
+    display: none;
+}
+
+.local-datcursoheatmap-detail-findings ul {
+    margin: .35rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.local-datcursoheatmap-detail-footer {
+    margin-top: auto;
+    padding-top: .5rem;
+}
+
+.local-datcursoheatmap-section {
+    border: 1px solid var(--dchm-border);
+    border-radius: .25rem;
+    padding: .75rem;
+    margin-bottom: .75rem;
+}
+
+.local-datcursoheatmap-section-title {
+    font-size: 1rem;
+    margin-bottom: .5rem;
+}
+
+.local-datcursoheatmap-section-children {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: .5rem;
+}
+
+.local-datcursoheatmap-cm {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .25rem;
+    padding: .5rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .25rem;
+    text-align: left;
+    color: var(--dchm-text);
+    background: var(--dchm-surface);
+    cursor: pointer;
+    width: 100%;
+}
+
+/* Item 3: discrete shared heat-scale bucket, set via data-bucket by report_page.php (first paint)
+   and map.js's recolor() (client-side metric switch) -- see the --dchm-heat-* token comment above.
+   Unification round: the SAME 6-bucket palette the calendar cells below also use. */
+.local-datcursoheatmap-cm[data-bucket="1"] { background: var(--dchm-heat-1); color: var(--dchm-heat-1-text); }
+.local-datcursoheatmap-cm[data-bucket="2"] { background: var(--dchm-heat-2); color: var(--dchm-heat-2-text); }
+.local-datcursoheatmap-cm[data-bucket="3"] { background: var(--dchm-heat-3); color: var(--dchm-heat-3-text); }
+.local-datcursoheatmap-cm[data-bucket="4"] { background: var(--dchm-heat-4); color: var(--dchm-heat-4-text); }
+.local-datcursoheatmap-cm[data-bucket="5"] { background: var(--dchm-heat-5); color: var(--dchm-heat-5-text); }
+.local-datcursoheatmap-cm[data-bucket="6"] { background: var(--dchm-heat-6); color: var(--dchm-heat-6-text); }
+
+.local-datcursoheatmap-cm-nodata {
+    background: var(--dchm-surface);
+    background-image: repeating-linear-gradient(45deg, var(--dchm-border) 0 2px, transparent 2px 8px);
+}
+
+.local-datcursoheatmap-cm-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.local-datcursoheatmap-cm-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.local-datcursoheatmap-cm-value {
+    font-variant-numeric: tabular-nums;
+    /* Orchestrator polish item a: the no-data pattern swatch and the "-" text used to sit as two
+       inline-block siblings with no gap between them, so the dash rendered flush against (and on
+       some font metrics, visually overlapping) the swatch. A flex row with an explicit gap keeps
+       them clearly separate at any zoom level or font. */
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+}
+
+.local-datcursoheatmap-cm:focus-visible {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: 2px;
 }
 
 .local-datcursoheatmap-analysis {
@@ -32,27 +723,854 @@
     overflow-wrap: anywhere;
 }
 
-.local-datcursoheatmap-legend {
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-}
+@media (prefers-reduced-motion: reduce) {
+    .local-datcursoheatmap-cm {
+        transition: none;
+    }
 
-.local-datcursoheatmap-gradient {
-    flex: 1;
-    height: .75rem;
-    border-radius: 1rem;
-    background: linear-gradient(to right, #2386d8, #24c29d, #efd341, #df3b2c);
+    .local-datcursoheatmap-detail {
+        transition: none;
+    }
 }
 
 @media (max-width: 767.98px) {
-    .local-datcursoheatmap {
-        flex-direction: column;
+    .local-datcursoheatmap-detail {
+        width: 100%;
     }
 
-    .local-datcursoheatmap-controls,
-    .local-datcursoheatmap-preview {
-        width: 100%;
-        min-width: 0;
+    .local-datcursoheatmap-section-children {
+        grid-template-columns: 1fr;
     }
+
+    /* Item 3: metric-card grid collapses to a single column on mobile (no horizontal overflow at
+       375px), and the cohort row's fixed-width label column would otherwise be too cramped. */
+    .local-datcursoheatmap-detail-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .local-datcursoheatmap-detail-cohort-row {
+        grid-template-columns: 1fr;
+        gap: .25rem;
+    }
+
+    .local-datcursoheatmap-detail-cohort-value {
+        text-align: left;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .local-datcursoheatmap:not([data-theme="light"]) {
+        --dchm-surface: var(--bs-body-bg, var(--body-bg, #1d2125));
+        --dchm-text: var(--bs-body-color, var(--body-color, #dee2e6));
+        --dchm-border: var(--bs-border-color, var(--border-color, #495057));
+    }
+}
+
+/*
+ * B10 (P2): findings cards, 7x24 calendar and before/after comparison. Reuses the same
+ * theme-neutral tokens (--dchm-accent/--dchm-surface/--dchm-text/--dchm-border) defined at the
+ * top of this file, so these blocks stay consistent across Boost 4.6/5.3 and light/dark without
+ * introducing any new hardcoded colour.
+ */
+.local-datcursoheatmap-findings,
+.local-datcursoheatmap-calendar,
+.local-datcursoheatmap-compare {
+    margin-top: 1.5rem;
+}
+
+/*
+ * Round-5 UX rescope (de-crowd the Findings tab): cards are now grouped by severity (plus a
+ * fourth group for the before/after trend cards), each group its own labelled `<section>`
+ * (templates/findings.mustache's `findingsgroups` loop) with a bit of breathing room between
+ * groups so the tab reads as several short lists, not one long undifferentiated one.
+ *
+ * Round-6 spacing fix (binding feedback: the trend group's heading, "Cambios respecto al periodo
+ * anterior", read as cramped against its cards): margin-top alone is NOT enough here, because a
+ * top margin on a block box collapses with the top margin of its first in-flow child (this
+ * section's own `<h4>` heading) whenever the box has no border/padding of its own on that side --
+ * see https://www.w3.org/TR/CSS22/box.html#collapsing-margins. That collapse would let a theme
+ * that (unlike Bootstrap's reboot) does NOT zero heading margins silently shrink the rendered gap
+ * below the required 1.5rem. `border-top` + `padding-top` on the same rule stop that collapse
+ * outright (a border between two boxes always separates their margins), so 1.5rem is the true,
+ * guaranteed rendered gap, not just a value that happens to work when heading margins are already
+ * zero. The border doubles as the "subtle separator" the binding feedback asked for (item 5),
+ * applied only between groups via the adjacent-sibling combinator so the FIRST group never gets
+ * one (item 3: no oversized/awkward gap, and no separator floating above the very first heading).
+ */
+.local-datcursoheatmap-findings-group + .local-datcursoheatmap-findings-group {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--dchm-border);
+}
+
+.local-datcursoheatmap-findings-group-heading {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    /* Explicit margin-top: 0 (never relying on a theme's own heading reset) so the collapse
+       reasoning above holds regardless of which Boost version/theme this renders under. */
+    margin-top: 0;
+    /* Round-6 spacing fix: was .75rem (the bare minimum asked for); bumped to 1rem so the gap
+       down to the group's first card reads as comfortable, not just technically compliant, and
+       to directly address "trends looks too cramped against the boxes". */
+    margin-bottom: 1rem;
+    /* Hierarchical typographic size (item 5, the OTHER option besides a separator -- this group
+       heading gets both): clearly larger than the ~1rem card body text below it. */
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.local-datcursoheatmap-findings-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.local-datcursoheatmap-finding {
+    border: 1px solid var(--dchm-border);
+    border-left-width: 4px;
+    border-radius: .375rem;
+    /* Round-5 UX rescope: more breathing room per card (was .75rem 1rem) -- the reported
+       "crowded/grouped" complaint was as much about tight card padding as about the lack of
+       grouping itself. */
+    padding: 1rem 1.25rem;
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+}
+
+/*
+ * A11y fix (tech debt): the finding card's own interactive region is now a real
+ * `<button type="button">` nested inside the `<li>` (templates/findings.mustache), not the `<li>`
+ * itself carrying `role="button"` (which lost list semantics for assistive tech). Reset it back to
+ * a plain block so it is visually indistinguishable from the old `<li role="button">` card.
+ */
+.local-datcursoheatmap-finding-btn {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+.local-datcursoheatmap-finding-btn:focus-visible {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: 2px;
+}
+
+.local-datcursoheatmap-finding-high {
+    border-left-color: #c0392b;
+}
+
+.local-datcursoheatmap-finding-warn {
+    border-left-color: #b8860b;
+}
+
+.local-datcursoheatmap-finding-info {
+    border-left-color: var(--dchm-accent);
+}
+
+.local-datcursoheatmap-finding-text {
+    margin-bottom: 0;
+}
+
+.local-datcursoheatmap-finding-causes summary {
+    cursor: pointer;
+    color: var(--dchm-accent);
+}
+
+/*
+ * Item 3 (finding-card consistency, UI/UX round 4): every card with a real target (an activity or
+ * a section, `hastarget` in templates/findings.mustache) gets the SAME trailing chevron +
+ * "Ver detalle" affordance, so nothing ever looks clickable without actually doing something --
+ * cursor/focus-ring themselves come from the generic `[role="button"]` selector above, set by
+ * amd/src/findings.js on the same cards this class marks server-side.
+ */
+.local-datcursoheatmap-finding-clickable {
+    display: flex;
+    flex-direction: column;
+}
+
+.local-datcursoheatmap-finding-affordance {
+    display: inline-flex;
+    align-items: center;
+    gap: .15rem;
+    align-self: flex-end;
+    margin-top: .5rem;
+    font-size: .8rem;
+    color: var(--dchm-accent);
+}
+
+.local-datcursoheatmap-finding-chevron {
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.local-datcursoheatmap-findings-empty {
+    color: var(--dchm-text);
+    opacity: .75;
+}
+
+.local-datcursoheatmap-calendar-scroll,
+.local-datcursoheatmap-compare-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+/* Compact grid: 24 hour columns + a date column fit the ~50% middle column without scrolling on
+   desktop; it only scrolls inside its own container on narrow screens (min-width below).
+   UI round 8 (reference design): `border-spacing` + a transparent border (instead of the old solid
+   1px --dchm-border grid lines) gives a tight, uniform grid with a thin GAP that always reads as
+   --dchm-surface -- i.e. white in light mode -- between cells, whatever bucket colour fills them,
+   rather than a visible border line drawn over the colour. */
+.local-datcursoheatmap-calendar-table {
+    border-collapse: separate;
+    border-spacing: 2px;
+    width: 100%;
+    min-width: 32rem;
+    table-layout: fixed;
+}
+
+.local-datcursoheatmap-calendar-table th,
+.local-datcursoheatmap-calendar-table td {
+    border: none;
+    padding: .3rem 0;
+    text-align: center;
+    font-size: .72rem;
+    font-weight: 700;
+    overflow: hidden;
+}
+
+.local-datcursoheatmap-calendar-table th[scope="row"] {
+    text-align: left;
+    white-space: nowrap;
+    width: 5.5rem;
+    padding: .3rem .4rem;
+    text-overflow: ellipsis;
+    font-weight: 600;
+}
+
+.local-datcursoheatmap-calendar-table thead th:first-child {
+    width: 5.5rem;
+}
+
+.local-datcursoheatmap-calendar-table thead th {
+    font-weight: 600;
+}
+
+/* UI round 8 (binding decision), unification round: the calendar's own 6-bucket dark-green ->
+   deep-orange scale (see the --dchm-heat-* token comment above) -- now the SAME shared palette the
+   course map cells above also use. */
+.local-datcursoheatmap-calendar-cell[data-bucket="1"] { background: var(--dchm-heat-1); color: var(--dchm-heat-1-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="2"] { background: var(--dchm-heat-2); color: var(--dchm-heat-2-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="3"] { background: var(--dchm-heat-3); color: var(--dchm-heat-3-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="4"] { background: var(--dchm-heat-4); color: var(--dchm-heat-4-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="5"] { background: var(--dchm-heat-5); color: var(--dchm-heat-5-text); }
+.local-datcursoheatmap-calendar-cell[data-bucket="6"] { background: var(--dchm-heat-6); color: var(--dchm-heat-6-text); }
+
+/*
+ * Round-3 UX redesign, item 2 (the reported bug): hovering/focusing a calendar cell used to grow
+ * this line from 0 height (empty textContent) to one line of text, visibly shifting the calendar
+ * grid and everything below it down the page. amd/src/calendar.js only ever sets textContent
+ * (never inserts/removes elements), so the actual fix is CSS: a fixed min-height reserved for 2
+ * lines of text at this line's own font-size/line-height, so it occupies the SAME space whether it
+ * is empty or holding the longest cell label -- no hover/focus interaction can ever change layout.
+ */
+.local-datcursoheatmap-calendar-status {
+    min-height: calc(2 * 1.5 * .8rem);
+    line-height: 1.5;
+    margin-bottom: .5rem;
+}
+
+.local-datcursoheatmap-calendar-nodata {
+    background-image: repeating-linear-gradient(45deg, var(--dchm-border) 0 2px, transparent 2px 6px);
+    color: var(--dchm-text);
+}
+
+.local-datcursoheatmap-calendar-cell:focus-visible,
+.local-datcursoheatmap-calendar-nodata:focus-visible {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: -2px;
+}
+
+/*
+ * UI round 8: the daily-trend chart panel, below the grid in the SAME calendar tab. `max-width:
+ * 100%` on the chart's own root (Moodle core's own chart-output markup) keeps a wide Chart.js
+ * canvas from ever forcing horizontal page scroll at narrow widths (375/768px) -- the calendar's
+ * own grid already scrolls inside `.local-datcursoheatmap-calendar-scroll` above; the chart below
+ * it must never do the same to the whole page.
+ */
+.local-datcursoheatmap-calendar-trend {
+    margin-top: 1.25rem;
+}
+
+.local-datcursoheatmap-calendar-trend .chart-container,
+.local-datcursoheatmap-calendar-trend canvas {
+    max-width: 100%;
+}
+
+/*
+ * Round-5 UX rescope: `.local-datcursoheatmap-compare-form` (the OLD plain flex row of two date
+ * inputs this tab used to render itself, before that markup moved into templates/tabfilters.mustache
+ * as the "Comparar con" chip group) is dead -- no template references that class any more. Kept out
+ * entirely rather than left as an orphaned rule.
+ */
+
+/*
+ * The "Período actual" / "Comparar con" pairing (templates/tabfilters.mustache's own
+ * `compare-pair` wrapper, only ever rendered for the compare tab): a thin left border ties the two
+ * fieldsets together as one visual unit, distinct from every other tab's own bare period fieldset.
+ */
+.local-datcursoheatmap-compare-pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem 1.5rem;
+    border-left: 3px solid var(--dchm-accent);
+    padding-left: 1rem;
+}
+
+.local-datcursoheatmap-comparepairlabel {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.local-datcursoheatmap-comparesummary {
+    margin: .5rem 0 0;
+    color: var(--dchm-text);
+    opacity: .85;
+}
+
+/* KPI strip (round-5 UX rescope): 2-3 stat tiles above the per-activity table. */
+.local-datcursoheatmap-compare-kpis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.local-datcursoheatmap-kpi {
+    flex: 1 1 12rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+    padding: .75rem 1rem;
+    background: var(--dchm-surface);
+}
+
+.local-datcursoheatmap-kpi-label {
+    margin: 0 0 .25rem;
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+.local-datcursoheatmap-kpi-value {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.local-datcursoheatmap-kpi-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: .15rem;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.local-datcursoheatmap-compare-table {
+    width: 100%;
+    min-width: 32rem;
+    border-collapse: collapse;
+}
+
+.local-datcursoheatmap-compare-table th,
+.local-datcursoheatmap-compare-table td {
+    padding: .5rem .75rem;
+}
+
+/* Numeric columns right-aligned via a class (never inline style, per coding standards). */
+.local-datcursoheatmap-compare-table .local-datcursoheatmap-num {
+    text-align: right;
+}
+
+/* Zebra striping + row hover/focus (round-5 UX rescope): plain CSS, neutral overlay tokens. */
+.local-datcursoheatmap-compare-table tbody tr:nth-child(odd) {
+    background: var(--dchm-row-stripe);
+}
+
+.local-datcursoheatmap-compare-table tbody tr[data-region="compare-row"] {
+    cursor: pointer;
+}
+
+.local-datcursoheatmap-compare-table tbody tr[data-region="compare-row"]:hover,
+.local-datcursoheatmap-compare-table tbody tr[data-region="compare-row"]:focus-visible {
+    background: var(--dchm-row-hover);
+    outline: none;
+}
+
+/*
+ * Sticky header (round-5 UX rescope): known gotcha checked -- `.local-datcursoheatmap-compare-
+ * scroll`'s own `overflow-x: auto` forces `overflow-y` to compute to `auto` too (CSS overflow
+ * longhands cannot mix `visible` with a non-`visible` value), which technically makes this
+ * container its own scroll container. Since it carries no `max-height`/fixed `height`, though, its
+ * content never actually overflows vertically, so `position: sticky` still sticks the header
+ * against the PAGE's own scroll exactly as if the container were a plain block -- verified against
+ * the live render_view.php smoke test at all three viewport widths.
+ */
+.local-datcursoheatmap-compare-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--dchm-surface);
+}
+
+.local-datcursoheatmap-compare-table [data-region="compare-sort-header"] {
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.local-datcursoheatmap-sort-indicator::before {
+    content: '';
+}
+
+.local-datcursoheatmap-compare-table [aria-sort="ascending"] .local-datcursoheatmap-sort-indicator::before {
+    content: ' \25B2';
+}
+
+.local-datcursoheatmap-compare-table [aria-sort="descending"] .local-datcursoheatmap-sort-indicator::before {
+    content: ' \25BC';
+}
+
+@media (max-width: 767.98px) {
+    .local-datcursoheatmap-calendar-table {
+        min-width: 100%;
+    }
+
+    /*
+     * Below 768px the compare table collapses into one stacked card per activity (round-5 UX
+     * rescope): each `<td>`/row-`<th>` becomes a full-width block, labelled by its own column
+     * header text via `data-label` (set server-side in templates/compare.mustache) + a `::before`
+     * pseudo-element, the standard "responsive table" CSS technique -- no separate JS-rendered
+     * markup needed, and no horizontal page overflow at this width.
+     */
+    .local-datcursoheatmap-compare-table {
+        min-width: 100%;
+    }
+
+    .local-datcursoheatmap-compare-table thead {
+        display: none;
+    }
+
+    .local-datcursoheatmap-compare-table,
+    .local-datcursoheatmap-compare-table tbody,
+    .local-datcursoheatmap-compare-table tr,
+    .local-datcursoheatmap-compare-table th,
+    .local-datcursoheatmap-compare-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .local-datcursoheatmap-compare-table tbody tr[data-region="compare-row"] {
+        border: 1px solid var(--dchm-border);
+        border-radius: .375rem;
+        margin-bottom: .75rem;
+        padding: .5rem .75rem;
+    }
+
+    .local-datcursoheatmap-compare-table tbody tr:nth-child(odd) {
+        background: var(--dchm-surface);
+    }
+
+    .local-datcursoheatmap-compare-table td,
+    .local-datcursoheatmap-compare-table th {
+        text-align: left;
+        padding: .25rem 0;
+        border: 0;
+    }
+
+    .local-datcursoheatmap-compare-table td[data-label]::before,
+    .local-datcursoheatmap-compare-table th[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: .7rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: var(--bs-secondary-color, #6c757d);
+    }
+}
+
+/*
+ * Data-health panel (D15), embedded as the "Salud de datos" tab of the admin settings page
+ * (settings.php + classes/admin/setting_health.php). Rendered inside a normal themed admin page
+ * (unlike the report page above, never inside an iframe), so it relies on the site theme's own
+ * Bootstrap classes (.alert, .generaltable) rather than the --dchm-* token set: no extra color
+ * definitions needed for light/dark parity here, only layout spacing.
+ */
+.local-datcursoheatmap-health {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.local-datcursoheatmap-health-table th,
+.local-datcursoheatmap-health-table td {
+    vertical-align: middle;
+}
+
+/* Compact legend at the top of the left sidebar: one 5-segment bar, "Less"/"More" ends, unit caption. */
+.local-datcursoheatmap-legend {
+    display: block;
+    margin-bottom: 0;
+}
+
+.local-datcursoheatmap-legend-caption {
+    margin: 0 0 .4rem;
+    font-size: .85rem;
+}
+
+.local-datcursoheatmap-legend-unit {
+    font-weight: 600;
+}
+
+.local-datcursoheatmap-legend-bar {
+    display: flex;
+    gap: .2rem;
+}
+
+/* UX round 7 (item 3): each swatch is now its own colour-patch + visible numeric label pair,
+   stacked vertically, so "same colour = same meaning" is always on screen rather than hidden
+   behind a hover tooltip (the old flat, borderless single bar this replaces). */
+.local-datcursoheatmap-legend-item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .2rem;
+    min-width: 0;
+}
+
+.local-datcursoheatmap-legend-segment {
+    display: block;
+    height: .75rem;
+    border-radius: .25rem;
+    border: 1px solid var(--dchm-border);
+}
+
+.local-datcursoheatmap-legend-value {
+    font-size: .68rem;
+    line-height: 1.1;
+    text-align: center;
+    color: var(--bs-secondary-color, #6c757d);
+    overflow-wrap: anywhere;
+}
+
+/*
+ * Unification round: the map's legend card and the calendar's legend card
+ * (templates/infobar.mustache, `[data-region="calendar-toolbar"]`) both render through the SAME
+ * legend.mustache partial AND now share the exact same 6-bucket --dchm-heat-* palette, so one
+ * unscoped rule set covers both -- the old calendar-only `[data-region="calendar-toolbar"]`
+ * override (UI round 8) is gone, it would now be a no-op duplicate of this same rule.
+ */
+.local-datcursoheatmap-legend-segment[data-bucket="1"] { background: var(--dchm-heat-1); }
+.local-datcursoheatmap-legend-segment[data-bucket="2"] { background: var(--dchm-heat-2); }
+.local-datcursoheatmap-legend-segment[data-bucket="3"] { background: var(--dchm-heat-3); }
+.local-datcursoheatmap-legend-segment[data-bucket="4"] { background: var(--dchm-heat-4); }
+.local-datcursoheatmap-legend-segment[data-bucket="5"] { background: var(--dchm-heat-5); }
+.local-datcursoheatmap-legend-segment[data-bucket="6"] { background: var(--dchm-heat-6); }
+
+.local-datcursoheatmap-legend-ends {
+    display: flex;
+    justify-content: space-between;
+    font-size: .75rem;
+    color: var(--bs-secondary-color, #6c757d);
+    margin-top: .2rem;
+}
+
+.local-datcursoheatmap-legend-nodata {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin: .4rem 0 0;
+    font-size: .75rem;
+}
+
+/* Map tab toolbar: metric selector + colour legend + population, like the before/after form row. */
+.local-datcursoheatmap-maptoolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem 1.5rem;
+    padding: .75rem 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+}
+
+.local-datcursoheatmap-maptoolbar .local-datcursoheatmap-filter {
+    flex: 0 1 16rem;
+    margin: 0;
+}
+
+.local-datcursoheatmap-maptoolbar .local-datcursoheatmap-legend {
+    flex: 1 1 14rem;
+    min-width: 12rem;
+}
+
+.local-datcursoheatmap-maptoolbar-population {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+/*
+ * Round-6 UX rescope (binding user feedback: "the filters ... all in one section look crowded and
+ * are hard to understand ... create several separate blocks so it's understandable and spaced
+ * out"): every tab's filters form now lives in the sidebar (templates/sidebar.mustache), split
+ * into several small cards -- "Mostrando"/"Periodo"/"Comparar con"/"Estudiantes"/"Grupo"/"Métrica"
+ * -- each one a stacked child of this form, reusing the exact same
+ * .local-datcursoheatmap-sidebar-section look (border/radius/padding) the status/legend/AI cards
+ * already use, so the whole sidebar reads as one consistent list of cards.
+ */
+.local-datcursoheatmap-tabfilters {
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+}
+
+.local-datcursoheatmap-filtercard {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+/* Small semibold/uppercase muted heading, shared by every card: a plain <p> for the "Mostrando"/
+   "Grupo"/"Métrica" cards, or a fieldset's own <legend> for the radiogroup-based ones -- either
+   way it reads consistently across every card. */
+.local-datcursoheatmap-filtercard-heading {
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: var(--bs-secondary-color, #6c757d);
+    margin: 0 0 .35rem;
+}
+
+.local-datcursoheatmap-filtercard .local-datcursoheatmap-filterfieldset {
+    margin: 0;
+}
+
+.local-datcursoheatmap-filtercard .local-datcursoheatmap-filterssummary {
+    margin-bottom: 0;
+}
+
+.local-datcursoheatmap-filtercard .local-datcursoheatmap-customrange {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.local-datcursoheatmap-filtercard .local-datcursoheatmap-applyrange-btn {
+    width: 100%;
+}
+
+/* "Estudiantes" segmented control: stacked full-width options (one per row) instead of one joined
+   button group, so each option's label stays legible in the narrower sidebar column. */
+.local-datcursoheatmap-segmented-stacked {
+    flex-direction: column;
+    border: 0;
+    border-radius: 0;
+    gap: .4rem;
+}
+
+.local-datcursoheatmap-segmented-stacked .local-datcursoheatmap-segmented-item {
+    /* The base rule's `flex: 1 1 0` is for the horizontal group; in a column it collapses items to 0 height. */
+    flex: 0 0 auto;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+    overflow: hidden;
+}
+
+.local-datcursoheatmap-segmented-stacked .local-datcursoheatmap-segmented-item:not(:last-child) {
+    border-right: 1px solid var(--dchm-border);
+}
+
+.local-datcursoheatmap-nogroupsnote {
+    margin: -.25rem 0 0;
+}
+
+/*
+ * Every tab's filters form is always server-rendered (all four at once), but only the one matching
+ * the root's own data-active-tab is ever shown -- the exact same CSS-only technique already used
+ * for the map/calendar legend cards below, extended to the filters (tabs.js writes data-active-tab
+ * on every tab switch, see that module's own docblock).
+ */
+.local-datcursoheatmap:not([data-active-tab="map"]) [data-region="sidebar-filters-map"],
+.local-datcursoheatmap:not([data-active-tab="calendar"]) [data-region="sidebar-filters-calendar"],
+.local-datcursoheatmap:not([data-active-tab="compare"]) [data-region="sidebar-filters-compare"],
+.local-datcursoheatmap:not([data-active-tab="findings"]) [data-region="sidebar-filters-findings"] {
+    display: none;
+}
+
+/* The map legend lives in the sidebar but only explains the map: show it only while the map tab is active. */
+.local-datcursoheatmap:not([data-active-tab="map"]) [data-region="sidebar-legend"] {
+    display: none;
+}
+
+.local-datcursoheatmap-sidebar-legend .local-datcursoheatmap-legend {
+    margin: 0 0 .5rem;
+}
+
+.local-datcursoheatmap:not([data-active-tab="calendar"]) [data-region="sidebar-calendar-legend"] {
+    display: none;
+}
+
+.local-datcursoheatmap-sidebar-calendarlegend {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+/*
+ * Round-2 bugfix (coordinator item 1): the intervention "send a message" dialog
+ * (templates/intervention_recipients.mustache, amd/src/intervention_modal.js) had NO layout rules
+ * of its own at all -- it rendered inline, in normal document flow below the map, and could be
+ * left half-covered by the still-open detail drawer (.local-datcursoheatmap-detail, z-index 1050).
+ * It is a REAL modal dialog now: fixed, centered, above both the drawer (1050) and its own backdrop
+ * (1040) plus a backdrop of its own above the drawer's, so opening it always fully occludes the
+ * drawer beneath. role="dialog"/aria-modal/aria-labelledby, the focus trap, initial focus, and
+ * Esc/Cancel-restores-focus are already implemented in amd/src/intervention_modal.js; this is the
+ * layout half of that fix. amd/src/intervention_modal.js toggles
+ * .local-datcursoheatmap-noscroll on <body> while this is open (background scroll lock).
+ */
+.local-datcursoheatmap-intervene-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .5);
+    z-index: 1060;
+}
+
+.local-datcursoheatmap-intervene-backdrop[hidden] {
+    display: none;
+}
+
+.local-datcursoheatmap-intervene-modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1070;
+    width: min(30rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+    border: 1px solid var(--dchm-border);
+    border-radius: .5rem;
+    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, .3);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.local-datcursoheatmap-intervene-modal[hidden] {
+    display: none;
+}
+
+.local-datcursoheatmap-intervene-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.local-datcursoheatmap-intervene-header h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-datcursoheatmap-intervene-closeicon {
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    line-height: 1;
+    font-size: 1.25rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .25rem;
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+    cursor: pointer;
+}
+
+.local-datcursoheatmap-intervene-closeicon:focus-visible {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: 2px;
+}
+
+.local-datcursoheatmap-intervene-recipients {
+    list-style: none;
+    margin: .5rem 0 0;
+    padding: 0;
+    max-height: 12rem;
+    overflow-y: auto;
+    border: 1px solid var(--dchm-border);
+    border-radius: .25rem;
+}
+
+.local-datcursoheatmap-intervene-recipients li {
+    padding: .35rem .5rem;
+    border-bottom: 1px solid var(--dchm-border);
+}
+
+.local-datcursoheatmap-intervene-recipients li:last-child {
+    border-bottom: none;
+}
+
+.local-datcursoheatmap-intervene-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+}
+
+/* Background scroll lock while the intervention dialog is open (item 1). */
+body.local-datcursoheatmap-noscroll {
+    overflow: hidden;
+}
+
+@media (max-width: 480px) {
+    .local-datcursoheatmap-intervene-modal {
+        width: calc(100vw - 1.5rem);
+        max-height: calc(100vh - 1.5rem);
+        padding: 1rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .local-datcursoheatmap-intervene-modal {
+        transition: none;
+    }
+}
+
+/* Severity badge stays a compact pill at the top-left of its card (never stretched by the card's flex column). */
+.local-datcursoheatmap-finding [data-region="finding-severity"] {
+    align-self: flex-start;
+    display: inline-block;
+    width: auto;
+    max-width: max-content;
+}
+
+/* "Comparando X con Y": a plain line at the bottom of the "Comparar con" card. */
+.local-datcursoheatmap-comparesummary {
+    margin: .25rem 0 0;
+    color: var(--bs-secondary-color, #6c757d);
 }

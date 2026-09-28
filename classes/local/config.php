@@ -1,0 +1,458 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Single source of truth for admin-configurable heatmap behaviour.
+ *
+ * Every getter is defensive: an unset, blank or out-of-range stored value falls back to a safe
+ * default instead of propagating configuration errors into the tracker or the ingestor.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class config {
+    /** @var string Frankenstyle component used for every get_config() lookup. */
+    private const COMPONENT = 'local_datcursoheatmap';
+
+    /**
+     * @var int Default retention window in days, for raw event logs.
+     *
+     * Was 90 before P0 aggregation landed; a raw-log-only report needed a long raw retention.
+     * Now that {@see \local_datcursoheatmap\local\state} tables hold durable daily/hourly
+     * aggregates, raw logs only need to survive long enough to be merged, so new installs
+     * default to a much shorter window. `db/upgrade.php` deliberately does NOT let this new
+     * default silently apply to a site that already had this plugin installed (DD10) — see the
+     * upgrade step for details.
+     */
+    public const DEFAULT_RETENTION_DAYS = 14;
+
+    /** @var int Minimum retention window in days. */
+    private const MIN_RETENTION_DAYS = 1;
+
+    /** @var int Maximum retention window in days. */
+    private const MAX_RETENTION_DAYS = 3650;
+
+    /** @var int Default aggregate (daily/hourly) retention window in days. */
+    public const DEFAULT_AGGREGATE_RETENTION_DAYS = 365;
+
+    /** @var int Minimum aggregate retention window in days. */
+    private const MIN_AGGREGATE_RETENTION_DAYS = 1;
+
+    /** @var int Maximum aggregate retention window in days. */
+    private const MAX_AGGREGATE_RETENTION_DAYS = 3650;
+
+    /**
+     * @var int Default number of raw/logstore ids the aggregation task merges per batch.
+     *
+     * Perf P0 (2026092800): was 20000. Raised alongside {@see self::DEFAULT_AGGREGATE_TIMELIMIT} so
+     * a large backlog (e.g. a first-time backfill on a site with weeks of unmerged raw logs, or the
+     * perf-benchmark's ~5M-row seed) clears in far fewer scheduled-task/cron runs. This alone does
+     * not change the per-row cost of {@see \local_datcursoheatmap\local\aggregator::merge_daily()}'s
+     * select-then-update-or-insert loop (still one to two round trips per distinct
+     * (courseid, cmid, userid, day) key in the batch, since Moodle's DML layer has no portable
+     * cross-DB upsert primitive) -- it only changes how many keys one run is willing to attempt
+     * before {@see aggregator::run()}'s own deadline check between batches, still safely bounded on
+     * the low end (1000) for a small/shared host where a single batch must stay affordable.
+     */
+    public const DEFAULT_AGGREGATE_BATCH = 50000;
+
+    /** @var int Minimum ids per batch. */
+    private const MIN_AGGREGATE_BATCH = 1000;
+
+    /** @var int Maximum ids per batch. */
+    private const MAX_AGGREGATE_BATCH = 200000;
+
+    /**
+     * @var int Default wall-clock time budget, in seconds, for one aggregation task run.
+     *
+     * Perf P0 (2026092800): was 60. {@see \local_datcursoheatmap\local\aggregator::run()} only
+     * checks this deadline BETWEEN whole batches (a single {@see aggregator::stage_raw()}/
+     * {@see aggregator::stage_log()} batch is never interrupted mid-merge), so at the old 60-second
+     * default a bigger {@see self::DEFAULT_AGGREGATE_BATCH} could routinely overrun its own budget
+     * by a wide margin before the loop's next deadline check ever ran, defeating the point of a
+     * time limit. 120 seconds gives a batch of 50000 realistic headroom to finish a pass under
+     * typical single-vCPU load without the scheduled task perpetually running over budget, while
+     * staying well under the 300-second ceiling most shared-hosting cron/task-runner setups treat
+     * as a reasonable single-task allowance.
+     */
+    public const DEFAULT_AGGREGATE_TIMELIMIT = 120;
+
+    /** @var int Minimum time budget in seconds. */
+    private const MIN_AGGREGATE_TIMELIMIT = 10;
+
+    /** @var int Maximum time budget in seconds. */
+    private const MAX_AGGREGATE_TIMELIMIT = 300;
+
+    /**
+     * @var int Default client flush interval in seconds.
+     *
+     * Was 20 before the tracker started accumulating time per activity client-side (D5/D10); one
+     * 'time' row per activity per flush no longer needs a short interval to bound row growth, so
+     * new installs default to a longer one. As with retention above, `db/upgrade.php` only moves
+     * an already-installed site's stored value forward, it does not rely on this constant to
+     * silently change stored behaviour underneath an existing site.
+     */
+    public const DEFAULT_FLUSH_INTERVAL = 60;
+
+    /** @var int Minimum client flush interval in seconds. */
+    private const MIN_FLUSH_INTERVAL = 5;
+
+    /** @var int Maximum client flush interval in seconds. */
+    private const MAX_FLUSH_INTERVAL = 300;
+
+    /** @var int Default client idle timeout in seconds. */
+    public const DEFAULT_IDLE_TIMEOUT = 30;
+
+    /** @var int Minimum client idle timeout in seconds. */
+    private const MIN_IDLE_TIMEOUT = 5;
+
+    /** @var int Maximum client idle timeout in seconds. */
+    private const MAX_IDLE_TIMEOUT = 600;
+
+    /** @var int Default rate limit, in events per user per minute. */
+    public const DEFAULT_RATE_LIMIT = 600;
+
+    /** @var int Minimum rate limit, in events per user per minute. */
+    private const MIN_RATE_LIMIT = 60;
+
+    /** @var int Maximum rate limit, in events per user per minute. */
+    private const MAX_RATE_LIMIT = 10000;
+
+    /**
+     * @var string[] Event types the ingestor and tracker are allowed to record.
+     *
+     * 'frustration' (spec P3) is a category, not a single event_type value: it covers both
+     * 'rageclick' and 'deadclick' raw events (see {@see \local_datcursoheatmap\local\ingestor}).
+     * {@see self::track_types()} additionally gates it behind {@see self::frustration_schema_ready()}
+     * regardless of what is stored, so this constant alone never determines whether frustration
+     * capture is actually live.
+     */
+    public const VALID_TRACK_TYPES = ['click', 'scroll', 'time', 'frustration'];
+
+    /**
+     * @var string[] Closed vocabulary of coarse DOM element categories a frustration event may
+     * report (spec P3/Closed Vocabulary Enforcement; design Apéndice técnico P3).
+     *
+     * Deliberately coarse and never derived 1:1 from a CSS selector, DOM path or element text --
+     * only this category plus the cmid ever leaves the browser or gets persisted (spec P3/No
+     * Selector or Text Ever Stored).
+     */
+    public const VALID_ELEMENT_KINDS = [
+        'link', 'button', 'image', 'media', 'heading', 'text', 'formfield', 'embed', 'other',
+    ];
+
+    /** @var int Default "high" cohort threshold, as a percentage of the course grade range. */
+    public const DEFAULT_COHORT_HIGH_PCT = 80;
+
+    /** @var int Minimum allowed value for the "high" cohort threshold. */
+    private const MIN_COHORT_PCT = 0;
+
+    /** @var int Maximum allowed value for a cohort threshold. */
+    private const MAX_COHORT_PCT = 100;
+
+    /** @var int Default "at risk" cohort threshold, as a percentage of the course grade range. */
+    public const DEFAULT_COHORT_RISK_PCT = 60;
+
+    /** @var int Default minimum number of contributing students before a cohort/group is shown. */
+    public const DEFAULT_MIN_COHORT_SIZE = 5;
+
+    /** @var int Minimum allowed value for the k-anonymity floor. */
+    private const MIN_COHORT_SIZE = 1;
+
+    /** @var int Maximum allowed value for the k-anonymity floor. */
+    private const MAX_COHORT_SIZE = 1000;
+
+    /**
+     * @var int Default maximum number of recipients a single intervention send may target (spec
+     * P4/Anti-Spam Limit). Kept as a plain get_config()-backed getter (no settings.php UI wired
+     * this batch, B15 -- adding one later is a pure additive settings.php change, never a schema
+     * one) so a site can still override it via CLI/DB without a version bump.
+     */
+    public const DEFAULT_INTERVENTION_MAX_RECIPIENTS = 200;
+
+    /** @var int Minimum allowed value for the per-send recipient cap. */
+    private const MIN_INTERVENTION_MAX_RECIPIENTS = 1;
+
+    /** @var int Maximum allowed value for the per-send recipient cap. */
+    private const MAX_INTERVENTION_MAX_RECIPIENTS = 5000;
+
+    /**
+     * @var int Default cooldown, in seconds, before the SAME (course, cmid, criterion) triple can
+     * be sent again (spec P4/Anti-Spam Limit "repeated sends throttled"). One day is long enough
+     * to stop an accidental double-click/double-submit storm and a same-morning repeat send,
+     * without blocking a teacher who genuinely wants to follow up again a few days later.
+     */
+    public const DEFAULT_INTERVENTION_COOLDOWN_SECONDS = DAYSECS;
+
+    /** @var int Minimum allowed cooldown in seconds. */
+    private const MIN_INTERVENTION_COOLDOWN_SECONDS = 300;
+
+    /** @var int Maximum allowed cooldown in seconds. */
+    private const MAX_INTERVENTION_COOLDOWN_SECONDS = 30 * DAYSECS;
+
+    /**
+     * @var int Default maximum number of interventions one teacher may send in one course per
+     * calendar day, across every criterion/activity (spec P4/Anti-Spam Limit "max sends per
+     * teacher/course/day").
+     */
+    public const DEFAULT_INTERVENTION_MAX_PER_DAY = 10;
+
+    /** @var int Minimum allowed value for the per-day send cap. */
+    private const MIN_INTERVENTION_MAX_PER_DAY = 1;
+
+    /** @var int Maximum allowed value for the per-day send cap. */
+    private const MAX_INTERVENTION_MAX_PER_DAY = 500;
+
+    /**
+     * Whether the plugin is currently allowed to track or accept new events.
+     *
+     * @return bool True unless an administrator has explicitly disabled the plugin.
+     */
+    public static function is_enabled(): bool {
+        $stored = get_config(self::COMPONENT, 'enabled');
+        if ($stored === false) {
+            return true;
+        }
+        return (bool) $stored;
+    }
+
+    /**
+     * Number of days interaction logs are retained before automatic purge.
+     *
+     * @return int Clamped retention window in days.
+     */
+    public static function retention_days(): int {
+        return self::clamped_int('retentiondays', self::DEFAULT_RETENTION_DAYS, self::MIN_RETENTION_DAYS,
+            self::MAX_RETENTION_DAYS);
+    }
+
+    /**
+     * How often, in seconds, the client tracker flushes its queue.
+     *
+     * @return int Clamped flush interval in seconds.
+     */
+    public static function flush_interval(): int {
+        return self::clamped_int('flushinterval', self::DEFAULT_FLUSH_INTERVAL, self::MIN_FLUSH_INTERVAL,
+            self::MAX_FLUSH_INTERVAL);
+    }
+
+    /**
+     * Inactivity threshold, in seconds, after which active time stops accruing.
+     *
+     * @return int Clamped idle timeout in seconds.
+     */
+    public static function idle_timeout(): int {
+        return self::clamped_int('idletimeout', self::DEFAULT_IDLE_TIMEOUT, self::MIN_IDLE_TIMEOUT,
+            self::MAX_IDLE_TIMEOUT);
+    }
+
+    /**
+     * Maximum accepted events per user per minute, enforced server-side.
+     *
+     * @return int Clamped rate limit.
+     */
+    public static function rate_limit(): int {
+        return self::clamped_int('ratelimit', self::DEFAULT_RATE_LIMIT, self::MIN_RATE_LIMIT, self::MAX_RATE_LIMIT);
+    }
+
+    /**
+     * Event types currently enabled for tracking and ingestion.
+     *
+     * An unset setting means every known type is enabled. A setting explicitly saved with no
+     * checkbox selected means no type is enabled, which is not the same as unset.
+     *
+     * 'frustration' is additionally suppressed whenever {@see self::frustration_schema_ready()}
+     * is false, no matter what is stored -- the schema this batch (P3/B12) does not add yet
+     * (element_kind lands with the B13/B14 schema bump). This makes the client tracker and the
+     * ingestor turn frustration capture on automatically, and only, once that column actually
+     * exists on THIS database, without any further code change or redeploy (see
+     * {@see self::frustration_schema_ready()}).
+     *
+     * @return string[] Subset of {@see self::VALID_TRACK_TYPES}, in no particular order.
+     */
+    public static function track_types(): array {
+        $stored = get_config(self::COMPONENT, 'tracktypes');
+        if ($stored === false) {
+            $types = self::VALID_TRACK_TYPES;
+        } else if ($stored === '') {
+            $types = [];
+        } else {
+            $types = array_values(array_intersect(explode(',', $stored), self::VALID_TRACK_TYPES));
+        }
+        if (!self::frustration_schema_ready()) {
+            $types = array_values(array_diff($types, ['frustration']));
+        }
+        return $types;
+    }
+
+    /**
+     * Whether the database schema needed to store frustration events exists on this site yet.
+     *
+     * `local_datcursoheatmap_logs.element_kind` (and the `local_datcursoheatmap_frustkind` table)
+     * land with the P3 schema bump (design DD8; tasks B13 writes the upgrade step, B14 actually
+     * runs it inside a qa-lock window). This batch (B12) intentionally ships none of that schema
+     * (hard rule: no install.xml/upgrade.php changes here). Checking the live schema directly --
+     * instead of a plugin version constant or a settings flag -- means capture turns itself on the
+     * moment a future upgrade actually runs against this exact database, with no separate code
+     * change, and can never turn on while the column is merely coded but not yet migrated (the gap
+     * between B13 landing and B14 actually bumping/upgrading live).
+     *
+     * @return bool True once `element_kind` exists on the raw logs table.
+     */
+    public static function frustration_schema_ready(): bool {
+        global $DB;
+        return $DB->get_manager()->field_exists('local_datcursoheatmap_logs', 'element_kind');
+    }
+
+    /**
+     * Number of days daily/hourly aggregates are retained before the purge task deletes them.
+     *
+     * Always at least {@see self::retention_days()}: aggregates summarize raw events, so keeping
+     * them for a shorter window than the raw data they were built from would make no sense. This
+     * is a defensive floor in addition to the save-time validator in
+     * {@see self::validate_aggretentiondays()} — it protects against a value that predates that
+     * validator or was written directly.
+     *
+     * @return int Clamped aggregate retention window in days.
+     */
+    public static function aggretentiondays(): int {
+        $value = self::clamped_int('aggretentiondays', self::DEFAULT_AGGREGATE_RETENTION_DAYS,
+            self::MIN_AGGREGATE_RETENTION_DAYS, self::MAX_AGGREGATE_RETENTION_DAYS);
+        return max($value, self::retention_days());
+    }
+
+    /**
+     * Maximum number of raw/logstore ids the aggregation task merges in a single batch.
+     *
+     * @return int Clamped batch size.
+     */
+    public static function aggregate_batch(): int {
+        return self::clamped_int('aggregatebatch', self::DEFAULT_AGGREGATE_BATCH,
+            self::MIN_AGGREGATE_BATCH, self::MAX_AGGREGATE_BATCH);
+    }
+
+    /**
+     * Wall-clock time budget, in seconds, for a single aggregation task run.
+     *
+     * @return int Clamped time limit in seconds.
+     */
+    public static function aggregate_timelimit(): int {
+        return self::clamped_int('aggregatetimelimit', self::DEFAULT_AGGREGATE_TIMELIMIT,
+            self::MIN_AGGREGATE_TIMELIMIT, self::MAX_AGGREGATE_TIMELIMIT);
+    }
+
+    /**
+     * Percentage of the course grade range at or above which a student falls in the "high" cohort
+     * (spec P1/Cohorts). A student's percentage below this and at/above {@see self::cohort_risk_pct()}
+     * falls in neither bucket (a "mid" band, never shown as its own cohort).
+     *
+     * @return int Clamped percentage (0-100).
+     */
+    public static function cohort_high_pct(): int {
+        return self::clamped_int('cohorthighpct', self::DEFAULT_COHORT_HIGH_PCT,
+            self::MIN_COHORT_PCT, self::MAX_COHORT_PCT);
+    }
+
+    /**
+     * Percentage of the course grade range strictly below which a student falls in the "at risk"
+     * cohort (spec P1/Cohorts).
+     *
+     * @return int Clamped percentage (0-100).
+     */
+    public static function cohort_risk_pct(): int {
+        return self::clamped_int('cohortriskpct', self::DEFAULT_COHORT_RISK_PCT,
+            self::MIN_COHORT_PCT, self::MAX_COHORT_PCT);
+    }
+
+    /**
+     * Minimum number of contributing students a cohort or group must have before it is shown
+     * (k-anonymity floor, spec P1/k-Anonymity Suppression).
+     *
+     * @return int Clamped minimum size.
+     */
+    public static function min_cohort_size(): int {
+        return self::clamped_int('mincohortsize', self::DEFAULT_MIN_COHORT_SIZE,
+            self::MIN_COHORT_SIZE, self::MAX_COHORT_SIZE);
+    }
+
+    /**
+     * Maximum number of recipients one intervention send may target (spec P4/Anti-Spam Limit).
+     *
+     * @return int Clamped recipient cap.
+     */
+    public static function intervention_max_recipients(): int {
+        return self::clamped_int('interventionmaxrecipients', self::DEFAULT_INTERVENTION_MAX_RECIPIENTS,
+            self::MIN_INTERVENTION_MAX_RECIPIENTS, self::MAX_INTERVENTION_MAX_RECIPIENTS);
+    }
+
+    /**
+     * Cooldown, in seconds, before the same (course, cmid, criterion) triple may be sent again
+     * (spec P4/Anti-Spam Limit).
+     *
+     * @return int Clamped cooldown in seconds.
+     */
+    public static function intervention_cooldown_seconds(): int {
+        return self::clamped_int('interventioncooldown', self::DEFAULT_INTERVENTION_COOLDOWN_SECONDS,
+            self::MIN_INTERVENTION_COOLDOWN_SECONDS, self::MAX_INTERVENTION_COOLDOWN_SECONDS);
+    }
+
+    /**
+     * Maximum number of interventions one teacher may send in one course per calendar day, across
+     * every criterion/activity (spec P4/Anti-Spam Limit).
+     *
+     * @return int Clamped daily send cap.
+     */
+    public static function intervention_max_per_day(): int {
+        return self::clamped_int('interventionmaxperday', self::DEFAULT_INTERVENTION_MAX_PER_DAY,
+            self::MIN_INTERVENTION_MAX_PER_DAY, self::MAX_INTERVENTION_MAX_PER_DAY);
+    }
+
+    /**
+     * Admin settings validator: reject an `aggretentiondays` value lower than `retentiondays`.
+     *
+     * Matches the {@see \admin_setting::set_validate_function()} contract: an empty string means
+     * the value is accepted, any other string is shown to the admin as the rejection reason.
+     *
+     * @param string $data The raw value the admin is trying to save.
+     * @return string Empty string if valid, otherwise a localized error message.
+     */
+    public static function validate_aggretentiondays(string $data): string {
+        if ((int) $data < self::retention_days()) {
+            return get_string('error:aggretentiondaystoolow', self::COMPONENT, self::retention_days());
+        }
+        return '';
+    }
+
+    /**
+     * Read a stored integer setting, falling back to a default and clamping to bounds.
+     *
+     * @param string $name Setting name within this plugin's configuration.
+     * @param int $default Value used when the setting is unset or blank.
+     * @param int $min Lower bound, inclusive.
+     * @param int $max Upper bound, inclusive.
+     * @return int Clamped value.
+     */
+    private static function clamped_int(string $name, int $default, int $min, int $max): int {
+        $stored = get_config(self::COMPONENT, $name);
+        $value = ($stored === false || $stored === '') ? $default : (int) $stored;
+        return max($min, min($max, $value));
+    }
+}

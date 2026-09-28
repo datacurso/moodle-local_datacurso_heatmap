@@ -8,6 +8,7 @@
 
 namespace local_datcursoheatmap;
 
+use local_datcursoheatmap\local\config;
 use local_datcursoheatmap\local\ingestor;
 
 /**
@@ -77,7 +78,7 @@ final class ingestor_test extends \advanced_testcase {
         global $DB;
 
         $events = [];
-        foreach ([['scroll', 0], ['scroll', 100], ['time', 0.01], ['time', 60]] as $index => $pair) {
+        foreach ([['scroll', 0], ['scroll', 100], ['time', 0.01], ['time', 3600]] as $index => $pair) {
             $event = $this->event($index + 1);
             $event['cmid'] = null;
             $event['event_type'] = $pair[0];
@@ -100,7 +101,7 @@ final class ingestor_test extends \advanced_testcase {
             ['event_type' => 'scroll', 'value' => -1],
             ['event_type' => 'scroll', 'value' => 101],
             ['event_type' => 'time', 'value' => 0],
-            ['event_type' => 'time', 'value' => 60.01],
+            ['event_type' => 'time', 'value' => 3600.01],
             ['event_type' => 'time', 'value' => INF],
             ['event_type' => 'time', 'value' => NAN],
             ['event_type' => 'time', 'value' => '12'],
@@ -262,7 +263,7 @@ final class ingestor_test extends \advanced_testcase {
         global $DB;
 
         $records = [];
-        for ($number = 1; $number <= ingestor::MAX_EVENTS_PER_MINUTE; $number++) {
+        for ($number = 1; $number <= config::rate_limit(); $number++) {
             $record = $this->event($number);
             $record['courseid'] = $this->course->id;
             $record['userid'] = $this->student->id;
@@ -273,6 +274,276 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(0, ingestor::save_batch($this->course->id, [$this->event()]));
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('errorratelimit', 'local_datcursoheatmap'));
-        ingestor::save_batch($this->course->id, [$this->event(601)]);
+        ingestor::save_batch($this->course->id, [$this->event(config::rate_limit() + 1)]);
+    }
+
+    /** The plugin ignores incoming events entirely while an administrator has disabled it. */
+    public function test_disabled_plugin_ignores_batch(): void {
+        global $DB;
+
+        set_config('enabled', 0, 'local_datcursoheatmap');
+        $this->assertSame(0, ingestor::save_batch($this->course->id, [$this->event()]));
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+    }
+
+    /** The server-side rate limit follows the admin setting, not a fixed constant. */
+    public function test_rate_limit_follows_configured_value(): void {
+        global $DB;
+
+        set_config('ratelimit', 60, 'local_datcursoheatmap');
+        $records = [];
+        for ($number = 1; $number <= 60; $number++) {
+            $record = $this->event($number);
+            $record['courseid'] = $this->course->id;
+            $record['userid'] = $this->student->id;
+            $record['timecreated'] = time();
+            $records[] = (object) $record;
+        }
+        $DB->insert_records('local_datcursoheatmap_logs', $records);
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('errorratelimit', 'local_datcursoheatmap'));
+        ingestor::save_batch($this->course->id, [$this->event(61)]);
+    }
+
+    /** An event type an administrator has disabled is dropped, not stored, even mid-batch. */
+    public function test_disabled_track_type_is_dropped(): void {
+        global $DB;
+
+        set_config('tracktypes', 'scroll,time', 'local_datcursoheatmap');
+        $click = $this->event(1);
+        $scroll = $this->event(2);
+        $scroll['event_type'] = 'scroll';
+        $scroll['cmid'] = null;
+        $scroll['value'] = 50;
+        $this->assertSame(1, ingestor::save_batch($this->course->id, [$click, $scroll]));
+        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_logs'));
+        $this->assertSame('scroll', $DB->get_record('local_datcursoheatmap_logs', [], '*', MUST_EXIST)->event_type);
+    }
+
+    /**
+     * Build one valid rage/dead-click frustration event.
+     *
+     * @param string $type 'rageclick' or 'deadclick'.
+     * @param int $number Unique event suffix.
+     * @param float $value Reported value (burst size for rageclick, always 1 for deadclick).
+     * @param string $kind One of config::VALID_ELEMENT_KINDS.
+     * @return array
+     */
+    private function frustrationevent(string $type, int $number, float $value, string $kind = 'text'): array {
+        $event = $this->event($number);
+        $event['event_type'] = $type;
+        $event['value'] = $value;
+        $event['element_kind'] = $kind;
+        return $event;
+    }
+
+    /**
+     * Frustration capture is inert on this batch's schema (spec P3, design DD8: element_kind
+     * lands with B13/B14): even a valid, fully-formed rage/dead-click event, with 'frustration'
+     * explicitly enabled by the admin, must never be stored while the column does not exist --
+     * dropped silently, not a fatal DB error (the live tracker runs for real students right now).
+     */
+    public function test_frustration_events_are_dropped_gracefully_without_the_schema(): void {
+        global $DB;
+
+        // B14: a fresh PHPUnit site already carries `element_kind` from install.xml (20260927),
+        // so "the schema does not exist" is no longer this suite's default state -- it has to be
+        // produced here, the same way every other "_once_schema_exists" test below produces the
+        // opposite state with a transient, self-cleaning DDL change (never install.xml/upgrade.php
+        // itself). DDL implicitly commits on MySQL/MariaDB, so the column is restored in `finally`
+        // rather than relying on resetAfterTest()'s transaction rollback.
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
+        $dbman->drop_field($table, $field);
+        try {
+            $this->assertFalse(\local_datcursoheatmap\local\config::frustration_schema_ready());
+            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datcursoheatmap');
+            $rage = $this->frustrationevent('rageclick', 1, 4);
+            $dead = $this->frustrationevent('deadclick', 2, 1);
+            $this->assertSame(0, ingestor::save_batch($this->course->id, [$rage, $dead]));
+            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+        } finally {
+            $dbman->add_field($table, $field);
+        }
+    }
+
+    /**
+     * Once the schema genuinely exists (a transient, self-cleaning test-only DDL change, never a
+     * change to install.xml/upgrade.php), a valid rage-click event is stored with its element_kind
+     * and nothing else identifying (spec P3/No Selector or Text Ever Stored).
+     */
+    public function test_rageclick_stored_with_element_kind_once_schema_exists(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
+        $addedhere = false;
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            $addedhere = true;
+        }
+        try {
+            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datcursoheatmap');
+            $event = $this->frustrationevent('rageclick', 1, 4, 'button');
+            $this->assertSame(1, ingestor::save_batch($this->course->id, [$event]));
+            $record = $DB->get_record('local_datcursoheatmap_logs', [], '*', MUST_EXIST);
+            $this->assertSame('rageclick', $record->event_type);
+            $this->assertSame('button', $record->element_kind);
+            $this->assertSame((int) $this->activity->cmid, (int) $record->cmid);
+            $this->assertEquals(4.0, $record->value);
+        } finally {
+            if ($addedhere) {
+                $dbman->drop_field($table, $field);
+            }
+        }
+    }
+
+    /** A dead-click event is stored the same way, always with value 1. */
+    public function test_deadclick_stored_once_schema_exists(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
+        $addedhere = false;
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            $addedhere = true;
+        }
+        try {
+            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datcursoheatmap');
+            $event = $this->frustrationevent('deadclick', 1, 1, 'image');
+            $this->assertSame(1, ingestor::save_batch($this->course->id, [$event]));
+            $record = $DB->get_record('local_datcursoheatmap_logs', [], '*', MUST_EXIST);
+            $this->assertSame('deadclick', $record->event_type);
+            $this->assertSame('image', $record->element_kind);
+            $this->assertEquals(1.0, $record->value);
+        } finally {
+            if ($addedhere) {
+                $dbman->drop_field($table, $field);
+            }
+        }
+    }
+
+    /**
+     * Closed Vocabulary Enforcement (spec P3): an element_kind outside config::VALID_ELEMENT_KINDS
+     * is rejected, even once the schema exists.
+     */
+    public function test_unknown_element_kind_rejected_once_schema_exists(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
+        $addedhere = false;
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            $addedhere = true;
+        }
+        try {
+            set_config('tracktypes', 'frustration', 'local_datcursoheatmap');
+            $event = $this->frustrationevent('rageclick', 1, 4, 'svg-canvas-widget');
+            $this->expectException(\invalid_parameter_exception::class);
+            ingestor::save_batch($this->course->id, [$event]);
+        } finally {
+            if ($addedhere) {
+                $dbman->drop_field($table, $field);
+            }
+            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+        }
+    }
+
+    /**
+     * No Selector or Text Ever Stored (spec P3): a frustration event without cmid is rejected --
+     * unlike scroll/time, there is no course-page equivalent for a specific element's frustration.
+     */
+    public function test_frustration_event_without_cmid_rejected_once_schema_exists(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
+        $addedhere = false;
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            $addedhere = true;
+        }
+        try {
+            set_config('tracktypes', 'frustration', 'local_datcursoheatmap');
+            $event = $this->frustrationevent('rageclick', 1, 4);
+            $event['cmid'] = null;
+            $this->expectException(\invalid_parameter_exception::class);
+            ingestor::save_batch($this->course->id, [$event]);
+        } finally {
+            if ($addedhere) {
+                $dbman->drop_field($table, $field);
+            }
+            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+        }
+    }
+
+    /** A rage-click burst value out of [3, 50] is rejected once the schema exists. */
+    public function test_rageclick_value_out_of_range_rejected_once_schema_exists(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
+        $addedhere = false;
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            $addedhere = true;
+        }
+        try {
+            set_config('tracktypes', 'frustration', 'local_datcursoheatmap');
+            foreach ([2, 51] as $index => $value) {
+                $event = $this->frustrationevent('rageclick', $index + 1, $value);
+                try {
+                    ingestor::save_batch($this->course->id, [$event]);
+                    $this->fail('An out-of-range rage-click value was accepted.');
+                } catch (\invalid_parameter_exception $exception) {
+                    $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+                }
+            }
+        } finally {
+            if ($addedhere) {
+                $dbman->drop_field($table, $field);
+            }
+        }
+    }
+
+    /** A dead-click event must always report value 1; anything else is malformed. */
+    public function test_deadclick_value_other_than_one_rejected_once_schema_exists(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
+        $addedhere = false;
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            $addedhere = true;
+        }
+        try {
+            set_config('tracktypes', 'frustration', 'local_datcursoheatmap');
+            $event = $this->frustrationevent('deadclick', 1, 2);
+            $this->expectException(\invalid_parameter_exception::class);
+            ingestor::save_batch($this->course->id, [$event]);
+        } finally {
+            if ($addedhere) {
+                $dbman->drop_field($table, $field);
+            }
+            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+        }
+    }
+
+    /** A non-frustration event carrying an element_kind is malformed, not just ignored. */
+    public function test_element_kind_on_non_frustration_event_rejected(): void {
+        $event = $this->event();
+        $event['element_kind'] = 'text';
+        $this->expectException(\invalid_parameter_exception::class);
+        ingestor::save_batch($this->course->id, [$event]);
     }
 }

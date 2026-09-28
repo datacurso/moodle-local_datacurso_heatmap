@@ -46,6 +46,113 @@ final class observer_test extends \advanced_testcase {
         ]);
     }
 
+    /**
+     * Seed one daily aggregate row for a course and user.
+     *
+     * @param int $courseid Course whose data is tracked.
+     * @param int $userid User owning the row.
+     * @return void
+     */
+    private function create_daily(int $courseid, int $userid): void {
+        global $DB;
+        $day = time() - (time() % DAYSECS);
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $courseid,
+            'cmid' => 0,
+            'userid' => $userid,
+            'day' => $day,
+            'clicks' => 1,
+            'seconds' => 30,
+            'maxscroll' => 50,
+            'views' => 1,
+            'rageclicks' => 0,
+            'deadclicks' => 0,
+            'timemodified' => time(),
+        ]);
+    }
+
+    /**
+     * Seed one hourly aggregate row for a course.
+     *
+     * @param int $courseid Course whose data is tracked.
+     * @return void
+     */
+    private function create_hourly(int $courseid): void {
+        global $DB;
+        $hour = time() - (time() % HOURSECS);
+        $DB->insert_record('local_datcursoheatmap_hourly', (object) [
+            'courseid' => $courseid,
+            'groupid' => 0,
+            'hourstart' => $hour,
+            'activeusers' => 1,
+            'seconds' => 30,
+        ]);
+    }
+
+    /** Course deletion cascades to daily and hourly aggregates, scoped to that course only. */
+    public function test_course_deleted_cascades_to_daily_and_hourly(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $student = $generator->create_user();
+        $course = $generator->create_course();
+        $othercourse = $generator->create_course();
+        $this->create_daily($course->id, $student->id);
+        $this->create_hourly($course->id);
+        $this->create_daily($othercourse->id, $student->id);
+        $this->create_hourly($othercourse->id);
+        $event = \core\event\course_deleted::create([
+            'objectid' => $course->id,
+            'courseid' => $course->id,
+            'context' => \context_course::instance($course->id),
+            'other' => ['fullname' => $course->fullname],
+        ]);
+        $this->assertTrue(delete_course($course, false));
+
+        observer::course_deleted($event);
+
+        $this->assertEquals(0, $DB->count_records('local_datcursoheatmap_daily', ['courseid' => $course->id]));
+        $this->assertEquals(0, $DB->count_records('local_datcursoheatmap_hourly', ['courseid' => $course->id]));
+        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_daily', ['courseid' => $othercourse->id]));
+        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_hourly', ['courseid' => $othercourse->id]));
+    }
+
+    /** On a pre-upgrade site without the daily/hourly schema, the observer still removes logs. */
+    public function test_course_deleted_noops_gracefully_without_daily_hourly_schema(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dbman = $DB->get_manager();
+        $dailytable = new \xmldb_table('local_datcursoheatmap_daily');
+        $hourlytable = new \xmldb_table('local_datcursoheatmap_hourly');
+        $dbman->drop_table($dailytable);
+        $dbman->drop_table($hourlytable);
+
+        try {
+            $generator = $this->getDataGenerator();
+            $student = $generator->create_user();
+            $course = $generator->create_course();
+            $this->create_log($course->id, $student->id);
+            $event = \core\event\course_deleted::create([
+                'objectid' => $course->id,
+                'courseid' => $course->id,
+                'context' => \context_course::instance($course->id),
+                'other' => ['fullname' => $course->fullname],
+            ]);
+            $this->assertTrue(delete_course($course, false));
+
+            observer::course_deleted($event);
+
+            $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['courseid' => $course->id]));
+        } finally {
+            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
+            // cannot undo drop_table(): restore both tables so later tests are unaffected.
+            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
+            $this->restore_table_from_install_xml('local_datcursoheatmap_hourly');
+        }
+    }
+
     /** Real course deletion dispatches the registered observer and preserves other courses. */
     public function test_delete_course_removes_only_its_interactions(): void {
         global $DB;
@@ -93,5 +200,18 @@ final class observer_test extends \advanced_testcase {
 
         $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['courseid' => $course->id]));
         $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $kept]));
+    }
+
+    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    private function restore_table_from_install_xml(string $tablename): void {
+        global $DB;
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table($tablename);
+        if ($dbman->table_exists($table)) {
+            return;
+        }
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile->loadXMLStructure();
+        $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }
 }
