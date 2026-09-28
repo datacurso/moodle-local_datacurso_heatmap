@@ -224,6 +224,89 @@ final class upgrade_test extends \advanced_testcase {
         }
     }
 
+    /**
+     * Report snapshots step (2026092900): from a site already at 2026092800, both
+     * `local_datcursoheatmap_snap` and `local_datcursoheatmap_crev` get created with exactly the
+     * schema db/install.xml declares, {@see \local_datcursoheatmap\local\snapshot::available()}'s
+     * table precondition flips true, and a retried run of the same step against the tables it just
+     * created is a clean no-op.
+     */
+    public function test_snapshot_tables_created_idempotently(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $dbman = $DB->get_manager();
+
+        // PHPUnit's own init already installs the FULL install.xml (these two tables included),
+        // so drop them first to genuinely simulate a site upgraded only as far as 2026092800.
+        $dbman->drop_table(new \xmldb_table('local_datcursoheatmap_snap'));
+        $dbman->drop_table(new \xmldb_table('local_datcursoheatmap_crev'));
+
+        try {
+            $this->assertFalse($dbman->table_exists('local_datcursoheatmap_snap'));
+            $this->assertFalse($dbman->table_exists('local_datcursoheatmap_crev'));
+
+            $this->assertTrue($this->run_upgrade_from(2026092800));
+
+            $this->assertTrue($dbman->table_exists('local_datcursoheatmap_snap'));
+            $this->assertTrue($dbman->table_exists('local_datcursoheatmap_crev'));
+            $this->assertSame('2026092900', get_config('local_datcursoheatmap', 'version'));
+
+            $snap = new \xmldb_table('local_datcursoheatmap_snap');
+            $this->assertTrue($dbman->index_exists($snap, new \xmldb_index('courseid-groupid-viewkey-variant',
+                XMLDB_INDEX_UNIQUE, ['courseid', 'groupid', 'viewkey', 'variant'])));
+            $this->assertTrue($dbman->index_exists($snap, new \xmldb_index('builtat', XMLDB_INDEX_NOTUNIQUE, ['builtat'])));
+            $crev = new \xmldb_table('local_datcursoheatmap_crev');
+            $this->assertTrue($dbman->index_exists($crev, new \xmldb_index('lastviewed', XMLDB_INDEX_NOTUNIQUE, ['lastviewed'])));
+
+            // The upgrade-built schema must be indistinguishable from the install.xml one.
+            $this->assertSame([], $this->schema_diff_against_install_xml(
+                ['local_datcursoheatmap_snap', 'local_datcursoheatmap_crev']));
+
+            // One row per course: the foreign-unique key must actually enforce uniqueness.
+            $course = $this->getDataGenerator()->create_course();
+            $row = ['courseid' => $course->id, 'datarev' => 0, 'dirty' => 1, 'gradefp' => '',
+                'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time()];
+            $DB->insert_record('local_datcursoheatmap_crev', (object) $row);
+            try {
+                $DB->insert_record('local_datcursoheatmap_crev', (object) $row);
+                $this->fail('A second crev row for the same course must be rejected');
+            } catch (\dml_write_exception $exception) {
+                $this->assertInstanceOf(\dml_write_exception::class, $exception);
+            }
+
+            // A retried CLI upgrade re-enters the step with the tables already there.
+            $this->assertTrue($this->run_upgrade_from(2026092800));
+            $this->assertSame(1, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $course->id]));
+            $this->assertSame([], $this->schema_diff_against_install_xml(
+                ['local_datcursoheatmap_snap', 'local_datcursoheatmap_crev']));
+        } finally {
+            // DDL implicitly commits, so restore both tables before any later test runs.
+            $this->restore_table_from_install_xml('local_datcursoheatmap_snap');
+            $this->restore_table_from_install_xml('local_datcursoheatmap_crev');
+        }
+    }
+
+    /**
+     * Compare the live schema of the given tables with their db/install.xml definitions.
+     *
+     * @param string[] $tablenames Plugin tables to compare.
+     * @return array Errors reported by {@see \database_manager::check_database_schema()}, keyed by
+     *      table name; empty when the live tables match install.xml exactly.
+     */
+    private function schema_diff_against_install_xml(array $tablenames): array {
+        global $DB;
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile->loadXMLStructure();
+        $full = $xmldbfile->getStructure();
+        $subset = new \xmldb_structure('local_datcursoheatmap_snapshots');
+        foreach ($tablenames as $tablename) {
+            $table = $full->getTable($tablename);
+            $this->assertNotNull($table, "install.xml must declare $tablename");
+            $subset->addTable($table);
+        }
+        return $DB->get_manager()->check_database_schema($subset, ['extratables' => false]);
+    }
+
     /** Recreate a fully-dropped plugin table from db/install.xml. */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
