@@ -75,6 +75,13 @@ final class snapshot_builder {
             course_revision::reset_cache();
             $crev = course_revision::get($course->id);
             $datarev = (int) $crev->datarev;
+            // Force any pending modinfo rebuild NOW, before reading cacherev: report::matrix_bundle()
+            // and friends below call get_fast_modinfo($course) for the first time this request, and
+            // when a course's cache was never built (or is stale) that call rebuilds it and bumps
+            // course.cacherev -- mutating THIS $course object in place. Capturing cacherev before
+            // that would persist a value already stale by the time the build finishes, so every
+            // freshness check against the (already rebuilt) real course would wrongly call it stale.
+            get_fast_modinfo($course);
             $cacherev = (int) $course->cacherev;
             $settingshash = snapshot::settings_hash();
             $groupid = 0;
