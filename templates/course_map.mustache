@@ -32,6 +32,8 @@
     }
 }}
 <section class="local-datcursoheatmap-map" data-region="course-map" aria-label="{{#str}}coursemap, local_datcursoheatmap{{/str}}">
+    {{#mappending}}{{> local_datcursoheatmap/snapshot_pending}}{{/mappending}}
+    {{^mappending}}
     {{#suppressed}}
         <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
     {{/suppressed}}
@@ -47,4 +49,5 @@
             {{/singlecm}}
         {{/issingle}}
     {{/suppressed}}
+    {{/mappending}}
 </section>

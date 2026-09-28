@@ -76,9 +76,12 @@
         <h3 id="datcursoheatmap-findings-heading" class="h5">{{#str}}finding:heading, local_datcursoheatmap{{/str}}</h3>
         <p class="small text-muted">{{#str}}tab:findings:desc, local_datcursoheatmap{{/str}}</p>
     </div>
+    {{#fndpending}}{{> local_datcursoheatmap/snapshot_pending}}{{/fndpending}}
+    {{^fndpending}}
     {{^hasfindingsgroups}}
         <p class="local-datcursoheatmap-findings-empty">{{#str}}finding:empty, local_datcursoheatmap{{/str}}</p>
     {{/hasfindingsgroups}}
+    {{/fndpending}}
     {{#findingsgroups}}
         <section class="local-datcursoheatmap-findings-group" data-region="findings-group" data-group="{{key}}"
             aria-labelledby="datcursoheatmap-findings-group-{{key}}">

@@ -1574,3 +1574,14 @@ body.local-datcursoheatmap-noscroll {
     margin: .25rem 0 0;
     color: var(--bs-secondary-color, #6c757d);
 }
+
+/* Report snapshots: a tab's own "Calculando…" block (templates/snapshot_pending.mustache). */
+.local-datcursoheatmap-pending {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.local-datcursoheatmap-pending-spinner {
+    flex: 0 0 auto;
+}

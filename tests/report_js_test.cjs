@@ -3,7 +3,8 @@
 
 /**
  * Report bootstrap regression tests (B8 rewrite: the iframe/course-preview logic is gone; this
- * module now only wires the "actualizar ahora" refresh control, D7/DD11).
+ * module wires the "actualizar ahora" refresh control, D7/DD11, and -- report-snapshots change --
+ * the per-tab "Calculando…" poll against ajax/snapshot_status.php via initPending()).
  * Run: node --test public/local/datcursoheatmap/tests/report_js_test.cjs
  */
 'use strict';
@@ -43,36 +44,91 @@ function fixture() {
     return {root, button, status, listeners, document};
 }
 
-const loadAmd = (document, fetchimpl) => {
-    let exports;
-    vm.runInNewContext(runtime, {
-        document, URLSearchParams, fetch: fetchimpl,
-        define(name, dependencies, factory) {
+/**
+ * Evaluate the module (ES source with its `export` prefixes stripped, or the AMD distribution
+ * build) in a fresh vm context carrying the given globals, and return its exports.
+ *
+ * @param {boolean} amd Whether to load the AMD build instead of the ES source.
+ * @param {Object} globals Globals exposed to the module (document, fetch, setTimeout, window...).
+ * @return {Object} The module's exports.
+ */
+const loadModule = (amd, globals) => {
+    const context = {URLSearchParams, console, ...globals};
+    if (amd) {
+        let exports;
+        context.define = (name, dependencies, factory) => {
             assert.equal(name, 'local_datcursoheatmap/report');
             assert.equal(dependencies.length, 0);
             exports = factory();
-        },
-    }, {filename: 'report.min.js'});
-    return exports;
+        };
+        vm.runInNewContext(runtime, context, {filename: 'report.min.js'});
+        return exports;
+    }
+    vm.createContext(context);
+    vm.runInContext(source.replace(/^export const /gm, 'const ') + '\nthis.module = {init, initPending};', context);
+    return context.module;
 };
 
 const config = {labels: {refreshqueued: 'Encolado', refreshthrottled: 'Esperá %d s', refresherror: 'Error'}};
 
-for (const [implementation, code, amd] of [['source', source, false], ['distribution', runtime, true]]) {
+/**
+ * Pending-poll fixture: N "Calculando…" blocks, a manual timer queue and a reload spy.
+ *
+ * @param {Array<Object>} blocks Dataset for each pending block.
+ * @return {Object}
+ */
+function pendingFixture(blocks) {
+    const nodes = blocks.map(dataset => {
+        const text = {textContent: 'Calculando…'};
+        return {
+            dataset: {...dataset},
+            text,
+            querySelector(selector) {
+                return selector.includes('snapshot-pending-text') ? text : null;
+            },
+        };
+    });
+    const timers = [];
+    const reloads = [];
+    const requests = [];
+    const document = {
+        querySelector() { return null; },
+        querySelectorAll(selector) {
+            assert.equal(selector, '[data-region="snapshot-pending"]');
+            return nodes;
+        },
+    };
+    const window = {location: {reload() { reloads.push(true); }}};
+    const setTimeout = (fn, delay) => { timers.push({fn, delay}); return timers.length; };
+    /** Run the next queued timer and let its async fetch/json chain settle. */
+    const tick = async() => {
+        const next = timers.shift();
+        assert.ok(next, 'expected a scheduled poll');
+        await next.fn();
+        for (let i = 0; i < 5; i++) {
+            await Promise.resolve();
+        }
+        return next;
+    };
+    return {nodes, timers, reloads, requests, document, window, setTimeout, tick};
+}
+
+const pendingconfig = {
+    endpoint: '/local/datcursoheatmap/ajax/snapshot_status.php',
+    courseid: 2,
+    sesskey: 'sk',
+    interval: 5000,
+    maxtries: 3,
+    labels: {timeout: 'Sigue calculando, recargá más tarde.'},
+};
+
+for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
     const run = async(fetchimpl) => {
         const {root, button, status, listeners, document} = fixture();
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(document, fetchimpl);
-        } else {
-            const context = {document, URLSearchParams, fetch: fetchimpl, console};
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
+        const exportsobj = loadModule(amd, {document, fetch: fetchimpl});
         exportsobj.init(config);
         await listeners.click[0]();
-        return {button, status};
+        return {button, status, root};
     };
 
     test(`${implementation}: a successful queued refresh shows the queued label`, async() => {
@@ -96,18 +152,138 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     test(`${implementation}: does not wire twice on the same root`, async() => {
-        const {root, listeners, document} = fixture();
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(document, async() => ({ok: true, json: async() => ({success: true, queued: true})}));
-        } else {
-            const context = {document, URLSearchParams, fetch: async() => ({ok: true, json: async() => ({success: true, queued: true})}), console};
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
+        const {listeners, document} = fixture();
+        const exportsobj = loadModule(amd, {
+            document, fetch: async() => ({ok: true, json: async() => ({success: true, queued: true})}),
+        });
         exportsobj.init(config);
         exportsobj.init(config);
         assert.equal(listeners.click.length, 1, 'listener bound exactly once despite two init() calls');
     });
+
+    // ---- report-snapshots: initPending() ----
+
+    const loadPending = (fx, fetchimpl) => loadModule(amd, {
+        document: fx.document, window: fx.window, setTimeout: fx.setTimeout,
+        fetch: async(url, options) => {
+            fx.requests.push({url, options});
+            return fetchimpl(url, options);
+        },
+    });
+
+    test(`${implementation}: initPending posts courseid/groupid/since/sesskey/keys[] and reloads once ready`, async() => {
+        const fx = pendingFixture([{groupid: '5', since: '1700000000', keys: 'matrix:last30,findings:start180'}]);
+        let calls = 0;
+        const exportsobj = loadPending(fx, async() => {
+            calls++;
+            return {ok: true, json: async() => (calls < 2
+                ? {success: true, ready: false, retryafter: 5}
+                : {success: true, ready: true, retryafter: 0})};
+        });
+        exportsobj.initPending(pendingconfig);
+        assert.equal(fx.timers.length, 1, 'first poll is scheduled, never fired synchronously');
+        assert.equal(fx.timers[0].delay, 5000);
+
+        await fx.tick();
+        assert.equal(fx.reloads.length, 0, 'not ready yet: no reload');
+        assert.equal(fx.timers.length, 1, 'not ready: another poll scheduled');
+
+        const {url, options} = fx.requests[0];
+        assert.equal(url, pendingconfig.endpoint);
+        assert.equal(options.method, 'POST');
+        const body = options.body;
+        assert.equal(body.get('courseid'), '2');
+        assert.equal(body.get('groupid'), '5');
+        assert.equal(body.get('since'), '1700000000');
+        assert.equal(body.get('sesskey'), 'sk');
+        assert.deepEqual(body.getAll('keys[]'), ['matrix:last30', 'findings:start180']);
+
+        await fx.tick();
+        assert.equal(fx.reloads.length, 1, 'ready: page reloaded exactly once');
+        assert.equal(fx.timers.length, 0, 'ready: polling stops');
+    });
+
+    test(`${implementation}: initPending honours retryafter (seconds) as the next poll delay`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'calgrid:last30'}]);
+        const exportsobj = loadPending(fx, async() => ({ok: true, json: async() => ({success: true, ready: false, retryafter: 12})}));
+        exportsobj.initPending(pendingconfig);
+        await fx.tick();
+        assert.equal(fx.timers[0].delay, 12000);
+    });
+
+    test(`${implementation}: initPending shows the timeout label after maxtries and stops polling`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:c:20260101-20260215'}]);
+        const exportsobj = loadPending(fx, async() => ({ok: true, json: async() => ({success: true, ready: false, retryafter: 5})}));
+        exportsobj.initPending(pendingconfig);
+        for (let i = 0; i < pendingconfig.maxtries; i++) {
+            await fx.tick();
+        }
+        assert.equal(fx.requests.length, 3);
+        assert.equal(fx.timers.length, 0, 'no further poll once maxtries is reached');
+        assert.equal(fx.reloads.length, 0);
+        assert.equal(fx.nodes[0].text.textContent, pendingconfig.labels.timeout);
+    });
+
+    test(`${implementation}: initPending reads EXACTLY success/ready -- a look-alike key never reloads`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:last7'}]);
+        const exportsobj = loadPending(fx, async() => ({ok: true, json: async() => ({ok: true, isready: true, done: true})}));
+        exportsobj.initPending(pendingconfig);
+        await fx.tick();
+        assert.equal(fx.reloads.length, 0);
+    });
+
+    test(`${implementation}: initPending stops with the timeout label on a denied/invalid (4xx) response`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:last7'}]);
+        const exportsobj = loadPending(fx, async() => ({ok: false, status: 403, json: async() => ({success: false, errorcode: 'accessdenied'})}));
+        exportsobj.initPending(pendingconfig);
+        await fx.tick();
+        assert.equal(fx.timers.length, 0);
+        assert.equal(fx.nodes[0].text.textContent, pendingconfig.labels.timeout);
+    });
+
+    test(`${implementation}: initPending keeps polling through a transient network failure`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:last7'}]);
+        const exportsobj = loadPending(fx, async() => { throw new Error('offline'); });
+        exportsobj.initPending(pendingconfig);
+        await fx.tick();
+        assert.equal(fx.timers.length, 1);
+        assert.equal(fx.timers[0].delay, 5000);
+    });
+
+    test(`${implementation}: initPending is a no-op without pending blocks and never wires a block twice`, async() => {
+        const empty = pendingFixture([]);
+        loadPending(empty, async() => ({ok: true, json: async() => ({})})).initPending(pendingconfig);
+        assert.equal(empty.timers.length, 0);
+
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:last7'}]);
+        const exportsobj = loadPending(fx, async() => ({ok: true, json: async() => ({success: true, ready: false})}));
+        exportsobj.initPending(pendingconfig);
+        exportsobj.initPending(pendingconfig);
+        assert.equal(fx.timers.length, 1, 'one poll chain per block despite two initPending() calls');
+    });
 }
+
+test('JS<->PHP contract: snapshot::status() only ever returns exactly {success, ready, retryafter}', () => {
+    const php = fs.readFileSync(path.join(pluginroot, 'classes/local/snapshot.php'), 'utf8');
+    const start = php.indexOf('public static function status(');
+    assert.ok(start > -1, 'snapshot::status() exists');
+    const end = php.indexOf('\n    }\n', start);
+    const body = php.slice(start, end);
+    const returns = [...body.matchAll(/return\s+\[([^\]]*)\];/g)].map(match => match[1]);
+    assert.ok(returns.length > 0, 'status() has array returns');
+    for (const literal of returns) {
+        const keys = [...literal.matchAll(/'(\w+)'\s*=>/g)].map(match => match[1]).sort();
+        assert.deepEqual(keys, ['ready', 'retryafter', 'success']);
+    }
+});
+
+test('JS<->PHP contract: the poll sends exactly the params ajax/snapshot_status.php reads', () => {
+    const php = fs.readFileSync(path.join(pluginroot, 'ajax/snapshot_status.php'), 'utf8');
+    for (const param of ['courseid', 'groupid', 'since', 'keys']) {
+        assert.match(php, new RegExp(`_param(?:_array)?\\('${param}'`), `endpoint reads ${param}`);
+    }
+    assert.match(php, /require_sesskey\(\)/);
+    assert.match(php, /required_param_array\('keys'/, 'keys is an array param (keys[]=...)');
+    assert.match(source, /'keys\[\]'/);
+    assert.match(source, /sesskey/);
+});

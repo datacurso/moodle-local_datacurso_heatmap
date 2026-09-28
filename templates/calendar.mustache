@@ -71,9 +71,12 @@
         <h3 id="datcursoheatmap-calendar-heading" class="h5">{{#str}}calendar:heading, local_datcursoheatmap{{/str}}</h3>
         <p class="small text-muted">{{#str}}tab:calendar:desc, local_datcursoheatmap{{/str}}</p>
     </div>
+    {{#pending}}{{> local_datcursoheatmap/snapshot_pending}}{{/pending}}
+    {{^pending}}
     {{^available}}
         <p class="alert alert-info" role="status">{{#str}}calendar:unavailable, local_datcursoheatmap{{/str}}</p>
     {{/available}}
+    {{/pending}}
     {{#available}}
         {{#suppressed}}
             <p class="alert alert-info" role="status">{{#str}}calendar:suppressed, local_datcursoheatmap{{/str}}</p>

@@ -145,6 +145,32 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    // Report snapshots (report-snapshots change): plain settings, no upgrade step. The kill switch
+    // defaults ON; config::snapshots_enabled() also treats "never saved" as on, and the whole layer
+    // stays inert until its own tables exist (snapshot::available()).
+    $retention->add(new admin_setting_configcheckbox(
+        'local_datcursoheatmap/snapshotsenabled',
+        get_string('setting:snapshotsenabled', 'local_datcursoheatmap'),
+        get_string('setting:snapshotsenabled_desc', 'local_datcursoheatmap'),
+        1
+    ));
+
+    $retention->add(new admin_setting_configtext(
+        'local_datcursoheatmap/computeslots',
+        get_string('setting:computeslots', 'local_datcursoheatmap'),
+        get_string('setting:computeslots_desc', 'local_datcursoheatmap'),
+        \local_datcursoheatmap\local\config::DEFAULT_COMPUTE_SLOTS,
+        PARAM_INT
+    ));
+
+    $retention->add(new admin_setting_configtext(
+        'local_datcursoheatmap/snapshotkeepdays',
+        get_string('setting:snapshotkeepdays', 'local_datcursoheatmap'),
+        get_string('setting:snapshotkeepdays_desc', 'local_datcursoheatmap'),
+        \local_datcursoheatmap\local\config::DEFAULT_SNAPSHOT_KEEPDAYS,
+        PARAM_INT
+    ));
+
     if ($hastabs) {
         $settings->add_tab($retention);
     }

@@ -36,9 +36,12 @@ require_once(__DIR__ . '/../../config.php');
 use local_datcursoheatmap\ai\datacurso_provider;
 use local_datcursoheatmap\local\calendar;
 use local_datcursoheatmap\local\cohorts;
+use local_datcursoheatmap\local\course_revision;
 use local_datcursoheatmap\local\findings;
 use local_datcursoheatmap\local\logstore;
 use local_datcursoheatmap\local\report;
+use local_datcursoheatmap\local\snapshot;
+use local_datcursoheatmap\local\snapshot_pending;
 use local_datcursoheatmap\local\state;
 use local_datcursoheatmap\output\report_page;
 
@@ -504,11 +507,62 @@ function local_datcursoheatmap_view_tabfilters(
     return $context;
 }
 
+/**
+ * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context (report-snapshots
+ * change): templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
+ * initPending() polls ajax/snapshot_status.php with exactly those values. A tab can hit more than
+ * one pending view (e.g. the calendar grid AND its daily trend), so keys are merged, never replaced.
+ *
+ * @param ?array $pending The tab's pending context so far, or null.
+ * @param snapshot_pending $exception The pending exception just caught.
+ * @param int $since Page-render timestamp taken BEFORE any fetch (a build "ready" for this poll
+ *                   must have been persisted at or after it).
+ * @param int $groupid The tab's own resolved group id.
+ * @return array{groupid: int, since: int, keys: string}
+ */
+function local_datcursoheatmap_view_pending(?array $pending, snapshot_pending $exception, int $since, int $groupid): array {
+    $keys = $pending ? explode(',', $pending['keys']) : [];
+    $keys = array_values(array_unique(array_merge($keys, $exception->keys)));
+    return ['groupid' => $groupid, 'since' => $since, 'keys' => implode(',', $keys)];
+}
+
+/**
+ * Cohort selector metadata for one tab ({@see cohorts::meta()}: counts/flags only, never userids,
+ * so it is safe to persist as a snapshot). If that view is itself still being built, the selector
+ * falls back to the direct (non-persisted, grade-table-only) {@see cohorts::compute()} rather than
+ * blocking the whole tab on it.
+ *
+ * @param int $courseid Course id.
+ * @param int $groupid Tab's own resolved group id.
+ * @return array{available: bool, needsupdate: bool}
+ */
+function local_datcursoheatmap_view_cohort_meta(int $courseid, int $groupid): array {
+    try {
+        return cohorts::meta($courseid, $groupid);
+    } catch (snapshot_pending $exception) {
+        return cohorts::compute($courseid, $groupid);
+    }
+}
+
 $courseid = required_param('courseid', PARAM_INT);
 $course = get_course($courseid);
 require_login($course);
 $context = context_course::instance($courseid);
 require_capability('local/datcursoheatmap:viewreport', $context);
+
+// Report snapshots: record the view (throttled to one write per course per hour inside
+// course_revision) so the cron builder only ever prebuilds courses teachers actually open, and
+// take the "since" timestamp every tab's own "Calculando…" poll is measured against BEFORE any
+// fetch runs. Both are no-ops/unused while the snapshot layer is unavailable (setting off, or its
+// tables not installed yet), which keeps this page exactly as it was before.
+$snapshotsavailable = snapshot::available();
+if ($snapshotsavailable) {
+    course_revision::touch_viewed($courseid);
+}
+$pendingsince = time();
+$cmppending = null;
+$fndpending = null;
+$calpending = null;
 
 // Legacy, unprefixed params: still read and become the DEFAULT for every tab at once, so an old
 // bookmarked link (from before the round-4 UX rescope) keeps opening on the same view it always
@@ -645,6 +699,13 @@ if ($comparedates !== null && $compareerror === '') {
             $cmpgroups['groupid'],
             $cmpcohort
         );
+    } catch (snapshot_pending $exception) {
+        // Report snapshots: one of the two ranges is still being built -- the tab shows
+        // "Calculando…" and polls, never the invalid-range error (the range itself is fine).
+        // Caught BEFORE moodle_exception, which snapshot_pending extends.
+        $cmppending = local_datcursoheatmap_view_pending($cmppending, $exception, $pendingsince, $cmpgroups['groupid']);
+        $comparedata = null;
+        $trendfindings = [];
     } catch (moodle_exception $exception) {
         // A user-submitted range failing here (valid individually but overlapping the main range)
         // is exactly spec item 2's "submitted an invalid/overlapping range" case. The DEFAULT range
@@ -695,7 +756,14 @@ $schemaready = $DB->get_manager()->table_exists('local_datcursoheatmap_state');
 // FINDINGS tab's own period/group. Nothing here depends on the schema fallback path -- before the
 // B1 lock window lands, findings::compute()'s own table_exists()/matrix() guards simply yield no
 // findings, same as an empty period would.
-$findings = $schemaready ? findings::compute($course, $finddates['start'], $finddates['end'], $fndgroups['groupid']) : [];
+$findings = [];
+if ($schemaready) {
+    try {
+        $findings = findings::compute($course, $finddates['start'], $finddates['end'], $fndgroups['groupid']);
+    } catch (snapshot_pending $exception) {
+        $fndpending = local_datcursoheatmap_view_pending($fndpending, $exception, $pendingsince, $fndgroups['groupid']);
+    }
+}
 if ($fndcohort !== 'all') {
     // Round-4 UX rescope: findings::compute() has no cohort parameter of its own (that class is
     // intentionally out of scope for this change) -- "Estudiantes" here narrows the SAME already-
@@ -706,11 +774,21 @@ if ($fndcohort !== 'all') {
         return $finding['cohort'] === null || $finding['cohort'] === $fndcohort;
     }));
 }
-$calendardata = calendar::build($course, $caldates['start'], $caldates['end'], $calgroups['groupid']);
+$calendardata = null;
+try {
+    $calendardata = calendar::build($course, $caldates['start'], $caldates['end'], $calgroups['groupid']);
+} catch (snapshot_pending $exception) {
+    $calpending = local_datcursoheatmap_view_pending($calpending, $exception, $pendingsince, $calgroups['groupid']);
+}
 // UI round 8: distinct-active-student daily trend chart, same range/group as the grid above.
-$calendartrend = $schemaready
-    ? calendar::daily_trend($course, $caldates['start'], $caldates['end'], $calgroups['groupid'])
-    : null;
+$calendartrend = null;
+if ($schemaready && $calendardata !== null) {
+    try {
+        $calendartrend = calendar::daily_trend($course, $caldates['start'], $caldates['end'], $calgroups['groupid']);
+    } catch (snapshot_pending $exception) {
+        $calpending = local_datcursoheatmap_view_pending($calpending, $exception, $pendingsince, $calgroups['groupid']);
+    }
+}
 
 $analysis = '';
 $analysissubmitted = optional_param('analysis', false, PARAM_BOOL);
@@ -771,7 +849,7 @@ $tabownkeys = [
 
 // Map tab's own filters row (period/cohort/group + the metric selector).
 $mapperiodctx = local_datcursoheatmap_view_period_context('map', 'map', $mappresets, $mapperiodlabels, $dates, $allparams, $courseid);
-$mapcohortsdata = cohorts::compute($course->id, $groups['groupid']);
+$mapcohortsdata = local_datcursoheatmap_view_cohort_meta($course->id, $groups['groupid']);
 $mapcohortoptions = local_datcursoheatmap_view_cohort_options('map', $mapcohort, $mapcohortsdata['available']);
 $mapgroupctx = local_datcursoheatmap_view_group_options($groups, $context);
 $mapsummary = implode(' · ', array_values(array_filter([
@@ -814,7 +892,7 @@ $calfilters = local_datcursoheatmap_view_tabfilters(
 // Compare tab's own filters row (current period + cohort + group, plus the second "compare with"
 // range).
 $cmpperiodctx = local_datcursoheatmap_view_period_context('cmp', 'compare', $cmppresets, $cmpperiodlabels, $cmpdates, $allparams, $courseid);
-$cmpcohortsdata = cohorts::compute($course->id, $cmpgroups['groupid']);
+$cmpcohortsdata = local_datcursoheatmap_view_cohort_meta($course->id, $cmpgroups['groupid']);
 $cmpcohortoptions = local_datcursoheatmap_view_cohort_options('cmp', $cmpcohort, $cmpcohortsdata['available']);
 $cmpgroupctx = local_datcursoheatmap_view_group_options($cmpgroups, $context);
 // Round-5 UX rescope: the "Comparar con" chip list (Período anterior/Personalizado) plus the
@@ -857,7 +935,7 @@ $cmpfilters = local_datcursoheatmap_view_tabfilters(
 
 // Findings tab's own filters row (period + cohort + group).
 $fndperiodctx = local_datcursoheatmap_view_period_context('fnd', 'findings', $fndpresets, $fndperiodlabels, $finddates, $allparams, $courseid);
-$fndcohortsdata = cohorts::compute($course->id, $fndgroups['groupid']);
+$fndcohortsdata = local_datcursoheatmap_view_cohort_meta($course->id, $fndgroups['groupid']);
 $fndcohortoptions = local_datcursoheatmap_view_cohort_options('fnd', $fndcohort, $fndcohortsdata['available']);
 $fndgroupctx = local_datcursoheatmap_view_group_options($fndgroups, $context);
 $fndsummary = implode(' · ', array_values(array_filter([
@@ -878,7 +956,10 @@ $fndfilters = local_datcursoheatmap_view_tabfilters(
 );
 
 // Freshness + partial-data notices (D15/DD7): the report's own aggregates can lag behind live
-// interactions by up to one task cycle. Round-4 UX rescope: shown in the sidebar's own compact
+// interactions by up to one task cycle. Report snapshots: this lastrun-based text is only the
+// FALLBACK -- report_page::export_for_template() replaces it with "Datos de hace X" from the oldest
+// snapshot actually served, once every tab's data has been read (the map's own matrix is only
+// fetched there, at render time, so the label cannot be final here yet). Round-4 UX rescope: shown in the sidebar's own compact
 // status card now (templates/sidebar.mustache), never loose above the tabs.
 $lastrun = $schemaready ? state::get('lastrun', 0) : 0;
 $logstoreenabled = logstore::is_enabled();
@@ -917,6 +998,13 @@ $template = [
     'rawcalendar' => $calendardata,
     'rawcalendartrend' => $calendartrend,
     'rawcompare' => $comparedata,
+    // Report snapshots: per-tab "Calculando…" contexts (null = not pending). The map tab's own is
+    // decided inside report_page (its matrix is fetched there); the calendar's is nested into the
+    // calendar sub-object there too, since calendar.mustache is included scoped to it.
+    'pendingsince' => $pendingsince,
+    'calpending' => $calpending,
+    'cmppending' => $cmppending,
+    'fndpending' => $fndpending,
 ];
 
 $page = new report_page($course, $metric, $mapcohort, $groups['groupid'], $template);
@@ -935,6 +1023,20 @@ $PAGE->requires->js_call_amd('local_datcursoheatmap/report', 'init', [[
         'nodata' => get_string('nodata', 'local_datcursoheatmap'),
     ],
 ]]);
+if ($snapshotsavailable) {
+    // Report snapshots: polls every per-tab "Calculando…" block (templates/snapshot_pending.mustache)
+    // and reloads once its build is ready; a no-op when the page has no such block.
+    $PAGE->requires->js_call_amd('local_datcursoheatmap/report', 'initPending', [[
+        'endpoint' => (new moodle_url('/local/datcursoheatmap/ajax/snapshot_status.php'))->out(false),
+        'courseid' => $courseid,
+        'sesskey' => sesskey(),
+        'interval' => 5000,
+        'maxtries' => 36,
+        'labels' => [
+            'timeout' => get_string('snapshotpendingtimeout', 'local_datcursoheatmap'),
+        ],
+    ]]);
+}
 $PAGE->requires->js_call_amd('local_datcursoheatmap/map', 'init');
 $PAGE->requires->js_call_amd('local_datcursoheatmap/filters', 'init');
 $PAGE->requires->js_call_amd('local_datcursoheatmap/detail_panel', 'init');
