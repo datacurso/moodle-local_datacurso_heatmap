@@ -28,6 +28,19 @@ defined('MOODLE_INTERNAL') || die();
  * @covers \local_datcursoheatmap\event\intervention_sent
  */
 final class intervention_test extends \advanced_testcase {
+    /**
+     * Report-snapshots: {@see \local_datcursoheatmap\local\population}'s per-request static cache
+     * survives {@see \advanced_testcase::resetAfterTest()}'s DB rollback, and course ids repeat
+     * across test methods -- without this reset, a course id reused from a PRIOR test can serve
+     * that test's stale trackable-userids list here (same convention already applied to
+     * calendar_build_test/cohorts_test/report_page_test/ui5_compare_export_test/course_map_test).
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+        report::reset_request_cache();
+    }
+
     /** Insert a daily aggregate row directly (bypassing the aggregator) so a student "has reach". */
     private function give_reach(\stdClass $course, int $cmid, \stdClass $user, int $day): void {
         global $DB;
