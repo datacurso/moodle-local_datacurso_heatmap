@@ -93,6 +93,123 @@ final class aggregator_test extends \advanced_testcase {
         return $DB->insert_record('logstore_standard_log', $record);
     }
 
+    /** Report-snapshots: a raw-log merge bumps datarev for exactly the courses it touched. */
+    public function test_raw_merge_bumps_only_touched_courses(): void {
+        global $DB;
+        $this->resetAfterTest();
+        course_revision::reset_cache();
+        $touched = $this->getDataGenerator()->create_course();
+        $untouched = $this->getDataGenerator()->create_course();
+        course_revision::bump([$untouched->id]);
+        $user = $this->getDataGenerator()->create_user();
+        $old = time() - self::SAFETY_MARGIN - 100;
+        $this->create_raw_logs($touched, $user, [$old, $old]);
+
+        $this->assertTrue(aggregator::run(time() + 5));
+
+        $this->assertGreaterThanOrEqual(1,
+            (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $touched->id]));
+        $this->assertSame(1, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $untouched->id]),
+            'A course with no new data must keep its datarev (its snapshots stay fresh).');
+    }
+
+    /** Report-snapshots: a logstore-views merge bumps the viewed course only. */
+    public function test_logstore_merge_bumps_only_touched_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        course_revision::reset_cache();
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        $course = $this->getDataGenerator()->create_course();
+        $other = $this->getDataGenerator()->create_course();
+        course_revision::bump([$other->id]);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->insert_logstore_row([
+            'courseid' => $course->id, 'userid' => $user->id, 'contextinstanceid' => $page->cmid,
+            'contextid' => \context_module::instance($page->cmid)->id,
+        ]);
+
+        aggregator::run(time() + 5);
+
+        $this->assertTrue($DB->record_exists('local_datcursoheatmap_crev', ['courseid' => $course->id]));
+        $this->assertSame(1, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $other->id]));
+    }
+
+    /** Report-snapshots: an hourly merge bumps its course, and a snapshot of course A stays fresh. */
+    public function test_merge_on_course_b_keeps_course_a_snapshot_fresh(): void {
+        global $DB;
+        $this->resetAfterTest();
+        course_revision::reset_cache();
+        snapshot::reset_request_state();
+        $coursea = $this->getDataGenerator()->create_course();
+        $courseb = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $courseb->id, 'student');
+
+        // Persist a fresh course-A snapshot row.
+        $timezone = \core_date::get_user_timezone_object();
+        $window = viewkey::window($coursea, 'last30', $timezone);
+        snapshot::fetch('matrix', $coursea, $window['start'], $window['end'], 0,
+            fn() => ['all' => ['population' => 0, 'suppressed' => false, 'metrics' => []]]);
+        $datareva = (int) course_revision::get($coursea->id)->datarev;
+
+        $safe = time() - self::SAFETY_MARGIN;
+        $hourstart = intdiv($safe, HOURSECS) * HOURSECS - HOURSECS;
+        state::set('wm_hour', $hourstart);
+        $this->create_raw_logs($courseb, $student, [$hourstart + 10], 'time', null, 20.0);
+        $this->assertTrue(aggregator::run(time() + 5));
+
+        course_revision::reset_cache();
+        $this->assertSame($datareva, (int) course_revision::get($coursea->id)->datarev);
+        $this->assertGreaterThanOrEqual(2, (int) course_revision::get($courseb->id)->datarev,
+            'raw + hourly merges each bump course B');
+
+        snapshot::reset_request_state();
+        $calls = 0;
+        snapshot::fetch('matrix', $coursea, $window['start'], $window['end'], 0, function () use (&$calls) {
+            $calls++;
+            return [];
+        });
+        $this->assertSame(0, $calls);
+        $this->assertFalse(snapshot::served()['matrix:last30']['stale']);
+    }
+
+    /** Report-snapshots: a run with the snapshot layer on prebuilds a recently viewed, dirty course. */
+    public function test_run_prebuilds_recently_viewed_dirty_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        course_revision::reset_cache();
+        snapshot::reset_request_state();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        course_revision::touch_viewed($course->id);
+        $old = time() - self::SAFETY_MARGIN - 100;
+        $this->create_raw_logs($course, $user, [$old]);
+
+        aggregator::run(time() + 60);
+
+        $this->assertSame(10, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, (int) $DB->get_field('local_datcursoheatmap_crev', 'dirty', ['courseid' => $course->id]));
+    }
+
+    /** Report-snapshots kill switch: no prebuild at all, and the aggregation itself is unchanged. */
+    public function test_run_with_kill_switch_never_prebuilds(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        course_revision::reset_cache();
+        snapshot::reset_request_state();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        course_revision::touch_viewed($course->id);
+        $old = time() - self::SAFETY_MARGIN - 100;
+        $this->create_raw_logs($course, $user, [$old]);
+
+        $this->assertTrue(aggregator::run(time() + 60));
+
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap'));
+    }
+
     /** Re-running the aggregator over an already-merged range never double-counts. */
     public function test_rerun_same_batch_no_double_count(): void {
         global $DB;

@@ -36,6 +36,9 @@ final class report_page_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
+        // Report-snapshots: the snapshot layer's per-request statics (memo, crev memo) survive
+        // resetAfterTest() and course ids repeat across tests; clear them like population's.
+        \local_datcursoheatmap\local\report::reset_request_cache();
     }
 
     /** Minimal $extra a real view.php would supply, enough for export_for_template() not to warn. */

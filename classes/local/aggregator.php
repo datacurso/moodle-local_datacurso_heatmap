@@ -88,11 +88,16 @@ final class aggregator {
         try {
             $start = time();
             $safe = $start - self::SAFETY_MARGIN_SECONDS;
+            // Report-snapshots: keep part of the budget for the snapshot prebuild stage below
+            // (design/Data Flow: reserve = min(30s, 25% of the budget)), only when it will run.
+            $snapshots = snapshot::available();
+            $reserve = $snapshots ? max(0, min(30, intdiv(max(0, $deadline - $start), 4))) : 0;
+            $mergedeadline = $deadline - $reserve;
             $merged = false;
             do {
                 $progress = self::stage_raw($safe) || self::stage_log($safe);
                 $merged = $merged || $progress;
-            } while ($progress && time() < $deadline);
+            } while ($progress && time() < $mergedeadline);
 
             // The loop above only exits early (before the deadline) once a pass finds nothing left
             // to merge before the safety margin: that is precisely "caught up", i.e. backfill (or
@@ -100,7 +105,7 @@ final class aggregator {
             $caughtup = !$progress;
             state::set('backfilldone', $caughtup ? 1 : 0);
 
-            $hourlyprogress = self::stage_hourly($safe, $deadline);
+            $hourlyprogress = self::stage_hourly($safe, $mergedeadline);
             $merged = $merged || $hourlyprogress;
             population::reset_cache();
 
@@ -111,6 +116,17 @@ final class aggregator {
             }
             state::set('lastrun', time());
             state::set('lastrunduration', time() - $start);
+
+            if ($snapshots) {
+                // Prebuild snapshots for recently viewed, dirty courses in whatever budget is left.
+                // A builder failure must never undo or block the aggregation that just committed.
+                try {
+                    snapshot_builder::run_stage($deadline);
+                } catch (\Throwable $exception) {
+                    debugging('local_datcursoheatmap: snapshot prebuild stage failed: ' . $exception->getMessage(),
+                        DEBUG_DEVELOPER);
+                }
+            }
 
             return $merged;
         } finally {
@@ -311,6 +327,24 @@ final class aggregator {
                 self::insert_hourly_row($courseid, (int) $group->id, $hourstart, $groupactive);
             }
         }
+        // Report-snapshots: same transaction as the hourly rewrite (merge_hour()'s caller), so a
+        // rolled-back hour never leaves a bumped datarev behind, and only THIS course is touched.
+        course_revision::bump([$courseid]);
+    }
+
+    /**
+     * Distinct course ids of a batch of merge deltas (report-snapshots: exactly the courses whose
+     * data this batch changes, so another course's snapshots stay fresh).
+     *
+     * @param \stdClass[] $deltas Rows carrying a `courseid`.
+     * @return int[]
+     */
+    private static function courseids_of(array $deltas): array {
+        $ids = [];
+        foreach ($deltas as $delta) {
+            $ids[(int) $delta->courseid] = true;
+        }
+        return array_keys($ids);
     }
 
     /**
@@ -552,6 +586,7 @@ final class aggregator {
         try {
             self::merge_daily($deltas);
             self::merge_frustkind($frustkinddeltas);
+            course_revision::bump(self::courseids_of($deltas));
             state::set('wm_rawid', $upper);
             state::set('wm_rawts', $maxtimecreated);
             $transaction->allow_commit();
@@ -640,6 +675,7 @@ final class aggregator {
         $transaction = $DB->start_delegated_transaction();
         try {
             self::merge_views($deltas);
+            course_revision::bump(self::courseids_of($deltas));
             state::set('wm_logid', $upper);
             state::set('wm_logts', $watermarktimecreated);
             $transaction->allow_commit();

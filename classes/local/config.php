@@ -221,6 +221,24 @@ final class config {
     /** @var int Maximum allowed value for the per-day send cap. */
     private const MAX_INTERVENTION_MAX_PER_DAY = 500;
 
+    /** @var int Default number of global compute slots for {@see \local_datcursoheatmap\local\compute_guard}. */
+    public const DEFAULT_COMPUTE_SLOTS = 2;
+
+    /** @var int Minimum allowed compute slots. */
+    private const MIN_COMPUTE_SLOTS = 1;
+
+    /** @var int Maximum allowed compute slots. */
+    private const MAX_COMPUTE_SLOTS = 8;
+
+    /** @var int Default number of days a snapshot row is kept once its course stops being viewed. */
+    public const DEFAULT_SNAPSHOT_KEEPDAYS = 14;
+
+    /** @var int Minimum allowed snapshot keepdays. */
+    private const MIN_SNAPSHOT_KEEPDAYS = 1;
+
+    /** @var int Maximum allowed snapshot keepdays. */
+    private const MAX_SNAPSHOT_KEEPDAYS = 365;
+
     /**
      * Whether the plugin is currently allowed to track or accept new events.
      *
@@ -423,6 +441,44 @@ final class config {
     public static function intervention_max_per_day(): int {
         return self::clamped_int('interventionmaxperday', self::DEFAULT_INTERVENTION_MAX_PER_DAY,
             self::MIN_INTERVENTION_MAX_PER_DAY, self::MAX_INTERVENTION_MAX_PER_DAY);
+    }
+
+    /**
+     * Whether the report-snapshot layer (savepoint 2026092900) is enabled.
+     *
+     * Kill switch (design/Kill switch): when this is off (or the schema is not present yet on this
+     * site), every read path falls back to the pre-snapshot MUC+compute behaviour, unchanged.
+     *
+     * @return bool True unless an administrator has explicitly disabled it.
+     */
+    public static function snapshots_enabled(): bool {
+        $stored = get_config(self::COMPONENT, 'snapshotsenabled');
+        if ($stored === false) {
+            return true;
+        }
+        return (bool) $stored;
+    }
+
+    /**
+     * Global number of concurrent on-demand {@see \local_datcursoheatmap\local\compute_guard} slots.
+     *
+     * @return int Clamped slot count (1-8).
+     */
+    public static function compute_slots(): int {
+        return self::clamped_int('computeslots', self::DEFAULT_COMPUTE_SLOTS,
+            self::MIN_COMPUTE_SLOTS, self::MAX_COMPUTE_SLOTS);
+    }
+
+    /**
+     * Number of days a course's snapshot rows are kept prebuilt after it was last viewed
+     * (design/Prebuild gate): {@see \local_datcursoheatmap\local\snapshot_builder::run_stage()} only
+     * ever prebuilds courses viewed within this window.
+     *
+     * @return int Clamped keepdays.
+     */
+    public static function snapshot_keepdays(): int {
+        return self::clamped_int('snapshotkeepdays', self::DEFAULT_SNAPSHOT_KEEPDAYS,
+            self::MIN_SNAPSHOT_KEEPDAYS, self::MAX_SNAPSHOT_KEEPDAYS);
     }
 
     /**

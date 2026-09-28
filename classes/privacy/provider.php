@@ -388,6 +388,9 @@ class provider implements
                 $DB->delete_records_list(self::INTRECIP_TABLE, 'interventionid', $interventionids);
             }
         }
+        // Report-snapshots: every persisted aggregate of this course was built from the rows just
+        // erased (k-anonymous, no userids, so no metadata entry -- but never servable again).
+        \local_datcursoheatmap\local\snapshot::purge_course((int) $context->instanceid);
     }
 
     /**
@@ -433,6 +436,9 @@ class provider implements
                         "interventionid $insql AND userid = :userid", $params);
                 }
             }
+            // Report-snapshots: this user's rows fed the course's persisted aggregates; drop them
+            // and bump datarev so nothing built from the erased data is ever served again.
+            \local_datcursoheatmap\local\snapshot::invalidate_course((int) $context->instanceid);
         }
     }
 
@@ -509,5 +515,7 @@ class provider implements
                 }
             }
         }
+        // Report-snapshots: same invalidation as delete_data_for_user(), once for the course.
+        \local_datcursoheatmap\local\snapshot::invalidate_course((int) $context->instanceid);
     }
 }

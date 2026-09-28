@@ -1,0 +1,120 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Stampede protection (spec/compute_guard stampede protection).
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datcursoheatmap\local\compute_guard
+ */
+final class compute_guard_test extends \advanced_testcase {
+    /** With every global slot already held, run() returns null instead of computing. */
+    public function test_returns_null_when_all_slots_busy(): void {
+        $this->resetAfterTest();
+        set_config('computeslots', 2, 'local_datcursoheatmap');
+
+        $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
+        $held = [$factory->get_lock('computeslot_0', 0), $factory->get_lock('computeslot_1', 0)];
+        $this->assertNotFalse($held[0]);
+        $this->assertNotFalse($held[1]);
+
+        $ran = false;
+        $result = compute_guard::run('course:1:matrix:last30', function () use (&$ran) {
+            $ran = true;
+            return 'computed';
+        });
+
+        $this->assertNull($result);
+        $this->assertFalse($ran, 'the callable must never run when no slot is free');
+
+        foreach ($held as $lock) {
+            $lock->release();
+        }
+    }
+
+    /** With a free slot and no competing single-flight lock, run() actually computes and returns. */
+    public function test_computes_and_returns_when_slot_and_key_free(): void {
+        $this->resetAfterTest();
+        set_config('computeslots', 2, 'local_datcursoheatmap');
+
+        $result = compute_guard::run('course:1:matrix:last30', fn() => 'computed-value');
+
+        $this->assertSame('computed-value', $result);
+    }
+
+    /** Two callers racing the SAME key: only one computes, the other is turned away with null. */
+    public function test_per_key_single_flight_turns_away_a_concurrent_same_key_caller(): void {
+        $this->resetAfterTest();
+        set_config('computeslots', 2, 'local_datcursoheatmap');
+
+        $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
+        $samekey = 'course:1:matrix:last30';
+        $externallock = $factory->get_lock('snapk_' . sha1($samekey), 0);
+        $this->assertNotFalse($externallock);
+
+        $ran = false;
+        $result = compute_guard::run($samekey, function () use (&$ran) {
+            $ran = true;
+            return 'computed';
+        });
+
+        $this->assertNull($result);
+        $this->assertFalse($ran, 'a concurrent caller for the SAME key must never compute twice');
+
+        $externallock->release();
+    }
+
+    /** A DIFFERENT key is unaffected by another key's lock being held. */
+    public function test_different_keys_do_not_contend(): void {
+        $this->resetAfterTest();
+        set_config('computeslots', 2, 'local_datcursoheatmap');
+
+        $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
+        $externallock = $factory->get_lock('snapk_' . sha1('course:1:matrix:last30'), 0);
+        $this->assertNotFalse($externallock);
+
+        $result = compute_guard::run('course:2:matrix:last30', fn() => 'other-course');
+
+        $this->assertSame('other-course', $result);
+        $externallock->release();
+    }
+
+    /** Both locks are released even when the callable throws, so a later call is not stuck locked. */
+    public function test_locks_released_on_exception(): void {
+        $this->resetAfterTest();
+        set_config('computeslots', 2, 'local_datcursoheatmap');
+        $key = 'course:1:matrix:last30';
+
+        try {
+            compute_guard::run($key, function () {
+                throw new \moodle_exception('invalidrequest', 'local_datcursoheatmap');
+            });
+            $this->fail('the exception must propagate to the caller');
+        } catch (\moodle_exception $exception) {
+            // Expected: run() must not swallow it.
+        }
+
+        // If the key/slot locks were not released, this second call would itself return null.
+        $result = compute_guard::run($key, fn() => 'recovered');
+        $this->assertSame('recovered', $result);
+    }
+}

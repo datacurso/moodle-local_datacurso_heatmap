@@ -228,6 +228,100 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
+     * Seed one snapshot row for a course (report-snapshots).
+     *
+     * @param int $courseid Course the row belongs to.
+     * @return void
+     */
+    private function create_snapshot(int $courseid): void {
+        global $DB;
+        $DB->insert_record('local_datcursoheatmap_snap', (object) [
+            'courseid' => $courseid, 'groupid' => 0, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
+            'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
+            'payload' => '{"v":1,"data":[]}', 'builtat' => time(), 'buildms' => 0,
+        ]);
+    }
+
+    /** Report-snapshots: context-wide erasure removes that course's snapshot + revision rows only. */
+    public function test_delete_all_users_in_context_removes_snapshots_and_revision(): void {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $othercourse = $generator->create_course();
+        $this->create_snapshot($course->id);
+        $this->create_snapshot($othercourse->id);
+        \local_datcursoheatmap\local\course_revision::bump([$course->id, $othercourse->id]);
+
+        provider::delete_data_for_all_users_in_context(\context_course::instance($course->id));
+
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $othercourse->id]));
+        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $othercourse->id]));
+    }
+
+    /** Report-snapshots: one user's erasure drops the course's snapshots and bumps its datarev. */
+    public function test_delete_data_for_user_invalidates_course_snapshots(): void {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $student = $generator->create_user();
+        $course = $generator->create_course();
+        $othercourse = $generator->create_course();
+        $this->create_daily($course->id, $student->id);
+        $this->create_snapshot($course->id);
+        $this->create_snapshot($othercourse->id);
+        \local_datcursoheatmap\local\course_revision::bump([$course->id]);
+
+        provider::delete_data_for_user(new approved_contextlist($student, 'local_datcursoheatmap',
+            [\context_course::instance($course->id)->id]));
+
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(2, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $othercourse->id]));
+    }
+
+    /** Report-snapshots: bulk erasure in one course invalidates that course's snapshots too. */
+    public function test_delete_data_for_users_invalidates_course_snapshots(): void {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $student = $generator->create_user();
+        $course = $generator->create_course();
+        $context = \context_course::instance($course->id);
+        $this->create_daily($course->id, $student->id);
+        $this->create_snapshot($course->id);
+
+        provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [$student->id]));
+
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(1, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $course->id]));
+    }
+
+    /** Without the snapshot schema (pre-bump live site), erasure entry points still work. */
+    public function test_provider_noops_gracefully_without_snapshot_schema(): void {
+        global $DB;
+        $dbman = $DB->get_manager();
+        foreach (['local_datcursoheatmap_snap', 'local_datcursoheatmap_crev'] as $name) {
+            $dbman->drop_table(new \xmldb_table($name));
+        }
+        try {
+            $generator = $this->getDataGenerator();
+            $student = $generator->create_user();
+            $course = $generator->create_course();
+            $context = \context_course::instance($course->id);
+            $row = $this->create_daily($course->id, $student->id);
+
+            provider::delete_data_for_user(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
+            provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [$student->id]));
+            provider::delete_data_for_all_users_in_context($context);
+
+            $this->assertFalse($DB->record_exists('local_datcursoheatmap_daily', ['id' => $row->id]));
+        } finally {
+            $this->restore_table_from_install_xml('local_datcursoheatmap_snap');
+            $this->restore_table_from_install_xml('local_datcursoheatmap_crev');
+        }
+    }
+
+    /**
      * On a pre-upgrade site (no daily table yet), every provider entry point still works using
      * only the raw logs table, instead of fataling on a missing `local_datcursoheatmap_daily`.
      */

@@ -66,8 +66,6 @@ final class calendar {
      * @return array{available: bool, suppressed: bool, population: int, timezone: string, mode: string, grid: array}
      */
     public static function build(\stdClass $course, int $start, int $end, int $groupid = 0): array {
-        global $DB;
-
         $empty = [
             'available' => false,
             'suppressed' => false,
@@ -76,23 +74,86 @@ final class calendar {
             'mode' => 'date',
             'grid' => [],
         ];
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_hourly')) {
+        $payload = self::grid_payload($course, $start, $end, $groupid);
+        if (empty($payload['available'])) {
             return $empty;
         }
-
-        $population = count(population::trackable_userids($course->id, $groupid));
-        if ($population < config::min_cohort_size()) {
+        if (!empty($payload['suppressed'])) {
             // Spec P2/Small group hidden: suppress rather than show partial/inferred data. Applied
             // uniformly to groupid=0 too, since a tiny course is exactly as identifying as a tiny
             // group (k-anonymity does not care which filter produced the small population).
             return [
                 'available' => true,
                 'suppressed' => true,
-                'population' => $population,
+                'population' => (int) $payload['population'],
                 'timezone' => '',
                 'mode' => 'date',
                 'grid' => [],
             ];
+        }
+
+        $rows = [];
+        foreach ($payload['hours'] as [$hourstart, $activeusers]) {
+            $rows[] = (object) ['hourstart' => (int) $hourstart, 'activeusers' => (int) $activeusers];
+        }
+        $timezone = \core_date::get_user_timezone_object();
+        // Report-snapshots (design/Calendar payload): the grid itself is rendered HERE, at view time,
+        // with the viewer's own timezone and the LIVE aggregation watermark, so a persisted payload
+        // never freezes "no data" cells that have since been aggregated.
+        $coveredto = (int) state::get('wm_hour', 0);
+
+        return [
+            'available' => true,
+            'suppressed' => false,
+            'population' => (int) $payload['population'],
+            'timezone' => $timezone->getName(),
+            'mode' => 'date',
+            'grid' => self::build_date_grid($rows, (int) $payload['start'], (int) $payload['end'], $timezone,
+                (int) $payload['coveredfrom'], $coveredto),
+        ];
+    }
+
+    /**
+     * Report-snapshots change: the raw, timezone-independent data behind {@see self::build()} --
+     * exactly what a `calgrid:*` snapshot row stores (design/Calendar payload: the raw
+     * `hourstart -> activeusers` list + coveredfrom + population, never the rendered grid). Routed
+     * through {@see snapshot::fetch()} once the snapshot layer is available; before that (or with
+     * the kill switch off) computed directly, so {@see self::build()}'s output is unchanged.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return array{available: bool, suppressed: bool, population: int, start?: int, end?: int,
+     *      coveredfrom?: int, hours?: array}
+     */
+    public static function grid_payload(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        if (!snapshot::available() && !snapshot::building()) {
+            return self::grid_payload_uncached($course, $start, $end, $groupid);
+        }
+        return snapshot::fetch('calgrid', $course, $start, $end, $groupid,
+            fn() => self::grid_payload_uncached($course, $start, $end, $groupid));
+    }
+
+    /**
+     * {@see self::grid_payload()}'s actual computation (hourly table only, never userids).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return array
+     */
+    private static function grid_payload_uncached(\stdClass $course, int $start, int $end, int $groupid): array {
+        global $DB;
+
+        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_hourly')) {
+            return ['available' => false, 'suppressed' => false, 'population' => 0];
+        }
+
+        $population = count(population::trackable_userids($course->id, $groupid));
+        if ($population < config::min_cohort_size()) {
+            return ['available' => true, 'suppressed' => true, 'population' => $population];
         }
 
         if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
@@ -106,24 +167,27 @@ final class calendar {
             '',
             'id, hourstart, activeusers'
         );
-
-        $timezone = \core_date::get_user_timezone_object();
+        $hours = [];
+        foreach ($rows as $row) {
+            $hours[] = [(int) $row->hourstart, (int) $row->activeusers];
+        }
 
         // An hour with no hourly row is a real 0 once the aggregator has processed it; it is only
-        // "no data" before the course's first aggregated hour or at/after the aggregation watermark.
+        // "no data" before the course's first aggregated hour or at/after the aggregation watermark
+        // (the latter is read live in build(), never persisted).
         $coveredfrom = (int) $DB->get_field_sql(
             'SELECT MIN(hourstart) FROM {local_datcursoheatmap_hourly} WHERE courseid = :courseid',
             ['courseid' => $course->id]
         );
-        $coveredto = (int) state::get('wm_hour', 0);
 
         return [
             'available' => true,
             'suppressed' => false,
             'population' => $population,
-            'timezone' => $timezone->getName(),
-            'mode' => 'date',
-            'grid' => self::build_date_grid($rows, $start, $end, $timezone, $coveredfrom, $coveredto),
+            'start' => $start,
+            'end' => $end,
+            'coveredfrom' => $coveredfrom,
+            'hours' => $hours,
         ];
     }
 
@@ -146,6 +210,24 @@ final class calendar {
      *              in ascending order.
      */
     public static function daily_trend(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        if (!snapshot::available() && !snapshot::building()) {
+            return self::daily_trend_uncached($course, $start, $end, $groupid);
+        }
+        return snapshot::fetch('caltrend', $course, $start, $end, $groupid,
+            fn() => self::daily_trend_uncached($course, $start, $end, $groupid));
+    }
+
+    /**
+     * {@see self::daily_trend()}'s actual computation; its output is UTC-day keyed and language
+     * independent, so it is persisted as-is in a `caltrend:*` snapshot row.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return array{available: bool, suppressed: bool, population: int, days: array}
+     */
+    private static function daily_trend_uncached(\stdClass $course, int $start, int $end, int $groupid): array {
         global $DB;
 
         $empty = ['available' => false, 'suppressed' => false, 'population' => 0, 'days' => []];

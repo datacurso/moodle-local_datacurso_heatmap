@@ -68,5 +68,8 @@ class observer {
             }
             $DB->delete_records('local_datcursoheatmap_interventions', ['courseid' => $courseid]);
         }
+        // Report-snapshots (spec/Privacy: "Course deletion cascades"): snapshot + revision rows,
+        // each guarded by its own table_exists() inside, so this stays a no-op pre-upgrade.
+        \local_datcursoheatmap\local\snapshot::purge_course($courseid);
     }
 }

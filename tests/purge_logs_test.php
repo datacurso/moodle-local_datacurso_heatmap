@@ -234,6 +234,58 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datcursoheatmap_daily', ['day' => $now - 10 * DAYSECS]));
     }
 
+    /**
+     * Report-snapshots: purging daily rows under a retention shorter than findings' 360-day prior
+     * window invalidates every course's snapshots (bump_all), and only then.
+     */
+    public function test_execute_bumps_every_course_revision_when_daily_rows_are_purged(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('aggretentiondays', 30, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $other = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        \local_datcursoheatmap\local\course_revision::bump([$course->id, $other->id]);
+        $now = time();
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id,
+            'day' => $now - 40 * DAYSECS, 'clicks' => 1, 'seconds' => 0, 'maxscroll' => 0,
+            'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
+        ]);
+
+        (new purge_logs())->execute();
+
+        foreach ([$course->id, $other->id] as $courseid) {
+            $this->assertSame(2, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $courseid]));
+        }
+    }
+
+    /** No daily row deleted, or a retention that covers the 360-day window: no bump at all. */
+    public function test_execute_does_not_bump_revisions_without_a_relevant_purge(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        \local_datcursoheatmap\local\course_revision::bump([$course->id]);
+
+        // Nothing old enough to purge under a short retention.
+        set_config('aggretentiondays', 30, 'local_datcursoheatmap');
+        (new purge_logs())->execute();
+        $this->assertSame(1, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $course->id]));
+
+        // Something purged, but under a retention long enough to never affect a snapshot.
+        set_config('aggretentiondays', 400, 'local_datcursoheatmap');
+        $now = time();
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id,
+            'day' => $now - 500 * DAYSECS, 'clicks' => 1, 'seconds' => 0, 'maxscroll' => 0,
+            'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
+        ]);
+        (new purge_logs())->execute();
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_daily'));
+        $this->assertSame(1, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $course->id]));
+    }
+
     /** Hourly aggregates older than aggretentiondays are purged the same way. */
     public function test_execute_purges_stale_hourly_aggregates(): void {
         global $DB;

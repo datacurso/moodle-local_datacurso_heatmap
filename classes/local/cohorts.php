@@ -87,6 +87,43 @@ final class cohorts {
     }
 
     /**
+     * Cohort selector metadata WITHOUT userids (report-snapshots change): the persisted
+     * `cohortmeta` snapshot must never carry per-student identity (spec/Privacy), unlike
+     * {@see self::compute()}'s own `userids`, which report::matrix() still needs for its per-cohort
+     * filtering and is never itself persisted.
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID, or 0 for the whole course.
+     * @return array{available: bool, needsupdate: bool, high: array{count:int,suppressed:bool},
+     *      risk: array{count:int,suppressed:bool}}
+     */
+    public static function meta(int $courseid, int $groupid = 0): array {
+        if (!snapshot::available() && !snapshot::building()) {
+            return self::meta_uncached($courseid, $groupid);
+        }
+        // Window-less kind: persisted as `cohortmeta:-` with windowstart = windowend = 0.
+        return snapshot::fetch('cohortmeta', get_course($courseid), 0, 0, $groupid,
+            fn() => self::meta_uncached($courseid, $groupid));
+    }
+
+    /**
+     * {@see self::meta()}'s actual computation, never routed through the snapshot layer.
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID, or 0 for the whole course.
+     * @return array
+     */
+    private static function meta_uncached(int $courseid, int $groupid): array {
+        $full = self::compute($courseid, $groupid);
+        return [
+            'available' => $full['available'],
+            'needsupdate' => $full['needsupdate'],
+            'high' => ['count' => $full['high']['count'], 'suppressed' => $full['high']['suppressed']],
+            'risk' => ['count' => $full['risk']['count'], 'suppressed' => $full['risk']['suppressed']],
+        ];
+    }
+
+    /**
      * Build one bucket's output, suppressing it under the k-anonymity floor.
      *
      * @param int[] $userids Contributing user ids.

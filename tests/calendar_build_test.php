@@ -29,6 +29,17 @@ namespace local_datcursoheatmap\local;
  * @covers \local_datcursoheatmap\local\calendar
  */
 final class calendar_build_test extends \advanced_testcase {
+    /**
+     * Clear per-request statics shared across tests (report-snapshots memo, population cache).
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+        // Report-snapshots: the snapshot layer's per-request statics (memo, crev memo) survive
+        // resetAfterTest() and course ids repeat across tests; clear them like population's.
+        report::reset_request_cache();
+    }
+
     /** A course + one trackable student, with `mincohortsize` relaxed to 1 so results are never suppressed. */
     private function course_with_one_student(): array {
         set_config('mincohortsize', 1, 'local_datcursoheatmap');

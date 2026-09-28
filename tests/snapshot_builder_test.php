@@ -1,0 +1,260 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Snapshot bundle builder + bounded cron prebuild stage (design: snapshot_builder.php).
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datcursoheatmap\local\snapshot_builder
+ */
+final class snapshot_builder_test extends \advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        snapshot::reset_request_state();
+        course_revision::reset_cache();
+        report::reset_request_cache();
+    }
+
+    /** build_course() persists every bundle key: 4 matrix, 3 findings, calgrid, caltrend, cohortmeta. */
+    public function test_build_course_persists_every_bundle_key(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        course_revision::touch_viewed($course->id);
+
+        $ok = snapshot_builder::build_course($course, new \DateTimeZone('UTC'));
+
+        $this->assertTrue($ok);
+        $rows = $DB->get_records('local_datcursoheatmap_snap', ['courseid' => $course->id], '', 'viewkey');
+        $keys = array_keys($rows);
+        foreach (['matrix:start180', 'matrix:last30', 'matrix:last7', 'matrix:prev30',
+                  'findings:start180', 'findings:last30', 'findings:last7',
+                  'calgrid:last30', 'caltrend:last30', 'cohortmeta:-'] as $expected) {
+            $this->assertContains($expected, $keys, "missing bundle key $expected");
+        }
+        $this->assertCount(10, $rows);
+    }
+
+    /** A built row's payload is byte-identical to what the kill-switch (uncached) path computes. */
+    public function test_built_payload_matches_kill_switch_compute_equivalence(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $timezone = new \DateTimeZone('UTC');
+
+        snapshot_builder::build_course($course, $timezone);
+        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
+        $stored = json_decode($row->payload, true)['data'];
+
+        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        snapshot::reset_request_state();
+        $window = viewkey::window($course, 'last30', $timezone);
+
+        // The row holds the whole {all,high,risk} bundle (design: "Cohort dimension"); each slice
+        // must equal what the legacy per-cohort path computes (spec/Preserved invariants).
+        $this->assertSame(['all', 'high', 'risk'], array_keys($stored));
+        foreach (['all', 'high', 'risk'] as $cohort) {
+            report::reset_request_cache();
+            $direct = report::matrix($course, $window['start'], $window['end'], 0, $cohort);
+            $this->assertSame($direct, $stored[$cohort], "cohort $cohort must match the legacy path");
+        }
+    }
+
+    /** Equivalence also holds with real enrolled students, activity and a course grade split. */
+    public function test_built_bundle_matches_legacy_with_real_cohorts(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/gradelib.php');
+        $this->resetAfterTest();
+        set_config('mincohortsize', 2, 'local_datcursoheatmap');
+        $timezone = new \DateTimeZone('UTC');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $page = $generator->create_module('page', ['course' => $course->id]);
+        $item = \grade_item::fetch_course_item($course->id);
+        $window = viewkey::window($course, 'last30', $timezone);
+        $day = $window['end'] - DAYSECS - (($window['end'] - DAYSECS) % DAYSECS);
+        $grades = [95, 90, 85, 20, 10, 50];
+        foreach ($grades as $index => $grade) {
+            $user = $generator->create_user();
+            $generator->enrol_user($user->id, $course->id, 'student');
+            $DB->insert_record('grade_grades', (object) [
+                'itemid' => $item->id, 'userid' => $user->id, 'finalgrade' => $grade,
+                'timecreated' => time(), 'timemodified' => time(),
+            ]);
+            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $page->cmid, 'userid' => $user->id, 'day' => $day,
+                'clicks' => $index + 1, 'seconds' => 10 * ($index + 1), 'maxscroll' => 50, 'views' => 1,
+                'rageclicks' => 0, 'deadclicks' => $index % 2, 'timemodified' => time(),
+            ]);
+        }
+        population::reset_cache();
+
+        snapshot_builder::build_course($course, $timezone);
+        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
+        $stored = json_decode($row->payload, true)['data'];
+
+        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        snapshot::reset_request_state();
+        foreach (['all', 'high', 'risk'] as $cohort) {
+            report::reset_request_cache();
+            $direct = report::matrix($course, $window['start'], $window['end'], 0, $cohort);
+            $this->assertSame($direct, $stored[$cohort], "cohort $cohort must match the legacy path");
+        }
+        $this->assertNotEmpty($stored['all']['metrics']);
+    }
+
+    /** After a build, every cohort's report::matrix() read is served from the row: zero computes. */
+    public function test_built_row_serves_every_cohort_without_computing(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        snapshot_builder::build_course($course, \core_date::get_user_timezone_object());
+        snapshot::reset_request_state();
+        course_revision::reset_cache();
+
+        $window = viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
+        foreach (['all', 'high', 'risk'] as $cohort) {
+            report::matrix($course, $window['start'], $window['end'], 0, $cohort);
+        }
+
+        $this->assertSame(0, snapshot::computecount());
+    }
+
+    /** A calgrid row stores the raw hourly payload, never a rendered (timezone-bound) grid. */
+    public function test_calgrid_row_stores_raw_hours_not_a_grid(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        population::reset_cache();
+
+        snapshot_builder::build_course($course, new \DateTimeZone('UTC'));
+
+        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'calgrid:last30']);
+        $data = json_decode($row->payload, true)['data'];
+        $this->assertArrayHasKey('hours', $data);
+        $this->assertArrayNotHasKey('grid', $data);
+    }
+
+    /** With every compute slot busy, build_course() yields (it holds one slot for the bundle). */
+    public function test_build_course_yields_when_no_slot_is_free(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('computeslots', 1, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $held = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap')->get_lock('computeslot_0', 0);
+        $this->assertNotFalse($held);
+
+        try {
+            $this->assertFalse(snapshot_builder::build_course($course, new \DateTimeZone('UTC')));
+        } finally {
+            $held->release();
+        }
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /** build_course() returns false (does nothing) when another build already holds the lock. */
+    public function test_build_course_yields_to_an_existing_lock(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+
+        $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
+        $held = $factory->get_lock('snapc_' . $course->id, 0);
+        $this->assertNotFalse($held);
+
+        $ok = snapshot_builder::build_course($course, new \DateTimeZone('UTC'));
+
+        $this->assertFalse($ok);
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $held->release();
+    }
+
+    /** run_stage() only prebuilds courses viewed within the keepdays window (the prebuild gate). */
+    public function test_run_stage_skips_courses_not_recently_viewed(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('snapshotkeepdays', 14, 'local_datcursoheatmap');
+        $viewed = $this->getDataGenerator()->create_course();
+        $unviewed = $this->getDataGenerator()->create_course();
+        course_revision::bump([$viewed->id, $unviewed->id]);
+        course_revision::touch_viewed($viewed->id);
+        // $unviewed has datarev/dirty but no lastviewed at all: never a prebuild candidate.
+
+        $built = snapshot_builder::run_stage(time() + 60);
+
+        $this->assertSame(1, $built);
+        $this->assertGreaterThan(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $viewed->id]));
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $unviewed->id]));
+    }
+
+    /** run_stage() stops starting new courses once the deadline has already passed. */
+    public function test_run_stage_stops_at_deadline(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        course_revision::bump([$course->id]);
+        course_revision::touch_viewed($course->id);
+
+        $built = snapshot_builder::run_stage(time() - 1);
+
+        $this->assertSame(0, $built);
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /** cleanup purges custom-range rows older than 1 day. */
+    public function test_run_stage_cleans_up_old_custom_rows(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $DB->insert_record('local_datcursoheatmap_snap', (object) [
+            'courseid' => $course->id, 'groupid' => 0, 'viewkey' => 'matrix:c:20260101-20260105',
+            'variant' => 'UTC', 'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0,
+            'settingshash' => 'x', 'payload' => '{}', 'builtat' => time() - (2 * DAYSECS), 'buildms' => 0,
+        ]);
+
+        snapshot_builder::run_stage(time() + 60);
+
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap',
+            ['courseid' => $course->id, 'viewkey' => 'matrix:c:20260101-20260105']));
+    }
+
+    /** cleanup removes every row of a course unviewed for 2x keepdays. */
+    public function test_run_stage_cleans_up_rows_of_long_unviewed_courses(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('snapshotkeepdays', 14, 'local_datcursoheatmap');
+        $course = $this->getDataGenerator()->create_course();
+        course_revision::bump([$course->id]);
+        $DB->set_field('local_datcursoheatmap_crev', 'lastviewed', time() - (30 * DAYSECS), ['courseid' => $course->id]);
+        $DB->insert_record('local_datcursoheatmap_snap', (object) [
+            'courseid' => $course->id, 'groupid' => 0, 'viewkey' => 'matrix:last30',
+            'variant' => 'UTC', 'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0,
+            'settingshash' => 'x', 'payload' => '{}', 'builtat' => time(), 'buildms' => 0,
+        ]);
+
+        snapshot_builder::run_stage(time() + 60);
+
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+    }
+}

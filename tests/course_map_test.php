@@ -28,6 +28,17 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class course_map_test extends \advanced_testcase {
     /**
+     * Clear per-request statics shared across tests (report-snapshots memo, population cache).
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+        // Report-snapshots: the snapshot layer's per-request statics (memo, crev memo) survive
+        // resetAfterTest() and course ids repeat across tests; clear them like population's.
+        report::reset_request_cache();
+    }
+
+    /**
      * Skip a format-specific test cleanly when that format plugin is not installed on this site.
      *
      * @param string $format Course format frankenstyle suffix, e.g. 'tiles'.

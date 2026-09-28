@@ -63,10 +63,16 @@ final class report {
      * such call site today; {@see \local_datcursoheatmap\local\aggregator::run()} runs in its own
      * request/task).
      *
+     * Report-snapshots: also clears the snapshot layer's own per-request statics (memo, available()
+     * memo, served registry) and course_revision's memo -- plain statics survive
+     * {@see \advanced_testcase::resetAfterTest()}, and course ids repeat across tests.
+     *
      * @return void
      */
     public static function reset_request_cache(): void {
         self::$matrixcache = [];
+        snapshot::reset_request_state();
+        course_revision::reset_cache();
     }
 
     /**
@@ -491,14 +497,61 @@ final class report {
      * @return array{population: int, suppressed: bool, metrics: array}
      */
     public static function matrix(\stdClass $course, int $start, int $end, int $groupid = 0, string $cohort = 'all'): array {
-        global $DB;
-
         if (!in_array($cohort, ['all', 'high', 'risk'], true)) {
             throw new \moodle_exception('invalidrequest', 'local_datcursoheatmap');
         }
         if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
             throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
         }
+
+        // report-snapshots change (design/New classes): on a live site before the snapshot schema
+        // exists, or with the kill switch off, this must behave EXACTLY as before that change --
+        // {@see self::matrix_legacy_percohort()} is this method's untouched pre-snapshot body.
+        // Once the snapshot layer is available, route through it with a ONE-scan {all,high,risk}
+        // bundle (design/Architecture Decisions: "Cohort dimension") instead of a per-cohort query.
+        if (!snapshot::available() && !snapshot::building()) {
+            return self::matrix_legacy_percohort($course, $start, $end, $groupid, $cohort);
+        }
+
+        $bundle = self::matrix_bundle($course, $start, $end, $groupid);
+        return $bundle[$cohort] ?? ['population' => 0, 'suppressed' => false, 'metrics' => []];
+    }
+
+    /**
+     * report-snapshots change: the whole `{all, high, risk}` matrix bundle for one window, exactly
+     * what a `matrix:*` snapshot row stores. {@see snapshot_builder} and
+     * {@see \local_datcursoheatmap\task\snapshot_build_adhoc} persist THIS (never
+     * {@see self::matrix()}'s single-cohort slice), so every later cohort read hits the same row.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return array{all: array, high: array, risk: array}
+     */
+    public static function matrix_bundle(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
+            throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
+        }
+        return snapshot::fetch('matrix', $course, $start, $end, $groupid,
+            fn() => self::matrix_bundle_uncached($course, $start, $end, $groupid));
+    }
+
+    /**
+     * Pre-snapshot body of {@see self::matrix()}: one MUC-cached query per (course, range, group,
+     * cohort). Kept byte-for-byte so a live site without the report-snapshots schema (or with
+     * `snapshotsenabled=0`) is unaffected by this change.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @param string $cohort One of 'all', 'high', 'risk'.
+     * @return array{population: int, suppressed: bool, metrics: array}
+     */
+    private static function matrix_legacy_percohort(\stdClass $course, int $start, int $end, int $groupid, string $cohort): array {
+        global $DB;
+
         $empty = ['population' => 0, 'suppressed' => false, 'metrics' => []];
 
         $useridfilter = null;
@@ -739,6 +792,187 @@ final class report {
             }
         }
         return $byrow;
+    }
+
+    /**
+     * report-snapshots change: the snapshot-routed body of {@see self::matrix()}. ONE daily-table
+     * scan folds into all three cohort variants at once (design/Architecture Decisions: "Cohort
+     * dimension"), instead of {@see self::matrix_legacy_percohort()}'s one query per cohort.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Resolved group ID (0 = whole course).
+     * @return array{all: array, high: array, risk: array} Each entry shaped like
+     *      {@see self::matrix()}'s own return value.
+     */
+    private static function matrix_bundle_uncached(\stdClass $course, int $start, int $end, int $groupid): array {
+        global $DB;
+
+        $empty = ['population' => 0, 'suppressed' => false, 'metrics' => []];
+        $floor = config::min_cohort_size();
+        $trackable = population::trackable_userids($course->id, $groupid);
+
+        // Each cohort's shape mirrors matrix_legacy_percohort() + compute_matrix() EXACTLY
+        // (spec/Preserved invariants: the suppressed/aggregate-only result must be identical to
+        // the live-compute path), branch by branch: empty population -> $empty; under the k floor
+        // -> true count, suppressed, no metrics; otherwise an active set to fold.
+        $bundle = [];
+        $activesets = [];
+        $members = ['all' => $trackable];
+        $buckets = cohorts::compute($course->id, $groupid);
+        foreach (['high', 'risk'] as $name) {
+            if (!$buckets['available']) {
+                $bundle[$name] = $empty;
+                continue;
+            }
+            $bucket = $buckets[$name];
+            if ($bucket['suppressed']) {
+                $bundle[$name] = ['population' => $bucket['count'], 'suppressed' => true, 'metrics' => []];
+                continue;
+            }
+            if (!$bucket['userids']) {
+                $bundle[$name] = $empty;
+                continue;
+            }
+            $members[$name] = array_values(array_intersect($trackable, $bucket['userids']));
+        }
+        foreach ($members as $name => $userids) {
+            if (!$userids) {
+                $bundle[$name] = $empty;
+            } else if (count($userids) < $floor) {
+                $bundle[$name] = ['population' => count($userids), 'suppressed' => true, 'metrics' => []];
+            } else {
+                $bundle[$name] = ['population' => count($userids), 'suppressed' => false, 'metrics' => []];
+                $activesets[$name] = array_flip($userids);
+            }
+        }
+        // Stable key order regardless of which branch filled each cohort first.
+        $bundle = ['all' => $bundle['all'], 'high' => $bundle['high'], 'risk' => $bundle['risk']];
+        if (!$activesets) {
+            return $bundle;
+        }
+
+        $metricsbyset = $DB->get_manager()->table_exists('local_datcursoheatmap_daily')
+            ? self::compute_matrix_multi($course, $start, $end, $activesets)
+            : self::compute_matrix_multi_from_raw_logs($course, $start, $end, $activesets);
+        foreach ($metricsbyset as $name => $metrics) {
+            $bundle[$name]['metrics'] = $metrics;
+        }
+        return $bundle;
+    }
+
+    /**
+     * ONE daily-table scan, folded into every active set's own per-cmid metrics.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
+     * @return array<string,array> Set name => per-cmid metrics, same shape as {@see self::fold_matrix_rows()}.
+     */
+    private static function compute_matrix_multi(\stdClass $course, int $start, int $end, array $sets): array {
+        global $DB;
+        $params = ['courseid' => $course->id, 'end' => $end, 'periodstart' => $start - DAYSECS];
+        $sql = "SELECT cmid, userid,
+                       SUM(clicks) AS clicks,
+                       SUM(seconds) AS seconds,
+                       MAX(maxscroll) AS maxscroll,
+                       SUM(views) AS views,
+                       SUM(rageclicks) AS rageclicks,
+                       SUM(deadclicks) AS deadclicks
+                  FROM {local_datcursoheatmap_daily}
+                 WHERE courseid = :courseid AND day < :end AND day > :periodstart
+              GROUP BY cmid, userid";
+        $recordset = $DB->get_recordset_sql($sql, $params);
+        $result = self::fold_matrix_rows_multi($recordset, get_fast_modinfo($course), true, $sets);
+        $recordset->close();
+        return $result;
+    }
+
+    /**
+     * Pre-upgrade fallback for {@see self::compute_matrix_multi()}: same (cmid, userid) grain over
+     * raw interaction logs, restricted in SQL to the union of every active set's userids.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
+     * @return array<string,array> Set name => per-cmid metrics.
+     */
+    private static function compute_matrix_multi_from_raw_logs(\stdClass $course, int $start, int $end, array $sets): array {
+        global $DB;
+        $union = [];
+        foreach ($sets as $set) {
+            $union += $set;
+        }
+        $userids = array_keys($union);
+        if (!$userids) {
+            return array_fill_keys(array_keys($sets), []);
+        }
+        [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'user');
+        $params = array_merge($inparams, ['courseid' => $course->id, 'starttime' => $start, 'endtime' => $end]);
+        $sql = "SELECT COALESCE(l.cmid, 0) AS cmid, l.userid,
+                       SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
+                       SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
+                       MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
+                       0 AS views, 0 AS rageclicks, 0 AS deadclicks
+                  FROM {local_datcursoheatmap_logs} l
+                 WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
+                       AND l.userid $insql
+              GROUP BY COALESCE(l.cmid, 0), l.userid";
+        $recordset = $DB->get_recordset_sql($sql, $params);
+        $result = self::fold_matrix_rows_multi($recordset, get_fast_modinfo($course), false, $sets);
+        $recordset->close();
+        return $result;
+    }
+
+    /**
+     * Fold (cmid, userid) grain records into per-set, per-cmid metrics in a SINGLE pass, instead of
+     * {@see self::fold_matrix_rows()}'s one-set-at-a-time shape.
+     *
+     * @param iterable $records Rows with cmid, userid, clicks, seconds, maxscroll, views, rageclicks, deadclicks.
+     * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
+     * @param bool $hasfrustration Whether rageclicks/deadclicks columns carry real data.
+     * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
+     * @return array<string,array> Set name => per-cmid metrics, same shape as {@see self::fold_matrix_rows()}.
+     */
+    private static function fold_matrix_rows_multi(iterable $records, \course_modinfo $modinfo, bool $hasfrustration, array $sets): array {
+        $result = array_fill_keys(array_keys($sets), []);
+        foreach ($records as $record) {
+            $cmid = (int) $record->cmid;
+            if ($cmid && !isset($modinfo->cms[$cmid])) {
+                continue;
+            }
+            $userid = (int) $record->userid;
+            $views = (int) $record->views;
+            $seconds = (float) $record->seconds;
+            $clicks = (int) $record->clicks;
+            $frustration = $hasfrustration ? ((int) $record->rageclicks + (int) $record->deadclicks) : 0;
+            $scroll = (float) $record->maxscroll;
+            $hasactivity = $views > 0 || $seconds > 0 || $clicks > 0;
+            foreach ($sets as $name => $set) {
+                if (!isset($set[$userid])) {
+                    continue;
+                }
+                if (!isset($result[$name][$cmid])) {
+                    $result[$name][$cmid] = ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'clicks' => 0,
+                        'frustration' => 0, 'reach' => 0, 'frustrationreach' => 0];
+                }
+                $result[$name][$cmid]['views'] += $views;
+                $result[$name][$cmid]['seconds'] += $seconds;
+                $result[$name][$cmid]['scroll'] = max($result[$name][$cmid]['scroll'], $scroll);
+                $result[$name][$cmid]['clicks'] += $clicks;
+                $result[$name][$cmid]['frustration'] += $frustration;
+                if ($hasactivity) {
+                    $result[$name][$cmid]['reach']++;
+                }
+                if ($hasactivity || $frustration > 0) {
+                    $result[$name][$cmid]['frustrationreach']++;
+                }
+            }
+        }
+        return $result;
     }
 
     /**
