@@ -1,0 +1,91 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datcursoheatmap/setting_availability
+
+    One "Disponibilidad por curso" / "Disponibilidad por categorías" card
+    (classes/admin/setting_availability.php, one instance per kind). A real radio group (fieldset/
+    legend, one native input per option) of 3 stacked mode cards -- all/hide/only -- plus a picker
+    shown only for hide/only (still posts while hidden, so a selection made under "hide" survives
+    switching to "only" and back). Every mode/header icon is a plain coloured text glyph, never an
+    emoji or an SVG: this avoids depending on an unverified core pix name on Moodle 4.5.
+
+    Example context (json):
+    {
+        "kind": "course",
+        "fullname": "s_local_datcursoheatmap_courseavailability",
+        "title": "Disponibilidad por curso",
+        "subtitle": "Controlá en qué cursos aparece el heatmap.",
+        "headerbadge": "C",
+        "error": "",
+        "iscourse": true,
+        "options": [
+            {"mode": "all", "tone": "ok", "badge": "○", "checked": true,
+             "title": "Todos los cursos (por defecto)", "desc": "El heatmap está disponible en todos los cursos."},
+            {"mode": "hide", "tone": "hide", "badge": "−", "checked": false,
+             "title": "Ocultar en cursos seleccionados", "desc": "El heatmap se oculta solo en los cursos que elijas."},
+            {"mode": "only", "tone": "only", "badge": "✓", "checked": false,
+             "title": "Mostrar solo en cursos seleccionados", "desc": "El heatmap está disponible solo en los cursos que elijas."}
+        ],
+        "pickerhidden": true,
+        "pickerlabel": "Cursos seleccionados",
+        "pickerhelp": "Escribí para buscar.",
+        "pickeroptions": [{"value": 5, "label": "Curso 5", "selected": true}]
+    }
+}}
+<div class="local-datcursoheatmap-availability" data-region="dchm-availability-card" data-kind="{{kind}}">
+    {{#error}}
+        <div class="alert alert-danger" role="alert">{{error}}</div>
+    {{/error}}
+    <div class="local-datcursoheatmap-availability-header">
+        <span class="local-datcursoheatmap-availability-headericon" aria-hidden="true">{{headerbadge}}</span>
+        <div class="local-datcursoheatmap-availability-headertext">
+            <p class="local-datcursoheatmap-availability-title">{{title}}</p>
+            <p class="local-datcursoheatmap-availability-subtitle">{{subtitle}}</p>
+        </div>
+    </div>
+    <fieldset class="local-datcursoheatmap-availability-fieldset">
+        <legend class="local-datcursoheatmap-availability-legend">
+            {{#str}}setting:availability:mode, local_datcursoheatmap{{/str}}
+        </legend>
+        {{#options}}
+        <label class="local-datcursoheatmap-availability-option{{#checked}} is-selected{{/checked}}"
+            data-region="dchm-availability-optioncard">
+            <input type="radio" class="local-datcursoheatmap-availability-radio"
+                name="{{fullname}}[mode]" value="{{mode}}" {{#checked}}checked{{/checked}}>
+            <span class="local-datcursoheatmap-availability-optionicon" data-tone="{{tone}}" aria-hidden="true">{{badge}}</span>
+            <span class="local-datcursoheatmap-availability-optiontext">
+                <span class="local-datcursoheatmap-availability-optiontitle">{{title}}</span>
+                <span class="local-datcursoheatmap-availability-optiondesc">{{desc}}</span>
+            </span>
+        </label>
+        {{/options}}
+    </fieldset>
+    <div class="local-datcursoheatmap-availability-picker" data-region="dchm-availability-picker"
+        {{#pickerhidden}}hidden{{/pickerhidden}}>
+        <label class="local-datcursoheatmap-availability-pickerlabel" for="{{fullname}}_ids">{{pickerlabel}}</label>
+        <select id="{{fullname}}_ids" class="local-datcursoheatmap-availability-pickerselect"
+            name="{{fullname}}[ids][]" multiple="multiple"
+            {{#iscourse}}data-requiredcapabilities="" data-exclude="1" data-limittoenrolled="0"
+            data-includefrontpage="0" data-onlywithcompletion="0"{{/iscourse}}>
+            {{#pickeroptions}}
+            <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+            {{/pickeroptions}}
+        </select>
+        <p class="local-datcursoheatmap-availability-pickerhelp">{{pickerhelp}}</p>
+    </div>
+</div>
