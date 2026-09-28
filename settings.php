@@ -103,7 +103,47 @@ if ($hassiteconfig) {
         $settings->add_tab($general);
     }
 
-    // ---- Tab 2: Retención y rendimiento ----
+    // ---- Tab 2: Disponibilidad ----
+    // Course/category availability (course-availability change): two multi-key admin_setting
+    // cards plus a nosave "current effect" summary. No DB read at parse time -- setting_availability
+    // and setting_availability_summary both defer all storage/DB work into their own
+    // get_setting()/output_html() (design: "settings.php ... There is no DB at parse time").
+    $availability = $hastabs
+        ? new admin_settingpage('local_datcursoheatmap_availability', get_string('setting:tab:availability', 'local_datcursoheatmap'))
+        : $settings;
+
+    if (!$hastabs) {
+        $availability->add(new admin_setting_heading(
+            'local_datcursoheatmap/availabilityheading',
+            get_string('setting:tab:availability', 'local_datcursoheatmap'),
+            ''
+        ));
+    }
+
+    $availability->add(new \local_datcursoheatmap\admin\setting_availability(
+        'local_datcursoheatmap/courseavailability',
+        get_string('setting:courseavailability', 'local_datcursoheatmap'),
+        get_string('setting:courseavailability_desc', 'local_datcursoheatmap'),
+        'course'
+    ));
+
+    $availability->add(new \local_datcursoheatmap\admin\setting_availability(
+        'local_datcursoheatmap/categoryavailability',
+        get_string('setting:categoryavailability', 'local_datcursoheatmap'),
+        get_string('setting:categoryavailability_desc', 'local_datcursoheatmap'),
+        'category'
+    ));
+
+    $availability->add(new \local_datcursoheatmap\admin\setting_availability_summary(
+        'local_datcursoheatmap/availabilitysummary',
+        get_string('setting:availabilitysummary', 'local_datcursoheatmap')
+    ));
+
+    if ($hastabs) {
+        $settings->add_tab($availability);
+    }
+
+    // ---- Tab 3: Retención y rendimiento ----
     $retention = $hastabs
         ? new admin_settingpage('local_datcursoheatmap_retention', get_string('setting:tab:retention', 'local_datcursoheatmap'))
         : $settings;
@@ -175,7 +215,7 @@ if ($hassiteconfig) {
         $settings->add_tab($retention);
     }
 
-    // ---- Tab 3: Cohortes ----
+    // ---- Tab 4: Cohortes ----
     // Cohort thresholds (P1, spec/Cohorts): plain settings per DD15, no upgrade step required.
     $cohorts = $hastabs
         ? new admin_settingpage('local_datcursoheatmap_cohorts', get_string('setting:tab:cohorts', 'local_datcursoheatmap'))
@@ -209,7 +249,7 @@ if ($hassiteconfig) {
         $settings->add_tab($cohorts);
     }
 
-    // ---- Tab 4: Salud de datos (D15) ----
+    // ---- Tab 5: Salud de datos (D15) ----
     // Site-admin only, deliberately not gated by 'local/datcursoheatmap:viewreport' since it
     // reports plugin-wide operational state, not any one course's data -- consistent with the
     // capability this tab's settings page (and the whole $hassiteconfig block) is already under.
