@@ -21,8 +21,12 @@
     (classes/admin/setting_availability.php, one instance per kind). A real radio group (fieldset/
     legend, one native input per option) of 3 stacked mode cards -- all/hide/only -- plus a picker
     shown only for hide/only (still posts while hidden, so a selection made under "hide" survives
-    switching to "only" and back). Every mode/header icon is a plain coloured text glyph, never an
-    emoji or an SVG: this avoids depending on an unverified core pix name on Moodle 4.5.
+    switching to "only" and back). Every mode/header icon is a core Font Awesome 6 glyph (FA6 is the
+    version Moodle 4.4+/5.x ships, confirmed in lib/thirdpartylibs.xml and the theme_boost fontawesome
+    scss), rendered with the plain `fa fa-<name>` class pair -- the same backward-compatible prefix
+    core's own templates use (e.g. lib/templates/add_block_button.mustache), NOT `fa-solid fa-<name>`
+    (core never uses that prefix in a template). The icon is decorative only (aria-hidden="true"); the
+    option title/desc text carries the meaning.
 
     Example context (json):
     {
@@ -30,15 +34,15 @@
         "fullname": "s_local_datcursoheatmap_courseavailability",
         "title": "Disponibilidad por curso",
         "subtitle": "Controlá en qué cursos aparece el heatmap.",
-        "headerbadge": "C",
+        "headericon": "fa-graduation-cap",
         "error": "",
         "iscourse": true,
         "options": [
-            {"mode": "all", "tone": "ok", "badge": "○", "checked": true,
+            {"mode": "all", "tone": "ok", "icon": "fa-earth-americas", "checked": true,
              "title": "Todos los cursos (por defecto)", "desc": "El heatmap está disponible en todos los cursos."},
-            {"mode": "hide", "tone": "hide", "badge": "−", "checked": false,
+            {"mode": "hide", "tone": "hide", "icon": "fa-circle-minus", "checked": false,
              "title": "Ocultar en cursos seleccionados", "desc": "El heatmap se oculta solo en los cursos que elijas."},
-            {"mode": "only", "tone": "only", "badge": "✓", "checked": false,
+            {"mode": "only", "tone": "only", "icon": "fa-circle-check", "checked": false,
              "title": "Mostrar solo en cursos seleccionados", "desc": "El heatmap está disponible solo en los cursos que elijas."}
         ],
         "pickerhidden": true,
@@ -52,7 +56,9 @@
         <div class="alert alert-danger" role="alert">{{error}}</div>
     {{/error}}
     <div class="local-datcursoheatmap-availability-header">
-        <span class="local-datcursoheatmap-availability-headericon" aria-hidden="true">{{headerbadge}}</span>
+        <span class="local-datcursoheatmap-availability-headericon">
+            <i class="fa {{headericon}}" aria-hidden="true"></i>
+        </span>
         <div class="local-datcursoheatmap-availability-headertext">
             <p class="local-datcursoheatmap-availability-title">{{title}}</p>
             <p class="local-datcursoheatmap-availability-subtitle">{{subtitle}}</p>
@@ -67,7 +73,9 @@
             data-region="dchm-availability-optioncard">
             <input type="radio" class="local-datcursoheatmap-availability-radio"
                 name="{{fullname}}[mode]" value="{{mode}}" {{#checked}}checked{{/checked}}>
-            <span class="local-datcursoheatmap-availability-optionicon" data-tone="{{tone}}" aria-hidden="true">{{badge}}</span>
+            <span class="local-datcursoheatmap-availability-optionicon" data-tone="{{tone}}">
+                <i class="fa {{icon}}" aria-hidden="true"></i>
+            </span>
             <span class="local-datcursoheatmap-availability-optiontext">
                 <span class="local-datcursoheatmap-availability-optiontitle">{{title}}</span>
                 <span class="local-datcursoheatmap-availability-optiondesc">{{desc}}</span>

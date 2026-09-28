@@ -1598,15 +1598,14 @@ body.local-datcursoheatmap-noscroll {
  * shows the 3 mode cards STACKED vertically at every width ("3 stacked radio cards"), never side by
  * side, so that is what these rules produce. Flagged for sdd-verify.
  *
- * No emoji, no SVG, no core pix dependency for any icon here (mode/header glyphs are plain
- * currentColor-independent, individually-coloured text characters) -- this plugin's own codebase
- * has zero pix_icon() usage anywhere else, and Moodle 4.5's exact pix availability could not be
- * verified from this offline worktree, so the documented fallback (design task 2.3: "substitute a
- * plain text badge, no emoji/SVG") is applied directly rather than risking a broken icon reference.
+ * Mode/header glyphs are core Font Awesome 6 icons (`<i class="fa fa-...">`, aria-hidden), not
+ * pix_icon() -- this plugin's own codebase has zero pix_icon() usage anywhere else, and Moodle
+ * 4.4+/5.x ships FA6 (confirmed in lib/thirdpartylibs.xml, version 6.7.2). The icon is colour-only
+ * decoration; the option title/desc text carries the meaning.
  *
  * Contrast (WCAG relative-luminance formula, computed by hand, not eyeballed):
  *   --dchm-avail-ok   #18834c on white: 4.78:1 (already verified elsewhere in this file as the
- *                      shared heat-2 swatch) -- passes AA (4.5:1) for the option-title/badge text.
+ *                      shared heat-2 swatch) -- passes AA (4.5:1) for the option-title text/icon.
  *   --dchm-avail-hide #b85600 on white: 4.80:1 -- passes AA.
  *   --dchm-avail-only #6f42c1 on white: 6.51:1 -- passes AA with margin.
  *   Option description text uses var(--bs-secondary-color, #6a737b): 4.82:1 on white -- passes AA.
@@ -1647,7 +1646,6 @@ body.local-datcursoheatmap-noscroll {
     border-radius: .5rem;
     background: #ece9fb;
     color: #6f42c1;
-    font-weight: 700;
     font-size: 1.1rem;
 }
 
@@ -1716,7 +1714,7 @@ body.local-datcursoheatmap-noscroll {
     width: 1.75rem;
     height: 1.75rem;
     border-radius: 999px;
-    font-weight: 700;
+    font-size: 1rem;
     background: var(--bs-tertiary-bg, var(--bs-light, #f4f2fb));
 }
 

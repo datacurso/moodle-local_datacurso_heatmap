@@ -163,7 +163,7 @@ final class setting_availability extends \admin_setting {
             $options[] = [
                 'mode' => $optionmode,
                 'tone' => $tone,
-                'badge' => ['ok' => '○', 'hide' => '−', 'only' => '✓'][$tone],
+                'icon' => ['ok' => 'fa-earth-americas', 'hide' => 'fa-circle-minus', 'only' => 'fa-circle-check'][$tone],
                 'checked' => $mode === $optionmode,
                 'title' => get_string("setting:availability:{$this->kind}:{$optionmode}", 'local_datcursoheatmap'),
                 'desc' => get_string("setting:availability:{$this->kind}:{$optionmode}_desc", 'local_datcursoheatmap'),
@@ -198,7 +198,7 @@ final class setting_availability extends \admin_setting {
             'fullname' => $fullname,
             'title' => $this->visiblename,
             'subtitle' => $this->description,
-            'headerbadge' => $iscourse ? 'C' : 'K',
+            'headericon' => $iscourse ? 'fa-graduation-cap' : 'fa-folder-tree',
             'error' => $error,
             'options' => $options,
             'pickerhidden' => $mode === 'all',
