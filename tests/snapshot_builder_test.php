@@ -158,9 +158,13 @@ final class snapshot_builder_test extends \advanced_testcase {
 
     /** With every compute slot busy, build_course() yields (it holds one slot for the bundle). */
     public function test_build_course_yields_when_no_slot_is_free(): void {
-        global $DB;
+        global $DB, $CFG;
         $this->resetAfterTest();
         set_config('computeslots', 1, 'local_datcursoheatmap');
+        // The mysql/mariadb lock factory's GET_LOCK() is reentrant for the SAME connection: a fresh
+        // factory instance (compute_guard's own) would silently re-acquire a slot THIS test already
+        // holds. Force the row-based factory so the simulated busy slot is a real mutex.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
         $course = $this->getDataGenerator()->create_course();
         $held = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap')->get_lock('computeslot_0', 0);
         $this->assertNotFalse($held);
@@ -175,8 +179,11 @@ final class snapshot_builder_test extends \advanced_testcase {
 
     /** build_course() returns false (does nothing) when another build already holds the lock. */
     public function test_build_course_yields_to_an_existing_lock(): void {
-        global $DB;
+        global $DB, $CFG;
         $this->resetAfterTest();
+        // See test_build_course_yields_when_no_slot_is_free(): force a non-reentrant lock factory
+        // so the simulated "another build already holds this course's lock" is a real mutex.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
         $course = $this->getDataGenerator()->create_course();
 
         $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');

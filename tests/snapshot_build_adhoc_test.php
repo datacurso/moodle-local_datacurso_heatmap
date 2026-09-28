@@ -138,9 +138,13 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
 
     /** With every compute slot busy, the build re-queues itself (attempt 1) instead of vanishing. */
     public function test_slots_busy_requeues_with_attempt_counter(): void {
-        global $DB;
+        global $DB, $CFG;
         $this->resetAfterTest();
         set_config('computeslots', 1, 'local_datcursoheatmap');
+        // The mysql/mariadb lock factory's GET_LOCK() is reentrant for the SAME connection: a fresh
+        // factory instance (compute_guard's own) would silently re-acquire a slot THIS test already
+        // holds. Force the row-based factory so the simulated busy slot is a real mutex.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
         $course = $this->getDataGenerator()->create_course();
         $held = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap')->get_lock('computeslot_0', 0);
         $this->assertNotFalse($held);
@@ -154,7 +158,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         }
 
         $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
-        $queued = $DB->get_records('task_adhoc', ['classname' => 'local_datcursoheatmap\\task\\snapshot_build_adhoc']);
+        $queued = $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']);
         $this->assertCount(1, $queued);
         $this->assertSame(1, (int) json_decode(reset($queued)->customdata)->attempt);
     }
