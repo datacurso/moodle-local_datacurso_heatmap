@@ -128,6 +128,15 @@ final class calendar {
      *      coveredfrom?: int, hours?: array}
      */
     public static function grid_payload(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        // Report-snapshots: clamp BEFORE routing through snapshot::fetch(), never inside the
+        // uncached compute closure -- fetch()'s own custom-range classification (design/Staleness
+        // policy: a custom range over MAX_INLINE_CUSTOM_DAYS always goes adhoc) must see the SAME
+        // bounded window this method actually builds, or a raw caller skipping view.php's own
+        // clamp (report::MAX_CALENDAR_RANGE_DAYS) would get routed to "always adhoc" for a range
+        // that is, once clamped, well within the inline-compute limit.
+        if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
+            $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
+        }
         if (!snapshot::available() && !snapshot::building()) {
             return self::grid_payload_uncached($course, $start, $end, $groupid);
         }
@@ -210,6 +219,11 @@ final class calendar {
      *              in ascending order.
      */
     public static function daily_trend(\stdClass $course, int $start, int $end, int $groupid = 0): array {
+        // Report-snapshots: same reason as {@see self::grid_payload()} -- clamp BEFORE fetch()
+        // classifies the range, not inside the uncached compute closure.
+        if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
+            $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
+        }
         if (!snapshot::available() && !snapshot::building()) {
             return self::daily_trend_uncached($course, $start, $end, $groupid);
         }
@@ -246,6 +260,21 @@ final class calendar {
         }
         $trackableset = array_flip($trackable);
 
+        // Bugfix (calendar_build_test coverage): $start/$end are half-open Unix timestamps aligned
+        // to LOCAL-timezone midnights ({@see \local_datcursoheatmap\local\report::date_filters()}).
+        // Both are shifted by the exact same timezone offset, so ($end - $start) is always an EXACT
+        // multiple of DAYSECS regardless of that offset -- the day COUNT must be derived from that
+        // difference, never from comparing a UTC-realigned $cursor against the still
+        // offset-shifted $end (the old `for ($cursor = ...; $cursor < $end; ...)` loop re-aligned
+        // only the start to UTC midnight and then compared against the untouched, locally-shifted
+        // $end, which silently added one extra day for any non-UTC timezone with a positive offset).
+        // $aligned (UTC midnight of $start's own calendar day) is <= $start whenever the offset is
+        // non-zero, so it must ALSO be the query's lower bound below -- querying with the original,
+        // still-offset $start would silently exclude that first UTC-aligned day's own row(s)
+        // (`day` >= a timestamp a few hours AFTER that row's own `day` value).
+        $numdays = (int) round(($end - $start) / DAYSECS);
+        $aligned = $start - ($start % DAYSECS);
+
         // `day` is midnight UTC (see aggregator::stage_daily()'s own $dayexpr), so days are keyed
         // and iterated in UTC here too, same convention every other daily-table reader in this
         // plugin already relies on -- never re-derived per the teacher's own timezone, which the
@@ -253,7 +282,7 @@ final class calendar {
         $recordset = $DB->get_recordset_sql(
             'SELECT DISTINCT day, userid FROM {local_datcursoheatmap_daily}
               WHERE courseid = :courseid AND day >= :start AND day < :end',
-            ['courseid' => $course->id, 'start' => $start, 'end' => $end]
+            ['courseid' => $course->id, 'start' => $aligned, 'end' => $end]
         );
         $byday = [];
         foreach ($recordset as $row) {
@@ -266,7 +295,8 @@ final class calendar {
         $recordset->close();
 
         $days = [];
-        for ($cursor = $start - ($start % DAYSECS); $cursor < $end; $cursor += DAYSECS) {
+        for ($i = 0; $i < $numdays; $i++) {
+            $cursor = $aligned + ($i * DAYSECS);
             $days[] = [
                 'date' => gmdate('Y-m-d', $cursor),
                 'count' => isset($byday[$cursor]) ? count($byday[$cursor]) : 0,

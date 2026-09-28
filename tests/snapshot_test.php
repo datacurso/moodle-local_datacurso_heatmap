@@ -94,12 +94,12 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertSame(0, $calls, 'stale must serve the OLD payload, not recompute inline');
         $this->assertSame(1, $result['population']);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => 'local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
 
         // A second stale hit for the SAME key must not queue a second adhoc task (dedupe).
         snapshot::reset_request_state();
         snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 3, 'suppressed' => false, 'metrics' => []]);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => 'local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
     }
 
     /** A cacherev mismatch is treated as stale, same as a datarev mismatch. */
@@ -179,9 +179,13 @@ final class snapshot_test extends \advanced_testcase {
 
     /** With every compute slot busy, a missing row queues an adhoc build and throws pending. */
     public function test_missing_with_slots_busy_queues_adhoc_and_throws_pending(): void {
-        global $DB;
+        global $DB, $CFG;
         $this->resetAfterTest();
         set_config('computeslots', 1, 'local_datcursoheatmap');
+        // The mysql/mariadb lock factory's GET_LOCK() is reentrant for the SAME connection: a fresh
+        // factory instance (compute_guard's own) would silently re-acquire a slot THIS test already
+        // holds. Force the row-based factory so the simulated busy slot is a real mutex.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
@@ -199,7 +203,7 @@ final class snapshot_test extends \advanced_testcase {
             }
             $this->assertTrue($threw);
             $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
-            $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => 'local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+            $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
         } finally {
             $held->release();
         }
@@ -227,7 +231,7 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertTrue($threw);
         $this->assertSame(0, $calls);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => 'local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
     }
 
     /** With the kill switch off, snapshot::fetch() is a pure passthrough: zero rows ever written. */

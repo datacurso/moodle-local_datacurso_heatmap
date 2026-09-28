@@ -29,8 +29,15 @@ defined('MOODLE_INTERNAL') || die();
 final class compute_guard_test extends \advanced_testcase {
     /** With every global slot already held, run() returns null instead of computing. */
     public function test_returns_null_when_all_slots_busy(): void {
+        global $CFG;
         $this->resetAfterTest();
         set_config('computeslots', 2, 'local_datcursoheatmap');
+        // The mysql/mariadb lock factory's GET_LOCK() is reentrant for the SAME connection/session
+        // (a fresh lock_factory instance, like the one compute_guard::run() creates internally, can
+        // re-acquire a resourcekey THIS test already holds): force the row-based factory so "held
+        // elsewhere" is a real, connection-independent mutex, the way two separate PHP-FPM workers
+        // (two separate DB connections) would actually contend for it in production.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
 
         $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
         $held = [$factory->get_lock('computeslot_0', 0), $factory->get_lock('computeslot_1', 0)];
@@ -63,8 +70,14 @@ final class compute_guard_test extends \advanced_testcase {
 
     /** Two callers racing the SAME key: only one computes, the other is turned away with null. */
     public function test_per_key_single_flight_turns_away_a_concurrent_same_key_caller(): void {
+        global $CFG;
         $this->resetAfterTest();
         set_config('computeslots', 2, 'local_datcursoheatmap');
+        // See test_returns_null_when_all_slots_busy(): the mysql/mariadb lock factory's GET_LOCK()
+        // is reentrant for the SAME connection, so a fresh factory instance (compute_guard::run()'s
+        // own) would silently re-acquire a key THIS test already holds. Force the row-based factory
+        // so the simulated "another caller" is a real, connection-independent mutex.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
 
         $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
         $samekey = 'course:1:matrix:last30';
