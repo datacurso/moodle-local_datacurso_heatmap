@@ -31,6 +31,9 @@ final class cohorts_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
+        // Report-snapshots: the snapshot layer's per-request statics (memo, crev memo) survive
+        // resetAfterTest() and course ids repeat across tests; clear them like population's.
+        report::reset_request_cache();
     }
 
     /**

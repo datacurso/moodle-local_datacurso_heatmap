@@ -1,0 +1,52 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datcursoheatmap/setting_availability_summary
+
+    The nosave "current effect" panel (classes/admin/setting_availability_summary.php): a live,
+    server-rendered-first summary of the two availability cards' combined effect, plus a static
+    explanation list. The JSON island below carries the SAME localized line templates (with plain
+    {count}/{list}/{more} placeholders, not Moodle's own {$a} syntax) that amd/src/
+    availability_setting.js re-interpolates client-side, so the two never drift apart (design:
+    "Live summary parity").
+
+    Example context (json):
+    {
+        "summaryheading": "Efecto actual",
+        "effectsheading": "Qué pasa cuando deshabilitás un curso o categoría",
+        "summarylines": ["El heatmap está disponible en todos los cursos."],
+        "effects": [{"text": "Un curso deshabilitado no tiene seguimiento, ingestión ni precálculo de reportes."}],
+        "stringsjson": "{\"all\":\"El heatmap está disponible en todos los cursos.\"}"
+    }
+}}
+<div class="local-datcursoheatmap-availability-summarycard">
+    <h4 class="local-datcursoheatmap-availability-summaryheading">{{summaryheading}}</h4>
+    <ul class="local-datcursoheatmap-availability-summary" aria-live="polite" data-region="dchm-availability-summary">
+        {{#summarylines}}
+        <li>{{.}}</li>
+        {{/summarylines}}
+    </ul>
+    <div class="local-datcursoheatmap-availability-effects">
+        <h4 class="local-datcursoheatmap-availability-effectsheading">{{effectsheading}}</h4>
+        <ul>
+            {{#effects}}
+            <li>{{text}}</li>
+            {{/effects}}
+        </ul>
+    </div>
+    <script type="application/json" data-region="dchm-availability-strings">{{{stringsjson}}}</script>
+</div>

@@ -47,6 +47,7 @@ final class refresh {
     public static function request(int $courseid): array {
         $context = \context_course::instance($courseid);
         require_capability('local/datcursoheatmap:viewreport', $context);
+        availability::require_enabled($courseid);
 
         $cache = \cache::make('local_datcursoheatmap', 'refreshthrottle');
         $key = 'course_' . $courseid;
@@ -57,6 +58,10 @@ final class refresh {
         }
 
         $cache->set($key, $now);
+        // Report-snapshots: flag the course for rebuild (without faking a data change) so the
+        // queued run's prebuild stage picks it first (dirty DESC) and the "Datos de hace X" label
+        // refreshes. Behind the SAME throttle above; a clean no-op before the crev schema exists.
+        course_revision::mark_dirty($courseid);
         \core\task\manager::queue_adhoc_task(new \local_datcursoheatmap\task\aggregate_now_adhoc(), true);
         return ['queued' => true, 'retryafter' => 0];
     }

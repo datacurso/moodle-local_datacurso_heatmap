@@ -202,6 +202,73 @@ final class observer_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $kept]));
     }
 
+    /**
+     * Seed one snapshot row for a course (report-snapshots).
+     *
+     * @param int $courseid Course the row belongs to.
+     * @return void
+     */
+    private function create_snapshot(int $courseid): void {
+        global $DB;
+        $DB->insert_record('local_datcursoheatmap_snap', (object) [
+            'courseid' => $courseid, 'groupid' => 0, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
+            'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
+            'payload' => '{"v":1,"data":[]}', 'builtat' => time(), 'buildms' => 0,
+        ]);
+    }
+
+    /** Report-snapshots: course deletion also removes its snapshot and revision rows, only its own. */
+    public function test_course_deleted_cascades_to_snapshots_and_revision(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $othercourse = $generator->create_course();
+        $this->create_snapshot($course->id);
+        $this->create_snapshot($othercourse->id);
+        \local_datcursoheatmap\local\course_revision::bump([$course->id, $othercourse->id]);
+        $event = \core\event\course_deleted::create([
+            'objectid' => $course->id,
+            'courseid' => $course->id,
+            'context' => \context_course::instance($course->id),
+            'other' => ['fullname' => $course->fullname],
+        ]);
+        $this->assertTrue(delete_course($course, false));
+
+        observer::course_deleted($event);
+
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $othercourse->id]));
+        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $othercourse->id]));
+    }
+
+    /** Without the snapshot schema (pre-bump live site), course deletion still works. */
+    public function test_course_deleted_noops_gracefully_without_snapshot_schema(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $dbman = $DB->get_manager();
+        foreach (['local_datcursoheatmap_snap', 'local_datcursoheatmap_crev'] as $name) {
+            $dbman->drop_table(new \xmldb_table($name));
+        }
+
+        try {
+            $generator = $this->getDataGenerator();
+            $student = $generator->create_user();
+            $course = $generator->create_course();
+            $this->create_log($course->id, $student->id);
+
+            $this->assertTrue(delete_course($course, false));
+
+            $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['courseid' => $course->id]));
+        } finally {
+            $this->restore_table_from_install_xml('local_datcursoheatmap_snap');
+            $this->restore_table_from_install_xml('local_datcursoheatmap_crev');
+        }
+    }
+
     /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;

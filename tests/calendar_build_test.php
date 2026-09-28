@@ -38,10 +38,14 @@ final class calendar_build_test extends \advanced_testcase {
      * different, 2-student course that happens to land on the same id), exactly the kind of
      * cross-test pollution population_test::setUp(), report_page_test::setUp() and friends already
      * guard against.
+     *
+     * Report-snapshots: the snapshot layer's per-request statics (memo, crev memo) survive
+     * resetAfterTest() the same way and must be cleared alongside population's for the same reason.
      */
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
+        report::reset_request_cache();
     }
 
     /** A course + one trackable student, with `mincohortsize` relaxed to 1 so results are never suppressed. */

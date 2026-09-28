@@ -78,6 +78,55 @@ final class refresh_test extends \advanced_testcase {
         $this->assertTrue($result['queued']);
     }
 
+    /** Report-snapshots: an accepted refresh marks the course dirty without faking a data change. */
+    public function test_refresh_marks_course_dirty_without_bumping_datarev(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        \local_datcursoheatmap\local\course_revision::bump([$course->id]);
+        $DB->set_field('local_datcursoheatmap_crev', 'dirty', 0, ['courseid' => $course->id]);
+        $this->setUser($this->enrol_teacher($course));
+
+        refresh::request($course->id);
+
+        $row = $DB->get_record('local_datcursoheatmap_crev', ['courseid' => $course->id]);
+        $this->assertSame(1, (int) $row->dirty);
+        $this->assertSame(1, (int) $row->datarev);
+    }
+
+    /** A throttled refresh does not even touch the dirty flag (same throttle, reused). */
+    public function test_throttled_refresh_does_not_mark_dirty(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $this->setUser($this->enrol_teacher($course));
+        refresh::request($course->id);
+        $DB->set_field('local_datcursoheatmap_crev', 'dirty', 0, ['courseid' => $course->id]);
+
+        $result = refresh::request($course->id);
+
+        $this->assertFalse($result['queued']);
+        $this->assertSame(0, (int) $DB->get_field('local_datcursoheatmap_crev', 'dirty', ['courseid' => $course->id]));
+    }
+
+    /** A disabled course's refresh request is rejected and nothing is queued. */
+    public function test_refresh_rejected_for_disabled_course(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->enrol_teacher($course);
+        $this->setUser($teacher);
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        \local_datcursoheatmap\local\availability::reset_cache();
+
+        $this->expectException(\moodle_exception::class);
+        try {
+            refresh::request($course->id);
+        } finally {
+            $this->assertEmpty(\core\task\manager::get_adhoc_tasks(aggregate_now_adhoc::class));
+        }
+    }
+
     /** Without the capability, the request is rejected and nothing is queued. */
     public function test_capability_required(): void {
         $this->resetAfterTest();

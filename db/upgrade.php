@@ -54,7 +54,73 @@ function xmldb_local_datcursoheatmap_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026092800, 'local', 'datcursoheatmap');
     }
 
+    if ($oldversion < 2026092900) {
+        create_snapshot_tables($dbman);
+
+        upgrade_plugin_savepoint(true, 2026092900, 'local', 'datcursoheatmap');
+    }
+
     return true;
+}
+
+/**
+ * Report snapshots (2026092900): create `local_datcursoheatmap_snap` (prebuilt report payloads) and
+ * `local_datcursoheatmap_crev` (per-course data revision / dirty / view bookkeeping).
+ *
+ * The code that reads and writes both tables ({@see \local_datcursoheatmap\local\snapshot},
+ * {@see \local_datcursoheatmap\local\course_revision}) is live-mounted before this step runs and
+ * guards every access on `table_exists()`, so the site behaves exactly as before until this step
+ * creates them. The definitions MUST match db/install.xml field for field.
+ *
+ * `crev.courseid` is one row per course: it is declared as a single foreign-unique KEY rather than
+ * a foreign KEY plus a separate UNIQUE index on the same column, because XMLDB rejects an index
+ * whose field set equals an existing key's (same gotcha as the daily table's userid key above).
+ *
+ * Idempotent: each table is created only if it does not exist yet, so a retried CLI upgrade is a
+ * no-op the second time.
+ *
+ * @param \database_manager $dbman Manager bound to the current DB connection.
+ * @return void
+ */
+function create_snapshot_tables(\database_manager $dbman): void {
+    $snap = new xmldb_table('local_datcursoheatmap_snap');
+    $snap->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+    $snap->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $snap->add_field('viewkey', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('variant', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('windowstart', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('windowend', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('datarev', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('cacherev', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('settingshash', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('payload', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('builtat', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+    $snap->add_field('buildms', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $snap->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $snap->add_key('courseid', XMLDB_KEY_FOREIGN, ['courseid'], 'course', ['id']);
+    $snap->add_index('courseid-groupid-viewkey-variant', XMLDB_INDEX_UNIQUE,
+        ['courseid', 'groupid', 'viewkey', 'variant']);
+    $snap->add_index('builtat', XMLDB_INDEX_NOTUNIQUE, ['builtat']);
+    if (!$dbman->table_exists($snap)) {
+        $dbman->create_table($snap);
+    }
+
+    $crev = new xmldb_table('local_datcursoheatmap_crev');
+    $crev->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+    $crev->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+    $crev->add_field('datarev', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $crev->add_field('dirty', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1');
+    $crev->add_field('gradefp', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL, null, null);
+    $crev->add_field('lastviewed', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $crev->add_field('lastbuilt', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $crev->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+    $crev->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $crev->add_key('courseid', XMLDB_KEY_FOREIGN_UNIQUE, ['courseid'], 'course', ['id']);
+    $crev->add_index('lastviewed', XMLDB_INDEX_NOTUNIQUE, ['lastviewed']);
+    if (!$dbman->table_exists($crev)) {
+        $dbman->create_table($crev);
+    }
 }
 
 /**

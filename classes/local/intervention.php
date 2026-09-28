@@ -54,6 +54,7 @@ final class intervention {
     public static function require_intervene(int $courseid): \context_course {
         $context = \context_course::instance($courseid);
         require_capability('local/datcursoheatmap:intervene', $context);
+        availability::require_enabled($courseid);
         return $context;
     }
 

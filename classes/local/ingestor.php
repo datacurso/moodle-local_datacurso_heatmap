@@ -97,8 +97,11 @@ final class ingestor {
         }
         if (!\local_datcursoheatmap\local\config::is_enabled()) {
             // Ignored, not rejected: a client that has not reloaded its config yet is not abusive.
+            // This global-off precedence check stays FIRST, ahead of the per-course availability
+            // check below (a client is never told which of the two reasons applies).
             return 0;
         }
+        \local_datcursoheatmap\local\availability::require_enabled($courseid);
 
         $now = time();
         $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();

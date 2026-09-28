@@ -21,6 +21,8 @@ use local_datcursoheatmap\local\cohorts;
 use local_datcursoheatmap\local\course_map;
 use local_datcursoheatmap\local\intervention;
 use local_datcursoheatmap\local\report;
+use local_datcursoheatmap\local\snapshot;
+use local_datcursoheatmap\local\snapshot_pending;
 
 /**
  * Assembles the B8 report page: the report's own course map (no iframe, DD7/DD13) with heat
@@ -125,7 +127,26 @@ final class report_page implements \renderable, \templatable {
         // DD14: one matrix query already carries every metric's columns per cmid, so a single
         // call (itself cached by report::matrix()) is enough for every offered metric, not one
         // call per metric name.
-        $matrix = report::matrix($this->course, $start, $end, $this->groupid, $this->cohort);
+
+        // Report snapshots: the map tab's own "Calculando…" state. When its snapshot is missing and
+        // cannot be computed inline, report::matrix() throws snapshot_pending (an adhoc build is
+        // already queued): the tab renders templates/snapshot_pending.mustache instead of the map,
+        // and every downstream consumer below sees the same empty, unsuppressed shape matrix()
+        // itself returns for "no population" -- so nothing else on the page needs a special case.
+        // One snapshot row carries all three cohorts, so the 'high'/'risk' calls below are served
+        // by the SAME fetch; they are only skipped once the first call already came back pending.
+        $emptymatrix = ['population' => 0, 'suppressed' => false, 'metrics' => []];
+        $mappending = null;
+        try {
+            $matrix = report::matrix($this->course, $start, $end, $this->groupid, $this->cohort);
+        } catch (snapshot_pending $exception) {
+            $mappending = [
+                'groupid' => $this->groupid,
+                'since' => (int) ($this->extra['pendingsince'] ?? time()),
+                'keys' => implode(',', $exception->keys),
+            ];
+            $matrix = $emptymatrix;
+        }
         $population = $matrix['population'];
         $suppressed = $matrix['suppressed'];
 
@@ -153,8 +174,18 @@ final class report_page implements \renderable, \templatable {
         // it enforces the exact same k-anonymity gate ({@see \local_datcursoheatmap\local\config
         // ::min_cohort_size()}) the rest of this report already relies on -- a suppressed bucket
         // here means "hidden to protect privacy", never a partial/inferred number.
-        $highmatrix = report::matrix($this->course, $start, $end, $this->groupid, 'high');
-        $riskmatrix = report::matrix($this->course, $start, $end, $this->groupid, 'risk');
+        $highmatrix = $emptymatrix;
+        $riskmatrix = $emptymatrix;
+        if ($mappending === null) {
+            try {
+                $highmatrix = report::matrix($this->course, $start, $end, $this->groupid, 'high');
+                $riskmatrix = report::matrix($this->course, $start, $end, $this->groupid, 'risk');
+            } catch (snapshot_pending $exception) {
+                // Detail-panel cohort bars only: degrade to "not available", never block the map.
+                $highmatrix = $emptymatrix;
+                $riskmatrix = $emptymatrix;
+            }
+        }
         // Polish round 2 / item 4 root-cause fix: this used to read `!$highmatrix['suppressed'] &&
         // !$riskmatrix['suppressed']`, but matrix() returns its own zero-valued, suppressed=FALSE
         // `$empty` shape both when a cohort is genuinely disabled (no course grade item at all,
@@ -166,7 +197,7 @@ final class report_page implements \renderable, \templatable {
         // usable course grade item AND both grade cohorts individually clear k-anonymity", exactly
         // matching {@see \local_datcursoheatmap\output\report_page_test}'s own
         // "no course grade item -> hascohorthiddentext" expectation.
-        $cohortbuckets = cohorts::compute($this->course->id, $this->groupid);
+        $cohortbuckets = self::cohort_meta($this->course->id, $this->groupid);
         $cohortcompareavailable = $cohortbuckets['available']
             && !$cohortbuckets['high']['suppressed']
             && !$cohortbuckets['risk']['suppressed'];
@@ -273,10 +304,11 @@ final class report_page implements \renderable, \templatable {
         $exportedsections = $suppressed ? [] : $this->export_sections($trackablesections, $cms);
         $singlecm = (!$suppressed && $map['singlecmid'] !== null) ? ($cms[$map['singlecmid']] ?? null) : null;
 
-        $cohortsdata = cohorts::compute($this->course->id, $this->groupid);
+        $cohortsdata = $cohortbuckets;
 
         $context = [
             'courseid' => $this->course->id,
+            'mappending' => $mappending,
             'legendmin' => 0,
             'legendmax' => 100,
             'legendswatches' => self::legend_swatches($this->metric),
@@ -488,7 +520,7 @@ final class report_page implements \renderable, \templatable {
             $this->extra['rawcalendar'] ?? null,
             $this->extra['rawcalendartrend'] ?? null,
             $this->build_calendar_trend_chart($output, $this->extra['rawcalendartrend'] ?? null)
-        ) + ['filters' => $this->extra['calfilters'] ?? null];
+        ) + ['filters' => $this->extra['calfilters'] ?? null, 'pending' => $this->extra['calpending'] ?? null];
         $context['compare'] = $this->export_compare($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
 
@@ -497,15 +529,65 @@ final class report_page implements \renderable, \templatable {
         // opening the Hallazgos tab.
         $severityrank = ['high' => 0, 'warn' => 1, 'info' => 2];
 
+        // Report snapshots: the status card's freshness line. Every tab's data has been read by
+        // now (view.php fetched calendar/compare/findings, this method the map), so the OLDEST
+        // snapshot actually served decides "Datos de hace X"; any stale one adds the background-
+        // update note. Nothing served (layer unavailable, or every tab pending) keeps view.php's
+        // own lastrun-based fallback text unchanged.
+        $context += self::snapshot_freshness();
+
         unset($this->extra['rawfindings'], $this->extra['rawtrendfindings'],
             $this->extra['rawcalendar'], $this->extra['rawcalendartrend'],
-            $this->extra['rawcompare'], $this->extra['calfilters']);
+            $this->extra['rawcompare'], $this->extra['calfilters'],
+            $this->extra['calpending'], $this->extra['pendingsince']);
 
         // `mapfilters`/`cmpfilters`/`fndfilters` (view.php) stay in `$this->extra` and merge in
         // via the `+` below, unchanged -- report.mustache/compare.mustache/findings.mustache are
         // all included UNSCOPED (this class's own top level IS their own template's root context),
         // unlike calendar.mustache above.
         return $context + $this->extra;
+    }
+
+    /**
+     * Cohort selector metadata ({@see cohorts::meta()}: counts/flags only, never userids). Falls
+     * back to the direct {@see cohorts::compute()} if that view is itself still being built, so a
+     * pending cohort snapshot never blocks the map tab.
+     *
+     * @param int $courseid Course id.
+     * @param int $groupid Group id.
+     * @return array{available: bool, needsupdate: bool, high: array, risk: array}
+     */
+    private static function cohort_meta(int $courseid, int $groupid): array {
+        try {
+            return cohorts::meta($courseid, $groupid);
+        } catch (snapshot_pending $exception) {
+            return cohorts::compute($courseid, $groupid);
+        }
+    }
+
+    /**
+     * Freshness label from the snapshots actually served this request
+     * ({@see snapshot::served()}): the OLDEST builtat wins, since the page is only as fresh as its
+     * stalest tab. Ages under a minute are shown as one minute rather than "now ago".
+     *
+     * @return array Either empty (keep the caller's own lastrun-based fallback) or
+     *               {freshnesstext: string, freshnessstale: bool}.
+     */
+    private static function snapshot_freshness(): array {
+        if (!snapshot::available()) {
+            return [];
+        }
+        $served = snapshot::served();
+        if (!$served) {
+            return [];
+        }
+        $oldest = min(array_column($served, 'builtat'));
+        $stale = in_array(true, array_column($served, 'stale'), true);
+        return [
+            'freshnesstext' => get_string('snapshotage', 'local_datcursoheatmap',
+                format_time(max(MINSECS, time() - $oldest))),
+            'freshnessstale' => $stale,
+        ];
     }
 
     /**

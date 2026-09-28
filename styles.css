@@ -1574,3 +1574,229 @@ body.local-datcursoheatmap-noscroll {
     margin: .25rem 0 0;
     color: var(--bs-secondary-color, #6c757d);
 }
+
+/* Report snapshots: a tab's own "Calculando…" block (templates/snapshot_pending.mustache). */
+.local-datcursoheatmap-pending {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.local-datcursoheatmap-pending-spinner {
+    flex: 0 0 auto;
+}
+
+/*
+ * Course/category availability admin cards (design: Course/category availability; classes/admin/
+ * setting_availability.php + setting_availability_summary.php). Rendered inside a normal themed
+ * admin page (same as .local-datcursoheatmap-health above), so these tokens are scoped to THIS
+ * card's own wrapper class rather than the report page's `.local-datcursoheatmap` root, which is
+ * never present here.
+ *
+ * UI reference conformance note (deviates from an earlier design.md draft that described a
+ * 3-column grid collapsing to 1 column under 768px): the actual visual reference the user supplied
+ * shows the 3 mode cards STACKED vertically at every width ("3 stacked radio cards"), never side by
+ * side, so that is what these rules produce. Flagged for sdd-verify.
+ *
+ * Mode/header glyphs are core Font Awesome 6 icons (`<i class="fa fa-...">`, aria-hidden), not
+ * pix_icon() -- this plugin's own codebase has zero pix_icon() usage anywhere else, and Moodle
+ * 4.4+/5.x ships FA6 (confirmed in lib/thirdpartylibs.xml, version 6.7.2). The icon is colour-only
+ * decoration; the option title/desc text carries the meaning.
+ *
+ * Contrast (WCAG relative-luminance formula, computed by hand, not eyeballed):
+ *   --dchm-avail-ok   #18834c on white: 4.78:1 (already verified elsewhere in this file as the
+ *                      shared heat-2 swatch) -- passes AA (4.5:1) for the option-title text/icon.
+ *   --dchm-avail-hide #b85600 on white: 4.80:1 -- passes AA.
+ *   --dchm-avail-only #6f42c1 on white: 6.51:1 -- passes AA with margin.
+ *   Option description text uses var(--bs-secondary-color, #6a737b): 4.82:1 on white -- passes AA.
+ *   The selected-card tint (--dchm-avail-selected-bg, a translucent green over a light surface)
+ *   only ever sits behind the default body text colour (--dchm-text, ~#333), which stays far above
+ *   AA against any tint this pale; the 2px selected border only needs the non-text 3:1 threshold,
+ *   trivially met by a saturated green against white/near-white.
+ */
+.local-datcursoheatmap-availability {
+    --dchm-avail-ok: #18834c;
+    --dchm-avail-hide: #b85600;
+    --dchm-avail-only: #6f42c1;
+    --dchm-avail-selected-bg: rgba(24, 131, 76, .08);
+
+    display: block;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: .5rem;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+.local-datcursoheatmap-availability-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem 1.25rem;
+    background: var(--bs-tertiary-bg, var(--bs-light, #f4f2fb));
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+.local-datcursoheatmap-availability-headericon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: .5rem;
+    background: #ece9fb;
+    color: #6f42c1;
+    font-size: 1.1rem;
+}
+
+.local-datcursoheatmap-availability-title {
+    margin: 0;
+    font-weight: 700;
+}
+
+.local-datcursoheatmap-availability-subtitle {
+    margin: .1rem 0 0;
+    font-size: .85rem;
+    color: var(--bs-secondary-color, #6a737b);
+}
+
+.local-datcursoheatmap-availability-fieldset {
+    border: 0;
+    margin: 0;
+    padding: 1.25rem;
+}
+
+.local-datcursoheatmap-availability-legend {
+    padding: 0;
+    margin-bottom: .75rem;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+/* The 3 mode cards are STACKED (one per row) -- see the UI reference conformance note above. */
+.local-datcursoheatmap-availability-option {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .85rem 1rem;
+    margin-bottom: .6rem;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: .5rem;
+    cursor: pointer;
+}
+
+.local-datcursoheatmap-availability-option:last-child {
+    margin-bottom: 0;
+}
+
+.local-datcursoheatmap-availability-option.is-selected {
+    border: 2px solid var(--dchm-avail-ok);
+    background: var(--dchm-avail-selected-bg);
+    /* Compensate the 1px->2px border growth so the card does not visibly shift/reflow. */
+    padding: calc(.85rem - 1px) calc(1rem - 1px);
+}
+
+.local-datcursoheatmap-availability-option:focus-within {
+    outline: 3px solid var(--bs-primary, #0f6cbf);
+    outline-offset: 2px;
+}
+
+.local-datcursoheatmap-availability-radio {
+    margin-top: .2rem;
+    flex: 0 0 auto;
+}
+
+.local-datcursoheatmap-availability-optionicon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    font-size: 1rem;
+    background: var(--bs-tertiary-bg, var(--bs-light, #f4f2fb));
+}
+
+.local-datcursoheatmap-availability-optionicon[data-tone="ok"] {
+    color: var(--dchm-avail-ok);
+}
+
+.local-datcursoheatmap-availability-optionicon[data-tone="hide"] {
+    color: var(--dchm-avail-hide);
+}
+
+.local-datcursoheatmap-availability-optionicon[data-tone="only"] {
+    color: var(--dchm-avail-only);
+}
+
+.local-datcursoheatmap-availability-optiontext {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+}
+
+.local-datcursoheatmap-availability-optiontitle {
+    font-weight: 700;
+}
+
+.local-datcursoheatmap-availability-optiondesc {
+    font-size: .85rem;
+    color: var(--bs-secondary-color, #6a737b);
+}
+
+.local-datcursoheatmap-availability-picker {
+    padding: 0 1.25rem 1.25rem;
+}
+
+.local-datcursoheatmap-availability-pickerlabel {
+    display: block;
+    font-size: .85rem;
+    font-weight: 600;
+    margin-bottom: .35rem;
+}
+
+.local-datcursoheatmap-availability-pickerselect {
+    width: 100%;
+    min-height: 2.5rem;
+}
+
+.local-datcursoheatmap-availability-pickerhelp {
+    margin: .35rem 0 0;
+    font-size: .8rem;
+    color: var(--bs-secondary-color, #6a737b);
+}
+
+.local-datcursoheatmap-availability-summarycard {
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: .5rem;
+    padding: 1rem 1.25rem;
+}
+
+.local-datcursoheatmap-availability-summaryheading,
+.local-datcursoheatmap-availability-effectsheading {
+    margin: 0 0 .5rem;
+    font-size: .95rem;
+    font-weight: 700;
+}
+
+.local-datcursoheatmap-availability-effects {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+@media (prefers-color-scheme: dark) {
+    .local-datcursoheatmap-availability:not([data-theme="light"]) {
+        --dchm-avail-selected-bg: rgba(24, 131, 76, .16);
+    }
+
+    .local-datcursoheatmap-availability-headericon:not([data-theme="light"]) {
+        background: rgba(111, 66, 193, .25);
+        color: #c8b6f0;
+    }
+
+    .local-datcursoheatmap-availability-optionicon:not([data-theme="light"]) {
+        background: rgba(255, 255, 255, .08);
+    }
+}

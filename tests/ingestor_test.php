@@ -286,6 +286,47 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
     }
 
+    /** A disabled course rejects save_batch with errornotavailable and writes nothing. */
+    public function test_disabled_course_rejects_batch(): void {
+        global $DB;
+
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $this->course->id, 'local_datcursoheatmap');
+        \local_datcursoheatmap\local\availability::reset_cache();
+
+        try {
+            ingestor::save_batch($this->course->id, [$this->event()]);
+            $this->fail('Expected a moodle_exception for a disabled course.');
+        } catch (\moodle_exception $exception) {
+            $this->assertSame('errornotavailable', $exception->errorcode);
+        }
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+    }
+
+    /** Global-off precedence: a globally disabled plugin ignores the batch even for a disabled course. */
+    public function test_global_off_precedence_kept_over_course_disabled(): void {
+        global $DB;
+
+        set_config('enabled', 0, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $this->course->id, 'local_datcursoheatmap');
+        \local_datcursoheatmap\local\availability::reset_cache();
+
+        // Global-off returns 0 silently (ignored, not rejected) -- it must never surface as the
+        // availability exception even though the course is ALSO disabled.
+        $this->assertSame(0, ingestor::save_batch($this->course->id, [$this->event()]));
+        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+    }
+
+    /** An enabled course still accepts events once availability is configured but this course is not listed. */
+    public function test_enabled_course_unaffected_by_other_course_restriction(): void {
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', '999999', 'local_datcursoheatmap');
+        \local_datcursoheatmap\local\availability::reset_cache();
+
+        $this->assertSame(1, ingestor::save_batch($this->course->id, [$this->event()]));
+    }
+
     /** The server-side rate limit follows the admin setting, not a fixed constant. */
     public function test_rate_limit_follows_configured_value(): void {
         global $DB;

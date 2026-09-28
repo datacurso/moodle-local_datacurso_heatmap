@@ -16,7 +16,7 @@ const served = (name, development) => {
     return fs.readFileSync(file, 'utf8');
 };
 
-for (const name of ['report', 'tracker', 'map', 'filters', 'detail_panel', 'tabs']) {
+for (const name of ['report', 'tracker', 'map', 'filters', 'detail_panel', 'tabs', 'availability_setting']) {
     for (const development of [true, false]) {
         test(`${name}: Moodle ${development ? 'development' : 'production'} selection defines AMD without ES export`, () => {
             let exported;

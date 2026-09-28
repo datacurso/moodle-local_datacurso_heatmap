@@ -17,6 +17,7 @@
 namespace local_datcursoheatmap\task;
 
 use local_datcursoheatmap\local\config;
+use local_datcursoheatmap\local\course_revision;
 use local_datcursoheatmap\local\state;
 
 /**
@@ -48,6 +49,12 @@ class purge_logs extends \core\task\scheduled_task {
     private const DELETE_BATCH_SIZE = 1000;
 
     /**
+     * @var int Aggregate retention (days) at or above which purging old daily rows can never
+     *      change a persisted snapshot (findings' prior window reaches back 360 days).
+     */
+    private const SNAPSHOT_SAFE_RETENTION_DAYS = 362;
+
+    /**
      * Return the localized name shown in Moodle's scheduled task list.
      *
      * @return string Task name.
@@ -71,7 +78,14 @@ class purge_logs extends \core\task\scheduled_task {
         $aggcutoff = null;
         if ($DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
             $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
-            $deleted += $this->purge_table_before('local_datcursoheatmap_daily', 'day', $aggcutoff);
+            $dailydeleted = $this->purge_table_before('local_datcursoheatmap_daily', 'day', $aggcutoff);
+            $deleted += $dailydeleted;
+            // Report-snapshots (design/Kill switch / Privacy / Deletion): findings' prior window
+            // reaches 360 days back, so with a shorter aggregate retention, deleting daily rows
+            // changes persisted snapshot content for every course -- invalidate them all at once.
+            if ($dailydeleted > 0 && config::aggretentiondays() < self::SNAPSHOT_SAFE_RETENTION_DAYS) {
+                course_revision::bump_all();
+            }
         }
         if ($DB->get_manager()->table_exists('local_datcursoheatmap_hourly')) {
             $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;

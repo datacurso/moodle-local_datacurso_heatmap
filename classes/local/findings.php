@@ -54,8 +54,13 @@ final class findings {
     /** @var string Before/after trend rule id (spec P2/Finding — Before/After Trend). */
     public const TYPE_TREND = 'trend';
 
-    /** @var int Rule catalogue version, bumped whenever a threshold or formula changes. */
-    private const RULE_VERSION = 1;
+    /**
+     * @var int Rule catalogue version, bumped whenever a threshold or formula changes.
+     *
+     * Public (report-snapshots change): part of {@see snapshot}'s `settingshash`, so any future
+     * rule/threshold change here automatically invalidates every persisted findings snapshot.
+     */
+    public const RULE_VERSION = 1;
 
     /** @var string[] Course-module types treated as "expects full reading" (spec/Low Scroll Depth). */
     private const READING_MODNAMES = ['page', 'book'];
@@ -92,6 +97,15 @@ final class findings {
      */
     public static function compute(\stdClass $course, int $start, int $end, int $groupid = 0): array {
         global $DB;
+
+        // report-snapshots change: once the snapshot layer is available, it replaces this method's
+        // own MUC caching entirely -- {@see snapshot::fetch()} serves a persisted row without ever
+        // touching $compute again. Before that (pre-bump on the live site, or the kill switch off),
+        // this is the SAME MUC-cached path as before this change.
+        if (snapshot::available() || snapshot::building()) {
+            return snapshot::fetch('findings', $course, $start, $end, $groupid,
+                fn() => self::compute_uncached($course, $start, $end, $groupid));
+        }
 
         // Perf P0: {@see self::low_scroll()} previously bypassed every cache (it queries the daily
         // table directly, not via {@see report::matrix()}), so it re-ran its full per-(cmid,

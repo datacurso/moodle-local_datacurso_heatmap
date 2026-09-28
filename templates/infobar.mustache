@@ -18,13 +18,15 @@
     @template local_datcursoheatmap/infobar
 
     Right-hand column (~25%, sticky on desktop): the status card ("Actualizado hace X / Actualizar
-    ahora" plus health notices), then the active tab's own legend card (map or calendar, shown by CSS
+    ahora" plus health notices; with report snapshots it reads "Datos de hace X" from the OLDEST
+    snapshot this page served, plus a background-update note when any of them was stale), then the active tab's own legend card (map or calendar, shown by CSS
     from the root's data-active-tab), then the DataCurso IA analysis card.
 
     Example context (json):
     {
         "schemaready": true,
         "freshnesstext": "Updated 3 minutes ago.",
+        "freshnessstale": false,
         "refreshurl": "/local/datcursoheatmap/ajax/refresh.php",
         "sesskey": "example",
         "courseid": 2,
@@ -55,6 +57,9 @@
             {{/schemaready}}
             <span class="small text-muted" data-region="refresh-status" role="status" aria-live="polite"></span>
         </div>
+        {{#freshnessstale}}
+            <p class="small text-muted mb-0" data-region="freshness-stale">{{#str}}snapshotstale, local_datcursoheatmap{{/str}}</p>
+        {{/freshnessstale}}
     </section>
 
     {{! NOTE FOR EDITORS: never write a literal double-brace token in this comment block itself --

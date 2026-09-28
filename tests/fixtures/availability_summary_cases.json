@@ -1,0 +1,75 @@
+{
+    "_comment": "Shared fixture (design: 'Live summary parity'). 'strings' are the RAW get_string() templates (Moodle {$a} placeholder, unsubstituted) local_datcursoheatmap\\local\\availability::describe() and amd/src/availability_setting.js::describe() must both render identically. 'rules'+'labels' feed the PHP side (availability::summary_lines()/describe()); 'state' feeds the JS side (describe(state, strings)). 'expected' is the final rendered line array both sides must produce.",
+    "strings": {
+        "all": "The heatmap is available in every course.",
+        "course_hide": "Hidden in {$a} selected course(s).",
+        "course_only": "Available only in {$a} selected course(s).",
+        "category_hide": "Hidden in the categories: {$a}.",
+        "category_only": "Available only in the categories: {$a}.",
+        "override": "Individual course rules take priority over category rules.",
+        "rest_on": "Every other course stays available.",
+        "rest_off": "Every other course stays hidden.",
+        "andmore": "and {$a} more"
+    },
+    "cases": [
+        {
+            "name": "all courses, all categories",
+            "rules": {"cmode": "all", "cids": [], "kmode": "all", "kids": []},
+            "labels": [],
+            "state": {"course": {"mode": "all", "count": 0}, "category": {"mode": "all", "labels": []}},
+            "expected": ["The heatmap is available in every course."]
+        },
+        {
+            "name": "hide 2 courses only",
+            "rules": {"cmode": "hide", "cids": [5, 9], "kmode": "all", "kids": []},
+            "labels": [],
+            "state": {"course": {"mode": "hide", "count": 2}, "category": {"mode": "all", "labels": []}},
+            "expected": ["Hidden in 2 selected course(s).", "Every other course stays available."]
+        },
+        {
+            "name": "only 1 course",
+            "rules": {"cmode": "only", "cids": [5], "kmode": "all", "kids": []},
+            "labels": [],
+            "state": {"course": {"mode": "only", "count": 1}, "category": {"mode": "all", "labels": []}},
+            "expected": ["Available only in 1 selected course(s).", "Every other course stays hidden."]
+        },
+        {
+            "name": "hide 2 categories",
+            "rules": {"cmode": "all", "cids": [], "kmode": "hide", "kids": [10, 11]},
+            "labels": ["Cat A", "Cat B"],
+            "state": {"course": {"mode": "all", "count": 0}, "category": {"mode": "hide", "labels": ["Cat A", "Cat B"]}},
+            "expected": ["Hidden in the categories: Cat A, Cat B.", "Every other course stays available."]
+        },
+        {
+            "name": "only categories with more than 5 labels (andmore)",
+            "rules": {"cmode": "all", "cids": [], "kmode": "only", "kids": [1, 2, 3, 4, 5, 6, 7]},
+            "labels": ["A", "B", "C", "D", "E", "F", "G"],
+            "state": {"course": {"mode": "all", "count": 0}, "category": {"mode": "only", "labels": ["A", "B", "C", "D", "E", "F", "G"]}},
+            "expected": ["Available only in the categories: A, B, C, D, E and 2 more.", "Every other course stays hidden."]
+        },
+        {
+            "name": "course rule and category rule both active (course hide + category only -> override, rest_off)",
+            "rules": {"cmode": "hide", "cids": [3], "kmode": "only", "kids": [10]},
+            "labels": ["Cat X"],
+            "state": {"course": {"mode": "hide", "count": 1}, "category": {"mode": "only", "labels": ["Cat X"]}},
+            "expected": [
+                "Hidden in 1 selected course(s).",
+                "Available only in the categories: Cat X.",
+                "Individual course rules take priority over category rules.",
+                "Every other course stays hidden."
+            ]
+        },
+        {
+            "name": "course rule and category rule both active (course only + category hide -> override, rest_off)",
+            "rules": {"cmode": "only", "cids": [7], "kmode": "hide", "kids": [20]},
+            "labels": ["Cat Z"],
+            "state": {"course": {"mode": "only", "count": 1}, "category": {"mode": "hide", "labels": ["Cat Z"]}},
+            "expected": [
+                "Available only in 1 selected course(s).",
+                "Hidden in the categories: Cat Z.",
+                "Individual course rules take priority over category rules.",
+                "Every other course stays hidden."
+            ]
+        }
+    ]
+}

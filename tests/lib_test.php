@@ -137,4 +137,57 @@ final class lib_test extends \advanced_testcase {
 
         $this->assertNotContains('local_datcursoheatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
+
+    /** A disabled course never queues the tracker, even though every other gate would pass. */
+    public function test_tracker_not_injected_for_disabled_course(): void {
+        global $PAGE, $COURSE, $USER;
+        [$course, $pagemod, $student] = $this->prepare();
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        \local_datcursoheatmap\local\availability::reset_cache();
+        $this->setUser($student);
+        $modinfo = get_fast_modinfo($course);
+        $cm = $modinfo->get_cm($pagemod->cmid);
+
+        $PAGE = new \moodle_page();
+        $PAGE->set_context(\context_module::instance($cm->id));
+        $PAGE->set_pagelayout('incourse');
+        $PAGE->set_pagetype('mod-page-view');
+        $PAGE->set_cm($cm, $course);
+        $COURSE = $course;
+
+        local_datcursoheatmap_inject_tracker();
+
+        $this->assertNotContains('local_datcursoheatmap/tracker', $this->queued_amd_modules($PAGE->requires));
+    }
+
+    /** A disabled course's navigation node is hidden even for a teacher with viewreport. */
+    public function test_navigation_node_hidden_for_disabled_course(): void {
+        [$course, , ] = $this->prepare();
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        set_config('coursemode', 'hide', 'local_datcursoheatmap');
+        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        \local_datcursoheatmap\local\availability::reset_cache();
+        $this->setUser($teacher);
+
+        $navigation = new \navigation_node('root');
+        local_datcursoheatmap_extend_navigation_course($navigation, $course, \context_course::instance($course->id));
+
+        $this->assertFalse($navigation->find('local_datcursoheatmap', \navigation_node::TYPE_CUSTOM));
+    }
+
+    /** An enabled course's navigation node is still added for a teacher with viewreport. */
+    public function test_navigation_node_shown_for_enabled_course(): void {
+        [$course, , ] = $this->prepare();
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        \local_datcursoheatmap\local\availability::reset_cache();
+        $this->setUser($teacher);
+
+        $navigation = new \navigation_node('root');
+        local_datcursoheatmap_extend_navigation_course($navigation, $course, \context_course::instance($course->id));
+
+        $this->assertNotFalse($navigation->find('local_datcursoheatmap', \navigation_node::TYPE_CUSTOM));
+    }
 }

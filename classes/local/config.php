@@ -221,6 +221,30 @@ final class config {
     /** @var int Maximum allowed value for the per-day send cap. */
     private const MAX_INTERVENTION_MAX_PER_DAY = 500;
 
+    /** @var int Default number of global compute slots for {@see \local_datcursoheatmap\local\compute_guard}. */
+    public const DEFAULT_COMPUTE_SLOTS = 2;
+
+    /** @var int Minimum allowed compute slots. */
+    private const MIN_COMPUTE_SLOTS = 1;
+
+    /** @var int Maximum allowed compute slots. */
+    private const MAX_COMPUTE_SLOTS = 8;
+
+    /** @var int Default number of days a snapshot row is kept once its course stops being viewed. */
+    public const DEFAULT_SNAPSHOT_KEEPDAYS = 14;
+
+    /** @var int Minimum allowed snapshot keepdays. */
+    private const MIN_SNAPSHOT_KEEPDAYS = 1;
+
+    /** @var int Maximum allowed snapshot keepdays. */
+    private const MAX_SNAPSHOT_KEEPDAYS = 365;
+
+    /**
+     * @var array<string,string> Maps an availability "kind" to its two stored setting names
+     * (design: setting_availability's `{kind}mode`/`{kind}ids` keys).
+     */
+    private const AVAILABILITY_KINDS = ['course' => 'course', 'category' => 'category'];
+
     /**
      * Whether the plugin is currently allowed to track or accept new events.
      *
@@ -423,6 +447,116 @@ final class config {
     public static function intervention_max_per_day(): int {
         return self::clamped_int('interventionmaxperday', self::DEFAULT_INTERVENTION_MAX_PER_DAY,
             self::MIN_INTERVENTION_MAX_PER_DAY, self::MAX_INTERVENTION_MAX_PER_DAY);
+    }
+
+    /**
+     * Whether the report-snapshot layer (savepoint 2026092900) is enabled.
+     *
+     * Kill switch (design/Kill switch): when this is off (or the schema is not present yet on this
+     * site), every read path falls back to the pre-snapshot MUC+compute behaviour, unchanged.
+     *
+     * @return bool True unless an administrator has explicitly disabled it.
+     */
+    public static function snapshots_enabled(): bool {
+        $stored = get_config(self::COMPONENT, 'snapshotsenabled');
+        if ($stored === false) {
+            return true;
+        }
+        return (bool) $stored;
+    }
+
+    /**
+     * Global number of concurrent on-demand {@see \local_datcursoheatmap\local\compute_guard} slots.
+     *
+     * @return int Clamped slot count (1-8).
+     */
+    public static function compute_slots(): int {
+        return self::clamped_int('computeslots', self::DEFAULT_COMPUTE_SLOTS,
+            self::MIN_COMPUTE_SLOTS, self::MAX_COMPUTE_SLOTS);
+    }
+
+    /**
+     * Number of days a course's snapshot rows are kept prebuilt after it was last viewed
+     * (design/Prebuild gate): {@see \local_datcursoheatmap\local\snapshot_builder::run_stage()} only
+     * ever prebuilds courses viewed within this window.
+     *
+     * @return int Clamped keepdays.
+     */
+    public static function snapshot_keepdays(): int {
+        return self::clamped_int('snapshotkeepdays', self::DEFAULT_SNAPSHOT_KEEPDAYS,
+            self::MIN_SNAPSHOT_KEEPDAYS, self::MAX_SNAPSHOT_KEEPDAYS);
+    }
+
+    /**
+     * Effective availability mode for a course or category card (design/`config.php`).
+     *
+     * @param string $kind 'course' or 'category'.
+     * @return string One of {@see \local_datcursoheatmap\local\availability::MODES}, defaulting to
+     *      'all' when unset, blank, or not a recognised mode.
+     */
+    public static function availability_mode(string $kind): string {
+        if (!isset(self::AVAILABILITY_KINDS[$kind])) {
+            return 'all';
+        }
+        $stored = get_config(self::COMPONENT, $kind . 'mode');
+        if (!is_string($stored) || !in_array($stored, \local_datcursoheatmap\local\availability::MODES, true)) {
+            return 'all';
+        }
+        return $stored;
+    }
+
+    /**
+     * Stored id list for a course or category availability card.
+     *
+     * @param string $kind 'course' or 'category'.
+     * @return int[] Positive, unique, sorted ids, capped at
+     *      {@see \local_datcursoheatmap\local\availability::MAX_IDS}.
+     */
+    public static function availability_ids(string $kind): array {
+        if (!isset(self::AVAILABILITY_KINDS[$kind])) {
+            return [];
+        }
+        $stored = get_config(self::COMPONENT, $kind . 'ids');
+        if (!is_string($stored) || $stored === '') {
+            return [];
+        }
+        return self::parse_ids($stored);
+    }
+
+    /**
+     * Parse a stored CSV id list into positive, unique, sorted, capped integers.
+     *
+     * @param string $csv Raw stored value.
+     * @return int[] Parsed ids.
+     */
+    public static function parse_ids(string $csv): array {
+        $ids = [];
+        foreach (explode(',', $csv) as $piece) {
+            $piece = trim($piece);
+            if ($piece === '' || !ctype_digit($piece)) {
+                continue;
+            }
+            $id = (int) $piece;
+            if ($id > 0) {
+                $ids[$id] = true;
+            }
+        }
+        $ids = array_keys($ids);
+        sort($ids, SORT_NUMERIC);
+        $limit = \local_datcursoheatmap\local\availability::MAX_IDS;
+        return array_slice($ids, 0, $limit);
+    }
+
+    /**
+     * Format a list of ids back into the stored CSV form.
+     *
+     * @param int[] $ids Ids to format.
+     * @return string Comma-separated, sorted, unique, positive ids.
+     */
+    public static function format_ids(array $ids): string {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
+        sort($ids, SORT_NUMERIC);
+        return implode(',', $ids);
     }
 
     /**
