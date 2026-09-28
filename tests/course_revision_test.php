@@ -121,7 +121,11 @@ final class course_revision_test extends \advanced_testcase {
         course_revision::sync_grade_fingerprints([$course->id]);
         $this->assertSame($afterfirst, course_revision::get($course->id)->datarev);
 
-        // A real grade change: must bump.
+        // A real grade change: must bump. The fingerprint is sha1(..., MAX(gg.timemodified), ...)
+        // (design/Grade dirtiness), second-resolution: without waiting for the clock to tick, this
+        // update can land in the SAME second as the first one above and be indistinguishable from
+        // "no change" even though the grade value itself changed.
+        $this->waitForSecond();
         $courseitem->update_final_grade($student->id, 40, 'test');
         course_revision::reset_cache();
         course_revision::sync_grade_fingerprints([$course->id]);
