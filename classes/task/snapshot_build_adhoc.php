@@ -17,16 +17,10 @@
 namespace local_datacurso_heatmap\task;
 
 use local_datacurso_heatmap\local\availability;
-use local_datacurso_heatmap\local\calendar;
-use local_datacurso_heatmap\local\cohorts;
-use local_datacurso_heatmap\local\compute_guard;
 use local_datacurso_heatmap\local\consent;
 use local_datacurso_heatmap\local\course_revision;
-use local_datacurso_heatmap\local\findings;
-use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_builder;
-use local_datacurso_heatmap\local\viewkey;
 
 /**
  * Off-request snapshot rebuild, queued by {@see \local_datacurso_heatmap\local\snapshot::fetch()} for
@@ -111,8 +105,9 @@ class snapshot_build_adhoc extends \core\task\adhoc_task {
     }
 
     /**
-     * Recompute and persist exactly one full viewkey, under one compute slot + its single-flight
-     * key lock (same bound as an inline web compute, {@see compute_guard::run()}).
+     * Recompute and persist exactly one full viewkey via the shared single-key rebuild
+     * (fix/pending-inline: {@see snapshot::status()} now reuses the exact same
+     * {@see snapshot_builder::build_single_key()} for its own inline-on-poll attempt).
      *
      * @param \stdClass $course Course record.
      * @param int $groupid Group ID.
@@ -122,78 +117,10 @@ class snapshot_build_adhoc extends \core\task\adhoc_task {
      * @return void
      */
     private function build_single_key(\stdClass $course, int $groupid, \DateTimeZone $timezone, ?string $fullkey, string $lang): void {
-        if (!$fullkey || !str_contains($fullkey, ':')) {
-            return;
-        }
-        [$kind, $id] = explode(':', $fullkey, 2);
-
-        if ($kind === 'cohortmeta') {
-            $window = ['start' => 0, 'end' => 0];
-        } else {
-            try {
-                $window = viewkey::window($course, $id, $timezone);
-            } catch (\moodle_exception $exception) {
-                return;
-            }
-        }
-
-        // Read datarev BEFORE computing (same rule as snapshot_builder::build_course()): a merge
-        // that lands mid-compute must leave this row stale, never mislabelled fresh.
-        course_revision::reset_cache();
-        $crev = course_revision::get($course->id);
-        $variant = snapshot::variant($kind, $timezone, $lang);
-        $started = microtime(true);
-
-        $result = compute_guard::run($course->id . ':' . $groupid . ':' . $fullkey . ':' . $variant,
-            function () use ($kind, $course, $window, $groupid, $lang) {
-                $previouslang = force_current_language($lang);
-                snapshot::set_building(true);
-                try {
-                    return $this->compute_one($kind, $course, $window, $groupid) ?? false;
-                } finally {
-                    snapshot::set_building(false);
-                    force_current_language($previouslang);
-                }
-            });
+        $result = snapshot_builder::build_single_key($course, $groupid, $timezone, $fullkey, $lang);
         if ($result === null) {
             // Every slot busy (or this exact key is already being computed elsewhere).
             $this->requeue();
-            return;
-        }
-        if ($result === false) {
-            return;
-        }
-
-        snapshot::persist($course->id, $groupid, $fullkey, $variant,
-            $window['start'], $window['end'], (int) $crev->datarev, (int) $course->cacherev,
-            snapshot::settings_hash(), $result, (int) round((microtime(true) - $started) * 1000));
-    }
-
-    /**
-     * Compute one kind's PERSISTED payload over an already-resolved window: the same shape
-     * {@see snapshot::fetch()} stores for that kind (matrix = the whole {all,high,risk} bundle,
-     * calgrid = the raw hourly payload), never a view-time rendering of it.
-     *
-     * @param string $kind One of 'matrix', 'findings', 'calgrid', 'caltrend', 'cohortmeta'.
-     * @param \stdClass $course Course record.
-     * @param array{start:int,end:int} $window Resolved window.
-     * @param int $groupid Group ID.
-     * @return ?array The computed data, or null for an unrecognized kind.
-     */
-    private function compute_one(string $kind, \stdClass $course, array $window, int $groupid): ?array {
-        switch ($kind) {
-            case 'matrix':
-                return report::matrix_bundle($course, $window['start'], $window['end'], $groupid);
-            case 'findings':
-                return findings::compute($course, $window['start'], $window['end'], $groupid);
-            case 'calgrid':
-                return calendar::grid_payload($course, $window['start'], $window['end'], $groupid);
-            case 'caltrend':
-                return calendar::daily_trend($course, $window['start'], $window['end'], $groupid);
-            case 'cohortmeta':
-                return cohorts::meta($course->id, $groupid);
-            default:
-                return null;
         }
     }
 

@@ -275,6 +275,18 @@ final class snapshot {
     /**
      * Poll status for one or more full viewkeys (ajax/snapshot_status.php).
      *
+     * fix/pending-inline: a MISSING key (never built at all) gets ONE inline build attempt, right
+     * here, before answering not-ready -- reusing the exact same compute_guard-bounded single-key
+     * rebuild {@see snapshot_builder::build_single_key()} the adhoc task uses, so a teacher who keeps
+     * the tab open no longer depends on cron picking up the queued adhoc to ever leave "Calculando…".
+     * A STALE row (exists, but its datarev/cacherev/settingshash/window no longer match) is left
+     * alone here on purpose: {@see self::fetch()} already serves it immediately (never blocks a page
+     * render on it) and queues its own rebuild, so a poll never actually happens for that case in
+     * practice -- only ever for a key that threw {@see snapshot_pending} because it was MISSING.
+     * At most one build is attempted per poll request (never more, regardless of how many keys are
+     * still pending), and only when the window is within {@see self::MAX_INLINE_CUSTOM_DAYS} --
+     * the SAME bound {@see self::fetch()} applies to an inline MISSING compute.
+     *
      * @param int $courseid Course ID.
      * @param int $groupid Group ID.
      * @param string[] $keys Full viewkeys, e.g. "matrix:last30".
@@ -290,25 +302,86 @@ final class snapshot {
         }
         global $DB;
         $crev = course_revision::get($courseid);
-        $course = $DB->get_record('course', ['id' => $courseid], 'id, cacherev');
+        $course = $DB->get_record('course', ['id' => $courseid]);
         $settingshash = self::settings_hash();
+        $triedinlinebuild = false;
 
         foreach ($keys as $fullkey) {
             [$kind] = explode(':', $fullkey, 2);
             $variant = self::variant($kind, $timezone, $lang);
-            $row = $DB->get_record(self::TABLE, [
+            $conditions = [
                 'courseid' => $courseid, 'groupid' => $groupid, 'viewkey' => $fullkey, 'variant' => $variant,
-            ]);
-            $fresh = $row
-                && (int) $row->builtat >= $since
-                && (int) $row->datarev === (int) $crev->datarev
-                && (!$course || (int) $row->cacherev === (int) $course->cacherev)
-                && $row->settingshash === $settingshash;
-            if (!$fresh) {
-                return ['success' => true, 'ready' => false, 'retryafter' => 5];
+            ];
+            $row = $DB->get_record(self::TABLE, $conditions);
+            if (self::row_is_fresh($row, $since, $crev, $course, $settingshash)) {
+                continue;
             }
+
+            if ($row === false && !$triedinlinebuild && $course) {
+                // Only a MISSING row is attempted here, and only once per poll (never per key): a
+                // poll request must never itself turn into a second stampede of heavy computes.
+                $triedinlinebuild = true;
+                if (self::build_one_now($course, $groupid, $fullkey, $timezone, $lang)) {
+                    $row = $DB->get_record(self::TABLE, $conditions);
+                    if (self::row_is_fresh($row, $since, $crev, $course, $settingshash)) {
+                        continue;
+                    }
+                }
+            }
+            return ['success' => true, 'ready' => false, 'retryafter' => 5];
         }
         return ['success' => true, 'ready' => true, 'retryafter' => 0];
+    }
+
+    /**
+     * Whether a persisted row satisfies the SAME freshness contract as {@see self::fetch()}, plus
+     * the poll's own "built after I started waiting" recency check.
+     *
+     * @param \stdClass|false $row The persisted row, or false when none exists yet.
+     * @param int $since Unix timestamp; the row must have been built at or after this.
+     * @param \stdClass $crev The course's current revision row.
+     * @param \stdClass|false $course The course record (cacherev check is skipped when this is false).
+     * @param string $settingshash Current settings hash.
+     * @return bool
+     */
+    private static function row_is_fresh($row, int $since, \stdClass $crev, $course, string $settingshash): bool {
+        return $row
+            && (int) $row->builtat >= $since
+            && (int) $row->datarev === (int) $crev->datarev
+            && (!$course || (int) $row->cacherev === (int) $course->cacherev)
+            && $row->settingshash === $settingshash;
+    }
+
+    /**
+     * Attempt to build and persist exactly ONE missing key right now (fix/pending-inline), reusing
+     * {@see snapshot_builder::build_single_key()} -- the same compute_guard-bounded rebuild the adhoc
+     * task performs off-request. Refuses a window longer than {@see self::MAX_INLINE_CUSTOM_DAYS},
+     * exactly like an inline compute on a MISSING key in {@see self::fetch()}.
+     *
+     * @param \stdClass $course Full course record.
+     * @param int $groupid Group ID.
+     * @param string $fullkey Full "kind:id" viewkey.
+     * @param \DateTimeZone $timezone Explicit timezone matching the original request.
+     * @param string $lang Current language, for the findings variant.
+     * @return bool True only if the key was actually computed and persisted this call.
+     */
+    private static function build_one_now(\stdClass $course, int $groupid, string $fullkey, \DateTimeZone $timezone, string $lang): bool {
+        if (!str_contains($fullkey, ':')) {
+            return false;
+        }
+        [$kind, $id] = explode(':', $fullkey, 2);
+        if ($kind !== 'cohortmeta') {
+            try {
+                $window = viewkey::window($course, $id, $timezone);
+            } catch (\moodle_exception $exception) {
+                return false;
+            }
+            $windowdays = (int) ceil(($window['end'] - $window['start']) / DAYSECS);
+            if ($windowdays > self::MAX_INLINE_CUSTOM_DAYS) {
+                return false;
+            }
+        }
+        return snapshot_builder::build_single_key($course, $groupid, $timezone, $fullkey, $lang) === true;
     }
 
     /**

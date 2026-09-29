@@ -310,4 +310,51 @@ final class snapshot_builder_test extends \advanced_testcase {
         sort($left);
         $this->assertSame(['inst:last30', 'inst:prev30'], $left);
     }
+
+    // ---- build_single_key(): shared single-key rebuild (fix/pending-inline extracted this out of
+    // snapshot_build_adhoc so snapshot::status() can reuse the exact same rebuild inline on-request). ----
+
+    /** A malformed/missing viewkey is a clean no-op: false, nothing persisted. */
+    public function test_build_single_key_without_a_viewkey_is_a_noop(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+
+        $result = snapshot_builder::build_single_key($course, 0, new \DateTimeZone('UTC'), null, 'en');
+
+        $this->assertFalse($result);
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /** A valid key with a free slot is computed and persisted, returning true. */
+    public function test_build_single_key_persists_and_returns_true(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+
+        $result = snapshot_builder::build_single_key($course, 0, new \DateTimeZone('UTC'), 'matrix:last30', 'en');
+
+        $this->assertTrue($result);
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /** With every compute slot busy, build_single_key() returns null (the caller decides what to do). */
+    public function test_build_single_key_returns_null_when_no_slot_is_free(): void {
+        global $DB, $CFG;
+        $this->resetAfterTest();
+        set_config('computeslots', 1, 'local_datacurso_heatmap');
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
+        $course = $this->getDataGenerator()->create_course();
+        $held = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap')->get_lock('computeslot_0', 0);
+        $this->assertNotFalse($held);
+
+        try {
+            $result = snapshot_builder::build_single_key($course, 0, new \DateTimeZone('UTC'), 'matrix:last30', 'en');
+        } finally {
+            $held->release();
+        }
+
+        $this->assertNull($result);
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
 }

@@ -131,4 +131,33 @@ final class compute_guard_test extends \advanced_testcase {
         $result = compute_guard::run($key, fn() => 'recovered');
         $this->assertSame('recovered', $result);
     }
+
+    /**
+     * Same guarantee as {@see self::test_locks_released_on_exception()}, verified DIRECTLY on the
+     * global slot pool rather than indirectly through a second run() -- this is the exact mechanism
+     * an aborted browser tab relies on (design/fix-pending-inline): the client going away mid-compute
+     * never leaves a slot permanently stuck, because run()'s finally always releases it, whether $fn
+     * returns normally, throws, or (as PHP does not interrupt a running script just because the
+     * client disconnected, absent an explicit connection_aborted() check) simply keeps running to
+     * completion after the browser gave up.
+     */
+    public function test_slot_is_directly_acquirable_again_after_an_aborted_compute_throws(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        set_config('computeslots', 1, 'local_datacurso_heatmap');
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
+
+        try {
+            compute_guard::run('course:1:matrix:last30', function () {
+                throw new \Exception('simulated: client aborted, PHP kept computing until this failure');
+            });
+            $this->fail('the exception must propagate to the caller');
+        } catch (\Exception $exception) {
+            $this->assertSame('simulated: client aborted, PHP kept computing until this failure', $exception->getMessage());
+        }
+
+        $slot = compute_guard::acquire_slot();
+        $this->assertNotNull($slot, 'the single global slot must be free again, not stuck held');
+        $slot->release();
+    }
 }

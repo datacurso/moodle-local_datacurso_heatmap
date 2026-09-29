@@ -129,6 +129,100 @@ final class snapshot_builder {
     }
 
     /**
+     * Recompute and persist exactly one full viewkey, under one compute slot + its single-flight key
+     * lock (same bound as an inline web compute, {@see compute_guard::run()}). Shared by
+     * {@see \local_datacurso_heatmap\task\snapshot_build_adhoc} (its `custom` mode, off-request) and
+     * {@see snapshot::status()} (fix/pending-inline: one inline rebuild attempt per poll, on-request,
+     * when a slot happens to be free) -- both need the EXACT same single-key rebuild semantics.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $groupid Group ID.
+     * @param \DateTimeZone $timezone Explicit build timezone.
+     * @param ?string $fullkey Full "kind:id" viewkey; a no-op (false) if malformed or missing.
+     * @param string $lang Language for the findings variant (its `text` is localized).
+     * @return ?bool True once persisted, false on a malformed/unrecognised key, null when every
+     *      compute slot is busy or this exact key is already being computed elsewhere (the caller
+     *      decides whether to requeue an adhoc retry or simply report "not ready yet").
+     */
+    public static function build_single_key(
+        \stdClass $course, int $groupid, \DateTimeZone $timezone, ?string $fullkey, string $lang
+    ): ?bool {
+        if (!$fullkey || !str_contains($fullkey, ':')) {
+            return false;
+        }
+        [$kind, $id] = explode(':', $fullkey, 2);
+
+        if ($kind === 'cohortmeta') {
+            $window = ['start' => 0, 'end' => 0];
+        } else {
+            try {
+                $window = viewkey::window($course, $id, $timezone);
+            } catch (\moodle_exception $exception) {
+                return false;
+            }
+        }
+
+        // Read datarev BEFORE computing (same rule as build_course()): a merge that lands mid-compute
+        // must leave this row stale, never mislabelled fresh.
+        course_revision::reset_cache();
+        $crev = course_revision::get($course->id);
+        $variant = snapshot::variant($kind, $timezone, $lang);
+        $started = microtime(true);
+
+        $result = compute_guard::run($course->id . ':' . $groupid . ':' . $fullkey . ':' . $variant,
+            function () use ($kind, $course, $window, $groupid, $lang) {
+                $previouslang = force_current_language($lang);
+                snapshot::set_building(true);
+                try {
+                    return self::compute_one($kind, $course, $window, $groupid) ?? false;
+                } finally {
+                    snapshot::set_building(false);
+                    force_current_language($previouslang);
+                }
+            });
+        if ($result === null) {
+            // Every slot busy (or this exact key is already being computed elsewhere).
+            return null;
+        }
+        if ($result === false) {
+            return false;
+        }
+
+        snapshot::persist($course->id, $groupid, $fullkey, $variant,
+            $window['start'], $window['end'], (int) $crev->datarev, (int) $course->cacherev,
+            snapshot::settings_hash(), $result, (int) round((microtime(true) - $started) * 1000));
+        return true;
+    }
+
+    /**
+     * Compute one kind's PERSISTED payload over an already-resolved window: the same shape
+     * {@see snapshot::fetch()} stores for that kind (matrix = the whole {all,high,risk} bundle,
+     * calgrid = the raw hourly payload), never a view-time rendering of it.
+     *
+     * @param string $kind One of 'matrix', 'findings', 'calgrid', 'caltrend', 'cohortmeta'.
+     * @param \stdClass $course Course record.
+     * @param array{start:int,end:int} $window Resolved window.
+     * @param int $groupid Group ID.
+     * @return ?array The computed data, or null for an unrecognized kind.
+     */
+    private static function compute_one(string $kind, \stdClass $course, array $window, int $groupid): ?array {
+        switch ($kind) {
+            case 'matrix':
+                return report::matrix_bundle($course, $window['start'], $window['end'], $groupid);
+            case 'findings':
+                return findings::compute($course, $window['start'], $window['end'], $groupid);
+            case 'calgrid':
+                return calendar::grid_payload($course, $window['start'], $window['end'], $groupid);
+            case 'caltrend':
+                return calendar::daily_trend($course, $window['start'], $window['end'], $groupid);
+            case 'cohortmeta':
+                return cohorts::meta($course->id, $groupid);
+            default:
+                return null;
+        }
+    }
+
+    /**
      * Persist one bundle key, refusing anything absurdly large rather than fatal (design/Schemas:
      * "The builder refuses to persist anything over 1 MB").
      *

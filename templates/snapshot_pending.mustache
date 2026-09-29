@@ -25,6 +25,11 @@
     the timeout message if it gives up. Always included scoped to one tab's own pending object, so
     groupid/since/keys below are that tab's own values.
 
+    fix/pending-inline: the "Reintentar" button below is hidden by default (only initPending()'s
+    giveUp() reveals it, on a maxtries/repeated-failure timeout) and restarts polling from scratch
+    when clicked -- by then the endpoint itself may well build the view inline on the very first
+    retry poll, so a manual reload is no longer the only way out of a stuck "Calculando…" tab.
+
     Example context (json):
     {
         "groupid": 0,
@@ -35,5 +40,10 @@
 <div class="local-datacurso-heatmap-pending alert alert-info" data-region="snapshot-pending"
     data-groupid="{{groupid}}" data-since="{{since}}" data-keys="{{keys}}" role="status" aria-live="polite">
     <span class="spinner-border spinner-border-sm local-datacurso-heatmap-pending-spinner" aria-hidden="true"></span>
-    <span data-region="snapshot-pending-text">{{#str}}snapshotpending, local_datacurso_heatmap{{/str}}</span>
+    <span data-region="snapshot-pending-text" aria-live="polite">{{#str}}snapshotpending, local_datacurso_heatmap{{/str}}</span>
+    <button type="button" class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-pending-retry"
+        data-region="snapshot-pending-retry" hidden>
+        <i class="fa fa-rotate-right" aria-hidden="true"></i>
+        {{#str}}snapshotpendingretry, local_datacurso_heatmap{{/str}}
+    </button>
 </div>
