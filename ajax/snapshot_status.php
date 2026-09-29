@@ -30,12 +30,6 @@ require_once(__DIR__ . '/../../../config.php');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-/** @var string Full-viewkey shape a client may ask about: "kind:relative-or-custom-id". */
-const SNAPSHOT_STATUS_KEY_PATTERN = '/^[a-z]+:[a-z0-9:-]+$/';
-
-/** @var int Maximum number of keys accepted in a single poll. */
-const SNAPSHOT_STATUS_MAX_KEYS = 10;
-
 try {
     $courseid = required_param('courseid', PARAM_INT);
     $groupidparam = optional_param('groupid', 0, PARAM_INT);
@@ -47,29 +41,19 @@ try {
     require_sesskey();
     \local_datcursoheatmap\local\availability::require_enabled($courseid, (int) $course->category);
 
-    $filter = \local_datcursoheatmap\local\report::group_filter($course, $groupidparam);
+    // Design D12: input validation moved to a plain, unit-testable class -- runs after
+    // auth/sesskey/availability, on the raw request values (never the resolved group filter).
+    \local_datcursoheatmap\local\snapshot_status_endpoint::validate(array_values($keys), $since, $groupidparam);
 
-    if (count($keys) > SNAPSHOT_STATUS_MAX_KEYS) {
-        throw new moodle_exception('invalidrequest', 'local_datcursoheatmap');
-    }
-    foreach ($keys as $key) {
-        if (!preg_match(SNAPSHOT_STATUS_KEY_PATTERN, (string) $key)) {
-            throw new moodle_exception('invalidrequest', 'local_datcursoheatmap');
-        }
-    }
+    $filter = \local_datcursoheatmap\local\report::group_filter($course, $groupidparam);
 
     $result = \local_datcursoheatmap\local\snapshot::status(
         $courseid, $filter['groupid'], array_values($keys), $since,
         \core_date::get_user_timezone_object(), current_language()
     );
     echo json_encode($result);
-} catch (\required_capability_exception $exception) {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'errorcode' => 'accessdenied']);
-} catch (moodle_exception $exception) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'errorcode' => 'invalidrequest']);
 } catch (\Throwable $exception) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'errorcode' => 'statusfailed']);
+    [$statuscode, $body] = \local_datcursoheatmap\local\snapshot_status_endpoint::error_response($exception);
+    http_response_code($statuscode);
+    echo json_encode($body);
 }

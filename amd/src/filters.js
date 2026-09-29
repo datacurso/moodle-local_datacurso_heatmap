@@ -172,11 +172,79 @@ const wirePresetLinks = (form, submit) => {
 };
 
 /**
+ * Whether a `submit` event was triggered by one of the "Descargar" card's own export buttons
+ * (`data-region="export-button"`), read off the standard `SubmitEvent.submitter` (the actual
+ * button/input that caused this particular submission, which is what lets ONE form carry several
+ * differently-targeted submit buttons in the first place -- see templates/tabfilters.mustache's
+ * own "Descargar" card docblock).
+ *
+ * @param {Event} event The form's `submit` event.
+ * @return {boolean} True when an export button caused this submission.
+ */
+const isExportSubmit = event => Boolean(
+    event.submitter && event.submitter.dataset && event.submitter.dataset.region === 'export-button'
+);
+
+/**
+ * Wire the "Descargar" card's own submit guard (spec "Dirty-date JS guard, graceful no-JS";
+ * design's export.php docblock): every `<input type="date">` in THIS tab's own form. Two cases,
+ * checked only when the submission actually came from an export button ({@see isExportSubmit}):
+ *
+ * (a) The focus is still sitting inside one of this form's own `<input>` fields when the
+ *     submission fires -- an *implicit* Enter keypress in a text/date field, which some browsers
+ *     route to whichever submit button happens to be first/default in the form, not necessarily
+ *     the one the teacher meant to activate. That is never a deliberate "download this" click, so
+ *     it is redirected to a normal filter-apply submit instead (this tab's own view.php action),
+ *     exactly as if the teacher had clicked "Aplicar rango" themselves.
+ * (b) A genuine click on an export button, but with an unapplied edit: if any date input's value
+ *     no longer matches its own `defaultValue` (typed, never submitted), the click is blocked and
+ *     the card's own warning line (`[data-region="export-unapplied-warning"]`) is revealed instead
+ *     -- exporting must never silently ship stale, unapplied filters.
+ *
+ * Neither case can happen without JS: a no-JS page has no way to intercept the click at all, so
+ * export.php there simply reads the last APPLIED (server-rendered) state, which is exactly what
+ * case (a) restores here too.
+ *
+ * @param {Element} form One tab's own `[data-region="tab-filters-form"]` element.
+ */
+const wireExportGuard = form => {
+    form.addEventListener('submit', event => {
+        if (!isExportSubmit(event)) {
+            return;
+        }
+
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        const activeIsOwnInput = Boolean(
+            active && active.tagName === 'INPUT' && typeof form.contains === 'function' && form.contains(active)
+        );
+        if (activeIsOwnInput) {
+            event.preventDefault();
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else if (typeof form.submit === 'function') {
+                form.submit();
+            }
+            return;
+        }
+
+        const dirty = queryAll(form, 'input[type="date"]').some(input => input.value !== input.defaultValue);
+        if (dirty) {
+            event.preventDefault();
+            const warning = form.querySelector('[data-region="export-unapplied-warning"]');
+            if (warning) {
+                warning.hidden = false;
+            }
+        }
+    });
+};
+
+/**
  * Wire one tab's own filters form: the "Periodo" preset links ({@see wirePresetLinks}), round-5's
- * own "Comparar con" chips (compare tab only, {@see wirePresetGroup}), plus every other auto-
+ * own "Comparar con" chips (compare tab only, {@see wirePresetGroup}), every other auto-
  * submitting control in the SAME form -- the "Estudiantes" cohort segmented control and the
- * "Grupo" select, both a plain "submit on change". Every control here is scoped to THIS form
- * (never the whole page), since round-4 renders up to four of these forms at once, one per tab.
+ * "Grupo" select, both a plain "submit on change" -- plus the "Descargar" card's own submit guard
+ * ({@see wireExportGuard}). Every control here is scoped to THIS form (never the whole page),
+ * since round-4 renders up to four of these forms at once, one per tab.
  *
  * @param {Element} form One tab's own `[data-region="tab-filters-form"]` element.
  */
@@ -195,6 +263,8 @@ const initFormFilters = form => {
     queryAll(form, '[data-region="cohort-option"], [data-region="group-select"]').forEach(control => {
         control.addEventListener('change', submit);
     });
+
+    wireExportGuard(form);
 };
 
 /**
