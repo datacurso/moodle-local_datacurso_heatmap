@@ -130,7 +130,8 @@ final class population {
             [$csql, $cparams] = consent::sql_filter('t.id', 'dchmcsp');
             $flags = $DB->get_records_sql_menu(
                 "SELECT t.id, CASE WHEN $csql THEN 1 ELSE 0 END AS ok FROM ($trackedsql) t",
-                $trackedparams + $cparams);
+                $trackedparams + $cparams
+            );
             $tracked = array_map('intval', array_keys($flags));
             $declined = array_map('intval', array_keys(array_filter($flags, fn($ok) => (int) $ok === 0)));
         } else {

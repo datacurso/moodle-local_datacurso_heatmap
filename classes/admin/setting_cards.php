@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
@@ -39,6 +39,9 @@ class setting_cards extends \admin_setting_configselect {
     protected string $headericon;
 
     /**
+     * Build the setting, storing the per-choice metadata and header icon on top of the plain
+     * configselect construct.
+     *
      * @param string $name Full setting name, e.g. 'local_datacurso_heatmap/consentenabled'.
      * @param string $visiblename Localized card title.
      * @param string $description Localized card subtitle.
@@ -72,6 +75,7 @@ class setting_cards extends \admin_setting_configselect {
      *        {@see self::get_setting()}/{@see self::get_defaultsetting()} returned).
      * @param string $query Ignored (own search matching is {@see \admin_setting_configselect::is_related()}).
      * @return string The rendered `<div class="form-item">`.
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por admin_setting::output_html() ($query no se usa).
      */
     public function output_html($data, $query = '') {
         global $OUTPUT;
@@ -125,6 +129,7 @@ class setting_cards extends \admin_setting_configselect {
      *
      * @param string $current The currently selected value.
      * @return string Raw HTML, or ''.
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- hook de plantilla: las subclases usan $current.
      */
     protected function extra_html(string $current): string {
         return '';

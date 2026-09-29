@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -34,11 +34,21 @@ require_once(__DIR__ . '/consent_fixtures.php');
 final class consent_test extends \advanced_testcase {
     use consent_fixtures;
 
+    /**
+     * Reset the consent memo before each test, on top of the standard sandbox setup.
+     *
+     * @return void
+     */
     protected function setUp(): void {
         parent::setUp();
         consent::reset_cache();
     }
 
+    /**
+     * Reset the consent memo again after each test, so no state leaks into the next one.
+     *
+     * @return void
+     */
     protected function tearDown(): void {
         consent::reset_cache();
         parent::tearDown();
@@ -72,7 +82,11 @@ final class consent_test extends \advanced_testcase {
         ];
     }
 
-    /** Switch off (default): every check is true and costs zero DB reads. */
+    /**
+     * Switch off (default): every check is true and costs zero DB reads.
+     *
+     * @return void
+     */
     public function test_off_path_costs_zero_reads(): void {
         global $DB;
         $this->resetAfterTest();
@@ -90,7 +104,11 @@ final class consent_test extends \advanced_testcase {
         $this->assertSame($reads, $DB->perf_get_reads(), 'Switch off must never touch the database.');
     }
 
-    /** Switch off leaves the snapshot settings hash byte-identical (no mass rebuild on upgrade). */
+    /**
+     * Switch off leaves the snapshot settings hash byte-identical (no mass rebuild on upgrade).
+     *
+     * @return void
+     */
     public function test_off_path_keeps_settings_hash(): void {
         $this->resetAfterTest();
         $reflection = new \ReflectionClassConstant(snapshot::class, 'FORMAT');
@@ -122,8 +140,11 @@ final class consent_test extends \advanced_testcase {
         $php = array_values(array_filter($ids, fn($id) => consent::is_consented($id)));
         [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'uid');
         [$csql, $cparams] = consent::sql_filter('u.id');
-        $sql = array_map('intval', $DB->get_fieldset_sql(
-            "SELECT u.id FROM {user} u WHERE u.id $insql AND $csql ORDER BY u.id", $inparams + $cparams));
+        $sqlids = $DB->get_fieldset_sql(
+            "SELECT u.id FROM {user} u WHERE u.id $insql AND $csql ORDER BY u.id",
+            $inparams + $cparams
+        );
+        $sql = array_map('intval', $sqlids);
         sort($php);
 
         $this->assertSame($sql, $php);
@@ -141,7 +162,11 @@ final class consent_test extends \advanced_testcase {
         return ['required' => ['required'], 'objection' => ['objection']];
     }
 
-    /** No policy picked: required fails closed, objection fails open, both with no SQL on tool_policy. */
+    /**
+     * No policy picked: required fails closed, objection fails open, both with no SQL on tool_policy.
+     *
+     * @return void
+     */
     public function test_no_policy_selected(): void {
         global $DB;
         $this->resetAfterTest();
@@ -156,7 +181,11 @@ final class consent_test extends \advanced_testcase {
         $this->assertSame(['1=1', []], consent::sql_filter('u.id'));
     }
 
-    /** A deleted policy or one without a current version behaves as "never answered". */
+    /**
+     * A deleted policy or one without a current version behaves as "never answered".
+     *
+     * @return void
+     */
     public function test_missing_and_inactive_policy(): void {
         global $DB;
         $this->resetAfterTest();
@@ -180,7 +209,11 @@ final class consent_test extends \advanced_testcase {
         $this->assertSame('missing', consent::policy_state());
     }
 
-    /** A compulsory policy is reported as not usable. */
+    /**
+     * A compulsory policy is reported as not usable.
+     *
+     * @return void
+     */
     public function test_policy_state_notoptional(): void {
         $this->resetAfterTest();
         $version = $this->create_consent_policy(false);
@@ -188,7 +221,11 @@ final class consent_test extends \advanced_testcase {
         $this->assertSame('notoptional', consent::policy_state());
     }
 
-    /** A new current version resets every acceptance: required mode pauses tracking (no delete). */
+    /**
+     * A new current version resets every acceptance: required mode pauses tracking (no delete).
+     *
+     * @return void
+     */
     public function test_new_version_resets_acceptance(): void {
         $this->resetAfterTest();
         $version = $this->create_consent_policy();
@@ -209,7 +246,11 @@ final class consent_test extends \advanced_testcase {
         $this->assertSame("c|required|$policyid|$newvid", consent::fingerprint());
     }
 
-    /** Memo (D4): one query per user, flushed when the config key changes and by reset_cache(). */
+    /**
+     * Memo (D4): one query per user, flushed when the config key changes and by reset_cache().
+     *
+     * @return void
+     */
     public function test_status_memo(): void {
         global $DB;
         $this->resetAfterTest();
@@ -247,7 +288,11 @@ final class consent_test extends \advanced_testcase {
         $this->assertSame(0, consent::status((int) $user->id));
     }
 
-    /** require_consented() throws errornoconsent for an untrackable user. */
+    /**
+     * require_consented() throws errornoconsent for an untrackable user.
+     *
+     * @return void
+     */
     public function test_require_consented_throws(): void {
         $this->resetAfterTest();
         $version = $this->create_consent_policy();
@@ -259,13 +304,21 @@ final class consent_test extends \advanced_testcase {
         consent::require_consented((int) $user->id);
     }
 
-    /** The source guard is config-only and true on a standard install. */
+    /**
+     * The source guard is config-only and true on a standard install.
+     *
+     * @return void
+     */
     public function test_source_ready(): void {
         $this->resetAfterTest();
         $this->assertTrue(consent::source_ready());
     }
 
-    /** sql_filter() prefixes every alias and param so two call sites can share a query. */
+    /**
+     * sql_filter() prefixes every alias and param so two call sites can share a query.
+     *
+     * @return void
+     */
     public function test_sql_filter_prefixes(): void {
         global $DB;
         $this->resetAfterTest();

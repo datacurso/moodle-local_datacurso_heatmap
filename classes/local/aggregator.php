@@ -588,8 +588,10 @@ final class aggregator {
                                 AND l.event_type IN ('rageclick', 'deadclick')
                                 AND $fsql
                        GROUP BY l.courseid, COALESCE(l.cmid, 0), $dayexpr, l.element_kind";
-            $frustrecordset = $DB->get_recordset_sql($frustsql,
-                ['watermark' => $watermark, 'upper' => $upper] + $fparams);
+            $frustrecordset = $DB->get_recordset_sql(
+                $frustsql,
+                ['watermark' => $watermark, 'upper' => $upper] + $fparams
+            );
             foreach ($frustrecordset as $delta) {
                 $frustkinddeltas[] = $delta;
             }

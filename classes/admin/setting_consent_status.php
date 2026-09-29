@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
@@ -37,6 +37,8 @@ use local_datacurso_heatmap\local\consent;
  */
 final class setting_consent_status extends \admin_setting {
     /**
+     * Build the nosave panel: nothing is stored under $name, it exists only to be rendered.
+     *
      * @param string $name Setting name (e.g. 'local_datacurso_heatmap/consentstatus').
      * @param string $visiblename Localized label used for admin search matching only.
      */
@@ -45,20 +47,33 @@ final class setting_consent_status extends \admin_setting {
         $this->nosave = true;
     }
 
-    /** @return string Always '': nothing is ever stored under this key. */
+    /**
+     * Nothing is ever stored under this key.
+     *
+     * @return string Always ''.
+     */
     public function get_setting() {
         return '';
     }
 
-    /** @return string Always '' (success): nothing is ever saved under this key. */
+    /**
+     * Nothing is ever saved under this key: always succeeds without writing.
+     *
+     * @param mixed $data Ignored (this setting has no stored value).
+     * @return string Always '' (success).
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por admin_setting::write_setting() ($data no se usa).
+     */
     public function write_setting($data) {
         return '';
     }
 
     /**
+     * Render the current consent policy state as plain-language status text plus disclaimers/links.
+     *
      * @param mixed $data Ignored (this setting has no stored value).
      * @param string $query Ignored.
      * @return string The rendered `<div class="form-item">`.
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por admin_setting::output_html() ($data y $query no se usan).
      */
     public function output_html($data, $query = '') {
         global $CFG, $OUTPUT;

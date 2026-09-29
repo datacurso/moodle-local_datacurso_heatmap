@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
@@ -47,6 +47,8 @@ use local_datacurso_heatmap\task\consent_legacy_purge_adhoc;
  */
 final class setting_consent_legacy extends setting_cards {
     /**
+     * Build the two-card (keep/delete) setting, defaulting to the not-a-choice 'pending' value.
+     *
      * @param string $name Full setting name (expects 'local_datacurso_heatmap/consentlegacy').
      * @param string $visiblename Localized card title.
      * @param string $description Localized card subtitle.
@@ -62,14 +64,24 @@ final class setting_consent_legacy extends setting_cards {
                 'delete' => get_string('setting:consent:legacy:delete', 'local_datacurso_heatmap'),
             ],
             [
-                'keep' => ['tone' => 'ok', 'icon' => 'fa-box-archive', 'desc' => get_string('setting:consent:legacy:keep_desc', 'local_datacurso_heatmap')],
-                'delete' => ['tone' => 'hide', 'icon' => 'fa-trash-can', 'desc' => get_string('setting:consent:legacy:delete_desc', 'local_datacurso_heatmap')],
+                'keep' => [
+                    'tone' => 'ok',
+                    'icon' => 'fa-box-archive',
+                    'desc' => get_string('setting:consent:legacy:keep_desc', 'local_datacurso_heatmap'),
+                ],
+                'delete' => [
+                    'tone' => 'hide',
+                    'icon' => 'fa-trash-can',
+                    'desc' => get_string('setting:consent:legacy:delete_desc', 'local_datacurso_heatmap'),
+                ],
             ],
             'fa-database'
         );
     }
 
     /**
+     * Validate the delete confirmation (readiness + checkbox), then persist and queue the purge.
+     *
      * @param mixed $data Posted value ('keep' or 'delete').
      * @return string '' on success, otherwise a localized error message.
      */
@@ -78,8 +90,8 @@ final class setting_consent_legacy extends setting_cards {
         $previous = (string) $this->config_read($this->name);
 
         if ($previous === 'done') {
-            // consentlegacydone is already set: the card renders disabled, so no further write
-            // should ever reach here in normal use, but fail closed if it somehow does.
+            // The consentlegacydone flag is already set: the card renders disabled, so no further
+            // write should ever reach here in normal use, but fail closed if it somehow does.
             return '';
         }
 
@@ -177,13 +189,16 @@ final class setting_consent_legacy extends setting_cards {
             return null;
         }
         $total = (int) $DB->count_records_select(
-            'tool_policy_acceptances', 'policyversionid = :vid AND status IN (0, 1)', ['vid' => $versionid]
+            'tool_policy_acceptances',
+            'policyversionid = :vid AND status IN (0, 1)',
+            ['vid' => $versionid]
         );
         if ($total === 0) {
             return null;
         }
         $accepted = (int) $DB->count_records(
-            'tool_policy_acceptances', ['policyversionid' => $versionid, 'status' => 1]
+            'tool_policy_acceptances',
+            ['policyversionid' => $versionid, 'status' => 1]
         );
         return (int) round(($accepted / $total) * 100);
     }

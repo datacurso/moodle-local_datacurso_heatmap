@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -38,12 +38,23 @@ final class userdata_test extends \advanced_testcase {
     /** @var int Unique eventid suffix across the whole class. */
     private static int $sequence = 0;
 
+    /**
+     * Reset the consent and course-revision memos before each test, on top of the standard
+     * sandbox setup.
+     *
+     * @return void
+     */
     protected function setUp(): void {
         parent::setUp();
         consent::reset_cache();
         course_revision::reset_cache();
     }
 
+    /**
+     * Reset the consent memo again after each test, so no state leaks into the next one.
+     *
+     * @return void
+     */
     protected function tearDown(): void {
         consent::reset_cache();
         parent::tearDown();
@@ -92,13 +103,18 @@ final class userdata_test extends \advanced_testcase {
             'SELECT COUNT(1) FROM {local_datacurso_heatmap_intrecip} ir
                JOIN {local_datacurso_heatmap_interventions} iv ON iv.id = ir.interventionid
               WHERE iv.courseid = :courseid AND ir.userid = :userid',
-            ['courseid' => $courseid, 'userid' => $userid]);
+            ['courseid' => $courseid, 'userid' => $userid]
+        );
         return $DB->count_records('local_datacurso_heatmap_logs', ['courseid' => $courseid, 'userid' => $userid])
             + $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $courseid, 'userid' => $userid])
             + $intrecip;
     }
 
-    /** delete_users_in_course() removes only the listed users, only in that course, and bumps datarev. */
+    /**
+     * delete_users_in_course() removes only the listed users, only in that course, and bumps datarev.
+     *
+     * @return void
+     */
     public function test_delete_users_in_course(): void {
         global $DB;
         $this->resetAfterTest();
@@ -115,15 +131,25 @@ final class userdata_test extends \advanced_testcase {
         $this->assertSame(0, $this->rows((int) $course->id, (int) $gone->id));
         $this->assertSame(3, $this->rows((int) $course->id, (int) $kept->id));
         $this->assertSame(3, $this->rows((int) $other->id, (int) $gone->id));
-        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_interventions',
-            ['courseid' => $course->id, 'senderid' => $gone->id]), 'Sender is anonymised.');
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions',
-            ['courseid' => $course->id, 'senderid' => 0]), 'The intervention row itself is kept.');
-        $this->assertGreaterThanOrEqual(1,
-            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
+        $senderanonymised = $DB->record_exists(
+            'local_datacurso_heatmap_interventions',
+            ['courseid' => $course->id, 'senderid' => $gone->id]
+        );
+        $this->assertFalse($senderanonymised, 'Sender is anonymised.');
+        $interventionkept = $DB->record_exists(
+            'local_datacurso_heatmap_interventions',
+            ['courseid' => $course->id, 'senderid' => 0]
+        );
+        $this->assertTrue($interventionkept, 'The intervention row itself is kept.');
+        $datarev = (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]);
+        $this->assertGreaterThanOrEqual(1, $datarev);
     }
 
-    /** An empty user list is a no-op. */
+    /**
+     * An empty user list is a no-op.
+     *
+     * @return void
+     */
     public function test_delete_users_in_course_empty(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -133,7 +159,11 @@ final class userdata_test extends \advanced_testcase {
         $this->assertSame(3, $this->rows((int) $course->id, (int) $user->id));
     }
 
-    /** courses_for_user() unions logs, daily and intervention-recipient courses. */
+    /**
+     * courses_for_user() unions logs, daily and intervention-recipient courses.
+     *
+     * @return void
+     */
     public function test_courses_for_user(): void {
         global $DB;
         $this->resetAfterTest();
@@ -158,7 +188,11 @@ final class userdata_test extends \advanced_testcase {
         $this->assertSame([], userdata::courses_for_user((int) $user->id + 999));
     }
 
-    /** The legacy purge of one course removes only the users the consent filter rejects. */
+    /**
+     * The legacy purge of one course removes only the users the consent filter rejects.
+     *
+     * @return void
+     */
     public function test_delete_not_consented_in_course(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -180,7 +214,11 @@ final class userdata_test extends \advanced_testcase {
         $this->assertSame(3, $this->rows((int) $other->id, (int) $never->id), 'Other courses are untouched.');
     }
 
-    /** With the switch off the legacy purge deletes nothing, whatever it is asked. */
+    /**
+     * With the switch off the legacy purge deletes nothing, whatever it is asked.
+     *
+     * @return void
+     */
     public function test_delete_not_consented_noop_when_off(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

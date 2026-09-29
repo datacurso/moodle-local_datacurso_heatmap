@@ -8,15 +8,13 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * The one place that erases personal heatmap data (D9), shared by the Privacy API provider, the
@@ -103,8 +101,11 @@ final class userdata {
                 if ($interventionids) {
                     [$ivinsql, $ivparams] = $DB->get_in_or_equal($interventionids, SQL_PARAMS_NAMED, 'iv');
                     [$userinsql, $userparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'recipient');
-                    $DB->delete_records_select(self::INTRECIP_TABLE,
-                        "interventionid {$ivinsql} AND userid {$userinsql}", array_merge($ivparams, $userparams));
+                    $DB->delete_records_select(
+                        self::INTRECIP_TABLE,
+                        "interventionid {$ivinsql} AND userid {$userinsql}",
+                        array_merge($ivparams, $userparams)
+                    );
                 }
             }
         }
@@ -120,18 +121,26 @@ final class userdata {
      */
     public static function courses_for_user(int $userid): array {
         global $DB;
-        $ids = $DB->get_fieldset_sql('SELECT DISTINCT courseid FROM {' . self::LOGS_TABLE . '} WHERE userid = :userid',
-            ['userid' => $userid]);
+        $ids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT courseid FROM {' . self::LOGS_TABLE . '} WHERE userid = :userid',
+            ['userid' => $userid]
+        );
         if (self::daily_table_exists()) {
-            $ids = array_merge($ids, $DB->get_fieldset_sql(
-                'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE userid = :userid', ['userid' => $userid]));
+            $dailyids = $DB->get_fieldset_sql(
+                'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE userid = :userid',
+                ['userid' => $userid]
+            );
+            $ids = array_merge($ids, $dailyids);
         }
         if (self::interventions_tables_exist()) {
-            $ids = array_merge($ids, $DB->get_fieldset_sql(
+            $ivcourseids = $DB->get_fieldset_sql(
                 'SELECT DISTINCT iv.courseid
                    FROM {' . self::INTERVENTIONS_TABLE . '} iv
                    JOIN {' . self::INTRECIP_TABLE . '} ir ON ir.interventionid = iv.id
-                  WHERE ir.userid = :userid', ['userid' => $userid]));
+                  WHERE ir.userid = :userid',
+                ['userid' => $userid]
+            );
+            $ids = array_merge($ids, $ivcourseids);
         }
         $ids = array_values(array_unique(array_map('intval', $ids)));
         sort($ids, SORT_NUMERIC);
@@ -157,9 +166,12 @@ final class userdata {
             $DB->delete_records_select(self::DAILY_TABLE, "courseid = :courseid AND NOT ($csql)", $params);
         }
         if (self::interventions_tables_exist()) {
-            $DB->delete_records_select(self::INTRECIP_TABLE,
+            $DB->delete_records_select(
+                self::INTRECIP_TABLE,
                 'interventionid IN (SELECT id FROM {' . self::INTERVENTIONS_TABLE . "} WHERE courseid = :courseid)
-                 AND NOT ($csql)", $params);
+                 AND NOT ($csql)",
+                $params
+            );
         }
         snapshot::invalidate_course($courseid);
     }
@@ -177,7 +189,9 @@ final class userdata {
             return 0;
         }
         return (int) $DB->count_records_sql(
-            'SELECT COUNT(DISTINCT userid) FROM {' . self::DAILY_TABLE . "} WHERE NOT ($csql)", $cparams);
+            'SELECT COUNT(DISTINCT userid) FROM {' . self::DAILY_TABLE . "} WHERE NOT ($csql)",
+            $cparams
+        );
     }
 
     /**
@@ -188,18 +202,26 @@ final class userdata {
      */
     public static function courses_with_data(int $after = 0): array {
         global $DB;
-        $ids = $DB->get_fieldset_sql('SELECT DISTINCT courseid FROM {' . self::LOGS_TABLE . '} WHERE courseid > :after',
-            ['after' => $after]);
+        $ids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT courseid FROM {' . self::LOGS_TABLE . '} WHERE courseid > :after',
+            ['after' => $after]
+        );
         if (self::daily_table_exists()) {
-            $ids = array_merge($ids, $DB->get_fieldset_sql(
-                'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE courseid > :after', ['after' => $after]));
+            $dailyids = $DB->get_fieldset_sql(
+                'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE courseid > :after',
+                ['after' => $after]
+            );
+            $ids = array_merge($ids, $dailyids);
         }
         if (self::interventions_tables_exist()) {
-            $ids = array_merge($ids, $DB->get_fieldset_sql(
+            $ivcourseids = $DB->get_fieldset_sql(
                 'SELECT DISTINCT iv.courseid
                    FROM {' . self::INTERVENTIONS_TABLE . '} iv
                    JOIN {' . self::INTRECIP_TABLE . '} ir ON ir.interventionid = iv.id
-                  WHERE iv.courseid > :after', ['after' => $after]));
+                  WHERE iv.courseid > :after',
+                ['after' => $after]
+            );
+            $ids = array_merge($ids, $ivcourseids);
         }
         $ids = array_values(array_unique(array_map('intval', $ids)));
         sort($ids, SORT_NUMERIC);

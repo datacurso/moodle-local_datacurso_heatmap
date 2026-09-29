@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
@@ -36,6 +36,8 @@ namespace local_datacurso_heatmap\admin;
  */
 final class setting_consent_policy extends \admin_setting_configselect {
     /**
+     * Build the picker with an empty choice list; {@see self::load_choices()} fills it lazily.
+     *
      * @param string $name Full setting name (expects 'local_datacurso_heatmap/consentpolicyid').
      * @param string $visiblename Localized label.
      * @param string $description Localized description.
