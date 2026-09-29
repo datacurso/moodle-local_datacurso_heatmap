@@ -8,15 +8,13 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Single source of truth for the optional tool_policy consent gate on interaction tracking.
@@ -173,18 +171,33 @@ final class consent {
                FROM {tool_policy} p
           LEFT JOIN {tool_policy_acceptances} a ON a.policyversionid = p.currentversionid AND a.userid = :userid
               WHERE p.id = :policyid',
-            ['userid' => $userid, 'policyid' => self::policyid()]);
+            ['userid' => $userid, 'policyid' => self::policyid()]
+        );
         if (!$record || empty($record->currentversionid)) {
             $status = null;
         } else {
             $status = $record->status === null ? null : (int) $record->status;
         }
-        if (!self::$currentloaded) {
-            self::$currentvid = ($record && !empty($record->currentversionid)) ? (int) $record->currentversionid : null;
-            self::$currentloaded = true;
-        }
+        self::remember_currentvid($record ?: null);
         self::$users[$userid] = $status;
         return $status;
+    }
+
+    /**
+     * Memoize the configured policy's current version id from a {@see self::status()} lookup
+     * record, if it has not been loaded for the current key yet. Split out of status() to keep its
+     * own cyclomatic complexity down; behaviour is otherwise identical to the inline block it
+     * replaces.
+     *
+     * @param ?\stdClass $record The row {@see self::status()} fetched (or null when none matched).
+     * @return void
+     */
+    private static function remember_currentvid(?\stdClass $record): void {
+        if (self::$currentloaded) {
+            return;
+        }
+        self::$currentvid = ($record && !empty($record->currentversionid)) ? (int) $record->currentversionid : null;
+        self::$currentloaded = true;
     }
 
     /**
