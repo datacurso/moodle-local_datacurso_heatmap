@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -237,7 +237,9 @@ final class findings_material_test extends \advanced_testcase {
         return [$course, $page, $assign, $ids];
     }
 
-    /** 10 qualifying submitters, 4 with no material view: one finding, 40.0 over 10. */
+    /**
+     * 10 qualifying submitters, 4 with no material view: one finding, 40.0 over 10.
+     */
     public function test_skip_detected(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -257,7 +259,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertStringNotContainsString('{$a', $finding['text']);
     }
 
-    /** Below 30% stays quiet: 2 of 10 skipped. */
+    /**
+     * Below 30% stays quiet: 2 of 10 skipped.
+     */
     public function test_below_threshold_is_silent(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -265,7 +269,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame([], $this->material($course));
     }
 
-    /** Fewer submitters than min_cohort_size: no finding, even at 100%. */
+    /**
+     * Fewer submitters than min_cohort_size: no finding, even at 100%.
+     */
     public function test_k_anonymity_on_submitters(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -273,7 +279,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame([], $this->material($course));
     }
 
-    /** A view on the same UTC day as the submission counts as seen, even if later that day. */
+    /**
+     * A view on the same UTC day as the submission counts as seen, even if later that day.
+     */
     public function test_same_day_view_counts_as_seen(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -299,7 +307,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame(5.0, $found[(int) $assign->cmid]['baseline']);
     }
 
-    /** Drafts, quiz previews, in-progress, overdue and abandoned attempts are not submissions. */
+    /**
+     * Drafts, quiz previews, in-progress, overdue and abandoned attempts are not submissions.
+     */
     public function test_excluded_attempts(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -330,7 +340,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame(100.0, $found[(int) $quiz->cmid]['value']);
     }
 
-    /** With 2 submitted attempts only the EARLIEST counts. */
+    /**
+     * With 2 submitted attempts only the EARLIEST counts.
+     */
     public function test_earliest_submission_counts(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -381,9 +393,8 @@ final class findings_material_test extends \advanced_testcase {
         $a4 = $this->module('assign', $course, 4);
         $after = $this->module('resource', $course, 4);
         $this->backdate($course);
-        $DB->set_field('course_modules', 'availability',
-            '{"op":"&","c":[{"type":"date","d":">=","t":' . ($this->today + 30 * DAYSECS) . '}],"showc":[true]}',
-            ['id' => $restricted->cmid]);
+        $availability = '{"op":"&","c":[{"type":"date","d":">=","t":' . ($this->today + 30 * DAYSECS) . '}],"showc":[true]}';
+        $DB->set_field('course_modules', 'availability', $availability, ['id' => $restricted->cmid]);
         $DB->set_field('course_modules', 'added', $this->subts() + HOURSECS, ['id' => $late->cmid]);
         rebuild_course_cache($course->id, true);
 
@@ -404,7 +415,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame([], $found);
     }
 
-    /** An eligible and an ineligible item side by side: only the eligible one decides. */
+    /**
+     * An eligible and an ineligible item side by side: only the eligible one decides.
+     */
     public function test_ineligible_material_is_not_counted_as_unseen(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -425,7 +438,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame(40.0, $found[(int) $assign->cmid]['value']);
     }
 
-    /** A submission before the course's first daily row is ignored (coverage floor). */
+    /**
+     * A submission before the course's first daily row is ignored (coverage floor).
+     */
     public function test_coverage_floor(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -450,7 +465,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame(40.0, $found[(int) $assign->cmid]['value']);
     }
 
-    /** A submission before the window start is not a first submission in the window. */
+    /**
+     * A submission before the window start is not a first submission in the window.
+     */
     public function test_first_submission_before_window_is_ignored(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -462,7 +479,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertArrayNotHasKey((int) $assign->cmid, $found, '4 in-window first submissions is below k');
     }
 
-    /** A declined student is excluded from the denominator. */
+    /**
+     * A declined student is excluded from the denominator.
+     */
     public function test_consent_declined_excluded(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -478,7 +497,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame(50.0, $found[(int) $assign->cmid]['value']);
     }
 
-    /** A group filter counts only that group's members; a foreign group throws. */
+    /**
+     * A group filter counts only that group's members; a foreign group throws.
+     */
     public function test_group_filter_and_scope(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -506,7 +527,9 @@ final class findings_material_test extends \advanced_testcase {
         }
     }
 
-    /** A course where the heatmap is not available yields no material finding. */
+    /**
+     * A course where the heatmap is not available yields no material finding.
+     */
     public function test_unavailable_course(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -518,7 +541,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame([], $this->material($course));
     }
 
-    /** Single-activity format: no sections, so no material finding. */
+    /**
+     * Single-activity format: no sections, so no material finding.
+     */
     public function test_single_activity_format(): void {
         global $DB;
         $this->resetAfterTest();
@@ -531,7 +556,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame([], $this->material($course));
     }
 
-    /** Team assignments are out of scope. */
+    /**
+     * Team assignments are out of scope.
+     */
     public function test_team_assignment_ignored(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -546,7 +573,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertSame([], $this->material($course));
     }
 
-    /** No `userid IN (...)` anywhere in the rule's SQL, and the core tables are queried by cm. */
+    /**
+     * No `userid IN (...)` anywhere in the rule's SQL, and the core tables are queried by cm.
+     */
     public function test_query_shape_has_no_userid_in_list(): void {
         global $DB;
         $this->resetAfterTest();
@@ -567,7 +596,9 @@ final class findings_material_test extends \advanced_testcase {
         $this->assertDoesNotMatchRegularExpression('/userid\s+(NOT\s+)?IN\s*\(/i', $sql);
     }
 
-    /** More than 200 material cmids are read in chunks of at most 200. */
+    /**
+     * More than 200 material cmids are read in chunks of at most 200.
+     */
     public function test_view_reads_are_chunked(): void {
         global $DB;
         $this->resetAfterTest();
@@ -597,5 +628,144 @@ final class findings_material_test extends \advanced_testcase {
             $total += $count;
         }
         $this->assertSame(401, $total, 'every cmid is read exactly once');
+    }
+
+    /**
+     * Invoke a private static helper of the rule.
+     *
+     * @param string $name Method name.
+     * @param mixed ...$args Arguments.
+     * @return mixed
+     */
+    private function helper(string $name, ...$args) {
+        return (new \ReflectionMethod(findings::class, $name))->invoke(null, ...$args);
+    }
+
+    /**
+     * The preconditions return the targets, the trackable set, the coverage floor and k, or null.
+     */
+    public function test_material_context(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$course, $page, $assign, $ids] = $this->standard(5, 0);
+
+        [$targets, $trackable, $coverage, $k] = $this->helper('material_context', $course, 0);
+
+        $this->assertSame([(int) $assign->cmid], array_keys($targets));
+        $this->assertSame([(int) $page->cmid], array_keys($targets[(int) $assign->cmid]['material']));
+        $this->assertSame('assign', $targets[(int) $assign->cmid]['modname']);
+        $this->assertEqualsCanonicalizing($ids, array_keys($trackable));
+        $this->assertSame($this->today - 8 * DAYSECS, $coverage);
+        $this->assertSame(5, $k);
+
+        set_config('mincohortsize', 6, 'local_datacurso_heatmap');
+        $this->assertNull($this->helper('material_context', $course, 0), 'trackable below k');
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]);
+        $this->assertNull($this->helper('material_context', $course, 0), 'no coverage yet');
+        $empty = $this->course();
+        $this->students($empty, 5);
+        $this->assertNull($this->helper('material_context', $empty, 0), 'no targets');
+    }
+
+    /**
+     * Only trackable submitters count, and a target below k is dropped with its material.
+     */
+    public function test_qualifying_submissions(): void {
+        $targets = [
+            10 => ['modname' => 'assign', 'material' => [1 => 100]],
+            20 => ['modname' => 'quiz', 'material' => [2 => 100]],
+        ];
+        $submissions = [
+            10 => [101 => 500, 102 => 600, 103 => 700, 999 => 800],
+            20 => [101 => 500, 999 => 800],
+        ];
+        $trackable = [101 => 0, 102 => 1, 103 => 2];
+
+        [$kept, $submitters, $material] = $this->helper('qualifying_submissions', $submissions, $trackable, $targets, 3);
+
+        $this->assertSame([10 => [101 => 500, 102 => 600, 103 => 700]], $kept);
+        $this->assertSame([101 => 500, 102 => 600, 103 => 700], $submitters);
+        $this->assertSame([1 => 100], $material);
+        $this->assertSame([[], [], []], $this->helper('qualifying_submissions', $submissions, $trackable, $targets, 4));
+    }
+
+    /**
+     * Seen on or before the UTC submission day; material added later is ineligible for that student.
+     */
+    public function test_skipped_ratio(): void {
+        $day = 20 * DAYSECS;
+        $material = [1 => $day - DAYSECS, 2 => $day + 2 * HOURSECS];
+        $users = [
+            101 => $day + 10 * HOURSECS,
+            102 => $day + 10 * HOURSECS,
+            103 => $day + 10 * HOURSECS,
+            104 => $day + HOURSECS,
+        ];
+        $views = [
+            101 => [1 => $day],
+            102 => [1 => $day + DAYSECS],
+            103 => [2 => $day - 3 * DAYSECS],
+        ];
+
+        // 101 saw material 1 the same day, 102 only the day after, 103 saw material 2 before
+        // submitting, and 104 submitted before material 2 was added and never saw material 1.
+        $this->assertSame([4, 2], $this->helper('skipped_ratio', $users, $material, $views));
+        $this->assertSame(
+            [0, 0],
+            $this->helper('skipped_ratio', [105 => $day - 2 * DAYSECS], $material, $views),
+            'a submitter with no eligible material is not counted'
+        );
+    }
+
+    /**
+     * The k floor and the 30% threshold (inclusive) decide whether a finding is built.
+     */
+    public function test_material_finding(): void {
+        $this->resetAfterTest();
+        $this->assertNull($this->helper('material_finding', 7, 4, 4, 5), 'below k');
+        $this->assertNull($this->helper('material_finding', 7, 10, 2, 5), '20% is below the threshold');
+
+        $finding = $this->helper('material_finding', 7, 10, 3, 5);
+
+        $this->assertSame(findings::TYPE_MATERIAL_SKIPPED, $finding['type']);
+        $this->assertSame(7, $finding['cmid']);
+        $this->assertSame(30.0, $finding['value']);
+        $this->assertSame(10.0, $finding['baseline']);
+        $this->assertSame('info', $finding['severity']);
+        $this->assertSame('high', $this->helper('material_finding', 7, 10, 6, 5)['severity']);
+    }
+
+    /**
+     * A cm takes part only when it exists, is visible and is not being deleted; material also
+     * needs a material modname and no availability conditions.
+     */
+    public function test_usable_cm_and_material_added(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $page = $this->module('page', $course, 1);
+        $hidden = $this->module('url', $course, 1, ['visible' => 0]);
+        $restricted = $this->module('book', $course, 1);
+        $deleting = $this->module('folder', $course, 1);
+        $assign = $this->module('assign', $course, 1);
+        $DB->set_field('course_modules', 'availability', '{"op":"&","c":[],"showc":[]}', ['id' => $restricted->cmid]);
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $deleting->cmid]);
+        $DB->set_field('course_modules', 'added', 12345, ['id' => $page->cmid]);
+        rebuild_course_cache($course->id, true);
+        $cms = get_fast_modinfo($course->id)->get_cms();
+
+        $this->assertFalse($this->helper('usable_cm', null));
+        $this->assertTrue($this->helper('usable_cm', $cms[$page->cmid]));
+        $this->assertFalse($this->helper('usable_cm', $cms[$hidden->cmid]));
+        $this->assertTrue($this->helper('usable_cm', $cms[$restricted->cmid]), 'restriction is material_added()\'s call');
+        if (isset($cms[$deleting->cmid])) {
+            $this->assertFalse($this->helper('usable_cm', $cms[$deleting->cmid]));
+        }
+        $this->assertSame(12345, $this->helper('material_added', $cms[$page->cmid]));
+        $this->assertNull($this->helper('material_added', $cms[$restricted->cmid]));
+        $this->assertNull($this->helper('material_added', $cms[$assign->cmid]));
     }
 }

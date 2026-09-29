@@ -525,49 +525,14 @@ final class findings {
      * @return array Finding structs.
      */
     private static function material_skipped(\stdClass $course, int $start, int $end, int $groupid): array {
-        global $DB;
+        $context = self::material_context($course, $groupid);
+        if ($context === null) {
+            return [];
+        }
+        [$targets, $trackable, $coverage, $k] = $context;
 
-        $categoryid = isset($course->category) ? (int) $course->category : null;
-        if (!availability::is_enabled((int) $course->id, $categoryid)) {
-            return [];
-        }
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            return [];
-        }
-        $map = course_map::build($course);
-        if ($map['mode'] !== 'sections') {
-            return [];
-        }
-        $targets = self::material_targets($course, $map);
-        if (!$targets) {
-            return [];
-        }
-        $k = config::min_cohort_size();
-        $trackable = array_flip(population::trackable_userids((int) $course->id, $groupid));
-        if (count($trackable) < $k) {
-            return [];
-        }
-        $coverage = $DB->get_field_sql(
-            'SELECT MIN(day) FROM {local_datacurso_heatmap_daily} WHERE courseid = :courseid',
-            ['courseid' => $course->id]
-        );
-        if ($coverage === false || $coverage === null) {
-            return [];
-        }
-
-        $submissions = self::first_submissions($course, $targets, max($start, (int) $coverage), $end);
-        $materialcmids = [];
-        $submitters = [];
-        foreach ($submissions as $cmid => $users) {
-            $users = array_intersect_key($users, $trackable);
-            if (count($users) < $k) {
-                unset($submissions[$cmid]);
-                continue;
-            }
-            $submissions[$cmid] = $users;
-            $submitters += $users;
-            $materialcmids += $targets[$cmid]['material'];
-        }
+        $submissions = self::first_submissions($course, $targets, max($start, $coverage), $end);
+        [$submissions, $submitters, $materialcmids] = self::qualifying_submissions($submissions, $trackable, $targets, $k);
         if (!$submissions) {
             return [];
         }
@@ -575,48 +540,149 @@ final class findings {
 
         $out = [];
         foreach ($submissions as $cmid => $users) {
-            $total = 0;
-            $skipped = 0;
-            foreach ($users as $userid => $firstts) {
-                $eligible = array_filter($targets[$cmid]['material'], fn(int $added): bool => $added <= $firstts);
-                if (!$eligible) {
-                    continue;
-                }
-                $total++;
-                $subday = $firstts - ($firstts % DAYSECS);
-                $seen = false;
-                foreach (array_keys($eligible) as $materialcmid) {
-                    if (isset($views[$userid][$materialcmid]) && $views[$userid][$materialcmid] <= $subday) {
-                        $seen = true;
-                        break;
-                    }
-                }
-                if (!$seen) {
-                    $skipped++;
-                }
+            [$total, $skipped] = self::skipped_ratio($users, $targets[$cmid]['material'], $views);
+            $finding = self::material_finding($cmid, $total, $skipped, $k);
+            if ($finding !== null) {
+                $out[] = $finding;
             }
-            if ($total < $k) {
-                continue;
-            }
-            $pct = $skipped / $total * 100;
-            if ($pct < self::MATERIAL_SKIPPED_PCT) {
-                continue;
-            }
-            $out[] = self::build(
-                self::TYPE_MATERIAL_SKIPPED,
-                $cmid,
-                null,
-                'material',
-                round($pct, 1),
-                $total,
-                self::severity($pct - self::MATERIAL_SKIPPED_PCT, self::MATERIAL_SKIPPED_PCT),
-                ['materialnotlinked', 'materialoptional'],
-                get_string('finding:materialskipped', 'local_datacurso_heatmap', (object) [
-                    'pct' => round($pct), 'submitters' => $total,
-                ])
-            );
         }
         return $out;
+    }
+
+    /**
+     * Preconditions of the materialskipped rule: the course is available, the daily table
+     * exists, the course is in sections mode, it has at least one target with material, the
+     * trackable population meets k-anonymity, and tracking coverage has started.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $groupid Requested group ID.
+     * @return ?array [targets, trackable userid-keyed set, coverage floor, k], or null when the
+     *         rule cannot apply.
+     */
+    private static function material_context(\stdClass $course, int $groupid): ?array {
+        global $DB;
+
+        $categoryid = isset($course->category) ? (int) $course->category : null;
+        if (!availability::is_enabled((int) $course->id, $categoryid)) {
+            return null;
+        }
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
+            return null;
+        }
+        $map = course_map::build($course);
+        if ($map['mode'] !== 'sections') {
+            return null;
+        }
+        $targets = self::material_targets($course, $map);
+        if (!$targets) {
+            return null;
+        }
+        $k = config::min_cohort_size();
+        $trackable = array_flip(population::trackable_userids((int) $course->id, $groupid));
+        if (count($trackable) < $k) {
+            return null;
+        }
+        $coverage = $DB->get_field_sql(
+            'SELECT MIN(day) FROM {local_datacurso_heatmap_daily} WHERE courseid = :courseid',
+            ['courseid' => $course->id]
+        );
+        if (!is_numeric($coverage)) {
+            return null;
+        }
+        return [$targets, $trackable, (int) $coverage, $k];
+    }
+
+    /**
+     * Keep only trackable submitters, and only targets whose submitters meet k-anonymity.
+     *
+     * @param array<int,array<int,int>> $submissions Target cmid => userid => first submission time.
+     * @param array<int,mixed> $trackable Userid-keyed trackable set.
+     * @param array $targets {@see self::material_targets()} result.
+     * @param int $k Minimum cohort size.
+     * @return array [qualifying submissions, userid-keyed union of submitters, material cmid-keyed
+     *         union of the kept targets' material].
+     */
+    private static function qualifying_submissions(array $submissions, array $trackable, array $targets, int $k): array {
+        $kept = [];
+        $submitters = [];
+        $materialcmids = [];
+        foreach ($submissions as $cmid => $users) {
+            $users = array_intersect_key($users, $trackable);
+            if (count($users) < $k) {
+                continue;
+            }
+            $kept[$cmid] = $users;
+            $submitters += $users;
+            $materialcmids += $targets[$cmid]['material'];
+        }
+        return [$kept, $submitters, $materialcmids];
+    }
+
+    /**
+     * Count one target's submitters, and how many of them had not viewed any eligible material
+     * by the UTC day of their first submission. A submitter with no eligible material (all of it
+     * added after the submission) is not counted at all.
+     *
+     * @param array<int,int> $users Userid => first submission time.
+     * @param array<int,int> $material Material cmid => time added.
+     * @param array<int,array<int,int>> $views Userid => material cmid => first viewed day.
+     * @return int[] [total, skipped].
+     */
+    private static function skipped_ratio(array $users, array $material, array $views): array {
+        $total = 0;
+        $skipped = 0;
+        foreach ($users as $userid => $firstts) {
+            $eligible = array_filter($material, fn(int $added): bool => $added <= $firstts);
+            if (!$eligible) {
+                continue;
+            }
+            $total++;
+            $subday = $firstts - ($firstts % DAYSECS);
+            $seen = false;
+            foreach (array_keys($eligible) as $materialcmid) {
+                if (isset($views[$userid][$materialcmid]) && $views[$userid][$materialcmid] <= $subday) {
+                    $seen = true;
+                    break;
+                }
+            }
+            if (!$seen) {
+                $skipped++;
+            }
+        }
+        return [$total, $skipped];
+    }
+
+    /**
+     * Build the materialskipped finding for one target, or null below k-anonymity or below
+     * {@see self::MATERIAL_SKIPPED_PCT}.
+     *
+     * @param int $cmid Target cmid.
+     * @param int $total Qualifying submitters.
+     * @param int $skipped Submitters with no prior material view.
+     * @param int $k Minimum cohort size.
+     * @return ?array Finding struct, or null.
+     */
+    private static function material_finding(int $cmid, int $total, int $skipped, int $k): ?array {
+        if ($total < $k) {
+            return null;
+        }
+        $pct = $skipped / $total * 100;
+        if ($pct < self::MATERIAL_SKIPPED_PCT) {
+            return null;
+        }
+        return self::build(
+            self::TYPE_MATERIAL_SKIPPED,
+            $cmid,
+            null,
+            'material',
+            round($pct, 1),
+            $total,
+            self::severity($pct - self::MATERIAL_SKIPPED_PCT, self::MATERIAL_SKIPPED_PCT),
+            ['materialnotlinked', 'materialoptional'],
+            get_string('finding:materialskipped', 'local_datacurso_heatmap', (object) [
+                'pct' => round($pct), 'submitters' => $total,
+            ])
+        );
     }
 
     /**
@@ -635,21 +701,43 @@ final class findings {
             $material = [];
             foreach (self::flatten_section_cmids($section) as $cmid) {
                 $cm = $cms[$cmid] ?? null;
-                if (!$cm || !$cm->visible || $cm->deletioninprogress) {
+                if (!self::usable_cm($cm)) {
                     continue;
                 }
-                if (in_array($cm->modname, self::MATERIAL_MODNAMES, true)) {
-                    if (empty($cm->availability)) {
-                        $material[$cmid] = (int) $cm->added;
-                    }
-                    continue;
-                }
-                if ($material && in_array($cm->modname, self::SUBMISSION_MODNAMES, true)) {
+                $added = self::material_added($cm);
+                if ($added !== null) {
+                    $material[$cmid] = $added;
+                } else if ($material && in_array($cm->modname, self::SUBMISSION_MODNAMES, true)) {
                     $targets[$cmid] = ['modname' => $cm->modname, 'material' => $material];
                 }
             }
         }
         return $targets;
+    }
+
+    /**
+     * Whether a cm takes part in the materialskipped rule at all: it exists, is visible and is
+     * not being deleted.
+     *
+     * @param ?\cm_info $cm Course module, or null when modinfo has no such cm.
+     * @return bool
+     */
+    private static function usable_cm(?\cm_info $cm): bool {
+        return $cm !== null && $cm->visible && !$cm->deletioninprogress;
+    }
+
+    /**
+     * Time an eligible material cm was added, or null when the cm is not material or has
+     * availability conditions (restricted material is excluded, never counted as unseen).
+     *
+     * @param \cm_info $cm Course module.
+     * @return ?int Time added, or null.
+     */
+    private static function material_added(\cm_info $cm): ?int {
+        if (!in_array($cm->modname, self::MATERIAL_MODNAMES, true) || !empty($cm->availability)) {
+            return null;
+        }
+        return (int) $cm->added;
     }
 
     /**
