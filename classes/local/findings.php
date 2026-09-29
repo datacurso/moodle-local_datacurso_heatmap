@@ -193,20 +193,12 @@ final class findings {
             }
             $views[$cmid] = (int) $row['views'];
         }
-        if (count($views) < 2) {
-            return [];
-        }
-        $median = self::median(array_values($views));
-        if ($median <= 0) {
-            return [];
-        }
+        $rule = self::cold_rule($views, (int) $matrix['population']);
+        $median = $rule['median'];
 
         $out = [];
-        foreach ($views as $cmid => $value) {
-            $pct = $value / $median * 100;
-            if ($pct > self::COLD_ACTIVITY_PCT) {
-                continue;
-            }
+        foreach ($rule['cold'] as $cmid => $pct) {
+            $value = $views[$cmid];
             $out[] = self::build(
                 self::TYPE_COLD_ACTIVITY,
                 $cmid,
@@ -222,6 +214,39 @@ final class findings {
             );
         }
         return $out;
+    }
+
+    /**
+     * The cold-activity rule itself, shared by {@see self::cold_activity()} and the institutional
+     * build so both flag the same cms with the same pct. Pure: it reads only its arguments and the
+     * k floor ({@see config::min_cohort_size()}).
+     *
+     * A cm is cold when its views are at or below {@see self::COLD_ACTIVITY_PCT} of the median cm
+     * views. The rule applies only when the population reaches k, there are at least 2 cms and the
+     * median is above 0; otherwise nothing is cold.
+     *
+     * @param array<int,int> $views Views per trackable cmid, in the order the result should keep.
+     * @param int $population Trackable population of the course for the same window.
+     * @return array{median: float, cold: array<int,float>} The median (0.0 when the rule does not
+     *      apply) and the cold cmids mapped to their unrounded pct of the median.
+     */
+    public static function cold_rule(array $views, int $population): array {
+        $none = ['median' => 0.0, 'cold' => []];
+        if ($population < config::min_cohort_size() || count($views) < 2) {
+            return $none;
+        }
+        $median = self::median(array_values($views));
+        if ($median <= 0) {
+            return $none;
+        }
+        $cold = [];
+        foreach ($views as $cmid => $value) {
+            $pct = $value / $median * 100;
+            if ($pct <= self::COLD_ACTIVITY_PCT) {
+                $cold[$cmid] = $pct;
+            }
+        }
+        return ['median' => $median, 'cold' => $cold];
     }
 
     /**
