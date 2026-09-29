@@ -137,5 +137,18 @@ final class export_map_realdata_test extends \advanced_testcase {
         $emptyalcancecell = $emptyrow[2];
         $this->assertTrue($emptyalcancecell->nodata, 'an activity with zero daily rows must genuinely show nodata');
         $this->assertSame($nodatatext, $emptyalcancecell->text);
+
+        // Item B (coordinator round 2): only the TEACHER'S SELECTED metric column (here "alcance",
+        // the default, already asserted as coloured above) may carry a heat fill -- the single
+        // legend on this table only ever explains ONE metric's own colour scale
+        // ({@see \local_datcursoheatmap\output\report_page::legend_swatches()}), so a "tiempo"/
+        // "scroll" column painted with the SAME heat colours as "alcance" would misleadingly imply
+        // the legend covers them too. Column order: [section, activity, alcance, tiempo, scroll].
+        $tiempocell = $populatedrow[3];
+        $scrollcell = $populatedrow[4];
+        $this->assertSame(0, $tiempocell->level, 'a non-selected metric column must carry no heat level at all');
+        $this->assertSame(0, $scrollcell->level, 'a non-selected metric column must carry no heat level at all');
+        $this->assertFalse($tiempocell->nodata);
+        $this->assertNotNull($tiempocell->number, 'the real value must still be shown, just uncoloured');
     }
 }

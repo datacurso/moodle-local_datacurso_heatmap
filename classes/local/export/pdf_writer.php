@@ -82,10 +82,21 @@ final class pdf_writer {
         $pdf->setRTL(right_to_left());
         $pdf->SetFont('freesans', '', 9);
 
+        // Item C: the compare tab's KPI mini-section is short enough to share its OWN table's page
+        // (never a whole page to itself, followed by the table on page 2) -- every OTHER section
+        // still gets its own new page, exactly as before.
+        $previouskey = null;
         foreach ($document->sections as $section) {
-            $pdf->AddPage();
-            self::render_header_block($pdf, $document, $section);
+            $samepage = $previouskey === 'comparekpi' && $section->key === 'compare';
+            if (!$samepage) {
+                $pdf->AddPage();
+                self::render_header_block($pdf, $document, $section);
+            } else {
+                $pdf->Ln(3);
+                self::render_section_title($pdf, $section);
+            }
             self::render_section($pdf, $section);
+            $previouskey = $section->key;
         }
 
         $pdf->Output($path, 'F');
@@ -135,6 +146,23 @@ final class pdf_writer {
     }
 
     /**
+     * A compact bold title line, no metadata (item C): used instead of {@see self::render_header_block()}
+     * for a section that continues on the SAME page as the one before it (currently only the
+     * compare table right after its own KPI mini-section) -- the full course/tab/period/... block
+     * already printed once at the top of that shared page.
+     *
+     * @param \pdf $pdf Target document.
+     * @param section $section Section about to be rendered.
+     * @return void
+     */
+    private static function render_section_title(\pdf $pdf, section $section): void {
+        $pdf->SetFont('freesans', 'B', 12);
+        $pdf->Cell(0, 6, $section->title, 0, 1, 'L');
+        $pdf->SetFont('freesans', '', 9);
+        $pdf->Ln(1);
+    }
+
+    /**
      * Render one section's table: an optional legend block FIRST (item 4: on the same page as its
      * own table, never after it -- a vertical legend used to spill onto its own extra page), then
      * column headers and data rows (or $emptytext).
@@ -151,8 +179,9 @@ final class pdf_writer {
             return;
         }
         $widths = self::column_widths($section->columns);
+        $headerheight = self::column_header_height($pdf, $section, $widths);
         if ($section->headerrows > 0) {
-            self::render_column_header($pdf, $section, $widths);
+            self::render_column_header($pdf, $section, $widths, $headerheight);
         }
 
         if (!$section->rows && $section->emptytext !== null) {
@@ -164,12 +193,37 @@ final class pdf_writer {
                 if ($pdf->GetY() + $height > $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM) {
                     $pdf->AddPage();
                     if ($section->headerrows > 0) {
-                        self::render_column_header($pdf, $section, $widths);
+                        // Item A: the SAME wrap-aware height every time the header row repeats
+                        // after a page break, never the old fixed height it used to draw over the
+                        // first data row whenever a label wrapped onto more than one line.
+                        self::render_column_header($pdf, $section, $widths, $headerheight);
                     }
                 }
                 self::render_row($pdf, $row, $widths, $height);
             }
         }
+    }
+
+    /**
+     * The column-header row's own height (item A): the tallest column LABEL's wrapped line count,
+     * the same {@see \TCPDF::getNumLines()}-based logic {@see self::row_height()} already uses for
+     * data rows -- a fixed height drew the header text over the first data row whenever a label
+     * (e.g. "Tiempo en la actividad (promedio por estudiante)") wrapped onto 2-3 lines.
+     *
+     * @param \pdf $pdf Target document.
+     * @param section $section Owning section.
+     * @param float[] $widths Column widths in mm.
+     * @return float Header row height in mm.
+     */
+    private static function column_header_height(\pdf $pdf, section $section, array $widths): float {
+        $pdf->SetFont('freesans', 'B', 9);
+        $maxlines = 1;
+        foreach ($section->columns as $col => $coldef) {
+            $width = $widths[$col] ?? 20.0;
+            $label = $coldef['label'] !== '' ? $coldef['label'] : ' ';
+            $maxlines = max($maxlines, $pdf->getNumLines($label, $width));
+        }
+        return max(self::DEFAULT_ROW_HEIGHT_MM, $maxlines * 4.5);
     }
 
     /**
@@ -200,9 +254,10 @@ final class pdf_writer {
      * @param \pdf $pdf Target document.
      * @param section $section Section whose columns to draw.
      * @param float[] $widths Column widths in mm.
+     * @param float $height Row height in mm ({@see self::column_header_height()}).
      * @return void
      */
-    private static function render_column_header(\pdf $pdf, section $section, array $widths): void {
+    private static function render_column_header(\pdf $pdf, section $section, array $widths, float $height): void {
         $margins = $pdf->getMargins();
         $left = $margins['left'];
         $y = $pdf->GetY();
@@ -213,10 +268,10 @@ final class pdf_writer {
         foreach ($section->columns as $col => $coldef) {
             $width = $widths[$col] ?? 20.0;
             $pdf->SetXY($x, $y);
-            $pdf->MultiCell($width, self::DEFAULT_ROW_HEIGHT_MM, $coldef['label'], 1, 'C', true, 0);
+            $pdf->MultiCell($width, $height, $coldef['label'], 1, 'C', true, 0, null, null, true, 0, false, true, $height, 'M');
             $x += $width;
         }
-        $pdf->SetXY($left, $y + self::DEFAULT_ROW_HEIGHT_MM);
+        $pdf->SetXY($left, $y + $height);
     }
 
     /**

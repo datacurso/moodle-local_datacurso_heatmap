@@ -217,7 +217,16 @@ final class exporter {
             ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 32.0, 'weight' => 3.0],
         ];
         foreach ($ordered as $metricname) {
-            $columns[] = ['label' => get_string('metric:' . $metricname, 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.5];
+            $label = get_string('metric:' . $metricname, 'local_datcursoheatmap');
+            // Item B: the SELECTED metric is the only coloured column (its own column is already
+            // FIRST after Actividad, {@see self::$ordered}'s own array_merge([$current], ...)) --
+            // marking its header too, in words, never colour alone, means a teacher who prints the
+            // page in grayscale (or a screen reader) still knows which column the single legend
+            // describes.
+            if ($metricname === $current) {
+                $label = get_string('export:col:coloredmetric', 'local_datcursoheatmap', $label);
+            }
+            $columns[] = ['label' => $label, 'width' => 14.0, 'weight' => 1.5];
         }
 
         $rows = [];
@@ -226,10 +235,10 @@ final class exporter {
             $emptytext = get_string('suppressedcohort', 'local_datcursoheatmap', config::min_cohort_size());
         } else {
             foreach (($ctx['sections'] ?? []) as $node) {
-                array_push($rows, ...self::map_rows($node, $ordered, ''));
+                array_push($rows, ...self::map_rows($node, $ordered, '', $current));
             }
             if (!empty($ctx['singlecm'])) {
-                $rows[] = self::map_cm_row($ctx['singlecm'], $ordered, '', 0);
+                $rows[] = self::map_cm_row($ctx['singlecm'], $ordered, '', 0, $current);
             }
             if (!$rows) {
                 $emptytext = get_string('nodata', 'local_datcursoheatmap');
@@ -258,11 +267,13 @@ final class exporter {
      * @param array $node One export_sections()-shaped node (section or cm).
      * @param string[] $metricnames Offered metric names, in column order.
      * @param string $sectionname The nearest ENCLOSING section's own name (blank at the top level).
+     * @param string $currentmetric The teacher's own selected metric (item B: only this column
+     *      gets a heat fill).
      * @return cell[][] Rows.
      */
-    private static function map_rows(array $node, array $metricnames, string $sectionname): array {
+    private static function map_rows(array $node, array $metricnames, string $sectionname, string $currentmetric): array {
         if (!empty($node['iscm'])) {
-            return [self::map_cm_row($node, $metricnames, $sectionname, 1)];
+            return [self::map_cm_row($node, $metricnames, $sectionname, 1, $currentmetric)];
         }
         $name = (string) ($node['name'] ?? $node['sectionname'] ?? '');
         $rows = [array_merge(
@@ -270,7 +281,7 @@ final class exporter {
             array_fill(0, count($metricnames), cell::text(''))
         )];
         foreach (($node['children'] ?? []) as $child) {
-            array_push($rows, ...self::map_rows($child, $metricnames, $name));
+            array_push($rows, ...self::map_rows($child, $metricnames, $name, $currentmetric));
         }
         return $rows;
     }
@@ -283,9 +294,14 @@ final class exporter {
      * @param string[] $metricnames Offered metric names, in column order.
      * @param string $sectionname The nearest enclosing section's own name.
      * @param int $indent Visual indent depth for the activity name.
+     * @param string $currentmetric The teacher's own selected metric (item B: only this column
+     *      gets a heat fill -- the page and its single legend only ever describe ONE metric's
+     *      colour scale at a time, {@see \local_datcursoheatmap\output\report_page::legend_swatches()}).
+     *      Every OTHER metric column still shows its real value/display text, just with no fill,
+     *      never re-deriving or hiding the number itself.
      * @return cell[]
      */
-    private static function map_cm_row(array $cm, array $metricnames, string $sectionname, int $indent): array {
+    private static function map_cm_row(array $cm, array $metricnames, string $sectionname, int $indent, string $currentmetric): array {
         $row = [cell::text($sectionname), cell::text((string) ($cm['name'] ?? ''), false, $indent)];
         // report_page::map_context() flattens `metrics` from an assoc map (keyed by metric name)
         // into a numeric LIST of `['name' => $name] + $entry` (server-rendered "current" triple
@@ -306,8 +322,18 @@ final class exporter {
                 $row[] = cell::nodata(self::NODATA_SYMBOL);
                 continue;
             }
-            $level = (int) ($entry['levelbucket'] ?? $entry['level'] ?? 1);
-            $row[] = cell::heat((string) ($entry['display'] ?? $entry['value'] ?? ''), (float) ($entry['value'] ?? 0), $level);
+            $display = (string) ($entry['display'] ?? $entry['value'] ?? '');
+            $value = (float) ($entry['value'] ?? 0);
+            if ($metricname === $currentmetric) {
+                $level = (int) ($entry['levelbucket'] ?? $entry['level'] ?? 1);
+                $row[] = cell::heat($display, $value, $level);
+            } else {
+                // Item B: every metric column USED to get a heat fill, but the single legend only
+                // ever describes the SELECTED metric's own colour scale -- a scroll-depth "80%"
+                // painted the same deep orange as a reach "80%" reads as "this is bad" when it is
+                // really just a raw number nobody asked to have coloured. Real value, no fill.
+                $row[] = cell::number($display, $value);
+            }
         }
         return $row;
     }
@@ -524,6 +550,38 @@ final class exporter {
     }
 
     /**
+     * Resolve a finding's raw internal code (severity or type) to its own localized label, falling
+     * back to the raw code itself if a future rule/severity is ever added without a matching
+     * string (never a fatal error, D-never-fatal-degradation).
+     *
+     * @param string $prefix Lang string key prefix ('finding:severity:' or 'finding:type:').
+     * @param string $code Raw code (e.g. 'info', 'coldactivity').
+     * @return string
+     */
+    private static function finding_label(string $prefix, string $code): string {
+        if ($code === '') {
+            return '';
+        }
+        $key = $prefix . $code;
+        return get_string_manager()->string_exists($key, 'local_datcursoheatmap')
+            ? get_string($key, 'local_datcursoheatmap')
+            : $code;
+    }
+
+    /**
+     * Capitalize the first character of a string (item D: the causes column is its OWN standalone
+     * cell here, never a continuation of a "Possible causes:" lead-in the way
+     * templates/findings.mustache's `<summary>` reads on-screen, so a lowercase-first-letter cause
+     * phrase would read as a stray, mid-sentence fragment).
+     *
+     * @param string $text Text to capitalize.
+     * @return string
+     */
+    private static function capitalize_first(string $text): string {
+        return $text === '' ? '' : \core_text::strtoupper(\core_text::substr($text, 0, 1)) . \core_text::substr($text, 1);
+    }
+
+    /**
      * Apply the client-only delta sort server-side (design: a downloaded file has no JS to do it).
      *
      * @param array $rows compare_context() rows.
@@ -577,11 +635,16 @@ final class exporter {
                 ];
                 foreach (($group['findings'] ?? []) as $finding) {
                     $rows[] = [
-                        cell::text((string) ($finding['severity'] ?? '')),
-                        cell::text((string) ($finding['type'] ?? '')),
+                        // Item D: the page's own localized labels (finding:severity:*, the same
+                        // strings templates/findings.mustache's ishigh/iswarn/isinfo select; and a
+                        // new finding:type:* set, since the page itself never shows `type` as
+                        // user-facing text at all, only as a machine `data-type` attribute) --
+                        // never the raw internal code ("info", "coldactivity").
+                        cell::text(self::finding_label('finding:severity:', (string) ($finding['severity'] ?? ''))),
+                        cell::text(self::finding_label('finding:type:', (string) ($finding['type'] ?? ''))),
                         cell::text((string) ($finding['name'] ?? '')),
                         cell::text((string) ($finding['text'] ?? '')),
-                        cell::text(implode('; ', $finding['causes'] ?? [])),
+                        cell::text(self::capitalize_first(implode('; ', $finding['causes'] ?? []))),
                     ];
                 }
             }

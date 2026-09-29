@@ -1,0 +1,117 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local\export;
+
+use local_datcursoheatmap\local\population;
+use local_datcursoheatmap\local\report;
+use local_datcursoheatmap\local\view_state;
+use local_datcursoheatmap\output\report_page;
+
+/**
+ * Item D (coordinator round-2 visual review): the Findings export used to show the raw internal
+ * codes ("info", "coldactivity") in the Severidad/Tipo columns -- never user-facing text anywhere
+ * else in this plugin -- and a "Causas" cell starting with a lowercase letter (a stray mid-sentence
+ * fragment once it is its own standalone cell, unlike the page's own "Possible causes:" lead-in).
+ * This test goes through the REAL findings engine ({@see \local_datcursoheatmap\local\findings::compute()})
+ * so the seeded cold-activity finding is a genuine one, not a hand-built struct.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datcursoheatmap\local\export\exporter
+ */
+final class export_findings_labels_test extends \advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+        report::reset_request_cache();
+    }
+
+    public function test_findings_export_uses_localized_labels_and_capitalized_causes(): void {
+        global $DB, $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $popular = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Actividad popular']);
+        $cold = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Actividad fría']);
+
+        $now = time();
+        $day = $now - ($now % DAYSECS);
+        // 6 students all view the popular activity (views=8 total across a few repeat views);
+        // only ONE student, ONCE, ever views the cold one -- well under the 25% cold-activity
+        // threshold against the resulting median ({@see \local_datcursoheatmap\local\findings::cold_activity()}).
+        for ($i = 0; $i < 6; $i++) {
+            $student = $this->getDataGenerator()->create_user();
+            $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+            $views = $i < 2 ? 4 : 0; // Two students view it twice each -> 8 total views.
+            if ($views > 0) {
+                $DB->insert_record('local_datcursoheatmap_daily', (object) [
+                    'courseid' => $course->id, 'cmid' => $popular->cmid, 'userid' => $student->id,
+                    'day' => $day, 'clicks' => 1, 'seconds' => 60, 'maxscroll' => 90,
+                    'views' => $views, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
+                ]);
+            }
+            if ($i === 0) {
+                $DB->insert_record('local_datcursoheatmap_daily', (object) [
+                    'courseid' => $course->id, 'cmid' => $cold->cmid, 'userid' => $student->id,
+                    'day' => $day, 'clicks' => 1, 'seconds' => 10, 'maxscroll' => 20,
+                    'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
+                ]);
+            }
+        }
+        accesslib_clear_all_caches_for_unit_testing();
+
+        $state = view_state::from_array($course, []);
+        $tabinfo = $state->tab('findings');
+        $reportpage = new report_page($course, $state->metric(), $tabinfo['cohort'] ?? 'all', (int) $tabinfo['group']['groupid'], [
+            'start' => $tabinfo['dates']['start'],
+            'end' => $tabinfo['dates']['end'],
+            'pendingsince' => time(),
+            'mapnoaccess' => false,
+        ]);
+        $renderer = $PAGE->get_renderer('local_datcursoheatmap');
+
+        $document = exporter::build($state, 'findings', $reportpage, $renderer);
+        $findingssection = $document->sections[0];
+        $this->assertSame('findings', $findingssection->key);
+
+        $datarow = null;
+        foreach ($findingssection->rows as $row) {
+            if ($row[2]->text === 'Actividad fría') {
+                $datarow = $row;
+                break;
+            }
+        }
+        $this->assertNotNull($datarow, 'the seeded cold-activity finding must actually appear (sanity check the seed itself)');
+
+        [$severitycell, $typecell, , $textcell, $causescell] = $datarow;
+
+        $this->assertNotSame('info', $severitycell->text, 'BUG: the raw severity code leaked into the export');
+        $this->assertSame(get_string('finding:severity:info', 'local_datcursoheatmap'), $severitycell->text);
+
+        $this->assertNotSame('coldactivity', $typecell->text, 'BUG: the raw finding-type code leaked into the export');
+        $this->assertSame(get_string('finding:type:coldactivity', 'local_datcursoheatmap'), $typecell->text);
+
+        $this->assertNotEmpty($causescell->text);
+        $firstchar = \core_text::substr($causescell->text, 0, 1);
+        $this->assertSame(
+            \core_text::strtoupper($firstchar), $firstchar,
+            'the standalone "Causas" cell must not start with a lowercase, mid-sentence-looking fragment'
+        );
+    }
+}

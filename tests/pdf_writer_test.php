@@ -164,4 +164,70 @@ final class pdf_writer_test extends \basic_testcase {
             'the header fill must recur the SAME number of times on every page (a real repeat, not a one-off)'
         );
     }
+
+    public function test_wrapped_column_header_label_grows_the_header_row_height(): void {
+        // Item A (coordinator round-2 visual review): a long column label used to draw over the
+        // first data row because the header row height was a FIXED constant, ignoring how many
+        // lines the label itself actually wrapped onto. Exercises the private
+        // column_header_height() directly (a black-box PDF-byte proxy for "taller" turned out to
+        // be unreliable: TCPDF's fill-rectangle draw COUNT per cell does not vary with height,
+        // only its numeric h operand does, which is not worth pattern-matching against TCPDF's own
+        // internal PDF number formatting).
+        global $CFG;
+        require_once($CFG->libdir . '/pdflib.php');
+        $pdf = new \pdf('L', 'mm', 'A4', true, 'UTF-8');
+        $method = new \ReflectionMethod(pdf_writer::class, 'column_header_height');
+        $method->setAccessible(true);
+        $widthsmethod = new \ReflectionMethod(pdf_writer::class, 'column_widths');
+        $widthsmethod->setAccessible(true);
+
+        // PDF column widths come from `weight` alone ({@see pdf_writer::column_widths()}, 'width'
+        // is xlsx-only) -- a heavily lopsided ratio (20:1.2 of the 277mm printable width, ~16mm
+        // for the label column) matches the real map export's own metric-column proportions
+        // closely enough to reproduce the exact wrap this bug report was about.
+        $wrappedcolumns = [
+            ['label' => 'Sección', 'width' => 20.0, 'weight' => 20.0],
+            ['label' => 'Tiempo en la actividad (promedio por estudiante)', 'width' => 14.0, 'weight' => 1.2],
+        ];
+        $wrappedsection = new section('map', 'Mapa', $wrappedcolumns, [], 1, null);
+        $wrappedwidths = $widthsmethod->invoke(null, $wrappedcolumns);
+        $wrappedheight = $method->invoke(null, $pdf, $wrappedsection, $wrappedwidths);
+
+        $shortcolumns = [
+            ['label' => 'Sección', 'width' => 20.0, 'weight' => 20.0],
+            ['label' => 'Tiempo', 'width' => 14.0, 'weight' => 1.2],
+        ];
+        $shortsection = new section('map', 'Mapa', $shortcolumns, [], 1, null);
+        $shortwidths = $widthsmethod->invoke(null, $shortcolumns);
+        $shortheight = $method->invoke(null, $pdf, $shortsection, $shortwidths);
+
+        $this->assertGreaterThan(
+            $shortheight, $wrappedheight,
+            'a 3-line-wrapped header label must compute a TALLER header row height than a 1-line one, ' .
+            'never the same fixed height that would draw over the row below it'
+        );
+        $this->assertEqualsWithDelta(6.0, $shortheight, 0.01, 'a 1-line label keeps the default row height');
+    }
+
+    public function test_compare_kpi_and_table_share_one_pdf_page(): void {
+        // Item C (coordinator round-2 visual review): the compare tab's KPI mini-section used to
+        // take a WHOLE page to itself, with the actual table only starting on page 2. A small KPI
+        // block plus a small table must now share page 1.
+        $kpisection = new section('comparekpi', 'Resumen', [
+            ['label' => '', 'width' => 30.0, 'weight' => 1.0],
+            ['label' => '', 'width' => 20.0, 'weight' => 1.0],
+        ], [[cell::text('Alcance promedio', true), cell::delta('14% → 51% (+37pp)', 37.0, true)]], 0);
+        $comparesection = new section('compare', 'Antes-después', [
+            ['label' => 'Actividad', 'width' => 30.0, 'weight' => 1.0],
+            ['label' => 'Δ alcance', 'width' => 14.0, 'weight' => 1.0],
+        ], [[cell::text('Página 1'), cell::delta('+10pp', 10.0, true)]]);
+        $document = new document('Antes-después - Demo', [], [$kpisection, $comparesection]);
+
+        $path = $this->temp_path();
+        pdf_writer::write($document, $path);
+        $bytes = file_get_contents($path);
+
+        $pagecount = preg_match_all('/\/Type\s*\/Page(?!s)/', $bytes);
+        $this->assertSame(1, $pagecount, 'the KPI mini-section and the compare table must share ONE page, never two');
+    }
 }
