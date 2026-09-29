@@ -11,6 +11,8 @@
 # Skips itself, tools/check_no_legacy_name.sh, and the (not-yet-created)
 # legacy_adoption class + its test, which intentionally keep the legacy
 # component name to talk to existing installs.
+# Any line containing "formerly local_datcursoheatmap" is a deliberate history note and is
+# never rewritten (re-running on an already-renamed tree used to corrupt those lines).
 #
 # Usage: tools/rename_component.sh   (run from anywhere inside the repo)
 
@@ -68,15 +70,15 @@ for f in "${files[@]}"; do
     h7=$(count_hits 'x_datcursoheatmap_mapping_note' "$f")
 
     # Rule 1: FQ namespace / @package / component string.
-    perl -pi -e 's/local_datcursoheatmap/local_datacurso_heatmap/g' -- "$f"
+    perl -pi -e 'next if /formerly local_datcursoheatmap/; s/local_datcursoheatmap/local_datacurso_heatmap/g' -- "$f"
     # Rule 2: local/ capability names and URLs.
-    perl -pi -e 's{local/datcursoheatmap}{local/datacurso_heatmap}g' -- "$f"
+    perl -pi -e 'next if /formerly local_datcursoheatmap/; s{local/datcursoheatmap}{local/datacurso_heatmap}g' -- "$f"
     # Rule 3: CSS class / id hyphen prefix.
-    perl -pi -e 's/local-datcursoheatmap/local-datacurso-heatmap/g' -- "$f"
+    perl -pi -e 'next if /formerly local_datcursoheatmap/; s/local-datcursoheatmap/local-datacurso-heatmap/g' -- "$f"
     # Rule 4: lang capability string keys, e.g. $string['datcursoheatmap:track'].
-    perl -pi -e "s/\['datcursoheatmap:/['datacurso_heatmap:/g" -- "$f"
+    perl -pi -e "next if /formerly local_datcursoheatmap/; s/\['datcursoheatmap:/['datacurso_heatmap:/g" -- "$f"
     # Rule 5: xmldb/upgrade savepoint 'local', 'datcursoheatmap' tuples.
-    perl -pi -e "s/'local', 'datcursoheatmap'/'local', 'datacurso_heatmap'/g" -- "$f"
+    perl -pi -e "next if /formerly local_datcursoheatmap/; s/'local', 'datcursoheatmap'/'local', 'datacurso_heatmap'/g" -- "$f"
 
     h6=0
     if is_code_scope "$f"; then
@@ -84,11 +86,11 @@ for f in "${files[@]}"; do
         # Rule 6: bare DOM id / data-region hyphen form (code-only). Never
         # touches "datcursoheatmap-qa" or "datcursoheatmap-0.x...zip", which
         # are historical proper nouns and only ever appear in docs anyway.
-        perl -pi -e 's/(?<![_\/-])datcursoheatmap-(?!qa\b)(?!0\.)/datacurso-heatmap-/g' -- "$f"
+        perl -pi -e 'next if /formerly local_datcursoheatmap/; s/(?<![_\/-])datcursoheatmap-(?!qa\b)(?!0\.)/datacurso-heatmap-/g' -- "$f"
     fi
 
     # Rule 7: source-map mapping-note key (gen_amd_build.cjs/gen_map.cjs + .map files).
-    perl -pi -e 's/x_datcursoheatmap_mapping_note/x_datacurso_heatmap_mapping_note/g' -- "$f"
+    perl -pi -e 'next if /formerly local_datcursoheatmap/; s/x_datcursoheatmap_mapping_note/x_datacurso_heatmap_mapping_note/g' -- "$f"
 
     totals[1]=$(( totals[1] + h1 ))
     totals[2]=$(( totals[2] + h2 ))
