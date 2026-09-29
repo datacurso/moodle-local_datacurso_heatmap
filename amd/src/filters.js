@@ -175,8 +175,11 @@ const wirePresetLinks = (form, submit) => {
  * Whether a `submit` event was triggered by one of the "Descargar" card's own export buttons
  * (`data-region="export-button"`), read off the standard `SubmitEvent.submitter` (the actual
  * button/input that caused this particular submission, which is what lets ONE form carry several
- * differently-targeted submit buttons in the first place -- see templates/tabfilters.mustache's
- * own "Descargar" card docblock).
+ * differently-targeted submit buttons in the first place -- see templates/exportcard.mustache's
+ * own docblock). This still works unchanged after the moved-to-infobar change: `submitter` is set
+ * by the browser to whichever button actually triggered the submission, regardless of whether that
+ * button is a DOM descendant of the form it submits (it is now associated only via its own
+ * `form="..."` attribute).
  *
  * @param {Event} event The form's `submit` event.
  * @return {boolean} True when an export button caused this submission.
@@ -184,6 +187,30 @@ const wirePresetLinks = (form, submit) => {
 const isExportSubmit = event => Boolean(
     event.submitter && event.submitter.dataset && event.submitter.dataset.region === 'export-button'
 );
+
+/**
+ * This form's own "Descargar" card export buttons (moved-to-infobar change): they are no longer
+ * DOM descendants of this form (templates/exportcard.mustache now renders them in the right-hand
+ * infobar column), so `form.querySelectorAll(...)` can no longer find them. Each button still
+ * carries a `form="<this form's own id>"` attribute, which per the HTML spec makes it a member of
+ * `HTMLFormElement.elements` for that form regardless of its position in the DOM -- so `elements`
+ * is tried first. A plain `[form="<id>"]` document query is the fallback for a minimal test double
+ * that does not implement `elements` (this module's own Node tests).
+ *
+ * @param {Element} form One tab's own `[data-region="tab-filters-form"]` element.
+ * @return {Element[]} This form's own export buttons, wherever in the DOM they actually live.
+ */
+const exportButtons = form => {
+    if (form.elements && typeof form.elements.length === 'number') {
+        return Array.from(form.elements).filter(
+            element => element.dataset && element.dataset.region === 'export-button'
+        );
+    }
+    if (form.id && typeof document !== 'undefined') {
+        return queryAll(document, `[form="${form.id}"][data-region="export-button"]`);
+    }
+    return [];
+};
 
 /**
  * Wire the "Descargar" card's own submit guard (spec "Dirty-date JS guard, graceful no-JS";
@@ -199,7 +226,9 @@ const isExportSubmit = event => Boolean(
  * (b) A genuine click on an export button, but with an unapplied edit: if any date input's value
  *     no longer matches its own `defaultValue` (typed, never submitted), the click is blocked and
  *     the card's own warning line (`[data-region="export-unapplied-warning"]`) is revealed instead
- *     -- exporting must never silently ship stale, unapplied filters.
+ *     -- exporting must never silently ship stale, unapplied filters. Moved-to-infobar change: that
+ *     warning line is no longer inside this form either, so it is found the same way as the export
+ *     buttons themselves ({@see exportButtons}), then scoped down to its own card via `closest()`.
  *
  * Neither case can happen without JS: a no-JS page has no way to intercept the click at all, so
  * export.php there simply reads the last APPLIED (server-rendered) state, which is exactly what
@@ -230,10 +259,14 @@ const wireExportGuard = form => {
         const dirty = queryAll(form, 'input[type="date"]').some(input => input.value !== input.defaultValue);
         if (dirty) {
             event.preventDefault();
-            const warning = form.querySelector('[data-region="export-unapplied-warning"]');
-            if (warning) {
-                warning.hidden = false;
-            }
+            exportButtons(form).forEach(button => {
+                const card = typeof button.closest === 'function' ? button.closest('[data-region="export-card"]') : null;
+                const warning = card && typeof card.querySelector === 'function'
+                    ? card.querySelector('[data-region="export-unapplied-warning"]') : null;
+                if (warning) {
+                    warning.hidden = false;
+                }
+            });
         }
     });
 };

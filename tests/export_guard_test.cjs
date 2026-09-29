@@ -6,7 +6,14 @@
    - an *implicit* Enter keypress still focused in one of this form's own <input> fields is
      redirected to a plain filter-apply submit instead of exporting (see filters.js's own
      `wireExportGuard` docblock for why this case exists at all).
-   Mirrors filters_test.cjs's own fixture conventions (plain objects, no real DOM). */
+
+   Moved-to-infobar change: the export buttons (and their own warning line) are no longer DOM
+   descendants of this form -- they render in the right-hand infobar, associated only via their own
+   `form="<this form's own id>"` attribute (templates/exportcard.mustache). `exportButtons(form)`
+   finds them through `form.elements` (the spec-correct way for a form-associated element that is
+   not a DOM descendant), so these fixtures model the form's own `elements` collection instead of a
+   DOM-containment `querySelector`. Mirrors filters_test.cjs's own fixture conventions (plain
+   objects, no real DOM). */
 'use strict';
 
 const {test} = require('node:test');
@@ -32,40 +39,63 @@ function makeDateInput(value, defaultValue) {
 }
 
 /**
- * A minimal export `<button>` stand-in, usable as `event.submitter`.
+ * A minimal export `<button>` stand-in, usable as `event.submitter`. Moved-to-infobar change: it
+ * also stands in for one of `form.elements`' own members, so it carries `closest()`, scoped to
+ * whichever `card` fixture (its own "Descargar" card, holding the warning line) it belongs to.
  *
  * @param {string} format 'xlsx'|'pdf' (only used for readability; not asserted on directly).
+ * @param {?Object} card The button's own export-card fixture ({@see cardFixture}), or null.
  * @return {Object} Fake button element.
  */
-function makeExportButton(format) {
-    return {tagName: 'BUTTON', dataset: {region: 'export-button', format}};
+function makeExportButton(format, card = null) {
+    return {
+        tagName: 'BUTTON',
+        dataset: {region: 'export-button', format},
+        closest(selector) {
+            return card && selector.includes('export-card') ? card : null;
+        },
+    };
+}
+
+/**
+ * A minimal `[data-region="export-card"]` stand-in: only `querySelector` for its own warning line,
+ * exactly what `wireExportGuard` reaches for once it finds a button belonging to this card.
+ *
+ * @param {Object} warning The card's own warning-line fixture.
+ * @return {Object} Fake card element.
+ */
+function cardFixture(warning) {
+    return {
+        querySelector(selector) {
+            return selector.includes('export-unapplied-warning') ? warning : null;
+        },
+    };
 }
 
 /**
  * Builds one tab's own `[data-region="tab-filters-form"]` fixture, wired only with what
  * `wireExportGuard` (and the rest of `initFormFilters`, which still runs against this same form)
- * needs: a `submit` listener registry, the warning line, and the date inputs under test.
+ * needs: a `submit` listener registry, the `elements` collection standing in for the export
+ * buttons (moved-to-infobar change: they are no longer DOM descendants, only form-associated via
+ * their own `form="<id>"` attribute), and the date inputs under test.
  *
- * @param {Object} [options] `{dateInputs, containsActive}`.
+ * @param {Object} [options] `{dateInputs, containsActive, id}`.
  * @return {Object} `{form, fire, requestSubmitCalls, submitCalls, warning}`.
  */
-function formFixture({dateInputs = [], containsActive = () => false} = {}) {
+function formFixture({dateInputs = [], containsActive = () => false, id = 'dchm-map-filters-form'} = {}) {
     const listeners = {};
     const requestSubmitCalls = [];
     const submitCalls = [];
     const warning = {hidden: true};
+    const card = cardFixture(warning);
 
     const form = {
+        id,
+        elements: [makeExportButton('xlsx', card), makeExportButton('pdf', card)],
         requestSubmit() { requestSubmitCalls.push(true); },
         submit() { submitCalls.push(true); },
         contains(element) { return containsActive(element); },
         addEventListener(name, fn) { listeners[name] = [...(listeners[name] || []), fn]; },
-        querySelector(selector) {
-            if (selector.includes('export-unapplied-warning')) {
-                return warning;
-            }
-            return null;
-        },
         querySelectorAll(selector) {
             if (selector.includes('input[type="date"]')) {
                 return dateInputs;
@@ -196,5 +226,52 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
 
         fire({submitter: makeExportButton('xlsx'), preventDefault() { /* no-op */ }});
         assert.equal(requestSubmitCalls.length, 0);
+    });
+
+    test(`${implementation}: falls back to a document [form="id"] query when form.elements is unavailable`, () => {
+        // A minimal test double with no `elements` collection at all -- exportButtons() must fall
+        // back to querying the document for `[form="<id>"][data-region="export-button"]`, the same
+        // relationship the real DOM's `elements` collection is built from.
+        const warning = {hidden: true};
+        const card = cardFixture(warning);
+        const fallbackButton = makeExportButton('xlsx', card);
+        const listeners = {};
+        const form = {
+            id: 'dchm-fallback-filters-form',
+            requestSubmit() { /* not exercised here */ },
+            contains: () => false,
+            addEventListener(name, fn) { listeners[name] = [...(listeners[name] || []), fn]; },
+            querySelectorAll(selector) {
+                return selector.includes('input[type="date"]') ? [makeDateInput('2026-09-15', '2026-09-01')] : [];
+            },
+        };
+        const fire = event => (listeners.submit || []).forEach(fn => fn(event));
+
+        const root = {
+            dataset: {},
+            querySelector: () => null,
+            querySelectorAll: selector => (selector.includes('tab-filters-form') ? [form] : []),
+        };
+        const document = {
+            activeElement: null,
+            querySelector(selector) {
+                if (selector === '[data-region="datacurso-heatmap-report"]') {
+                    return root;
+                }
+                if (selector === `[form="${form.id}"][data-region="export-button"]`) {
+                    return null;
+                }
+                return null;
+            },
+            querySelectorAll(selector) {
+                return selector === `[form="${form.id}"][data-region="export-button"]` ? [fallbackButton] : [];
+            },
+        };
+        load(document).init();
+
+        let prevented = false;
+        fire({submitter: fallbackButton, preventDefault() { prevented = true; }});
+        assert.equal(prevented, true);
+        assert.equal(warning.hidden, false);
     });
 }

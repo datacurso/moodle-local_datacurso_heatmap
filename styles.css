@@ -1470,6 +1470,18 @@
     display: none;
 }
 
+/*
+ * Moved-to-infobar change: the "Descargar" card is likewise always server-rendered once per tab
+ * (templates/infobar.mustache), but only the one matching the root's own data-active-tab is ever
+ * shown -- the SAME CSS-only technique as the filter forms just above.
+ */
+.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="infobar-download-map"],
+.local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="infobar-download-calendar"],
+.local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="infobar-download-compare"],
+.local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="infobar-download-findings"] {
+    display: none;
+}
+
 /* The map legend lives in the sidebar but only explains the map: show it only while the map tab is active. */
 .local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="sidebar-legend"] {
     display: none;
