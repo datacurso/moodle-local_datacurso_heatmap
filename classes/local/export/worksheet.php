@@ -18,6 +18,7 @@ namespace local_datcursoheatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
+use PhpOffice\PhpSpreadsheet\Cell\CellAddress;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 /**
@@ -62,5 +63,44 @@ final class worksheet extends \MoodleExcelWorksheet {
         $this->worksheet->getPageSetup()->setOrientation(
             \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE
         );
+    }
+
+    /**
+     * Round-3 item 1(b): apply an arbitrary Excel number format CODE (e.g. '0%', '[h]:mm:ss') to
+     * one cell -- {@see \MoodleExcelFormat::set_num_format()} only recognises a small fixed preset
+     * list (by numeric index OR one of its own exact preset strings, see its own source), so
+     * neither a plain percentage nor a duration format can reach the underlying cell through it.
+     * This reaches the SAME underlying PhpOffice\PhpSpreadsheet\Worksheet {@see self::$worksheet}
+     * every other method here already uses directly, the one write_number() itself just set to
+     * FORMAT_GENERAL -- called strictly AFTER write_number()/apply_format() so this is the format
+     * that actually sticks.
+     *
+     * @param int $row Zero-indexed row.
+     * @param int $col Zero-indexed column.
+     * @param string $formatcode A raw Excel number format code.
+     * @return void
+     */
+    public function set_number_format(int $row, int $col, string $formatcode): void {
+        $address = CellAddress::fromColumnAndRow($col + 1, $row + 1);
+        $this->worksheet->getStyle($address)->getNumberFormat()->setFormatCode($formatcode);
+    }
+
+    /**
+     * Merge one row's cells from column 0 to $lastcol into a single cell, WITHOUT wrapping (round-3
+     * item 2): the header/legend-caption lines used to sit alone in narrow column A, wrapping onto
+     * several lines and making every row absurdly tall. Merging lets the same text occupy the
+     * table's own full width on one line instead.
+     *
+     * @param int $row Zero-indexed row to merge.
+     * @param int $lastcol Zero-indexed last column to include (0 = no-op, nothing to merge into).
+     * @return void
+     */
+    public function merge_row_no_wrap(int $row, int $lastcol): void {
+        if ($lastcol <= 0) {
+            return;
+        }
+        $this->merge_cells($row, 0, $row, $lastcol);
+        $range = Coordinate::stringFromColumnIndex(1) . ($row + 1) . ':' . Coordinate::stringFromColumnIndex($lastcol + 1) . ($row + 1);
+        $this->worksheet->getStyle($range)->getAlignment()->setWrapText(false);
     }
 }

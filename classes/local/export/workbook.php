@@ -53,6 +53,22 @@ final class workbook extends \MoodleExcelWorkbook {
     }
 
     /**
+     * Round-3 item 4: set the workbook's own Title/Subject document properties, so a viewer shows
+     * something meaningful instead of "Untitled Spreadsheet". {@see \MoodleExcelWorkbook} exposes
+     * no such method itself; {@see self::$objspreadsheet} (protected, inherited) is the SAME
+     * PhpOffice\PhpSpreadsheet\Spreadsheet {@see self::add_worksheet()} already reaches directly.
+     *
+     * @param string $title Document title.
+     * @param string $subject Document subject.
+     * @return void
+     */
+    public function set_properties(string $title, string $subject): void {
+        $properties = $this->objspreadsheet->getProperties();
+        $properties->setTitle($title);
+        $properties->setSubject($subject);
+    }
+
+    /**
      * Write the workbook to a plain xlsx file on disk. Never emits any HTTP header.
      *
      * @param string $path Destination file path (design: inside {@see make_request_directory()}).

@@ -66,6 +66,45 @@ final class exporter {
     }
 
     /**
+     * Round-3 item 1(b): the SAME raw metric value the page already computes, rescaled into
+     * whatever unit Excel's own number format for that metric expects -- a percentage format
+     * ('0%') multiplies the stored number by 100 for DISPLAY, so the cell itself must hold a
+     * 0.0-1.0 FRACTION, never the already-0-100 percentage the page/PDF display text uses; a
+     * duration format ('[h]:mm:ss') is Excel's own "fraction of a 24h day" convention, so raw
+     * SECONDS must be divided by 86400. Every other metric (frustracion) keeps its own raw value
+     * unchanged. PDF never reads {@see cell::$number} at all, so this only ever affects xlsx.
+     *
+     * @param string $metricname Metric name.
+     * @param float $rawvalue The SAME raw value report_page::export_cm()/export_compare() computed.
+     * @return float
+     */
+    private static function metric_excel_value(string $metricname, float $rawvalue): float {
+        return match ($metricname) {
+            'alcance', 'scroll' => $rawvalue / 100.0,
+            'tiempo' => $rawvalue / 86400.0,
+            default => $rawvalue,
+        };
+    }
+
+    /**
+     * Round-3 item 1(b): the Excel number format code matching {@see self::metric_excel_value()}'s
+     * own rescaling for that metric -- null leaves the writer's default (General) format, used for
+     * a metric with no more specific unit (frustracion is already a small decimal average, one
+     * decimal place is enough to read without a special format).
+     *
+     * @param string $metricname Metric name.
+     * @return ?string
+     */
+    private static function metric_numformat(string $metricname): ?string {
+        return match ($metricname) {
+            'alcance', 'scroll' => '0%',
+            'tiempo' => '[h]:mm:ss',
+            'frustracion' => '0.0',
+            default => null,
+        };
+    }
+
+    /**
      * Build the neutral export document for one tab.
      *
      * @param view_state $state Parsed, normalized request state.
@@ -213,8 +252,9 @@ final class exporter {
         $ordered = array_values(array_unique(array_merge([$current], $metricoptions)));
 
         $columns = [
-            ['label' => get_string('export:col:section', 'local_datcursoheatmap'), 'width' => 26.0, 'weight' => 2.0],
-            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 32.0, 'weight' => 3.0],
+            // Round-3 item 3: Sección ~25, Actividad ~40 (was 26/32).
+            ['label' => get_string('export:col:section', 'local_datcursoheatmap'), 'width' => 25.0, 'weight' => 2.0],
+            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 40.0, 'weight' => 3.0],
         ];
         foreach ($ordered as $metricname) {
             $label = get_string('metric:' . $metricname, 'local_datcursoheatmap');
@@ -324,15 +364,19 @@ final class exporter {
             }
             $display = (string) ($entry['display'] ?? $entry['value'] ?? '');
             $value = (float) ($entry['value'] ?? 0);
+            // Round-3 item 1(b): the number Excel actually stores/formats, never the raw 0-100 (or
+            // seconds) value the display TEXT and heat-bucket maths already use unchanged.
+            $excelvalue = self::metric_excel_value($metricname, $value);
+            $numformat = self::metric_numformat($metricname);
             if ($metricname === $currentmetric) {
                 $level = (int) ($entry['levelbucket'] ?? $entry['level'] ?? 1);
-                $row[] = cell::heat($display, $value, $level);
+                $row[] = cell::heat($display, $excelvalue, $level, $numformat);
             } else {
                 // Item B: every metric column USED to get a heat fill, but the single legend only
                 // ever describes the SELECTED metric's own colour scale -- a scroll-depth "80%"
                 // painted the same deep orange as a reach "80%" reads as "this is bad" when it is
                 // really just a raw number nobody asked to have coloured. Real value, no fill.
-                $row[] = cell::number($display, $value);
+                $row[] = cell::number($display, $excelvalue, $numformat);
             }
         }
         return $row;
@@ -444,10 +488,12 @@ final class exporter {
         $ctx = $rawcompare !== null ? $reportpage->compare_context($rawcompare) : null;
 
         $columns = [
-            ['label' => get_string('export:col:section', 'local_datcursoheatmap'), 'width' => 24.0, 'weight' => 2.0],
-            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 30.0, 'weight' => 2.6],
-            ['label' => get_string('export:col:reachbefore', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
-            ['label' => get_string('export:col:reachafter', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
+            // Round-3 item 3: Sección ~25, Actividad ~40; reach columns are a metric like the map's
+            // own, so the same ~14 width.
+            ['label' => get_string('export:col:section', 'local_datcursoheatmap'), 'width' => 25.0, 'weight' => 2.0],
+            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 40.0, 'weight' => 2.6],
+            ['label' => get_string('export:col:reachbefore', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:reachafter', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.2],
             ['label' => get_string('export:col:viewsbefore', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
             ['label' => get_string('export:col:viewsafter', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
             ['label' => get_string('export:col:timebefore', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.4],
@@ -479,18 +525,23 @@ final class exporter {
                 $rawrow = $rawrowsbycmid[$cmid] ?? null;
                 $beforereach = $reachpct((int) ($rawrow['before']['reach'] ?? 0), $beforepopulation);
                 $afterreach = $reachpct((int) ($rawrow['after']['reach'] ?? 0), $afterpopulation);
+                // Round-3 item 1(b): reach as a REAL Excel percentage (0.0-1.0 stored, '0%'
+                // formatted) and time as a REAL Excel duration (raw seconds / 86400, '[h]:mm:ss'
+                // formatted) -- the display TEXT stays the same human string either way.
+                $beforeseconds = (float) ($rawrow['before']['seconds'] ?? 0);
+                $afterseconds = (float) ($rawrow['after']['seconds'] ?? 0);
                 // Item 6b: colour is SIGNED (up/down), never the heat palette -- a 0pp delta reads
                 // as neutral, never as "good" the way a heat bucket 1 (dark green) would.
                 $positive = $delta > 0.0 ? true : ($delta < 0.0 ? false : null);
                 $rows[] = [
                     cell::text((string) ($row['sectionname'] ?? '')),
                     cell::text((string) ($row['name'] ?? '')),
-                    cell::number($beforereach . '%', (float) $beforereach),
-                    cell::number($afterreach . '%', (float) $afterreach),
+                    cell::number($beforereach . '%', $beforereach / 100.0, '0%'),
+                    cell::number($afterreach . '%', $afterreach / 100.0, '0%'),
                     cell::number((string) ($row['beforeviews'] ?? 0), (float) ($row['beforeviews'] ?? 0)),
                     cell::number((string) ($row['afterviews'] ?? 0), (float) ($row['afterviews'] ?? 0)),
-                    cell::text((string) ($row['beforeseconds'] ?? '')),
-                    cell::text((string) ($row['afterseconds'] ?? '')),
+                    cell::number((string) ($row['beforeseconds'] ?? ''), $beforeseconds / 86400.0, '[h]:mm:ss'),
+                    cell::number((string) ($row['afterseconds'] ?? ''), $afterseconds / 86400.0, '[h]:mm:ss'),
                     cell::delta((string) ($row['deltadisplay'] ?? ''), $delta, $positive),
                 ];
             }
@@ -617,8 +668,10 @@ final class exporter {
         $columns = [
             ['label' => get_string('export:col:severity', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.2],
             ['label' => get_string('export:col:type', 'local_datcursoheatmap'), 'width' => 18.0, 'weight' => 1.4],
-            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 28.0, 'weight' => 2.2],
-            ['label' => get_string('export:col:finding', 'local_datcursoheatmap'), 'width' => 50.0, 'weight' => 3.5],
+            // Round-3 item 3: Actividad ~40 (was 28); Hallazgo ~60 WITH wrap (was 50, no wrap --
+            // a 60-char-wide column of unwrapped prose just runs off the edge of the sheet).
+            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 40.0, 'weight' => 2.2],
+            ['label' => get_string('export:col:finding', 'local_datcursoheatmap'), 'width' => 60.0, 'weight' => 3.5, 'wrap' => true],
             ['label' => get_string('export:col:causes', 'local_datcursoheatmap'), 'width' => 30.0, 'weight' => 2.2],
         ];
 

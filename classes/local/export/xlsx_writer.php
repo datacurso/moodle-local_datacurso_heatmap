@@ -54,7 +54,51 @@ final class xlsx_writer {
         foreach ($document->sections as $section) {
             self::write_section($workbook, $document, $section);
         }
+        // Item 4: real Title/Subject document properties, so a viewer shows "DataCurso Heatmap —
+        // Mapa — Curso de Revisión" instead of "Untitled Spreadsheet". The subject names the FIRST
+        // real content tab (never 'filtros'/'comparekpi', both auxiliary), matching what a teacher
+        // actually asked to export.
+        $tabsection = self::first_content_section($document);
+        $subject = $tabsection !== null
+            ? $document->title . ' — ' . $tabsection->title . ' — ' . self::header_value($document, 'export:filter:course')
+            : $document->title;
+        $workbook->set_properties($document->title, $subject);
         $workbook->save($path);
+    }
+
+    /**
+     * The first section that is real, teacher-facing content (never the auxiliary 'filtros' or
+     * 'comparekpi' sections) -- used to name the workbook's own Subject property (item 4).
+     *
+     * @param document $document Owning document.
+     * @return ?section
+     */
+    private static function first_content_section(document $document): ?section {
+        foreach ($document->sections as $section) {
+            if ($section->key !== 'filtros' && $section->key !== 'comparekpi') {
+                return $section;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Look up one {@see document::$headerlines} value by its own label string key (item 4: the
+     * workbook Subject needs the course's own name, already resolved once in the header block,
+     * never re-fetched from the DB) -- same technique {@see pdf_writer::header_value()} uses.
+     *
+     * @param document $document Owning document.
+     * @param string $labelkey Lang string key used as that line's label.
+     * @return string The line's value, or '' if not present.
+     */
+    private static function header_value(document $document, string $labelkey): string {
+        $label = get_string($labelkey, 'local_datcursoheatmap');
+        foreach ($document->headerlines as $line) {
+            if ($line['label'] === $label) {
+                return (string) $line['value'];
+            }
+        }
+        return '';
     }
 
     /**
@@ -70,6 +114,10 @@ final class xlsx_writer {
     private static function write_section(workbook $workbook, document $document, section $section): void {
         $sheet = $workbook->add_worksheet($section->title);
         $row = 0;
+        // Round-3 item 2: a header/legend-caption LINE spans the table's own full width (merged,
+        // never wrapped) -- it used to sit alone in narrow column A, wrapping onto several lines
+        // and making every row absurdly tall.
+        $lastcol = max(0, count($section->columns) - 1);
 
         // Item 1: EVERY header line here (never just the first 4) -- except on the "Filtros"
         // sheet, whose own rows ARE that same metadata (design D9); showing this list there too
@@ -77,6 +125,7 @@ final class xlsx_writer {
         if ($section->key !== 'filtros') {
             foreach ($document->headerlines as $line) {
                 $sheet->write_string($row, 0, $line['label'] . ': ' . $line['value']);
+                $sheet->merge_row_no_wrap($row, $lastcol);
                 $row++;
             }
             $row++;
@@ -87,6 +136,7 @@ final class xlsx_writer {
         if ($section->legend) {
             if ($section->legendunit) {
                 $sheet->write_string($row, 0, get_string('legend:caption', 'local_datcursoheatmap') . ' ' . $section->legendunit, ['italic' => 1]);
+                $sheet->merge_row_no_wrap($row, $lastcol);
                 $row++;
             }
             foreach ($section->legend as $col => $entry) {
@@ -107,7 +157,11 @@ final class xlsx_writer {
         }
         foreach ($section->columns as $col => $coldef) {
             $width = (float) ($coldef['width'] ?? 15);
-            $sheet->set_column($col, $col, max(8.0, min(60.0, $width)));
+            // Round-3 item 3: a column def MAY carry its own `wrap` flag (Hallazgo, ~60 chars wide,
+            // needs real word-wrap -- a plain 60-char-wide column with no wrap just runs one very
+            // long, mostly-hidden line off the edge of the sheet).
+            $colformat = !empty($coldef['wrap']) ? ['text_wrap' => 1] : null;
+            $sheet->set_column($col, $col, max(8.0, min(60.0, $width)), $colformat);
         }
 
         if ($section->freeze !== null) {
@@ -164,6 +218,14 @@ final class xlsx_writer {
         }
         if ($cell->number !== null) {
             $sheet->write_number($row, $col, $cell->number, $format ?: null);
+            if ($cell->numformat !== null) {
+                // Round-3 item 1(b): a real Excel number format (percentage/duration/...), applied
+                // AFTER write_number() -- which itself sets FORMAT_GENERAL -- so this is the one
+                // that actually sticks. {@see \MoodleExcelFormat::set_num_format()} cannot express
+                // an arbitrary code like '0%' or '[h]:mm:ss' (only a small fixed preset list), see
+                // {@see worksheet::set_number_format()}'s own docblock.
+                $sheet->set_number_format($row, $col, $cell->numformat);
+            }
             return;
         }
         $sheet->write_string($row, $col, $text, $format ?: null);

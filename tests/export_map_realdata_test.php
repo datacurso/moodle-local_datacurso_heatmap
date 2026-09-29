@@ -130,7 +130,11 @@ final class export_map_realdata_test extends \advanced_testcase {
             . 'metrics LIST as if it were still keyed by metric name.'
         );
         $this->assertSame(6, $alcancecell->level, 'a clean 100% reach must land in the top (bucket 6) colour');
-        $this->assertSame(100.0, $alcancecell->number);
+        // Round-3 item 1(b): the stored number is now a 0.0-1.0 FRACTION for Excel's own '0%'
+        // format (which multiplies by 100 for display) -- never the raw 0-100 percentage the
+        // display TEXT/heat bucket already use.
+        $this->assertSame(1.0, $alcancecell->number);
+        $this->assertSame('0%', $alcancecell->numformat);
         $this->assertNotSame($nodatatext, $alcancecell->text);
 
         $emptyrow = $this->find_row($mapsection->rows, 'Actividad sin datos');
@@ -150,5 +154,12 @@ final class export_map_realdata_test extends \advanced_testcase {
         $this->assertSame(0, $scrollcell->level, 'a non-selected metric column must carry no heat level at all');
         $this->assertFalse($tiempocell->nodata);
         $this->assertNotNull($tiempocell->number, 'the real value must still be shown, just uncoloured');
+
+        // Round-3 item 1(b): every metric column carries its OWN Excel number format regardless of
+        // whether it is the coloured (selected) one or a plain one -- 600 raw seconds with no unit
+        // used to look like a bare "600"; it must now be a real Excel duration.
+        $this->assertSame('[h]:mm:ss', $tiempocell->numformat);
+        $this->assertEqualsWithDelta(600.0 / 86400.0, $tiempocell->number, 0.0001);
+        $this->assertSame('0%', $scrollcell->numformat);
     }
 }

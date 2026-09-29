@@ -71,7 +71,7 @@ final class xlsx_writer_test extends \basic_testcase {
         ];
         $rows = [
             [cell::text('Semana 1', true, 0), cell::text('', true, 0), cell::text('', true, 0)],
-            [cell::text(''), cell::text('Foro', false, 1), cell::heat('42%', 42.0, 3)],
+            [cell::text(''), cell::text('Foro', false, 1), cell::heat('42%', 0.42, 3, '0%')],
             [cell::text(''), cell::text('=HYPERLINK("http://evil.example")'), cell::nodata('—')],
         ];
         $map = new section('map', 'Mapa', $columns, $rows, 1, [1, 2], null, false, [
@@ -110,7 +110,18 @@ final class xlsx_writer_test extends \basic_testcase {
         $this->assertSame('7BD9A0', strtoupper($style->getFill()->getStartColor()->getRGB()));
         $this->assertSame('1A1A1A', strtoupper($style->getFont()->getColor()->getRGB()));
         $this->assertTrue($style->getFont()->getBold());
-        $this->assertSame(42.0, $sheet->getCell('C11')->getValue());
+        $this->assertSame(0.42, $sheet->getCell('C11')->getValue());
+    }
+
+    public function test_heat_cell_numformat_is_applied_after_write_number(): void {
+        // Round-3 item 1(b): write_number() itself sets FORMAT_GENERAL -- the real '0%' format
+        // must still win, applied AFTER it via worksheet::set_number_format().
+        $path = $this->temp_path();
+        xlsx_writer::write($this->build_document(), $path);
+        $reloaded = IOFactory::load($path);
+        $sheet = $reloaded->getSheetByName('Mapa');
+
+        $this->assertSame('0%', $sheet->getStyle('C11')->getNumberFormat()->getFormatCode());
     }
 
     public function test_nodata_cell_has_muted_fill_and_italic(): void {
@@ -178,5 +189,57 @@ final class xlsx_writer_test extends \basic_testcase {
         // First data row (spreadsheet row 10), column A: the section header row.
         $this->assertTrue($sheet->getStyle('A10')->getFont()->getBold());
         $this->assertSame('Semana 1', $sheet->getCell('A10')->getValue());
+    }
+
+    public function test_header_lines_are_merged_across_the_full_width_without_wrap(): void {
+        // Round-3 item 2: each "Curso: Demo"-style line used to sit alone in narrow column A,
+        // wrapping onto several lines -- it must now be ONE merged, non-wrapped cell spanning the
+        // table's own full width (3 columns here).
+        $path = $this->temp_path();
+        xlsx_writer::write($this->build_document(), $path);
+        $reloaded = IOFactory::load($path);
+        $sheet = $reloaded->getSheetByName('Mapa');
+
+        $mergerange = null;
+        foreach ($sheet->getMergeCells() as $range) {
+            if (str_starts_with($range, 'A1:')) {
+                $mergerange = $range;
+                break;
+            }
+        }
+        $this->assertNotNull($mergerange, 'the first header line (row 1) must be merged across the row');
+        $this->assertSame('A1:C1', $mergerange, 'must span every column of the table (3 here), not just column A');
+        $this->assertFalse($sheet->getStyle('A1')->getAlignment()->getWrapText());
+    }
+
+    public function test_column_wrap_flag_enables_word_wrap_on_data_cells(): void {
+        // Round-3 item 3: a column def's own `wrap` flag (Hallazgo, ~60 chars wide) must make its
+        // DATA cells wrap, not just the empty column default -- verified on a real written cell,
+        // never assumed from the column-level style alone.
+        $columns = [
+            ['label' => 'Actividad', 'width' => 20.0, 'weight' => 1.0],
+            ['label' => 'Hallazgo', 'width' => 60.0, 'weight' => 1.0, 'wrap' => true],
+        ];
+        $rows = [[cell::text('Foro'), cell::text('Un hallazgo bastante largo que debería envolver.')]];
+        $section = new section('findings', 'Hallazgos', $columns, $rows);
+        $path = $this->temp_path();
+        xlsx_writer::write(new document('Hallazgos - Demo', [], [$section]), $path);
+
+        $reloaded = IOFactory::load($path);
+        $sheet = $reloaded->getSheetByName('Hallazgos');
+        // Row 1 = header, row 2 = the data row written above.
+        $this->assertTrue($sheet->getStyle('B2')->getAlignment()->getWrapText());
+        $this->assertFalse($sheet->getStyle('A2')->getAlignment()->getWrapText(), 'a column with no `wrap` flag must not wrap');
+    }
+
+    public function test_workbook_properties_are_set(): void {
+        // Round-3 item 4: real Title/Subject document properties instead of "Untitled Spreadsheet".
+        $path = $this->temp_path();
+        xlsx_writer::write($this->build_document(), $path);
+        $reloaded = IOFactory::load($path);
+
+        $this->assertSame('Mapa - Demo', $reloaded->getProperties()->getTitle());
+        $this->assertStringContainsString('Mapa', $reloaded->getProperties()->getSubject());
+        $this->assertStringContainsString('Demo', $reloaded->getProperties()->getSubject());
     }
 }
