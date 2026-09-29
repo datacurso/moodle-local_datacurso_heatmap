@@ -57,6 +57,34 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
+     * hm45 bench regression (29-sep-2026): institutional.php used to call
+     * export_for_template($OUTPUT) BEFORE $OUTPUT->header(), when $OUTPUT is still core's
+     * bootstrap_renderer proxy -- not a renderer_base -- so the type-hinted parameter threw a
+     * TypeError on every real HTTP request (PHPUnit never caught it: $OUTPUT is already a real
+     * renderer by the time any test runs). This simulates the controller's own fix: fetch the
+     * plugin's own renderer via $PAGE->get_renderer(), the same way institutional.php and
+     * view.php both do, and confirm export_for_template() actually accepts it.
+     */
+    public function test_export_for_template_accepts_the_controllers_own_renderer(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+
+        $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
+        $this->assertInstanceOf(\renderer_base::class, $renderer);
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($renderer);
+        $this->assertIsArray($data);
+
+        $this->assertStringContainsString(
+            "get_renderer('local_datacurso_heatmap')",
+            $this->controller_source(),
+            'institutional.php must fetch its own renderer, never pass $OUTPUT before header().'
+        );
+    }
+
+    /**
      * A course/category's fullname query is always ORDER BY fullname ASC in institutional_page.php:
      * a static guard against a future numeric-sort regression (R8).
      */

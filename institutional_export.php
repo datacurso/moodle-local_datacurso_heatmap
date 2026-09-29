@@ -31,6 +31,7 @@
  */
 
 require_once(__DIR__ . '/../../config.php');
+require_once($CFG->libdir . '/filelib.php'); // send_file() below.
 
 use local_datacurso_heatmap\local\export\institutional_exporter;
 

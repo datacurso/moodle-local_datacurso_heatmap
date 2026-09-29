@@ -57,7 +57,9 @@ $PAGE->set_title(get_string('inst:title', 'local_datacurso_heatmap'));
 $PAGE->set_heading($categoryid ? $category->get_formatted_name() : get_string('inst:title', 'local_datacurso_heatmap'));
 
 $institutionalpage = new institutional_page($category, (int) $USER->id, $page, $status);
-$data = $institutionalpage->export_for_template($OUTPUT);
+/** @var \local_datacurso_heatmap\output\renderer $renderer */
+$renderer = $PAGE->get_renderer('local_datacurso_heatmap');
+$data = $institutionalpage->export_for_template($renderer);
 
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('local_datacurso_heatmap/institutional', $data);
