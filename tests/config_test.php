@@ -131,6 +131,32 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(300, config::aggregate_timelimit());
     }
 
+    /**
+     * The weekly digest is on by default and reads the stored checkbox value.
+     */
+    public function test_digest_enabled_defaults_on_and_reads_stored_value(): void {
+        $this->resetAfterTest();
+        $this->assertTrue(config::digest_enabled());
+        set_config('digestenabled', 0, 'local_datacurso_heatmap');
+        $this->assertFalse(config::digest_enabled());
+        set_config('digestenabled', 1, 'local_datacurso_heatmap');
+        $this->assertTrue(config::digest_enabled());
+    }
+
+    /**
+     * The digest collection time budget defaults to 60 s and is clamped to 10-300.
+     */
+    public function test_digest_timelimit_default_and_clamp(): void {
+        $this->resetAfterTest();
+        $this->assertSame(60, config::digest_timelimit());
+        set_config('digesttimelimit', 1, 'local_datacurso_heatmap');
+        $this->assertSame(10, config::digest_timelimit());
+        set_config('digesttimelimit', 999999, 'local_datacurso_heatmap');
+        $this->assertSame(300, config::digest_timelimit());
+        set_config('digesttimelimit', 45, 'local_datacurso_heatmap');
+        $this->assertSame(45, config::digest_timelimit());
+    }
+
     /** The save-time validator rejects a candidate value below the current retention_days(). */
     public function test_validate_aggretentiondays_rejects_value_below_retention_days(): void {
         $this->resetAfterTest();

@@ -102,17 +102,20 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     public function test_metadata_declares_all_personal_fields(): void {
         $collection = provider::get_metadata(new collection('local_datacurso_heatmap'));
         $items = $collection->get_collection();
-        $this->assertCount(4, $items);
+        $this->assertCount(5, $items);
         $bytable = [];
         foreach ($items as $item) {
             $bytable[$item->get_name()] = $item;
         }
+        $preference = $bytable['local_datacurso_heatmap_digestweek'];
+        $this->assertInstanceOf(\core_privacy\local\metadata\types\user_preference::class, $preference);
         $this->assertEqualsCanonicalizing(
             [
                 'local_datacurso_heatmap_logs',
                 'local_datacurso_heatmap_daily',
                 'local_datacurso_heatmap_interventions',
                 'local_datacurso_heatmap_intrecip',
+                'local_datacurso_heatmap_digestweek',
             ],
             array_keys($bytable)
         );
@@ -133,6 +136,22 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             ['interventionid', 'userid', 'returnedat'],
             array_keys($bytable['local_datacurso_heatmap_intrecip']->get_privacy_fields())
         );
+    }
+
+    /**
+     * The weekly digest week marker preference is exported for its owner only.
+     */
+    public function test_export_user_preferences_exports_digest_week_marker(): void {
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        set_user_preference('local_datacurso_heatmap_digestweek', '2026-W40', $user);
+
+        provider::export_user_preferences((int) $other->id);
+        $this->assertFalse(writer::with_context(\context_system::instance())->has_any_data());
+
+        provider::export_user_preferences((int) $user->id);
+        $prefs = writer::with_context(\context_system::instance())->get_user_preferences('local_datacurso_heatmap');
+        $this->assertSame('2026-W40', $prefs->local_datacurso_heatmap_digestweek->value);
     }
 
     /** Context discovery also finds a course where the user only has daily aggregate rows. */

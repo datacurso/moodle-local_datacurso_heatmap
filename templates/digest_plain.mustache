@@ -1,0 +1,55 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/digest_plain
+
+    Plain-text body of the weekly teacher digest (backlog #5), same context as
+    local_datacurso_heatmap/digest_email. Values are emitted unescaped because this is not HTML.
+
+    Example context (json):
+    {
+        "intro": "Here are the main findings from 22 September 2026 to 28 September 2026.",
+        "courses": [
+            {
+                "name": "Biology 101",
+                "heading": "Biology 101",
+                "url": "https://example.com/local/datacurso_heatmap/view.php?courseid=2",
+                "linktext": "Open the findings report",
+                "lines": [
+                    {"text": "Essay: 40% of the 10 students who submitted had not viewed the material before it.", "severity": "High"}
+                ]
+            }
+        ],
+        "more": "And 2 more active courses not included in this summary.",
+        "footer": "You can turn this summary off in your notification preferences."
+    }
+}}
+{{{intro}}}
+{{#courses}}
+
+{{{heading}}}
+{{#lines}}
+- [{{{severity}}}] {{{text}}}
+{{/lines}}
+{{{linktext}}}: {{{url}}}
+{{/courses}}
+{{#more}}
+
+{{{more}}}
+{{/more}}
+
+{{{footer}}}
