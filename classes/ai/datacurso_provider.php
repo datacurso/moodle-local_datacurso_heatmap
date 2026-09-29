@@ -34,7 +34,7 @@ class datacurso_provider {
      * Return plain text: the report escapes it and does not interpret provider HTML.
      *
      * B10 (P2, spec/AI Provider Output Is Escaped): the deterministic finding structs from
-     * {@see \local_datacurso_heatmap\localindings::compute()} are now passed in as `$findings`
+     * {@see \local_datacurso_heatmap\local\findings::compute()} are now passed in as `$findings`
      * so an implementation can narrate/prioritize them, but every finding already exists and is
      * fully rendered without this method ever being called (spec P2/Panel Functions Without AI) —
      * this parameter is additive context only, never a dependency for a finding to appear.
@@ -42,7 +42,7 @@ class datacurso_provider {
      * @param int $courseid Authorized course ID.
      * @param array $heatmap_data Authorized group/date-scoped aggregate metrics.
      * @param array $findings Deterministic finding structs for this same course/range/group, see
-     *                        {@see \local_datacurso_heatmap\localindings::compute()}. Empty when
+     *                        {@see \local_datacurso_heatmap\local\findings::compute()}. Empty when
      *                        none were computed by the caller.
      * @return string|null Plain-text analysis; null means intentionally unimplemented.
      */

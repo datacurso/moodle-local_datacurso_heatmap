@@ -74,7 +74,7 @@ final class course_revision {
      * course with no row has never been merged/viewed, so it must never be treated as "fresh".
      *
      * @param int $courseid Course ID.
-     * @return \stdClass{courseid: int, datarev: int, dirty: int, gradefp: string, lastviewed: int,
+     * @return object{courseid: int, datarev: int, dirty: int, gradefp: string, lastviewed: int,
      *      lastbuilt: int}
      */
     public static function get(int $courseid): \stdClass {

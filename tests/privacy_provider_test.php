@@ -160,7 +160,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
 
-        $data = writer::with_context($context)->get_data([get_string('privacy:export:daily', 'local_datacurso_heatmap'), '1']);
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context($context);
+        $data = $writer->get_data([get_string('privacy:export:daily', 'local_datacurso_heatmap'), '1']);
         $this->assertCount(1, $data->days);
         $this->assertEquals($mine->clicks, $data->days[0]->clicks);
         $this->assertFalse(property_exists($data->days[0], 'userid'));
@@ -343,7 +345,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             $this->assertEquals([$context->id], array_values($contextids));
 
             provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
-            $data = writer::with_context($context)->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
+            /** @var \core_privacy\tests\request\content_writer $writer */
+            $writer = writer::with_context($context);
+            $data = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
             $this->assertCount(1, $data->events);
 
             $users = new userlist($context, 'local_datacurso_heatmap');
@@ -394,12 +398,18 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [
             $context->id, \context_system::instance()->id,
         ]));
-        $data = writer::with_context($context)->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context($context);
+        $data = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
         $this->assertCount(1, $data->events);
         $this->assertSame($log->eventid, $data->events[0]->eventid);
         $this->assertEquals($student->id, $data->events[0]->userid);
-        $this->assertFalse(writer::with_context($othercontext)->has_any_data());
-        $this->assertFalse(writer::with_context(\context_system::instance())->has_any_data());
+        /** @var \core_privacy\tests\request\content_writer $otherwriter */
+        $otherwriter = writer::with_context($othercontext);
+        $this->assertFalse($otherwriter->has_any_data());
+        /** @var \core_privacy\tests\request\content_writer $systemwriter */
+        $systemwriter = writer::with_context(\context_system::instance());
+        $this->assertFalse($systemwriter->has_any_data());
     }
 
     /** High-volume exports retain all events across bounded pages. */
@@ -413,6 +423,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         }
 
         provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+        /** @var \core_privacy\tests\request\content_writer $writer */
         $writer = writer::with_context($context);
         $first = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
         $second = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '2']);
@@ -428,7 +439,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $course = $this->getDataGenerator()->create_course();
         $this->create_log($course->id, $student->id);
         provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', []));
-        $this->assertFalse(writer::with_context(\context_course::instance($course->id))->has_any_data());
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context(\context_course::instance($course->id));
+        $this->assertFalse($writer->has_any_data());
     }
 
     /** Single-user erasure cannot delete another user or unapproved course. */
@@ -560,7 +573,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertEquals([$context->id], array_values($contextids));
 
         provider::export_user_data(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
-        $data = writer::with_context($context)->get_data([get_string('privacy:export:interventions', 'local_datacurso_heatmap')]);
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context($context);
+        $data = $writer->get_data([get_string('privacy:export:interventions', 'local_datacurso_heatmap')]);
         $this->assertCount(1, $data->interventions);
         $this->assertSame(3, $data->interventions[0]->recipientcount);
         $this->assertSame(2, $data->interventions[0]->returnedcount);
@@ -584,7 +599,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertEquals([$context->id], array_values($contextids));
 
         provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
-        $data = writer::with_context($context)->get_data([get_string('privacy:export:intrecip', 'local_datacurso_heatmap')]);
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context($context);
+        $data = $writer->get_data([get_string('privacy:export:intrecip', 'local_datacurso_heatmap')]);
         $this->assertCount(1, $data->received);
         $this->assertNull($data->received[0]->returnedat);
     }
