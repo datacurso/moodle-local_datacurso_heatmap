@@ -144,6 +144,38 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(0, $calls, 'window mismatch is STALE (served), never silently treated as fresh');
     }
 
+    /**
+     * RULE_VERSION 2 (materialskipped rule): a findings row persisted under the v1 rule catalogue
+     * is served stale, with exactly one rebuild queued, never recomputed inline or purged.
+     */
+    public function test_rule_version_1_findings_row_is_stale(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->assertSame(2, findings::RULE_VERSION);
+        $course = $this->getDataGenerator()->create_course();
+        $window = $this->last30_window($course);
+        snapshot::fetch('findings', $course, $window['start'], $window['end'], 0, fn() => [['type' => 'v1']]);
+
+        $format = (new \ReflectionClassConstant(snapshot::class, 'FORMAT'))->getValue();
+        $v1hash = sha1(implode('|', [
+            config::min_cohort_size(), config::cohort_high_pct(), config::cohort_risk_pct(), 1, $format,
+        ]));
+        $this->assertNotSame($v1hash, snapshot::settings_hash());
+        $DB->set_field('local_datacurso_heatmap_snap', 'settingshash', $v1hash, ['courseid' => $course->id]);
+        snapshot::reset_request_state();
+
+        $calls = 0;
+        $result = snapshot::fetch('findings', $course, $window['start'], $window['end'], 0, function () use (&$calls) {
+            $calls++;
+            return [];
+        });
+
+        $this->assertSame(0, $calls, 'a v1 row is served, not recomputed inline');
+        $this->assertSame([['type' => 'v1']], $result);
+        $this->assertTrue(snapshot::served()['findings:last30']['stale']);
+        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
+    }
+
     /** A settingshash mismatch (e.g. a threshold changed) is treated as stale. */
     public function test_settingshash_mismatch_is_stale(): void {
         global $DB;

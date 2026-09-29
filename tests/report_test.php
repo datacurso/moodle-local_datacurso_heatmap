@@ -197,19 +197,26 @@ final class report_test extends \advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
         $this->insert_daily($course->id, $user->id, 0, 0, 10, 0);
+        // The cache key includes the range, so the range is frozen once: re-reading time() for
+        // each call made this test fail whenever the clock ticked between two calls.
+        $now = time();
 
-        $first = report::get_data($course, time() - 60, time() + 60);
+        $first = report::get_data($course, $now - 60, $now + 60);
         $this->assertSame(10.0, $first['page']['seconds']);
 
         // Write more data directly (bypassing the aggregator) without bumping aggrevision: the
         // cached result must still be served unchanged.
-        $DB->set_field('local_datacurso_heatmap_daily', 'seconds', 999,
-            ['courseid' => $course->id, 'userid' => $user->id, 'cmid' => 0]);
-        $stale = report::get_data($course, time() - 60, time() + 60);
+        $DB->set_field(
+            'local_datacurso_heatmap_daily',
+            'seconds',
+            999,
+            ['courseid' => $course->id, 'userid' => $user->id, 'cmid' => 0]
+        );
+        $stale = report::get_data($course, $now - 60, $now + 60);
         $this->assertSame(10.0, $stale['page']['seconds'], 'unrelated writes must not bust the cache');
 
         \local_datacurso_heatmap\local\state::increment('aggrevision', 1);
-        $fresh = report::get_data($course, time() - 60, time() + 60);
+        $fresh = report::get_data($course, $now - 60, $now + 60);
         $this->assertSame(999.0, $fresh['page']['seconds'], 'a bumped aggrevision must bust the cache');
     }
 
