@@ -56,4 +56,4 @@ When the student is a minor and institutional policy requires it, acceptance of 
 
 ---
 
-*Template generated for local_datcursoheatmap. Fill in the marked fields and adapt the language to the regulations applicable in your jurisdiction before publishing.*
+*Template generated for local_datacurso_heatmap. Fill in the marked fields and adapt the language to the regulations applicable in your jurisdiction before publishing.*

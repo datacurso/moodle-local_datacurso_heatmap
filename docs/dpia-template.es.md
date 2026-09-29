@@ -1,7 +1,7 @@
 Este documento es una plantilla orientativa y NO constituye asesoría legal. Debe ser revisado y adaptado por el área jurídica o el delegado de protección de datos de la institución.
 
 # Evaluación de Impacto en la Protección de Datos (EIPD/DPIA)
-## Plugin `local_datcursoheatmap` — Seguimiento de interacción del estudiante en el curso
+## Plugin `local_datacurso_heatmap` — Seguimiento de interacción del estudiante en el curso
 
 Estructura basada en el artículo 35(7) del RGPD/GDPR. Los apartados con **[COMPLETAR]** requieren una decisión propia de la institución; los demás están pre-llenados con hechos verificados en el código del plugin.
 
@@ -11,7 +11,7 @@ Estructura basada en el artículo 35(7) del RGPD/GDPR. Los apartados con **[COMP
 
 ### 1.1 Naturaleza del tratamiento
 
-El plugin registra, del lado del cliente (navegador), eventos de interacción del estudiante con elementos del curso: clics y profundidad de scroll, clasificados en una **lista cerrada de categorías de elemento** (`config::VALID_ELEMENT_KINDS`, `classes/local/config.php`) — nunca coordenadas de pantalla (X/Y) ni contenido de texto. Los eventos se agrupan en el navegador (`amd/src/tracker.js`) y se envían por lotes al servidor (`ajax/save_batch.php` → `classes/local/ingestor.php`), que los inserta en la tabla `local_datcursoheatmap_logs`.
+El plugin registra, del lado del cliente (navegador), eventos de interacción del estudiante con elementos del curso: clics y profundidad de scroll, clasificados en una **lista cerrada de categorías de elemento** (`config::VALID_ELEMENT_KINDS`, `classes/local/config.php`) — nunca coordenadas de pantalla (X/Y) ni contenido de texto. Los eventos se agrupan en el navegador (`amd/src/tracker.js`) y se envían por lotes al servidor (`ajax/save_batch.php` → `classes/local/ingestor.php`), que los inserta en la tabla `local_datacurso_heatmap_logs`.
 
 Un proceso programado (`classes/local/aggregator.php`) consolida esos registros brutos en agregados diarios/horarios por curso, elemento y (cuando aplica) categoría de interacción, que alimentan el reporte docente (mapa de calor) y los hallazgos automáticos de patrones (`classes/local/findings.php`).
 
@@ -52,8 +52,8 @@ Un interruptor maestro (`consentenabled`, por defecto `0`/apagado) determina si 
 
 ### 2.2 Proporcionalidad de la retención
 
-- Los registros en bruto se conservan por defecto **14 días** (`config::DEFAULT_RETENTION_DAYS = 14`), configurables por el administrador entre 1 y 3650 días (`local_datcursoheatmap/retentiondays`).
-- Los agregados (ya sin identificación individual directa a nivel de reporte) se conservan por defecto **365 días**, configurables (`local_datcursoheatmap/aggretentiondays`), con una validación que impide fijar la retención agregada por debajo de la retención en bruto.
+- Los registros en bruto se conservan por defecto **14 días** (`config::DEFAULT_RETENTION_DAYS = 14`), configurables por el administrador entre 1 y 3650 días (`local_datacurso_heatmap/retentiondays`).
+- Los agregados (ya sin identificación individual directa a nivel de reporte) se conservan por defecto **365 días**, configurables (`local_datacurso_heatmap/aggretentiondays`), con una validación que impide fijar la retención agregada por debajo de la retención en bruto.
 - Una tarea programada (`classes/task/purge_logs.php`) elimina automáticamente los registros vencidos.
 
 ### 2.3 Necesidad frente a alternativas menos invasivas
@@ -120,4 +120,4 @@ Un interruptor maestro (`consentenabled`, por defecto `0`/apagado) determina si 
 
 ---
 
-*Plantilla generada para local_datcursoheatmap, basada en el código del plugin en el worktree `feat/student-consent`. Toda sección marcada [COMPLETAR] requiere una decisión propia de la institución antes de considerar esta EIPD como finalizada.*
+*Plantilla generada para local_datacurso_heatmap, basada en el código del plugin en el worktree `feat/student-consent`. Toda sección marcada [COMPLETAR] requiere una decisión propia de la institución antes de considerar esta EIPD como finalizada.*

@@ -56,4 +56,4 @@ Cuando el estudiante es menor de edad y la normativa institucional lo requiere, 
 
 ---
 
-*Plantilla generada para local_datcursoheatmap. Complete los campos marcados y adapte el lenguaje a la normativa aplicable en su jurisdicción antes de publicar.*
+*Plantilla generada para local_datacurso_heatmap. Complete los campos marcados y adapte el lenguaje a la normativa aplicable en su jurisdicción antes de publicar.*

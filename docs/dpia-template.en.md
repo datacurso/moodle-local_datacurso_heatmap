@@ -1,7 +1,7 @@
 This document is a general-purpose template and does NOT constitute legal advice. It must be reviewed and adapted by the institution's legal department or data protection officer before use.
 
 # Data Protection Impact Assessment (DPIA)
-## Plugin `local_datcursoheatmap` — Student Interaction Tracking in the Course
+## Plugin `local_datacurso_heatmap` — Student Interaction Tracking in the Course
 
 Structure based on GDPR article 35(7). Sections marked **[FILL IN]** require an institution-specific decision; the rest are pre-filled with facts verified against the plugin's source code.
 
@@ -11,7 +11,7 @@ Structure based on GDPR article 35(7). Sections marked **[FILL IN]** require an 
 
 ### 1.1 Nature of the processing
 
-The plugin records, client-side (in the browser), student interaction events with course elements: clicks and scroll depth, classified into a **closed, predefined list of element categories** (`config::VALID_ELEMENT_KINDS`, `classes/local/config.php`) — never screen coordinates (X/Y) or text content. Events are batched in the browser (`amd/src/tracker.js`) and sent to the server (`ajax/save_batch.php` → `classes/local/ingestor.php`), which inserts them into the `local_datcursoheatmap_logs` table.
+The plugin records, client-side (in the browser), student interaction events with course elements: clicks and scroll depth, classified into a **closed, predefined list of element categories** (`config::VALID_ELEMENT_KINDS`, `classes/local/config.php`) — never screen coordinates (X/Y) or text content. Events are batched in the browser (`amd/src/tracker.js`) and sent to the server (`ajax/save_batch.php` → `classes/local/ingestor.php`), which inserts them into the `local_datacurso_heatmap_logs` table.
 
 A scheduled process (`classes/local/aggregator.php`) consolidates those raw records into daily/hourly aggregates per course, element, and (where applicable) interaction category, feeding the teacher report (heatmap) and automated pattern findings (`classes/local/findings.php`).
 
@@ -52,8 +52,8 @@ A master switch (`consentenabled`, default `0`/off) determines whether consent-g
 
 ### 2.2 Proportionality of retention
 
-- Raw logs are kept for **14 days** by default (`config::DEFAULT_RETENTION_DAYS = 14`), configurable by the administrator between 1 and 3650 days (`local_datcursoheatmap/retentiondays`).
-- Aggregates (already stripped of direct individual identification at the report level) are kept for **365 days** by default, configurable (`local_datcursoheatmap/aggretentiondays`), with validation preventing the aggregate retention from being set below the raw retention.
+- Raw logs are kept for **14 days** by default (`config::DEFAULT_RETENTION_DAYS = 14`), configurable by the administrator between 1 and 3650 days (`local_datacurso_heatmap/retentiondays`).
+- Aggregates (already stripped of direct individual identification at the report level) are kept for **365 days** by default, configurable (`local_datacurso_heatmap/aggretentiondays`), with validation preventing the aggregate retention from being set below the raw retention.
 - A scheduled task (`classes/task/purge_logs.php`) automatically deletes expired records.
 
 ### 2.3 Necessity versus less invasive alternatives
@@ -120,4 +120,4 @@ A master switch (`consentenabled`, default `0`/off) determines whether consent-g
 
 ---
 
-*Template generated for local_datcursoheatmap, based on the plugin's code in the `feat/student-consent` worktree. Every section marked [FILL IN] requires an institution-specific decision before this DPIA can be considered final.*
+*Template generated for local_datacurso_heatmap, based on the plugin's code in the `feat/student-consent` worktree. Every section marked [FILL IN] requires an institution-specific decision before this DPIA can be considered final.*
