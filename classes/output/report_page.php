@@ -916,7 +916,12 @@ final class report_page implements \renderable, \templatable {
         // Both are hoisted here into a per-request lookup, fetched at most once per distinct key
         // (never cached across requests/languages: plain local variables, request-scoped).
         $nodatalabel = get_string('nodata', 'local_datacurso_heatmap');
-        $dayshortlabels = [];
+        // All 7 weekday labels up front (no per-row branch: keeps export_calendar() under the
+        // NPath threshold while still costing at most 7 get_string() calls per render).
+        $dayshortlabels = array_map(
+            fn(int $d): string => get_string('dayshort:' . $d, 'local_datacurso_heatmap'),
+            range(0, 6)
+        );
 
         $rows = [];
         foreach ($raw['grid'] as $row) {
@@ -925,10 +930,7 @@ final class report_page implements \renderable, \templatable {
             // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
             // which would need the timezone threaded through here again).
             $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($raw['timezone']));
-            $dow = $row['dow'];
-            if (!array_key_exists($dow, $dayshortlabels)) {
-                $dayshortlabels[$dow] = get_string('dayshort:' . $dow, 'local_datacurso_heatmap');
-            }
+            $dow = (int) $row['dow'];
             $daylabel = get_string('calendar:datelabel', 'local_datacurso_heatmap', (object) [
                 'weekday' => $dayshortlabels[$dow],
                 'day' => (int) $moment->format('j'),
