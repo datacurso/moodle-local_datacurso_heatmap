@@ -1,0 +1,66 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local\export;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * A tiny {@see \pdf} (Moodle's TCPDF wrapper) subclass whose ONLY job is a custom {@see self::Footer()}
+ * (item 2, coordinator visual review): "Página X de Y", the course's own shortname and the
+ * generated-at date, replacing TCPDF's own default "Powered by TCPDF (www.tcpdf.org)" footer --
+ * TCPDF has no setter for that text, overriding Footer() is the documented way to replace it.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class heatmap_pdf extends \pdf {
+    /** @var string Course name/shortname shown in the footer. */
+    private string $footercourse;
+
+    /** @var string Generated-at (date + timezone) text shown in the footer. */
+    private string $footergenerated;
+
+    /**
+     * @param string $footercourse Course name/shortname for the footer.
+     * @param string $footergenerated Generated-at text for the footer.
+     * @param mixed ...$args Forwarded verbatim to {@see \pdf::__construct()}.
+     */
+    public function __construct(string $footercourse, string $footergenerated, ...$args) {
+        parent::__construct(...$args);
+        $this->footercourse = $footercourse;
+        $this->footergenerated = $footergenerated;
+    }
+
+    /**
+     * Custom footer: "Página X de Y · {course} · {generated}", centered, replacing TCPDF's default.
+     *
+     * @return void
+     */
+    public function Footer(): void { // phpcs:ignore moodle.NamingConventions.ValidFunctionName.LowercaseMethod
+        $text = get_string('export:footer', 'local_datcursoheatmap', (object) [
+            'page' => $this->getAliasNumPage(),
+            'total' => $this->getAliasNbPages(),
+            'course' => $this->footercourse,
+            'generated' => $this->footergenerated,
+        ]);
+        $this->SetY(-12);
+        $this->SetFont('freesans', 'I', 7);
+        $this->SetTextColor(0x49, 0x50, 0x57);
+        $this->Cell(0, 8, $text, 0, 0, 'C');
+    }
+}

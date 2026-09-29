@@ -1,0 +1,69 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local\export;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * One neutral, format-agnostic table (design: Interfaces) -- one per xlsx sheet, or one per PDF
+ * table block. {@see xlsx_writer} and {@see pdf_writer} both render the SAME section unchanged,
+ * so a column width/legend/freeze decision made once here holds in both formats.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class section {
+    /**
+     * @param string $key Stable machine key (e.g. 'map', 'calendar', 'trend', 'compare', 'findings').
+     * @param string $title Localized sheet/table title.
+     * @param array<int, array{label: string, width: float, weight: float}> $columns One entry per
+     *      column: `width` is the xlsx column width in characters, `weight` the PDF column's
+     *      relative share of the printable width.
+     * @param cell[][] $rows Rows of cells, each row the same length as $columns.
+     * @param int $headerrows Number of leading rows that are column headers (repeated on a PDF
+     *      page break).
+     * @param ?array{0: int, 1: int} $freeze Zero-indexed [row, col] to freeze panes at (xlsx only);
+     *      null for no freeze.
+     * @param ?string $emptytext Localized message shown instead of $rows when suppressed/empty.
+     * @param bool $pagebreak Whether a NEW page/sheet must start before this section (pdf only;
+     *      xlsx sections are always separate sheets already).
+     * @param array<int, array{level: int, text: string}> $legend Legend lines (bucket/level plus
+     *      its localized range label), rendered below the table.
+     * @param float $rowheightmm PDF-only: a fixed row height in mm, overriding the writer's own
+     *      wrap-based calculation. 0.0 (the default) leaves it to the writer. A dense, uniform
+     *      grid (the 7x24 calendar, 31 rows x 24 hour columns) needs a smaller fixed row height to
+     *      guarantee it fits on one page (spec: "the 31x24 calendar must fit legibly") -- a wrap-
+     *      based height would otherwise leave no headroom for the header block above it.
+     * @param ?string $legendunit The unit caption shown above the legend swatches (mirrors the
+     *      page's own `legendunit`, e.g. "% de estudiantes alcanzados"); null renders no caption.
+     */
+    public function __construct(
+        public readonly string $key,
+        public readonly string $title,
+        public readonly array $columns,
+        public readonly array $rows,
+        public readonly int $headerrows = 1,
+        public readonly ?array $freeze = null,
+        public readonly ?string $emptytext = null,
+        public readonly bool $pagebreak = false,
+        public readonly array $legend = [],
+        public readonly float $rowheightmm = 0.0,
+        public readonly ?string $legendunit = null,
+    ) {
+    }
+}

@@ -134,6 +134,7 @@ final class calendar {
         // bounded window this method actually builds, or a raw caller skipping view.php's own
         // clamp (report::MAX_CALENDAR_RANGE_DAYS) would get routed to "always adhoc" for a range
         // that is, once clamped, well within the inline-compute limit.
+        report::require_group_scope($course, $groupid);
         if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
             $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
         }
@@ -221,6 +222,7 @@ final class calendar {
     public static function daily_trend(\stdClass $course, int $start, int $end, int $groupid = 0): array {
         // Report-snapshots: same reason as {@see self::grid_payload()} -- clamp BEFORE fetch()
         // classifies the range, not inside the uncached compute closure.
+        report::require_group_scope($course, $groupid);
         if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
             $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
         }

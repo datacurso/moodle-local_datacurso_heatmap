@@ -111,6 +111,9 @@ final class course_map_test extends \advanced_testcase {
     /** A native delegated subsection (mod_subsection) nests under its parent section (DD13). */
     public function test_native_delegated_subsection_nests(): void {
         $this->resetAfterTest();
+        // Moodle 4.5 installs mod_subsection disabled (5.0+ enables it); a disabled module's cms are
+        // left out of modinfo, so enable it explicitly to test the nesting itself.
+        \core\plugininfo\mod::enable_plugin('subsection', 1);
         $course = $this->getDataGenerator()->create_course(['format' => 'topics', 'numsections' => 2]);
         $subsection = $this->getDataGenerator()->create_module('subsection', (object) [
             'course' => $course->id, 'section' => 1,

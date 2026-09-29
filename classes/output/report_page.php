@@ -116,10 +116,79 @@ final class report_page implements \renderable, \templatable {
     /**
      * Build the template context, including the `dchm-data` JSON island payload (DD7).
      *
+     * Report-export change (design D3): the composition of the public builders below
+     * ({@see self::map_context()}, {@see self::findings_context()}, {@see self::calendar_context()},
+     * {@see self::compare_context()}, {@see self::freshness()}), so export.php shapes each tab
+     * with exactly the code the page renders.
+     *
+     * Per-tab no-access flags ($extra, set by view.php from {@see \local_datcursoheatmap\local\view_state::group_empty()}):
+     * `mapnoaccess` (map_context fetches nothing), `calnoaccess` (nested as `calendar.noaccess`),
+     * `cmpnoaccess`/`fndnoaccess` (passed through at the top level).
+     *
      * @param \renderer_base $output Renderer requesting this export.
      * @return array Template context for templates/report.mustache.
      */
     public function export_for_template(\renderer_base $output): array {
+        $context = $this->map_context($output);
+        $context += $this->findings_context(
+            $this->extra['rawfindings'] ?? [],
+            $this->extra['rawtrendfindings'] ?? [],
+            get_fast_modinfo($this->course)
+        );
+        // Round-4 UX rescope (binding): the calendar tab owns its own filters row
+        // (view.php's `calfilters`), independent of every other tab -- nested INSIDE this
+        // template's own `calendar` sub-object (never at this method's own top level) for the
+        // exact same reason `legendunit`/`legendswatches` already are, per this class's own
+        // {@see self::export_calendar()} docblock and calendar.mustache's own note: this whole
+        // partial is only ever included scoped as `{{#calendar}}...{{/calendar}}`, so a key meant
+        // for it must live inside that same sub-object, never rely on a cross-scope Mustache
+        // fallback.
+        $context['calendar'] = $this->calendar_context(
+            $this->extra['rawcalendar'] ?? null,
+            $this->extra['rawcalendartrend'] ?? null,
+            $this->build_calendar_trend_chart($output, $this->extra['rawcalendartrend'] ?? null)
+        ) + [
+            'filters' => $this->extra['calfilters'] ?? null,
+            'pending' => $this->extra['calpending'] ?? null,
+            'noaccess' => !empty($this->extra['calnoaccess']),
+        ];
+        $context['compare'] = $this->compare_context($this->extra['rawcompare'] ?? null);
+        $context['hascompare'] = $context['compare'] !== null;
+
+        // Report snapshots: the status card's freshness line. Every tab's data has been read by
+        // now (view.php fetched calendar/compare/findings, this method the map), so the OLDEST
+        // snapshot actually served decides "Datos de hace X"; any stale one adds the background-
+        // update note. Nothing served (layer unavailable, or every tab pending) keeps view.php's
+        // own lastrun-based fallback text unchanged.
+        $context += self::freshness();
+
+        unset($this->extra['rawfindings'], $this->extra['rawtrendfindings'],
+            $this->extra['rawcalendar'], $this->extra['rawcalendartrend'],
+            $this->extra['rawcompare'], $this->extra['calfilters'],
+            $this->extra['calpending'], $this->extra['pendingsince'], $this->extra['calnoaccess']);
+
+        // `mapfilters`/`cmpfilters`/`fndfilters` (view.php) stay in `$this->extra` and merge in
+        // via the `+` below, unchanged -- report.mustache/compare.mustache/findings.mustache are
+        // all included UNSCOPED (this class's own top level IS their own template's root context),
+        // unlike calendar.mustache above. map_context() already returned its own `mapfilters`
+        // (with `exportdisabled`), which wins over $extra's copy.
+        return $context + $this->extra;
+    }
+
+    /**
+     * The course-map tab's own context: the map tree with heat values per metric, the legend,
+     * the metric/cohort selectors and the `dchm-data` JSON island (DD7), plus the map's own
+     * "Calculando…" (`mappending`) and no-access (`mapnoaccess`) states and its filters row with
+     * `exportdisabled` set while either applies.
+     *
+     * Security (report-export change): with `$extra['mapnoaccess']` set (view_state::group_empty()),
+     * NOTHING is fetched -- no matrix, no cohort metadata -- and the map renders empty. Without the
+     * flag, a no-access viewer's groupid 0 fails closed in {@see report::require_group_scope()}.
+     *
+     * @param \renderer_base $output Renderer.
+     * @return array
+     */
+    public function map_context(\renderer_base $output): array {
         $map = course_map::build($this->course);
         $start = $this->extra['start'];
         $end = $this->extra['end'];
@@ -137,18 +206,26 @@ final class report_page implements \renderable, \templatable {
         // by the SAME fetch; they are only skipped once the first call already came back pending.
         $emptymatrix = ['population' => 0, 'suppressed' => false, 'metrics' => []];
         $mappending = null;
-        try {
-            $matrix = report::matrix($this->course, $start, $end, $this->groupid, $this->cohort);
-        } catch (snapshot_pending $exception) {
-            $mappending = [
-                'groupid' => $this->groupid,
-                'since' => (int) ($this->extra['pendingsince'] ?? time()),
-                'keys' => implode(',', $exception->keys),
-            ];
+        $mapnoaccess = !empty($this->extra['mapnoaccess']);
+        if ($mapnoaccess) {
             $matrix = $emptymatrix;
+        } else {
+            try {
+                $matrix = report::matrix($this->course, $start, $end, $this->groupid, $this->cohort);
+            } catch (snapshot_pending $exception) {
+                $mappending = [
+                    'groupid' => $this->groupid,
+                    'since' => (int) ($this->extra['pendingsince'] ?? time()),
+                    'keys' => implode(',', $exception->keys),
+                ];
+                $matrix = $emptymatrix;
+            }
         }
         $population = $matrix['population'];
         $suppressed = $matrix['suppressed'];
+        // A no-access map renders exactly like a suppressed one (no cells at all), but keeps its
+        // own `mapnoaccess` flag so the template shows the "not in any group" notice instead.
+        $hidemap = $suppressed || $mapnoaccess;
 
         $hasfrustration = false;
         foreach ($matrix['metrics'] as $row) {
@@ -176,7 +253,7 @@ final class report_page implements \renderable, \templatable {
         // here means "hidden to protect privacy", never a partial/inferred number.
         $highmatrix = $emptymatrix;
         $riskmatrix = $emptymatrix;
-        if ($mappending === null) {
+        if ($mappending === null && !$mapnoaccess) {
             try {
                 $highmatrix = report::matrix($this->course, $start, $end, $this->groupid, 'high');
                 $riskmatrix = report::matrix($this->course, $start, $end, $this->groupid, 'risk');
@@ -197,7 +274,10 @@ final class report_page implements \renderable, \templatable {
         // usable course grade item AND both grade cohorts individually clear k-anonymity", exactly
         // matching {@see \local_datcursoheatmap\output\report_page_test}'s own
         // "no course grade item -> hascohorthiddentext" expectation.
-        $cohortbuckets = self::cohort_meta($this->course->id, $this->groupid);
+        $cohortbuckets = $mapnoaccess
+            ? ['available' => false, 'needsupdate' => false,
+                'high' => ['count' => 0, 'suppressed' => false], 'risk' => ['count' => 0, 'suppressed' => false]]
+            : self::cohort_meta($this->course->id, $this->groupid);
         $cohortcompareavailable = $cohortbuckets['available']
             && !$cohortbuckets['high']['suppressed']
             && !$cohortbuckets['risk']['suppressed'];
@@ -236,7 +316,7 @@ final class report_page implements \renderable, \templatable {
         }
 
         $cms = [];
-        if (!$suppressed) {
+        if (!$hidemap) {
             foreach ($map['cms'] as $cmid => $cm) {
                 $exported = $this->export_cm($cm, $cmid, $matrix['metrics'], $metricoptions, $population);
                 // Mustache cannot index `metrics` by the dynamic `$this->metric` key, so the
@@ -280,7 +360,7 @@ final class report_page implements \renderable, \templatable {
         // amd/src/detail_panel.js reuses its own, single `open()` renderer for both, keyed off the
         // `type: 'coursepage'` the `dchm:select` event now carries (never a real map cell, since
         // course_map's own tree has no cmid-0 entry to click).
-        $coursepagedetail = $suppressed ? null : $this->export_detail(
+        $coursepagedetail = $hidemap ? null : $this->export_detail(
             0,
             $matrix['metrics'][0] ?? null,
             $population,
@@ -301,8 +381,8 @@ final class report_page implements \renderable, \templatable {
         // 'trackable' flag already says so) carries no heat signal at all and is hidden entirely,
         // rather than rendering an empty-looking block.
         $trackablesections = self::filter_untrackable_sections($map['sections'], $map['cms']);
-        $exportedsections = $suppressed ? [] : $this->export_sections($trackablesections, $cms);
-        $singlecm = (!$suppressed && $map['singlecmid'] !== null) ? ($cms[$map['singlecmid']] ?? null) : null;
+        $exportedsections = $hidemap ? [] : $this->export_sections($trackablesections, $cms);
+        $singlecm = (!$hidemap && $map['singlecmid'] !== null) ? ($cms[$map['singlecmid']] ?? null) : null;
 
         $cohortsdata = $cohortbuckets;
 
@@ -313,6 +393,7 @@ final class report_page implements \renderable, \templatable {
             'legendmax' => 100,
             'legendswatches' => self::legend_swatches($this->metric),
             'population' => $population,
+            'populationsingular' => $population === 1,
             'suppressed' => $suppressed,
             'issections' => $map['mode'] === 'sections',
             'issingle' => $map['mode'] === 'single',
@@ -405,7 +486,7 @@ final class report_page implements \renderable, \templatable {
                 // Item 3 (finding-card consistency): the course page's own detail-panel payload,
                 // same shape {@see self::export_detail()} builds for a real cm -- null when the
                 // whole map is suppressed, same as `cms` above being empty in that case.
-                'coursepage' => $suppressed ? null : [
+                'coursepage' => $hidemap ? null : [
                     'name' => get_string('coursepage', 'local_datcursoheatmap'),
                     'detail' => $coursepagedetail,
                 ],
@@ -459,21 +540,44 @@ final class report_page implements \renderable, \templatable {
             ], JSON_UNESCAPED_UNICODE),
         ];
 
+        $context['mapnoaccess'] = $mapnoaccess;
+        if (isset($this->extra['mapfilters']) && is_array($this->extra['mapfilters'])) {
+            // Report-export: the map tab's "Descargar" buttons are server-rendered disabled while
+            // the map itself is pending or not accessible (spec: buttons disabled while pending).
+            $mapfilters = $this->extra['mapfilters'];
+            $mapfilters['exportdisabled'] = !empty($mapfilters['exportdisabled']) || $mappending !== null || $mapnoaccess;
+            $context['mapfilters'] = $mapfilters;
+        }
+        return $context;
+    }
+
+    /**
+     * The Findings tab's own cards (report-export design D3: public so export.php shapes findings
+     * with the same code).
+     *
+     * @param array $rawfindings {@see \local_datcursoheatmap\local\findings::compute()} structs
+     *                           (already cohort-filtered by the loader).
+     * @param array $rawtrendfindings {@see \local_datcursoheatmap\local\findings::trend()} structs.
+     * @param \course_modinfo $modinfo This course's modinfo, for resolving names.
+     * @return array{findings: array, hasfindings: bool, findingscount: int, trendfindings: array,
+     *      hastrendfindings: bool, findingsgroups: array, hasfindingsgroups: bool}
+     */
+    public function findings_context(array $rawfindings, array $rawtrendfindings, \course_modinfo $modinfo): array {
+        $context = [];
         // B11 fix: without a resolved activity/section name, two findings of the same type and
         // similar values (e.g. two cold activities) were visually indistinguishable cards -- the
         // only thing that told them apart was the invisible `data-cmid` attribute. Resolved here
         // (never baked into the {@see \local_datcursoheatmap\local\findings} struct itself),
         // mirroring how {@see self::export_compare()} already resolves cm names from modinfo.
-        $findingsmodinfo = get_fast_modinfo($this->course);
         // Tech debt fix: a section-drop finding now carries its own `sectionid`
         // ({@see \local_datcursoheatmap\local\findings::build()}), so the fragile regex-over-
         // localized-text resolution this method used to need (matching `text`'s leading quoted
         // section name back to $exportedsections) is gone -- {@see self::export_findings()} reads
         // the id straight off the struct.
-        $context['findings'] = $this->export_findings($this->extra['rawfindings'] ?? [], $findingsmodinfo);
+        $context['findings'] = $this->export_findings($rawfindings, $modinfo);
         $context['hasfindings'] = (bool) $context['findings'];
         $context['findingscount'] = count($context['findings']);
-        $context['trendfindings'] = $this->export_findings($this->extra['rawtrendfindings'] ?? [], $findingsmodinfo);
+        $context['trendfindings'] = $this->export_findings($rawtrendfindings, $modinfo);
         $context['hastrendfindings'] = (bool) $context['trendfindings'];
         // Round-5 UX rescope (binding, de-crowd the Findings tab): cards grouped by severity into
         // three named sections plus a fourth for the before/after trend cards, each rendered with
@@ -508,44 +612,39 @@ final class report_page implements \renderable, \templatable {
         }
         $context['findingsgroups'] = $findingsgroups;
         $context['hasfindingsgroups'] = (bool) $findingsgroups;
-        // Round-4 UX rescope (binding): the calendar tab owns its own filters row
-        // (view.php's `calfilters`), independent of every other tab -- nested INSIDE this
-        // template's own `calendar` sub-object (never at this method's own top level) for the
-        // exact same reason `legendunit`/`legendswatches` already are, per this class's own
-        // {@see self::export_calendar()} docblock and calendar.mustache's own note: this whole
-        // partial is only ever included scoped as `{{#calendar}}...{{/calendar}}`, so a key meant
-        // for it must live inside that same sub-object, never rely on a cross-scope Mustache
-        // fallback.
-        $context['calendar'] = $this->export_calendar(
-            $this->extra['rawcalendar'] ?? null,
-            $this->extra['rawcalendartrend'] ?? null,
-            $this->build_calendar_trend_chart($output, $this->extra['rawcalendartrend'] ?? null)
-        ) + ['filters' => $this->extra['calfilters'] ?? null, 'pending' => $this->extra['calpending'] ?? null];
-        $context['compare'] = $this->export_compare($this->extra['rawcompare'] ?? null);
-        $context['hascompare'] = $context['compare'] !== null;
+        return $context;
+    }
 
-        // Sidebar compact summary (item 2): the top 3 findings by severity (high, then warning,
-        // then info), so a teacher scrolling the map still sees the headline signal without
-        // opening the Hallazgos tab.
-        $severityrank = ['high' => 0, 'warn' => 1, 'info' => 2];
+    /**
+     * The calendar tab's own 7x24 context (report-export design D3), without the page-only
+     * `filters`/`pending`/`noaccess` keys {@see self::export_for_template()} adds on top.
+     *
+     * @param ?array $raw {@see \local_datcursoheatmap\local\calendar::build()} result, or null.
+     * @param ?array $trend {@see \local_datcursoheatmap\local\calendar::daily_trend()} result, or null.
+     * @param string $trendchart Pre-rendered trend chart HTML ('' when not rendered, e.g. export).
+     * @return array
+     */
+    public function calendar_context(?array $raw, ?array $trend, string $trendchart = ''): array {
+        return $this->export_calendar($raw, $trend, $trendchart);
+    }
 
-        // Report snapshots: the status card's freshness line. Every tab's data has been read by
-        // now (view.php fetched calendar/compare/findings, this method the map), so the OLDEST
-        // snapshot actually served decides "Datos de hace X"; any stale one adds the background-
-        // update note. Nothing served (layer unavailable, or every tab pending) keeps view.php's
-        // own lastrun-based fallback text unchanged.
-        $context += self::snapshot_freshness();
+    /**
+     * The compare tab's own before/after context (report-export design D3).
+     *
+     * @param ?array $raw {@see \local_datcursoheatmap\local\report::compare()} result, or null.
+     * @return ?array
+     */
+    public function compare_context(?array $raw): ?array {
+        return $this->export_compare($raw);
+    }
 
-        unset($this->extra['rawfindings'], $this->extra['rawtrendfindings'],
-            $this->extra['rawcalendar'], $this->extra['rawcalendartrend'],
-            $this->extra['rawcompare'], $this->extra['calfilters'],
-            $this->extra['calpending'], $this->extra['pendingsince']);
-
-        // `mapfilters`/`cmpfilters`/`fndfilters` (view.php) stay in `$this->extra` and merge in
-        // via the `+` below, unchanged -- report.mustache/compare.mustache/findings.mustache are
-        // all included UNSCOPED (this class's own top level IS their own template's root context),
-        // unlike calendar.mustache above.
-        return $context + $this->extra;
+    /**
+     * Freshness label from the snapshots served so far this request (report-export design D3).
+     *
+     * @return array Either empty or {freshnesstext: string, freshnessstale: bool}.
+     */
+    public static function freshness(): array {
+        return self::snapshot_freshness();
     }
 
     /**
@@ -584,10 +683,32 @@ final class report_page implements \renderable, \templatable {
         $oldest = min(array_column($served, 'builtat'));
         $stale = in_array(true, array_column($served, 'stale'), true);
         return [
-            'freshnesstext' => get_string('snapshotage', 'local_datcursoheatmap',
-                format_time(max(MINSECS, time() - $oldest))),
+            'freshnesstext' => self::format_ago(max(MINSECS, time() - $oldest)),
             'freshnessstale' => $stale,
         ];
+    }
+
+    /**
+     * "Data from ... ago."/"Datos de hace ..." text for an elapsed duration, with a correct EN/ES
+     * singular for exactly one minute (bugfix: production showed "Datos de hace 1 minutos" --
+     * get_string()'s {$a} interpolation cannot itself branch on the number it is given, and this
+     * report's own age is almost always under an hour, the exact range core's {@see format_time()}
+     * was being trusted -- wrongly -- to already pluralise correctly). Minute granularity only,
+     * under an hour; an hour or more falls back to {@see format_time()} (day/hour pluralisation is
+     * core's own concern, not reproduced here, since it is not what production reported).
+     *
+     * @param int $elapsed Elapsed seconds, already clamped to at least MINSECS by the caller.
+     * @return string Localized "Data from ... ago." sentence.
+     */
+    private static function format_ago(int $elapsed): string {
+        if ($elapsed < HOURSECS) {
+            $minutes = max(1, (int) round($elapsed / MINSECS));
+            if ($minutes === 1) {
+                return get_string('snapshotageminute', 'local_datcursoheatmap');
+            }
+            return get_string('snapshotageminutes', 'local_datcursoheatmap', $minutes);
+        }
+        return get_string('snapshotage', 'local_datcursoheatmap', format_time($elapsed));
     }
 
     /**
@@ -743,13 +864,15 @@ final class report_page implements \renderable, \templatable {
      */
     private function export_calendar(?array $raw, ?array $trend, string $trendchart): array {
         $empty = ['available' => false, 'suppressed' => false, 'isdatemode' => false, 'rows' => [],
-            'hours' => [], 'timezone' => '', 'population' => 0, 'hastrend' => false, 'trendchart' => ''];
+            'hours' => [], 'timezone' => '', 'population' => 0, 'populationsingular' => false,
+            'hastrend' => false, 'trendchart' => ''];
         if ($raw === null || !$raw['available']) {
             return $empty;
         }
         if ($raw['suppressed']) {
             return ['available' => true, 'suppressed' => true, 'isdatemode' => false, 'rows' => [],
                 'hours' => [], 'timezone' => '', 'population' => $raw['population'],
+                'populationsingular' => $raw['population'] === 1,
                 'hastrend' => false, 'trendchart' => ''];
         }
 
@@ -819,6 +942,7 @@ final class report_page implements \renderable, \templatable {
             'legendunit' => get_string('unitlabel:calendar:date', 'local_datcursoheatmap'),
             'timezone' => $raw['timezone'],
             'population' => $population,
+            'populationsingular' => $population === 1,
             // UI round 8: the daily-trend line/area chart rendered BELOW the grid, same panel.
             // Pre-rendered server-side HTML (never built here, see this method's own docblock for
             // why) -- suppressed exactly like the grid itself (k-anonymity), never merely empty.

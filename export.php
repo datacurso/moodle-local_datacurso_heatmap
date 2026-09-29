@@ -1,0 +1,61 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY with the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Excel/PDF export of the active heatmap tab (report-export change), byte-for-byte matching
+ * view.php's own {@see \local_datcursoheatmap\local\view_state} for the same querystring.
+ *
+ * Security mirrors view.php exactly: require_login(), the viewreport capability, and
+ * {@see \local_datcursoheatmap\local\availability::require_enabled()} -- all BEFORE anything is
+ * read. Everything past that point (group-scope gate, serve-only building, the actual file) lives
+ * in {@see \local_datcursoheatmap\local\export\request::handle()}, so it can be exercised without
+ * a real HTTP request.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+require_once(__DIR__ . '/../../config.php');
+
+use local_datcursoheatmap\local\export\request;
+use local_datcursoheatmap\local\view_state;
+
+$courseid = required_param('courseid', PARAM_INT);
+$tab = required_param('tab', PARAM_ALPHA);
+$format = required_param('format', PARAM_ALPHA);
+
+if (!array_key_exists($tab, view_state::TABS)) {
+    throw new moodle_exception('invalidrequest', 'local_datcursoheatmap');
+}
+if (!in_array($format, ['xlsx', 'pdf'], true)) {
+    throw new moodle_exception('invalidrequest', 'local_datcursoheatmap');
+}
+
+$course = get_course($courseid);
+require_login($course);
+$context = context_course::instance($courseid);
+
+$PAGE->set_url(new moodle_url('/local/datcursoheatmap/export.php', ['courseid' => $courseid, 'tab' => $tab, 'format' => $format]));
+$PAGE->set_context($context);
+
+$result = request::handle($course, $tab, $format);
+
+if (isset($result['redirect'])) {
+    redirect($result['redirect'], $result['message'], null, $result['level']);
+}
+
+send_file($result['path'], $result['filename'], 0, 0, false, true, $result['mimetype']);

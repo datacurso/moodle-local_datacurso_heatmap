@@ -41,7 +41,7 @@ function makeCell() {
     };
 }
 
-function fixture({rows = [], header = null, matchingCell = null} = {}) {
+function fixture({rows = [], header = null, matchingCell = null, cmpsorthidden = null} = {}) {
     const dispatched = [];
     const tbody = {
         appendChild() { /* order tracked separately via `rows` array mutation below */ },
@@ -74,6 +74,9 @@ function fixture({rows = [], header = null, matchingCell = null} = {}) {
             if (selector.includes('compare-table')) {
                 return table;
             }
+            if (selector.includes('cmpsort-hidden')) {
+                return cmpsorthidden;
+            }
             const match = selector.match(/data-cmid="([^"]*)"/);
             if (match && matchingCell && String(matchingCell.cmid) === match[1]) {
                 return matchingCell.cell;
@@ -87,7 +90,7 @@ function fixture({rows = [], header = null, matchingCell = null} = {}) {
             return root;
         },
     };
-    return {root, table, tbody, rows, dispatched, document};
+    return {root, table, tbody, rows, dispatched, document, cmpsorthidden};
 }
 
 const loadAmd = document => {
@@ -194,5 +197,36 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         const {document} = fixture({rows: [row]});
         load(document).init();
         assert.doesNotThrow(() => row.fire('click'));
+    });
+
+    // Report-export change: the compare tab's own "Descargar" card carries a hidden `cmpsort`
+    // input (view_state's own `''|asc|desc` whitelist) so an export reflects the CURRENT on-screen
+    // sort order, never just the default row order.
+    test(`${implementation}: sorting ascending writes 'asc' to the hidden cmpsort input`, () => {
+        const header = makeHeader();
+        const cmpsorthidden = {value: ''};
+        const {document} = fixture({rows: [], header, cmpsorthidden});
+        load(document).init();
+        header.fire('click');
+        assert.equal(header.getAttribute('aria-sort'), 'ascending');
+        assert.equal(cmpsorthidden.value, 'asc');
+    });
+
+    test(`${implementation}: toggling to descending writes 'desc' to the hidden cmpsort input`, () => {
+        const header = makeHeader();
+        const cmpsorthidden = {value: ''};
+        const {document} = fixture({rows: [], header, cmpsorthidden});
+        load(document).init();
+        header.fire('click');
+        header.fire('click');
+        assert.equal(header.getAttribute('aria-sort'), 'descending');
+        assert.equal(cmpsorthidden.value, 'desc');
+    });
+
+    test(`${implementation}: no cmpsort-hidden input on the page does not throw when sorting`, () => {
+        const header = makeHeader();
+        const {document} = fixture({rows: [], header, cmpsorthidden: null});
+        load(document).init();
+        assert.doesNotThrow(() => header.fire('click'));
     });
 }

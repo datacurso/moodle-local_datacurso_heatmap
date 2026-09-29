@@ -92,6 +92,11 @@ function tabFormFixture() {
 
     const form = {
         requestSubmit() { requestSubmitCalls.push(true); },
+        // The export guard's own `wireExportGuard()` (report-export change) attaches a 'submit'
+        // listener to every tab's own form; this fixture's own tests exercise none of that path
+        // (see tests/export_guard_test.cjs instead), so a no-op stub is enough to let `init()`
+        // wire the rest of the form without throwing.
+        addEventListener() { /* no-op: covered separately by export_guard_test.cjs */ },
         querySelector(selector) {
             if (selector.includes('compare-range-from')) {
                 return compareFromInput;

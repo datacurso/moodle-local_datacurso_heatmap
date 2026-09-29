@@ -81,7 +81,11 @@
             "to": "2026-08-27", "active": true, "inputid": "dchm-cmp-compare-previous"}],
         "iscomparecustomactive": false,
         "comparesummarytext": "Comparing 28 Aug - 26 Sep with 29 Jul - 27 Aug.",
-        "hascalnote": false
+        "hascalnote": false,
+        "exporturl": "/local/datcursoheatmap/export.php?courseid=2&tab=map",
+        "exportdisabled": false,
+        "cmpsort": "",
+        "noaccess": false
     }
 }}
 <form action="{{formurl}}" method="get" class="local-datcursoheatmap-tabfilters" id="{{formid}}"
@@ -257,4 +261,56 @@
         <style>.local-datcursoheatmap-customrange { display: flex !important; }</style>
         <button type="submit" class="btn btn-primary mt-2">{{#str}}applyfilters, local_datcursoheatmap{{/str}}</button>
     </noscript>
+
+    {{! "Descargar" card (report-export change): Excel/PDF of THIS tab's current view, byte-for-
+        byte matching what is on screen -- the server parses the SAME querystring with the SAME
+        view_state, so there is no separate export-only filter state to keep in sync. Placed AFTER
+        <noscript> (spec: "buttons work without JS"), each button is a plain submit INSIDE this
+        same `<form>` that overrides only its own target via `formaction`/`formmethod` (a no-JS
+        click still POSTs.. GETs this tab's own already-applied filters, never the last-typed,
+        unapplied date values -- those only live in the visible inputs above, this button does not
+        read them). The hidden `tab` input tells export.php which of the four tabs to render (this
+        partial's own `tabname`, e.g. "map"); on the compare tab only, a second hidden `cmpsort`
+        input (data-region="cmpsort-hidden", amd/src/compare.js keeps it synced with the table's
+        own client-only sort) carries the CURRENT on-screen sort order along, since that sort never
+        round-trips through the URL otherwise. Both buttons render server-side `disabled` while
+        `exportdisabled` (this tab is pending a snapshot build, or -- group-scope fix -- the
+        current user has no group data on this tab at all), with a short status note explaining
+        why; amd/src/filters.js also blocks the click client-side when a date input has unapplied
+        edits (spec: "Dirty-date JS guard"). }}
+    <div class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-filtercard" data-region="export-card">
+        <p class="local-datcursoheatmap-filtercard-heading">{{#str}}export:heading, local_datcursoheatmap{{/str}}</p>
+        <input type="hidden" name="tab" value="{{tabname}}">
+        {{#hascomparerange}}
+            <input type="hidden" name="cmpsort" value="{{cmpsort}}" data-region="cmpsort-hidden">
+        {{/hascomparerange}}
+        <div class="local-datcursoheatmap-exportbuttons" data-region="export-buttons">
+            <button type="submit" name="format" value="xlsx" formaction="{{exporturl}}" formmethod="get"
+                class="btn btn-outline-secondary btn-sm local-datcursoheatmap-exportbtn" data-region="export-button"
+                data-format="xlsx" aria-label="{{#str}}export:xlsxlabel, local_datcursoheatmap{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-excel" aria-hidden="true"></i> {{#str}}export:xlsx, local_datcursoheatmap{{/str}}
+            </button>
+            <button type="submit" name="format" value="pdf" formaction="{{exporturl}}" formmethod="get"
+                class="btn btn-outline-secondary btn-sm local-datcursoheatmap-exportbtn" data-region="export-button"
+                data-format="pdf" aria-label="{{#str}}export:pdflabel, local_datcursoheatmap{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-pdf" aria-hidden="true"></i> {{#str}}export:pdf, local_datcursoheatmap{{/str}}
+            </button>
+        </div>
+        {{#exportdisabled}}
+            <p class="small text-muted mb-0" role="status" data-region="export-pending-note">{{#str}}export:pendingnote, local_datcursoheatmap{{/str}}</p>
+        {{/exportdisabled}}
+        {{! Hidden until amd/src/filters.js's own dirty-date guard shows it (a date input was typed
+            but never applied) -- a no-JS page never reveals this at all, since there is no click
+            to intercept: export.php there simply reads the last APPLIED (server-rendered) state. }}
+        <p class="alert alert-warning mb-0 mt-2" role="alert" data-region="export-unapplied-warning" hidden>{{#str}}export:unapplied, local_datcursoheatmap{{/str}}</p>
+    </div>
+    {{! Empty-no-group-access notice (group-scope fix): a separate-groups user with zero group
+        memberships gets an explicit, honest empty state on every tab instead of a silently
+        unfiltered whole-course aggregate -- {@see \local_datcursoheatmap\local\report::
+        require_group_scope()} and view_state::group_empty(). }}
+    {{#noaccess}}
+        <p class="alert alert-warning" role="status" data-region="tabfilters-noaccess-notice">{{#str}}groupnoaccess, local_datcursoheatmap{{/str}}</p>
+    {{/noaccess}}
 </form>
