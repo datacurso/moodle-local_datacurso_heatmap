@@ -17,8 +17,8 @@
 /**
  * Core events observed by DataCurso Heatmap.
  *
- * PENDING copy (student-consent): the bump window moves this file over db/events.php together with
- * the version bump. Until then the consent observers below are not registered on any site.
+ * The two `tool_policy` observers below were added by the student-consent change (0.8.0,
+ * 2026100200), moved here from the now-removed `db/events.php.pending` at bump time (design D8).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

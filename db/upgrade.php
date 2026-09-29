@@ -32,6 +32,17 @@ defined('MOODLE_INTERNAL') || die();
  * replayed at install time by {@see \local_datacurso_heatmap\local\legacy_adoption}. New steps
  * start above 2026100100.
  *
+ * 2026100200 (0.8.0, student-consent): no schema change, so there is nothing for this step to do.
+ * The two new observers (`\tool_policy\event\acceptance_created`/`acceptance_updated`) are
+ * registered purely via db/events.php (moved over from db/events.php.pending in the same
+ * release), and the two new adhoc task classes need no db/tasks.php entry (they are queued
+ * explicitly, never scheduled). No `upgrade_plugin_savepoint()` call is needed either: per
+ * {@see \local_datacurso_heatmap\upgrade_test} (kept green on purpose), this function stays a
+ * total no-op regardless of `$oldversion` -- core Moodle stamps the new `version.php` value into
+ * `config_plugins` on its own once this function returns true, with or without an explicit
+ * savepoint; calling one here for a version already equal to the installed one throws
+ * `downgrade_exception`, which is exactly what broke `upgrade_test` when first tried.
+ *
  * @param int $oldversion The version the site is upgrading from.
  * @return bool Always true.
  */
