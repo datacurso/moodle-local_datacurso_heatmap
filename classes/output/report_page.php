@@ -648,6 +648,37 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * The teacher-facing consent-exclusion indicator (student-consent design D13): "N estudiantes
+     * no incluidos (privacidad)", or "menos de K" instead of an exact count when the excluded
+     * count is small enough that naming it, alongside the visible population, could let a teacher
+     * infer who specifically is excluded (spec: "Teacher indicator shows count only").
+     *
+     * Null (nothing rendered) when the consent switch is off, or when nobody is excluded -- the
+     * caller ({@see \local_datacurso_heatmap\output\filters_context::tabfilters()}, via view.php)
+     * is also expected to pass null outright for a no-access tab, since population counts do not
+     * apply there either.
+     *
+     * @param int $courseid Course id.
+     * @param int $groupid Resolved group id for this tab (0 = whole course).
+     * @return ?array{text: string} Null, or the ready-to-render note text.
+     */
+    public static function privacy_note(int $courseid, int $groupid): ?array {
+        if (!class_exists(\local_datacurso_heatmap\local\consent::class)
+                || !\local_datacurso_heatmap\local\consent::is_active()) {
+            return null;
+        }
+        $excluded = \local_datacurso_heatmap\local\population::excluded_count($courseid, $groupid);
+        if ($excluded <= 0) {
+            return null;
+        }
+        $mincohort = config::min_cohort_size();
+        $text = $excluded < $mincohort
+            ? get_string('privacy:excluded:few', 'local_datacurso_heatmap', $mincohort)
+            : get_string('privacy:excluded', 'local_datacurso_heatmap', $excluded);
+        return ['text' => $text];
+    }
+
+    /**
      * Cohort selector metadata ({@see cohorts::meta()}: counts/flags only, never userids). Falls
      * back to the direct {@see cohorts::compute()} if that view is itself still being built, so a
      * pending cohort snapshot never blocks the map tab.

@@ -94,3 +94,38 @@ test('every new course/category availability string key exists in both languages
     const missing = expected.filter(key => !enkeys.has(key) || !eskeys.has(key));
     assert.deepEqual(missing, [], `missing (from EN and/or ES): ${missing.join(', ')}`);
 });
+
+test('every new student-consent string key exists in both languages', () => {
+    const enkeys = new Set(extractKeys(path.join(plugin, 'lang/en/local_datacurso_heatmap.php')));
+    const eskeys = new Set(extractKeys(path.join(plugin, 'lang/es/local_datacurso_heatmap.php')));
+    const expected = [
+        'errornoconsent',
+        'setting:tab:privacy',
+        'setting:consent:status', 'setting:consent:enabled', 'setting:consent:enabled_desc',
+        'setting:consent:off', 'setting:consent:off_desc', 'setting:consent:on', 'setting:consent:on_desc',
+        'setting:consent:mode', 'setting:consent:mode_desc',
+        'setting:consent:required', 'setting:consent:required_desc',
+        'setting:consent:objection', 'setting:consent:objection_desc',
+        'setting:consent:policy', 'setting:consent:policy_desc',
+        'setting:consent:policy:none', 'setting:consent:policy:unavailable', 'setting:consent:policy:manage',
+        'setting:consent:deleteonwithdrawal', 'setting:consent:deleteonwithdrawal_desc',
+        'setting:consent:dow:delete', 'setting:consent:dow:delete_desc',
+        'setting:consent:dow:keep', 'setting:consent:dow:keep_desc',
+        'setting:consent:legacy', 'setting:consent:legacy_desc',
+        'setting:consent:legacy:keep', 'setting:consent:legacy:keep_desc',
+        'setting:consent:legacy:delete', 'setting:consent:legacy:delete_desc',
+        'setting:consent:legacy:affected', 'setting:consent:legacy:confirm',
+        'setting:consent:legacy:acceptancerate', 'setting:consent:legacy:done',
+        'setting:consent:legacy:error:notready', 'setting:consent:legacy:error:confirm',
+        'setting:consent:error:needsupgrade',
+        'setting:consent:disclaimer', 'setting:consent:docs',
+        'setting:consent:state:off', 'setting:consent:state:ok', 'setting:consent:state:nosource',
+        'setting:consent:state:nohandler', 'setting:consent:state:nopolicy', 'setting:consent:state:missing',
+        'setting:consent:state:nocurrent', 'setting:consent:state:notoptional', 'setting:consent:state:requiredwarning',
+        'privacy:excluded', 'privacy:excluded:few',
+        'export:filter:consent',
+        'task:consentwithdrawn', 'task:consentlegacypurge',
+    ];
+    const missing = expected.filter(key => !enkeys.has(key) || !eskeys.has(key));
+    assert.deepEqual(missing, [], `missing (from EN and/or ES): ${missing.join(', ')}`);
+});

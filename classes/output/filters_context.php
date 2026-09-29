@@ -343,6 +343,10 @@ final class filters_context {
      *                           compare).
      * @param bool $calnote Whether to show the "cohort does not apply" privacy note (calendar only).
      * @param array $rangebounds {@see self::range_bounds()} result for this tab.
+     * @param ?array $privacynote Student-consent change: {@see \local_datacurso_heatmap\output\
+     *                            report_page::privacy_note()} result for this tab's own group, or
+     *                            null when the consent switch is off, nobody is excluded, or this
+     *                            tab has no access at all (caller passes null in that case).
      * @param bool $exportdisabled Report-export change: whether this tab's own "Descargar" buttons
      *                             render server-side `disabled` (this tab is pending a snapshot
      *                             build, or -- group-scope fix -- the current user has no group
@@ -373,6 +377,7 @@ final class filters_context {
         ?array $comparectx,
         bool $calnote,
         array $rangebounds = [],
+        ?array $privacynote = null,
         bool $exportdisabled = false,
         string $cmpsort = ''
     ): array {
@@ -403,6 +408,9 @@ final class filters_context {
             'hasmetric' => $hasmetric,
             'hascomparerange' => $comparectx !== null,
             'hascalnote' => $calnote,
+            // Student-consent change (design D13): null when the switch is off, N=0, or this tab
+            // has no access at all; otherwise {text} with either an exact count or "menos de K".
+            'privacynote' => $privacynote,
             // Report-export change: the "Descargar" card's own export.php target, one per tab
             // (export.php's own `tab` param mirrors this partial's `tabname`, never `prefix`).
             'exporturl' => (new \moodle_url(

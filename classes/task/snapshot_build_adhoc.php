@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\calendar;
 use local_datacurso_heatmap\local\cohorts;
 use local_datacurso_heatmap\local\compute_guard;
+use local_datacurso_heatmap\local\consent;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\findings;
 use local_datacurso_heatmap\local\report;
@@ -63,6 +64,7 @@ class snapshot_build_adhoc extends \core\task\adhoc_task {
         snapshot::reset_request_state();
         course_revision::reset_cache();
         availability::reset_cache();
+        consent::reset_cache();
         if (!snapshot::available()) {
             return;
         }

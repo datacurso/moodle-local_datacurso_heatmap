@@ -1745,6 +1745,23 @@ body.local-datacurso-heatmap-noscroll {
     padding: calc(.85rem - 1px) calc(1rem - 1px);
 }
 
+/*
+ * Student-consent change (task 2.9): the SAME selected look, applied purely in CSS for any browser
+ * that supports :has() -- progressive enhancement alongside the server-rendered ".is-selected"
+ * class above (kept as-is for older browsers/no-JS-relevant server truth), so a generic
+ * setting_cards instance never needs its own bespoke selected-state markup.
+ */
+.local-datacurso-heatmap-availability-option:has(input:checked) {
+    border: 2px solid var(--dchm-avail-ok);
+    background: var(--dchm-avail-selected-bg);
+    padding: calc(.85rem - 1px) calc(1rem - 1px);
+}
+
+.local-datacurso-heatmap-cards-disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
 .local-datacurso-heatmap-availability-option:focus-within {
     outline: 3px solid var(--bs-primary, #0f6cbf);
     outline-offset: 2px;
@@ -1850,4 +1867,53 @@ body.local-datacurso-heatmap-noscroll {
 
 [data-bs-theme="dark"] .local-datacurso-heatmap-availability-optionicon {
     background: rgba(255, 255, 255, .08);
+}
+
+/*
+ * Student-consent change (task 2.9): the teacher-facing exclusion note, rendered right after each
+ * tab's "Mostrando" summary text (templates/tabfilters.mustache). Contrast: var(--bs-secondary-
+ * color, #6a737b) on white is 4.82:1, already verified AA-passing for this exact colour elsewhere
+ * in this file (see the availability option-description note above) -- reused here rather than a
+ * new colour, so this never needs its own separate contrast check. NO @media (prefers-color-
+ * scheme) here -- dark mode follows the theme's own [data-bs-theme="dark"] flip, exactly like
+ * every other themed rule in this file (a Node test forbids the media-query form outright).
+ */
+.local-datacurso-heatmap-privacynote {
+    margin: .4rem 0 0;
+    font-size: .85rem;
+    color: var(--bs-secondary-color, #6a737b);
+}
+
+.local-datacurso-heatmap-privacynote .fa {
+    margin-right: .25rem;
+}
+
+[data-bs-theme="dark"] .local-datacurso-heatmap-privacynote {
+    color: var(--bs-secondary-color, #adb5bd);
+}
+
+/* setting_consent_legacy's own extra markup (classes/admin/setting_consent_legacy.php): affected
+   count, acceptance rate and the confirmation checkbox, stacked below the two keep/delete cards. */
+.local-datacurso-heatmap-cards-affected,
+.local-datacurso-heatmap-cards-rate {
+    margin: .5rem 0 0;
+}
+
+.local-datacurso-heatmap-cards-confirm {
+    margin-top: .5rem;
+}
+
+.local-datacurso-heatmap-cards-donenotice {
+    margin-top: .75rem;
+}
+
+/* setting_consent_status's own panel (classes/admin/setting_consent_status.php). */
+.local-datacurso-heatmap-consentstatus-state,
+.local-datacurso-heatmap-consentstatus-disclaimer,
+.local-datacurso-heatmap-consentstatus-docs {
+    margin-bottom: .5rem;
+}
+
+.local-datacurso-heatmap-consentstatus-state .fa {
+    margin-right: .35rem;
 }

@@ -184,6 +184,10 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
             'summary' => $cmpcomparesummary,
         ];
     }
+    // Student-consent change: the teacher-facing exclusion indicator for THIS tab's own group,
+    // null outright on a no-access tab (population counts do not apply there either).
+    $privacynote = $noaccess ? null : report_page::privacy_note($course->id, (int) $tab['group']['groupid']);
+
     $filters[$tabname] = filters_context::tabfilters(
         $prefix, $tabname, $formurl, $courseid,
         filters_context::hidden_fields($allparams, $tabownkeys, $prefix),
@@ -194,6 +198,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
         ['hasgroups' => $groupctx['hasgroups'], 'options' => $groupctx['options'], 'nogroups' => $groupctx['nogroups']],
         $tabname === 'map', $comparectx, $tabname === 'calendar',
         filters_context::range_bounds($tab['dates']['to'], $tab['maxdays']),
+        $privacynote,
         // Report-export: the "Descargar" card is disabled while this tab is pending or not
         // accessible. The map's own pending state is only known inside
         // report_page::map_context(), which finalises mapfilters.exportdisabled.

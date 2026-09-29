@@ -488,6 +488,69 @@ final class config {
     }
 
     /**
+     * Whether the tool_policy consent gate is on (student-consent master switch, default off).
+     *
+     * @return bool
+     */
+    public static function consent_enabled(): bool {
+        return (bool) get_config(self::COMPONENT, 'consentenabled');
+    }
+
+    /**
+     * Consent legal-basis mode.
+     *
+     * @return string One of {@see \local_datacurso_heatmap\local\consent::MODES}, 'required' by default.
+     */
+    public static function consent_mode(): string {
+        $stored = get_config(self::COMPONENT, 'consentmode');
+        if (!is_string($stored) || !in_array($stored, \local_datacurso_heatmap\local\consent::MODES, true)) {
+            return 'required';
+        }
+        return $stored;
+    }
+
+    /**
+     * The tool_policy policy id (not version id) consent is read from.
+     *
+     * @return int Positive id, or 0 when none is picked.
+     */
+    public static function consent_policyid(): int {
+        return max(0, (int) get_config(self::COMPONENT, 'consentpolicyid'));
+    }
+
+    /**
+     * Whether a withdrawal deletes the user's collected data (default on).
+     *
+     * @return bool
+     */
+    public static function consent_deleteonwithdrawal(): bool {
+        $stored = get_config(self::COMPONENT, 'consentdeleteonwithdrawal');
+        if ($stored === false || $stored === '') {
+            return true;
+        }
+        return (bool) $stored;
+    }
+
+    /**
+     * The admin's one-time decision on data collected before the gate was turned on.
+     *
+     * @return string 'pending' until the admin explicitly picks 'keep' or 'delete'.
+     */
+    public static function consent_legacy(): string {
+        $stored = get_config(self::COMPONENT, 'consentlegacy');
+        return in_array($stored, ['keep', 'delete'], true) ? $stored : 'pending';
+    }
+
+    /**
+     * When the legacy purge finished.
+     *
+     * @return int Unix timestamp, or 0 when it has not run to completion.
+     */
+    public static function consent_legacy_done(): int {
+        return max(0, (int) get_config(self::COMPONENT, 'consentlegacydone'));
+    }
+
+    /**
      * Effective availability mode for a course or category card (design/`config.php`).
      *
      * @param string $kind 'course' or 'category'.

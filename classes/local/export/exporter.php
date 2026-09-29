@@ -206,6 +206,14 @@ final class exporter {
         ];
         $lines[] = ['label' => get_string('export:filter:privacy', 'local_datacurso_heatmap'), 'value' => (string) config::min_cohort_size()];
 
+        // Student-consent change (design D13/prompt): the SAME teacher-facing exclusion note that
+        // renders on screen, folded into the Filtros sheet -- null (nothing added) when the switch
+        // is off or nobody is excluded, exactly like report_page::privacy_note()'s own callers.
+        $consentnote = report_page::privacy_note($course->id, $groupid);
+        if ($consentnote !== null) {
+            $lines[] = ['label' => get_string('export:filter:consent', 'local_datacurso_heatmap'), 'value' => $consentnote['text']];
+        }
+
         return $lines;
     }
 

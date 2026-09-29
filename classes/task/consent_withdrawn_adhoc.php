@@ -1,0 +1,75 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\task;
+
+use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\consent;
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\userdata;
+
+/**
+ * Act on one user's consent withdrawal, queued (deduplicated) by
+ * {@see \local_datacurso_heatmap\observer::consent_acceptance_changed()}.
+ *
+ * Custom data: `{userid}`. Every condition is re-checked here, when cron runs, not when the event
+ * fired: the gate may have been switched off meanwhile, or the user may have accepted again. With
+ * deleteonwithdrawal on, the user's data is erased in every course through the same helper as the
+ * Privacy API; with it off, the data is kept and only the courses' snapshots are invalidated, so
+ * the reports stop counting the user right away.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class consent_withdrawn_adhoc extends \core\task\adhoc_task {
+    /**
+     * Task name shown in the admin task log.
+     *
+     * @return string
+     */
+    public function get_name(): string {
+        return get_string('task:consentwithdrawn', 'local_datacurso_heatmap');
+    }
+
+    /**
+     * Erase or invalidate the withdrawn user's data.
+     *
+     * @return void
+     */
+    public function execute(): void {
+        consent::reset_cache();
+        population::reset_cache();
+        if (!consent::is_active()) {
+            return;
+        }
+        $data = (object) $this->get_custom_data();
+        $userid = (int) ($data->userid ?? 0);
+        if ($userid <= 0 || consent::is_consented($userid)) {
+            // Re-accepted before cron ran (or bad data): nothing to do.
+            return;
+        }
+        $delete = config::consent_deleteonwithdrawal();
+        foreach (userdata::courses_for_user($userid) as $courseid) {
+            if ($delete) {
+                userdata::delete_users_in_course([$userid], $courseid);
+            } else {
+                snapshot::invalidate_course($courseid);
+            }
+        }
+    }
+}

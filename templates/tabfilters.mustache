@@ -85,7 +85,8 @@
         "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map",
         "exportdisabled": false,
         "cmpsort": "",
-        "noaccess": false
+        "noaccess": false,
+        "privacynote": {"text": "3 estudiantes no incluidos (privacidad)."}
     }
 }}
 <form action="{{formurl}}" method="get" class="local-datacurso-heatmap-tabfilters" id="{{formid}}"
@@ -107,6 +108,16 @@
                 {{#str}}resetfilters, local_datacurso_heatmap{{/str}}
             </a>
         </div>
+        {{! Student-consent change (design D13): the teacher-facing exclusion indicator, right
+            after the summary, inside the SAME "Mostrando" card -- one per tab, using that tab's
+            own resolved group (never a single page-wide note, since tabs can show different
+            groups). Null (nothing rendered) when the switch is off, nobody is excluded, or this
+            tab has no access at all. }}
+        {{#privacynote}}
+            <p class="local-datacurso-heatmap-privacynote" role="note" data-region="tabfilters-privacynote">
+                <i class="fa fa-user-shield" aria-hidden="true"></i> {{text}}
+            </p>
+        {{/privacynote}}
     </div>
 
     {{! "Periodo" card (UX round 7 rescope, binding user feedback: "dates are for showing the

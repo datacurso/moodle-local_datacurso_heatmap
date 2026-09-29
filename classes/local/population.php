@@ -37,7 +37,10 @@ defined('MOODLE_INTERNAL') || die();
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class population {
-    /** @var array<string,int[]> Memoized trackable user ids keyed by "courseid:groupid". */
+    /**
+     * @var array<string,array{ids:int[],excluded:int}> Memoized population keyed by
+     *      "courseid:groupid:consentkey".
+     */
     private static array $cache = [];
 
     /**
@@ -48,7 +51,32 @@ final class population {
      * @return int[] Trackable user ids, in no particular order.
      */
     public static function trackable_userids(int $courseid, int $groupid = 0): array {
-        $key = $courseid . ':' . $groupid;
+        return self::memo($courseid, $groupid)['ids'];
+    }
+
+    /**
+     * How many otherwise-trackable users the consent gate leaves out (teacher indicator). Report
+     * viewers are never counted: they were never tracked in the first place. 0 while the gate is off.
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID, or 0 for the whole course.
+     * @return int
+     */
+    public static function excluded_count(int $courseid, int $groupid = 0): int {
+        return self::memo($courseid, $groupid)['excluded'];
+    }
+
+    /**
+     * Memoized population for one (courseid, groupid) pair under the current consent settings.
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID.
+     * @return array{ids:int[],excluded:int}
+     */
+    private static function memo(int $courseid, int $groupid): array {
+        // Config-only key (no DB read): a consent switch/mode/policy change never serves a stale set.
+        $consentkey = consent::is_active() ? consent::mode() . '|' . consent::policyid() : '';
+        $key = $courseid . ':' . $groupid . ':' . $consentkey;
         if (!array_key_exists($key, self::$cache)) {
             self::$cache[$key] = self::compute($courseid, $groupid);
         }
@@ -79,28 +107,49 @@ final class population {
      * no one left to track, so "no trackable population" is the correct, safe answer here, not an
      * error.
      *
+     * Consent (D5): while the gate is on, the SAME enrolled query also carries the consent flag via
+     * CASE WHEN, so one query yields both the trackable ids and the excluded count, and every
+     * denominator, k-anonymity check and cohort built on this population shrinks without being
+     * touched. While the gate is off the SQL is exactly the pre-consent one.
+     *
      * @param int $courseid Course ID.
      * @param int $groupid Group ID, or 0 for the whole course.
-     * @return int[] Trackable user ids.
+     * @return array{ids:int[],excluded:int} Trackable user ids and the consent-excluded count.
      */
     private static function compute(int $courseid, int $groupid): array {
         global $DB;
+        $empty = ['ids' => [], 'excluded' => 0];
         try {
             $context = \context_course::instance($courseid);
         } catch (\dml_missing_record_exception $exception) {
-            return [];
+            return $empty;
         }
 
         [$trackedsql, $trackedparams] = get_enrolled_sql($context, 'local/datacurso_heatmap:track', $groupid, true);
-        $tracked = array_map('intval', $DB->get_fieldset_sql($trackedsql, $trackedparams));
+        if (consent::is_active()) {
+            [$csql, $cparams] = consent::sql_filter('t.id', 'dchmcsp');
+            $flags = $DB->get_records_sql_menu(
+                "SELECT t.id, CASE WHEN $csql THEN 1 ELSE 0 END AS ok FROM ($trackedsql) t",
+                $trackedparams + $cparams
+            );
+            $tracked = array_map('intval', array_keys($flags));
+            $declined = array_map('intval', array_keys(array_filter($flags, fn($ok) => (int) $ok === 0)));
+        } else {
+            $tracked = array_map('intval', $DB->get_fieldset_sql($trackedsql, $trackedparams));
+            $declined = [];
+        }
         if (!$tracked) {
-            return [];
+            return $empty;
         }
 
         [$viewreportsql, $viewreportparams] = get_enrolled_sql(
             $context, 'local/datacurso_heatmap:viewreport', $groupid, true);
         $viewreport = array_map('intval', $DB->get_fieldset_sql($viewreportsql, $viewreportparams));
 
-        return array_values(array_diff($tracked, $viewreport));
+        $excluded = array_diff($declined, $viewreport);
+        return [
+            'ids' => array_values(array_diff($tracked, $viewreport, $declined)),
+            'excluded' => count($excluded),
+        ];
     }
 }
