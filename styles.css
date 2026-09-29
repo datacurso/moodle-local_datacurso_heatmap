@@ -758,12 +758,17 @@
     }
 }
 
-@media (prefers-color-scheme: dark) {
-    .local-datcursoheatmap:not([data-theme="light"]) {
-        --dchm-surface: var(--bs-body-bg, var(--body-bg, #1d2125));
-        --dchm-text: var(--bs-body-color, var(--body-color, #dee2e6));
-        --dchm-border: var(--bs-border-color, var(--border-color, #495057));
-    }
+/*
+ * Dark variant follows the theme's Bootstrap colour mode, not the OS preference (same fix as the
+ * availability card below): Boost 4.6 (Moodle 4.5) has no --bs-* vars at all and keeps a white
+ * page regardless of the OS setting, so an OS-dark-mode media query here used to turn the whole
+ * report (tiles, icons, segmented buttons) dark while the surrounding page stayed light --
+ * unreadable on any theme that does not itself flip [data-bs-theme="dark"] with the OS.
+ */
+[data-bs-theme="dark"] .local-datcursoheatmap {
+    --dchm-surface: var(--bs-body-bg, var(--body-bg, #1d2125));
+    --dchm-text: var(--bs-body-color, var(--body-color, #dee2e6));
+    --dchm-border: var(--bs-border-color, var(--border-color, #495057));
 }
 
 /*
