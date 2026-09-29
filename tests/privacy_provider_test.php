@@ -147,10 +147,14 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         set_user_preference('local_datacurso_heatmap_digestweek', '2026-W40', $user);
 
         provider::export_user_preferences((int) $other->id);
-        $this->assertFalse(writer::with_context(\context_system::instance())->has_any_data());
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context(\context_system::instance());
+        $this->assertFalse($writer->has_any_data());
 
         provider::export_user_preferences((int) $user->id);
-        $prefs = writer::with_context(\context_system::instance())->get_user_preferences('local_datacurso_heatmap');
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context(\context_system::instance());
+        $prefs = $writer->get_user_preferences('local_datacurso_heatmap');
         $this->assertSame('2026-W40', $prefs->local_datacurso_heatmap_digestweek->value);
     }
 
