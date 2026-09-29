@@ -414,10 +414,18 @@ final class snapshot {
      * @return string
      */
     public static function settings_hash(): string {
-        return sha1(implode('|', [
+        $parts = [
             config::min_cohort_size(), config::cohort_high_pct(), config::cohort_risk_pct(),
             findings::RULE_VERSION, self::FORMAT,
-        ]));
+        ];
+        // Consent (D7): appended only while the gate is on, so the hash stays byte-identical when
+        // it is off (no mass rebuild on upgrade). A mode, policy or policy-version change then
+        // invalidates every persisted snapshot.
+        $fingerprint = consent::fingerprint();
+        if ($fingerprint !== '') {
+            $parts[] = $fingerprint;
+        }
+        return sha1(implode('|', $parts));
     }
 
     /**

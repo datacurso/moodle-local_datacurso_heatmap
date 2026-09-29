@@ -67,6 +67,10 @@ function local_datacurso_heatmap_inject_tracker(): void {
     if (!$cm->uservisible || $cm->deletioninprogress) {
         return;
     }
+    // Consent gate (student-consent): zero reads while the admin switch is off.
+    if (!\local_datacurso_heatmap\local\consent::is_consented((int) $USER->id)) {
+        return;
+    }
 
     $PAGE->requires->js_call_amd('local_datacurso_heatmap/tracker', 'init', [[
         'courseid' => (int)$COURSE->id,

@@ -23,6 +23,7 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_datacurso_heatmap\local\userdata;
 
 /**
  * Describes, exports, and erases course interaction data.
@@ -396,49 +397,19 @@ class provider implements
     /**
      * Erase only the approved user in the approved course contexts.
      *
+     * Same delete path as the consent-withdrawal task (D9): sender anonymised, recipient rows
+     * deleted, the course's snapshots invalidated.
+     *
      * @param approved_contextlist $contextlist Approved contexts and user.
      * @return void
      */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
-        global $DB;
         $userid = (int) $contextlist->get_user()->id;
-        $dailyexists = self::daily_table_exists();
-        $interventionsexist = self::interventions_tables_exist();
         foreach ($contextlist->get_contexts() as $context) {
             if ($context->contextlevel !== CONTEXT_COURSE) {
                 continue;
             }
-            $DB->delete_records('local_datacurso_heatmap_logs', [
-                'courseid' => $context->instanceid,
-                'userid' => $userid,
-            ]);
-            if ($dailyexists) {
-                $DB->delete_records(self::DAILY_TABLE, [
-                    'courseid' => $context->instanceid,
-                    'userid' => $userid,
-                ]);
-            }
-            if ($interventionsexist) {
-                // Sender identity is personal data (design DD19): anonymize, never delete the row
-                // itself, since its aggregate recipientcount/returnedcount are not personal.
-                $DB->set_field(self::INTERVENTIONS_TABLE, 'senderid', 0, [
-                    'courseid' => $context->instanceid,
-                    'senderid' => $userid,
-                ]);
-                // Recipient rows ARE fully personal for as long as they exist at all.
-                $interventionids = $DB->get_fieldset_select(
-                    self::INTERVENTIONS_TABLE, 'id', 'courseid = :courseid', ['courseid' => $context->instanceid]
-                );
-                if ($interventionids) {
-                    [$insql, $params] = $DB->get_in_or_equal($interventionids, SQL_PARAMS_NAMED, 'iv');
-                    $params['userid'] = $userid;
-                    $DB->delete_records_select(self::INTRECIP_TABLE,
-                        "interventionid $insql AND userid = :userid", $params);
-                }
-            }
-            // Report-snapshots: this user's rows fed the course's persisted aggregates; drop them
-            // and bump datarev so nothing built from the erased data is ever served again.
-            \local_datacurso_heatmap\local\snapshot::invalidate_course((int) $context->instanceid);
+            userdata::delete_users_in_course([$userid], (int) $context->instanceid);
         }
     }
 
@@ -478,44 +449,17 @@ class provider implements
     /**
      * Erase approved users only, in one approved course.
      *
+     * Same delete path as the consent-withdrawal task (D9), chunked and invalidating the course's
+     * snapshots once.
+     *
      * @param approved_userlist $userlist Approved course and users.
      * @return void
      */
     public static function delete_data_for_users(approved_userlist $userlist): void {
-        global $DB;
         $context = $userlist->get_context();
         if ($context->contextlevel !== CONTEXT_COURSE) {
             return;
         }
-        $dailyexists = self::daily_table_exists();
-        $interventionsexist = self::interventions_tables_exist();
-        $interventionids = $interventionsexist
-            ? $DB->get_fieldset_select(self::INTERVENTIONS_TABLE, 'id', 'courseid = :courseid',
-                ['courseid' => $context->instanceid])
-            : [];
-        // Bound the IN clause for databases with limits on bound parameters.
-        foreach (array_chunk($userlist->get_userids(), 500) as $userids) {
-            [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'user');
-            $params['courseid'] = $context->instanceid;
-            $DB->delete_records_select('local_datacurso_heatmap_logs',
-                "courseid = :courseid AND userid {$insql}", $params);
-            if ($dailyexists) {
-                $DB->delete_records_select(self::DAILY_TABLE,
-                    "courseid = :courseid AND userid {$insql}", $params);
-            }
-            if ($interventionsexist) {
-                $DB->execute("UPDATE {" . self::INTERVENTIONS_TABLE . "}
-                                 SET senderid = 0
-                               WHERE courseid = :courseid AND senderid {$insql}", $params);
-                if ($interventionids) {
-                    [$ivinsql, $ivparams] = $DB->get_in_or_equal($interventionids, SQL_PARAMS_NAMED, 'iv');
-                    [$userinsql, $userparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'recipient');
-                    $DB->delete_records_select(self::INTRECIP_TABLE,
-                        "interventionid {$ivinsql} AND userid {$userinsql}", array_merge($ivparams, $userparams));
-                }
-            }
-        }
-        // Report-snapshots: same invalidation as delete_data_for_user(), once for the course.
-        \local_datacurso_heatmap\local\snapshot::invalidate_course((int) $context->instanceid);
+        userdata::delete_users_in_course($userlist->get_userids(), (int) $context->instanceid);
     }
 }

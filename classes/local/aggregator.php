@@ -87,6 +87,7 @@ final class aggregator {
 
         try {
             availability::reset_cache();
+            consent::reset_cache();
             $start = time();
             $safe = $start - self::SAFETY_MARGIN_SECONDS;
             // Report-snapshots: keep part of the budget for the snapshot prebuild stage below
@@ -545,6 +546,9 @@ final class aggregator {
         }
         $upper = (int) max(array_keys($rows));
 
+        // Consent: like availability in stage_log, only the merged delta rows are filtered, never
+        // the watermark boundary above, so an excluded user's events are skipped past for good.
+        [$csql, $cparams] = consent::sql_filter('l.userid', 'dchmcsr');
         $dayexpr = '(l.timecreated - ' . $DB->sql_modulo('l.timecreated', DAYSECS) . ')';
         $sql = "SELECT l.courseid, COALESCE(l.cmid, 0) AS cmid, l.userid, $dayexpr AS day,
                        SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
@@ -555,10 +559,11 @@ final class aggregator {
                        MAX(l.timecreated) AS maxtimecreated
                   FROM {local_datacurso_heatmap_logs} l
                  WHERE l.id > :watermark AND l.id <= :upper
+                       AND $csql
               GROUP BY l.courseid, COALESCE(l.cmid, 0), l.userid, $dayexpr";
         $deltas = [];
         $maxtimecreated = state::get('wm_rawts', 0);
-        $recordset = $DB->get_recordset_sql($sql, ['watermark' => $watermark, 'upper' => $upper]);
+        $recordset = $DB->get_recordset_sql($sql, ['watermark' => $watermark, 'upper' => $upper] + $cparams);
         foreach ($recordset as $delta) {
             $deltas[] = $delta;
             $maxtimecreated = max($maxtimecreated, (int) $delta->maxtimecreated);
@@ -574,14 +579,17 @@ final class aggregator {
         // pre-upgrade site.
         $frustkinddeltas = [];
         if (config::frustration_schema_ready()) {
+            [$fsql, $fparams] = consent::sql_filter('l.userid', 'dchmcsf');
             $frustsql = "SELECT l.courseid, COALESCE(l.cmid, 0) AS cmid, $dayexpr AS day, l.element_kind AS elementkind,
                                 SUM(CASE WHEN l.event_type = 'rageclick' THEN 1 ELSE 0 END) AS rage,
                                 SUM(CASE WHEN l.event_type = 'deadclick' THEN 1 ELSE 0 END) AS dead
                            FROM {local_datacurso_heatmap_logs} l
                           WHERE l.id > :watermark AND l.id <= :upper
                                 AND l.event_type IN ('rageclick', 'deadclick')
+                                AND $fsql
                        GROUP BY l.courseid, COALESCE(l.cmid, 0), $dayexpr, l.element_kind";
-            $frustrecordset = $DB->get_recordset_sql($frustsql, ['watermark' => $watermark, 'upper' => $upper]);
+            $frustrecordset = $DB->get_recordset_sql($frustsql,
+                ['watermark' => $watermark, 'upper' => $upper] + $fparams);
             foreach ($frustrecordset as $delta) {
                 $frustkinddeltas[] = $delta;
             }
@@ -646,6 +654,7 @@ final class aggregator {
         // filtered -- only the delta rows actually merged below are. Excluded events are therefore
         // permanently skipped past the watermark, not merely deferred.
         [$avsql, $avparams] = availability::sql_filter('l.courseid', 'dchmavl');
+        [$csql, $cparams] = consent::sql_filter('l.userid', 'dchmcsl');
 
         $dayexpr = '(l.timecreated - ' . $DB->sql_modulo('l.timecreated', DAYSECS) . ')';
         $sql = "SELECT l.courseid, l.contextinstanceid AS cmid, l.userid, $dayexpr AS day,
@@ -661,6 +670,7 @@ final class aggregator {
                        AND l.realuserid IS NULL
                        AND l.courseid > 1
                        AND $avsql
+                       AND $csql
               GROUP BY l.courseid, l.contextinstanceid, l.userid, $dayexpr";
         $params = [
             'watermark' => $watermark,
@@ -669,7 +679,7 @@ final class aggregator {
             'crud' => 'r',
             'target' => 'course_module',
             'action' => 'viewed',
-        ] + $avparams;
+        ] + $avparams + $cparams;
 
         $deltas = [];
         $recordset = $DB->get_recordset_sql($sql, $params);

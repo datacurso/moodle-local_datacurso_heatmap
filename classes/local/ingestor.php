@@ -101,7 +101,8 @@ final class ingestor {
             // check below (a client is never told which of the two reasons applies).
             return 0;
         }
-        \local_datacurso_heatmap\local\availability::require_enabled($courseid);
+        // Availability first (errornotavailable), then the user's consent (errornoconsent).
+        \local_datacurso_heatmap\local\trackable::require_trackable((int) $USER->id, $courseid);
 
         $now = time();
         $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();

@@ -17,6 +17,9 @@
 /**
  * Core events observed by DataCurso Heatmap.
  *
+ * PENDING copy (student-consent): the bump window moves this file over db/events.php together with
+ * the version bump. Until then the consent observers below are not registered on any site.
+ *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -28,5 +31,17 @@ $observers = [
     [
         'eventname' => '\\core\\event\\course_deleted',
         'callback' => '\\local_datacurso_heatmap\\observer::course_deleted',
+    ],
+    // Consent withdrawal (D8): tool_policy has no decline/revoke event of its own, both show up as
+    // an acceptance with status 0. Run after commit, the callback only queues an ad-hoc task.
+    [
+        'eventname' => '\\tool_policy\\event\\acceptance_created',
+        'callback' => '\\local_datacurso_heatmap\\observer::consent_acceptance_changed',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\\tool_policy\\event\\acceptance_updated',
+        'callback' => '\\local_datacurso_heatmap\\observer::consent_acceptance_changed',
+        'internal' => false,
     ],
 ];

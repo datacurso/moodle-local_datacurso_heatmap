@@ -72,4 +72,37 @@ class observer {
         // each guarded by its own table_exists() inside, so this stays a no-op pre-upgrade.
         \local_datacurso_heatmap\local\snapshot::purge_course($courseid);
     }
+
+    /**
+     * React to a tool_policy acceptance being created or updated (D8).
+     *
+     * tool_policy has no separate decline or revoke event: a first-time decline fires
+     * acceptance_created with status 0, a revoke fires acceptance_updated with status 0. Only a
+     * status 0 on the configured policy's CURRENT version matters. Registered with
+     * internal => false, so this runs after the caller's transaction commits; it only queues a
+     * deduplicated ad-hoc task carrying the user id, the task decides what to erase.
+     *
+     * Typed as the base event: the tool_policy classes may be absent on a site without it.
+     *
+     * @param \core\event\base $event acceptance_created or acceptance_updated.
+     * @return void
+     */
+    public static function consent_acceptance_changed(\core\event\base $event): void {
+        \local_datacurso_heatmap\local\consent::reset_cache();
+        if (!\local_datacurso_heatmap\local\consent::is_active()) {
+            return;
+        }
+        $other = (array) $event->other;
+        if (!isset($other['status']) || (int) $other['status'] !== 0) {
+            return;
+        }
+        $versionid = (int) ($other['policyversionid'] ?? 0);
+        $userid = (int) $event->relateduserid;
+        if ($versionid <= 0 || $userid <= 0 || $versionid !== \local_datacurso_heatmap\local\consent::current_versionid()) {
+            return;
+        }
+        $task = new \local_datacurso_heatmap\task\consent_withdrawn_adhoc();
+        $task->set_custom_data(['userid' => $userid]);
+        \core\task\manager::queue_adhoc_task($task, true);
+    }
 }

@@ -1,0 +1,168 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap;
+
+use local_datacurso_heatmap\local\consent;
+use local_datacurso_heatmap\local\course_revision;
+use local_datacurso_heatmap\task\consent_withdrawn_adhoc;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/consent_fixtures.php');
+
+/**
+ * The withdrawal task: deletes (or only invalidates) the user's data in every course.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datacurso_heatmap\task\consent_withdrawn_adhoc
+ */
+final class consent_withdrawn_adhoc_test extends \advanced_testcase {
+    use consent_fixtures;
+
+    /** @var int Unique eventid suffix. */
+    private static int $sequence = 0;
+
+    protected function setUp(): void {
+        parent::setUp();
+        consent::reset_cache();
+        course_revision::reset_cache();
+    }
+
+    protected function tearDown(): void {
+        consent::reset_cache();
+        parent::tearDown();
+    }
+
+    /**
+     * Seed a raw log and a daily row.
+     *
+     * @param int $courseid Course id.
+     * @param int $userid User id.
+     * @return void
+     */
+    private function seed(int $courseid, int $userid): void {
+        global $DB;
+        self::$sequence++;
+        $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+            'courseid' => $courseid, 'userid' => $userid, 'cmid' => null,
+            'eventid' => sprintf('eeeeeeee-eeee-4eee-8eee-%012d', self::$sequence),
+            'event_type' => 'click', 'element_selector' => '#region-main', 'value' => 1, 'timecreated' => time(),
+        ]);
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $courseid, 'cmid' => 0, 'userid' => $userid, 'day' => 86400 * self::$sequence,
+            'clicks' => 1, 'seconds' => 0, 'maxscroll' => 0, 'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0,
+            'timemodified' => time(),
+        ]);
+    }
+
+    /**
+     * Run the task for one user.
+     *
+     * @param int $userid User id.
+     * @return void
+     */
+    private function run_task(int $userid): void {
+        $task = new consent_withdrawn_adhoc();
+        $task->set_custom_data(['userid' => $userid]);
+        $task->execute();
+    }
+
+    /**
+     * Rows of a user everywhere.
+     *
+     * @param int $userid User id.
+     * @return int
+     */
+    private function rows(int $userid): int {
+        global $DB;
+        return $DB->count_records('local_datacurso_heatmap_logs', ['userid' => $userid])
+            + $DB->count_records('local_datacurso_heatmap_daily', ['userid' => $userid]);
+    }
+
+    /** A declined user's data goes in every course; other users stay; datarev is bumped. */
+    public function test_deletes_in_every_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $a = $this->getDataGenerator()->create_course();
+        $b = $this->getDataGenerator()->create_course();
+        $gone = $this->getDataGenerator()->create_user();
+        $kept = $this->getDataGenerator()->create_user();
+        $this->seed((int) $a->id, (int) $gone->id);
+        $this->seed((int) $b->id, (int) $gone->id);
+        $this->seed((int) $a->id, (int) $kept->id);
+        $version = $this->create_consent_policy();
+        $this->decline_policy($version->get('id'), (int) $gone->id);
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+
+        $this->run_task((int) $gone->id);
+
+        $this->assertSame(0, $this->rows((int) $gone->id));
+        $this->assertSame(2, $this->rows((int) $kept->id));
+        foreach ([$a, $b] as $course) {
+            $this->assertGreaterThanOrEqual(1,
+                (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
+        }
+    }
+
+    /** deleteonwithdrawal = 0: data is kept, snapshots are only invalidated. */
+    public function test_keep_only_invalidates(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->seed((int) $course->id, (int) $user->id);
+        $version = $this->create_consent_policy();
+        $this->decline_policy($version->get('id'), (int) $user->id);
+        $this->enable_consent('objection', (int) $version->get('policyid'), 0);
+
+        $this->run_task((int) $user->id);
+
+        $this->assertSame(2, $this->rows((int) $user->id));
+        $this->assertGreaterThanOrEqual(1,
+            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
+    }
+
+    /** Re-accepted before cron ran: nothing is deleted. */
+    public function test_reaccept_race_is_noop(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->seed((int) $course->id, (int) $user->id);
+        $version = $this->create_consent_policy();
+        $this->decline_policy($version->get('id'), (int) $user->id);
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $this->accept_policy($version->get('id'), (int) $user->id);
+
+        $this->run_task((int) $user->id);
+
+        $this->assertSame(2, $this->rows((int) $user->id));
+    }
+
+    /** Switched off after queueing: nothing is deleted. */
+    public function test_switch_off_is_noop(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->seed((int) $course->id, (int) $user->id);
+
+        $this->run_task((int) $user->id);
+
+        $this->assertSame(2, $this->rows((int) $user->id));
+    }
+}
