@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -32,12 +32,16 @@ final class findings_cold_rule_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** RULE_VERSION is part of every settings hash: extracting the helper must not bump it. */
+    /**
+     * RULE_VERSION is part of every settings hash: extracting the helper must not bump it.
+     */
     public function test_rule_version_unchanged(): void {
         $this->assertSame(2, findings::RULE_VERSION);
     }
 
-    /** A cm at or below 25% of the median is cold; the pct is returned unrounded. */
+    /**
+     * A cm at or below 25% of the median is cold; the pct is returned unrounded.
+     */
     public function test_flags_cms_at_or_below_a_quarter_of_the_median(): void {
         $this->resetAfterTest();
         $result = findings::cold_rule([11 => 20, 12 => 10, 13 => 2, 14 => 10], 5);
@@ -46,7 +50,9 @@ final class findings_cold_rule_test extends \advanced_testcase {
         $this->assertSame([13 => 20.0], $result['cold']);
     }
 
-    /** Exactly 25% is still cold (the rule skips only pct > 25), and the order follows the input. */
+    /**
+     * Exactly 25% is still cold (the rule skips only pct > 25), and the order follows the input.
+     */
     public function test_boundary_is_inclusive_and_order_is_stable(): void {
         $this->resetAfterTest();
         $result = findings::cold_rule([7 => 1, 5 => 4, 6 => 4, 8 => 0], 5);
@@ -59,20 +65,26 @@ final class findings_cold_rule_test extends \advanced_testcase {
         $this->assertSame([3 => 25.0], $result['cold']);
     }
 
-    /** Fewer than 2 cms: nothing to compare against. */
+    /**
+     * Fewer than 2 cms: nothing to compare against.
+     */
     public function test_fewer_than_two_cms_is_empty(): void {
         $this->resetAfterTest();
         $this->assertSame(['median' => 0.0, 'cold' => []], findings::cold_rule([4 => 0], 5));
         $this->assertSame(['median' => 0.0, 'cold' => []], findings::cold_rule([], 5));
     }
 
-    /** A median of 0 never flags anything (every cm would be "0% of 0"). */
+    /**
+     * A median of 0 never flags anything (every cm would be "0% of 0").
+     */
     public function test_zero_median_is_empty(): void {
         $this->resetAfterTest();
         $this->assertSame(['median' => 0.0, 'cold' => []], findings::cold_rule([1 => 0, 2 => 0, 3 => 5], 5));
     }
 
-    /** A population under k never flags anything. */
+    /**
+     * A population under k never flags anything.
+     */
     public function test_population_under_k_is_empty(): void {
         $this->resetAfterTest();
         set_config('mincohortsize', 5, 'local_datacurso_heatmap');
@@ -104,14 +116,19 @@ final class findings_cold_rule_test extends \advanced_testcase {
             'baseline' => 10.0,
             'severity' => 'info',
             'suggestedcauses' => ['notpromoted', 'duedatefar'],
-            'text' => get_string('finding:coldactivity', 'local_datacurso_heatmap',
-                (object) ['pct' => 20, 'views' => 2, 'median' => 10]),
+            'text' => get_string(
+                'finding:coldactivity',
+                'local_datacurso_heatmap',
+                (object) ['pct' => 20, 'views' => 2, 'median' => 10]
+            ),
             'sectionid' => null,
         ]];
         $this->assertSame($expected, $cold);
     }
 
-    /** The helper and the findings rule agree on the same views and population. */
+    /**
+     * The helper and the findings rule agree on the same views and population.
+     */
     public function test_helper_matches_findings_on_the_same_data(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
