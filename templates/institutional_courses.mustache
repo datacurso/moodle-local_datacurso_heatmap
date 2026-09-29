@@ -1,0 +1,91 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/institutional_courses
+
+    The category's own courses (R8): always ordered by fullname ascending, paginated at 50 and
+    refined only through a status filter -- there is deliberately no column-sort control, and no
+    numeric rank or top/bottom N of any kind. A suppressed course (aggregable false) shows its
+    status only, never a number (R3). Included by institutional.mustache at the top-level context.
+
+    Example context (json):
+    {
+        "coursescount": 1,
+        "courses": [{"id": 3, "fullname": "Álgebra I", "status": "active", "statuslabel": "Activo",
+            "aggregable": true, "population": 30, "activeusers": 18, "reachpct": 60.0, "coldcount": 1}],
+        "pagination": {"page": 1, "totalpages": 1, "total": 1, "hasprev": false, "hasnext": false,
+            "prevurl": "#", "nexturl": "#"},
+        "filters": {"label": "Filtrar por estado",
+            "options": [{"value": "", "label": "Todos los estados", "active": true, "url": "#"}]}
+    }
+}}
+<div class="local-datacurso-heatmap-institutional-courses" data-region="institutional-courses">
+    <div class="local-datacurso-heatmap-institutional-filters" data-region="institutional-filters">
+        <span class="local-datacurso-heatmap-institutional-filters-label">{{filters.label}}</span>
+        {{#filters.options}}
+        <a href="{{url}}" class="local-datacurso-heatmap-institutional-filter{{#active}} active{{/active}}"
+            data-status="{{value}}" aria-current="{{#active}}true{{/active}}{{^active}}false{{/active}}">{{label}}</a>
+        {{/filters.options}}
+    </div>
+
+    {{^coursescount}}
+    <p class="local-datacurso-heatmap-institutional-nocourses" data-region="institutional-nocourses">
+        {{#str}}nodata, local_datacurso_heatmap{{/str}}
+    </p>
+    {{/coursescount}}
+
+    {{#coursescount}}
+    <table class="table local-datacurso-heatmap-institutional-table" data-region="institutional-table">
+        <thead>
+            <tr>
+                <th scope="col">{{#str}}inst:col:course, local_datacurso_heatmap{{/str}}</th>
+                <th scope="col">{{#str}}inst:col:status, local_datacurso_heatmap{{/str}}</th>
+                <th scope="col">{{#str}}inst:col:population, local_datacurso_heatmap{{/str}}</th>
+                <th scope="col">{{#str}}inst:col:reach, local_datacurso_heatmap{{/str}}</th>
+                <th scope="col">{{#str}}inst:col:cold, local_datacurso_heatmap{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#courses}}
+            <tr data-region="institutional-course-row" data-courseid="{{id}}" data-status="{{status}}">
+                <td>{{fullname}}</td>
+                <td>{{statuslabel}}</td>
+                {{#aggregable}}
+                <td>{{population}}</td>
+                <td>{{reachpct}}%</td>
+                <td>{{coldcount}}</td>
+                {{/aggregable}}
+                {{^aggregable}}
+                <td colspan="3">—</td>
+                {{/aggregable}}
+            </tr>
+            {{/courses}}
+        </tbody>
+    </table>
+    {{/coursescount}}
+
+    <nav class="local-datacurso-heatmap-institutional-pagination" data-region="institutional-pagination"
+        aria-label="{{#str}}inst:col:course, local_datacurso_heatmap{{/str}}">
+        {{#pagination.hasprev}}
+        <a href="{{pagination.prevurl}}" data-region="institutional-prevpage">&laquo;</a>
+        {{/pagination.hasprev}}
+        <span data-region="institutional-pagecount">{{pagination.page}} / {{pagination.totalpages}}</span>
+        {{#pagination.hasnext}}
+        <a href="{{pagination.nexturl}}" data-region="institutional-nextpage">&raquo;</a>
+        {{/pagination.hasnext}}
+    </nav>
+</div>

@@ -1,0 +1,263 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap;
+
+use local_datacurso_heatmap\local\institutional\builder;
+use local_datacurso_heatmap\local\institutional\course_stats;
+use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\output\institutional_page;
+
+/**
+ * The institutional view page (institutional-view R1, R6, R8, R9): capability/kill-switch gating,
+ * the first-view pending state, own-course pagination and filtering, and the O(1) read guarantee
+ * (a page's cost never depends on how many courses the category has).
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datacurso_heatmap\output\institutional_page
+ * @coversNothing institutional.php is a thin controller, exercised only structurally here.
+ */
+final class institutional_page_test extends \advanced_testcase {
+    /** @var string Capability under test. */
+    private const CAP = 'local/datacurso_heatmap:viewinstitutional';
+
+    /** institutional.php source. */
+    private function controller_source(): string {
+        return file_get_contents(__DIR__ . '/../institutional.php');
+    }
+
+    /**
+     * R8: there is no `sort` param anywhere in the controller; courses are always fullname ASC.
+     */
+    public function test_controller_reads_no_sort_param(): void {
+        $source = $this->controller_source();
+        preg_match_all('/\b(?:optional|required)_param(?:_array)?\(\s*\'([a-z0-9_]+)\'/', $source, $matches);
+        $this->assertEqualsCanonicalizing(['categoryid', 'page', 'status'], array_values(array_unique($matches[1])));
+    }
+
+    /** The controller stays a thin gate: everything else lives in institutional_page. */
+    public function test_controller_is_thin(): void {
+        $this->assertLessThan(120, substr_count($this->controller_source(), "\n"));
+    }
+
+    /**
+     * A course/category's fullname query is always ORDER BY fullname ASC in institutional_page.php:
+     * a static guard against a future numeric-sort regression (R8).
+     */
+    public function test_page_class_never_orders_by_anything_but_fullname(): void {
+        $source = file_get_contents(__DIR__ . '/../classes/output/institutional_page.php');
+        preg_match_all('/ORDER BY\s+([^\s]+(?:\s+[^\s]+)?)/i', $source, $matches);
+        foreach ($matches[1] as $orderby) {
+            $this->assertStringContainsString('fullname', strtolower($orderby));
+        }
+    }
+
+    /**
+     * Scenario "kill switch": disabled means the page shows the disabled context, before any
+     * subtree read (no adhoc queued, no numbers).
+     */
+    public function test_disabled_context_when_institutional_off(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('institutionalenabled', 0, 'local_datacurso_heatmap');
+        $category = $this->getDataGenerator()->create_category();
+        $this->setAdminUser();
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($this->renderer());
+
+        $this->assertTrue($data['disabled']);
+        $this->assertArrayNotHasKey('kpis', $data);
+        $this->assertSame(0, $DB->count_records('task_adhoc'));
+    }
+
+    /**
+     * Scenario "first view": ten page renders of the same never-built category leave exactly one
+     * deduped adhoc, and every one of them reports pending (R9: the page never computes).
+     */
+    public function test_pending_on_first_view_dedupes_the_adhoc(): void {
+        global $DB;
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category();
+        $this->setAdminUser();
+
+        for ($i = 0; $i < 10; $i++) {
+            $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+                ->export_for_template($this->renderer());
+            $this->assertTrue($data['pending']);
+        }
+
+        $this->assertSame(
+            1,
+            $DB->count_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\institutional_build_adhoc'])
+        );
+    }
+
+    /**
+     * R8: own courses are paginated at 50, ordered by fullname, regardless of a requested sort.
+     */
+    public function test_own_courses_are_paginated_at_fifty(): void {
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_courses((int) $category->id, 60);
+        $this->setAdminUser();
+
+        $first = (new institutional_page(\core_course_category::get((int) $category->id), 2, 0))
+            ->export_for_template($this->renderer());
+        $this->assertSame(50, $first['coursescount']);
+        $this->assertSame(60, $first['pagination']['total']);
+        $this->assertTrue($first['pagination']['hasnext']);
+        $this->assertFalse($first['pagination']['hasprev']);
+        $names = array_column($first['courses'], 'fullname');
+        $sorted = $names;
+        sort($sorted, SORT_STRING);
+        $this->assertSame($sorted, $names, 'Courses must be fullname ASC.');
+
+        $second = (new institutional_page(\core_course_category::get((int) $category->id), 2, 1))
+            ->export_for_template($this->renderer());
+        $this->assertSame(10, $second['coursescount']);
+        $this->assertFalse($second['pagination']['hasnext']);
+    }
+
+    /**
+     * A status filter narrows the own-course list without touching the total page size guarantee.
+     */
+    public function test_status_filter_narrows_the_course_list(): void {
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active', 20, 10);
+        $this->seed_course((int) $category->id, 'privacy');
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2, 0, 'privacy'))
+            ->export_for_template($this->renderer());
+
+        $this->assertSame(1, $data['coursescount']);
+        $this->assertSame('privacy', $data['courses'][0]['status']);
+    }
+
+    /**
+     * R9/perf: the number of DB reads a page render costs never depends on how many courses the
+     * category has, only on the fixed page size.
+     */
+    public function test_reads_are_the_same_for_ten_and_two_hundred_courses(): void {
+        global $DB;
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+        $small = $this->getDataGenerator()->create_category();
+        $big = $this->getDataGenerator()->create_category();
+        $this->seed_courses((int) $small->id, 10);
+        $this->seed_courses((int) $big->id, 200);
+        $this->setAdminUser();
+
+        $before = $DB->perf_get_reads();
+        (new institutional_page(\core_course_category::get((int) $small->id), 2))->export_for_template($this->renderer());
+        $smallreads = $DB->perf_get_reads() - $before;
+
+        $before = $DB->perf_get_reads();
+        (new institutional_page(\core_course_category::get((int) $big->id), 2))->export_for_template($this->renderer());
+        $bigreads = $DB->perf_get_reads() - $before;
+
+        $this->assertSame($smallreads, $bigreads);
+    }
+
+    /**
+     * Cap matrix (R1): a manager holding the capability in the category context is allowed, an
+     * editingteacher assigned the same context is not. Skipped before release: the capability
+     * lands in db/access.php only with the 0.10.0 commit (D8), so has_capability() would otherwise
+     * always be false regardless of role.
+     */
+    public function test_capability_matrix_manager_allowed_teacher_denied(): void {
+        global $DB;
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('viewinstitutional lands in db/access.php with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category();
+        $context = \context_coursecat::instance($category->id);
+
+        $manager = $this->getDataGenerator()->create_user();
+        $managerroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);
+        role_assign($managerroleid, $manager->id, $context);
+        $this->assertTrue(has_capability(self::CAP, $context, $manager));
+
+        $teacher = $this->getDataGenerator()->create_user();
+        $teacherroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        role_assign($teacherroleid, $teacher->id, $context);
+        $this->assertFalse(has_capability(self::CAP, $context, $teacher));
+    }
+
+    /**
+     * Seed $count minimal courses directly in a category with fresh inst rows, then fold the
+     * category once. Avoids per-course builder computation; only the read path is under test.
+     *
+     * @param int $categoryid Category id.
+     * @param int $count Number of courses to create.
+     * @return void
+     */
+    private function seed_courses(int $categoryid, int $count): void {
+        for ($i = 0; $i < $count; $i++) {
+            $this->seed_course($categoryid, $i % 3 === 0 ? 'noactivity' : 'active', 10 + $i, 5);
+        }
+        rollup::fold_category($categoryid, \core_date::get_server_timezone_object());
+    }
+
+    /**
+     * Create one course with both inst rows persisted for the given status.
+     *
+     * @param int $categoryid Category id.
+     * @param string $status One of {@see course_stats::STATUSES}.
+     * @param int $population Trackable population (aggregable statuses only).
+     * @param int $active Active users (aggregable statuses only).
+     * @return \stdClass Created course.
+     */
+    private function seed_course(int $categoryid, string $status, int $population = 10, int $active = 5): \stdClass {
+        $course = $this->getDataGenerator()->create_course(['category' => $categoryid]);
+        $payload = in_array($status, course_stats::AGGREGABLE, true)
+            ? [
+                'status' => $status, 'population' => $population, 'activeusers' => $active,
+                'reachpct' => round($active / $population * 100, 1), 'trackablecms' => 4, 'coldcount' => 0,
+                'cold' => [], 'bymod' => [],
+            ]
+            : ['status' => $status];
+        $tz = \core_date::get_server_timezone_object();
+        foreach (['inst:last30', 'inst:prev30'] as $key) {
+            snapshot::persist((int) $course->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', $payload);
+        }
+        return $course;
+    }
+
+    /** A renderer_base instance; institutional_page::export_for_template() never actually uses it. */
+    private function renderer(): \renderer_base {
+        global $PAGE;
+        return $PAGE->get_renderer('core');
+    }
+}

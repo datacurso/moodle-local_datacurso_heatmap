@@ -1,0 +1,74 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/institutional_sidebar
+
+    The institutional view's right-hand column: the freshness card, the download (Excel/PDF) card
+    directly below it, then the status legend -- in that order, always rendered regardless of
+    disabled/pending/fewdata/normal state (design: the layout itself never shifts). The download
+    buttons are OUTSIDE the hidden export form (rendered once at the top of institutional.mustache,
+    identified by the exportformid value below, carrying only categoryid/status/page): each button
+    binds to it purely through the HTML form/formaction attributes, since the left column's status
+    filter is a set of plain links, not a form the buttons could sit inside. There is no manual
+    refresh action here (R9: the page never computes), only the read-only freshness text.
+
+    Example context (json):
+    {
+        "freshnesstext": "Updated 3 minutes ago.",
+        "exportformid": "institutional-exportform",
+        "exporturl": "/local/datacurso_heatmap/institutional_export.php",
+        "exportdisabled": false,
+        "legend": [{"status": "active", "label": "Activo"}]
+    }
+}}
+<aside class="local-datacurso-heatmap-infobar local-datacurso-heatmap-institutional-sidebar" data-region="institutional-sidebar"
+    aria-label="{{#str}}infobar:heading, local_datacurso_heatmap{{/str}}">
+    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-statuscard" data-region="institutional-freshness-section">
+        <div class="local-datacurso-heatmap-freshness" data-region="freshness">
+            <span data-region="freshness-text">{{freshnesstext}}</span>
+        </div>
+    </section>
+
+    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="institutional-export-section">
+        <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}export:heading, local_datacurso_heatmap{{/str}}</p>
+        <div class="local-datacurso-heatmap-exportbuttons" data-region="export-buttons">
+            <button type="submit" name="format" value="xlsx" form="{{exportformid}}" formaction="{{exporturl}}" formmethod="get"
+                class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
+                data-format="xlsx" aria-label="{{#str}}export:xlsxlabel, local_datacurso_heatmap{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-excel" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
+            </button>
+            <button type="submit" name="format" value="pdf" form="{{exportformid}}" formaction="{{exporturl}}" formmethod="get"
+                class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
+                data-format="pdf" aria-label="{{#str}}export:pdflabel, local_datacurso_heatmap{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-pdf" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
+            </button>
+        </div>
+        {{#exportdisabled}}
+            <p class="small text-muted mb-0" role="status" data-region="export-pending-note">{{#str}}export:pendingnote, local_datacurso_heatmap{{/str}}</p>
+        {{/exportdisabled}}
+    </section>
+
+    <section class="local-datacurso-heatmap-sidebar-section" data-region="institutional-legend-section">
+        <div class="local-datacurso-heatmap-institutional-legend" data-region="institutional-legend" role="group">
+            {{#legend}}
+            <span class="local-datacurso-heatmap-institutional-legend-item" data-status="{{status}}">{{label}}</span>
+            {{/legend}}
+        </div>
+    </section>
+</aside>

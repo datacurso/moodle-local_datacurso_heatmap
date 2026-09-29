@@ -190,4 +190,62 @@ final class lib_test extends \advanced_testcase {
 
         $this->assertNotFalse($navigation->find('local_datacurso_heatmap', \navigation_node::TYPE_CUSTOM));
     }
+
+    /**
+     * Institutional view (institutional-view task 2.4): the kill switch hides the category nav
+     * node outright, before any capability check runs.
+     */
+    public function test_category_nav_hidden_when_institutional_disabled(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        set_config('institutionalenabled', 0, 'local_datacurso_heatmap');
+        $this->setAdminUser();
+
+        $navigation = new \navigation_node('root');
+        local_datacurso_heatmap_extend_navigation_category_settings($navigation, \context_coursecat::instance($category->id));
+
+        $this->assertFalse($navigation->find('local_datacurso_heatmap_institutional', \navigation_node::TYPE_CUSTOM));
+    }
+
+    /**
+     * A viewer without the institutional capability never gets the category nav node, whether or
+     * not the kill switch is on.
+     */
+    public function test_category_nav_hidden_without_capability(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->setUser($teacher);
+
+        $navigation = new \navigation_node('root');
+        local_datacurso_heatmap_extend_navigation_category_settings($navigation, \context_coursecat::instance($category->id));
+
+        $this->assertFalse($navigation->find('local_datacurso_heatmap_institutional', \navigation_node::TYPE_CUSTOM));
+    }
+
+    /**
+     * Once the capability exists (release commit) and a manager holds it, the enabled kill switch
+     * shows the category nav node, pointed at this category's institutional page. Skipped before
+     * release: the capability is only in db/access.php.pending until then, so has_capability()
+     * always returns false regardless of role (D8).
+     */
+    public function test_category_nav_shown_when_enabled_and_capable(): void {
+        global $DB;
+        $this->resetAfterTest();
+        if (!\local_datacurso_heatmap\local\institutional\builder::schema_ready()) {
+            $this->markTestSkipped('viewinstitutional lands in db/access.php with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category();
+        $manager = $this->getDataGenerator()->create_user();
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);
+        role_assign($roleid, $manager->id, \context_coursecat::instance($category->id));
+        $this->setUser($manager);
+
+        $navigation = new \navigation_node('root');
+        local_datacurso_heatmap_extend_navigation_category_settings($navigation, \context_coursecat::instance($category->id));
+
+        $node = $navigation->find('local_datacurso_heatmap_institutional', \navigation_node::TYPE_CUSTOM);
+        $this->assertNotFalse($node);
+        $this->assertStringContainsString('categoryid=' . $category->id, $node->action->out(false));
+    }
 }
