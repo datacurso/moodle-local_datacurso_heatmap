@@ -200,13 +200,17 @@ final class purge_logs_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         set_config('retentiondays', 0, 'local_datcursoheatmap');
-        $now = time();
-        $this->create_logs([$now - 2 * DAYSECS, $now - DAYSECS]);
+        // execute() reads its own clock, later than this one: model cron running a few seconds after setup.
+        $now = time() - 5;
+        // The kept row sits an hour inside the clamped 1-day window, not on its edge, so the clock
+        // advancing before execute() cannot purge it; an unclamped 0-day window still would.
+        $kept = $now - DAYSECS + HOURSECS;
+        $this->create_logs([$now - 2 * DAYSECS, $kept]);
         $this->mark_everything_aggregated();
 
         (new purge_logs())->execute();
         $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['timecreated' => $now - DAYSECS]));
+        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['timecreated' => $kept]));
     }
 
     /** Daily aggregates older than aggretentiondays are purged; recent ones survive. */
