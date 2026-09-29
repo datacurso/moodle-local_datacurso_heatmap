@@ -40,6 +40,13 @@ use local_datacurso_heatmap\local\userdata;
  * *count*, deliberately without userid — so there is nothing in any of the three for the privacy
  * API to export or erase.
  *
+ * The institutional view (0.10.0) adds no personal data either, so nothing is registered for it:
+ * `local_datacurso_heatmap_catsnap` holds per-category sums and the `inst:*` rows of
+ * `local_datacurso_heatmap_snap` hold per-course counts, never a userid. A user's erasure drops the
+ * course's inst rows at once, through the same snapshot invalidation as every other snapshot row;
+ * the category sums keep that user's contribution until the next nightly fold (at most one day),
+ * without identifying anyone.
+ *
  * `local_datacurso_heatmap_interventions` and `local_datacurso_heatmap_intrecip` (spec P4, inert until
  * B15's code lands, but present from this batch's schema bump onward) ARE registered: an
  * intervention's `senderid` is personal data (anonymized to 0 on that user's own deletion, per

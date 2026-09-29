@@ -115,6 +115,34 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    // Institutional view (backlog #7): the kill switch plus its build budget. On by default; see
+    // config::institutional_enabled()/institutional_batch()/institutional_timelimit() for the
+    // clamps. The page and category nav node itself are gated on this setting at request time
+    // (never here: no DB read may happen at settings.php parse time), so the admin externalpage
+    // registered near the bottom of this file always exists and simply shows the disabled notice.
+    $general->add(new admin_setting_configcheckbox(
+        'local_datacurso_heatmap/institutionalenabled',
+        get_string('setting:institutionalenabled', 'local_datacurso_heatmap'),
+        get_string('setting:institutionalenabled_desc', 'local_datacurso_heatmap'),
+        1
+    ));
+
+    $general->add(new admin_setting_configtext(
+        'local_datacurso_heatmap/institutionalbatch',
+        get_string('setting:institutionalbatch', 'local_datacurso_heatmap'),
+        get_string('setting:institutionalbatch_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_BATCH,
+        PARAM_INT
+    ));
+
+    $general->add(new admin_setting_configtext(
+        'local_datacurso_heatmap/institutionaltimelimit',
+        get_string('setting:institutionaltimelimit', 'local_datacurso_heatmap'),
+        get_string('setting:institutionaltimelimit_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_TIMELIMIT,
+        PARAM_INT
+    ));
+
     if ($hastabs) {
         $settings->add_tab($general);
     }
@@ -373,4 +401,15 @@ if ($hassiteconfig) {
     }
 
     $ADMIN->add('localplugins', $settings);
+
+    // Institutional view (backlog #7): a Reports-tree entry point for the site-wide page
+    // (categoryid=0). Category-scoped access instead goes through the category's own settings
+    // navigation (lib.php's extend_navigation_category_settings). Always registered -- the kill
+    // switch is checked by institutional.php itself at request time, never here.
+    $ADMIN->add('reports', new admin_externalpage(
+        'local_datacurso_heatmap_institutional',
+        get_string('inst:title', 'local_datacurso_heatmap'),
+        new moodle_url('/local/datacurso_heatmap/institutional.php'),
+        \local_datacurso_heatmap\local\institutional\rollup::CAPABILITY
+    ));
 }

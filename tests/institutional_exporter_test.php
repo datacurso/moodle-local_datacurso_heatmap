@@ -1,0 +1,298 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\local\export;
+
+use local_datacurso_heatmap\local\institutional\builder;
+use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\snapshot_pending;
+
+/**
+ * {@see institutional_exporter} (institutional-view spec "export (MODIFIED) / Institutional
+ * export"): serve-only (R9, never computes), anti-ranking sort (R8), and per-row suppression
+ * (R2/R3).
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datacurso_heatmap\local\export\institutional_exporter
+ */
+final class institutional_exporter_test extends \advanced_testcase {
+    /** @var string Adhoc task classname, matching {@see builder::queue()}. */
+    private const ADHOC = '\\local_datacurso_heatmap\\task\\institutional_build_adhoc';
+
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+    }
+
+    /**
+     * An aggregable window payload, as {@see \local_datacurso_heatmap\local\institutional\course_stats::build()} stores it.
+     *
+     * @param int $pop Population.
+     * @param int $active Active users.
+     * @return array
+     */
+    private static function agg(int $pop, int $active): array {
+        return [
+            'status' => $active > 0 ? 'active' : 'noactivity', 'population' => $pop, 'activeusers' => $active,
+            'reachpct' => round($active / $pop * 100, 1), 'trackablecms' => 4, 'coldcount' => 1,
+            'cold' => [], 'bymod' => ['page' => ['cms' => 4, 'cold' => 1]],
+        ];
+    }
+
+    /**
+     * Insert one catsnap row (same helper shape as {@see institutional_rollup_test}).
+     *
+     * @param int $categoryid Category id.
+     * @param array $data Payload data (a {@see rollup::course_sums()} shape).
+     * @return void
+     */
+    private function insert_catsnap(int $categoryid, array $data): void {
+        global $DB;
+        $tz = builder::timezone();
+        $DB->insert_record('local_datacurso_heatmap_catsnap', (object) [
+            'categoryid' => $categoryid, 'viewkey' => rollup::VIEWKEY, 'variant' => $tz->getName(),
+            'windowstart' => 0, 'windowend' => 1, 'settingshash' => 'x',
+            'payload' => json_encode(['v' => 1, 'data' => $data]), 'builtat' => time(), 'buildms' => 0,
+            'lastviewed' => time(),
+        ]);
+    }
+
+    /**
+     * Insert a course's own inst:last30 row (the "Cursos" section reads this directly).
+     *
+     * @param \stdClass $course Course record.
+     * @param array $payload Window payload ({@see self::agg()} or a bare {status} for suppressed).
+     * @return void
+     */
+    private function insert_course_snap(\stdClass $course, array $payload): void {
+        $tz = builder::timezone();
+        snapshot::persist((int) $course->id, 0, builder::KIND . ':last30', $tz->getName(), 0, 1, 0, 0, 'x', $payload);
+    }
+
+    /**
+     * R9/serve-only: no catsnap row for the category yet -- build() must throw
+     * {@see snapshot_pending}, never compute, and queue exactly ONE deduped adhoc.
+     */
+    public function test_build_throws_pending_and_queues_one_deduped_adhoc(): void {
+        global $DB;
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+
+        $this->expectException(snapshot_pending::class);
+        try {
+            institutional_exporter::build((int) $category->id, (int) $manager->id);
+        } finally {
+            $this->assertSame(1, $DB->count_records('task_adhoc', ['classname' => self::ADHOC]));
+        }
+    }
+
+    /**
+     * A real subtree rollup builds a document whose sections are, in order: Resumen,
+     * Subcategorías, Cursos, Actividades frías, Política, Filtros -- and whose footerlabel is the
+     * category's own display name (design D7, generic pdf footer).
+     */
+    public function test_build_produces_the_six_sections_in_order_with_the_category_footer(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category(['name' => 'Ciencias de la Salud']);
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $this->assertSame(
+            ['summary', 'subcategories', 'courses', 'coldactivities', 'policy', 'filtros'],
+            array_map(fn(section $section): string => $section->key, $document->sections)
+        );
+        $this->assertSame('Ciencias de la Salud', $document->footerlabel);
+    }
+
+    /**
+     * R7: a category total under k shows "pocos datos" in the summary, never a number.
+     */
+    public function test_summary_shows_fewdata_under_k(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        // Population 3 < the default k (5): fewdata.
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(3, 2), self::agg(3, 2)));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $summary = $document->sections[0];
+        $this->assertSame('summary', $summary->key);
+        $this->assertSame(get_string('inst:fewdata', 'local_datacurso_heatmap'), $summary->rows[0][0]->text);
+        foreach ($summary->rows as $row) {
+            foreach ($row as $cell) {
+                $this->assertNull($cell->number, 'no number may appear anywhere in a fewdata summary');
+            }
+        }
+    }
+
+    /**
+     * Spec scenario "suppression in cells": a fewstudents course's OWN row in "Cursos" shows its
+     * status only, with no numbers at all -- while an aggregable sibling course in the SAME
+     * category keeps its real figures (triangulation: the branch really depends on the status).
+     */
+    public function test_courses_section_suppresses_a_fewstudents_course_row(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+
+        $small = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Curso Chico']);
+        $this->insert_course_snap($small, ['status' => 'fewstudents']);
+        $big = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Curso Grande']);
+        $this->insert_course_snap($big, self::agg(10, 8));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $courses = $document->sections[2];
+        $this->assertSame('courses', $courses->key);
+        $byname = [];
+        foreach ($courses->rows as $row) {
+            $byname[$row[0]->text] = $row;
+        }
+
+        $smallrow = $byname['Curso Chico'];
+        $this->assertSame(get_string('inst:status:fewstudents', 'local_datacurso_heatmap'), $smallrow[1]->text);
+        foreach (array_slice($smallrow, 2) as $cell) {
+            $this->assertTrue($cell->suppressed, 'every numeric column of a suppressed course must be a suppressed cell');
+            $this->assertNull($cell->number);
+        }
+
+        $bigrow = $byname['Curso Grande'];
+        $this->assertFalse($bigrow[2]->suppressed);
+        $this->assertSame(10.0, $bigrow[2]->number, 'the aggregable sibling keeps its real population number');
+    }
+
+    /**
+     * R8 (anti-ranking): courses are sorted by fullname ASC, never by reach/population, even
+     * though the low-reach course happens to sort first alphabetically here.
+     */
+    public function test_courses_section_is_sorted_by_fullname_not_by_reach(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(20, 10), self::agg(20, 5)));
+
+        $zebra = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zebra (alto alcance)']);
+        $this->insert_course_snap($zebra, self::agg(10, 10));
+        $alpha = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Alpha (bajo alcance)']);
+        $this->insert_course_snap($alpha, self::agg(10, 1));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $names = array_map(fn(array $row): string => $row[0]->text, $document->sections[2]->rows);
+        $this->assertSame(['Alpha (bajo alcance)', 'Zebra (alto alcance)'], $names);
+    }
+
+    /**
+     * Defence in depth (QA finding, phpmd unused-parameter): a course's own population is
+     * re-checked against the CURRENT k at export time, not just the status stored on it at the
+     * last nightly build. A manager raising min_cohort_size after the build must not keep seeing
+     * numbers for a course whose population now falls under the new k.
+     */
+    public function test_courses_section_suppresses_a_course_under_the_current_k(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(50, 25), self::agg(50, 25)));
+
+        // Built while k was 5 (population 7 >= 5, so status was "active" and it entered the sums).
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Bajo cohorte']);
+        $this->insert_course_snap($course, self::agg(7, 5));
+
+        // The manager raises the floor above this course's own population.
+        set_config('mincohortsize', 10, 'local_datacurso_heatmap');
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $row = $document->sections[2]->rows[0];
+        $this->assertSame('Bajo cohorte', $row[0]->text);
+        $this->assertTrue($row[2]->suppressed, 'enrolments must be suppressed once population < current k');
+        $this->assertTrue($row[3]->suppressed, 'reach must be suppressed once population < current k');
+        $this->assertTrue($row[4]->suppressed, 'cold must be suppressed once population < current k');
+        $this->assertNull($row[2]->number);
+        $this->assertNull($row[3]->number);
+        $this->assertNull($row[4]->number);
+    }
+
+    /**
+     * Categoryid 0 (the whole site) resolves to a generic site-wide label, never an empty string
+     * (design D7: the generic pdf footer must always have a real label to fall back on).
+     */
+    public function test_site_wide_export_uses_a_generic_footer_label(): void {
+        $this->setAdminUser();
+        global $USER;
+        $this->insert_catsnap(0, rollup::course_sums(self::agg(10, 5), self::agg(10, 5)));
+
+        $document = institutional_exporter::build(0, (int) $USER->id);
+
+        $this->assertSame(get_string('inst:site', 'local_datacurso_heatmap'), $document->footerlabel);
+        $this->assertNotSame('', $document->footerlabel);
+    }
+
+    /**
+     * handle() enforces the R1 capability check before anything else: a user without
+     * `viewinstitutional` at the category gets a required_capability_exception, never a document.
+     */
+    public function test_handle_denies_a_user_without_the_capability(): void {
+        $teacher = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->setUser($teacher);
+
+        $this->expectException(\required_capability_exception::class);
+        institutional_exporter::handle((int) $category->id, 'pdf');
+    }
+
+    /**
+     * The kill switch (institutionalenabled = 0) redirects with the disabled notice instead of
+     * ever building or streaming a file.
+     */
+    public function test_handle_redirects_when_the_kill_switch_is_off(): void {
+        set_config('institutionalenabled', 0, 'local_datacurso_heatmap');
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->setUser($manager);
+
+        $result = institutional_exporter::handle((int) $category->id, 'pdf');
+
+        $this->assertArrayHasKey('redirect', $result);
+        $this->assertSame(get_string('inst:disabled', 'local_datacurso_heatmap'), $result['message']);
+    }
+
+    /**
+     * Assign the manager archetype role (which carries viewinstitutional, db/access.php.pending)
+     * to $user at $categoryid's context.
+     *
+     * @param \stdClass $user User record.
+     * @param int $categoryid Category id.
+     * @return void
+     */
+    private function assign_manager(\stdClass $user, int $categoryid): void {
+        global $DB;
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);
+        role_assign($roleid, $user->id, \context_coursecat::instance($categoryid));
+    }
+}

@@ -17,11 +17,14 @@
 namespace local_datacurso_heatmap;
 
 /**
- * Registration ritual for the weekly digest (valid before AND after the bump window).
+ * Registration ritual for db files changed by a release (valid before AND after the bump window).
  *
- * Before the release commit the `weeklydigest` provider and the scheduled task live only in
- * db/messages.php.pending and db/tasks.php.pending; the release commit moves those files over the
- * live ones. Exactly one of the two may hold each entry at any time.
+ * Before a release commit a new entry lives only in the db/*.pending full copy; the release
+ * commit moves that file over the live one. A not-yet-released entry is in exactly one of the two.
+ * The weekly digest (0.9.0) is released, so its entries must be live (a pending copy repeats them).
+ *
+ * The institutional view (0.10.0) follows the same ritual for its capability (db/access.php),
+ * its nightly task (db/tasks.php) and the catsnap table (db/install.xml).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -45,8 +48,81 @@ final class registration_pending_test extends \advanced_testcase {
         }
         $messageproviders = [];
         $tasks = [];
+        $capabilities = [];
         include($path);
-        return $var === 'messageproviders' ? $messageproviders : $tasks;
+        return ['messageproviders' => $messageproviders, 'tasks' => $tasks, 'capabilities' => $capabilities][$var];
+    }
+
+    /**
+     * Table names declared by an XMLDB file.
+     *
+     * @param string $path Absolute path.
+     * @return string[] Table names, or [] when the file does not exist.
+     */
+    private function tables(string $path): array {
+        if (!file_exists($path)) {
+            return [];
+        }
+        $xml = simplexml_load_file($path);
+        $names = [];
+        foreach ($xml->TABLES->TABLE as $table) {
+            $names[] = (string) $table['NAME'];
+        }
+        return $names;
+    }
+
+    /**
+     * Institutional view: the capability is registered in exactly one file, at category level,
+     * read-only and granted to the manager archetype only.
+     */
+    public function test_institutional_capability_registered_once(): void {
+        $dir = __DIR__ . '/../db/';
+        $name = 'local/datacurso_heatmap:viewinstitutional';
+        $live = $this->load($dir . 'access.php', 'capabilities');
+        $pending = $this->load($dir . 'access.php.pending', 'capabilities');
+
+        $inlive = isset($live[$name]);
+        $inpending = isset($pending[$name]);
+        $this->assertTrue($inlive xor $inpending, "$name must be in exactly one of access.php / .pending.");
+        $entry = $inlive ? $live[$name] : $pending[$name];
+        $this->assertSame(CONTEXT_COURSECAT, $entry['contextlevel']);
+        $this->assertSame('read', $entry['captype']);
+        $this->assertSame(['manager' => CAP_ALLOW], $entry['archetypes']);
+    }
+
+    /**
+     * Institutional view: the nightly task is registered in exactly one file, non-blocking.
+     */
+    public function test_institutional_task_registered_once(): void {
+        $dir = __DIR__ . '/../db/';
+        $class = '\\local_datacurso_heatmap\\task\\institutional_build_task';
+        $pick = fn(array $tasks) => array_values(array_filter($tasks, fn($t) => $t['classname'] === $class));
+        $live = $pick($this->load($dir . 'tasks.php', 'tasks'));
+        $pending = $pick($this->load($dir . 'tasks.php.pending', 'tasks'));
+
+        $this->assertTrue((bool) $live xor (bool) $pending, 'institutional_build_task must be in exactly one file.');
+        $entries = $live ?: $pending;
+        $this->assertCount(1, $entries);
+        $this->assertSame('*', $entries[0]['dayofweek']);
+        $this->assertSame(0, $entries[0]['blocking']);
+        $this->assertTrue(is_subclass_of($class, \core\task\scheduled_task::class));
+    }
+
+    /**
+     * Institutional view: the catsnap table is declared in exactly one XMLDB file, and a pending
+     * install.xml keeps every live table.
+     */
+    public function test_catsnap_table_declared_once(): void {
+        $dir = __DIR__ . '/../db/';
+        $live = $this->tables($dir . 'install.xml');
+        $pending = $this->tables($dir . 'install.xml.pending');
+        $table = 'local_datacurso_heatmap_catsnap';
+
+        $this->assertTrue(in_array($table, $live, true) xor in_array($table, $pending, true),
+            "$table must be in exactly one of install.xml / .pending.");
+        if ($pending) {
+            $this->assertSame([], array_diff($live, $pending), 'install.xml.pending must keep every live table.');
+        }
     }
 
     /**
@@ -67,10 +143,12 @@ final class registration_pending_test extends \advanced_testcase {
         $live = $this->load($dir . 'messages.php', 'messageproviders');
         $pending = $this->load($dir . 'messages.php.pending', 'messageproviders');
 
-        $inlive = isset($live['weeklydigest']);
-        $inpending = isset($pending['weeklydigest']);
-        $this->assertTrue($inlive xor $inpending, 'weeklydigest must be in exactly one of messages.php / .pending.');
-        $entry = $inlive ? $live['weeklydigest'] : $pending['weeklydigest'];
+        // Released in 0.9.0: live for good; a later pending copy may repeat it (full copies).
+        $this->assertArrayHasKey('weeklydigest', $live, 'weeklydigest is released: it must be in messages.php.');
+        if ($pending) {
+            $this->assertSame($live['weeklydigest'], $pending['weeklydigest']);
+        }
+        $entry = $live['weeklydigest'];
         $this->assertSame('local/datacurso_heatmap:viewreport', $entry['capability']);
         $this->assertSame(MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED, $entry['defaults']['popup']);
         $this->assertSame(MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED, $entry['defaults']['email']);
@@ -84,8 +162,12 @@ final class registration_pending_test extends \advanced_testcase {
         $live = $this->digest_tasks($this->load($dir . 'tasks.php', 'tasks'));
         $pending = $this->digest_tasks($this->load($dir . 'tasks.php.pending', 'tasks'));
 
-        $this->assertTrue((bool) $live xor (bool) $pending, 'weekly_digest_task must be in exactly one of tasks.php / .pending.');
-        $entries = $live ?: $pending;
+        // Released in 0.9.0: live for good; a later pending copy may repeat it (full copies).
+        $this->assertNotEmpty($live, 'weekly_digest_task is released: it must be in tasks.php.');
+        if ($this->load($dir . 'tasks.php.pending', 'tasks')) {
+            $this->assertSame($live, $pending);
+        }
+        $entries = $live;
         $this->assertCount(1, $entries);
         $this->assertSame('1', $entries[0]['dayofweek']);
         $this->assertSame(0, $entries[0]['blocking']);
@@ -97,7 +179,7 @@ final class registration_pending_test extends \advanced_testcase {
      */
     public function test_pending_files_are_full_copies(): void {
         $dir = __DIR__ . '/../db/';
-        foreach (['messages' => 'messageproviders', 'tasks' => 'tasks'] as $file => $var) {
+        foreach (['messages' => 'messageproviders', 'tasks' => 'tasks', 'access' => 'capabilities'] as $file => $var) {
             if (!file_exists($dir . $file . '.php.pending')) {
                 $this->assertFileDoesNotExist($dir . $file . '.php.pending');
                 continue;

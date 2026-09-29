@@ -95,7 +95,7 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertTrue(\xmldb_local_datacurso_heatmap_install());
 
         $this->assertSame($configbefore, (array) get_config(self::CURRENT));
-        $this->assertSame(3, $capsbefore);
+        $this->assertSame(4, $capsbefore);
         $this->assertSame($capsbefore, $DB->count_records('capabilities', ['component' => self::CURRENT]));
         $this->assertSame([], $this->legacy_tables());
         $this->assertSame([], $this->schema_errors());
@@ -282,7 +282,7 @@ final class legacy_adoption_test extends \advanced_testcase {
         global $DB;
         // Capabilities: same rows, renamed; none left under the legacy name.
         $this->assertSame(0, $DB->count_records('capabilities', ['component' => self::LEGACY]));
-        $this->assertSame(3, $DB->count_records('capabilities', ['component' => self::CURRENT]));
+        $this->assertSame(4, $DB->count_records('capabilities', ['component' => self::CURRENT]));
         foreach ($fixture['capids'] as $id => $newname) {
             $this->assertSame($newname, $DB->get_field('capabilities', 'name', ['id' => $id]));
         }
@@ -350,7 +350,7 @@ final class legacy_adoption_test extends \advanced_testcase {
             ['plugin' => self::LEGACY, 'name' => 'version']));
         $this->assertSame('45', $DB->get_field('config_plugins', 'value',
             ['plugin' => self::LEGACY, 'name' => 'flushinterval']));
-        $this->assertSame(3, $DB->count_records('capabilities', ['component' => self::LEGACY]));
+        $this->assertSame(4, $DB->count_records('capabilities', ['component' => self::LEGACY]));
         $this->assertSame(0, $DB->count_records('capabilities', ['component' => self::CURRENT]));
     }
 
@@ -433,7 +433,7 @@ final class legacy_adoption_test extends \advanced_testcase {
             $DB->set_field('role_capabilities', 'capability', $legacyname, ['capability' => $cap->name]);
             $capids[$cap->id] = $cap->name;
         }
-        $this->assertCount(3, $capids);
+        $this->assertCount(4, $capids);
 
         // A category override and a course override.
         $category = $this->getDataGenerator()->create_category();

@@ -35,11 +35,16 @@ final class document {
      *      privacy floor -- in display order.
      * @param section[] $sections Content sections/sheets, in render order. The design's own
      *      "Filtros" sheet is always the LAST entry (D9); every other section renders first.
+     * @param string $footerlabel The PDF footer's own identifying label (design D7): a course
+     *      export leaves this '' (the default) and {@see pdf_writer} falls back to the
+     *      `export:filter:course` header line, exactly as before; the institutional exporter
+     *      passes the category name here instead, since it has no single course to fall back to.
      */
     public function __construct(
         public readonly string $title,
         public readonly array $headerlines,
         public readonly array $sections,
+        public readonly string $footerlabel = '',
     ) {
     }
 }

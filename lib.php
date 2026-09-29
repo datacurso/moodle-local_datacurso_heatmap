@@ -110,3 +110,34 @@ function local_datacurso_heatmap_extend_navigation_course(
         new pix_icon('i/report', '')
     );
 }
+
+/**
+ * Add the institutional view to a category's own settings navigation (backlog #7,
+ * institutional-view task 2.4). Off entirely while the kill switch is off, or for anyone without
+ * {@see \local_datacurso_heatmap\local\institutional\rollup::CAPABILITY} in that category context
+ * -- which, until the release commit registers the capability, is nobody: {@see has_capability()}
+ * returns false for an unknown capability, so this node stays hidden pre-release without any extra
+ * schema-readiness check here.
+ *
+ * @param navigation_node $navigation Category settings navigation.
+ * @param context_coursecat $context Category context.
+ */
+function local_datacurso_heatmap_extend_navigation_category_settings(
+    navigation_node $navigation,
+    context_coursecat $context
+): void {
+    if (!\local_datacurso_heatmap\local\config::institutional_enabled()) {
+        return;
+    }
+    if (!has_capability(\local_datacurso_heatmap\local\institutional\rollup::CAPABILITY, $context)) {
+        return;
+    }
+    $navigation->add(
+        get_string('inst:title', 'local_datacurso_heatmap'),
+        new moodle_url('/local/datacurso_heatmap/institutional.php', ['categoryid' => $context->instanceid]),
+        navigation_node::TYPE_CUSTOM,
+        null,
+        'local_datacurso_heatmap_institutional',
+        new pix_icon('i/report', '')
+    );
+}

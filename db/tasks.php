@@ -57,4 +57,16 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '1',
     ],
+    [
+        // Institutional view (backlog #7): nightly rebuild of the categories a manager opened
+        // recently. Bounded by institutionaltimelimit and the shared compute slots; any remainder
+        // continues through a deduped institutional_build_adhoc.
+        'classname' => '\\local_datacurso_heatmap\\task\\institutional_build_task',
+        'blocking' => 0,
+        'minute' => '15',
+        'hour' => '3',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
 ];

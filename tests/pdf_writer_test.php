@@ -230,4 +230,70 @@ final class pdf_writer_test extends \basic_testcase {
         $pagecount = preg_match_all('/\/Type\s*\/Page(?!s)/', $bytes);
         $this->assertSame(1, $pagecount, 'the KPI mini-section and the compare table must share ONE page, never two');
     }
+
+    /**
+     * Generic footer (design D7, spec "export (MODIFIED) / Generic pdf footer"), scenario "course
+     * regression": a course export never sets {@see document::$footerlabel} (default ''), so the
+     * footer MUST still fall back to the SAME `export:filter:course` header line it always used --
+     * byte-identical behaviour to before this change, for every existing course export
+     * (map/calendar/compare/findings all build their document exactly this way).
+     */
+    public function test_course_export_footer_falls_back_to_the_course_header_line(): void {
+        $method = new \ReflectionMethod(pdf_writer::class, 'resolve_footer_label');
+        $method->setAccessible(true);
+        $headerlines = [
+            ['label' => get_string('export:filter:course', 'local_datacurso_heatmap'), 'value' => 'Curso de Revisión'],
+            ['label' => get_string('export:filter:generated', 'local_datacurso_heatmap'), 'value' => '2026-09-29 10:00'],
+        ];
+        $document = new document('Reporte', $headerlines, []);
+
+        $label = $method->invoke(null, $document);
+
+        $this->assertSame('Curso de Revisión', $label, 'no footerlabel set: must fall back to the course header line');
+    }
+
+    /**
+     * Scenario "institutional footer": the institutional exporter always sets its own
+     * {@see document::$footerlabel} (a category name) explicitly, since it has no
+     * `export:filter:course` header line at all to fall back to -- the resolved label must be
+     * EXACTLY that category name, never '' (which would leave an empty "· ·" gap in the rendered
+     * `export:footer` string).
+     */
+    public function test_institutional_export_footer_uses_its_own_label(): void {
+        $method = new \ReflectionMethod(pdf_writer::class, 'resolve_footer_label');
+        $method->setAccessible(true);
+        // Deliberately NO 'export:filter:course' header line here: an institutional document has
+        // a category header line instead, never a course one.
+        $headerlines = [
+            ['label' => get_string('export:filter:generated', 'local_datacurso_heatmap'), 'value' => '2026-09-29 10:00'],
+        ];
+        $document = new document('Reporte institucional', $headerlines, [], 'Ciencias de la Salud');
+
+        $label = $method->invoke(null, $document);
+
+        $this->assertSame('Ciencias de la Salud', $label);
+
+        // The rendered footer string must never carry an empty separator ("· ·"): it only can if
+        // the resolved label were '' -- prove that end to end through the SAME lang string
+        // {@see heatmap_pdf::Footer()} itself renders.
+        $rendered = get_string('export:footer', 'local_datacurso_heatmap', (object) [
+            'page' => 1, 'total' => 1, 'course' => $label, 'generated' => '2026-09-29 10:00',
+        ]);
+        $this->assertStringNotContainsString('· ·', $rendered, 'a real label must never leave an empty separator gap');
+        $this->assertStringContainsString('Ciencias de la Salud', $rendered);
+    }
+
+    /**
+     * Triangulation: a course export whose OWN header lines happen to hold no
+     * 'export:filter:course' line at all (malformed/edge case) resolves to '', proving
+     * {@see pdf_writer::resolve_footer_label()} genuinely branches on $footerlabel rather than
+     * always returning a hardcoded non-empty string.
+     */
+    public function test_footer_label_resolves_to_empty_string_when_neither_source_is_set(): void {
+        $method = new \ReflectionMethod(pdf_writer::class, 'resolve_footer_label');
+        $method->setAccessible(true);
+        $document = new document('Reporte', [], []);
+
+        $this->assertSame('', $method->invoke(null, $document));
+    }
 }

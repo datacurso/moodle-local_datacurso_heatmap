@@ -48,9 +48,47 @@ defined('MOODLE_INTERNAL') || die();
  * db/tasks.php (moved over from their .pending copies in the same release), the two adhoc task
  * classes are queued explicitly, and the week marker is a plain user preference. Same no-op.
  *
+ * 2026100400 (0.10.0, institutional view): adds the `local_datacurso_heatmap_catsnap` table
+ * (per-category additive rollup, built by the new `institutional_build_task`). The
+ * `viewinstitutional` capability (db/access.php) and the nightly task (db/tasks.php) need no
+ * upgrade step of their own -- core registers both from those files -- but a new table does need
+ * an explicit step, guarded by `table_exists()` so a fresh install (which already gets it from
+ * install.xml) and a retried upgrade both stay idempotent.
+ *
  * @param int $oldversion The version the site is upgrading from.
  * @return bool Always true.
  */
 function xmldb_local_datacurso_heatmap_upgrade(int $oldversion): bool {
+    global $DB;
+
+    $dbman = $DB->get_manager();
+
+    if ($oldversion < 2026100400) {
+        $table = new xmldb_table('local_datacurso_heatmap_catsnap');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $table->add_field('categoryid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null, 'id');
+        $table->add_field('viewkey', XMLDB_TYPE_CHAR, '32', null, XMLDB_NOTNULL, null, null, 'categoryid');
+        $table->add_field('variant', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null, 'viewkey');
+        $table->add_field('windowstart', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null, 'variant');
+        $table->add_field('windowend', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null, 'windowstart');
+        $table->add_field('settingshash', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL, null, null, 'windowend');
+        $table->add_field('payload', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL, null, null, 'settingshash');
+        $table->add_field('builtat', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null, 'payload');
+        $table->add_field('buildms', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'builtat');
+        $table->add_field('lastviewed', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'buildms');
+
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('categoryid', XMLDB_KEY_FOREIGN, ['categoryid'], 'course_categories', ['id']);
+
+        $table->add_index('categoryid-viewkey-variant', XMLDB_INDEX_UNIQUE, ['categoryid', 'viewkey', 'variant']);
+        $table->add_index('lastviewed', XMLDB_INDEX_NOTUNIQUE, ['lastviewed']);
+
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        upgrade_plugin_savepoint(true, 2026100400, 'local', 'datacurso_heatmap');
+    }
+
     return true;
 }
