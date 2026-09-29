@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
-use local_datcursoheatmap\local\config;
-use local_datcursoheatmap\local\cohorts;
-use local_datcursoheatmap\local\course_map;
-use local_datcursoheatmap\local\intervention;
-use local_datcursoheatmap\local\report;
-use local_datcursoheatmap\local\snapshot;
-use local_datcursoheatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\cohorts;
+use local_datacurso_heatmap\local\course_map;
+use local_datacurso_heatmap\local\intervention;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\snapshot_pending;
 
 /**
  * Assembles the B8 report page: the report's own course map (no iframe, DD7/DD13) with heat
@@ -31,7 +31,7 @@ use local_datcursoheatmap\local\snapshot_pending;
  * island therefore only ever needs to carry every metric's values for the CURRENT group/cohort
  * selection, never every combination at once.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -121,7 +121,7 @@ final class report_page implements \renderable, \templatable {
      * {@see self::compare_context()}, {@see self::freshness()}), so export.php shapes each tab
      * with exactly the code the page renders.
      *
-     * Per-tab no-access flags ($extra, set by view.php from {@see \local_datcursoheatmap\local\view_state::group_empty()}):
+     * Per-tab no-access flags ($extra, set by view.php from {@see \local_datacurso_heatmap\local\view_state::group_empty()}):
      * `mapnoaccess` (map_context fetches nothing), `calnoaccess` (nested as `calendar.noaccess`),
      * `cmpnoaccess`/`fndnoaccess` (passed through at the top level).
      *
@@ -248,7 +248,7 @@ final class report_page implements \renderable, \templatable {
         // currently selected, so this always asks for 'high' and 'risk' directly (never derives
         // them from $this->cohort). report::matrix() already re-derives cohorts::compute() and
         // caches its result, so this costs at most two extra (cached) queries per page view, and
-        // it enforces the exact same k-anonymity gate ({@see \local_datcursoheatmap\local\config
+        // it enforces the exact same k-anonymity gate ({@see \local_datacurso_heatmap\local\config
         // ::min_cohort_size()}) the rest of this report already relies on -- a suppressed bucket
         // here means "hidden to protect privacy", never a partial/inferred number.
         $highmatrix = $emptymatrix;
@@ -272,7 +272,7 @@ final class report_page implements \renderable, \templatable {
         // {@see cohorts::compute()} directly for 'available' plus each bucket's own 'suppressed'
         // flag is the actual, non-conflated signal spec item 4 wants: available means "there IS a
         // usable course grade item AND both grade cohorts individually clear k-anonymity", exactly
-        // matching {@see \local_datcursoheatmap\output\report_page_test}'s own
+        // matching {@see \local_datacurso_heatmap\output\report_page_test}'s own
         // "no course grade item -> hascohorthiddentext" expectation.
         $cohortbuckets = $mapnoaccess
             ? ['available' => false, 'needsupdate' => false,
@@ -283,7 +283,7 @@ final class report_page implements \renderable, \templatable {
             && !$cohortbuckets['risk']['suppressed'];
 
         // Before/after trend per cm (only present when a comparison was actually requested,
-        // {@see \local_datcursoheatmap\local\report::compare()}'s own `rows` are keyed by cmid).
+        // {@see \local_datacurso_heatmap\local\report::compare()}'s own `rows` are keyed by cmid).
         $rawcompare = $this->extra['rawcompare'] ?? null;
         $comparerows = ($rawcompare !== null && !$rawcompare['before']['suppressed'] && !$rawcompare['after']['suppressed'])
             ? $rawcompare['rows']
@@ -299,7 +299,7 @@ final class report_page implements \renderable, \templatable {
         // it rather than to every viewreport holder, the same conservative "only the people who can
         // act on it see it" choice this report already makes for the refresh control (D7).
         $canintervene = has_capability(
-            'local/datcursoheatmap:intervene', \context_course::instance($this->course->id)
+            'local/datacurso_heatmap:intervene', \context_course::instance($this->course->id)
         );
         $interventionhistorybycmid = $canintervene ? intervention::history_for_course($this->course->id) : [];
 
@@ -307,7 +307,7 @@ final class report_page implements \renderable, \templatable {
         $findingsbycmid = [];
         foreach ($rawfindings as $finding) {
             // Tech debt fix: a section-level finding (e.g. TYPE_SECTION_DROP) now carries `cmid` =>
-            // 0 (see {@see \local_datcursoheatmap\local\findings::build()}'s own docblock for why),
+            // 0 (see {@see \local_datacurso_heatmap\local\findings::build()}'s own docblock for why),
             // never null, but it is still not about the course page -- its own `sectionid` key
             // says so -- and must not leak into the course page's own detail-panel findings list.
             if ($finding['cmid'] !== null && ($finding['sectionid'] ?? null) === null) {
@@ -371,7 +371,7 @@ final class report_page implements \renderable, \templatable {
             $comparerows[0] ?? null,
             $findingsbycmid[0] ?? [],
             // The course page (cmid 0) is not a valid intervention target this batch
-            // ({@see \local_datcursoheatmap\local\intervention::candidates()} requires a real cm).
+            // ({@see \local_datacurso_heatmap\local\intervention::candidates()} requires a real cm).
             false,
             []
         );
@@ -402,32 +402,32 @@ final class report_page implements \renderable, \templatable {
             'currentmetric' => $this->metric,
             'metricoptions' => array_map(fn($name) => [
                 'value' => $name,
-                'label' => get_string('metric:' . $name, 'local_datcursoheatmap'),
+                'label' => get_string('metric:' . $name, 'local_datacurso_heatmap'),
                 'selected' => $name === $this->metric,
             ], $metricoptions),
             'cohortoptions' => [
                 [
                     'value' => 'all',
-                    'label' => get_string('cohort:all', 'local_datcursoheatmap'),
+                    'label' => get_string('cohort:all', 'local_datacurso_heatmap'),
                     'selected' => $this->cohort === 'all',
                 ],
                 [
                     'value' => 'high',
-                    'label' => get_string('cohort:high', 'local_datcursoheatmap'),
+                    'label' => get_string('cohort:high', 'local_datacurso_heatmap'),
                     'selected' => $this->cohort === 'high',
                     'disabled' => !$cohortsdata['available'],
                 ],
                 [
                     'value' => 'risk',
-                    'label' => get_string('cohort:risk', 'local_datcursoheatmap'),
+                    'label' => get_string('cohort:risk', 'local_datacurso_heatmap'),
                     'selected' => $this->cohort === 'risk',
                     'disabled' => !$cohortsdata['available'],
                 ],
             ],
             'cohortunavailable' => !$cohortsdata['available'],
             'cohortneedsupdate' => $cohortsdata['needsupdate'],
-            'suppressedmessage' => get_string('suppressedcohort', 'local_datcursoheatmap', config::min_cohort_size()),
-            'legendunit' => get_string('unitlabel:' . $this->metric, 'local_datcursoheatmap'),
+            'suppressedmessage' => get_string('suppressedcohort', 'local_datacurso_heatmap', config::min_cohort_size()),
+            'legendunit' => get_string('unitlabel:' . $this->metric, 'local_datacurso_heatmap'),
             'datajson' => json_encode([
                 'mode' => $map['mode'],
                 'sections' => $exportedsections,
@@ -437,13 +437,13 @@ final class report_page implements \renderable, \templatable {
                 'metricoptions' => $metricoptions,
                 'population' => $population,
                 'suppressed' => $suppressed,
-                'labels' => ['nodata' => get_string('nodata', 'local_datcursoheatmap')],
+                'labels' => ['nodata' => get_string('nodata', 'local_datacurso_heatmap')],
                 'metriclabels' => array_combine($metricoptions, array_map(
-                    fn($name) => get_string('metric:' . $name, 'local_datcursoheatmap'),
+                    fn($name) => get_string('metric:' . $name, 'local_datacurso_heatmap'),
                     $metricoptions
                 )),
                 'metricunits' => array_combine($metricoptions, array_map(
-                    fn($name) => get_string('unitlabel:' . $name, 'local_datcursoheatmap'),
+                    fn($name) => get_string('unitlabel:' . $name, 'local_datacurso_heatmap'),
                     $metricoptions
                 )),
                 // UX round 7 (item 3): the fixed swatch labels for EVERY offered metric, keyed by
@@ -464,30 +464,30 @@ final class report_page implements \renderable, \templatable {
                 // pre-built client-side template the same way, so simple placeholders are used
                 // here instead).
                 'detailstrings' => [
-                    'reachlabel' => get_string('detail:reachlabel', 'local_datcursoheatmap'),
-                    'reachsub' => get_string('detail:reachsub', 'local_datcursoheatmap', (object) [
+                    'reachlabel' => get_string('detail:reachlabel', 'local_datacurso_heatmap'),
+                    'reachsub' => get_string('detail:reachsub', 'local_datacurso_heatmap', (object) [
                         'reach' => '{reach}', 'population' => '{population}',
                     ]),
-                    'avgtimelabel' => get_string('detail:avgtimelabel', 'local_datcursoheatmap'),
-                    'avgtimesub' => get_string('detail:avgtimesub', 'local_datcursoheatmap'),
-                    'scrolllabel' => get_string('detail:scrolllabel', 'local_datcursoheatmap'),
-                    'scrollnodata' => get_string('detail:scrollnodata', 'local_datcursoheatmap'),
-                    'frustrationlabel' => get_string('detail:frustrationlabel', 'local_datcursoheatmap'),
-                    'cohortreachlabel' => get_string('detail:cohortreachlabel', 'local_datcursoheatmap'),
-                    'cohorthigh' => get_string('cohort:high', 'local_datcursoheatmap'),
-                    'cohortrisk' => get_string('cohort:risk', 'local_datcursoheatmap'),
+                    'avgtimelabel' => get_string('detail:avgtimelabel', 'local_datacurso_heatmap'),
+                    'avgtimesub' => get_string('detail:avgtimesub', 'local_datacurso_heatmap'),
+                    'scrolllabel' => get_string('detail:scrolllabel', 'local_datacurso_heatmap'),
+                    'scrollnodata' => get_string('detail:scrollnodata', 'local_datacurso_heatmap'),
+                    'frustrationlabel' => get_string('detail:frustrationlabel', 'local_datacurso_heatmap'),
+                    'cohortreachlabel' => get_string('detail:cohortreachlabel', 'local_datacurso_heatmap'),
+                    'cohorthigh' => get_string('cohort:high', 'local_datacurso_heatmap'),
+                    'cohortrisk' => get_string('cohort:risk', 'local_datacurso_heatmap'),
                     // Item 3: the "N activities not yet visited" callout a SECTION's own detail
                     // view shows (amd/src/detail_panel.js's `openSection()`), parallel to the
                     // per-cm `notyettext`/`hasnotyettext` pair above but counted across a whole
                     // section's activities instead of one activity's own population.
-                    'sectionnotyet' => get_string('detail:sectionnotyet', 'local_datcursoheatmap', '{count}'),
-                    'sectionactivitiesheading' => get_string('detail:sectionactivitiesheading', 'local_datcursoheatmap'),
+                    'sectionnotyet' => get_string('detail:sectionnotyet', 'local_datacurso_heatmap', '{count}'),
+                    'sectionactivitiesheading' => get_string('detail:sectionactivitiesheading', 'local_datacurso_heatmap'),
                 ],
                 // Item 3 (finding-card consistency): the course page's own detail-panel payload,
                 // same shape {@see self::export_detail()} builds for a real cm -- null when the
                 // whole map is suppressed, same as `cms` above being empty in that case.
                 'coursepage' => $hidemap ? null : [
-                    'name' => get_string('coursepage', 'local_datcursoheatmap'),
+                    'name' => get_string('coursepage', 'local_datacurso_heatmap'),
                     'detail' => $coursepagedetail,
                 ],
                 // Request context for the intervention modal (spec P4): the map tab's OWN
@@ -507,31 +507,31 @@ final class report_page implements \renderable, \templatable {
                     'to' => $this->extra['to'] ?? '',
                     'sesskey' => sesskey(),
                     'canintervene' => $canintervene,
-                    'getrecipientsurl' => (new \moodle_url('/local/datcursoheatmap/ajax/get_recipients.php'))->out(false),
-                    'sendinterventionurl' => (new \moodle_url('/local/datcursoheatmap/ajax/send_intervention.php'))->out(false),
+                    'getrecipientsurl' => (new \moodle_url('/local/datacurso_heatmap/ajax/get_recipients.php'))->out(false),
+                    'sendinterventionurl' => (new \moodle_url('/local/datacurso_heatmap/ajax/send_intervention.php'))->out(false),
                 ],
                 // Localized strings for amd/src/intervention_modal.js (never computed when the
                 // viewer cannot intervene at all -- same "empty when not applicable" convention as
                 // `detailstrings` above, kept small here since the modal is the only consumer).
                 'interventionstrings' => $canintervene ? [
-                    'modaltitle' => get_string('intervention:modaltitle', 'local_datcursoheatmap'),
-                    'recipientsheading' => get_string('intervention:recipientsheading', 'local_datcursoheatmap'),
-                    'selectall' => get_string('intervention:selectall', 'local_datcursoheatmap'),
-                    'subjectlabel' => get_string('intervention:subjectlabel', 'local_datcursoheatmap'),
-                    'bodylabel' => get_string('intervention:bodylabel', 'local_datcursoheatmap'),
-                    'sendaction' => get_string('intervention:sendaction', 'local_datcursoheatmap'),
-                    'loading' => get_string('intervention:loading', 'local_datcursoheatmap'),
-                    'loaderror' => get_string('intervention:loaderror', 'local_datcursoheatmap'),
-                    'norecipients' => get_string('intervention:norecipients', 'local_datcursoheatmap'),
-                    'sending' => get_string('intervention:sending', 'local_datcursoheatmap'),
-                    'sentsuccess' => get_string('intervention:sentsuccess', 'local_datcursoheatmap', '{count}'),
-                    'senderror' => get_string('intervention:senderror', 'local_datcursoheatmap'),
-                    'interventioncooldown' => get_string('intervention:errorcooldown', 'local_datcursoheatmap'),
-                    'toomanyinterventionstoday' => get_string('intervention:errortoomanytoday', 'local_datcursoheatmap'),
+                    'modaltitle' => get_string('intervention:modaltitle', 'local_datacurso_heatmap'),
+                    'recipientsheading' => get_string('intervention:recipientsheading', 'local_datacurso_heatmap'),
+                    'selectall' => get_string('intervention:selectall', 'local_datacurso_heatmap'),
+                    'subjectlabel' => get_string('intervention:subjectlabel', 'local_datacurso_heatmap'),
+                    'bodylabel' => get_string('intervention:bodylabel', 'local_datacurso_heatmap'),
+                    'sendaction' => get_string('intervention:sendaction', 'local_datacurso_heatmap'),
+                    'loading' => get_string('intervention:loading', 'local_datacurso_heatmap'),
+                    'loaderror' => get_string('intervention:loaderror', 'local_datacurso_heatmap'),
+                    'norecipients' => get_string('intervention:norecipients', 'local_datacurso_heatmap'),
+                    'sending' => get_string('intervention:sending', 'local_datacurso_heatmap'),
+                    'sentsuccess' => get_string('intervention:sentsuccess', 'local_datacurso_heatmap', '{count}'),
+                    'senderror' => get_string('intervention:senderror', 'local_datacurso_heatmap'),
+                    'interventioncooldown' => get_string('intervention:errorcooldown', 'local_datacurso_heatmap'),
+                    'toomanyinterventionstoday' => get_string('intervention:errortoomanytoday', 'local_datacurso_heatmap'),
                     'toomanyinterventionrecipients' => get_string(
-                        'intervention:errortoomanyrecipients', 'local_datcursoheatmap', config::intervention_max_recipients()
+                        'intervention:errortoomanyrecipients', 'local_datacurso_heatmap', config::intervention_max_recipients()
                     ),
-                    'nointerventionrecipients' => get_string('intervention:errornorecipients', 'local_datcursoheatmap'),
+                    'nointerventionrecipients' => get_string('intervention:errornorecipients', 'local_datacurso_heatmap'),
                 ] : [],
                 // Deliberately WITHOUT JSON_UNESCAPED_SLASHES: this island is embedded inside a
                 // literal <script> tag (DD7), and an unescaped "</script>" inside a teacher-chosen
@@ -555,9 +555,9 @@ final class report_page implements \renderable, \templatable {
      * The Findings tab's own cards (report-export design D3: public so export.php shapes findings
      * with the same code).
      *
-     * @param array $rawfindings {@see \local_datcursoheatmap\local\findings::compute()} structs
+     * @param array $rawfindings {@see \local_datacurso_heatmap\local\findings::compute()} structs
      *                           (already cohort-filtered by the loader).
-     * @param array $rawtrendfindings {@see \local_datcursoheatmap\local\findings::trend()} structs.
+     * @param array $rawtrendfindings {@see \local_datacurso_heatmap\local\findings::trend()} structs.
      * @param \course_modinfo $modinfo This course's modinfo, for resolving names.
      * @return array{findings: array, hasfindings: bool, findingscount: int, trendfindings: array,
      *      hastrendfindings: bool, findingsgroups: array, hasfindingsgroups: bool}
@@ -567,10 +567,10 @@ final class report_page implements \renderable, \templatable {
         // B11 fix: without a resolved activity/section name, two findings of the same type and
         // similar values (e.g. two cold activities) were visually indistinguishable cards -- the
         // only thing that told them apart was the invisible `data-cmid` attribute. Resolved here
-        // (never baked into the {@see \local_datcursoheatmap\local\findings} struct itself),
+        // (never baked into the {@see \local_datacurso_heatmap\local\findings} struct itself),
         // mirroring how {@see self::export_compare()} already resolves cm names from modinfo.
         // Tech debt fix: a section-drop finding now carries its own `sectionid`
-        // ({@see \local_datcursoheatmap\local\findings::build()}), so the fragile regex-over-
+        // ({@see \local_datacurso_heatmap\local\findings::build()}), so the fragile regex-over-
         // localized-text resolution this method used to need (matching `text`'s leading quoted
         // section name back to $exportedsections) is gone -- {@see self::export_findings()} reads
         // the id straight off the struct.
@@ -596,7 +596,7 @@ final class report_page implements \renderable, \templatable {
             if ($groupfindings) {
                 $findingsgroups[] = [
                     'key' => $severity,
-                    'heading' => get_string($stringkey, 'local_datcursoheatmap'),
+                    'heading' => get_string($stringkey, 'local_datacurso_heatmap'),
                     'count' => count($groupfindings),
                     'findings' => $groupfindings,
                 ];
@@ -605,7 +605,7 @@ final class report_page implements \renderable, \templatable {
         if ($context['trendfindings']) {
             $findingsgroups[] = [
                 'key' => 'trend',
-                'heading' => get_string('finding:trendheading', 'local_datcursoheatmap'),
+                'heading' => get_string('finding:trendheading', 'local_datacurso_heatmap'),
                 'count' => count($context['trendfindings']),
                 'findings' => $context['trendfindings'],
             ];
@@ -619,8 +619,8 @@ final class report_page implements \renderable, \templatable {
      * The calendar tab's own 7x24 context (report-export design D3), without the page-only
      * `filters`/`pending`/`noaccess` keys {@see self::export_for_template()} adds on top.
      *
-     * @param ?array $raw {@see \local_datcursoheatmap\local\calendar::build()} result, or null.
-     * @param ?array $trend {@see \local_datcursoheatmap\local\calendar::daily_trend()} result, or null.
+     * @param ?array $raw {@see \local_datacurso_heatmap\local\calendar::build()} result, or null.
+     * @param ?array $trend {@see \local_datacurso_heatmap\local\calendar::daily_trend()} result, or null.
      * @param string $trendchart Pre-rendered trend chart HTML ('' when not rendered, e.g. export).
      * @return array
      */
@@ -631,7 +631,7 @@ final class report_page implements \renderable, \templatable {
     /**
      * The compare tab's own before/after context (report-export design D3).
      *
-     * @param ?array $raw {@see \local_datcursoheatmap\local\report::compare()} result, or null.
+     * @param ?array $raw {@see \local_datacurso_heatmap\local\report::compare()} result, or null.
      * @return ?array
      */
     public function compare_context(?array $raw): ?array {
@@ -704,15 +704,15 @@ final class report_page implements \renderable, \templatable {
         if ($elapsed < HOURSECS) {
             $minutes = max(1, (int) round($elapsed / MINSECS));
             if ($minutes === 1) {
-                return get_string('snapshotageminute', 'local_datcursoheatmap');
+                return get_string('snapshotageminute', 'local_datacurso_heatmap');
             }
-            return get_string('snapshotageminutes', 'local_datcursoheatmap', $minutes);
+            return get_string('snapshotageminutes', 'local_datacurso_heatmap', $minutes);
         }
-        return get_string('snapshotage', 'local_datcursoheatmap', format_time($elapsed));
+        return get_string('snapshotage', 'local_datacurso_heatmap', format_time($elapsed));
     }
 
     /**
-     * Turn deterministic finding structs ({@see \local_datcursoheatmap\local\findings::build()})
+     * Turn deterministic finding structs ({@see \local_datacurso_heatmap\local\findings::build()})
      * into template-ready cards: the possible-cause ids are resolved to localized, non-accusatory
      * hint text here (spec P2/Non-Accusatory Wording), never baked into the struct itself, so a
      * future caller (e.g. the AI narrator) can still work with the raw ids. The activity name is
@@ -729,7 +729,7 @@ final class report_page implements \renderable, \templatable {
         return array_map(function (array $finding) use ($modinfo): array {
             $cmid = $finding['cmid'];
             // Tech debt fix: a section-level finding (e.g. TYPE_SECTION_DROP) now carries its own
-            // `sectionid` (see {@see \local_datcursoheatmap\local\findings::build()}), and its
+            // `sectionid` (see {@see \local_datacurso_heatmap\local\findings::build()}), and its
             // `cmid` is 0 by that same struct's convention ("not tied to a single activity") --
             // NOT the course-page sentinel cmid 0 means for every other finding type. A non-null
             // sectionid is therefore checked FIRST, before cmid is ever read as "course page".
@@ -747,7 +747,7 @@ final class report_page implements \renderable, \templatable {
             } else if ($cmid === null) {
                 $name = null;
             } else if ($cmid === 0) {
-                $name = get_string('coursepage', 'local_datcursoheatmap');
+                $name = get_string('coursepage', 'local_datacurso_heatmap');
             } else {
                 $name = isset($modinfo->cms[$cmid]) ? $modinfo->cms[$cmid]->get_formatted_name() : null;
             }
@@ -773,7 +773,7 @@ final class report_page implements \renderable, \templatable {
                 'cohort' => $finding['cohort'],
                 'hascauses' => (bool) $finding['suggestedcauses'],
                 'causes' => array_map(
-                    fn(string $id): string => get_string('finding:cause:' . $id, 'local_datcursoheatmap'),
+                    fn(string $id): string => get_string('finding:cause:' . $id, 'local_datacurso_heatmap'),
                     $finding['suggestedcauses']
                 ),
             ];
@@ -784,7 +784,7 @@ final class report_page implements \renderable, \templatable {
      * Render the calendar's daily-trend line chart (UI round 8) via Moodle's own chart API
      * (`\core\chart_line` + `\core\chart_series`, rendered through `$output->render($chart)`):
      * Moodle ships Chart.js through its OWN AMD modules (`core/chart_output_chartjs`), so this
-     * plugin's own AMD builds need no new dependency at all -- {@see \local_datcursoheatmap\local
+     * plugin's own AMD builds need no new dependency at all -- {@see \local_datacurso_heatmap\local
      * \calendar::daily_trend()} supplies the data, this method only shapes it into the chart
      * object and lets core render the `<canvas>` + data island markup.
      *
@@ -805,7 +805,7 @@ final class report_page implements \renderable, \templatable {
      *                      {@see self::export_for_template()} parameter -- {@see self::export_calendar()}
      *                      itself never receives $output, so this is built by the caller and passed
      *                      in as an already-rendered string, not built inside export_calendar()).
-     * @param ?array $trend {@see \local_datcursoheatmap\local\calendar::daily_trend()} result, or null.
+     * @param ?array $trend {@see \local_datacurso_heatmap\local\calendar::daily_trend()} result, or null.
      * @return string Rendered chart HTML, or '' when unavailable/suppressed/empty.
      */
     private function build_calendar_trend_chart(\renderer_base $output, ?array $trend): string {
@@ -821,7 +821,7 @@ final class report_page implements \renderable, \templatable {
             $values[] = (int) $day['count'];
         }
 
-        $series = new \core\chart_series(get_string('calendar:trendserieslabel', 'local_datcursoheatmap'), $values);
+        $series = new \core\chart_series(get_string('calendar:trendserieslabel', 'local_datacurso_heatmap'), $values);
         $series->set_smooth(true);
         // UX feedback round (binding): no area fill -- it read as a thick, solid block rather than
         // a legible line. `false` (Chart.js `fill: false`, passed through verbatim by
@@ -833,24 +833,24 @@ final class report_page implements \renderable, \templatable {
         $chart->set_smooth(true);
         $chart->add_series($series);
         $chart->set_labels($labels);
-        $chart->set_title(get_string('calendar:trendheading', 'local_datcursoheatmap'));
+        $chart->set_title(get_string('calendar:trendheading', 'local_datacurso_heatmap'));
 
         return $output->render($chart);
     }
 
     /**
-     * Turn {@see \local_datcursoheatmap\local\calendar::build()}'s raw grid into a template-ready
+     * Turn {@see \local_datacurso_heatmap\local\calendar::build()}'s raw grid into a template-ready
      * 7x24 table: day names and the per-cell accessible label are resolved here (never in the
      * calendar class itself, which stays pure data), so the same raw grid could back a future
      * non-HTML consumer unchanged.
      *
      * UI round 8 (binding decision, replaces UX round 7's two-mode design): the old `weekly`
      * weekday-averaged fallback is GONE -- every row is now a REAL calendar date, always (`mode` is
-     * always `date`, {@see \local_datcursoheatmap\local\calendar::build()}'s own docblock), so this
+     * always `date`, {@see \local_datacurso_heatmap\local\calendar::build()}'s own docblock), so this
      * method no longer branches on it at all.
      *
-     * @param ?array $raw {@see \local_datcursoheatmap\local\calendar::build()} result, or null.
-     * @param ?array $trend {@see \local_datcursoheatmap\local\calendar::daily_trend()} result, or
+     * @param ?array $raw {@see \local_datacurso_heatmap\local\calendar::build()} result, or null.
+     * @param ?array $trend {@see \local_datacurso_heatmap\local\calendar::daily_trend()} result, or
      *                      null when not computed (e.g. no range resolved at all).
      * @param string $trendchart Pre-rendered `\core\chart_line` HTML (built by the caller, which
      *                      holds the `\renderer_base` this class's own {@see self::export_for_template()}
@@ -879,13 +879,13 @@ final class report_page implements \renderable, \templatable {
         $population = $raw['population'];
 
         $daynames = [
-            get_string('day:0', 'local_datcursoheatmap'),
-            get_string('day:1', 'local_datcursoheatmap'),
-            get_string('day:2', 'local_datcursoheatmap'),
-            get_string('day:3', 'local_datcursoheatmap'),
-            get_string('day:4', 'local_datcursoheatmap'),
-            get_string('day:5', 'local_datcursoheatmap'),
-            get_string('day:6', 'local_datcursoheatmap'),
+            get_string('day:0', 'local_datacurso_heatmap'),
+            get_string('day:1', 'local_datacurso_heatmap'),
+            get_string('day:2', 'local_datacurso_heatmap'),
+            get_string('day:3', 'local_datacurso_heatmap'),
+            get_string('day:4', 'local_datacurso_heatmap'),
+            get_string('day:5', 'local_datacurso_heatmap'),
+            get_string('day:6', 'local_datacurso_heatmap'),
         ];
 
         $rows = [];
@@ -895,8 +895,8 @@ final class report_page implements \renderable, \templatable {
             // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
             // which would need the timezone threaded through here again).
             $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($raw['timezone']));
-            $daylabel = get_string('calendar:datelabel', 'local_datcursoheatmap', (object) [
-                'weekday' => get_string('dayshort:' . $row['dow'], 'local_datcursoheatmap'),
+            $daylabel = get_string('calendar:datelabel', 'local_datacurso_heatmap', (object) [
+                'weekday' => get_string('dayshort:' . $row['dow'], 'local_datacurso_heatmap'),
                 'day' => (int) $moment->format('j'),
                 'month' => userdate($moment->getTimestamp(), '%b'),
             ]);
@@ -906,7 +906,7 @@ final class report_page implements \renderable, \templatable {
             // its own hover status text client-side from those same headers plus the cell's own
             // text, via a format string exported once on the table (see calendar.mustache).
             $cells = array_map(function (array $cell) use ($population): array {
-                $display = $cell['nodata'] ? get_string('nodata', 'local_datcursoheatmap') : (string) $cell['count'];
+                $display = $cell['nodata'] ? get_string('nodata', 'local_datacurso_heatmap') : (string) $cell['count'];
                 return [
                     'hour' => $cell['hour'],
                     'nodata' => $cell['nodata'],
@@ -939,7 +939,7 @@ final class report_page implements \renderable, \templatable {
             // the course map toolbar (templates/legend.mustache), which reads a generic
             // `legendunit` key -- this is the calendar's own short unit phrase, parallel to the map
             // toolbar's per-metric `unitlabel:<metric>` strings.
-            'legendunit' => get_string('unitlabel:calendar:date', 'local_datcursoheatmap'),
+            'legendunit' => get_string('unitlabel:calendar:date', 'local_datacurso_heatmap'),
             'timezone' => $raw['timezone'],
             'population' => $population,
             'populationsingular' => $population === 1,
@@ -952,7 +952,7 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Turn {@see \local_datcursoheatmap\local\report::compare()}'s raw before/after result into
+     * Turn {@see \local_datacurso_heatmap\local\report::compare()}'s raw before/after result into
      * template-ready rows, one per cm with any data on either side, resolving cm names from
      * modinfo (never stored on the raw struct, which stays cmid-keyed), plus a small KPI summary
      * (round-5 UX rescope) the compare tab's KPI strip renders above the table.
@@ -965,7 +965,7 @@ final class report_page implements \renderable, \templatable {
      * only within a group. Group headers would have required either disabling sort entirely or a
      * meaningfully more complex "sort within group" implementation for very little extra clarity.
      *
-     * @param ?array $raw {@see \local_datcursoheatmap\local\report::compare()} result, or null
+     * @param ?array $raw {@see \local_datacurso_heatmap\local\report::compare()} result, or null
      *                    when no comparison was requested.
      * @return ?array Template-ready compare context, or null when not requested.
      */
@@ -989,7 +989,7 @@ final class report_page implements \renderable, \templatable {
             foreach ($raw['rows'] as $cmid => $row) {
                 $name = ($cmid && isset($modinfo->cms[$cmid]))
                     ? $modinfo->cms[$cmid]->get_formatted_name()
-                    : get_string('coursepage', 'local_datcursoheatmap');
+                    : get_string('coursepage', 'local_datacurso_heatmap');
 
                 // A real cm's own section name (course page/an unresolvable cm just gets none,
                 // never a crash -- {@see \core_course\cm_info::get_section_info()} can return null
@@ -1226,7 +1226,7 @@ final class report_page implements \renderable, \templatable {
         for ($bucket = 1; $bucket <= self::LEVEL_BUCKETS; $bucket++) {
             $swatches[] = [
                 'bucket' => $bucket,
-                'rangelabel' => get_string("legend:{$type}:{$bucket}", 'local_datcursoheatmap'),
+                'rangelabel' => get_string("legend:{$type}:{$bucket}", 'local_datacurso_heatmap'),
             ];
         }
         return $swatches;
@@ -1250,12 +1250,12 @@ final class report_page implements \renderable, \templatable {
     private static function calendar_legend_swatches(int $population): array {
         [$b1, $b2, $b3, $b4, $b5] = self::calendar_population_bounds($population);
         $labels = [
-            get_string('legend:zero', 'local_datcursoheatmap'),
+            get_string('legend:zero', 'local_datacurso_heatmap'),
             self::range_or_single($b1 + 1, $b2),
             self::range_or_single($b2 + 1, $b3),
             self::range_or_single($b3 + 1, $b4),
             self::range_or_single($b4 + 1, $b5),
-            get_string('legend:morethan', 'local_datcursoheatmap', $b5 + 1),
+            get_string('legend:morethan', 'local_datacurso_heatmap', $b5 + 1),
         ];
         $swatches = [];
         foreach ($labels as $index => $label) {
@@ -1327,7 +1327,7 @@ final class report_page implements \renderable, \templatable {
         if ($min === $max) {
             return (string) $min;
         }
-        return get_string('legend:range', 'local_datcursoheatmap', (object) ['min' => $min, 'max' => $max]);
+        return get_string('legend:range', 'local_datacurso_heatmap', (object) ['min' => $min, 'max' => $max]);
     }
 
     /**
@@ -1353,7 +1353,7 @@ final class report_page implements \renderable, \templatable {
      * @param string[] $relatedfindings Already-localized finding texts naming this cm.
      * @param bool $allowintervene Whether the "Enviar mensaje" action may show for this cm at all
      *      (spec P4, B15): false for the course page/section rollups (never a valid intervention
-     *      target) or when the viewing user lacks `local/datcursoheatmap:intervene`, regardless of
+     *      target) or when the viewing user lacks `local/datacurso_heatmap:intervene`, regardless of
      *      whether $notyet turns out to be > 0.
      * @param array{recipientcount:int,returnedcount:int,closedat:int}[] $history Past CLOSED
      *      interventions for this cm, most recent first (spec P4/Aggregate-Only Reporting).
@@ -1374,7 +1374,7 @@ final class report_page implements \renderable, \templatable {
     ): array {
         $reach = (int) ($row['reach'] ?? 0);
         $pct = $population > 0 ? (int) round(min(100, $reach / $population * 100)) : 0;
-        $reachtext = get_string('detail:reach', 'local_datcursoheatmap', (object) [
+        $reachtext = get_string('detail:reach', 'local_datacurso_heatmap', (object) [
             'pct' => $pct, 'reach' => $reach, 'population' => $population,
         ]);
 
@@ -1390,20 +1390,20 @@ final class report_page implements \renderable, \templatable {
         if ($reach > 0) {
             $avgseconds = (int) round((float) ($row['seconds'] ?? 0) / $reach);
             $avgtimeduration = report::format_duration($avgseconds);
-            $avgtimetext = get_string('detail:avgtime', 'local_datcursoheatmap', $avgtimeduration);
+            $avgtimetext = get_string('detail:avgtime', 'local_datacurso_heatmap', $avgtimeduration);
         }
 
         $notyet = max(0, $population - $reach);
-        $notyettext = $notyet > 0 ? get_string('detail:notyet', 'local_datcursoheatmap', $notyet) : null;
+        $notyettext = $notyet > 0 ? get_string('detail:notyet', 'local_datacurso_heatmap', $notyet) : null;
 
         // Intervention action (spec P4, B15 scope: only the "has not opened this activity yet"
         // criterion, the one explicitly requested action already anchored to this exact callout).
         $showintervene = $allowintervene && $notyet > 0;
         $intervenetext = $showintervene
-            ? get_string('intervention:sendbutton', 'local_datcursoheatmap', $notyet)
+            ? get_string('intervention:sendbutton', 'local_datacurso_heatmap', $notyet)
             : null;
         $interventionhistory = array_map(
-            fn(array $entry): string => get_string('intervention:history', 'local_datcursoheatmap', (object) [
+            fn(array $entry): string => get_string('intervention:history', 'local_datacurso_heatmap', (object) [
                 'recipientcount' => $entry['recipientcount'], 'returnedcount' => $entry['returnedcount'],
             ]),
             array_slice($history, 0, 3)
@@ -1418,7 +1418,7 @@ final class report_page implements \renderable, \templatable {
                 $frustrationcount = $frustrationreach;
                 $frustrationtext = get_string(
                     'detail:frustration',
-                    'local_datcursoheatmap',
+                    'local_datacurso_heatmap',
                     format_float($avgfrustration, 1)
                 );
             }
@@ -1449,11 +1449,11 @@ final class report_page implements \renderable, \templatable {
                 ? (int) round(min(100, ($riskrow['reach'] ?? 0) / $riskmatrix['population'] * 100)) : 0;
             [, $hightimetext] = self::metric_value('tiempo', $highrow, $highmatrix['population']);
             [, $risktimetext] = self::metric_value('tiempo', $riskrow, $riskmatrix['population']);
-            $cohorttext = get_string('detail:cohortcompare', 'local_datcursoheatmap', (object) [
+            $cohorttext = get_string('detail:cohortcompare', 'local_datacurso_heatmap', (object) [
                 'high' => $hightimetext, 'risk' => $risktimetext,
             ]);
         } else {
-            $cohorthiddentext = get_string('detail:cohorthidden', 'local_datcursoheatmap');
+            $cohorthiddentext = get_string('detail:cohorthidden', 'local_datacurso_heatmap');
         }
 
         $trenddeltapp = null;
@@ -1462,16 +1462,16 @@ final class report_page implements \renderable, \templatable {
             $deltapp = round($comparerow['deltareachpp'], 1);
             $trenddeltapp = $deltapp;
             if ($deltapp > 0) {
-                $trendtext = get_string('detail:trendup', 'local_datcursoheatmap', $deltapp);
+                $trendtext = get_string('detail:trendup', 'local_datacurso_heatmap', $deltapp);
             } else if ($deltapp < 0) {
-                $trendtext = get_string('detail:trenddown', 'local_datcursoheatmap', abs($deltapp));
+                $trendtext = get_string('detail:trenddown', 'local_datacurso_heatmap', abs($deltapp));
             }
         }
 
         // Round-2 bugfix (coordinator item 2): "reach > 0" is NOT a valid "has scroll data" signal --
         // an activity can be opened by everyone and still carry zero real scroll samples (a quiz
         // page, or any view too short to cross the tracker's depth>0 threshold). Per the same B11
-        // reasoning already applied in {@see \local_datcursoheatmap\local\findings::shallow_read()}:
+        // reasoning already applied in {@see \local_datacurso_heatmap\local\findings::shallow_read()}:
         // amd/src/tracker.js's sample() only ever enqueues a 'scroll' event once peakdepth > 0, so
         // the tracker can NEVER report a genuine depth of exactly 0 -- a stored aggregate of exactly
         // 0.0 here is always merge_daily()'s SQL default for "no scroll event at all", never a real
@@ -1568,11 +1568,11 @@ final class report_page implements \renderable, \templatable {
             case 'frustracion':
                 // UX round 7 fix (item 3, fixed thresholds need a fixed UNIT): `row['frustration']`
                 // is a raw SUM of rage/dead-clicks across every student who touched this cm
-                // ({@see \local_datcursoheatmap\local\report::fold_matrix_rows()}), which grows
+                // ({@see \local_datacurso_heatmap\local\report::fold_matrix_rows()}), which grows
                 // with class size and was never comparable across cms/courses -- exactly the same
                 // "raw total is unlabelled/misleading without knowing the class size" problem
                 // `alcance`/`tiempo` already solved. Dividing by `frustrationreach` (students who
-                // contributed ANY frustration signal, {@see \local_datcursoheatmap\local\report
+                // contributed ANY frustration signal, {@see \local_datacurso_heatmap\local\report
                 // ::fold_matrix_rows()}'s own docblock) turns it into the same per-contributing-
                 // student average {@see self::export_detail()}'s own `frustrationtext` already
                 // shows, matching `unitlabel:frustracion` ("frustration events per active
@@ -1584,7 +1584,7 @@ final class report_page implements \renderable, \templatable {
             default:
                 $reach = (int) ($row['reach'] ?? 0);
                 $pct = $population > 0 ? round(min(100, $reach / $population * 100)) : 0;
-                $display = get_string('alcancedisplay', 'local_datcursoheatmap', (object) [
+                $display = get_string('alcancedisplay', 'local_datacurso_heatmap', (object) [
                     'pct' => $pct,
                     'reach' => $reach,
                     'population' => $population,

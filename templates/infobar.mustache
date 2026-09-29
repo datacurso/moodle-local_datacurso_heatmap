@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/infobar
+    @template local_datacurso_heatmap/infobar
 
     Right-hand column (~25%, sticky on desktop): the status card ("Actualizado hace X / Actualizar
     ahora" plus health notices; with report snapshots it reads "Datos de hace X" from the OLDEST
@@ -27,38 +27,38 @@
         "schemaready": true,
         "freshnesstext": "Updated 3 minutes ago.",
         "freshnessstale": false,
-        "refreshurl": "/local/datcursoheatmap/ajax/refresh.php",
+        "refreshurl": "/local/datacurso_heatmap/ajax/refresh.php",
         "sesskey": "example",
         "courseid": 2,
         "logstorepartial": false,
         "analysissubmitted": false,
         "analysis": "",
-        "formurl": "/local/datcursoheatmap/view.php",
+        "formurl": "/local/datacurso_heatmap/view.php",
         "from": "2026-08-27",
         "to": "2026-09-25",
         "groupid": 0
     }
 }}
-<aside class="local-datcursoheatmap-infobar" data-region="infobar" aria-label="{{#str}}infobar:heading, local_datcursoheatmap{{/str}}">
-    <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-statuscard" data-region="status-section">
+<aside class="local-datacurso-heatmap-infobar" data-region="infobar" aria-label="{{#str}}infobar:heading, local_datacurso_heatmap{{/str}}">
+    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-statuscard" data-region="status-section">
         {{^schemaready}}
-            <p class="alert alert-info" role="status">{{#str}}health:warning:schemapending, local_datcursoheatmap{{/str}}</p>
+            <p class="alert alert-info" role="status">{{#str}}health:warning:schemapending, local_datacurso_heatmap{{/str}}</p>
         {{/schemaready}}
         {{#logstorepartial}}
-            <p class="alert alert-warning" role="status">{{#str}}health:warning:nologstore, local_datcursoheatmap{{/str}}</p>
+            <p class="alert alert-warning" role="status">{{#str}}health:warning:nologstore, local_datacurso_heatmap{{/str}}</p>
         {{/logstorepartial}}
-        <div class="local-datcursoheatmap-freshness" data-region="freshness">
+        <div class="local-datacurso-heatmap-freshness" data-region="freshness">
             <span data-region="freshness-text">{{freshnesstext}}</span>
             {{#schemaready}}
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-region="refresh-button"
                     data-endpoint="{{refreshurl}}" data-sesskey="{{sesskey}}" data-courseid="{{courseid}}">
-                    {{#str}}refreshnow, local_datcursoheatmap{{/str}}
+                    {{#str}}refreshnow, local_datacurso_heatmap{{/str}}
                 </button>
             {{/schemaready}}
             <span class="small text-muted" data-region="refresh-status" role="status" aria-live="polite"></span>
         </div>
         {{#freshnessstale}}
-            <p class="small text-muted mb-0" data-region="freshness-stale">{{#str}}snapshotstale, local_datcursoheatmap{{/str}}</p>
+            <p class="small text-muted mb-0" data-region="freshness-stale">{{#str}}snapshotstale, local_datacurso_heatmap{{/str}}</p>
         {{/freshnessstale}}
     </section>
 
@@ -71,28 +71,28 @@
         never inject HTML into the page. The analysis request form still posts the current MAP
         tab's own from/to/groupid (the report's primary filter set), since the AI narration is a
         whole-course read, not tied to any one secondary tab's own range. }}
-    <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-sidebar-legend" data-region="sidebar-legend">
-        {{> local_datcursoheatmap/legend}}
-        <p class="local-datcursoheatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datcursoheatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datcursoheatmap, {{population}}{{/str}}{{/populationsingular}}</p>
+    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-sidebar-legend" data-region="sidebar-legend">
+        {{> local_datacurso_heatmap/legend}}
+        <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
     </section>
 
     {{#calendar}}{{#available}}{{^suppressed}}
-    <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-sidebar-legend" data-region="sidebar-calendar-legend">
-        <div class="local-datcursoheatmap-sidebar-calendarlegend" data-region="calendar-toolbar">
-            <div class="local-datcursoheatmap-filter">
-                <span class="local-datcursoheatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datcursoheatmap{{/str}}</span>
-                <span class="small text-muted">{{#str}}calendar:timezone, local_datcursoheatmap, {{timezone}}{{/str}}</span>
+    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-sidebar-legend" data-region="sidebar-calendar-legend">
+        <div class="local-datacurso-heatmap-sidebar-calendarlegend" data-region="calendar-toolbar">
+            <div class="local-datacurso-heatmap-filter">
+                <span class="local-datacurso-heatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datacurso_heatmap{{/str}}</span>
+                <span class="small text-muted">{{#str}}calendar:timezone, local_datacurso_heatmap, {{timezone}}{{/str}}</span>
             </div>
-            {{> local_datcursoheatmap/legend}}
-            <p class="local-datcursoheatmap-maptoolbar-population small text-muted">{{#populationsingular}}{{#str}}calendar:populationone, local_datcursoheatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datcursoheatmap, {{population}}{{/str}}{{/populationsingular}}</p>
+            {{> local_datacurso_heatmap/legend}}
+            <p class="local-datacurso-heatmap-maptoolbar-population small text-muted">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
         </div>
     </section>
     {{/suppressed}}{{/available}}{{/calendar}}
 
-    <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-analysis-section"
-        data-region="analysis-section" aria-labelledby="datcursoheatmap-analysis-heading">
-        <h3 id="datcursoheatmap-analysis-heading" class="h6">{{#str}}analysisheading, local_datcursoheatmap{{/str}}</h3>
-        <p class="small text-muted local-datcursoheatmap-analysis-explain">{{#str}}analysisexplain, local_datcursoheatmap{{/str}}</p>
+    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-analysis-section"
+        data-region="analysis-section" aria-labelledby="datacurso-heatmap-analysis-heading">
+        <h3 id="datacurso-heatmap-analysis-heading" class="h6">{{#str}}analysisheading, local_datacurso_heatmap{{/str}}</h3>
+        <p class="small text-muted local-datacurso-heatmap-analysis-explain">{{#str}}analysisexplain, local_datacurso_heatmap{{/str}}</p>
         <form action="{{formurl}}" method="post">
             <input type="hidden" name="courseid" value="{{courseid}}">
             <input type="hidden" name="from" value="{{from}}">
@@ -100,10 +100,10 @@
             <input type="hidden" name="groupid" value="{{groupid}}">
             <input type="hidden" name="sesskey" value="{{sesskey}}">
             <input type="hidden" name="analysis" value="1">
-            <button type="submit" class="btn btn-outline-primary btn-sm">{{#str}}analysisbutton, local_datcursoheatmap{{/str}}</button>
+            <button type="submit" class="btn btn-outline-primary btn-sm">{{#str}}analysisbutton, local_datacurso_heatmap{{/str}}</button>
         </form>
         {{#analysissubmitted}}
-            <div class="local-datcursoheatmap-analysis mt-2" aria-live="polite">{{analysis}}</div>
+            <div class="local-datacurso-heatmap-analysis mt-2" aria-live="polite">{{analysis}}</div>
         {{/analysissubmitted}}
     </section>
 </aside>

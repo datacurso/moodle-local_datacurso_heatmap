@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -26,13 +26,13 @@ defined('MOODLE_INTERNAL') || die();
  * this table's rows are updated in the very same DB transaction that merges aggregate data, which
  * is what makes the aggregator idempotent.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class state {
     /** @var string Table storing one row per named counter/watermark. */
-    private const TABLE = 'local_datcursoheatmap_state';
+    private const TABLE = 'local_datacurso_heatmap_state';
 
     /**
      * Read a named value, or a caller-supplied default if it was never written.

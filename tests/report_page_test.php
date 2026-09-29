@@ -14,19 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
-use local_datcursoheatmap\local\population;
-use local_datcursoheatmap\local\report;
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\report;
 
 /**
  * Report page export tests (B11 live-smoke-test fixes): finding/trend card activity names,
  * the "average time per student" tiempo metric, and hiding untrackable-empty sections.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\output\report_page
+ * @covers \local_datacurso_heatmap\output\report_page
  */
 final class report_page_test extends \advanced_testcase {
     /**
@@ -62,7 +62,7 @@ final class report_page_test extends \advanced_testcase {
         ];
     }
 
-    /** One finding struct, matching {@see \local_datcursoheatmap\local\findings::build()}'s shape. */
+    /** One finding struct, matching {@see \local_datacurso_heatmap\local\findings::build()}'s shape. */
     private function finding(string $type, ?int $cmid, string $text, ?int $sectionid = null): array {
         return [
             'type' => $type,
@@ -139,7 +139,7 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * Tech debt fix: a section-drop finding carries `cmid` => 0 (not tied to a single activity,
-     * {@see \local_datcursoheatmap\local\findings::build()}'s own convention) and its own
+     * {@see \local_datacurso_heatmap\local\findings::build()}'s own convention) and its own
      * `sectionid`. The export must resolve its target from that `sectionid` directly (never a
      * regex over `text`), must NOT show "Página del curso" (that cmid-0 name is reserved for a
      * real course-page finding), and must NOT expose it as `hascmid` (its cmid is not a real
@@ -211,11 +211,11 @@ final class report_page_test extends \advanced_testcase {
         $studentb = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($studenta->id, $course->id, 'student');
         $this->getDataGenerator()->enrol_user($studentb->id, $course->id, 'student');
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
 
         $now = time();
         foreach ([[$studenta, 40], [$studentb, 60]] as [$student, $seconds]) {
-            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $course->id,
                 'cmid' => $activity->cmid,
                 'userid' => $student->id,
@@ -293,7 +293,7 @@ final class report_page_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         // Fix (this test was RED): a cm with NO data at all is a `nodata` metric entry
-        // ({@see \local_datcursoheatmap\output\report_page::export_cm()}'s own early-return
+        // ({@see \local_datacurso_heatmap\output\report_page::export_cm()}'s own early-return
         // branch), whose `levelbucket` is a deliberate 0 placeholder that templates/map_cm.mustache
         // and amd/src/map.js both explicitly skip rendering (`data-bucket` is only ever set
         // `{{^currentnodata}}`) -- 0 is correct there, never a real 1-6 bucket. This test's own
@@ -301,9 +301,9 @@ final class report_page_test extends \advanced_testcase {
         // data, so it needs a real trackable student and a real daily row, not an empty course.
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id,
             'cmid' => $activity->cmid,
             'userid' => $student->id,
@@ -354,10 +354,10 @@ final class report_page_test extends \advanced_testcase {
         // is below the DEFAULT k-anonymity floor (config::DEFAULT_MIN_COHORT_SIZE, 5) -- unlike
         // every other test in this file, this one enrols a student at all, so its whole-course
         // matrix() came back `suppressed => true` (population 0 is a DIFFERENT, unsuppressed case,
-        // {@see \local_datcursoheatmap\local\report::compute_matrix()}'s own `!$trackable` branch)
+        // {@see \local_datacurso_heatmap\local\report::compute_matrix()}'s own `!$trackable` branch)
         // and `sections` was empty, making `$context['sections'][0]` a fatal null-array access.
         // Same k-floor override every other test with a real student already uses.
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
 
         $extra = $this->base_extra(time() - 60, time() + 60);
         $page = new report_page($course, 'alcance', 'all', 0, $extra);
@@ -414,7 +414,7 @@ final class report_page_test extends \advanced_testcase {
      * 1" -- every enrolled student opened the activity (reach > 0) but NONE of them ever produced a
      * real scroll sample (a quiz page with no scrollable content the tracker measures). The detail
      * panel must say "no scroll data", never a fake "0%" (same B11 reasoning already applied in
-     * {@see \local_datcursoheatmap\local\findings::shallow_read()}: the tracker can never report a
+     * {@see \local_datacurso_heatmap\local\findings::shallow_read()}: the tracker can never report a
      * genuine depth of exactly 0, so a stored 0.0 here is always "no event", not a real reading).
      */
     public function test_detail_payload_has_no_scroll_data_when_reach_is_real_but_scroll_is_not(): void {
@@ -425,10 +425,10 @@ final class report_page_test extends \advanced_testcase {
         $activity = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id]);
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
 
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id,
             'cmid' => $activity->cmid,
             'userid' => $student->id,
@@ -470,7 +470,7 @@ final class report_page_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $quiet = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         $busy = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
@@ -480,14 +480,14 @@ final class report_page_test extends \advanced_testcase {
         $day = $now - ($now % DAYSECS);
 
         // "quiet": one student, 6 real minutes on task (falls in the "5-15 min" bucket, #3).
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $quiet->cmid, 'userid' => $student->id, 'day' => $day,
             'clicks' => 0, 'seconds' => 6 * 60, 'maxscroll' => 0, 'views' => 1,
             'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
         ]);
         // "busy": same student, a much longer 200 real minutes on task -- large enough that the OLD
         // range-relative normalisation would have pulled "quiet"'s own level/bucket down.
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $busy->cmid, 'userid' => $student->id, 'day' => $day,
             'clicks' => 0, 'seconds' => 200 * 60, 'maxscroll' => 0, 'views' => 1,
             'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
@@ -521,7 +521,7 @@ final class report_page_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         $studenta = $this->getDataGenerator()->create_user();
@@ -531,7 +531,7 @@ final class report_page_test extends \advanced_testcase {
         $now = time();
         $day = $now - ($now % DAYSECS);
         foreach ([$studenta, $studentb] as $student) {
-            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $course->id, 'cmid' => $activity->cmid, 'userid' => $student->id, 'day' => $day,
                 'clicks' => 0, 'seconds' => 30, 'maxscroll' => 0, 'views' => 1,
                 'rageclicks' => 2, 'deadclicks' => 0, 'timemodified' => $now,
@@ -588,7 +588,7 @@ final class report_page_test extends \advanced_testcase {
      * thresholds for the map). The daily-trend chart is rendered via `$output->render($chart)` --
      * this test
      * feeds `export_for_template()` a hand-built `rawcalendar`/`rawcalendartrend` pair (bypassing
-     * {@see \local_datcursoheatmap\local\calendar}'s own DB queries, which are covered by
+     * {@see \local_datacurso_heatmap\local\calendar}'s own DB queries, which are covered by
      * calendar_build_test.php instead) to check the calendar sub-context's own shape in isolation.
      */
     public function test_calendar_legend_has_six_swatches_and_renders_a_trend_chart_when_available(): void {
@@ -652,6 +652,6 @@ final class report_page_test extends \advanced_testcase {
     /** @return \renderer_base A renderer instance; used to render the calendar's own trend chart. */
     private function get_renderer(): \renderer_base {
         global $PAGE;
-        return $PAGE->get_renderer('local_datcursoheatmap');
+        return $PAGE->get_renderer('local_datacurso_heatmap');
     }
 }

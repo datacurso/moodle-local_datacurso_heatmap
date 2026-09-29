@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -22,13 +22,13 @@ defined('MOODLE_INTERNAL') || die();
  * {@see snapshot::status()}: the logic backing ajax/snapshot_status.php (design: "The logic lives
  * in snapshot::status() for testability" -- the ajax script itself is a thin
  * param-validate/capability-check/dispatch wrapper, exercised by
- * {@see \local_datcursoheatmap\local\report_test} conventions for `group_filter()` denial and by
+ * {@see \local_datacurso_heatmap\local\report_test} conventions for `group_filter()` denial and by
  * `plugin-qa` review of the endpoint's sesskey/capability/PARAM_* checks (A25).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\snapshot::status
+ * @covers \local_datacurso_heatmap\local\snapshot::status
  */
 final class snapshot_status_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -105,7 +105,7 @@ final class snapshot_status_test extends \advanced_testcase {
     /** With the snapshot layer unavailable, status() degrades to "always ready" (never hangs polling). */
     public function test_unavailable_layer_reports_ready(): void {
         $this->resetAfterTest();
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         snapshot::reset_request_state();
         $course = $this->getDataGenerator()->create_course();
 

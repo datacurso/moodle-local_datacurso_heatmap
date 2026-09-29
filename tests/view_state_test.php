@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * Golden/parity tests for {@see view_state}: every case pins the behaviour view.php had BEFORE
@@ -22,10 +22,10 @@ namespace local_datcursoheatmap\local;
  * provably behaviour-preserving. The oracle for every date is {@see report::date_filters()} /
  * {@see report::default_compare_range()} themselves, exactly as view.php called them.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\view_state
+ * @covers \local_datacurso_heatmap\local\view_state
  */
 final class view_state_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -134,11 +134,11 @@ final class view_state_test extends \advanced_testcase {
         $default = report::date_filters('', '', report::MAX_STANDARD_RANGE_DAYS);
         $this->assertSame($default['from'], $map['dates']['from']);
         $this->assertSame($default['to'], $map['dates']['to']);
-        $this->assertSame(get_string('invaliddates', 'local_datcursoheatmap'), $map['dateserror']);
+        $this->assertSame(get_string('invaliddates', 'local_datacurso_heatmap'), $map['dateserror']);
         $this->assertArrayNotHasKey('coursedefault', $map['dates'], 'A typed (invalid) range is not the course default.');
 
         $reversed = view_state::from_array($course, ['calfrom' => $this->day(-1), 'calto' => $this->day(-5)]);
-        $this->assertSame(get_string('invaliddates', 'local_datcursoheatmap'), $reversed->tab('calendar')['dateserror']);
+        $this->assertSame(get_string('invaliddates', 'local_datacurso_heatmap'), $reversed->tab('calendar')['dateserror']);
     }
 
     public function test_long_ranges_are_clamped_per_tab_maxdays(): void {
@@ -213,7 +213,7 @@ final class view_state_test extends \advanced_testcase {
         $state = view_state::from_array($course, ['groupid' => 999999, 'calgroupid' => (int) $group->id]);
         $map = $state->tab('map');
         $this->assertSame(0, $map['group']['groupid']);
-        $this->assertSame(get_string('invalidgroup', 'local_datcursoheatmap'), $map['grouperror']);
+        $this->assertSame(get_string('invalidgroup', 'local_datacurso_heatmap'), $map['grouperror']);
         $this->assertSame((int) $group->id, (int) $state->tab('calendar')['group']['groupid']);
         $this->assertSame('', $state->tab('calendar')['grouperror']);
         $this->assertFalse($state->group_empty('map'));
@@ -242,7 +242,7 @@ final class view_state_test extends \advanced_testcase {
         $invalid = view_state::from_array($course, ['comparefrom' => 'nope', 'compareto' => ''])->compare();
         $this->assertTrue($invalid['submitted']);
         $this->assertNull($invalid['dates']);
-        $this->assertSame(get_string('invalidcomparerange', 'local_datcursoheatmap'), $invalid['error']);
+        $this->assertSame(get_string('invalidcomparerange', 'local_datacurso_heatmap'), $invalid['error']);
         $this->assertSame('nope', $invalid['from'], 'An invalid submitted range stays as typed, like view.php.');
         $this->assertSame('', $invalid['to']);
 
@@ -301,7 +301,7 @@ final class view_state_test extends \advanced_testcase {
         $course = $this->course();
         $state = view_state::from_array($course, ['metric' => 'tiempo']);
         $url = $state->url('compare');
-        $this->assertStringEndsWith('/local/datcursoheatmap/view.php', $url->out_omit_querystring());
+        $this->assertStringEndsWith('/local/datacurso_heatmap/view.php', $url->out_omit_querystring());
         $this->assertSame((string) $course->id, (string) $url->get_param('courseid'));
         $this->assertSame('tiempo', $url->get_param('metric'));
         $this->assertStringEndsWith('#dchm-tab=compare', $url->out(false));
@@ -324,7 +324,7 @@ final class view_state_test extends \advanced_testcase {
         $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, $roleid);
         $context = \context_course::instance($course->id);
-        assign_capability('local/datcursoheatmap:viewreport', CAP_ALLOW, $roleid, $context->id, true);
+        assign_capability('local/datacurso_heatmap:viewreport', CAP_ALLOW, $roleid, $context->id, true);
         assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, $context->id, true);
         $this->getDataGenerator()->create_group(['courseid' => $course->id]);
         $this->setUser($teacher);

@@ -14,16 +14,16 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
-use local_datcursoheatmap\event\report_exported;
-use local_datcursoheatmap\local\availability;
-use local_datcursoheatmap\local\snapshot;
-use local_datcursoheatmap\local\snapshot_pending;
-use local_datcursoheatmap\local\view_state;
-use local_datcursoheatmap\output\report_page;
+use local_datacurso_heatmap\event\report_exported;
+use local_datacurso_heatmap\local\availability;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\view_state;
+use local_datacurso_heatmap\output\report_page;
 
 /**
  * Orchestrates one export download (design: Data Flow / export.php). `export.php` itself only
@@ -31,7 +31,7 @@ use local_datcursoheatmap\output\report_page;
  * Moodle error page if this class redirects) -- everything below that line lives here so it can
  * be exercised without a real HTTP request.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -48,7 +48,7 @@ final class request {
      */
     public static function handle(\stdClass $course, string $tab, string $format): array {
         $context = \context_course::instance($course->id);
-        require_capability('local/datcursoheatmap:viewreport', $context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         availability::require_enabled($course->id, (int) $course->category);
 
         $state = view_state::from_request($course);
@@ -113,12 +113,12 @@ final class request {
      * A redirect-with-message result (no group access, or still pending).
      *
      * @param \moodle_url $url Redirect target.
-     * @param string $stringkey Lang string key (local_datcursoheatmap).
+     * @param string $stringkey Lang string key (local_datacurso_heatmap).
      * @param string $level One of \core\output\notification::NOTIFY_*.
      * @return array{redirect: \moodle_url, message: string, level: string}
      */
     private static function notice(\moodle_url $url, string $stringkey, string $level): array {
-        return ['redirect' => $url, 'message' => get_string($stringkey, 'local_datcursoheatmap'), 'level' => $level];
+        return ['redirect' => $url, 'message' => get_string($stringkey, 'local_datacurso_heatmap'), 'level' => $level];
     }
 
     /**
@@ -128,7 +128,7 @@ final class request {
      */
     private static function renderer(): \renderer_base {
         global $PAGE;
-        return $PAGE->get_renderer('local_datcursoheatmap');
+        return $PAGE->get_renderer('local_datacurso_heatmap');
     }
 
     /**

@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/map_section
+    @template local_datacurso_heatmap/map_section
 
     One course-map section, recursing into any nested (delegated) subsection in place (DD13).
 
@@ -32,18 +32,18 @@
         ]
     }
 }}
-<div class="local-datcursoheatmap-section {{^visible}}local-datcursoheatmap-section-hidden{{/visible}}" data-region="map-section">
-    <h4 class="local-datcursoheatmap-section-title">
+<div class="local-datacurso-heatmap-section {{^visible}}local-datacurso-heatmap-section-hidden{{/visible}}" data-region="map-section">
+    <h4 class="local-datacurso-heatmap-section-title">
         {{name}}
-        {{^visible}}<span class="badge badge-secondary">{{#str}}hiddenmarker, local_datcursoheatmap{{/str}}</span>{{/visible}}
+        {{^visible}}<span class="badge badge-secondary">{{#str}}hiddenmarker, local_datacurso_heatmap{{/str}}</span>{{/visible}}
     </h4>
-    <div class="local-datcursoheatmap-section-children" role="group" aria-label="{{name}}">
+    <div class="local-datacurso-heatmap-section-children" role="group" aria-label="{{name}}">
         {{#children}}
             {{#iscm}}
-                {{> local_datcursoheatmap/map_cm}}
+                {{> local_datacurso_heatmap/map_cm}}
             {{/iscm}}
             {{#issection}}
-                {{> local_datcursoheatmap/map_section}}
+                {{> local_datacurso_heatmap/map_section}}
             {{/issection}}
         {{/children}}
     </div>

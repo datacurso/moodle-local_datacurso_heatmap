@@ -6,18 +6,18 @@
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\config;
-use local_datcursoheatmap\local\ingestor;
+use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\ingestor;
 
 /**
  * Checks ingestion boundaries without trusting browser identity or selectors.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\ingestor
+ * @covers \local_datacurso_heatmap\local\ingestor
  */
 final class ingestor_test extends \advanced_testcase {
     /** @var \stdClass Course fixture. */
@@ -67,7 +67,7 @@ final class ingestor_test extends \advanced_testcase {
         $event['element_selector'] = 'button[data-name="private-name"]';
         $before = time();
         $this->assertSame(1, ingestor::save_batch($this->course->id, [$event]));
-        $record = $DB->get_record('local_datcursoheatmap_logs', [], '*', MUST_EXIST);
+        $record = $DB->get_record('local_datacurso_heatmap_logs', [], '*', MUST_EXIST);
         $this->assertEquals($this->student->id, $record->userid);
         $this->assertSame('#module-' . $this->activity->cmid, $record->element_selector);
         $this->assertGreaterThanOrEqual($before, $record->timecreated);
@@ -86,7 +86,7 @@ final class ingestor_test extends \advanced_testcase {
             $events[] = $event;
         }
         $this->assertSame(4, ingestor::save_batch($this->course->id, $events));
-        foreach ($DB->get_records('local_datcursoheatmap_logs') as $record) {
+        foreach ($DB->get_records('local_datacurso_heatmap_logs') as $record) {
             $this->assertNull($record->cmid);
             $this->assertSame('#region-main', $record->element_selector);
         }
@@ -119,7 +119,7 @@ final class ingestor_test extends \advanced_testcase {
                 ingestor::save_batch($this->course->id, [$this->event(), array_replace($this->event(2), $override)]);
                 $this->fail('An invalid batch was accepted.');
             } catch (\invalid_parameter_exception $exception) {
-                $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+                $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
             }
         }
     }
@@ -210,16 +210,16 @@ final class ingestor_test extends \advanced_testcase {
 
         // Preconditions distinguish a real enrolled teacher from an actual student.
         $this->assertTrue(is_enrolled($context, $teacher, '', true));
-        $this->assertTrue(has_capability('local/datcursoheatmap:viewreport', $context));
-        $this->assertFalse(has_capability('local/datcursoheatmap:track', $context));
+        $this->assertTrue(has_capability('local/datacurso_heatmap:viewreport', $context));
+        $this->assertFalse(has_capability('local/datacurso_heatmap:track', $context));
 
         $denied = false;
         try {
             role_switch($studentroleid, $context);
             $this->assertTrue(is_role_switched($this->course->id));
             $this->assertTrue(is_enrolled($context, $teacher, '', true));
-            $this->assertTrue(has_capability('local/datcursoheatmap:track', $context));
-            $this->assertFalse(has_capability('local/datcursoheatmap:viewreport', $context));
+            $this->assertTrue(has_capability('local/datacurso_heatmap:track', $context));
+            $this->assertFalse(has_capability('local/datacurso_heatmap:viewreport', $context));
 
             try {
                 ingestor::save_batch((int) $this->course->id, [$this->event()]);
@@ -235,7 +235,7 @@ final class ingestor_test extends \advanced_testcase {
             ['denied' => true, 'storedrows' => 0],
             [
                 'denied' => $denied,
-                'storedrows' => $DB->count_records('local_datcursoheatmap_logs', ['courseid' => $this->course->id]),
+                'storedrows' => $DB->count_records('local_datacurso_heatmap_logs', ['courseid' => $this->course->id]),
             ],
             'A teacher using Switch role to student must be rejected without storing any course interaction.'
         );
@@ -255,7 +255,7 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(1, ingestor::save_batch($this->course->id, [$this->event(), $this->event()]));
         $this->assertSame(0, ingestor::save_batch($this->course->id, [$this->event()]));
         $this->assertSame(1, ingestor::save_batch($this->course->id, [$this->event(), $this->event(2)]));
-        $this->assertSame(2, $DB->count_records('local_datcursoheatmap_logs'));
+        $this->assertSame(2, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
     /** A rolling ceiling bounds abuse while allowing retries of existing events. */
@@ -270,10 +270,10 @@ final class ingestor_test extends \advanced_testcase {
             $record['timecreated'] = time();
             $records[] = (object) $record;
         }
-        $DB->insert_records('local_datcursoheatmap_logs', $records);
+        $DB->insert_records('local_datacurso_heatmap_logs', $records);
         $this->assertSame(0, ingestor::save_batch($this->course->id, [$this->event()]));
         $this->expectException(\moodle_exception::class);
-        $this->expectExceptionMessage(get_string('errorratelimit', 'local_datcursoheatmap'));
+        $this->expectExceptionMessage(get_string('errorratelimit', 'local_datacurso_heatmap'));
         ingestor::save_batch($this->course->id, [$this->event(config::rate_limit() + 1)]);
     }
 
@@ -281,18 +281,18 @@ final class ingestor_test extends \advanced_testcase {
     public function test_disabled_plugin_ignores_batch(): void {
         global $DB;
 
-        set_config('enabled', 0, 'local_datcursoheatmap');
+        set_config('enabled', 0, 'local_datacurso_heatmap');
         $this->assertSame(0, ingestor::save_batch($this->course->id, [$this->event()]));
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
     /** A disabled course rejects save_batch with errornotavailable and writes nothing. */
     public function test_disabled_course_rejects_batch(): void {
         global $DB;
 
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $this->course->id, 'local_datcursoheatmap');
-        \local_datcursoheatmap\local\availability::reset_cache();
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $this->course->id, 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\availability::reset_cache();
 
         try {
             ingestor::save_batch($this->course->id, [$this->event()]);
@@ -300,29 +300,29 @@ final class ingestor_test extends \advanced_testcase {
         } catch (\moodle_exception $exception) {
             $this->assertSame('errornotavailable', $exception->errorcode);
         }
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
     /** Global-off precedence: a globally disabled plugin ignores the batch even for a disabled course. */
     public function test_global_off_precedence_kept_over_course_disabled(): void {
         global $DB;
 
-        set_config('enabled', 0, 'local_datcursoheatmap');
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $this->course->id, 'local_datcursoheatmap');
-        \local_datcursoheatmap\local\availability::reset_cache();
+        set_config('enabled', 0, 'local_datacurso_heatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $this->course->id, 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\availability::reset_cache();
 
         // Global-off returns 0 silently (ignored, not rejected) -- it must never surface as the
         // availability exception even though the course is ALSO disabled.
         $this->assertSame(0, ingestor::save_batch($this->course->id, [$this->event()]));
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
     /** An enabled course still accepts events once availability is configured but this course is not listed. */
     public function test_enabled_course_unaffected_by_other_course_restriction(): void {
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', '999999', 'local_datcursoheatmap');
-        \local_datcursoheatmap\local\availability::reset_cache();
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', '999999', 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\availability::reset_cache();
 
         $this->assertSame(1, ingestor::save_batch($this->course->id, [$this->event()]));
     }
@@ -331,7 +331,7 @@ final class ingestor_test extends \advanced_testcase {
     public function test_rate_limit_follows_configured_value(): void {
         global $DB;
 
-        set_config('ratelimit', 60, 'local_datcursoheatmap');
+        set_config('ratelimit', 60, 'local_datacurso_heatmap');
         $records = [];
         for ($number = 1; $number <= 60; $number++) {
             $record = $this->event($number);
@@ -340,9 +340,9 @@ final class ingestor_test extends \advanced_testcase {
             $record['timecreated'] = time();
             $records[] = (object) $record;
         }
-        $DB->insert_records('local_datcursoheatmap_logs', $records);
+        $DB->insert_records('local_datacurso_heatmap_logs', $records);
         $this->expectException(\moodle_exception::class);
-        $this->expectExceptionMessage(get_string('errorratelimit', 'local_datcursoheatmap'));
+        $this->expectExceptionMessage(get_string('errorratelimit', 'local_datacurso_heatmap'));
         ingestor::save_batch($this->course->id, [$this->event(61)]);
     }
 
@@ -350,15 +350,15 @@ final class ingestor_test extends \advanced_testcase {
     public function test_disabled_track_type_is_dropped(): void {
         global $DB;
 
-        set_config('tracktypes', 'scroll,time', 'local_datcursoheatmap');
+        set_config('tracktypes', 'scroll,time', 'local_datacurso_heatmap');
         $click = $this->event(1);
         $scroll = $this->event(2);
         $scroll['event_type'] = 'scroll';
         $scroll['cmid'] = null;
         $scroll['value'] = 50;
         $this->assertSame(1, ingestor::save_batch($this->course->id, [$click, $scroll]));
-        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_logs'));
-        $this->assertSame('scroll', $DB->get_record('local_datcursoheatmap_logs', [], '*', MUST_EXIST)->event_type);
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_logs'));
+        $this->assertSame('scroll', $DB->get_record('local_datacurso_heatmap_logs', [], '*', MUST_EXIST)->event_type);
     }
 
     /**
@@ -394,16 +394,16 @@ final class ingestor_test extends \advanced_testcase {
         // itself). DDL implicitly commits on MySQL/MariaDB, so the column is restored in `finally`
         // rather than relying on resetAfterTest()'s transaction rollback.
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $dbman->drop_field($table, $field);
         try {
-            $this->assertFalse(\local_datcursoheatmap\local\config::frustration_schema_ready());
-            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datcursoheatmap');
+            $this->assertFalse(\local_datacurso_heatmap\local\config::frustration_schema_ready());
+            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datacurso_heatmap');
             $rage = $this->frustrationevent('rageclick', 1, 4);
             $dead = $this->frustrationevent('deadclick', 2, 1);
             $this->assertSame(0, ingestor::save_batch($this->course->id, [$rage, $dead]));
-            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+            $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
         } finally {
             $dbman->add_field($table, $field);
         }
@@ -418,7 +418,7 @@ final class ingestor_test extends \advanced_testcase {
         global $DB;
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $addedhere = false;
         if (!$dbman->field_exists($table, $field)) {
@@ -426,10 +426,10 @@ final class ingestor_test extends \advanced_testcase {
             $addedhere = true;
         }
         try {
-            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datcursoheatmap');
+            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datacurso_heatmap');
             $event = $this->frustrationevent('rageclick', 1, 4, 'button');
             $this->assertSame(1, ingestor::save_batch($this->course->id, [$event]));
-            $record = $DB->get_record('local_datcursoheatmap_logs', [], '*', MUST_EXIST);
+            $record = $DB->get_record('local_datacurso_heatmap_logs', [], '*', MUST_EXIST);
             $this->assertSame('rageclick', $record->event_type);
             $this->assertSame('button', $record->element_kind);
             $this->assertSame((int) $this->activity->cmid, (int) $record->cmid);
@@ -446,7 +446,7 @@ final class ingestor_test extends \advanced_testcase {
         global $DB;
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $addedhere = false;
         if (!$dbman->field_exists($table, $field)) {
@@ -454,10 +454,10 @@ final class ingestor_test extends \advanced_testcase {
             $addedhere = true;
         }
         try {
-            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datcursoheatmap');
+            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datacurso_heatmap');
             $event = $this->frustrationevent('deadclick', 1, 1, 'image');
             $this->assertSame(1, ingestor::save_batch($this->course->id, [$event]));
-            $record = $DB->get_record('local_datcursoheatmap_logs', [], '*', MUST_EXIST);
+            $record = $DB->get_record('local_datacurso_heatmap_logs', [], '*', MUST_EXIST);
             $this->assertSame('deadclick', $record->event_type);
             $this->assertSame('image', $record->element_kind);
             $this->assertEquals(1.0, $record->value);
@@ -476,7 +476,7 @@ final class ingestor_test extends \advanced_testcase {
         global $DB;
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $addedhere = false;
         if (!$dbman->field_exists($table, $field)) {
@@ -484,7 +484,7 @@ final class ingestor_test extends \advanced_testcase {
             $addedhere = true;
         }
         try {
-            set_config('tracktypes', 'frustration', 'local_datcursoheatmap');
+            set_config('tracktypes', 'frustration', 'local_datacurso_heatmap');
             $event = $this->frustrationevent('rageclick', 1, 4, 'svg-canvas-widget');
             $this->expectException(\invalid_parameter_exception::class);
             ingestor::save_batch($this->course->id, [$event]);
@@ -492,7 +492,7 @@ final class ingestor_test extends \advanced_testcase {
             if ($addedhere) {
                 $dbman->drop_field($table, $field);
             }
-            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+            $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
         }
     }
 
@@ -504,7 +504,7 @@ final class ingestor_test extends \advanced_testcase {
         global $DB;
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $addedhere = false;
         if (!$dbman->field_exists($table, $field)) {
@@ -512,7 +512,7 @@ final class ingestor_test extends \advanced_testcase {
             $addedhere = true;
         }
         try {
-            set_config('tracktypes', 'frustration', 'local_datcursoheatmap');
+            set_config('tracktypes', 'frustration', 'local_datacurso_heatmap');
             $event = $this->frustrationevent('rageclick', 1, 4);
             $event['cmid'] = null;
             $this->expectException(\invalid_parameter_exception::class);
@@ -521,7 +521,7 @@ final class ingestor_test extends \advanced_testcase {
             if ($addedhere) {
                 $dbman->drop_field($table, $field);
             }
-            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+            $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
         }
     }
 
@@ -530,7 +530,7 @@ final class ingestor_test extends \advanced_testcase {
         global $DB;
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $addedhere = false;
         if (!$dbman->field_exists($table, $field)) {
@@ -538,14 +538,14 @@ final class ingestor_test extends \advanced_testcase {
             $addedhere = true;
         }
         try {
-            set_config('tracktypes', 'frustration', 'local_datcursoheatmap');
+            set_config('tracktypes', 'frustration', 'local_datacurso_heatmap');
             foreach ([2, 51] as $index => $value) {
                 $event = $this->frustrationevent('rageclick', $index + 1, $value);
                 try {
                     ingestor::save_batch($this->course->id, [$event]);
                     $this->fail('An out-of-range rage-click value was accepted.');
                 } catch (\invalid_parameter_exception $exception) {
-                    $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+                    $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
                 }
             }
         } finally {
@@ -560,7 +560,7 @@ final class ingestor_test extends \advanced_testcase {
         global $DB;
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $addedhere = false;
         if (!$dbman->field_exists($table, $field)) {
@@ -568,7 +568,7 @@ final class ingestor_test extends \advanced_testcase {
             $addedhere = true;
         }
         try {
-            set_config('tracktypes', 'frustration', 'local_datcursoheatmap');
+            set_config('tracktypes', 'frustration', 'local_datacurso_heatmap');
             $event = $this->frustrationevent('deadclick', 1, 2);
             $this->expectException(\invalid_parameter_exception::class);
             ingestor::save_batch($this->course->id, [$event]);
@@ -576,7 +576,7 @@ final class ingestor_test extends \advanced_testcase {
             if ($addedhere) {
                 $dbman->drop_field($table, $field);
             }
-            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_logs'));
+            $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
         }
     }
 

@@ -14,30 +14,30 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * 7x24 activity calendar (spec P2/7x24 Calendar, D8): reads only from
- * `local_datcursoheatmap_hourly`, which never carries userids (D8) — this class deals purely in
+ * `local_datacurso_heatmap_hourly`, which never carries userids (D8) — this class deals purely in
  * distinct-active-user counts already aggregated per (course, group, closed hour) by
  * {@see aggregator::stage_hourly()}. The cohort filter deliberately never applies here (spec
  * P2/Cohort filter does not apply): hourly has no per-user grain to filter by cohort with.
  *
  * UI round 8 (binding decision, replaces UX round 7's two-mode design): the weekday-AVERAGED
  * `weekly` fallback mode is gone entirely -- {@see self::build()} now always returns one row per
- * REAL calendar date (`mode` is always `date`), because the caller ({@see \local_datcursoheatmap\local\report}
- * date_filters()/view.php) enforces {@see \local_datcursoheatmap\local\report::MAX_CALENDAR_RANGE_DAYS}
+ * REAL calendar date (`mode` is always `date`), because the caller ({@see \local_datacurso_heatmap\local\report}
+ * date_filters()/view.php) enforces {@see \local_datacurso_heatmap\local\report::MAX_CALENDAR_RANGE_DAYS}
  * (31 days) server-side before this is ever called, so a range needing an averaged fallback should
  * never reach here. {@see self::MAX_RANGE_DAYS} is still enforced defensively HERE too (clamped,
  * never thrown, same "never throw" contract as {@see report::date_filters()}), so a direct/test
  * caller that skips the view's own clamping still gets a bounded, real-dates grid rather than an
  * unreadable wall of rows. This class stays pure data (never resolves day names or per-cell
- * accessible labels -- {@see \local_datcursoheatmap\output\report_page::export_calendar()} does
+ * accessible labels -- {@see \local_datacurso_heatmap\output\report_page::export_calendar()} does
  * that, same division of responsibility as before this round).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -48,7 +48,7 @@ final class calendar {
     /**
      * @var int Longest range (in days, inclusive) this class will ever build as one row per real
      * date (UI round 8: kept here too as a defensive ceiling, mirroring
-     * {@see \local_datcursoheatmap\local\report::MAX_CALENDAR_RANGE_DAYS}, the actual single source
+     * {@see \local_datacurso_heatmap\local\report::MAX_CALENDAR_RANGE_DAYS}, the actual single source
      * of truth view.php enforces before calling in).
      */
     public const MAX_RANGE_DAYS = 31;
@@ -157,7 +157,7 @@ final class calendar {
     private static function grid_payload_uncached(\stdClass $course, int $start, int $end, int $groupid): array {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_hourly')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_hourly')) {
             return ['available' => false, 'suppressed' => false, 'population' => 0];
         }
 
@@ -171,7 +171,7 @@ final class calendar {
         }
 
         $rows = $DB->get_records_select(
-            'local_datcursoheatmap_hourly',
+            'local_datacurso_heatmap_hourly',
             'courseid = :courseid AND groupid = :groupid AND hourstart >= :start AND hourstart < :end',
             ['courseid' => $course->id, 'groupid' => $groupid, 'start' => $start, 'end' => $end],
             '',
@@ -186,7 +186,7 @@ final class calendar {
         // "no data" before the course's first aggregated hour or at/after the aggregation watermark
         // (the latter is read live in build(), never persisted).
         $coveredfrom = (int) $DB->get_field_sql(
-            'SELECT MIN(hourstart) FROM {local_datcursoheatmap_hourly} WHERE courseid = :courseid',
+            'SELECT MIN(hourstart) FROM {local_datacurso_heatmap_hourly} WHERE courseid = :courseid',
             ['courseid' => $course->id]
         );
 
@@ -204,7 +204,7 @@ final class calendar {
     /**
      * Distinct active-student daily trend (UI round 8): one point per REAL calendar day in
      * [$start, $end), counting DISTINCT trackable user ids active that day from
-     * {@see \local_datcursoheatmap_daily} (D3/D6 aggregate, never raw logs). Group scoping reuses
+     * {@see \local_datacurso_heatmap_daily} (D3/D6 aggregate, never raw logs). Group scoping reuses
      * the exact same access rules as everywhere else in this report -- {@see population
      * ::trackable_userids()} already resolves "who counts" for this (course, group) pair, and this
      * method intersects it against the daily rows in PHP, rather than re-deriving a group filter in
@@ -247,7 +247,7 @@ final class calendar {
         global $DB;
 
         $empty = ['available' => false, 'suppressed' => false, 'population' => 0, 'days' => []];
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             return $empty;
         }
 
@@ -263,7 +263,7 @@ final class calendar {
         $trackableset = array_flip($trackable);
 
         // Bugfix (calendar_build_test coverage): $start/$end are half-open Unix timestamps aligned
-        // to LOCAL-timezone midnights ({@see \local_datcursoheatmap\local\report::date_filters()}).
+        // to LOCAL-timezone midnights ({@see \local_datacurso_heatmap\local\report::date_filters()}).
         // Both are shifted by the exact same timezone offset, so ($end - $start) is always an EXACT
         // multiple of DAYSECS regardless of that offset -- the day COUNT must be derived from that
         // difference, never from comparing a UTC-realigned $cursor against the still
@@ -282,7 +282,7 @@ final class calendar {
         // plugin already relies on -- never re-derived per the teacher's own timezone, which the
         // hourly-based grid above (a DIFFERENT table) already handles separately.
         $recordset = $DB->get_recordset_sql(
-            'SELECT DISTINCT day, userid FROM {local_datcursoheatmap_daily}
+            'SELECT DISTINCT day, userid FROM {local_datacurso_heatmap_daily}
               WHERE courseid = :courseid AND day >= :start AND day < :end',
             ['courseid' => $course->id, 'start' => $aligned, 'end' => $end]
         );
@@ -313,7 +313,7 @@ final class calendar {
      * is the EXACT `activeusers` recorded for that date+hour (never averaged), so a teacher looking
      * at "the last 7 days" sees those 7 actual dates, in order, each with its own real numbers.
      *
-     * @param iterable $rows Raw {@see \local_datcursoheatmap_hourly} rows (id, hourstart, activeusers).
+     * @param iterable $rows Raw {@see \local_datacurso_heatmap_hourly} rows (id, hourstart, activeusers).
      * @param int $start Inclusive Unix timestamp (range start, same as {@see self::build()}).
      * @param int $end Exclusive Unix timestamp (range end).
      * @param \DateTimeZone $timezone Teacher's own timezone.

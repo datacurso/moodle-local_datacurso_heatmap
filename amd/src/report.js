@@ -16,12 +16,12 @@
 /**
  * Report bootstrap: wires the "actualizar ahora" refresh control (D7/DD11) and the per-tab
  * snapshot "Calculando…" poll (initPending, report-snapshots change). The course map itself
- * (selection, keyboard navigation, metric recolor) lives in local_datcursoheatmap/map, filters in
- * local_datcursoheatmap/filters and the detail panel in local_datcursoheatmap/detail_panel — each
+ * (selection, keyboard navigation, metric recolor) lives in local_datacurso_heatmap/map, filters in
+ * local_datacurso_heatmap/filters and the detail panel in local_datacurso_heatmap/detail_panel — each
  * a small, independent module wired through DOM custom events, not RequireJS dependencies between
  * them (B8: no more course iframe/ResizeObserver/CSP-probe code lives here at all).
  *
- * @module     local_datcursoheatmap/report
+ * @module     local_datacurso_heatmap/report
  * @copyright  2026 DataCurso
  * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -32,7 +32,7 @@
  * @param {Object} config Localized labels for the refresh control's status text.
  */
 export const init = config => {
-    const root = document.querySelector('[data-region="datcursoheatmap-report"]');
+    const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.reportInitialised) {
         return;
     }

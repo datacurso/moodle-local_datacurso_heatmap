@@ -14,21 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\config;
-use local_datcursoheatmap\local\state;
-use local_datcursoheatmap\task\purge_logs;
+use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\state;
+use local_datacurso_heatmap\task\purge_logs;
 
 /**
  * Two-tier retention: raw purge is gated by the aggregator's watermarks, daily/hourly aggregates
  * are purged separately by aggretentiondays, and both fall back safely when the new schema is
  * absent (pre-B1-lock-window sites).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\task\purge_logs
+ * @covers \local_datacurso_heatmap\task\purge_logs
  */
 final class purge_logs_test extends \advanced_testcase {
     /** @var int A cutoff far enough in the future that "everything aggregated" never blocks a test. */
@@ -46,7 +46,7 @@ final class purge_logs_test extends \advanced_testcase {
         $student = $this->getDataGenerator()->create_user();
         $ids = [];
         foreach ($timestamps as $index => $timestamp) {
-            $ids[] = $DB->insert_record('local_datcursoheatmap_logs', (object) [
+            $ids[] = $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id,
                 'userid' => $student->id,
                 'cmid' => null,
@@ -63,7 +63,7 @@ final class purge_logs_test extends \advanced_testcase {
     /** Mark every currently-inserted raw row as already merged, by both watermarks. */
     private function mark_everything_aggregated(): void {
         global $DB;
-        $maxid = (int) ($DB->get_field_sql('SELECT MAX(id) FROM {local_datcursoheatmap_logs}') ?: 0);
+        $maxid = (int) ($DB->get_field_sql('SELECT MAX(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
         state::set('wm_rawid', $maxid);
         state::set('wm_hour', self::FAR_FUTURE);
     }
@@ -78,8 +78,8 @@ final class purge_logs_test extends \advanced_testcase {
         $task = new purge_logs();
 
         $this->assertSame(1, $task->purge_before($cutoff));
-        $this->assertEquals(2, $DB->count_records('local_datcursoheatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['timecreated' => $cutoff]));
+        $this->assertEquals(2, $DB->count_records('local_datacurso_heatmap_logs'));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $cutoff]));
         $this->assertSame(0, $task->purge_before($cutoff));
     }
 
@@ -92,8 +92,8 @@ final class purge_logs_test extends \advanced_testcase {
         $this->mark_everything_aggregated();
 
         $this->assertSame(1005, (new purge_logs())->purge_before($cutoff));
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['timecreated' => $cutoff]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $cutoff]));
     }
 
     /** A row old enough by the clock, but above the raw watermark, survives: not yet aggregated. */
@@ -108,7 +108,7 @@ final class purge_logs_test extends \advanced_testcase {
         $deleted = (new purge_logs())->purge_before($cutoff);
 
         $this->assertSame(1, $deleted);
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $ids[1]]),
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $ids[1]]),
             'The not-yet-aggregated row above the raw watermark must survive purge.');
     }
 
@@ -125,7 +125,7 @@ final class purge_logs_test extends \advanced_testcase {
         $deleted = (new purge_logs())->purge_before($cutoff);
 
         $this->assertSame(0, $deleted);
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $ids[0]]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $ids[0]]));
     }
 
     /** With neither watermark ever set (fresh state rows), nothing is purged yet. */
@@ -135,7 +135,7 @@ final class purge_logs_test extends \advanced_testcase {
         $this->create_logs([time() - 1000]);
 
         $this->assertSame(0, (new purge_logs())->purge_before(time()));
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
     /** With the state/daily/hourly schema absent, purge_before() falls back to a plain,
@@ -144,7 +144,7 @@ final class purge_logs_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $dbman = $DB->get_manager();
-        foreach (['local_datcursoheatmap_state', 'local_datcursoheatmap_daily', 'local_datcursoheatmap_hourly'] as $name) {
+        foreach (['local_datacurso_heatmap_state', 'local_datacurso_heatmap_daily', 'local_datacurso_heatmap_hourly'] as $name) {
             $table = new \xmldb_table($name);
             if ($dbman->table_exists($table)) {
                 $dbman->drop_table($table);
@@ -157,13 +157,13 @@ final class purge_logs_test extends \advanced_testcase {
             $deleted = (new purge_logs())->purge_before($cutoff);
 
             $this->assertSame(1, $deleted);
-            $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
+            $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
         } finally {
             // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
             // cannot undo drop_table(): restore all three so later tests are unaffected.
-            $this->restore_table_from_install_xml('local_datcursoheatmap_state');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_hourly');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_hourly');
         }
     }
 
@@ -177,29 +177,29 @@ final class purge_logs_test extends \advanced_testcase {
 
         (new purge_logs())->execute();
         $this->assertSame(14, config::DEFAULT_RETENTION_DAYS);
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['timecreated' => $now - 13 * DAYSECS]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $now - 13 * DAYSECS]));
     }
 
     /** An administrator-configured retention window is honoured by the scheduled task. */
     public function test_execute_honours_configured_retention(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('retentiondays', 30, 'local_datcursoheatmap');
+        set_config('retentiondays', 30, 'local_datacurso_heatmap');
         $now = time();
         $this->create_logs([$now - 31 * DAYSECS, $now - 29 * DAYSECS]);
         $this->mark_everything_aggregated();
 
         (new purge_logs())->execute();
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['timecreated' => $now - 29 * DAYSECS]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $now - 29 * DAYSECS]));
     }
 
     /** An out-of-range configured retention window is clamped before it is used. */
     public function test_execute_clamps_out_of_range_retention(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('retentiondays', 0, 'local_datcursoheatmap');
+        set_config('retentiondays', 0, 'local_datacurso_heatmap');
         // execute() reads its own clock, later than this one: model cron running a few seconds after setup.
         $now = time() - 5;
         // The kept row sits an hour inside the clamped 1-day window, not on its edge, so the clock
@@ -209,24 +209,24 @@ final class purge_logs_test extends \advanced_testcase {
         $this->mark_everything_aggregated();
 
         (new purge_logs())->execute();
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['timecreated' => $kept]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $kept]));
     }
 
     /** Daily aggregates older than aggretentiondays are purged; recent ones survive. */
     public function test_execute_purges_stale_daily_aggregates(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('aggretentiondays', 30, 'local_datcursoheatmap');
+        set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $user = $this->getDataGenerator()->create_user();
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id,
             'day' => $now - 40 * DAYSECS, 'clicks' => 1, 'seconds' => 0, 'maxscroll' => 0,
             'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
         ]);
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id,
             'day' => $now - 10 * DAYSECS, 'clicks' => 1, 'seconds' => 0, 'maxscroll' => 0,
             'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
@@ -234,8 +234,8 @@ final class purge_logs_test extends \advanced_testcase {
 
         (new purge_logs())->execute();
 
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_daily'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_daily', ['day' => $now - 10 * DAYSECS]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_daily'));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['day' => $now - 10 * DAYSECS]));
     }
 
     /**
@@ -245,13 +245,13 @@ final class purge_logs_test extends \advanced_testcase {
     public function test_execute_bumps_every_course_revision_when_daily_rows_are_purged(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('aggretentiondays', 30, 'local_datcursoheatmap');
+        set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $other = $this->getDataGenerator()->create_course();
         $user = $this->getDataGenerator()->create_user();
-        \local_datcursoheatmap\local\course_revision::bump([$course->id, $other->id]);
+        \local_datacurso_heatmap\local\course_revision::bump([$course->id, $other->id]);
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id,
             'day' => $now - 40 * DAYSECS, 'clicks' => 1, 'seconds' => 0, 'maxscroll' => 0,
             'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
@@ -260,7 +260,7 @@ final class purge_logs_test extends \advanced_testcase {
         (new purge_logs())->execute();
 
         foreach ([$course->id, $other->id] as $courseid) {
-            $this->assertSame(2, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $courseid]));
+            $this->assertSame(2, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $courseid]));
         }
     }
 
@@ -270,46 +270,46 @@ final class purge_logs_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $user = $this->getDataGenerator()->create_user();
-        \local_datcursoheatmap\local\course_revision::bump([$course->id]);
+        \local_datacurso_heatmap\local\course_revision::bump([$course->id]);
 
         // Nothing old enough to purge under a short retention.
-        set_config('aggretentiondays', 30, 'local_datcursoheatmap');
+        set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
         (new purge_logs())->execute();
-        $this->assertSame(1, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $course->id]));
+        $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
 
         // Something purged, but under a retention long enough to never affect a snapshot.
-        set_config('aggretentiondays', 400, 'local_datcursoheatmap');
+        set_config('aggretentiondays', 400, 'local_datacurso_heatmap');
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id,
             'day' => $now - 500 * DAYSECS, 'clicks' => 1, 'seconds' => 0, 'maxscroll' => 0,
             'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
         ]);
         (new purge_logs())->execute();
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_daily'));
-        $this->assertSame(1, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_daily'));
+        $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
     }
 
     /** Hourly aggregates older than aggretentiondays are purged the same way. */
     public function test_execute_purges_stale_hourly_aggregates(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('aggretentiondays', 30, 'local_datcursoheatmap');
+        set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_hourly', (object) [
+        $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
             'courseid' => $course->id, 'groupid' => 0,
             'hourstart' => $now - 40 * DAYSECS, 'activeusers' => 1, 'seconds' => 10,
         ]);
-        $DB->insert_record('local_datcursoheatmap_hourly', (object) [
+        $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
             'courseid' => $course->id, 'groupid' => 0,
             'hourstart' => $now - 10 * DAYSECS, 'activeusers' => 1, 'seconds' => 10,
         ]);
 
         (new purge_logs())->execute();
 
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_hourly'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_hourly', ['hourstart' => $now - 10 * DAYSECS]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_hourly'));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_hourly', ['hourstart' => $now - 10 * DAYSECS]));
     }
 
     /** execute() records purge bookkeeping in state, for the health panel. */
@@ -328,7 +328,7 @@ final class purge_logs_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $dbman = $DB->get_manager();
-        foreach (['local_datcursoheatmap_state', 'local_datcursoheatmap_daily', 'local_datcursoheatmap_hourly'] as $name) {
+        foreach (['local_datacurso_heatmap_state', 'local_datacurso_heatmap_daily', 'local_datacurso_heatmap_hourly'] as $name) {
             $table = new \xmldb_table($name);
             if ($dbman->table_exists($table)) {
                 $dbman->drop_table($table);
@@ -340,13 +340,13 @@ final class purge_logs_test extends \advanced_testcase {
 
             (new purge_logs())->execute();
 
-            $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
+            $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
         } finally {
             // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
             // cannot undo drop_table(): restore all three so later tests are unaffected.
-            $this->restore_table_from_install_xml('local_datcursoheatmap_state');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_hourly');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_hourly');
         }
     }
 
@@ -358,7 +358,7 @@ final class purge_logs_test extends \advanced_testcase {
         if ($dbman->table_exists($table)) {
             return;
         }
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }

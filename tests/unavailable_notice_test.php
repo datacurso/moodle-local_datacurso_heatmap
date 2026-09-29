@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\output\unavailable_notice;
+use local_datacurso_heatmap\output\unavailable_notice;
 
 /**
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\output\unavailable_notice
+ * @covers \local_datacurso_heatmap\output\unavailable_notice
  */
 final class unavailable_notice_test extends \advanced_testcase {
     public function test_export_without_configure_capability_has_no_settings_link(): void {
@@ -45,6 +45,6 @@ final class unavailable_notice_test extends \advanced_testcase {
         $context = $notice->export_for_template($PAGE->get_renderer('core'));
 
         $this->assertArrayHasKey('settingsurl', $context);
-        $this->assertStringContainsString('local_datcursoheatmap', $context['settingsurl']);
+        $this->assertStringContainsString('local_datacurso_heatmap', $context['settingsurl']);
     }
 }

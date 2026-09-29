@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -24,7 +24,7 @@ defined('MOODLE_INTERNAL') || die();
  * every page break, and every coloured cell also carries its level as TEXT (spec: colour is never
  * the only cue).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -71,7 +71,7 @@ final class pdf_writer {
         // greppable string in the produced file rather than deflated inside a content stream.
         $pdf->SetCompression(false);
         $pdf->SetCreator('Moodle');
-        $pdf->SetAuthor('local_datcursoheatmap');
+        $pdf->SetAuthor('local_datacurso_heatmap');
         $pdf->SetTitle($document->title);
         $pdf->setPrintHeader(false);
         // Item 2: a custom Footer() (page X of Y, course shortname, generated date) replaces
@@ -112,7 +112,7 @@ final class pdf_writer {
      * @return string The line's value, or '' if not present.
      */
     private static function header_value(document $document, string $labelkey): string {
-        $label = get_string($labelkey, 'local_datcursoheatmap');
+        $label = get_string($labelkey, 'local_datacurso_heatmap');
         foreach ($document->headerlines as $line) {
             if ($line['label'] === $label) {
                 return (string) $line['value'];
@@ -373,7 +373,7 @@ final class pdf_writer {
         if ($section->legendunit !== null && $section->legendunit !== '') {
             $pdf->SetFont('freesans', 'I', 8);
             $pdf->SetTextColor(0x49, 0x50, 0x57);
-            $pdf->Cell(0, 5, get_string('legend:caption', 'local_datcursoheatmap') . ' ' . $section->legendunit, 0, 1, 'L');
+            $pdf->Cell(0, 5, get_string('legend:caption', 'local_datacurso_heatmap') . ' ' . $section->legendunit, 0, 1, 'L');
         }
         $count = count($section->legend);
         if ($count === 0) {

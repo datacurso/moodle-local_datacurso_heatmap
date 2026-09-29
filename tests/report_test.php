@@ -14,18 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\report;
-use local_datcursoheatmap\local\population;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\population;
 
 /**
  * Report aggregation and access tests.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\report
+ * @covers \local_datacurso_heatmap\local\report
  */
 final class report_test extends \advanced_testcase {
     /**
@@ -159,7 +159,7 @@ final class report_test extends \advanced_testcase {
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_daily');
+        $table = new \xmldb_table('local_datacurso_heatmap_daily');
         $this->assertTrue($dbman->table_exists($table));
         $dbman->drop_table($table);
 
@@ -167,7 +167,7 @@ final class report_test extends \advanced_testcase {
             // Population.php's own SQL does not touch this plugin's schema, so an unenrolled
             // user's raw events are still counted here: the fallback path never filters by
             // population, matching this method's pre-B4 behaviour exactly (see the docblock).
-            $DB->insert_record('local_datcursoheatmap_logs', (object) [
+            $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id,
                 'userid' => $user->id,
                 'cmid' => $activity->cmid,
@@ -184,7 +184,7 @@ final class report_test extends \advanced_testcase {
         } finally {
             // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
             // cannot undo drop_table(): restore it so later tests in this process are unaffected.
-            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
     }
 
@@ -203,12 +203,12 @@ final class report_test extends \advanced_testcase {
 
         // Write more data directly (bypassing the aggregator) without bumping aggrevision: the
         // cached result must still be served unchanged.
-        $DB->set_field('local_datcursoheatmap_daily', 'seconds', 999,
+        $DB->set_field('local_datacurso_heatmap_daily', 'seconds', 999,
             ['courseid' => $course->id, 'userid' => $user->id, 'cmid' => 0]);
         $stale = report::get_data($course, time() - 60, time() + 60);
         $this->assertSame(10.0, $stale['page']['seconds'], 'unrelated writes must not bust the cache');
 
-        \local_datcursoheatmap\local\state::increment('aggrevision', 1);
+        \local_datacurso_heatmap\local\state::increment('aggrevision', 1);
         $fresh = report::get_data($course, time() - 60, time() + 60);
         $this->assertSame(999.0, $fresh['page']['seconds'], 'a bumped aggrevision must bust the cache');
     }
@@ -226,7 +226,7 @@ final class report_test extends \advanced_testcase {
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
         $this->getDataGenerator()->enrol_user($otherstudent->id, $course->id, 'student');
         $context = \context_course::instance($course->id);
-        assign_capability('local/datcursoheatmap:viewreport', CAP_ALLOW, $roleid, $context->id);
+        assign_capability('local/datacurso_heatmap:viewreport', CAP_ALLOW, $roleid, $context->id);
         assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, $context->id);
         $first = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
         $second = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
@@ -257,7 +257,7 @@ final class report_test extends \advanced_testcase {
         $roleid = $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, $roleid);
         $context = \context_course::instance($course->id);
-        assign_capability('local/datcursoheatmap:viewreport', CAP_ALLOW, $roleid, $context->id);
+        assign_capability('local/datacurso_heatmap:viewreport', CAP_ALLOW, $roleid, $context->id);
         assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, $context->id);
         $this->insert_daily($course->id, $teacher->id, 0, 0, 30, 0);
         $this->setUser($teacher);
@@ -293,7 +293,7 @@ final class report_test extends \advanced_testcase {
         // Outside the selected group: must never contribute even though also "risk".
         $this->insert_daily_views($course->id, $outsidegroup->id, $activity->cmid, 100);
 
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $matrix = report::matrix($course, time() - 60, time() + 60, $group->id, 'risk');
         $this->assertFalse($matrix['suppressed']);
         $this->assertSame(1, $matrix['population']);
@@ -308,7 +308,7 @@ final class report_test extends \advanced_testcase {
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'visible' => 0]);
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $this->insert_daily_views($course->id, $student->id, $activity->cmid, 7);
 
         $matrix = report::matrix($course, time() - 60, time() + 60);
@@ -340,7 +340,7 @@ final class report_test extends \advanced_testcase {
         $untouched = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $this->insert_daily_views($course->id, $student->id, $touched->cmid, 4);
 
         $matrix = report::matrix($course, time() - 60, time() + 60);
@@ -366,13 +366,13 @@ final class report_test extends \advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_daily');
+        $table = new \xmldb_table('local_datacurso_heatmap_daily');
         $dbman->drop_table($table);
         try {
-            $DB->insert_record('local_datcursoheatmap_logs', (object) [
+            $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id,
                 'userid' => $user->id,
                 'cmid' => $activity->cmid,
@@ -386,7 +386,7 @@ final class report_test extends \advanced_testcase {
             $this->assertSame(1, $matrix['metrics'][$activity->cmid]['clicks']);
             $this->assertSame(0, $matrix['metrics'][$activity->cmid]['views'], 'no logstore-derived views pre-schema');
         } finally {
-            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
     }
 
@@ -413,7 +413,7 @@ final class report_test extends \advanced_testcase {
             $this->insert_daily_views($course->id, $student->id, $activity->cmid, $views);
             $students[] = $student;
         }
-        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
 
         $matrix = report::matrix($course, time() - 60, time() + 60);
 
@@ -444,10 +444,10 @@ final class report_test extends \advanced_testcase {
             $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
             $students[] = [$student, $clicks];
         }
-        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
 
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_daily');
+        $table = new \xmldb_table('local_datacurso_heatmap_daily');
         $dbman->drop_table($table);
         try {
             $records = [];
@@ -466,7 +466,7 @@ final class report_test extends \advanced_testcase {
                     ];
                 }
             }
-            $DB->insert_records('local_datcursoheatmap_logs', $records);
+            $DB->insert_records('local_datacurso_heatmap_logs', $records);
 
             $matrix = report::matrix($course, time() - 60, time() + 60);
 
@@ -476,12 +476,12 @@ final class report_test extends \advanced_testcase {
             $this->assertSame(array_sum($clickcounts), $matrix['metrics'][$activity->cmid]['clicks'],
                 'Clicks must be the SUM across all three students (1 + 2 + 3), not one student\'s value.');
         } finally {
-            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
     }
 
     /**
-     * Insert a pre-aggregated daily row, as {@see \local_datcursoheatmap\local\aggregator} would
+     * Insert a pre-aggregated daily row, as {@see \local_datacurso_heatmap\local\aggregator} would
      * have merged it, for the report tests.
      *
      * @param int $courseid Course ID.
@@ -503,7 +503,7 @@ final class report_test extends \advanced_testcase {
     ): void {
         global $DB;
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid,
             'cmid' => $cmid,
             'userid' => $userid,
@@ -529,7 +529,7 @@ final class report_test extends \advanced_testcase {
     private function insert_daily_views(int $courseid, int $userid, int $cmid, int $views): void {
         global $DB;
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid,
             'cmid' => $cmid,
             'userid' => $userid,
@@ -573,7 +573,7 @@ final class report_test extends \advanced_testcase {
         if ($dbman->table_exists($table)) {
             return;
         }
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }

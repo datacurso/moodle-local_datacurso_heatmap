@@ -30,15 +30,15 @@
  * ~1,300,000 course_module_viewed rows in the standard logstore, restricted to hm_demo_* users
  * only. `--aggregate` runs the incremental aggregator to convergence afterwards (or on its own,
  * after the default generator), printing each batch's duration. Both flags require the P0
- * aggregation schema (`local_datcursoheatmap_daily`/`_state`) to already exist; on a site that has
+ * aggregation schema (`local_datacurso_heatmap_daily`/`_state`) to already exist; on a site that has
  * not gone through that upgrade yet they refuse to run with a clear message instead of fataling.
  *
  * Usage:
- *   php local/datcursoheatmap/cli/seed_demo.php --courseid=15 --confirm
- *   php local/datcursoheatmap/cli/seed_demo.php --courseid=15 --purge --confirm
- *   php local/datcursoheatmap/cli/seed_demo.php --courseid=15 --scale=1 --aggregate --confirm
+ *   php local/datacurso_heatmap/cli/seed_demo.php --courseid=15 --confirm
+ *   php local/datacurso_heatmap/cli/seed_demo.php --courseid=15 --purge --confirm
+ *   php local/datacurso_heatmap/cli/seed_demo.php --courseid=15 --scale=1 --aggregate --confirm
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -87,8 +87,8 @@ if ($options['purge']) {
     if ($demousers) {
         [$insql, $params] = $DB->get_in_or_equal(array_keys($demousers), SQL_PARAMS_NAMED);
         $params['courseid'] = $courseid;
-        $count = $DB->count_records_select('local_datcursoheatmap_logs', "courseid = :courseid AND userid $insql", $params);
-        $DB->delete_records_select('local_datcursoheatmap_logs', "courseid = :courseid AND userid $insql", $params);
+        $count = $DB->count_records_select('local_datacurso_heatmap_logs', "courseid = :courseid AND userid $insql", $params);
+        $DB->delete_records_select('local_datacurso_heatmap_logs', "courseid = :courseid AND userid $insql", $params);
         cli_writeln("Deleted $count demo events from course $courseid.");
     } else {
         cli_writeln('No demo users found.');
@@ -101,7 +101,7 @@ $aggregaterequested = (bool) $options['aggregate'];
 
 if (($scale > 0 || $aggregaterequested) && !heatmap_seed_schema_ready()) {
     cli_writeln('Error: --scale and --aggregate require the P0 aggregation schema ' .
-        '(local_datcursoheatmap_daily/_state), which is not installed on this site yet. ' .
+        '(local_datacurso_heatmap_daily/_state), which is not installed on this site yet. ' .
         'Run without these options until the plugin has been upgraded.');
     exit(1);
 }
@@ -128,12 +128,12 @@ exit(0);
 /**
  * Whether the P0 aggregation schema this script's bulk/aggregate options depend on exists.
  *
- * @return bool True once `local_datcursoheatmap_daily` and `local_datcursoheatmap_state` exist.
+ * @return bool True once `local_datacurso_heatmap_daily` and `local_datacurso_heatmap_state` exist.
  */
 function heatmap_seed_schema_ready(): bool {
     global $DB;
     $dbman = $DB->get_manager();
-    return $dbman->table_exists('local_datcursoheatmap_daily') && $dbman->table_exists('local_datcursoheatmap_state');
+    return $dbman->table_exists('local_datacurso_heatmap_daily') && $dbman->table_exists('local_datacurso_heatmap_state');
 }
 
 /**
@@ -147,7 +147,7 @@ function heatmap_seed_run_aggregate_to_convergence(): void {
     $batch = 0;
     do {
         $started = microtime(true);
-        $progressed = \local_datcursoheatmap\local\aggregator::run(time() + 55);
+        $progressed = \local_datacurso_heatmap\local\aggregator::run(time() + 55);
         $duration = round(microtime(true) - $started, 2);
         $batch++;
         cli_writeln("  aggregate batch $batch: " . ($progressed ? 'merged data' : 'no progress') . " in {$duration}s");
@@ -215,7 +215,7 @@ function heatmap_seed_apply_course_grades(int $courseid, array $users, int $tota
         if (in_array($i, $nograde, true)) {
             // Idempotent: clear any grade a previous run (with a different --users total, or
             // before this task existed) may have left on what must be an ungraded student.
-            $courseitem->update_final_grade($userid, null, 'local_datcursoheatmap');
+            $courseitem->update_final_grade($userid, null, 'local_datacurso_heatmap');
             $cleared++;
             continue;
         }
@@ -224,7 +224,7 @@ function heatmap_seed_apply_course_grades(int $courseid, array $users, int $tota
             continue;
         }
         $finalgrade = $range > 0 ? round($grademin + ($pct / 100) * $range, 5) : $grademin;
-        $courseitem->update_final_grade($userid, $finalgrade, 'local_datcursoheatmap');
+        $courseitem->update_final_grade($userid, $finalgrade, 'local_datacurso_heatmap');
         $graded++;
     }
     cli_writeln("  course grades: $graded student(s) graded via gradebook API, " .
@@ -282,7 +282,7 @@ function heatmap_seed_grades_only(int $courseid, string $prefix): void {
 /**
  * `--views-only`: (re)write `\core\event\course_module_viewed` logstore rows for hm_demo_* users
  * already enrolled in the course, one per already-recorded telemetry "visit" (a visit is marked
- * by exactly one 'click' row per (user, cmid) in `local_datcursoheatmap_logs`, see
+ * by exactly one 'click' row per (user, cmid) in `local_datacurso_heatmap_logs`, see
  * {@see heatmap_seed_default_demo()}), at that visit's own timestamp so ages/retention still line
  * up. This is what feeds `report::matrix()`'s `views` column (DD21: alcance always comes from the
  * logstore), which is otherwise always 0 for demo courses since the tracker's own click/time/
@@ -323,7 +323,7 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
 
     [$insql2, $inparams2] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
     $sql = "SELECT id, userid, cmid, timecreated
-              FROM {local_datcursoheatmap_logs}
+              FROM {local_datacurso_heatmap_logs}
              WHERE courseid = :courseid AND cmid IS NOT NULL AND event_type = 'click' AND userid $insql2";
     $visits = $DB->get_recordset_sql($sql, $inparams2 + ['courseid' => $courseid]);
 
@@ -534,7 +534,7 @@ foreach ($users as $user) {
 
 $transaction = $DB->start_delegated_transaction();
 foreach (array_chunk($records, 1000) as $chunk) {
-    $DB->insert_records('local_datcursoheatmap_logs', $chunk);
+    $DB->insert_records('local_datacurso_heatmap_logs', $chunk);
 }
 $transaction->allow_commit();
 
@@ -560,7 +560,7 @@ heatmap_seed_views_only($courseid, $prefix);
  * spread evenly over the last {@see SCALE_DAYS} days. Both raw rows and logstore rows are
  * generated and inserted one day at a time, oldest day first, flushing every
  * {@see SCALE_INSERT_BATCH} rows: this keeps memory bounded (never more than one batch's worth of
- * rows is held at once) and keeps `local_datcursoheatmap_logs` ids roughly monotonic with
+ * rows is held at once) and keeps `local_datacurso_heatmap_logs` ids roughly monotonic with
  * `timecreated`, which is what the aggregator's PK-range batching assumes on a real site.
  *
  * @param int $courseid Target course.
@@ -633,7 +633,7 @@ function heatmap_seed_scale_demo(int $courseid, \context_course $context, int $s
 
     $flushraw = function() use (&$rawbuffer, $DB) {
         if ($rawbuffer) {
-            $DB->insert_records('local_datcursoheatmap_logs', $rawbuffer);
+            $DB->insert_records('local_datacurso_heatmap_logs', $rawbuffer);
             $rawbuffer = [];
         }
     };

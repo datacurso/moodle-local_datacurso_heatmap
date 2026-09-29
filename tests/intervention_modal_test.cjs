@@ -177,7 +177,7 @@ function fixture() {
     document = {
         activeElement: triggerbutton,
         body,
-        querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; },
+        querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; },
         createElement(tag) { return styledElement(tag); },
     };
 
@@ -215,7 +215,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
                 CustomEvent: CustomEventStub,
                 setTimeout: () => {},
                 define(name, dependencies, factory) {
-                    assert.equal(name, 'local_datcursoheatmap/intervention_modal');
+                    assert.equal(name, 'local_datacurso_heatmap/intervention_modal');
                     assert.equal(dependencies.length, 0);
                     exportsobj = factory();
                 },
@@ -407,14 +407,14 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         const fx = run();
         fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
         assert.equal(
-            fx.body.classList.contains('local-datcursoheatmap-noscroll'), true,
+            fx.body.classList.contains('local-datacurso-heatmap-noscroll'), true,
             'Background scroll must be locked while the dialog is open.'
         );
 
         fx.modal.fire('keydown', {key: 'Escape'});
 
         assert.equal(
-            fx.body.classList.contains('local-datcursoheatmap-noscroll'), false,
+            fx.body.classList.contains('local-datacurso-heatmap-noscroll'), false,
             'Background scroll must be released once the dialog closes.'
         );
     });
@@ -427,15 +427,15 @@ test('templates/intervention_recipients.mustache declares a real dialog (role, a
     );
     assert.match(template, /role="dialog"/);
     assert.match(template, /aria-modal="true"/);
-    assert.match(template, /aria-labelledby="datcursoheatmap-intervene-title"/);
+    assert.match(template, /aria-labelledby="datacurso-heatmap-intervene-title"/);
 });
 
 test('styles.css gives the intervention dialog a fixed, above-the-drawer stacking context', () => {
     const plugin = path.resolve(__dirname, '..');
     const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
-    const drawerzindex = 1050; // .local-datcursoheatmap-detail (the still-open detail drawer).
-    const modalmatch = css.match(/\.local-datcursoheatmap-intervene-modal\s*\{[^}]*z-index:\s*(\d+)/);
-    const backdropmatch = css.match(/\.local-datcursoheatmap-intervene-backdrop\s*\{[^}]*z-index:\s*(\d+)/);
+    const drawerzindex = 1050; // .local-datacurso-heatmap-detail (the still-open detail drawer).
+    const modalmatch = css.match(/\.local-datacurso-heatmap-intervene-modal\s*\{[^}]*z-index:\s*(\d+)/);
+    const backdropmatch = css.match(/\.local-datacurso-heatmap-intervene-backdrop\s*\{[^}]*z-index:\s*(\d+)/);
     assert.ok(modalmatch, 'The intervention dialog must declare its own z-index.');
     assert.ok(backdropmatch, 'The intervention dialog must declare its own backdrop z-index.');
     assert.ok(
@@ -443,5 +443,5 @@ test('styles.css gives the intervention dialog a fixed, above-the-drawer stackin
         'The dialog and its backdrop must stack above the detail drawer (z-index 1050), never half-covered by it.'
     );
     assert.match(css, /position:\s*fixed/);
-    assert.match(css, /body\.local-datcursoheatmap-noscroll/, 'A background-scroll-lock class must exist.');
+    assert.match(css, /body\.local-datacurso-heatmap-noscroll/, 'A background-scroll-lock class must exist.');
 });

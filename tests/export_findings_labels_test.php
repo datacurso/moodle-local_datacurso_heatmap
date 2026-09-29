@@ -14,25 +14,25 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
-use local_datcursoheatmap\local\population;
-use local_datcursoheatmap\local\report;
-use local_datcursoheatmap\local\view_state;
-use local_datcursoheatmap\output\report_page;
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\view_state;
+use local_datacurso_heatmap\output\report_page;
 
 /**
  * Item D (coordinator round-2 visual review): the Findings export used to show the raw internal
  * codes ("info", "coldactivity") in the Severidad/Tipo columns -- never user-facing text anywhere
  * else in this plugin -- and a "Causas" cell starting with a lowercase letter (a stray mid-sentence
  * fragment once it is its own standalone cell, unlike the page's own "Possible causes:" lead-in).
- * This test goes through the REAL findings engine ({@see \local_datcursoheatmap\local\findings::compute()})
+ * This test goes through the REAL findings engine ({@see \local_datacurso_heatmap\local\findings::compute()})
  * so the seeded cold-activity finding is a genuine one, not a hand-built struct.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\export\exporter
+ * @covers \local_datacurso_heatmap\local\export\exporter
  */
 final class export_findings_labels_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -54,20 +54,20 @@ final class export_findings_labels_test extends \advanced_testcase {
         $day = $now - ($now % DAYSECS);
         // 6 students all view the popular activity (views=8 total across a few repeat views);
         // only ONE student, ONCE, ever views the cold one -- well under the 25% cold-activity
-        // threshold against the resulting median ({@see \local_datcursoheatmap\local\findings::cold_activity()}).
+        // threshold against the resulting median ({@see \local_datacurso_heatmap\local\findings::cold_activity()}).
         for ($i = 0; $i < 6; $i++) {
             $student = $this->getDataGenerator()->create_user();
             $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
             $views = $i < 2 ? 4 : 0; // Two students view it twice each -> 8 total views.
             if ($views > 0) {
-                $DB->insert_record('local_datcursoheatmap_daily', (object) [
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                     'courseid' => $course->id, 'cmid' => $popular->cmid, 'userid' => $student->id,
                     'day' => $day, 'clicks' => 1, 'seconds' => 60, 'maxscroll' => 90,
                     'views' => $views, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
                 ]);
             }
             if ($i === 0) {
-                $DB->insert_record('local_datcursoheatmap_daily', (object) [
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                     'courseid' => $course->id, 'cmid' => $cold->cmid, 'userid' => $student->id,
                     'day' => $day, 'clicks' => 1, 'seconds' => 10, 'maxscroll' => 20,
                     'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
@@ -84,7 +84,7 @@ final class export_findings_labels_test extends \advanced_testcase {
             'pendingsince' => time(),
             'mapnoaccess' => false,
         ]);
-        $renderer = $PAGE->get_renderer('local_datcursoheatmap');
+        $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
 
         $document = exporter::build($state, 'findings', $reportpage, $renderer);
         $findingssection = $document->sections[0];
@@ -102,10 +102,10 @@ final class export_findings_labels_test extends \advanced_testcase {
         [$severitycell, $typecell, , $textcell, $causescell] = $datarow;
 
         $this->assertNotSame('info', $severitycell->text, 'BUG: the raw severity code leaked into the export');
-        $this->assertSame(get_string('finding:severity:info', 'local_datcursoheatmap'), $severitycell->text);
+        $this->assertSame(get_string('finding:severity:info', 'local_datacurso_heatmap'), $severitycell->text);
 
         $this->assertNotSame('coldactivity', $typecell->text, 'BUG: the raw finding-type code leaked into the export');
-        $this->assertSame(get_string('finding:type:coldactivity', 'local_datcursoheatmap'), $typecell->text);
+        $this->assertSame(get_string('finding:type:coldactivity', 'local_datacurso_heatmap'), $typecell->text);
 
         $this->assertNotEmpty($causescell->text);
         $firstchar = \core_text::substr($causescell->text, 0, 1);

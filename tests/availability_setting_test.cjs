@@ -1,6 +1,6 @@
 /* Unit tests for the course/category availability admin settings (design: Course/category
    availability). Runs describe() against the SAME tests/fixtures/availability_summary_cases.json
-   fixture the PHP side (local_datcursoheatmap\local\availability::summary_lines()/describe())
+   fixture the PHP side (local_datacurso_heatmap\local\availability::summary_lines()/describe())
    uses, so a future edit to either side that breaks parity fails a test immediately (design:
    "Live summary parity"). Also exercises readState()/init() against a small stub DOM, and checks
    src/build parity, the same convention every other AMD module in this plugin uses. */
@@ -32,7 +32,7 @@ function load(code, amd, context) {
         let exportsobj;
         vm.runInNewContext(code, Object.assign({}, context, {
             define(name, dependencies, factory) {
-                assert.equal(name, 'local_datcursoheatmap/availability_setting');
+                assert.equal(name, 'local_datacurso_heatmap/availability_setting');
                 assert.equal(dependencies.length, 0);
                 exportsobj = factory();
             },

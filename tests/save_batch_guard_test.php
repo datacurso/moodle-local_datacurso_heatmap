@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
 /**
  * Source-order guard for the read-only-session endpoint (D5/DD23).
@@ -27,10 +27,10 @@ namespace local_datcursoheatmap;
  * regardless of whether $CFG->enable_read_only_sessions is enabled site-wide — the explicit
  * write_close() call is what actually releases the session lock either way.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\ingestor
+ * @covers \local_datacurso_heatmap\local\ingestor
  */
 final class save_batch_guard_test extends \advanced_testcase {
     /** The READ_ONLY_SESSION constant must be defined before config.php is required. */

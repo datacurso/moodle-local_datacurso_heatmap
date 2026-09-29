@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/findings
+    @template local_datacurso_heatmap/findings
 
     Deterministic finding cards (spec P2): every card states its evidence (already embedded in
     `text`, e.g. "20% of the course median") and, when present, a non-accusatory list of possible
@@ -38,7 +38,7 @@
     Round-5 UX rescope (binding, de-crowd this tab): the two near-identical `<ul>` blocks this
     template used to have (one for `findings`, one for `trendfindings`, each with its own copy of
     the same card markup) are now ONE loop over `findingsgroups`
-    ({@see \local_datcursoheatmap\output\report_page::export_for_template()}): three severity
+    ({@see \local_datacurso_heatmap\output\report_page::export_for_template()}): three severity
     groups ("Requieren atención"/"Para revisar"/"Informativos") plus a fourth "Cambios respecto del
     período anterior" group for the before/after trend cards, each rendered with the exact same
     card markup, and a group with zero cards is simply never present in `findingsgroups` (never a
@@ -69,50 +69,50 @@
         ]
     }
 }}
-<section class="local-datcursoheatmap-findings" data-region="findings" aria-labelledby="datcursoheatmap-findings-heading">
+<section class="local-datacurso-heatmap-findings" data-region="findings" aria-labelledby="datacurso-heatmap-findings-heading">
     {{! Item 3 (consistency across tabs): title + one-line description, matching the pattern the
         other 3 tabs (map, calendar, compare) now share. }}
-    <div class="local-datcursoheatmap-tabheader sr-only visually-hidden">
-        <h3 id="datcursoheatmap-findings-heading" class="h5">{{#str}}finding:heading, local_datcursoheatmap{{/str}}</h3>
-        <p class="small text-muted">{{#str}}tab:findings:desc, local_datcursoheatmap{{/str}}</p>
+    <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
+        <h3 id="datacurso-heatmap-findings-heading" class="h5">{{#str}}finding:heading, local_datacurso_heatmap{{/str}}</h3>
+        <p class="small text-muted">{{#str}}tab:findings:desc, local_datacurso_heatmap{{/str}}</p>
     </div>
-    {{#fndpending}}{{> local_datcursoheatmap/snapshot_pending}}{{/fndpending}}
+    {{#fndpending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/fndpending}}
     {{^fndpending}}
     {{^hasfindingsgroups}}
-        <p class="local-datcursoheatmap-findings-empty">{{#str}}finding:empty, local_datcursoheatmap{{/str}}</p>
+        <p class="local-datacurso-heatmap-findings-empty">{{#str}}finding:empty, local_datacurso_heatmap{{/str}}</p>
     {{/hasfindingsgroups}}
     {{/fndpending}}
     {{#findingsgroups}}
-        <section class="local-datcursoheatmap-findings-group" data-region="findings-group" data-group="{{key}}"
-            aria-labelledby="datcursoheatmap-findings-group-{{key}}">
-            <h4 id="datcursoheatmap-findings-group-{{key}}" class="h6 local-datcursoheatmap-findings-group-heading">
+        <section class="local-datacurso-heatmap-findings-group" data-region="findings-group" data-group="{{key}}"
+            aria-labelledby="datacurso-heatmap-findings-group-{{key}}">
+            <h4 id="datacurso-heatmap-findings-group-{{key}}" class="h6 local-datacurso-heatmap-findings-group-heading">
                 {{heading}} <span class="badge badge-secondary" data-region="findings-group-count">{{count}}</span>
             </h4>
-            <ul class="local-datcursoheatmap-findings-list" data-region="findings-list">
+            <ul class="local-datacurso-heatmap-findings-list" data-region="findings-list">
                 {{#findings}}
-                    <li class="local-datcursoheatmap-finding local-datcursoheatmap-finding-{{severity}} {{#hastarget}}local-datcursoheatmap-finding-clickable{{/hastarget}}"
+                    <li class="local-datacurso-heatmap-finding local-datacurso-heatmap-finding-{{severity}} {{#hastarget}}local-datacurso-heatmap-finding-clickable{{/hastarget}}"
                         data-region="finding-card" data-type="{{type}}"
                         {{#hascmid}}data-cmid="{{cmid}}"{{/hascmid}}
                         {{#hassectionid}}data-section-id="{{sectionid}}"{{/hassectionid}}>
-                        {{#hastarget}}<button type="button" class="local-datcursoheatmap-finding-btn" data-region="finding-button">{{/hastarget}}
+                        {{#hastarget}}<button type="button" class="local-datacurso-heatmap-finding-btn" data-region="finding-button">{{/hastarget}}
                             <span class="badge {{#ishigh}}badge-danger{{/ishigh}}{{#iswarn}}badge-warning{{/iswarn}}{{#isinfo}}badge-info{{/isinfo}}"
                                 data-region="finding-severity">
-                                {{#ishigh}}{{#str}}finding:severity:high, local_datcursoheatmap{{/str}}{{/ishigh}}
-                                {{#iswarn}}{{#str}}finding:severity:warn, local_datcursoheatmap{{/str}}{{/iswarn}}
-                                {{#isinfo}}{{#str}}finding:severity:info, local_datcursoheatmap{{/str}}{{/isinfo}}
+                                {{#ishigh}}{{#str}}finding:severity:high, local_datacurso_heatmap{{/str}}{{/ishigh}}
+                                {{#iswarn}}{{#str}}finding:severity:warn, local_datacurso_heatmap{{/str}}{{/iswarn}}
+                                {{#isinfo}}{{#str}}finding:severity:info, local_datacurso_heatmap{{/str}}{{/isinfo}}
                             </span>
-                            {{#hasname}}<p class="local-datcursoheatmap-finding-activity" data-region="finding-activity"><strong>{{name}}</strong></p>{{/hasname}}
-                            <p class="local-datcursoheatmap-finding-text">{{text}}</p>
+                            {{#hasname}}<p class="local-datacurso-heatmap-finding-activity" data-region="finding-activity"><strong>{{name}}</strong></p>{{/hasname}}
+                            <p class="local-datacurso-heatmap-finding-text">{{text}}</p>
                             {{#hastarget}}
-                                <span class="local-datcursoheatmap-finding-affordance" data-region="finding-affordance" aria-hidden="true">
-                                    {{#str}}finding:viewdetail, local_datcursoheatmap{{/str}}
-                                    <span class="local-datcursoheatmap-finding-chevron">&rsaquo;</span>
+                                <span class="local-datacurso-heatmap-finding-affordance" data-region="finding-affordance" aria-hidden="true">
+                                    {{#str}}finding:viewdetail, local_datacurso_heatmap{{/str}}
+                                    <span class="local-datacurso-heatmap-finding-chevron">&rsaquo;</span>
                                 </span>
                             {{/hastarget}}
                         {{#hastarget}}</button>{{/hastarget}}
                         {{#hascauses}}
-                            <details class="local-datcursoheatmap-finding-causes" data-region="finding-causes">
-                                <summary>{{#str}}finding:causeslabel, local_datcursoheatmap{{/str}}</summary>
+                            <details class="local-datacurso-heatmap-finding-causes" data-region="finding-causes">
+                                <summary>{{#str}}finding:causeslabel, local_datacurso_heatmap{{/str}}</summary>
                                 <ul>
                                     {{#causes}}<li>{{.}}</li>{{/causes}}
                                 </ul>

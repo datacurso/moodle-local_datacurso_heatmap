@@ -1,5 +1,5 @@
 {
-    "_comment": "Shared fixture (design: 'Live summary parity'). 'strings' are the RAW get_string() templates (Moodle {$a} placeholder, unsubstituted) local_datcursoheatmap\\local\\availability::describe() and amd/src/availability_setting.js::describe() must both render identically. 'rules'+'labels' feed the PHP side (availability::summary_lines()/describe()); 'state' feeds the JS side (describe(state, strings)). 'expected' is the final rendered line array both sides must produce.",
+    "_comment": "Shared fixture (design: 'Live summary parity'). 'strings' are the RAW get_string() templates (Moodle {$a} placeholder, unsubstituted) local_datacurso_heatmap\\local\\availability::describe() and amd/src/availability_setting.js::describe() must both render identically. 'rules'+'labels' feed the PHP side (availability::summary_lines()/describe()); 'state' feeds the JS side (describe(state, strings)). 'expected' is the final rendered line array both sides must produce.",
     "strings": {
         "all": "The heatmap is available in every course.",
         "course_hide": "Hidden in {$a} selected course(s).",

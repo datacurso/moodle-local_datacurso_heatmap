@@ -19,10 +19,10 @@
  *
  * Registers the 'intervention' provider (spec P4/design DD8) so it appears as a configurable,
  * registered message provider from the moment this schema bump lands — even though nothing sends
- * this message yet (that lands in B15/P4, gated behind `local/datcursoheatmap:intervene`). An
+ * this message yet (that lands in B15/P4, gated behind `local/datacurso_heatmap:intervene`). An
  * unregistered `message_send()` call would otherwise be silently rejected by core.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

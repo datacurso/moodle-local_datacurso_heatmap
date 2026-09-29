@@ -14,21 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\task;
+namespace local_datacurso_heatmap\task;
 
-use local_datcursoheatmap\local\availability;
-use local_datcursoheatmap\local\course_revision;
-use local_datcursoheatmap\local\snapshot;
+use local_datacurso_heatmap\local\availability;
+use local_datacurso_heatmap\local\course_revision;
+use local_datacurso_heatmap\local\snapshot;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Off-request snapshot rebuild task (design: snapshot_build_adhoc.php).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\task\snapshot_build_adhoc
+ * @covers \local_datacurso_heatmap\task\snapshot_build_adhoc
  */
 final class snapshot_build_adhoc_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -46,7 +46,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $task->set_custom_data(['courseid' => 999999, 'groupid' => 0, 'tz' => 'UTC', 'lang' => 'en', 'mode' => 'bundle']);
         $task->execute();
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap'));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
     /** Availability: a queued build for a since-disabled course no-ops instead of building or requeuing. */
@@ -54,15 +54,15 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $task = new snapshot_build_adhoc();
         $task->set_custom_data(['courseid' => $course->id, 'groupid' => 0, 'tz' => 'UTC', 'lang' => 'en', 'mode' => 'bundle']);
         $task->execute();
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
         $this->assertEmpty(\core\task\manager::get_adhoc_tasks(snapshot_build_adhoc::class));
     }
 
@@ -76,7 +76,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $task->set_custom_data(['courseid' => $course->id, 'groupid' => 0, 'tz' => 'UTC', 'lang' => 'en', 'mode' => 'bundle']);
         $task->execute();
 
-        $this->assertSame(10, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(10, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
     /** Custom mode rebuilds and persists exactly the one requested key, nothing more. */
@@ -92,7 +92,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         ]);
         $task->execute();
 
-        $rows = $DB->get_records('local_datcursoheatmap_snap', ['courseid' => $course->id]);
+        $rows = $DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]);
         $this->assertCount(1, $rows);
         $row = reset($rows);
         $this->assertSame('matrix:c:20260101-20260110', $row->viewkey);
@@ -111,7 +111,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         ]);
         $task->execute();
 
-        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id]);
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id]);
         $data = json_decode($row->payload, true)['data'];
         $this->assertSame(['all', 'high', 'risk'], array_keys($data));
         $this->assertSame('UTC', $row->variant);
@@ -130,7 +130,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         ]);
         $task->execute();
 
-        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'cohortmeta:-']);
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'cohortmeta:-']);
         $this->assertNotFalse($row);
         $this->assertSame(0, (int) $row->windowstart);
         $this->assertSame(0, (int) $row->windowend);
@@ -150,7 +150,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         ]);
         $task->execute();
 
-        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id]);
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id]);
         $this->assertSame('UTC|en', $row->variant);
     }
 
@@ -158,13 +158,13 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
     public function test_slots_busy_requeues_with_attempt_counter(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
-        set_config('computeslots', 1, 'local_datcursoheatmap');
+        set_config('computeslots', 1, 'local_datacurso_heatmap');
         // The mysql/mariadb lock factory's GET_LOCK() is reentrant for the SAME connection: a fresh
         // factory instance (compute_guard's own) would silently re-acquire a slot THIS test already
         // holds. Force the row-based factory so the simulated busy slot is a real mutex.
         $CFG->lock_factory = '\core\lock\db_record_lock_factory';
         $course = $this->getDataGenerator()->create_course();
-        $held = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap')->get_lock('computeslot_0', 0);
+        $held = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap')->get_lock('computeslot_0', 0);
         $this->assertNotFalse($held);
 
         try {
@@ -175,8 +175,8 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
             $held->release();
         }
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
-        $queued = $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']);
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+        $queued = $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']);
         $this->assertCount(1, $queued);
         $this->assertSame(1, (int) json_decode(reset($queued)->customdata)->attempt);
     }
@@ -185,7 +185,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
     public function test_kill_switch_makes_task_a_noop(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         snapshot::reset_request_state();
         $course = $this->getDataGenerator()->create_course();
 
@@ -193,7 +193,7 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $task->set_custom_data(['courseid' => $course->id, 'groupid' => 0, 'tz' => 'UTC', 'lang' => 'en', 'mode' => 'bundle']);
         $task->execute();
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap'));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
     /** A malformed/missing viewkey in custom mode is a no-op, never a fatal. */
@@ -206,6 +206,6 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $task->set_custom_data(['courseid' => $course->id, 'groupid' => 0, 'tz' => 'UTC', 'lang' => 'en', 'mode' => 'custom']);
         $task->execute();
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 }

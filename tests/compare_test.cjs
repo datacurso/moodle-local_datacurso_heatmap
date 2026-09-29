@@ -86,7 +86,7 @@ function fixture({rows = [], header = null, matchingCell = null, cmpsorthidden =
     };
     const document = {
         querySelector(selector) {
-            assert.equal(selector, '[data-region="datcursoheatmap-report"]');
+            assert.equal(selector, '[data-region="datacurso-heatmap-report"]');
             return root;
         },
     };
@@ -101,7 +101,7 @@ const loadAmd = document => {
             constructor(type, init) { this.type = type; this.detail = init && init.detail; }
         },
         define(name, dependencies, factory) {
-            assert.equal(name, 'local_datcursoheatmap/compare');
+            assert.equal(name, 'local_datacurso_heatmap/compare');
             assert.equal(dependencies.length, 0);
             exports = factory();
         },
@@ -129,7 +129,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         const {document} = fixture({rows: []});
         // fixture() above always has a table stub; simulate the "no comparison rendered" case.
         document.querySelector = selector => {
-            assert.equal(selector, '[data-region="datcursoheatmap-report"]');
+            assert.equal(selector, '[data-region="datacurso-heatmap-report"]');
             return {dataset: {}, querySelector: () => null};
         };
         assert.doesNotThrow(() => load(document).init());

@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/compare
+    @template local_datacurso_heatmap/compare
 
     Before/after comparison (spec P2, DD9): a real HTML table with the two ranges side by side and
     a per-activity delta, once a comparison was actually requested/defaulted. Invalid or
@@ -35,7 +35,7 @@
     and the table itself gained a "Sección" column, right-aligned numeric columns, zebra striping
     (styles.css), a sticky header within its own scroll container, and a client-side sortable
     "Cambio de alcance" header (amd/src/compare.js) -- see that module's own docblock and
-    {@see \local_datcursoheatmap\output\report_page::export_compare()}'s docblock for why a plain
+    {@see \local_datacurso_heatmap\output\report_page::export_compare()}'s docblock for why a plain
     section COLUMN was chosen over grouped header rows. Clicking a row (or, below 768px, its
     stacked-card equivalent) dispatches the same `dchm:select` event the map/findings cards already
     use, so the activity detail drawer opens consistently everywhere in this report.
@@ -63,70 +63,70 @@
         }
     }
 }}
-<section class="local-datcursoheatmap-compare" data-region="compare" aria-labelledby="datcursoheatmap-compare-heading">
+<section class="local-datacurso-heatmap-compare" data-region="compare" aria-labelledby="datacurso-heatmap-compare-heading">
     {{! Item 3 (consistency across tabs): title + one-line description, matching the pattern the
         other 3 tabs (map, calendar, findings) now share. }}
-    <div class="local-datcursoheatmap-tabheader sr-only visually-hidden">
-        <h3 id="datcursoheatmap-compare-heading" class="h5">{{#str}}compare:heading, local_datcursoheatmap{{/str}}</h3>
-        <p class="small text-muted">{{#str}}tab:compare:desc, local_datcursoheatmap{{/str}}</p>
+    <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
+        <h3 id="datacurso-heatmap-compare-heading" class="h5">{{#str}}compare:heading, local_datacurso_heatmap{{/str}}</h3>
+        <p class="small text-muted">{{#str}}tab:compare:desc, local_datacurso_heatmap{{/str}}</p>
     </div>
 
-    {{#cmppending}}{{> local_datcursoheatmap/snapshot_pending}}{{/cmppending}}
+    {{#cmppending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/cmppending}}
     {{#hascompare}}
         {{#compare.suppressed}}
-            <p class="alert alert-info" role="status">{{#str}}compare:suppressed, local_datcursoheatmap{{/str}}</p>
+            <p class="alert alert-info" role="status">{{#str}}compare:suppressed, local_datacurso_heatmap{{/str}}</p>
         {{/compare.suppressed}}
         {{^compare.suppressed}}
             {{^compare.hasrows}}
-                <p>{{#str}}compare:nodata, local_datcursoheatmap{{/str}}</p>
+                <p>{{#str}}compare:nodata, local_datacurso_heatmap{{/str}}</p>
             {{/compare.hasrows}}
             {{#compare.hasrows}}
-                <div class="local-datcursoheatmap-compare-kpis" data-region="compare-kpis">
-                    <div class="local-datcursoheatmap-kpi" data-region="compare-kpi">
-                        <p class="local-datcursoheatmap-kpi-label">{{#str}}compare:kpi:avgreach, local_datcursoheatmap{{/str}}</p>
-                        <p class="local-datcursoheatmap-kpi-value">
+                <div class="local-datacurso-heatmap-compare-kpis" data-region="compare-kpis">
+                    <div class="local-datacurso-heatmap-kpi" data-region="compare-kpi">
+                        <p class="local-datacurso-heatmap-kpi-label">{{#str}}compare:kpi:avgreach, local_datacurso_heatmap{{/str}}</p>
+                        <p class="local-datacurso-heatmap-kpi-value">
                             {{compare.kpi.avgreachbefore}}% &rarr; {{compare.kpi.avgreachafter}}%
-                            <span class="local-datcursoheatmap-kpi-delta {{#compare.kpi.avgreachdeltapositive}}text-success{{/compare.kpi.avgreachdeltapositive}}{{^compare.kpi.avgreachdeltapositive}}text-danger{{/compare.kpi.avgreachdeltapositive}}">
+                            <span class="local-datacurso-heatmap-kpi-delta {{#compare.kpi.avgreachdeltapositive}}text-success{{/compare.kpi.avgreachdeltapositive}}{{^compare.kpi.avgreachdeltapositive}}text-danger{{/compare.kpi.avgreachdeltapositive}}">
                                 {{#compare.kpi.avgreachdeltapositive}}&uarr;{{/compare.kpi.avgreachdeltapositive}}{{^compare.kpi.avgreachdeltapositive}}&darr;{{/compare.kpi.avgreachdeltapositive}}
                                 {{compare.kpi.avgreachdeltadisplay}}
                             </span>
                         </p>
                     </div>
-                    <div class="local-datcursoheatmap-kpi" data-region="compare-kpi">
-                        <p class="local-datcursoheatmap-kpi-label">{{#str}}compare:kpi:avgtime, local_datcursoheatmap{{/str}}</p>
-                        <p class="local-datcursoheatmap-kpi-value">{{compare.kpi.avgtimebefore}} &rarr; {{compare.kpi.avgtimeafter}}</p>
+                    <div class="local-datacurso-heatmap-kpi" data-region="compare-kpi">
+                        <p class="local-datacurso-heatmap-kpi-label">{{#str}}compare:kpi:avgtime, local_datacurso_heatmap{{/str}}</p>
+                        <p class="local-datacurso-heatmap-kpi-value">{{compare.kpi.avgtimebefore}} &rarr; {{compare.kpi.avgtimeafter}}</p>
                     </div>
-                    <div class="local-datcursoheatmap-kpi local-datcursoheatmap-kpi-alert" data-region="compare-kpi">
-                        <p class="local-datcursoheatmap-kpi-label">{{#str}}compare:kpi:bigdrops, local_datcursoheatmap{{/str}}</p>
-                        <p class="local-datcursoheatmap-kpi-value">{{compare.kpi.bigdropcount}}</p>
+                    <div class="local-datacurso-heatmap-kpi local-datacurso-heatmap-kpi-alert" data-region="compare-kpi">
+                        <p class="local-datacurso-heatmap-kpi-label">{{#str}}compare:kpi:bigdrops, local_datacurso_heatmap{{/str}}</p>
+                        <p class="local-datacurso-heatmap-kpi-value">{{compare.kpi.bigdropcount}}</p>
                     </div>
                 </div>
 
-                <div class="local-datcursoheatmap-compare-scroll" data-region="compare-scroll">
-                    <table class="local-datcursoheatmap-compare-table table" data-region="compare-table">
-                        <caption class="sr-only">{{#str}}compare:heading, local_datcursoheatmap{{/str}}</caption>
+                <div class="local-datacurso-heatmap-compare-scroll" data-region="compare-scroll">
+                    <table class="local-datacurso-heatmap-compare-table table" data-region="compare-table">
+                        <caption class="sr-only">{{#str}}compare:heading, local_datacurso_heatmap{{/str}}</caption>
                         <thead>
                             <tr>
-                                <th scope="col">{{#str}}compare:column:activity, local_datcursoheatmap{{/str}}</th>
-                                <th scope="col">{{#str}}compare:column:section, local_datcursoheatmap{{/str}}</th>
-                                <th scope="col" class="local-datcursoheatmap-num">{{#str}}compare:column:views, local_datcursoheatmap{{/str}}</th>
-                                <th scope="col" class="local-datcursoheatmap-num">{{#str}}compare:column:seconds, local_datcursoheatmap{{/str}}</th>
-                                <th scope="col" class="local-datcursoheatmap-num" aria-sort="none"
+                                <th scope="col">{{#str}}compare:column:activity, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col">{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col" class="local-datacurso-heatmap-num">{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col" class="local-datacurso-heatmap-num">{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col" class="local-datacurso-heatmap-num" aria-sort="none"
                                     data-region="compare-sort-header" tabindex="0" role="button">
-                                    {{#str}}compare:column:reachdelta, local_datcursoheatmap{{/str}}
-                                    <span class="local-datcursoheatmap-sort-indicator" aria-hidden="true"></span>
+                                    {{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}
+                                    <span class="local-datacurso-heatmap-sort-indicator" aria-hidden="true"></span>
                                 </th>
                             </tr>
                         </thead>
                         <tbody>
                             {{#compare.rows}}
                                 <tr data-region="compare-row" data-cmid="{{cmid}}" data-delta="{{deltareachpp}}" tabindex="0" role="button">
-                                    <th scope="row" data-label="{{#str}}compare:column:activity, local_datcursoheatmap{{/str}}">{{name}}</th>
-                                    <td data-label="{{#str}}compare:column:section, local_datcursoheatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
-                                    <td class="local-datcursoheatmap-num" data-label="{{#str}}compare:column:views, local_datcursoheatmap{{/str}}">{{beforeviews}} &rarr; {{afterviews}}</td>
-                                    <td class="local-datcursoheatmap-num" data-label="{{#str}}compare:column:seconds, local_datcursoheatmap{{/str}}">{{beforeseconds}} &rarr; {{afterseconds}}</td>
-                                    <td class="local-datcursoheatmap-num {{#deltapositive}}text-success{{/deltapositive}}{{^deltapositive}}text-danger{{/deltapositive}}"
-                                        data-label="{{#str}}compare:column:reachdelta, local_datcursoheatmap{{/str}}">
+                                    <th scope="row" data-label="{{#str}}compare:column:activity, local_datacurso_heatmap{{/str}}">{{name}}</th>
+                                    <td data-label="{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
+                                    <td class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}">{{beforeviews}} &rarr; {{afterviews}}</td>
+                                    <td class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}">{{beforeseconds}} &rarr; {{afterseconds}}</td>
+                                    <td class="local-datacurso-heatmap-num {{#deltapositive}}text-success{{/deltapositive}}{{^deltapositive}}text-danger{{/deltapositive}}"
+                                        data-label="{{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}">
                                         {{#deltapositive}}&uarr;{{/deltapositive}}{{^deltapositive}}&darr;{{/deltapositive}}
                                         {{deltadisplay}}
                                     </td>

@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
 /**
  * Structural contract for the thin view.php (report-export design D1/D2): every filter param is
- * parsed by {@see \local_datcursoheatmap\local\view_state} (shared with export.php), so view.php
+ * parsed by {@see \local_datacurso_heatmap\local\view_state} (shared with export.php), so view.php
  * itself may only read `courseid` and `analysis`, and none of its old global helper functions
  * may survive (they moved verbatim to view_state / output\filters_context).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @coversNothing
@@ -30,13 +30,13 @@ namespace local_datcursoheatmap;
 final class view_php_contract_test extends \basic_testcase {
     /** @var string[] The global helpers view.php used to declare. */
     private const MOVED = [
-        'local_datcursoheatmap_view_dates', 'local_datcursoheatmap_view_course_default', 'local_datcursoheatmap_view_group',
-        'local_datcursoheatmap_view_preset_url', 'local_datcursoheatmap_view_period_context',
-        'local_datcursoheatmap_view_range_bounds', 'local_datcursoheatmap_view_cohort_options',
-        'local_datcursoheatmap_view_group_options', 'local_datcursoheatmap_view_comparerange_context',
-        'local_datcursoheatmap_view_hidden_fields', 'local_datcursoheatmap_view_reset_url',
-        'local_datcursoheatmap_view_tabfilters', 'local_datcursoheatmap_view_pending',
-        'local_datcursoheatmap_view_cohort_meta',
+        'local_datacurso_heatmap_view_dates', 'local_datacurso_heatmap_view_course_default', 'local_datacurso_heatmap_view_group',
+        'local_datacurso_heatmap_view_preset_url', 'local_datacurso_heatmap_view_period_context',
+        'local_datacurso_heatmap_view_range_bounds', 'local_datacurso_heatmap_view_cohort_options',
+        'local_datacurso_heatmap_view_group_options', 'local_datacurso_heatmap_view_comparerange_context',
+        'local_datacurso_heatmap_view_hidden_fields', 'local_datacurso_heatmap_view_reset_url',
+        'local_datacurso_heatmap_view_tabfilters', 'local_datacurso_heatmap_view_pending',
+        'local_datacurso_heatmap_view_cohort_meta',
     ];
 
     /** view.php source. */

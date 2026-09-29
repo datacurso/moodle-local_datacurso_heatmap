@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -28,7 +28,7 @@ defined('MOODLE_INTERNAL') || die();
  * {@see self::THROTTLE_SECONDS}): if the cache entry is evicted early, the worst case is one extra
  * refresh being allowed through, never a false throttle (DD11).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -46,10 +46,10 @@ final class refresh {
      */
     public static function request(int $courseid): array {
         $context = \context_course::instance($courseid);
-        require_capability('local/datcursoheatmap:viewreport', $context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         availability::require_enabled($courseid);
 
-        $cache = \cache::make('local_datcursoheatmap', 'refreshthrottle');
+        $cache = \cache::make('local_datacurso_heatmap', 'refreshthrottle');
         $key = 'course_' . $courseid;
         $now = time();
         $last = $cache->get($key);
@@ -62,7 +62,7 @@ final class refresh {
         // queued run's prebuild stage picks it first (dirty DESC) and the "Datos de hace X" label
         // refreshes. Behind the SAME throttle above; a clean no-op before the crev schema exists.
         course_revision::mark_dirty($courseid);
-        \core\task\manager::queue_adhoc_task(new \local_datcursoheatmap\task\aggregate_now_adhoc(), true);
+        \core\task\manager::queue_adhoc_task(new \local_datacurso_heatmap\task\aggregate_now_adhoc(), true);
         return ['queued' => true, 'retryafter' => 0];
     }
 }

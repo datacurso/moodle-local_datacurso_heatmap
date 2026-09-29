@@ -14,13 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * Input validation and HTTP status-code mapping for ajax/snapshot_status.php (design D12: "the
  * logic moves to local\snapshot_status_endpoint ... so the mapping can be unit-tested" -- that
  * AJAX_SCRIPT entry point cannot itself be bootstrapped inside PHPUnit, the same constraint
- * documented on {@see \local_datcursoheatmap\snapshot_status_guard_test}).
+ * documented on {@see \local_datacurso_heatmap\snapshot_status_guard_test}).
  *
  * Status codes (spec "Status codes reflect auth/capability failures" + "Input validation on
  * snapshot_status.php"):
@@ -33,7 +33,7 @@ namespace local_datcursoheatmap\local;
  *   'invalidrequest', or a missing course, {@see \dml_missing_record_exception}).
  * - 500: anything else, never leaked to the client beyond a generic error code.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -53,19 +53,19 @@ final class snapshot_status_endpoint {
      *                    {@see self::KEY_PATTERN}).
      * @param int $since Requested cutoff timestamp; must be >= 0.
      * @param int $groupid Requested group id; must be >= 0.
-     * @throws \moodle_exception errorcode 'invalidrequest' (local_datcursoheatmap) on any failure.
+     * @throws \moodle_exception errorcode 'invalidrequest' (local_datacurso_heatmap) on any failure.
      */
     public static function validate(array $keys, int $since, int $groupid): void {
         if (count($keys) < 1 || count($keys) > self::MAX_KEYS) {
-            throw new \moodle_exception('invalidrequest', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
         }
         foreach ($keys as $key) {
             if (!is_string($key) || !preg_match(self::KEY_PATTERN, $key)) {
-                throw new \moodle_exception('invalidrequest', 'local_datcursoheatmap');
+                throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
             }
         }
         if ($since < 0 || $groupid < 0) {
-            throw new \moodle_exception('invalidrequest', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
         }
     }
 

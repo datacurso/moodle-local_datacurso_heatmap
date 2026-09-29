@@ -5,7 +5,7 @@
  * Report bootstrap regression tests (B8 rewrite: the iframe/course-preview logic is gone; this
  * module wires the "actualizar ahora" refresh control, D7/DD11, and -- report-snapshots change --
  * the per-tab "Calculando…" poll against ajax/snapshot_status.php via initPending()).
- * Run: node --test public/local/datcursoheatmap/tests/report_js_test.cjs
+ * Run: node --test public/local/datacurso_heatmap/tests/report_js_test.cjs
  */
 'use strict';
 
@@ -23,7 +23,7 @@ const runtime = fs.readFileSync(path.join(pluginroot, 'amd/build/report.min.js')
 function fixture() {
     const listeners = {};
     const button = {
-        dataset: {endpoint: '/local/datcursoheatmap/ajax/refresh.php', sesskey: 'sk', courseid: '2'},
+        dataset: {endpoint: '/local/datacurso_heatmap/ajax/refresh.php', sesskey: 'sk', courseid: '2'},
         disabled: false,
         addEventListener(name, fn) { listeners[name] = [...(listeners[name] || []), fn]; },
     };
@@ -40,7 +40,7 @@ function fixture() {
             return null;
         },
     };
-    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; }};
+    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
     return {root, button, status, listeners, document};
 }
 
@@ -57,7 +57,7 @@ const loadModule = (amd, globals) => {
     if (amd) {
         let exports;
         context.define = (name, dependencies, factory) => {
-            assert.equal(name, 'local_datcursoheatmap/report');
+            assert.equal(name, 'local_datacurso_heatmap/report');
             assert.equal(dependencies.length, 0);
             exports = factory();
         };
@@ -114,7 +114,7 @@ function pendingFixture(blocks) {
 }
 
 const pendingconfig = {
-    endpoint: '/local/datcursoheatmap/ajax/snapshot_status.php',
+    endpoint: '/local/datacurso_heatmap/ajax/snapshot_status.php',
     courseid: 2,
     sesskey: 'sk',
     interval: 5000,

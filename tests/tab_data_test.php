@@ -14,17 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * {@see tab_data::load()}: the ONE loader both view.php and export.php use for the calendar,
  * compare and findings tabs (report-export design D3/D4). The map tab's data stays inside
  * report_page::map_context(), so load('map') returns no raw data.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\tab_data
+ * @covers \local_datacurso_heatmap\local\tab_data
  */
 final class tab_data_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -44,12 +44,12 @@ final class tab_data_test extends \advanced_testcase {
         $student = $generator->create_user();
         $generator->enrol_user($student->id, $course->id, 'student');
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id,
             'day' => $now - ($now % DAYSECS), 'clicks' => 1, 'seconds' => 30, 'maxscroll' => 50,
             'views' => 2, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
         ]);
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         return [$course, $cmid];
     }
 
@@ -104,7 +104,7 @@ final class tab_data_test extends \advanced_testcase {
         ]);
         $loaded = tab_data::load($state, 'compare', time());
         $this->assertNull($loaded['raw']['compare']);
-        $this->assertSame(get_string('invalidcomparerange', 'local_datcursoheatmap'), $loaded['raw']['error']);
+        $this->assertSame(get_string('invalidcomparerange', 'local_datacurso_heatmap'), $loaded['raw']['error']);
         $this->assertNull($loaded['pending']);
     }
 
@@ -113,7 +113,7 @@ final class tab_data_test extends \advanced_testcase {
         $state = view_state::from_array($course, ['comparefrom' => 'bad', 'compareto' => 'worse']);
         $loaded = tab_data::load($state, 'compare', time());
         $this->assertNull($loaded['raw']['compare']);
-        $this->assertSame(get_string('invalidcomparerange', 'local_datcursoheatmap'), $loaded['raw']['error']);
+        $this->assertSame(get_string('invalidcomparerange', 'local_datacurso_heatmap'), $loaded['raw']['error']);
         $this->assertSame(0, snapshot::computecount());
     }
 

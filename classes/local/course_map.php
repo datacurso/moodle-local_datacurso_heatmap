@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -42,7 +42,7 @@ defined('MOODLE_INTERNAL') || die();
  * ({@see \core_course\cm_info::has_view()} is false), so it is replaced in the tree by a nested
  * `section` child built from {@see \core_course\cm_info::get_delegated_section_info()}.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

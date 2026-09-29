@@ -17,7 +17,7 @@ test('source and authored AMD distribution share the same implementation', () =>
     // point is otherwise untouched, line for line.
     const runtimebody = runtime
         .slice(runtime.indexOf('let initialized'), runtime.lastIndexOf('\nreturn {init};'))
-        .replace(/define\('local_datcursoheatmap\/tracker', \[\], function\(\) \{\n'use strict';\n/, '')
+        .replace(/define\('local_datacurso_heatmap\/tracker', \[\], function\(\) \{\n'use strict';\n/, '')
         .trim();
     assert.equal(runtimebody, sourcebody);
 });
@@ -69,7 +69,7 @@ function harness(code = source, amd = false) {
     vm.createContext(context);
     vm.runInContext(amd ? code : code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
     const init = (overrides = {}) => context.module.init({
-        courseid: 2, cmid: 0, sesskey: 'test-key', endpoint: '/local/datcursoheatmap/ajax/save_batch.php',
+        courseid: 2, cmid: 0, sesskey: 'test-key', endpoint: '/local/datacurso_heatmap/ajax/save_batch.php',
         ...overrides,
     });
     const event = (target, name, value = {}) => (listeners.get(target + ':' + name) || []).forEach(fn => fn(value));

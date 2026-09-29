@@ -16,40 +16,40 @@
 
 /**
  * Excel/PDF export of the active heatmap tab (report-export change), byte-for-byte matching
- * view.php's own {@see \local_datcursoheatmap\local\view_state} for the same querystring.
+ * view.php's own {@see \local_datacurso_heatmap\local\view_state} for the same querystring.
  *
  * Security mirrors view.php exactly: require_login(), the viewreport capability, and
- * {@see \local_datcursoheatmap\local\availability::require_enabled()} -- all BEFORE anything is
+ * {@see \local_datacurso_heatmap\local\availability::require_enabled()} -- all BEFORE anything is
  * read. Everything past that point (group-scope gate, serve-only building, the actual file) lives
- * in {@see \local_datcursoheatmap\local\export\request::handle()}, so it can be exercised without
+ * in {@see \local_datacurso_heatmap\local\export\request::handle()}, so it can be exercised without
  * a real HTTP request.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 require_once(__DIR__ . '/../../config.php');
 
-use local_datcursoheatmap\local\export\request;
-use local_datcursoheatmap\local\view_state;
+use local_datacurso_heatmap\local\export\request;
+use local_datacurso_heatmap\local\view_state;
 
 $courseid = required_param('courseid', PARAM_INT);
 $tab = required_param('tab', PARAM_ALPHA);
 $format = required_param('format', PARAM_ALPHA);
 
 if (!array_key_exists($tab, view_state::TABS)) {
-    throw new moodle_exception('invalidrequest', 'local_datcursoheatmap');
+    throw new moodle_exception('invalidrequest', 'local_datacurso_heatmap');
 }
 if (!in_array($format, ['xlsx', 'pdf'], true)) {
-    throw new moodle_exception('invalidrequest', 'local_datcursoheatmap');
+    throw new moodle_exception('invalidrequest', 'local_datacurso_heatmap');
 }
 
 $course = get_course($courseid);
 require_login($course);
 $context = context_course::instance($courseid);
 
-$PAGE->set_url(new moodle_url('/local/datcursoheatmap/export.php', ['courseid' => $courseid, 'tab' => $tab, 'format' => $format]));
+$PAGE->set_url(new moodle_url('/local/datacurso_heatmap/export.php', ['courseid' => $courseid, 'tab' => $tab, 'format' => $format]));
 $PAGE->set_context($context);
 
 $result = request::handle($course, $tab, $format);

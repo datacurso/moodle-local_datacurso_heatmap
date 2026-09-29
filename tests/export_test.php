@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -23,12 +23,12 @@ defined('MOODLE_INTERNAL') || die();
  * {@see document} -- are pure, dependency-free factories; no DB, no Moodle bootstrap needed beyond
  * the plugin's own autoloading.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\export\cell
- * @covers \local_datcursoheatmap\local\export\section
- * @covers \local_datcursoheatmap\local\export\document
+ * @covers \local_datacurso_heatmap\local\export\cell
+ * @covers \local_datacurso_heatmap\local\export\section
+ * @covers \local_datacurso_heatmap\local\export\document
  */
 final class export_test extends \basic_testcase {
     public function test_cell_text_factory(): void {

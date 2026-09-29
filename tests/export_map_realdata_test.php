@@ -14,12 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
-use local_datcursoheatmap\local\population;
-use local_datcursoheatmap\local\report;
-use local_datcursoheatmap\local\view_state;
-use local_datcursoheatmap\output\report_page;
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\view_state;
+use local_datacurso_heatmap\output\report_page;
 
 /**
  * Regression for the report-export change's confirmed map bug: EVERY Map-tab export cell showed
@@ -35,10 +35,10 @@ use local_datcursoheatmap\output\report_page;
  * because a hand-built fixture already has the "right" (assoc) shape and cannot catch a reshape bug
  * that only exists in {@see report_page}'s OWN real output.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\export\exporter
+ * @covers \local_datacurso_heatmap\local\export\exporter
  */
 final class export_map_realdata_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -47,7 +47,7 @@ final class export_map_realdata_test extends \advanced_testcase {
         // own request cache, snapshot::available()'s memo), never reset by PHPUnit's per-test DB
         // rollback -- and Moodle phpunit REUSES auto-increment ids across tests (rollback-based
         // reset, not truncation), so a stale entry from an EARLIER test's course/group can silently
-        // apply here too (see {@see \local_datcursoheatmap\local\group_scope_test}'s own setUp for
+        // apply here too (see {@see \local_datacurso_heatmap\local\group_scope_test}'s own setUp for
         // the same reason).
         population::reset_cache();
         report::reset_request_cache();
@@ -88,7 +88,7 @@ final class export_map_realdata_test extends \advanced_testcase {
         for ($i = 0; $i < 6; $i++) {
             $student = $this->getDataGenerator()->create_user();
             $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $course->id, 'cmid' => $populated->cmid, 'userid' => $student->id,
                 'day' => $day, 'clicks' => 3, 'seconds' => 600, 'maxscroll' => 90,
                 'views' => 4, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
@@ -105,7 +105,7 @@ final class export_map_realdata_test extends \advanced_testcase {
             'pendingsince' => time(),
             'mapnoaccess' => false,
         ]);
-        $renderer = $PAGE->get_renderer('local_datcursoheatmap');
+        $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
 
         // Sanity check first: the page's OWN map_context() must actually carry real data for the
         // populated cm (otherwise this test would prove nothing about the export bug specifically).
@@ -118,7 +118,7 @@ final class export_map_realdata_test extends \advanced_testcase {
 
         // Item 3 (coordinator visual review): the export cell shows a compact "—" glyph rather
         // than the full localized "Sin datos" string, which used to truncate inside a narrow
-        // heat cell -- {@see \local_datcursoheatmap\local\export\exporter::NODATA_SYMBOL}.
+        // heat cell -- {@see \local_datacurso_heatmap\local\export\exporter::NODATA_SYMBOL}.
         $nodatatext = '—';
 
         $populatedrow = $this->find_row($mapsection->rows, 'Actividad con datos');
@@ -145,7 +145,7 @@ final class export_map_realdata_test extends \advanced_testcase {
         // Item B (coordinator round 2): only the TEACHER'S SELECTED metric column (here "alcance",
         // the default, already asserted as coloured above) may carry a heat fill -- the single
         // legend on this table only ever explains ONE metric's own colour scale
-        // ({@see \local_datcursoheatmap\output\report_page::legend_swatches()}), so a "tiempo"/
+        // ({@see \local_datacurso_heatmap\output\report_page::legend_swatches()}), so a "tiempo"/
         // "scroll" column painted with the SAME heat colours as "alcance" would misleadingly imply
         // the legend covers them too. Column order: [section, activity, alcance, tiempo, scroll].
         $tiempocell = $populatedrow[3];

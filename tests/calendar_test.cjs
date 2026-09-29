@@ -92,7 +92,7 @@ function fixture(cellspecs, hasStatus = true, hasTable = true) {
             return null;
         },
     };
-    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; }};
+    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
     return {root, status, table, cells, document};
 }
 
@@ -103,7 +103,7 @@ const loadAmd = document => {
     vm.runInNewContext(runtime, {
         document,
         define(name, dependencies, factory) {
-            assert.equal(name, 'local_datcursoheatmap/calendar');
+            assert.equal(name, 'local_datacurso_heatmap/calendar');
             assert.equal(dependencies.length, 0);
             exports = factory();
         },
@@ -212,10 +212,10 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
  * above), so the actual fix is CSS: the status line must reserve a fixed min-height, so it never
  * changes size going from empty to holding a cell's status text, however long that text is.
  */
-test('styles.css reserves a fixed min-height for .local-datcursoheatmap-calendar-status, ' +
+test('styles.css reserves a fixed min-height for .local-datacurso-heatmap-calendar-status, ' +
     'so no hover interaction can change the calendar\'s layout', () => {
     const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
-    const rule = css.match(/\.local-datcursoheatmap-calendar-status\s*\{([^}]*)\}/);
-    assert.ok(rule, 'styles.css must define a rule for .local-datcursoheatmap-calendar-status');
+    const rule = css.match(/\.local-datacurso-heatmap-calendar-status\s*\{([^}]*)\}/);
+    assert.ok(rule, 'styles.css must define a rule for .local-datacurso-heatmap-calendar-status');
     assert.match(rule[1], /min-height\s*:/, 'the rule must set a min-height (fixed, non-zero space)');
 });

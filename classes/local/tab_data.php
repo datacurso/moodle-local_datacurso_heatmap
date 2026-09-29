@@ -14,18 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * Loads ONE tab's raw data from a {@see view_state} (report-export design D3/D4): the single
  * loader view.php and export.php share, moved verbatim out of view.php. The map tab's own matrix
- * stays fetched inside {@see \local_datcursoheatmap\output\report_page::map_context()}, so
+ * stays fetched inside {@see \local_datacurso_heatmap\output\report_page::map_context()}, so
  * load('map') carries no raw data.
  *
  * A tab whose viewer has no group access at all ({@see view_state::group_empty()}) fetches
  * NOTHING and says so via `noaccess`: group id 0 would otherwise mean "whole course".
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -132,7 +132,7 @@ final class tab_data {
                 // invalid/overlapping range" case; the DEFAULT range never overlaps, and if it
                 // somehow failed, "no comparison" is safer than an error nobody asked for.
                 if ($compare['submitted']) {
-                    $raw['error'] = get_string('invalidcomparerange', 'local_datcursoheatmap');
+                    $raw['error'] = get_string('invalidcomparerange', 'local_datacurso_heatmap');
                 }
             }
         }
@@ -217,7 +217,7 @@ final class tab_data {
      */
     private static function schema_ready(): bool {
         global $DB;
-        return $DB->get_manager()->table_exists('local_datcursoheatmap_state');
+        return $DB->get_manager()->table_exists('local_datacurso_heatmap_state');
     }
 
     /**
@@ -233,6 +233,6 @@ final class tab_data {
      * @return array{groupid: int, since: int, keys: string}
      */
     private static function pending(?array $pending, snapshot_pending $exception, int $since, int $groupid): array {
-        return \local_datcursoheatmap\output\filters_context::pending($pending, $exception, $since, $groupid);
+        return \local_datacurso_heatmap\output\filters_context::pending($pending, $exception, $since, $groupid);
     }
 }

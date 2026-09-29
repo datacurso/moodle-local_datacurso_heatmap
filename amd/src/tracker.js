@@ -16,7 +16,7 @@
 /**
  * Best-effort, element-based course telemetry. No page text or coordinates.
  *
- * @module     local_datcursoheatmap/tracker
+ * @module     local_datacurso_heatmap/tracker
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

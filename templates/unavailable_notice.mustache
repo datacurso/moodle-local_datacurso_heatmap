@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/unavailable_notice
+    @template local_datacurso_heatmap/unavailable_notice
 
     Shown by view.php instead of the report when the current course is disabled by admin-configured
     availability rules. settingsurl is only present for a viewer with moodle/site:config.
@@ -24,13 +24,13 @@
     {
         "title": "Heatmap no disponible",
         "body": "El heatmap no está disponible en este curso.",
-        "settingsurl": "https://example.org/admin/settings.php?section=local_datcursoheatmap"
+        "settingsurl": "https://example.org/admin/settings.php?section=local_datacurso_heatmap"
     }
 }}
-<div class="alert alert-info local-datcursoheatmap-unavailable" data-region="dchm-unavailable-notice">
+<div class="alert alert-info local-datacurso-heatmap-unavailable" data-region="dchm-unavailable-notice">
     <h3>{{title}}</h3>
     <p>{{body}}</p>
     {{#settingsurl}}
-    <p><a href="{{settingsurl}}">{{#str}}notavailable:adminlink, local_datcursoheatmap{{/str}}</a></p>
+    <p><a href="{{settingsurl}}">{{#str}}notavailable:adminlink, local_datacurso_heatmap{{/str}}</a></p>
     {{/settingsurl}}
 </div>

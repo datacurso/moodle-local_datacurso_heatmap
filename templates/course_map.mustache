@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/course_map
+    @template local_datacurso_heatmap/course_map
 
     The report's own, format-agnostic course map (D13/DD13): a flat/nested list of sections for
     every course format except singleactivity/social, which render their one trackable activity
@@ -31,8 +31,8 @@
         "singlecm": null
     }
 }}
-<section class="local-datcursoheatmap-map" data-region="course-map" aria-label="{{#str}}coursemap, local_datcursoheatmap{{/str}}">
-    {{#mappending}}{{> local_datcursoheatmap/snapshot_pending}}{{/mappending}}
+<section class="local-datacurso-heatmap-map" data-region="course-map" aria-label="{{#str}}coursemap, local_datacurso_heatmap{{/str}}">
+    {{#mappending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/mappending}}
     {{^mappending}}
     {{#suppressed}}
         <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
@@ -40,12 +40,12 @@
     {{^suppressed}}
         {{#issections}}
             {{#sections}}
-                {{> local_datcursoheatmap/map_section}}
+                {{> local_datacurso_heatmap/map_section}}
             {{/sections}}
         {{/issections}}
         {{#issingle}}
             {{#singlecm}}
-                {{> local_datcursoheatmap/map_cm}}
+                {{> local_datacurso_heatmap/map_cm}}
             {{/singlecm}}
         {{/issingle}}
     {{/suppressed}}

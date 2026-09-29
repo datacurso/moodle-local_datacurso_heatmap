@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\event;
+namespace local_datacurso_heatmap\event;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -22,13 +22,13 @@ defined('MOODLE_INTERNAL') || die();
  * Fired once a teacher/manager successfully downloads a report export (spec: "Optional
  * report_exported event"). Read-only (`crud` 'r'): a download changes nothing, it only reads.
  * Absence of any listener never affects the download itself (design: fire-and-forget, after the
- * file is already produced) -- see {@see \local_datcursoheatmap\local\export\request::handle()}.
+ * file is already produced) -- see {@see \local_datacurso_heatmap\local\export\request::handle()}.
  *
  * No `db/events.php` entry is needed: that file only registers OBSERVERS for events this plugin
  * listens to, never events it merely triggers (verified against this plugin's own db/events.php,
  * which holds nothing but the `$observers` array).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -49,7 +49,7 @@ final class report_exported extends \core\event\base {
      * @return string
      */
     public static function get_name(): string {
-        return get_string('event:reportexported', 'local_datcursoheatmap');
+        return get_string('event:reportexported', 'local_datacurso_heatmap');
     }
 
     /**
@@ -68,7 +68,7 @@ final class report_exported extends \core\event\base {
      * @return \moodle_url
      */
     public function get_url(): \moodle_url {
-        return new \moodle_url('/local/datcursoheatmap/view.php', ['courseid' => $this->courseid]);
+        return new \moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $this->courseid]);
     }
 
     /**

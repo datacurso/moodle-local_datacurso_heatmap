@@ -9,7 +9,7 @@
 /**
  * Course capabilities for DataCurso Heatmap.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -17,13 +17,13 @@
 defined('MOODLE_INTERNAL') || die();
 
 $capabilities = [
-    'local/datcursoheatmap:track' => [
+    'local/datacurso_heatmap:track' => [
         'riskbitmask' => RISK_PERSONAL,
         'captype' => 'write',
         'contextlevel' => CONTEXT_COURSE,
         'archetypes' => ['student' => CAP_ALLOW],
     ],
-    'local/datcursoheatmap:viewreport' => [
+    'local/datacurso_heatmap:viewreport' => [
         'riskbitmask' => RISK_PERSONAL,
         'captype' => 'read',
         'contextlevel' => CONTEXT_COURSE,
@@ -37,7 +37,7 @@ $capabilities = [
     // feature end-to-end (candidate list, send endpoint, capability check on both). Deliberately
     // NOT granted to a non-editing 'teacher' archetype (unlike viewreport above): sending a
     // message to students is a spam risk (RISK_SPAM), not just a read of aggregate data.
-    'local/datcursoheatmap:intervene' => [
+    'local/datacurso_heatmap:intervene' => [
         'riskbitmask' => RISK_PERSONAL | RISK_SPAM,
         'captype' => 'write',
         'contextlevel' => CONTEXT_COURSE,

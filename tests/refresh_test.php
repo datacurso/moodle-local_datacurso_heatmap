@@ -14,18 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\refresh;
-use local_datcursoheatmap\task\aggregate_now_adhoc;
+use local_datacurso_heatmap\local\refresh;
+use local_datacurso_heatmap\task\aggregate_now_adhoc;
 
 /**
  * "Actualizar ahora" request handling: capability gate and per-course throttle (D7/DD11).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\refresh
+ * @covers \local_datacurso_heatmap\local\refresh
  */
 final class refresh_test extends \advanced_testcase {
     /** A request within the throttle window queues the global adhoc aggregation. */
@@ -83,13 +83,13 @@ final class refresh_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        \local_datcursoheatmap\local\course_revision::bump([$course->id]);
-        $DB->set_field('local_datcursoheatmap_crev', 'dirty', 0, ['courseid' => $course->id]);
+        \local_datacurso_heatmap\local\course_revision::bump([$course->id]);
+        $DB->set_field('local_datacurso_heatmap_crev', 'dirty', 0, ['courseid' => $course->id]);
         $this->setUser($this->enrol_teacher($course));
 
         refresh::request($course->id);
 
-        $row = $DB->get_record('local_datcursoheatmap_crev', ['courseid' => $course->id]);
+        $row = $DB->get_record('local_datacurso_heatmap_crev', ['courseid' => $course->id]);
         $this->assertSame(1, (int) $row->dirty);
         $this->assertSame(1, (int) $row->datarev);
     }
@@ -101,12 +101,12 @@ final class refresh_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $this->setUser($this->enrol_teacher($course));
         refresh::request($course->id);
-        $DB->set_field('local_datcursoheatmap_crev', 'dirty', 0, ['courseid' => $course->id]);
+        $DB->set_field('local_datacurso_heatmap_crev', 'dirty', 0, ['courseid' => $course->id]);
 
         $result = refresh::request($course->id);
 
         $this->assertFalse($result['queued']);
-        $this->assertSame(0, (int) $DB->get_field('local_datcursoheatmap_crev', 'dirty', ['courseid' => $course->id]));
+        $this->assertSame(0, (int) $DB->get_field('local_datacurso_heatmap_crev', 'dirty', ['courseid' => $course->id]));
     }
 
     /** A disabled course's refresh request is rejected and nothing is queued. */
@@ -115,9 +115,9 @@ final class refresh_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $teacher = $this->enrol_teacher($course);
         $this->setUser($teacher);
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
-        \local_datcursoheatmap\local\availability::reset_cache();
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\availability::reset_cache();
 
         $this->expectException(\moodle_exception::class);
         try {

@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/map_cm
+    @template local_datacurso_heatmap/map_cm
 
     One heat cell. The number is always shown alongside the colour (spec Cross-Cutting/Color is
     never the only signal); "sin datos" replaces the number and colour entirely when the cm has no
@@ -36,16 +36,16 @@
         "currentnodata": false
     }
 }}
-<button type="button" class="local-datcursoheatmap-cm {{#currentnodata}}local-datcursoheatmap-cm-nodata{{/currentnodata}}"
+<button type="button" class="local-datacurso-heatmap-cm {{#currentnodata}}local-datacurso-heatmap-cm-nodata{{/currentnodata}}"
     data-region="map-cm" data-cmid="{{cmid}}" aria-pressed="false" tabindex="-1"
     {{^currentnodata}}data-bucket="{{currentlevelbucket}}"{{/currentnodata}}
-    aria-label="{{name}}: {{^currentnodata}}{{currentvalue}}{{/currentnodata}}{{#currentnodata}}{{#str}}nodata, local_datcursoheatmap{{/str}}{{/currentnodata}}">
-    {{#iconurl}}<span class="local-datcursoheatmap-cm-iconbadge"><img src="{{iconurl}}" alt="" class="local-datcursoheatmap-cm-icon"></span>{{/iconurl}}
-    <span class="local-datcursoheatmap-cm-name">{{name}}</span>
-    <span class="local-datcursoheatmap-cm-value">
+    aria-label="{{name}}: {{^currentnodata}}{{currentvalue}}{{/currentnodata}}{{#currentnodata}}{{#str}}nodata, local_datacurso_heatmap{{/str}}{{/currentnodata}}">
+    {{#iconurl}}<span class="local-datacurso-heatmap-cm-iconbadge"><img src="{{iconurl}}" alt="" class="local-datacurso-heatmap-cm-icon"></span>{{/iconurl}}
+    <span class="local-datacurso-heatmap-cm-name">{{name}}</span>
+    <span class="local-datacurso-heatmap-cm-value">
         {{^currentnodata}}{{currentvalue}}{{/currentnodata}}
-        {{#currentnodata}}<span class="local-datcursoheatmap-nodata-pattern" aria-hidden="true"></span>—{{/currentnodata}}
+        {{#currentnodata}}<span class="local-datacurso-heatmap-nodata-pattern" aria-hidden="true"></span>—{{/currentnodata}}
     </span>
-    {{^visible}}<span class="badge badge-secondary">{{#str}}hiddenmarker, local_datcursoheatmap{{/str}}</span>{{/visible}}
-    {{#restricted}}<span class="badge badge-secondary">{{#str}}restrictedmarker, local_datcursoheatmap{{/str}}</span>{{/restricted}}
+    {{^visible}}<span class="badge badge-secondary">{{#str}}hiddenmarker, local_datacurso_heatmap{{/str}}</span>{{/visible}}
+    {{#restricted}}<span class="badge badge-secondary">{{#str}}restrictedmarker, local_datacurso_heatmap{{/str}}</span>{{/restricted}}
 </button>

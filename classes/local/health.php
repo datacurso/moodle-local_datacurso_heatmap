@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -22,11 +22,11 @@ defined('MOODLE_INTERNAL') || die();
  * Aggregation health, for the `moodle/site:config` admin page (D15).
  *
  * Returns plain, pre-digested data (never rendered strings), so it stays unit-testable without a
- * string manager assumption: {@see \local_datcursoheatmap\local\health::summary()}'s `warnings`
+ * string manager assumption: {@see \local_datacurso_heatmap\local\health::summary()}'s `warnings`
  * entries are stable identifiers (e.g. `'stalelag'`), and the `health.php` page is the only place
  * that turns them into localized text.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -67,7 +67,7 @@ final class health {
     public static function summary(): array {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_state')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
             // Pre-upgrade site: the schema this panel reports on has not landed yet.
             return [
                 'available' => false,
@@ -119,9 +119,9 @@ final class health {
 
         return [
             'available' => true,
-            'rawrows' => $DB->count_records('local_datcursoheatmap_logs'),
-            'dailyrows' => $DB->count_records('local_datcursoheatmap_daily'),
-            'hourlyrows' => $DB->count_records('local_datcursoheatmap_hourly'),
+            'rawrows' => $DB->count_records('local_datacurso_heatmap_logs'),
+            'dailyrows' => $DB->count_records('local_datacurso_heatmap_daily'),
+            'hourlyrows' => $DB->count_records('local_datacurso_heatmap_hourly'),
             'lastrun' => state::get('lastrun', 0),
             'lastrunduration' => state::get('lastrunduration', 0),
             'rawlag' => $rawlag,
@@ -155,7 +155,7 @@ final class health {
      * @return bool True when the task appears to not be running on schedule.
      */
     private static function aggregate_task_not_running(): bool {
-        $task = \core\task\manager::get_scheduled_task(\local_datcursoheatmap\task\aggregate_task::class);
+        $task = \core\task\manager::get_scheduled_task(\local_datacurso_heatmap\task\aggregate_task::class);
         if ($task === false || $task->get_disabled()) {
             return false;
         }
@@ -177,8 +177,8 @@ final class health {
         if ($backfilldone) {
             return [false, 100];
         }
-        $minid = (int) ($DB->get_field_sql('SELECT MIN(id) FROM {local_datcursoheatmap_logs}') ?: 0);
-        $maxid = (int) ($DB->get_field_sql('SELECT MAX(id) FROM {local_datcursoheatmap_logs}') ?: 0);
+        $minid = (int) ($DB->get_field_sql('SELECT MIN(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
+        $maxid = (int) ($DB->get_field_sql('SELECT MAX(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
         if ($maxid <= $minid) {
             // Nothing to backfill (empty or single-row table).
             return [false, 100];

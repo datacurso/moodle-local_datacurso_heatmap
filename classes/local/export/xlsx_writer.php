@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -27,7 +27,7 @@ defined('MOODLE_INTERNAL') || die();
  * are ever called -- never `write()`, which auto-detects a leading "=" as a formula (formula
  * injection, design's own binding constraint).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -92,7 +92,7 @@ final class xlsx_writer {
      * @return string The line's value, or '' if not present.
      */
     private static function header_value(document $document, string $labelkey): string {
-        $label = get_string($labelkey, 'local_datcursoheatmap');
+        $label = get_string($labelkey, 'local_datacurso_heatmap');
         foreach ($document->headerlines as $line) {
             if ($line['label'] === $label) {
                 return (string) $line['value'];
@@ -135,7 +135,7 @@ final class xlsx_writer {
         // swatches), never below it -- same position {@see pdf_writer::render_section()} uses.
         if ($section->legend) {
             if ($section->legendunit) {
-                $sheet->write_string($row, 0, get_string('legend:caption', 'local_datcursoheatmap') . ' ' . $section->legendunit, ['italic' => 1]);
+                $sheet->write_string($row, 0, get_string('legend:caption', 'local_datacurso_heatmap') . ' ' . $section->legendunit, ['italic' => 1]);
                 $sheet->merge_row_no_wrap($row, $lastcol);
                 $row++;
             }
@@ -246,7 +246,7 @@ final class xlsx_writer {
     /**
      * A legend swatch's own format: {@see self::heat_format()} for a real bucket (1-6), or the
      * SAME grey {@see self::write_cell()} uses for a nodata cell when $level is 0 (the "— Sin
-     * datos" legend entry, {@see \local_datcursoheatmap\local\export\exporter::legend_with_nodata()}).
+     * datos" legend entry, {@see \local_datacurso_heatmap\local\export\exporter::legend_with_nodata()}).
      *
      * @param int $level Bucket, 0 (nodata) to 6.
      * @return array{bg_color: string, color?: string, bold?: int}

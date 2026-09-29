@@ -20,7 +20,7 @@
  * an old link in a doc, `$ADMIN` history -- is sent straight there instead of seeing a 404 or a
  * duplicate copy of the panel.
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -32,8 +32,8 @@ require_login();
 require_capability('moodle/site:config', context_system::instance());
 
 redirect(new moodle_url('/admin/settings.php', [
-    'section' => 'local_datcursoheatmap',
+    'section' => 'local_datacurso_heatmap',
     // Deep-links straight into the "Salud de datos" tab when theme_boost's tabbed settings page
     // is available; harmless extra query param otherwise (the flat-page fallback ignores it).
-    'activetab' => 'local_datcursoheatmap_health',
+    'activetab' => 'local_datacurso_heatmap_health',
 ]));

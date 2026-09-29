@@ -14,20 +14,20 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
-use local_datcursoheatmap\local\population;
-use local_datcursoheatmap\local\report;
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\report;
 
 /**
  * Round-5 UX rescope tests: the Before/After tab's new "Sección" column + KPI strip
  * ({@see report_page::export_compare()}), and the Findings tab's new severity/trend grouping
  * ({@see report_page::export_for_template()}'s `findingsgroups`).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\output\report_page
+ * @covers \local_datacurso_heatmap\output\report_page
  */
 final class ui5_compare_export_test extends \advanced_testcase {
     /**
@@ -62,7 +62,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
     /** @return \renderer_base A renderer instance; export_for_template() never actually uses it. */
     private function get_renderer(): \renderer_base {
         global $PAGE;
-        return $PAGE->get_renderer('local_datcursoheatmap');
+        return $PAGE->get_renderer('local_datacurso_heatmap');
     }
 
     /**
@@ -78,19 +78,19 @@ final class ui5_compare_export_test extends \advanced_testcase {
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1]);
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
 
         $now = time();
         $today = $now - ($now % DAYSECS);
         foreach ([$today - (2 * DAYSECS), $today] as $day) {
-            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $course->id, 'cmid' => $activity->cmid, 'userid' => $student->id,
                 'day' => $day, 'clicks' => 0, 'seconds' => 30, 'maxscroll' => 0, 'views' => 1,
                 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
             ]);
         }
         // The course page (cmid 0) too, so a row with no real cm also gets exported.
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => 0, 'userid' => $student->id,
             'day' => $today, 'clicks' => 0, 'seconds' => 10, 'maxscroll' => 0, 'views' => 1,
             'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
@@ -138,7 +138,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
         foreach ([$studenta, $studentb] as $student) {
             $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
         }
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
 
         $now = time();
         $today = $now - ($now % DAYSECS);
@@ -147,7 +147,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
         // "dropped": both students reached it BEFORE (100% reach), neither reaches it AFTER (0%
         // reach) -- a 100pp drop, comfortably past the 20pp threshold.
         foreach ([$studenta, $studentb] as $student) {
-            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $course->id, 'cmid' => $dropped->cmid, 'userid' => $student->id,
                 'day' => $beforeday, 'clicks' => 0, 'seconds' => 30, 'maxscroll' => 0, 'views' => 1,
                 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
@@ -156,7 +156,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
         // "steady": reached by both students in BOTH periods -- 0pp drop.
         foreach ([$beforeday, $today] as $day) {
             foreach ([$studenta, $studentb] as $student) {
-                $DB->insert_record('local_datcursoheatmap_daily', (object) [
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                     'courseid' => $course->id, 'cmid' => $steady->cmid, 'userid' => $student->id,
                     'day' => $day, 'clicks' => 0, 'seconds' => 30, 'maxscroll' => 0, 'views' => 1,
                     'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,

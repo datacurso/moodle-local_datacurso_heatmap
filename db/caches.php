@@ -21,7 +21,7 @@
  * aggregation revision so it invalidates without ever needing a full sweep. `refreshthrottle`
  * enforces the "actualizar ahora" rate limit per course.
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

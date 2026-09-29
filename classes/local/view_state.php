@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * The report's resolved request state: every tab's own period/group/cohort, the compare tab's
@@ -28,7 +28,7 @@ namespace local_datcursoheatmap\local;
  * on the view it always did. Nothing here is ever fatal: an invalid range or an inaccessible
  * group degrades to that tab's own default, with an error string for the page to show.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -227,7 +227,7 @@ final class view_state {
      * @return \moodle_url
      */
     public function url(?string $tab = null): \moodle_url {
-        $url = new \moodle_url('/local/datcursoheatmap/view.php', ['courseid' => $this->course->id] + $this->to_params());
+        $url = new \moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $this->course->id] + $this->to_params());
         if ($tab !== null) {
             $this->tab($tab);
             $url->set_anchor('dchm-tab=' . $tab);
@@ -320,7 +320,7 @@ final class view_state {
                 $compareto = $comparedates['to'];
                 $comparefrom = $comparedates['from'];
             } catch (\moodle_exception $exception) {
-                $compareerror = get_string('invalidcomparerange', 'local_datcursoheatmap');
+                $compareerror = get_string('invalidcomparerange', 'local_datacurso_heatmap');
             }
         } else {
             $comparedates = report::default_compare_range($cmpdates['from'], $cmpdates['to'], report::MAX_COMPARE_RANGE_DAYS);
@@ -348,7 +348,7 @@ final class view_state {
      * {@see report::MAX_COMPARE_RANGE_DAYS}), and a request past that cap is CLAMPED, never rejected
      * (report::date_filters()'s own "never throw" contract) -- the resolved result's own `clamped`/
      * `requestedfrom`/`maxdays` keys are what
-     * {@see \local_datcursoheatmap\output\filters_context::period_context()} turns into the visible
+     * {@see \local_datacurso_heatmap\output\filters_context::period_context()} turns into the visible
      * "Mostrando los últimos N días del rango elegido" notice.
      *
      * @param string $from Requested "from" date (already defaulted from the legacy param upstream).
@@ -363,7 +363,7 @@ final class view_state {
         } catch (\moodle_exception $exception) {
             return [
                 'dates' => report::date_filters('', '', $maxdays),
-                'error' => get_string('invaliddates', 'local_datcursoheatmap'),
+                'error' => get_string('invaliddates', 'local_datacurso_heatmap'),
             ];
         }
     }
@@ -412,7 +412,7 @@ final class view_state {
         try {
             return ['group' => report::group_filter($course, $groupid), 'error' => ''];
         } catch (\moodle_exception $exception) {
-            return ['group' => report::group_filter($course, 0), 'error' => get_string('invalidgroup', 'local_datcursoheatmap')];
+            return ['group' => report::group_filter($course, 0), 'error' => get_string('invalidgroup', 'local_datacurso_heatmap')];
         }
     }
 }

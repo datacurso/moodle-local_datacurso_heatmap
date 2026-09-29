@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/setting_availability_summary
+    @template local_datacurso_heatmap/setting_availability_summary
 
     The nosave "current effect" panel (classes/admin/setting_availability_summary.php): a live,
     server-rendered-first summary of the two availability cards' combined effect, plus a static
@@ -33,15 +33,15 @@
         "stringsjson": "{\"all\":\"El heatmap está disponible en todos los cursos.\"}"
     }
 }}
-<div class="local-datcursoheatmap-availability-summarycard">
-    <h4 class="local-datcursoheatmap-availability-summaryheading">{{summaryheading}}</h4>
-    <ul class="local-datcursoheatmap-availability-summary" aria-live="polite" data-region="dchm-availability-summary">
+<div class="local-datacurso-heatmap-availability-summarycard">
+    <h4 class="local-datacurso-heatmap-availability-summaryheading">{{summaryheading}}</h4>
+    <ul class="local-datacurso-heatmap-availability-summary" aria-live="polite" data-region="dchm-availability-summary">
         {{#summarylines}}
         <li>{{.}}</li>
         {{/summarylines}}
     </ul>
-    <div class="local-datcursoheatmap-availability-effects">
-        <h4 class="local-datcursoheatmap-availability-effectsheading">{{effectsheading}}</h4>
+    <div class="local-datacurso-heatmap-availability-effects">
+        <h4 class="local-datacurso-heatmap-availability-effectsheading">{{effectsheading}}</h4>
         <ul>
             {{#effects}}
             <li>{{text}}</li>

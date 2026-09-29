@@ -11,7 +11,7 @@
  *    mustache) include the tabfilters partial any more -- nothing filter-related is left loose in
  *    a tab panel.
  *
- * Run: node --test public/local/datcursoheatmap/tests/sidebar_filters_test.cjs
+ * Run: node --test public/local/datacurso_heatmap/tests/sidebar_filters_test.cjs
  */
 'use strict';
 
@@ -33,7 +33,7 @@ test('sidebar.mustache includes every tab\'s own filters form, one per tab', () 
     for (const tab of TABS) {
         assert.match(
             source,
-            new RegExp(`data-region="sidebar-filters-${tab}"[\\s\\S]{0,400}local_datcursoheatmap/tabfilters`),
+            new RegExp(`data-region="sidebar-filters-${tab}"[\\s\\S]{0,400}local_datacurso_heatmap/tabfilters`),
             `sidebar.mustache must include templates/tabfilters.mustache inside a ` +
             `[data-region="sidebar-filters-${tab}"] wrapper.`
         );
@@ -44,7 +44,7 @@ test('sidebar.mustache reads the calendar tab\'s filters from the nested calenda
     const source = readTemplate('sidebar.mustache');
     assert.match(
         source,
-        /\{\{#calendar\}\}\{\{#filters\}\}\{\{> local_datcursoheatmap\/tabfilters\}\}\{\{\/filters\}\}\{\{\/calendar\}\}/,
+        /\{\{#calendar\}\}\{\{#filters\}\}\{\{> local_datacurso_heatmap\/tabfilters\}\}\{\{\/filters\}\}\{\{\/calendar\}\}/,
         'the calendar tab\'s own filters context is nested under `calendar`, unlike the other three ' +
         'tabs (report_page.php\'s own export_calendar() docblock) -- the sidebar include must unwrap it.'
     );
@@ -65,9 +65,9 @@ test('filters live in the left sidebar; status, legends and AI live in the right
     const legendidx = infobar.indexOf('data-region="sidebar-legend"');
     const aiidx = infobar.indexOf('data-region="analysis-section"');
     assert.ok(statusidx < legendidx && legendidx < aiidx, 'infobar order must be status, legend, AI.');
-    const sidebaridx = report.indexOf('local_datcursoheatmap/sidebar');
+    const sidebaridx = report.indexOf('local_datacurso_heatmap/sidebar');
     const mainidx = report.indexOf('data-region="main"');
-    const infobaridx = report.indexOf('local_datcursoheatmap/infobar');
+    const infobaridx = report.indexOf('local_datacurso_heatmap/infobar');
     assert.ok(sidebaridx !== -1 && mainidx !== -1 && infobaridx !== -1, 'report must include sidebar, main and infobar.');
     assert.ok(sidebaridx < mainidx && mainidx < infobaridx, 'column order must be sidebar, main, infobar.');
 });
@@ -81,7 +81,7 @@ for (const [file, region] of [
     test(`${file}: no longer includes templates/tabfilters.mustache (moved to the sidebar)`, () => {
         const source = readTemplate(file);
         assert.ok(
-            !source.includes('local_datcursoheatmap/tabfilters'),
+            !source.includes('local_datacurso_heatmap/tabfilters'),
             `${file} must not include the tabfilters partial any more -- it belongs only in ` +
             `sidebar.mustache now (region checked for context: ${region}).`
         );
@@ -90,7 +90,7 @@ for (const [file, region] of [
 
 test('styles.css scopes each of the four sidebar filter containers to its own tab via data-active-tab', () => {
     for (const tab of TABS) {
-        const rule = `.local-datcursoheatmap:not([data-active-tab="${tab}"]) [data-region="sidebar-filters-${tab}"]`;
+        const rule = `.local-datacurso-heatmap:not([data-active-tab="${tab}"]) [data-region="sidebar-filters-${tab}"]`;
         assert.ok(
             stylescss.includes(rule),
             `styles.css must hide [data-region="sidebar-filters-${tab}"] whenever data-active-tab ` +
@@ -100,10 +100,10 @@ test('styles.css scopes each of the four sidebar filter containers to its own ta
 });
 
 test('styles.css gives the sidebar its own filter-card block styling', () => {
-    assert.match(stylescss, /\.local-datcursoheatmap-filtercard\s*\{/,
-        'a shared .local-datcursoheatmap-filtercard rule must exist for the per-concern cards.');
-    assert.match(stylescss, /\.local-datcursoheatmap-filtercard-heading\s*\{/,
-        'a shared .local-datcursoheatmap-filtercard-heading rule must exist for card headings.');
+    assert.match(stylescss, /\.local-datacurso-heatmap-filtercard\s*\{/,
+        'a shared .local-datacurso-heatmap-filtercard rule must exist for the per-concern cards.');
+    assert.match(stylescss, /\.local-datacurso-heatmap-filtercard-heading\s*\{/,
+        'a shared .local-datacurso-heatmap-filtercard-heading rule must exist for card headings.');
 });
 
 test('styles.css keeps the filters sidebar at ~25% (max 19rem) next to a ~25% infobar', () => {
@@ -124,9 +124,9 @@ test('tabfilters.mustache renders each filter concern as its own separate card',
     for (const card of cards) {
         assert.match(
             source,
-            new RegExp(`data-region="${card}"[^>]*class="[^"]*local-datcursoheatmap-filtercard\\b|` +
-                `class="[^"]*local-datcursoheatmap-filtercard\\b[^"]*"[^>]*data-region="${card}"`),
-            `tabfilters.mustache must render a .local-datcursoheatmap-filtercard for ${card}.`
+            new RegExp(`data-region="${card}"[^>]*class="[^"]*local-datacurso-heatmap-filtercard\\b|` +
+                `class="[^"]*local-datacurso-heatmap-filtercard\\b[^"]*"[^>]*data-region="${card}"`),
+            `tabfilters.mustache must render a .local-datacurso-heatmap-filtercard for ${card}.`
         );
     }
 });

@@ -18,13 +18,13 @@
  * Intervention recipient preview (spec P4/Visible, Deselectable Recipient List): resolves student
  * IDENTITIES (name only) for a criterion, so the teacher can review/deselect them before sending.
  * This is the ONLY path in the whole plugin that ever resolves an aggregate criterion back to
- * individual names -- gated by `local/datcursoheatmap:intervene`, never reachable from the
+ * individual names -- gated by `local/datacurso_heatmap:intervene`, never reachable from the
  * aggregate report data itself (spec P4/Capability Required to Intervene).
  *
  * A plain ajax/*.php endpoint, not a db/services.php external function (project rule this batch:
  * a new external function requires a version bump; an ajax endpoint does not).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -56,8 +56,8 @@ try {
     require_login($course, false, null, false, true);
     require_sesskey();
 
-    $range = \local_datcursoheatmap\local\report::date_filters($from, $to);
-    $candidates = \local_datcursoheatmap\local\intervention::candidates(
+    $range = \local_datacurso_heatmap\local\report::date_filters($from, $to);
+    $candidates = \local_datacurso_heatmap\local\intervention::candidates(
         $course, $cmid, $criterion, $range['start'], $range['end'], $groupid
     );
 
@@ -67,8 +67,8 @@ try {
     echo json_encode([
         'success' => true,
         'recipients' => $candidates,
-        'defaultsubject' => get_string('intervention:defaultsubject', 'local_datcursoheatmap', $activityname),
-        'defaultbody' => get_string('intervention:defaultbody', 'local_datcursoheatmap', (object) [
+        'defaultsubject' => get_string('intervention:defaultsubject', 'local_datacurso_heatmap', $activityname),
+        'defaultbody' => get_string('intervention:defaultbody', 'local_datacurso_heatmap', (object) [
             'activity' => $activityname,
             'course' => format_string($course->fullname),
         ]),

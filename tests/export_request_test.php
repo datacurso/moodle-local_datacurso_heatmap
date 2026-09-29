@@ -14,21 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
-use local_datcursoheatmap\event\report_exported;
-use local_datcursoheatmap\local\snapshot;
+use local_datacurso_heatmap\event\report_exported;
+use local_datacurso_heatmap\local\snapshot;
 
 /**
  * {@see request::handle()} mirrors the page's own security exactly (spec: "Security matches the
  * page exactly") and never computes inline on a download (design D5/serve-only).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\export\request
+ * @covers \local_datacurso_heatmap\local\export\request
  */
 final class export_request_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -58,7 +58,7 @@ final class export_request_test extends \advanced_testcase {
         $result = request::handle($course, 'map', 'xlsx');
 
         $this->assertArrayHasKey('redirect', $result, 'a teacher with no group must be redirected, not shown whole-course data');
-        $this->assertSame(get_string('export:nogroupaccess', 'local_datcursoheatmap'), $result['message']);
+        $this->assertSame(get_string('export:nogroupaccess', 'local_datacurso_heatmap'), $result['message']);
         $this->assertSame(\core\output\notification::NOTIFY_WARNING, $result['level']);
     }
 
@@ -69,8 +69,8 @@ final class export_request_test extends \advanced_testcase {
         // Kill switch: a brand-new course has no snapshot row yet, and serve-only mode would
         // otherwise always queue an adhoc build and redirect pending on the very first export.
         // This test asserts the SYNCHRONOUS, inline-compute path (design's own "Else" branch);
-        // {@see \local_datcursoheatmap\local\snapshot_serveonly_test} covers the pending path.
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        // {@see \local_datacurso_heatmap\local\snapshot_serveonly_test} covers the pending path.
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
 
         $sink = $this->redirectEvents();
         $result = request::handle($course, 'map', 'xlsx');
@@ -95,7 +95,7 @@ final class export_request_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
 
         $result = request::handle($course, 'calendar', 'pdf');
 
@@ -111,7 +111,7 @@ final class export_request_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
 
         $mapresult = request::handle($course, 'map', 'xlsx');
         $this->assertStringNotContainsString('-vs-', $mapresult['filename']);

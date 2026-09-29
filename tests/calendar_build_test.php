@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * UI round 8 (binding decision, replaces UX round 7's two-mode design): {@see calendar::build()}
@@ -23,10 +23,10 @@ namespace local_datcursoheatmap\local;
  * {@see calendar::daily_trend()} provides the distinct-active-student trend the chart below the
  * grid renders.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\calendar
+ * @covers \local_datacurso_heatmap\local\calendar
  */
 final class calendar_build_test extends \advanced_testcase {
     /**
@@ -50,7 +50,7 @@ final class calendar_build_test extends \advanced_testcase {
 
     /** A course + one trackable student, with `mincohortsize` relaxed to 1 so results are never suppressed. */
     private function course_with_one_student(): array {
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
@@ -60,7 +60,7 @@ final class calendar_build_test extends \advanced_testcase {
     /** Insert one hourly aggregate row. */
     private function insert_hourly(int $courseid, int $groupid, int $hourstart, int $activeusers): void {
         global $DB;
-        $DB->insert_record('local_datcursoheatmap_hourly', (object) [
+        $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
             'courseid' => $courseid,
             'groupid' => $groupid,
             'hourstart' => $hourstart,
@@ -72,7 +72,7 @@ final class calendar_build_test extends \advanced_testcase {
     /** Insert one daily aggregate row (used by {@see calendar::daily_trend()}). */
     private function insert_daily(int $courseid, int $userid, int $day): void {
         global $DB;
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid,
             'cmid' => 0,
             'userid' => $userid,
@@ -132,7 +132,7 @@ final class calendar_build_test extends \advanced_testcase {
 
         $first = $start->modify('10:00');
         $this->insert_hourly($course->id, 0, $first->getTimestamp(), 2);
-        \local_datcursoheatmap\local\state::set('wm_hour', $end->getTimestamp());
+        \local_datacurso_heatmap\local\state::set('wm_hour', $end->getTimestamp());
 
         $result = calendar::build($course, $start->getTimestamp(), $end->getTimestamp(), 0);
 
@@ -216,7 +216,7 @@ final class calendar_build_test extends \advanced_testcase {
     /** The daily trend is suppressed (k-anonymity) exactly like the grid, below the cohort floor. */
     public function test_daily_trend_is_suppressed_below_the_cohort_floor(): void {
         $this->resetAfterTest();
-        set_config('mincohortsize', 5, 'local_datcursoheatmap');
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');

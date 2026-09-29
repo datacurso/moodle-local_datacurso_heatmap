@@ -17,7 +17,7 @@
  * Finding cards (spec P2, item 3 UI/UX round 4: every card opens a CONSISTENT detail drawer, not
  * just the ones naming a real activity):
  * - An activity finding (`data-cmid`, cmid > 0) jumps to that activity's own map cell and clicks
- *   it, reusing local_datcursoheatmap/map's own click handling (which already dispatches
+ *   it, reusing local_datacurso_heatmap/map's own click handling (which already dispatches
  *   `dchm:select` with `type: 'cm'` and updates aria-pressed/keyboard focus) rather than
  *   re-implementing selection here.
  * - A course-page finding (`data-cmid="0"`) has no map cell to click at all (the course page is
@@ -35,7 +35,7 @@
  * button gives keyboard activation (Enter/Space) and focus handling for free, so this module only
  * ever wires a single `click` listener, never a manual `tabIndex`/`role`/`keydown` shim.
  *
- * @module     local_datcursoheatmap/findings
+ * @module     local_datacurso_heatmap/findings
  * @copyright  2026 DataCurso
  * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -44,7 +44,7 @@
  * Initialise finding-card interactivity.
  */
 export const init = () => {
-    const root = document.querySelector('[data-region="datcursoheatmap-report"]');
+    const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.findingsInitialised) {
         return;
     }
@@ -64,7 +64,7 @@ export const init = () => {
 
         button.addEventListener('click', () => {
             if (hassection) {
-                const textnode = card.querySelector('.local-datcursoheatmap-finding-text');
+                const textnode = card.querySelector('.local-datacurso-heatmap-finding-text');
                 root.dispatchEvent(new CustomEvent('dchm:select', {
                     detail: {
                         type: 'section',

@@ -14,9 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\report;
+use local_datacurso_heatmap\local\report;
 
 /**
  * Date-range shortcut presets (spec/UI round 3): 7/30/90-day shortcuts plus "Todo el curso", the
@@ -24,10 +24,10 @@ use local_datcursoheatmap\local\report;
  * cap for every tab; now each tab passes its own ceiling -- these tests exercise the default,
  * used by the map/findings tabs).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\report::period_presets
+ * @covers \local_datacurso_heatmap\local\report::period_presets
  */
 final class report_period_presets_test extends \advanced_testcase {
     /** The 7/30/90-day shortcuts always end today and span exactly that many days (inclusive). */

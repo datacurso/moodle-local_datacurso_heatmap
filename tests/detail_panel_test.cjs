@@ -81,7 +81,7 @@ function fixture() {
                 sectionnotyet: '{count} actividades sin visitas todavía.',
             },
             // Item 3 (finding-card consistency): the exact same tree
-            // {@see \local_datcursoheatmap\output\report_page::export_sections()} builds, plus the
+            // {@see \local_datacurso_heatmap\output\report_page::export_sections()} builds, plus the
             // course page's own detail payload -- both read by amd/src/detail_panel.js's
             // `openSection()`/`openCoursePage()`.
             sections: [
@@ -211,7 +211,7 @@ function fixture() {
     };
     document = {
         activeElement: triggerbutton,
-        querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; },
+        querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; },
         createElement(tag) { return styledElement(tag); },
     };
     return {
@@ -236,7 +236,7 @@ const loadAmd = document => {
         document,
         CustomEvent: CustomEventStub,
         define(name, dependencies, factory) {
-            assert.equal(name, 'local_datcursoheatmap/detail_panel');
+            assert.equal(name, 'local_datacurso_heatmap/detail_panel');
             assert.equal(dependencies.length, 0);
             exports = factory();
         },
@@ -318,7 +318,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         const {root, panel, backdrop} = run();
         root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(backdrop.hidden, false);
-        assert.equal(panel.classList.contains('local-datcursoheatmap-detail-open'), true);
+        assert.equal(panel.classList.contains('local-datacurso-heatmap-detail-open'), true);
     });
 
     test(`${implementation}: the "not yet opened" callout renders only when there is a notyet count`, () => {

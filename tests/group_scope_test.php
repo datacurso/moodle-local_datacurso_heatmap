@@ -14,9 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
-use local_datcursoheatmap\output\report_page;
+use local_datacurso_heatmap\output\report_page;
 
 /**
  * Security regression (report-export change, spec "Separate-groups teacher with no groups gets no
@@ -26,12 +26,12 @@ use local_datcursoheatmap\output\report_page;
  * course-wide aggregates. Primary guard: {@see view_state::group_empty()} (nothing is fetched).
  * Defensive guard: {@see report::require_group_scope()} inside every primitive.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\report
- * @covers \local_datcursoheatmap\local\view_state
- * @covers \local_datcursoheatmap\local\tab_data
+ * @covers \local_datacurso_heatmap\local\report
+ * @covers \local_datacurso_heatmap\local\view_state
+ * @covers \local_datacurso_heatmap\local\tab_data
  */
 final class group_scope_test extends \advanced_testcase {
     /** @var \stdClass Course (separate groups, forced). */
@@ -65,7 +65,7 @@ final class group_scope_test extends \advanced_testcase {
         $teacherrole = (int) $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
         $generator->enrol_user($this->teacher->id, $this->course->id, $teacherrole);
         $context = \context_course::instance($this->course->id);
-        assign_capability('local/datcursoheatmap:viewreport', CAP_ALLOW, $teacherrole, $context->id, true);
+        assign_capability('local/datacurso_heatmap:viewreport', CAP_ALLOW, $teacherrole, $context->id, true);
         assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $teacherrole, $context->id, true);
 
         $this->editor = $generator->create_user();
@@ -78,13 +78,13 @@ final class group_scope_test extends \advanced_testcase {
             if ($i < 3) {
                 $generator->create_group_member(['groupid' => $this->group->id, 'userid' => $student->id]);
             }
-            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $this->course->id, 'cmid' => $this->cmid, 'userid' => $student->id,
                 'day' => $now - ($now % DAYSECS), 'clicks' => 1, 'seconds' => 30, 'maxscroll' => 50,
                 'views' => 2, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
             ]);
         }
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         accesslib_clear_all_caches_for_unit_testing();
     }
 
@@ -148,7 +148,7 @@ final class group_scope_test extends \advanced_testcase {
     }
 
     public function test_kill_switch_path_is_guarded_too(): void {
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         report::reset_request_cache();
         $this->setUser($this->teacher);
         [$start, $end] = $this->window();
@@ -186,7 +186,7 @@ final class group_scope_test extends \advanced_testcase {
             'start' => $start, 'end' => $end, 'mapnoaccess' => true,
             'rawfindings' => [], 'rawtrendfindings' => [], 'rawcalendar' => null, 'rawcompare' => null,
         ]);
-        $context = $page->map_context($PAGE->get_renderer('local_datcursoheatmap'));
+        $context = $page->map_context($PAGE->get_renderer('local_datacurso_heatmap'));
         $this->assertTrue($context['mapnoaccess']);
         $this->assertSame(0, $context['population']);
         $this->assertSame([], $context['sections']);
@@ -203,7 +203,7 @@ final class group_scope_test extends \advanced_testcase {
             'rawfindings' => [], 'rawtrendfindings' => [], 'rawcalendar' => null, 'rawcompare' => null,
         ]);
         $this->assert_no_group_access(
-            fn() => $page->map_context($PAGE->get_renderer('local_datcursoheatmap')), 'map_context without mapnoaccess'
+            fn() => $page->map_context($PAGE->get_renderer('local_datacurso_heatmap')), 'map_context without mapnoaccess'
         );
     }
 

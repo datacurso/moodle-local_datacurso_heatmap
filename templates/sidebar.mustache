@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/sidebar
+    @template local_datacurso_heatmap/sidebar
 
     Left-hand column (~25%, sticky on desktop): the ACTIVE tab's own filters form
     (templates/tabfilters.mustache, split into small cards: Mostrando, Periodo, Comparar con,
@@ -25,11 +25,11 @@
 
     Example context (json):
     {
-        "formurl": "/local/datcursoheatmap/view.php",
+        "formurl": "/local/datacurso_heatmap/view.php",
         "courseid": 2
     }
 }}
-<aside class="local-datcursoheatmap-sidebar" data-region="sidebar" aria-label="{{#str}}sidebar:heading, local_datcursoheatmap{{/str}}">
+<aside class="local-datacurso-heatmap-sidebar" data-region="sidebar" aria-label="{{#str}}sidebar:heading, local_datacurso_heatmap{{/str}}">
     {{! Round-6 UX rescope: every tab's own filters form, moved here from its tab panel (see
         templates/tabfilters.mustache's own docblock). All four are always rendered server-side;
         each wrapping div is shown/hidden purely by CSS keyed off the root's data-active-tab
@@ -39,16 +39,16 @@
         context (report.mustache's own top level, unchanged since before this rescope); the
         calendar tab's own `filters` is nested one level under `calendar` instead, so that include
         below needs an extra wrapping section tag to unwrap it first. }}
-    <div class="local-datcursoheatmap-sidebar-filters" data-region="sidebar-filters-map">
-        {{#mapfilters}}{{> local_datcursoheatmap/tabfilters}}{{/mapfilters}}
+    <div class="local-datacurso-heatmap-sidebar-filters" data-region="sidebar-filters-map">
+        {{#mapfilters}}{{> local_datacurso_heatmap/tabfilters}}{{/mapfilters}}
     </div>
-    <div class="local-datcursoheatmap-sidebar-filters" data-region="sidebar-filters-calendar">
-        {{#calendar}}{{#filters}}{{> local_datcursoheatmap/tabfilters}}{{/filters}}{{/calendar}}
+    <div class="local-datacurso-heatmap-sidebar-filters" data-region="sidebar-filters-calendar">
+        {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/tabfilters}}{{/filters}}{{/calendar}}
     </div>
-    <div class="local-datcursoheatmap-sidebar-filters" data-region="sidebar-filters-compare">
-        {{#cmpfilters}}{{> local_datcursoheatmap/tabfilters}}{{/cmpfilters}}
+    <div class="local-datacurso-heatmap-sidebar-filters" data-region="sidebar-filters-compare">
+        {{#cmpfilters}}{{> local_datacurso_heatmap/tabfilters}}{{/cmpfilters}}
     </div>
-    <div class="local-datcursoheatmap-sidebar-filters" data-region="sidebar-filters-findings">
-        {{#fndfilters}}{{> local_datcursoheatmap/tabfilters}}{{/fndfilters}}
+    <div class="local-datacurso-heatmap-sidebar-filters" data-region="sidebar-filters-findings">
+        {{#fndfilters}}{{> local_datacurso_heatmap/tabfilters}}{{/fndfilters}}
     </div>
 </aside>

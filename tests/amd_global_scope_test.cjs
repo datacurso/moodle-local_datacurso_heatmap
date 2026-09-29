@@ -47,7 +47,7 @@ test('every amd/build/*.min.js loads together in one shared top-level scope with
 
     for (const file of files) {
         const name = file.replace(/\.min\.js$/, '');
-        const component = `local_datcursoheatmap/${name}`;
+        const component = `local_datacurso_heatmap/${name}`;
         assert.ok(registered.has(component), `${file} did not call define('${component}', ...)`);
         const exported = registered.get(component);
         assert.equal(typeof exported.init, 'function', `${component}'s export is missing init()`);

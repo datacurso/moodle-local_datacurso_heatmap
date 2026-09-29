@@ -14,9 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\admin;
+namespace local_datacurso_heatmap\admin;
 
-use local_datcursoheatmap\local\config;
+use local_datacurso_heatmap\local\config;
 
 /**
  * Wires an arbitrary validator into a plain {@see \admin_setting_configtext}, since core's own
@@ -24,19 +24,19 @@ use local_datcursoheatmap\local\config;
  * Used to finally connect {@see config::validate_aggretentiondays()} -- documented since the D15
  * batch that added it, but never actually called from any admin_setting until this class existed.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\admin\setting_configtext_validated
+ * @covers \local_datacurso_heatmap\admin\setting_configtext_validated
  */
 final class setting_configtext_validated_test extends \advanced_testcase {
     /**
      * B14 fix: `\admin_setting_configtext` (the parent this file's own SUT class extends) is only
      * defined once lib/adminlib.php is included -- unlike most core libs, it is NOT loaded by
      * Moodle's normal PHPUnit bootstrap. Without this, PHP's autoloader fails to declare
-     * `local_datcursoheatmap\admin\setting_configtext_validated` at all (its parent class is
+     * `local_datacurso_heatmap\admin\setting_configtext_validated` at all (its parent class is
      * missing at declaration time), which surfaced simply as "Class ... not found", not as a
-     * parent-class error. Same convention {@see \local_datcursoheatmap\local\upgrade_test} already
+     * parent-class error. Same convention {@see \local_datacurso_heatmap\local\upgrade_test} already
      * uses for upgradelib.php.
      */
     public static function setUpBeforeClass(): void {
@@ -58,32 +58,32 @@ final class setting_configtext_validated_test extends \advanced_testcase {
      */
     public function test_rejected_value_is_not_saved(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 14, 'local_datcursoheatmap');
+        set_config('retentiondays', 14, 'local_datacurso_heatmap');
         $setting = $this->make_aggretentiondays_setting();
 
         $error = $setting->write_setting('5');
 
         $this->assertNotSame('', $error);
         $this->assertEquals(config::DEFAULT_AGGREGATE_RETENTION_DAYS,
-            get_config('local_datcursoheatmap', 'aggretentiondays'));
+            get_config('local_datacurso_heatmap', 'aggretentiondays'));
     }
 
     /** A value the validator accepts is written through to config normally. */
     public function test_accepted_value_is_saved(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 14, 'local_datcursoheatmap');
+        set_config('retentiondays', 14, 'local_datacurso_heatmap');
         $setting = $this->make_aggretentiondays_setting();
 
         $error = $setting->write_setting('400');
 
         $this->assertSame('', $error);
-        $this->assertEquals(400, get_config('local_datcursoheatmap', 'aggretentiondays'));
+        $this->assertEquals(400, get_config('local_datacurso_heatmap', 'aggretentiondays'));
     }
 
     /** @return setting_configtext_validated As wired in settings.php for aggretentiondays. */
     private function make_aggretentiondays_setting(): setting_configtext_validated {
         return new setting_configtext_validated(
-            'local_datcursoheatmap/aggretentiondays',
+            'local_datacurso_heatmap/aggretentiondays',
             'Aggregate retention (days)',
             'desc',
             config::DEFAULT_AGGREGATE_RETENTION_DAYS,

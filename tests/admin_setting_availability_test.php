@@ -14,21 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\admin;
+namespace local_datacurso_heatmap\admin;
 
-use local_datcursoheatmap\local\config;
+use local_datacurso_heatmap\local\config;
 
 /**
  * Tests for {@see setting_availability} (design: Course/category availability).
  *
- * B14-style convention (see {@see \local_datcursoheatmap\admin\admin_setting_health_test}):
+ * B14-style convention (see {@see \local_datacurso_heatmap\admin\admin_setting_health_test}):
  * `\admin_setting` is only defined once `lib/adminlib.php` is included, which is NOT part of
  * Moodle's normal PHPUnit bootstrap.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\admin\setting_availability
+ * @covers \local_datacurso_heatmap\admin\setting_availability
  */
 final class admin_setting_availability_test extends \advanced_testcase {
     public static function setUpBeforeClass(): void {
@@ -42,7 +42,7 @@ final class admin_setting_availability_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $dbman = $DB->get_manager();
-        $dbman->drop_table(new \xmldb_table('local_datcursoheatmap_state'));
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_state'));
 
         try {
             $setting = $this->make_setting('course');
@@ -54,14 +54,14 @@ final class admin_setting_availability_test extends \advanced_testcase {
             $this->assertTrue($setting->is_related('availability by course'));
             $this->assertFalse($setting->is_related('some unrelated search term'));
         } finally {
-            $this->restore_table_from_install_xml('local_datcursoheatmap_state');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
         }
     }
 
     /** is_related() never matches the stored id CSV (design: "never the id CSV"). */
     public function test_is_related_never_matches_the_id_list(): void {
         $this->resetAfterTest();
-        set_config('courseids', '5,9', 'local_datcursoheatmap');
+        set_config('courseids', '5,9', 'local_datacurso_heatmap');
         $setting = $this->make_setting('course');
 
         $this->assertFalse($setting->is_related('5,9'));
@@ -75,8 +75,8 @@ final class admin_setting_availability_test extends \advanced_testcase {
         // settings.php-declared setting (unlike an existing site gaining a new setting later, which
         // shows the upgradesettings.php prompt instead), so 'coursemode'/'courseids' are NOT truly
         // unset by the time this test runs. Force the pre-feature state explicitly.
-        unset_config('coursemode', 'local_datcursoheatmap');
-        unset_config('courseids', 'local_datcursoheatmap');
+        unset_config('coursemode', 'local_datacurso_heatmap');
+        unset_config('courseids', 'local_datacurso_heatmap');
         $setting = $this->make_setting('course');
 
         $this->assertNull($setting->get_setting());
@@ -96,24 +96,24 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $setting = $this->make_setting('course');
         // A fresh PHPUnit site already has the installed default ('all') applied; assert the
         // rejected write leaves it UNCHANGED, rather than assuming a false/unset baseline.
-        $before = get_config('local_datcursoheatmap', 'coursemode');
+        $before = get_config('local_datacurso_heatmap', 'coursemode');
 
         $error = $setting->write_setting(['mode' => 'bogus', 'ids' => []]);
 
         $this->assertNotSame('', $error);
-        $this->assertSame($before, get_config('local_datcursoheatmap', 'coursemode'));
+        $this->assertSame($before, get_config('local_datacurso_heatmap', 'coursemode'));
     }
 
     /** "only" mode with an empty id list is rejected (spec: "Empty only-list rejected"). */
     public function test_write_setting_rejects_only_mode_with_no_ids(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
-        $before = get_config('local_datcursoheatmap', 'coursemode');
+        $before = get_config('local_datacurso_heatmap', 'coursemode');
 
         $error = $setting->write_setting(['mode' => 'only', 'ids' => []]);
 
         $this->assertNotSame('', $error);
-        $this->assertSame($before, get_config('local_datcursoheatmap', 'coursemode'));
+        $this->assertSame($before, get_config('local_datacurso_heatmap', 'coursemode'));
     }
 
     /** More than MAX_IDS ids is rejected. */
@@ -142,7 +142,7 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertSame('', $error);
         // parse_ids() always returns ints; the generator's course id is not guaranteed to already
         // be one.
-        $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datcursoheatmap', 'courseids')));
+        $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datacurso_heatmap', 'courseids')));
     }
 
     /** A valid save writes both keys and each write leaves its own config_log row. */
@@ -155,14 +155,14 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $error = $setting->write_setting(['mode' => 'only', 'ids' => [$course->id]]);
 
         $this->assertSame('', $error);
-        $this->assertSame('only', get_config('local_datcursoheatmap', 'coursemode'));
+        $this->assertSame('only', get_config('local_datacurso_heatmap', 'coursemode'));
         // parse_ids() always returns ints; the generator's course id is not guaranteed to already
         // be one.
-        $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datcursoheatmap', 'courseids')));
+        $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datacurso_heatmap', 'courseids')));
 
-        $logged = $DB->get_records('config_log', ['plugin' => 'local_datcursoheatmap', 'name' => 'coursemode']);
+        $logged = $DB->get_records('config_log', ['plugin' => 'local_datacurso_heatmap', 'name' => 'coursemode']);
         $this->assertNotEmpty($logged);
-        $logged = $DB->get_records('config_log', ['plugin' => 'local_datcursoheatmap', 'name' => 'courseids']);
+        $logged = $DB->get_records('config_log', ['plugin' => 'local_datacurso_heatmap', 'name' => 'courseids']);
         $this->assertNotEmpty($logged);
     }
 
@@ -177,7 +177,7 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertSame('', $error);
         // parse_ids() always returns ints; the generator's course id is not guaranteed to already
         // be one.
-        $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datcursoheatmap', 'courseids')));
+        $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datacurso_heatmap', 'courseids')));
     }
 
     /** output_html() renders 3 radios, marks the selected one, and hides the picker under 'all'. */
@@ -198,7 +198,7 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
         admin_get_root(true)->errors[$setting->get_full_name()] = (object) [
-            'error' => get_string('setting:availability:error:mode', 'local_datcursoheatmap'),
+            'error' => get_string('setting:availability:error:mode', 'local_datacurso_heatmap'),
         ];
 
         $html = $setting->output_html(['mode' => 'bogus', 'ids' => []]);
@@ -227,9 +227,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
      */
     private function make_setting(string $kind): setting_availability {
         return new setting_availability(
-            "local_datcursoheatmap/{$kind}availability",
-            get_string("setting:{$kind}availability", 'local_datcursoheatmap'),
-            get_string("setting:{$kind}availability_desc", 'local_datcursoheatmap'),
+            "local_datacurso_heatmap/{$kind}availability",
+            get_string("setting:{$kind}availability", 'local_datacurso_heatmap'),
+            get_string("setting:{$kind}availability_desc", 'local_datacurso_heatmap'),
             $kind
         );
     }
@@ -249,7 +249,7 @@ final class admin_setting_availability_test extends \advanced_testcase {
         if ($dbman->table_exists($table)) {
             return;
         }
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }

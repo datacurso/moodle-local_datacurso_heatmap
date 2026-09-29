@@ -17,7 +17,7 @@
 /**
  * Core events observed by DataCurso Heatmap.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -27,6 +27,6 @@ defined('MOODLE_INTERNAL') || die();
 $observers = [
     [
         'eventname' => '\\core\\event\\course_deleted',
-        'callback' => '\\local_datcursoheatmap\\observer::course_deleted',
+        'callback' => '\\local_datacurso_heatmap\\observer::course_deleted',
     ],
 ];

@@ -14,19 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\event;
+namespace local_datacurso_heatmap\event;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Fired once a teacher/manager sends a follow-up intervention (spec P4), strictly AFTER the
  * intervention/intrecip rows are committed and outside any DB transaction (spec P4/Message Send
- * and Event Outside Transaction) -- see {@see \local_datcursoheatmap\local\intervention::send()}.
+ * and Event Outside Transaction) -- see {@see \local_datacurso_heatmap\local\intervention::send()}.
  *
  * Carries no recipient identities at all: `other.recipientcount` is the only headcount, matching
  * every other aggregate-only surface this plugin exposes (spec P4/Aggregate-Only Reporting).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -39,7 +39,7 @@ final class intervention_sent extends \core\event\base {
     protected function init(): void {
         $this->data['crud'] = 'c';
         $this->data['edulevel'] = self::LEVEL_TEACHING;
-        $this->data['objecttable'] = 'local_datcursoheatmap_interventions';
+        $this->data['objecttable'] = 'local_datacurso_heatmap_interventions';
     }
 
     /**
@@ -48,7 +48,7 @@ final class intervention_sent extends \core\event\base {
      * @return string
      */
     public static function get_name(): string {
-        return get_string('event:interventionsent', 'local_datcursoheatmap');
+        return get_string('event:interventionsent', 'local_datacurso_heatmap');
     }
 
     /**

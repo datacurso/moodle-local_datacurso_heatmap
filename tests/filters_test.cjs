@@ -46,7 +46,7 @@ function fixture(islandtext) {
             return [];
         },
     };
-    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; }};
+    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
     return {root, select, selectListeners, dispatched, document, unitnode, metrichidden};
 }
 
@@ -148,7 +148,7 @@ function tabFormFixture() {
             return [];
         },
     };
-    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; }};
+    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
     return {
         root, document, form, requestSubmitCalls, fromInput, toInput, customRange, periodLinks, cohortRadio, groupSelect,
         compareFromInput, compareToInput, compareCustomRange, comparePresetRadios,
@@ -163,7 +163,7 @@ const loadAmd = document => {
             constructor(type, init) { this.type = type; this.detail = init && init.detail; }
         },
         define(name, dependencies, factory) {
-            assert.equal(name, 'local_datcursoheatmap/filters');
+            assert.equal(name, 'local_datacurso_heatmap/filters');
             assert.equal(dependencies.length, 0);
             exports = factory();
         },

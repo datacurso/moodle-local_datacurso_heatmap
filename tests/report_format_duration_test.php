@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -24,10 +24,10 @@ defined('MOODLE_INTERNAL') || die();
  * zero-length DURATION (as opposed to an elapsed-since-an-instant lag). report::format_duration()
  * must never produce that word for a duration.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\report::format_duration
+ * @covers \local_datacurso_heatmap\local\report::format_duration
  */
 final class report_format_duration_test extends \advanced_testcase {
     /** A zero-second duration must never render as core's "now"/"ahora". */
@@ -36,7 +36,7 @@ final class report_format_duration_test extends \advanced_testcase {
 
         $result = report::format_duration(0);
 
-        $this->assertSame(get_string('duration:zero', 'local_datcursoheatmap'), $result);
+        $this->assertSame(get_string('duration:zero', 'local_datacurso_heatmap'), $result);
         $this->assertStringNotContainsString('now', strtolower($result));
     }
 

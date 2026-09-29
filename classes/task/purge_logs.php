@@ -14,11 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\task;
+namespace local_datacurso_heatmap\task;
 
-use local_datcursoheatmap\local\config;
-use local_datcursoheatmap\local\course_revision;
-use local_datcursoheatmap\local\state;
+use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\course_revision;
+use local_datacurso_heatmap\local\state;
 
 /**
  * Delete interaction events and daily/hourly aggregates after their automatic retention periods.
@@ -34,7 +34,7 @@ use local_datcursoheatmap\local\state;
  * the live, shared site and runs on cron TONIGHT, before the B1/B2 schema (`_state`, `_daily`,
  * `_hourly`) exists there. Without these guards, an ordinary cron tick would fatal.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -60,7 +60,7 @@ class purge_logs extends \core\task\scheduled_task {
      * @return string Task name.
      */
     public function get_name(): string {
-        return get_string('task:purge_logs', 'local_datcursoheatmap');
+        return get_string('task:purge_logs', 'local_datacurso_heatmap');
     }
 
     /**
@@ -76,9 +76,9 @@ class purge_logs extends \core\task\scheduled_task {
         $deleted = $this->purge_before($now - config::retention_days() * DAYSECS);
 
         $aggcutoff = null;
-        if ($DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
-            $dailydeleted = $this->purge_table_before('local_datcursoheatmap_daily', 'day', $aggcutoff);
+            $dailydeleted = $this->purge_table_before('local_datacurso_heatmap_daily', 'day', $aggcutoff);
             $deleted += $dailydeleted;
             // Report-snapshots (design/Kill switch / Privacy / Deletion): findings' prior window
             // reaches 360 days back, so with a shorter aggregate retention, deleting daily rows
@@ -87,16 +87,16 @@ class purge_logs extends \core\task\scheduled_task {
                 course_revision::bump_all();
             }
         }
-        if ($DB->get_manager()->table_exists('local_datcursoheatmap_hourly')) {
+        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_hourly')) {
             $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;
-            $deleted += $this->purge_table_before('local_datcursoheatmap_hourly', 'hourstart', $aggcutoff);
+            $deleted += $this->purge_table_before('local_datacurso_heatmap_hourly', 'hourstart', $aggcutoff);
         }
-        if ($DB->get_manager()->table_exists('local_datcursoheatmap_frustkind')) {
+        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_frustkind')) {
             $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;
-            $deleted += $this->purge_table_before('local_datcursoheatmap_frustkind', 'day', $aggcutoff);
+            $deleted += $this->purge_table_before('local_datacurso_heatmap_frustkind', 'day', $aggcutoff);
         }
 
-        if ($DB->get_manager()->table_exists('local_datcursoheatmap_state')) {
+        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
             state::set('lastpurge', $now);
             state::set('lastpurgerows', $deleted);
         }
@@ -119,8 +119,8 @@ class purge_logs extends \core\task\scheduled_task {
     public function purge_before(int $cutoff): int {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_state')) {
-            return $this->purge_table_before('local_datcursoheatmap_logs', 'timecreated', $cutoff);
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
+            return $this->purge_table_before('local_datacurso_heatmap_logs', 'timecreated', $cutoff);
         }
 
         $wmrawid = state::get('wm_rawid', 0);
@@ -134,14 +134,14 @@ class purge_logs extends \core\task\scheduled_task {
 
         $deleted = 0;
         do {
-            $records = $DB->get_records_select('local_datcursoheatmap_logs',
+            $records = $DB->get_records_select('local_datacurso_heatmap_logs',
                 'timecreated < :cutoff AND id <= :wmrawid',
                 ['cutoff' => $safecutoff, 'wmrawid' => $wmrawid],
                 'timecreated ASC, id ASC', 'id', 0, self::DELETE_BATCH_SIZE);
             if (!$records) {
                 break;
             }
-            $DB->delete_records_list('local_datcursoheatmap_logs', 'id', array_keys($records));
+            $DB->delete_records_list('local_datacurso_heatmap_logs', 'id', array_keys($records));
             $deleted += count($records);
         } while (count($records) === self::DELETE_BATCH_SIZE);
         return $deleted;

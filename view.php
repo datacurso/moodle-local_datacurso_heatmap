@@ -23,42 +23,42 @@
  * unprefixed from/to/groupid/cohort/metric params still work as the default for every tab.
  *
  * Report-export change (design D1-D3): this is a thin controller. All request parsing lives in
- * {@see \local_datcursoheatmap\local\view_state} and all tab loading in
- * {@see \local_datcursoheatmap\local\tab_data}, the SAME code export.php uses, so a download
+ * {@see \local_datacurso_heatmap\local\view_state} and all tab loading in
+ * {@see \local_datacurso_heatmap\local\tab_data}, the SAME code export.php uses, so a download
  * always reproduces the view on screen. A separate-groups teacher without any group fetches
  * nothing on any tab (view_state::group_empty()), never whole-course numbers.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 require_once(__DIR__ . '/../../config.php');
 
-use local_datcursoheatmap\ai\datacurso_provider;
-use local_datcursoheatmap\local\availability;
-use local_datcursoheatmap\local\course_revision;
-use local_datcursoheatmap\local\logstore;
-use local_datcursoheatmap\local\report;
-use local_datcursoheatmap\local\snapshot;
-use local_datcursoheatmap\local\state;
-use local_datcursoheatmap\local\tab_data;
-use local_datcursoheatmap\local\view_state;
-use local_datcursoheatmap\output\filters_context;
-use local_datcursoheatmap\output\report_page;
-use local_datcursoheatmap\output\unavailable_notice;
+use local_datacurso_heatmap\ai\datacurso_provider;
+use local_datacurso_heatmap\local\availability;
+use local_datacurso_heatmap\local\course_revision;
+use local_datacurso_heatmap\local\logstore;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\state;
+use local_datacurso_heatmap\local\tab_data;
+use local_datacurso_heatmap\local\view_state;
+use local_datacurso_heatmap\output\filters_context;
+use local_datacurso_heatmap\output\report_page;
+use local_datacurso_heatmap\output\unavailable_notice;
 
 $courseid = required_param('courseid', PARAM_INT);
 $course = get_course($courseid);
 require_login($course);
 $context = context_course::instance($courseid);
-require_capability('local/datcursoheatmap:viewreport', $context);
+require_capability('local/datacurso_heatmap:viewreport', $context);
 
 if (!availability::is_enabled($courseid, (int) $course->category)) {
-    $PAGE->set_url(new moodle_url('/local/datcursoheatmap/view.php', ['courseid' => $courseid]));
+    $PAGE->set_url(new moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $courseid]));
     $PAGE->set_context($context);
     $PAGE->set_pagelayout('report');
-    $PAGE->set_title(get_string('pluginname', 'local_datcursoheatmap'));
+    $PAGE->set_title(get_string('pluginname', 'local_datacurso_heatmap'));
     $PAGE->set_heading($course->fullname);
     echo $OUTPUT->header();
     echo $OUTPUT->render(new unavailable_notice(has_capability('moodle/site:config', context_system::instance())));
@@ -90,15 +90,15 @@ $allparams = $state->to_params();
 unset($allparams['cmpsort']);
 $tabownkeys = view_state::OWNKEYS;
 
-$url = new moodle_url('/local/datcursoheatmap/view.php', ['courseid' => $courseid] + $allparams);
+$url = new moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $courseid] + $allparams);
 $PAGE->set_url($url);
 $PAGE->set_context($context);
 $PAGE->set_course($course);
 $PAGE->set_pagelayout('report');
-$PAGE->set_title(get_string('reporttitle', 'local_datcursoheatmap'));
+$PAGE->set_title(get_string('reporttitle', 'local_datacurso_heatmap'));
 $PAGE->set_heading(format_string($course->fullname));
 
-$schemaready = $DB->get_manager()->table_exists('local_datcursoheatmap_state');
+$schemaready = $DB->get_manager()->table_exists('local_datacurso_heatmap_state');
 
 $cmpdata = tab_data::load($state, 'compare', $pendingsince);
 $fnddata = tab_data::load($state, 'findings', $pendingsince);
@@ -109,29 +109,29 @@ $analysis = '';
 $analysissubmitted = optional_param('analysis', false, PARAM_BOOL);
 if ($analysissubmitted) {
     if (!data_submitted()) {
-        throw new moodle_exception('invalidrequest', 'local_datcursoheatmap');
+        throw new moodle_exception('invalidrequest', 'local_datacurso_heatmap');
     }
     require_sesskey();
     $legacydata = report::get_data($course, $dates['start'], $dates['end'], $groups['groupid']);
     $provider = new datacurso_provider();
     $analysis = $provider->get_course_analysis($courseid, $legacydata, $findings);
     if ($analysis === null || $analysis === '') {
-        $analysis = get_string('ainotconfigured', 'local_datcursoheatmap');
+        $analysis = get_string('ainotconfigured', 'local_datacurso_heatmap');
     }
 }
 
 // Shared building blocks for every tab's own tabfilters context. UI round 8: each tab enforces its
 // OWN max span, so presets and the "Todo el curso" label are built per tab's own maxdays.
-$formurl = (new moodle_url('/local/datcursoheatmap/view.php'))->out(false);
+$formurl = (new moodle_url('/local/datacurso_heatmap/view.php'))->out(false);
 $cohortlabels = [
-    'all' => get_string('cohort:all', 'local_datcursoheatmap'),
-    'high' => get_string('cohort:high', 'local_datcursoheatmap'),
-    'risk' => get_string('cohort:risk', 'local_datcursoheatmap'),
+    'all' => get_string('cohort:all', 'local_datacurso_heatmap'),
+    'high' => get_string('cohort:high', 'local_datacurso_heatmap'),
+    'risk' => get_string('cohort:risk', 'local_datacurso_heatmap'),
 ];
 $shortdateformat = get_string('strftimedateshort', 'core_langconfig');
 $cmpcomparesummary = '';
 if ($compare['dates'] !== null) {
-    $cmpcomparesummary = get_string('compare:summary', 'local_datcursoheatmap', (object) [
+    $cmpcomparesummary = get_string('compare:summary', 'local_datacurso_heatmap', (object) [
         'currentfrom' => userdate($cmp['dates']['start'], $shortdateformat),
         'currentto' => userdate($cmp['dates']['end'] - DAYSECS, $shortdateformat),
         'comparefrom' => userdate($compare['dates']['start'], $shortdateformat),
@@ -148,10 +148,10 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     $noaccess = $state->group_empty($tabname);
     $presets = report::period_presets($course, $tab['maxdays']);
     $periodlabels = [
-        '7' => get_string('period:7', 'local_datcursoheatmap'),
-        '30' => get_string('period:30', 'local_datcursoheatmap'),
-        '90' => get_string('period:90', 'local_datcursoheatmap'),
-        'all' => get_string('period:all', 'local_datcursoheatmap', $tab['maxdays']),
+        '7' => get_string('period:7', 'local_datacurso_heatmap'),
+        '30' => get_string('period:30', 'local_datacurso_heatmap'),
+        '90' => get_string('period:90', 'local_datacurso_heatmap'),
+        'all' => get_string('period:all', 'local_datacurso_heatmap', $tab['maxdays']),
     ];
     $periodctx = filters_context::period_context($prefix, $tabname, $presets, $periodlabels, $tab['dates'], $allparams, $courseid);
     $groupctx = filters_context::group_options($tab['group'], $context);
@@ -208,8 +208,8 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
 $lastrun = $schemaready ? state::get('lastrun', 0) : 0;
 $logstoreenabled = logstore::is_enabled();
 $freshnesstext = $lastrun
-    ? get_string('freshnessago', 'local_datcursoheatmap', format_time(time() - $lastrun))
-    : get_string('freshnessunknown', 'local_datcursoheatmap');
+    ? get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $lastrun))
+    : get_string('freshnessunknown', 'local_datacurso_heatmap');
 
 $template = [
     'courseid' => $courseid,
@@ -223,7 +223,7 @@ $template = [
     'analysissubmitted' => $analysissubmitted,
     'schemaready' => $schemaready,
     'freshnesstext' => $freshnesstext,
-    'refreshurl' => (new moodle_url('/local/datcursoheatmap/ajax/refresh.php'))->out(false),
+    'refreshurl' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh.php'))->out(false),
     'logstorepartial' => !$logstoreenabled,
     'start' => $dates['start'],
     'end' => $dates['end'],
@@ -254,40 +254,40 @@ $page = new report_page($course, $state->metric(), $map['cohort'], $groups['grou
 
 // Each module is a small, independent AMD unit wired through DOM custom events rather than
 // RequireJS dependencies between them, so every module stays self-contained and testable.
-$PAGE->requires->js_call_amd('local_datcursoheatmap/report', 'init', [[
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
     'labels' => [
-        'refreshqueued' => get_string('refreshqueued', 'local_datcursoheatmap'),
-        'refreshthrottled' => get_string('refreshthrottled', 'local_datcursoheatmap', '%d'),
-        'refresherror' => get_string('refresherror', 'local_datcursoheatmap'),
-        'nodata' => get_string('nodata', 'local_datcursoheatmap'),
+        'refreshqueued' => get_string('refreshqueued', 'local_datacurso_heatmap'),
+        'refreshthrottled' => get_string('refreshthrottled', 'local_datacurso_heatmap', '%d'),
+        'refresherror' => get_string('refresherror', 'local_datacurso_heatmap'),
+        'nodata' => get_string('nodata', 'local_datacurso_heatmap'),
     ],
 ]]);
 if ($snapshotsavailable) {
     // Report snapshots: polls every per-tab "Calculando…" block and reloads once its build is
     // ready; a no-op when the page has no such block.
-    $PAGE->requires->js_call_amd('local_datcursoheatmap/report', 'initPending', [[
-        'endpoint' => (new moodle_url('/local/datcursoheatmap/ajax/snapshot_status.php'))->out(false),
+    $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'initPending', [[
+        'endpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/snapshot_status.php'))->out(false),
         'courseid' => $courseid,
         'sesskey' => sesskey(),
         'interval' => 5000,
         'maxtries' => 36,
         'labels' => [
-            'timeout' => get_string('snapshotpendingtimeout', 'local_datcursoheatmap'),
+            'timeout' => get_string('snapshotpendingtimeout', 'local_datacurso_heatmap'),
         ],
     ]]);
 }
-$PAGE->requires->js_call_amd('local_datcursoheatmap/map', 'init');
-$PAGE->requires->js_call_amd('local_datcursoheatmap/filters', 'init');
-$PAGE->requires->js_call_amd('local_datcursoheatmap/detail_panel', 'init');
-$PAGE->requires->js_call_amd('local_datcursoheatmap/intervention_modal', 'init');
-$PAGE->requires->js_call_amd('local_datcursoheatmap/findings', 'init');
-$PAGE->requires->js_call_amd('local_datcursoheatmap/compare', 'init');
-$PAGE->requires->js_call_amd('local_datcursoheatmap/calendar', 'init');
-$PAGE->requires->js_call_amd('local_datcursoheatmap/tabs', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/map', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/filters', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/detail_panel', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/intervention_modal', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/findings', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/compare', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/calendar', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/tabs', 'init');
 
-/** @var \local_datcursoheatmap\output\renderer $renderer */
-$renderer = $PAGE->get_renderer('local_datcursoheatmap');
+/** @var \local_datacurso_heatmap\output\renderer $renderer */
+$renderer = $PAGE->get_renderer('local_datacurso_heatmap');
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('reporttitle', 'local_datcursoheatmap'));
+echo $OUTPUT->heading(get_string('reporttitle', 'local_datacurso_heatmap'));
 echo $renderer->render_report_page($page);
 echo $OUTPUT->footer();

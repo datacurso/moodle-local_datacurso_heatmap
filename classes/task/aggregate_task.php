@@ -14,17 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\task;
+namespace local_datacurso_heatmap\task;
 
 /**
  * Scheduled incremental aggregation: merges raw-log and logstore deltas into daily aggregates.
  *
  * Runs every 15 minutes by default (see db/tasks.php); its actual work is bounded per run by
- * {@see \local_datcursoheatmap\local\config::aggregate_timelimit()} and delegated entirely to
- * {@see \local_datcursoheatmap\local\aggregator::run()}, which this class shares with the
+ * {@see \local_datacurso_heatmap\local\config::aggregate_timelimit()} and delegated entirely to
+ * {@see \local_datacurso_heatmap\local\aggregator::run()}, which this class shares with the
  * "actualizar ahora" ad-hoc task via the same lock resource.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -35,7 +35,7 @@ class aggregate_task extends \core\task\scheduled_task {
      * @return string Task name.
      */
     public function get_name(): string {
-        return get_string('task:aggregate_task', 'local_datcursoheatmap');
+        return get_string('task:aggregate_task', 'local_datacurso_heatmap');
     }
 
     /**
@@ -44,7 +44,7 @@ class aggregate_task extends \core\task\scheduled_task {
      * @return void
      */
     public function execute(): void {
-        $deadline = time() + \local_datcursoheatmap\local\config::aggregate_timelimit();
-        \local_datcursoheatmap\local\aggregator::run($deadline);
+        $deadline = time() + \local_datacurso_heatmap\local\config::aggregate_timelimit();
+        \local_datacurso_heatmap\local\aggregator::run($deadline);
     }
 }

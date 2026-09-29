@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -36,7 +36,7 @@ require_once($CFG->libdir . '/excellib.class.php');
  * `send_file()`. This subclass never calls close() at all -- it drives the SAME protected
  * `$objspreadsheet` (stable across 4.5-5.1) through its own IOFactory writer instead.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

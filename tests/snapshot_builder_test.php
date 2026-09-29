@@ -14,17 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Snapshot bundle builder + bounded cron prebuild stage (design: snapshot_builder.php).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\snapshot_builder
+ * @covers \local_datacurso_heatmap\local\snapshot_builder
  */
 final class snapshot_builder_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -44,7 +44,7 @@ final class snapshot_builder_test extends \advanced_testcase {
         $ok = snapshot_builder::build_course($course, new \DateTimeZone('UTC'));
 
         $this->assertTrue($ok);
-        $rows = $DB->get_records('local_datcursoheatmap_snap', ['courseid' => $course->id], '', 'viewkey');
+        $rows = $DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $course->id], '', 'viewkey');
         $keys = array_keys($rows);
         foreach (['matrix:start180', 'matrix:last30', 'matrix:last7', 'matrix:prev30',
                   'findings:start180', 'findings:last30', 'findings:last7',
@@ -62,10 +62,10 @@ final class snapshot_builder_test extends \advanced_testcase {
         $timezone = new \DateTimeZone('UTC');
 
         snapshot_builder::build_course($course, $timezone);
-        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
         $stored = json_decode($row->payload, true)['data'];
 
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         snapshot::reset_request_state();
         $window = viewkey::window($course, 'last30', $timezone);
 
@@ -84,7 +84,7 @@ final class snapshot_builder_test extends \advanced_testcase {
         global $CFG, $DB;
         require_once($CFG->libdir . '/gradelib.php');
         $this->resetAfterTest();
-        set_config('mincohortsize', 2, 'local_datcursoheatmap');
+        set_config('mincohortsize', 2, 'local_datacurso_heatmap');
         $timezone = new \DateTimeZone('UTC');
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
@@ -100,7 +100,7 @@ final class snapshot_builder_test extends \advanced_testcase {
                 'itemid' => $item->id, 'userid' => $user->id, 'finalgrade' => $grade,
                 'timecreated' => time(), 'timemodified' => time(),
             ]);
-            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $course->id, 'cmid' => $page->cmid, 'userid' => $user->id, 'day' => $day,
                 'clicks' => $index + 1, 'seconds' => 10 * ($index + 1), 'maxscroll' => 50, 'views' => 1,
                 'rageclicks' => 0, 'deadclicks' => $index % 2, 'timemodified' => time(),
@@ -109,10 +109,10 @@ final class snapshot_builder_test extends \advanced_testcase {
         population::reset_cache();
 
         snapshot_builder::build_course($course, $timezone);
-        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
         $stored = json_decode($row->payload, true)['data'];
 
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         snapshot::reset_request_state();
         foreach (['all', 'high', 'risk'] as $cohort) {
             report::reset_request_cache();
@@ -142,7 +142,7 @@ final class snapshot_builder_test extends \advanced_testcase {
     public function test_calgrid_row_stores_raw_hours_not_a_grid(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
@@ -150,7 +150,7 @@ final class snapshot_builder_test extends \advanced_testcase {
 
         snapshot_builder::build_course($course, new \DateTimeZone('UTC'));
 
-        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'calgrid:last30']);
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'calgrid:last30']);
         $data = json_decode($row->payload, true)['data'];
         $this->assertArrayHasKey('hours', $data);
         $this->assertArrayNotHasKey('grid', $data);
@@ -160,13 +160,13 @@ final class snapshot_builder_test extends \advanced_testcase {
     public function test_build_course_yields_when_no_slot_is_free(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
-        set_config('computeslots', 1, 'local_datcursoheatmap');
+        set_config('computeslots', 1, 'local_datacurso_heatmap');
         // The mysql/mariadb lock factory's GET_LOCK() is reentrant for the SAME connection: a fresh
         // factory instance (compute_guard's own) would silently re-acquire a slot THIS test already
         // holds. Force the row-based factory so the simulated busy slot is a real mutex.
         $CFG->lock_factory = '\core\lock\db_record_lock_factory';
         $course = $this->getDataGenerator()->create_course();
-        $held = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap')->get_lock('computeslot_0', 0);
+        $held = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap')->get_lock('computeslot_0', 0);
         $this->assertNotFalse($held);
 
         try {
@@ -174,7 +174,7 @@ final class snapshot_builder_test extends \advanced_testcase {
         } finally {
             $held->release();
         }
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
     /** build_course() returns false (does nothing) when another build already holds the lock. */
@@ -186,14 +186,14 @@ final class snapshot_builder_test extends \advanced_testcase {
         $CFG->lock_factory = '\core\lock\db_record_lock_factory';
         $course = $this->getDataGenerator()->create_course();
 
-        $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
+        $factory = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap');
         $held = $factory->get_lock('snapc_' . $course->id, 0);
         $this->assertNotFalse($held);
 
         $ok = snapshot_builder::build_course($course, new \DateTimeZone('UTC'));
 
         $this->assertFalse($ok);
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
         $held->release();
     }
 
@@ -201,7 +201,7 @@ final class snapshot_builder_test extends \advanced_testcase {
     public function test_run_stage_skips_courses_not_recently_viewed(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('snapshotkeepdays', 14, 'local_datcursoheatmap');
+        set_config('snapshotkeepdays', 14, 'local_datacurso_heatmap');
         $viewed = $this->getDataGenerator()->create_course();
         $unviewed = $this->getDataGenerator()->create_course();
         course_revision::bump([$viewed->id, $unviewed->id]);
@@ -211,8 +211,8 @@ final class snapshot_builder_test extends \advanced_testcase {
         $built = snapshot_builder::run_stage(time() + 60);
 
         $this->assertSame(1, $built);
-        $this->assertGreaterThan(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $viewed->id]));
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $unviewed->id]));
+        $this->assertGreaterThan(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $viewed->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $unviewed->id]));
     }
 
     /** Availability: run_stage() never prebuilds a course disabled after it was last viewed. */
@@ -224,15 +224,15 @@ final class snapshot_builder_test extends \advanced_testcase {
         course_revision::bump([$disabled->id, $enabled->id]);
         course_revision::touch_viewed($disabled->id);
         course_revision::touch_viewed($enabled->id);
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $disabled->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $disabled->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $built = snapshot_builder::run_stage(time() + 60);
 
         $this->assertSame(1, $built);
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $disabled->id]));
-        $this->assertGreaterThan(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $enabled->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $disabled->id]));
+        $this->assertGreaterThan(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $enabled->id]));
     }
 
     /** run_stage() stops starting new courses once the deadline has already passed. */
@@ -246,7 +246,7 @@ final class snapshot_builder_test extends \advanced_testcase {
         $built = snapshot_builder::run_stage(time() - 1);
 
         $this->assertSame(0, $built);
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
     /** cleanup purges custom-range rows older than 1 day. */
@@ -254,7 +254,7 @@ final class snapshot_builder_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        $DB->insert_record('local_datcursoheatmap_snap', (object) [
+        $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $course->id, 'groupid' => 0, 'viewkey' => 'matrix:c:20260101-20260105',
             'variant' => 'UTC', 'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0,
             'settingshash' => 'x', 'payload' => '{}', 'builtat' => time() - (2 * DAYSECS), 'buildms' => 0,
@@ -262,7 +262,7 @@ final class snapshot_builder_test extends \advanced_testcase {
 
         snapshot_builder::run_stage(time() + 60);
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap',
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap',
             ['courseid' => $course->id, 'viewkey' => 'matrix:c:20260101-20260105']));
     }
 
@@ -270,11 +270,11 @@ final class snapshot_builder_test extends \advanced_testcase {
     public function test_run_stage_cleans_up_rows_of_long_unviewed_courses(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('snapshotkeepdays', 14, 'local_datcursoheatmap');
+        set_config('snapshotkeepdays', 14, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         course_revision::bump([$course->id]);
-        $DB->set_field('local_datcursoheatmap_crev', 'lastviewed', time() - (30 * DAYSECS), ['courseid' => $course->id]);
-        $DB->insert_record('local_datcursoheatmap_snap', (object) [
+        $DB->set_field('local_datacurso_heatmap_crev', 'lastviewed', time() - (30 * DAYSECS), ['courseid' => $course->id]);
+        $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $course->id, 'groupid' => 0, 'viewkey' => 'matrix:last30',
             'variant' => 'UTC', 'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0,
             'settingshash' => 'x', 'payload' => '{}', 'builtat' => time(), 'buildms' => 0,
@@ -282,6 +282,6 @@ final class snapshot_builder_test extends \advanced_testcase {
 
         snapshot_builder::run_stage(time() + 60);
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 }

@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -31,13 +31,13 @@ defined('MOODLE_INTERNAL') || die();
  * stale snapshot or queuing an adhoc build (see {@see snapshot::fetch()}) -- this class never makes
  * a web request wait on a lock.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class compute_guard {
     /** @var string Lock factory resource shared with {@see snapshot_builder}'s own `snapc_` lock. */
-    private const LOCK_RESOURCE = 'local_datcursoheatmap';
+    private const LOCK_RESOURCE = 'local_datacurso_heatmap';
 
     /** @var string Prefix for a per-(course, viewkey) single-flight lock. */
     private const KEY_PREFIX = 'snapk_';

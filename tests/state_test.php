@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * The named-row watermark/counter store the aggregator uses to stay idempotent.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\state
+ * @covers \local_datacurso_heatmap\local\state
  */
 final class state_test extends \advanced_testcase {
     /** A name that was never written returns the caller's default. */
@@ -55,7 +55,7 @@ final class state_test extends \advanced_testcase {
     public function test_increment_creates_row_starting_from_delta(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_state', ['name' => 'aggrevision']));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_state', ['name' => 'aggrevision']));
 
         $result = state::increment('aggrevision', 3);
 

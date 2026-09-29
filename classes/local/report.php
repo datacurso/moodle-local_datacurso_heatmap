@@ -14,19 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * Authorized, aggregate-only heatmap reporting.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class report {
     /**
      * @var int UI round 8: max span (inclusive days) for the calendar + daily-trend chart, per
-     * binding decision. The weekly-averaged fallback mode is gone ({@see \local_datcursoheatmap\local\calendar}),
+     * binding decision. The weekly-averaged fallback mode is gone ({@see \local_datacurso_heatmap\local\calendar}),
      * so this is now a hard ceiling enforced by clamping (never throwing, see {@see self::date_filters()}),
      * not merely the point where the view used to switch rendering mode.
      */
@@ -67,7 +67,7 @@ final class report {
      * Clear the per-request matrix() memoization (perf P0), so the next call recomputes from the
      * MUC cache or the daily table. Call this wherever {@see population::reset_cache()} is already
      * called in tests, and after anything that changes aggregated data mid-request (there is no
-     * such call site today; {@see \local_datcursoheatmap\local\aggregator::run()} runs in its own
+     * such call site today; {@see \local_datacurso_heatmap\local\aggregator::run()} runs in its own
      * request/task).
      *
      * Report-snapshots: also clears the snapshot layer's own per-request statics (memo, available()
@@ -93,7 +93,7 @@ final class report {
      * technically "reached" an activity, per the reach/views signal, but the average active-time
      * signal for it rounds to zero), never "this just happened". Every call site in this plugin
      * that formats a DURATION (as opposed to an elapsed-since-an-instant lag, where "now" is the
-     * correct reading -- see {@see \local_datcursoheatmap\output\health_panel::format_lag()} and
+     * correct reading -- see {@see \local_datacurso_heatmap\output\health_panel::format_lag()} and
      * `view.php`'s own freshness line) must go through this method instead of calling
      * {@see format_time()} directly.
      *
@@ -102,7 +102,7 @@ final class report {
      */
     public static function format_duration(int $seconds): string {
         if ($seconds <= 0) {
-            return get_string('duration:zero', 'local_datcursoheatmap');
+            return get_string('duration:zero', 'local_datacurso_heatmap');
         }
         return format_time($seconds);
     }
@@ -139,10 +139,10 @@ final class report {
         $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $from, $timezone);
         $last = \DateTimeImmutable::createFromFormat('!Y-m-d', $to, $timezone);
         if (!$start || !$last || $start->format('Y-m-d') !== $from || $last->format('Y-m-d') !== $to) {
-            throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
+            throw new \moodle_exception('invaliddates', 'local_datacurso_heatmap');
         }
         if ($last < $start) {
-            throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
+            throw new \moodle_exception('invaliddates', 'local_datacurso_heatmap');
         }
 
         $requestedfrom = $from;
@@ -256,12 +256,12 @@ final class report {
     public static function group_filter(\stdClass $course, int $groupid = 0): array {
         global $USER;
         $context = \context_course::instance($course->id);
-        require_capability('local/datcursoheatmap:viewreport', $context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         $restricted = groups_get_course_groupmode($course) == SEPARATEGROUPS
             && !has_capability('moodle/site:accessallgroups', $context);
         $groups = groups_get_all_groups($course->id, $restricted ? $USER->id : 0);
         if ($groupid < 0 || ($groupid && !isset($groups[$groupid]))) {
-            throw new \moodle_exception('invalidgroup', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidgroup', 'local_datacurso_heatmap');
         }
         if ($restricted && !$groupid && $groups) {
             $groupid = (int) array_key_first($groups);
@@ -310,12 +310,12 @@ final class report {
         $restricted = groups_get_course_groupmode($course) == SEPARATEGROUPS
             && !has_capability('moodle/site:accessallgroups', $context);
         if ($groupid < 0 || ($groupid === 0 && $restricted)) {
-            throw new \moodle_exception('errornogroupaccess', 'local_datcursoheatmap');
+            throw new \moodle_exception('errornogroupaccess', 'local_datacurso_heatmap');
         }
         if ($groupid > 0) {
             $groups = groups_get_all_groups($courseid, $restricted ? $USER->id : 0);
             if (!isset($groups[$groupid])) {
-                throw new \moodle_exception('errornogroupaccess', 'local_datcursoheatmap');
+                throw new \moodle_exception('errornogroupaccess', 'local_datacurso_heatmap');
             }
         }
         self::$groupscopememo[$key] = true;
@@ -324,7 +324,7 @@ final class report {
     /**
      * Fetch aggregate values only, never identities or arbitrary stored selectors.
      *
-     * Reads exclusively from {@see \local_datcursoheatmap_daily} (never raw events or the
+     * Reads exclusively from {@see \local_datacurso_heatmap_daily} (never raw events or the
      * logstore, D3/D6) restricted to the trackable population (never a viewreport holder's own
      * course-module views, DD4/DD5), and caches the result keyed by every input that can change
      * it plus the aggregation revision (D6): a cache hit therefore never needs to be invalidated
@@ -334,8 +334,8 @@ final class report {
      * table (and the `state` row backing `aggrevision`) do not exist. Rather than fatal, this
      * falls back to the original raw-log query this method used before B4, uncached — see
      * {@see self::compute_data_from_raw_logs()}. The matching guard lives in
-     * {@see \local_datcursoheatmap\local\aggregator::run()} and
-     * {@see \local_datcursoheatmap\task\purge_logs}: none of the three assume the new schema
+     * {@see \local_datacurso_heatmap\local\aggregator::run()} and
+     * {@see \local_datacurso_heatmap\task\purge_logs}: none of the three assume the new schema
      * exists before B6's lock window bumps the plugin version.
      *
      * @param \stdClass $course Course record.
@@ -348,7 +348,7 @@ final class report {
         global $DB;
         $filter = self::group_filter($course, $groupid);
         if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
-            throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
+            throw new \moodle_exception('invaliddates', 'local_datacurso_heatmap');
         }
         $empty = [
             'modules' => [],
@@ -360,11 +360,11 @@ final class report {
             return $empty;
         }
 
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             return self::compute_data_from_raw_logs($course, $start, $end, $filter['groupid'], $empty);
         }
 
-        $cache = \cache::make('local_datcursoheatmap', 'reportdata');
+        $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
         $cachekey = sha1(json_encode([
             $course->id, $start, $end, $filter['groupid'], state::get('aggrevision', 0),
         ]));
@@ -425,7 +425,7 @@ final class report {
                        SUM(clicks) AS clicks,
                        SUM(seconds) AS seconds,
                        MAX(maxscroll) AS maxscroll
-                  FROM {local_datcursoheatmap_daily}
+                  FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
         // get_recordset_sql(), not get_records_sql(): the latter keys its return array by the first
@@ -501,7 +501,7 @@ final class report {
                        SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
                        SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
                        MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS scroll
-                  FROM {local_datcursoheatmap_logs} l
+                  FROM {local_datacurso_heatmap_logs} l
              LEFT JOIN {course_modules} cm ON cm.id = l.cmid AND cm.course = l.courseid
                  WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
                        AND (l.cmid IS NULL OR cm.id IS NOT NULL) $groupwhere
@@ -553,10 +553,10 @@ final class report {
      */
     public static function matrix(\stdClass $course, int $start, int $end, int $groupid = 0, string $cohort = 'all'): array {
         if (!in_array($cohort, ['all', 'high', 'risk'], true)) {
-            throw new \moodle_exception('invalidrequest', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
         }
         if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
-            throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
+            throw new \moodle_exception('invaliddates', 'local_datacurso_heatmap');
         }
         self::require_group_scope($course, $groupid);
 
@@ -576,7 +576,7 @@ final class report {
     /**
      * report-snapshots change: the whole `{all, high, risk}` matrix bundle for one window, exactly
      * what a `matrix:*` snapshot row stores. {@see snapshot_builder} and
-     * {@see \local_datcursoheatmap\task\snapshot_build_adhoc} persist THIS (never
+     * {@see \local_datacurso_heatmap\task\snapshot_build_adhoc} persist THIS (never
      * {@see self::matrix()}'s single-cohort slice), so every later cohort read hits the same row.
      *
      * @param \stdClass $course Course record.
@@ -587,7 +587,7 @@ final class report {
      */
     public static function matrix_bundle(\stdClass $course, int $start, int $end, int $groupid = 0): array {
         if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
-            throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
+            throw new \moodle_exception('invaliddates', 'local_datacurso_heatmap');
         }
         self::require_group_scope($course, $groupid);
         return snapshot::fetch('matrix', $course, $start, $end, $groupid,
@@ -627,7 +627,7 @@ final class report {
             }
         }
 
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             return self::compute_matrix_from_raw_logs($course, $start, $end, $groupid, $useridfilter, $empty);
         }
 
@@ -643,7 +643,7 @@ final class report {
             return self::$matrixcache[$cachekey];
         }
 
-        $cache = \cache::make('local_datcursoheatmap', 'reportdata');
+        $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
         $cached = $cache->get($cachekey);
         if ($cached !== false) {
             self::$matrixcache[$cachekey] = $cached;
@@ -662,7 +662,7 @@ final class report {
      * Deliberately does NOT filter by {@see \core_course\cm_info::$uservisible}: unlike
      * {@see self::get_data()} (built for an in-DOM overlay of the viewing teacher's own rendered
      * course), the map built from this data is the report's own structure
-     * ({@see \local_datcursoheatmap\local\course_map}), so a hidden/restricted activity's data
+     * ({@see \local_datacurso_heatmap\local\course_map}), so a hidden/restricted activity's data
      * must still reach the teacher (spec P1/Hidden-restricted activities remain visible).
      *
      * @param \stdClass $course Course record.
@@ -712,7 +712,7 @@ final class report {
                        SUM(views) AS views,
                        SUM(rageclicks) AS rageclicks,
                        SUM(deadclicks) AS deadclicks
-                  FROM {local_datcursoheatmap_daily}
+                  FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
         // B10 bugfix: get_records_sql() keys its return array by the first selected column, which
@@ -774,7 +774,7 @@ final class report {
                        SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
                        MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
                        0 AS views, 0 AS rageclicks, 0 AS deadclicks
-                  FROM {local_datcursoheatmap_logs} l
+                  FROM {local_datacurso_heatmap_logs} l
                  WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
                        AND l.userid $insql
               GROUP BY COALESCE(l.cmid, 0), l.userid";
@@ -910,7 +910,7 @@ final class report {
             return $bundle;
         }
 
-        $metricsbyset = $DB->get_manager()->table_exists('local_datcursoheatmap_daily')
+        $metricsbyset = $DB->get_manager()->table_exists('local_datacurso_heatmap_daily')
             ? self::compute_matrix_multi($course, $start, $end, $activesets)
             : self::compute_matrix_multi_from_raw_logs($course, $start, $end, $activesets);
         foreach ($metricsbyset as $name => $metrics) {
@@ -938,7 +938,7 @@ final class report {
                        SUM(views) AS views,
                        SUM(rageclicks) AS rageclicks,
                        SUM(deadclicks) AS deadclicks
-                  FROM {local_datcursoheatmap_daily}
+                  FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
         $recordset = $DB->get_recordset_sql($sql, $params);
@@ -974,7 +974,7 @@ final class report {
                        SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
                        MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
                        0 AS views, 0 AS rageclicks, 0 AS deadclicks
-                  FROM {local_datcursoheatmap_logs} l
+                  FROM {local_datacurso_heatmap_logs} l
                  WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
                        AND l.userid $insql
               GROUP BY COALESCE(l.cmid, 0), l.userid";
@@ -1046,11 +1046,11 @@ final class report {
      */
     public static function validate_compare_ranges(array $rangea, array $rangeb): void {
         if ($rangea['end'] <= $rangea['start'] || $rangeb['end'] <= $rangeb['start']) {
-            throw new \moodle_exception('invalidcomparerange', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidcomparerange', 'local_datacurso_heatmap');
         }
         // Half-open intervals overlap iff each starts before the other ends.
         if ($rangea['start'] < $rangeb['end'] && $rangeb['start'] < $rangea['end']) {
-            throw new \moodle_exception('invalidcomparerange', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidcomparerange', 'local_datacurso_heatmap');
         }
     }
 

@@ -9,7 +9,7 @@
 /**
  * "Actualizar ahora" endpoint (D7): queues an on-demand incremental aggregation run.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -35,7 +35,7 @@ try {
     require_login($course, false, null, false, true);
     require_sesskey();
 
-    $result = \local_datcursoheatmap\local\refresh::request($courseid);
+    $result = \local_datacurso_heatmap\local\refresh::request($courseid);
     if (!$result['queued']) {
         http_response_code(429);
         header('Retry-After: ' . $result['retryafter']);

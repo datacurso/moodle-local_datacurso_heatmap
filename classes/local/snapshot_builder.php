@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -26,13 +26,13 @@ defined('MOODLE_INTERNAL') || die();
  * design/Group and cohort variants says any other group/cohort combination is built lazily on
  * first request through {@see compute_guard}, never by cron.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class snapshot_builder {
     /** @var string Lock factory resource, shared with {@see compute_guard}'s own `snapk_`/slot locks. */
-    private const LOCK_RESOURCE = 'local_datcursoheatmap';
+    private const LOCK_RESOURCE = 'local_datacurso_heatmap';
 
     /** @var string[] Matrix viewkeys built for every course (design/New classes: build_course). */
     private const MATRIX_KEYS = ['start180', 'last30', 'last7', 'prev30'];
@@ -174,7 +174,7 @@ final class snapshot_builder {
         $keepfloor = time() - config::snapshot_keepdays() * DAYSECS;
         $todaystart = time() - (time() % DAYSECS);
         $candidates = $DB->get_records_select(
-            'local_datcursoheatmap_crev',
+            'local_datacurso_heatmap_crev',
             'lastviewed >= :keepfloor AND (dirty = 1 OR lastbuilt < :todaystart)',
             ['keepfloor' => $keepfloor, 'todaystart' => $todaystart],
             'dirty DESC, lastviewed DESC'
@@ -227,17 +227,17 @@ final class snapshot_builder {
         global $DB;
         $customcutoff = time() - self::CUSTOM_ROW_MAX_AGE_DAYS * DAYSECS;
         $DB->delete_records_select(
-            'local_datcursoheatmap_snap',
+            'local_datacurso_heatmap_snap',
             $DB->sql_like('viewkey', ':pattern') . ' AND builtat < :cutoff',
             ['pattern' => '%:c:%', 'cutoff' => $customcutoff]
         );
 
         $stalefloor = time() - 2 * config::snapshot_keepdays() * DAYSECS;
         $staleids = $DB->get_fieldset_select(
-            'local_datcursoheatmap_crev', 'courseid', 'lastviewed < :stalefloor', ['stalefloor' => $stalefloor]
+            'local_datacurso_heatmap_crev', 'courseid', 'lastviewed < :stalefloor', ['stalefloor' => $stalefloor]
         );
         if ($staleids) {
-            $DB->delete_records_list('local_datcursoheatmap_snap', 'courseid', $staleids);
+            $DB->delete_records_list('local_datacurso_heatmap_snap', 'courseid', $staleids);
         }
     }
 }

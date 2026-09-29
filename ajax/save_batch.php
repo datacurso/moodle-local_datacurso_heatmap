@@ -9,7 +9,7 @@
 /**
  * Same-origin POST endpoint for batched student telemetry and sendBeacon.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -47,7 +47,7 @@ try {
     $course = get_course($courseid);
     require_login($course, false, null, false, true);
     require_sesskey();
-    $context = \local_datcursoheatmap\local\ingestor::require_tracking_access($courseid);
+    $context = \local_datacurso_heatmap\local\ingestor::require_tracking_access($courseid);
     $PAGE->set_context($context);
 
     $raw = required_param('events', PARAM_RAW);
@@ -62,7 +62,7 @@ try {
     // Release Moodle's session lock only after login, sesskey and permission checks.
     // The ingestion service uses its own cross-request lock for idempotency.
     \core\session\manager::write_close();
-    $accepted = \local_datcursoheatmap\local\ingestor::save_batch($courseid, $events);
+    $accepted = \local_datacurso_heatmap\local\ingestor::save_batch($courseid, $events);
     echo json_encode(['success' => true, 'accepted' => $accepted]);
 } catch (\JsonException | invalid_parameter_exception $exception) {
     http_response_code(400);

@@ -22,7 +22,7 @@ for (const name of ['report', 'tracker', 'map', 'filters', 'detail_panel', 'tabs
             let exported;
             vm.runInNewContext(served(name, development), {
                 define(component, dependencies, factory) {
-                    assert.equal(component, `local_datcursoheatmap/${name}`);
+                    assert.equal(component, `local_datacurso_heatmap/${name}`);
                     assert.equal(dependencies.length, 0);
                     exported = factory();
                 },

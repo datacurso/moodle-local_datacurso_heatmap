@@ -1,12 +1,12 @@
-# Contexto extraído de sesiones Codex CLI — `local_datcursoheatmap` (DataCurso Heatmap)
+# Contexto extraído de sesiones Codex CLI — `local_datacurso_heatmap` (DataCurso Heatmap)
 
-Fuente: sesiones Codex del 25-sep-2026 (única fecha de 2026/09 con actividad sobre este plugin; la sesión de las 12:49 solo lo menciona de pasada como "no tocar trabajo de Heatmap", pertenece a otra tarea). Archivos base: `rollout-2026-09-25T20-17-34-*`, `T20-18-49-*`, `T20-19-07-*`, `T20-19-17-*`, `T20-28-30-*`, `T20-31-09-*`, `T20-49-33-*`, `T20-50-20-*`, `T20-52-56-*`, `T21-28-20-*`. También se revisó `moodle/public/local/datcursoheatmap/README.md` (estado documentado actual).
+Fuente: sesiones Codex del 25-sep-2026 (única fecha de 2026/09 con actividad sobre este plugin; la sesión de las 12:49 solo lo menciona de pasada como "no tocar trabajo de Heatmap", pertenece a otra tarea). Archivos base: `rollout-2026-09-25T20-17-34-*`, `T20-18-49-*`, `T20-19-07-*`, `T20-19-17-*`, `T20-28-30-*`, `T20-31-09-*`, `T20-49-33-*`, `T20-50-20-*`, `T20-52-56-*`, `T21-28-20-*`. También se revisó `moodle/public/local/datacurso_heatmap/README.md` (estado documentado actual).
 
 ## Objetivo del plugin
 
-Plugin local de Moodle `local_datcursoheatmap` ("DataCurso Heatmap") que rastrea interacción de estudiantes dentro de un curso (clics en módulos, tiempo de permanencia, profundidad de scroll) identificando elementos del DOM (`cmid`, selectores de actividad) en vez de coordenadas X/Y estáticas. Ofrece al profesor un reporte con dos paneles: izquierda (30%) filtros y análisis IA, derecha (70%) un iframe con el curso pintado con gradientes de calor cálidos/fríos según interacción por módulo. Pensado como beta para Moodle 4.5–5.23+ (entorno de referencia real: Moodle 5.1.3, no 5.2.3 como se pidió originalmente — corregido en sesión).
+Plugin local de Moodle `local_datacurso_heatmap` ("DataCurso Heatmap") que rastrea interacción de estudiantes dentro de un curso (clics en módulos, tiempo de permanencia, profundidad de scroll) identificando elementos del DOM (`cmid`, selectores de actividad) en vez de coordenadas X/Y estáticas. Ofrece al profesor un reporte con dos paneles: izquierda (30%) filtros y análisis IA, derecha (70%) un iframe con el curso pintado con gradientes de calor cálidos/fríos según interacción por módulo. Pensado como beta para Moodle 4.5–5.23+ (entorno de referencia real: Moodle 5.1.3, no 5.2.3 como se pidió originalmente — corregido en sesión).
 
-Prompt de producto original (T20-19-07, T20-19-17, T20-49-33, etc.) especificaba: tabla `local_datcursoheatmap_logs`, tracker AMD con batching (envío cada 20s o `sendBeacon` en visibilitychange/beforeunload), endpoint AJAX seguro, y una clase stub `\local_datcursoheatmap\ai_provider`/`datacurso_provider` con método vacío `get_course_analysis($courseid, $heatmap_data)` para inyectar después el proveedor propietario "DataCurso IA" (sin dependencia de OpenAI).
+Prompt de producto original (T20-19-07, T20-19-17, T20-49-33, etc.) especificaba: tabla `local_datacurso_heatmap_logs`, tracker AMD con batching (envío cada 20s o `sendBeacon` en visibilitychange/beforeunload), endpoint AJAX seguro, y una clase stub `\local_datacurso_heatmap\ai_provider`/`datacurso_provider` con método vacío `get_course_analysis($courseid, $heatmap_data)` para inyectar después el proveedor propietario "DataCurso IA" (sin dependencia de OpenAI).
 
 ## Decisiones de producto y técnicas tomadas
 
@@ -27,8 +27,8 @@ Prompt de producto original (T20-19-07, T20-19-17, T20-49-33, etc.) especificaba
 ## Estado actual: qué está hecho, qué se probó y cómo
 
 Archivos existentes (confirmados por README y mensajes de status):
-- `version.php`, `lang/en|es/local_datcursoheatmap.php` (41 claves EN/ES)
-- `db/install.xml` (tabla `local_datcursoheatmap_logs`, validado contra XSD)
+- `version.php`, `lang/en|es/local_datacurso_heatmap.php` (41 claves EN/ES)
+- `db/install.xml` (tabla `local_datacurso_heatmap_logs`, validado contra XSD)
 - `db/access.php`, `db/hooks.php`, `db/events.php`, `db/tasks.php`
 - `lib.php`, `classes/hook_callbacks.php`
 - `ajax/save_batch.php`, `classes/local/ingestor.php`
@@ -41,7 +41,7 @@ Archivos existentes (confirmados por README y mensajes de status):
 - `README.md`, `LICENSE.txt`
 
 **Pruebas ejecutadas y pasadas:**
-- Node: 65/65 PASS (19 tracker + 38 reporte + 8 loader), comando: `node --test tests/tracker_test.cjs tests/report_js_test.cjs tests/amd_loading_test.cjs` (desde `C:\moodle-dev`, con paths `moodle/public/local/datcursoheatmap/tests/...`).
+- Node: 65/65 PASS (19 tracker + 38 reporte + 8 loader), comando: `node --test tests/tracker_test.cjs tests/report_js_test.cjs tests/amd_loading_test.cjs` (desde `C:\moodle-dev`, con paths `moodle/public/local/datacurso_heatmap/tests/...`).
 - PHP lint: 23/23 archivos con `php -l` en contenedor Docker aislado (`php:8.3-cli`, `--network none`, montaje readonly).
 - XMLDB validado contra XSD local de Moodle: PASS.
 - Idiomas: 41/41 claves EN/ES sin faltantes/duplicadas.
@@ -80,7 +80,7 @@ Archivos existentes (confirmados por README y mensajes de status):
 
 - El usuario pidió expresamente crear un proyecto de QA que hablara con la sesión de desarrollo, coordinando un ciclo: candidato identificado → pruebas con evidencia → hallazgos → corrección → nueva validación.
 - Se encontró que ya existía una suite QA para el ERP (`erp-datacurso-qa`, otro proyecto — no confundir), así que se creó tarea QA independiente para Heatmap.
-- El usuario después indicó que ya tenía un sistema QA propio corriendo en `http://localhost:4173/` (multi-proyecto) — se reutilizó ese sistema en lugar de crear un motor paralelo. Se registró el proyecto `datcursoheatmap` dentro de ese panel (target seleccionable vía `?target=datcursoheatmap#/`), conservando intacto el historial del proyecto ERP.
+- El usuario después indicó que ya tenía un sistema QA propio corriendo en `http://localhost:4173/` (multi-proyecto) — se reutilizó ese sistema en lugar de crear un motor paralelo. Se registró el proyecto `datacursoheatmap` dentro de ese panel (target seleccionable vía `?target=datacursoheatmap#/`), conservando intacto el historial del proyecto ERP. (El panel usaba el nombre original del proyecto al momento del registro; hoy corresponde al mismo workspace `datacursoheatmap` referenciado en `CLAUDE.md`.)
 - Repo GitHub privado creado: `https://github.com/datacurso/datcursoheatmap-qa` (issues de seguimiento, ej. issue #9).
 - Documentados 22 casos de prueba, 5 workflows, 4 superficies E2E y matriz de seguridad dentro del panel QA.
 - Resultados acumulados al cierre: 194 pruebas del arnés QA en sí (infraestructura del panel) PASS; 65 pruebas Node del plugin PASS; 2 defectos de carga AMD detectados y corregidos con retest; PHPUnit 35/36 PASS en un candidato (UX1) más 1 fallo real encontrado aparte (role-switch, corregido en UX2); **aceptación funcional global marcada BLOCKED** — E2E, PHPUnit sobre UX2 y seguridad real en navegador seguían pendientes por falta de ventana de entorno compartido.

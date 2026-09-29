@@ -14,14 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\admin;
+namespace local_datacurso_heatmap\admin;
 
-use local_datcursoheatmap\local\health;
-use local_datcursoheatmap\output\health_panel;
+use local_datacurso_heatmap\local\health;
+use local_datacurso_heatmap\output\health_panel;
 
 /**
  * A read-only, lazily-rendered "Data health" panel embedded as a tab of the
- * `local_datcursoheatmap` admin settings page (D15 tabs centralization).
+ * `local_datacurso_heatmap` admin settings page (D15 tabs centralization).
  *
  * `settings.php` is parsed on almost every admin page to build the admin tree and to answer admin
  * search, so anything this class does at construct time, or via {@see self::get_setting()} /
@@ -31,13 +31,13 @@ use local_datcursoheatmap\output\health_panel;
  * settingpage is actually being rendered (`admin_settingpage::output_html()`), never while
  * building or searching the tree.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class setting_health extends \admin_setting {
     /**
-     * @param string $name Setting name (e.g. 'local_datcursoheatmap/healthpanel').
+     * @param string $name Setting name (e.g. 'local_datacurso_heatmap/healthpanel').
      * @param string $visiblename Localized tab/section label used for admin search matching.
      */
     public function __construct(string $name, string $visiblename) {
@@ -78,9 +78,9 @@ final class setting_health extends \admin_setting {
 
         $summary = health::summary();
         $panel = new health_panel($summary);
-        $renderer = $PAGE->get_renderer('local_datcursoheatmap');
+        $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
 
-        return \html_writer::div($renderer->health_panel($panel), 'form-item local-datcursoheatmap-health-setting');
+        return \html_writer::div($renderer->health_panel($panel), 'form-item local-datacurso-heatmap-health-setting');
     }
 
     /**

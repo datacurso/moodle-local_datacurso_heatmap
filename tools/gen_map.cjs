@@ -88,7 +88,7 @@ function genMap(srcPath, runtimePath, outPath, note, anchor, endMarker) {
         sources: [sourceRel],
         names: [],
         mappings,
-        x_datcursoheatmap_mapping_note: note,
+        x_datacurso_heatmap_mapping_note: note,
     };
     fs.writeFileSync(outPath, JSON.stringify(map));
     return map;

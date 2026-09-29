@@ -14,9 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\admin;
+namespace local_datacurso_heatmap\admin;
 
-use local_datcursoheatmap\local\config;
+use local_datacurso_heatmap\local\config;
 
 /**
  * One "Disponibilidad por curso/categoría" card: a multi-key admin_setting storing a mode
@@ -25,14 +25,14 @@ use local_datcursoheatmap\local\config;
  *
  * Reads and writes config ONLY through {@see config::parse_ids()}/{@see config::format_ids()} for
  * the CSV<->int[] conversion, so the storage format stays a single source of truth shared with
- * {@see \local_datcursoheatmap\local\config} and, transitively, with
- * {@see \local_datcursoheatmap\local\availability} (Batch 1).
+ * {@see \local_datacurso_heatmap\local\config} and, transitively, with
+ * {@see \local_datacurso_heatmap\local\availability} (Batch 1).
  *
  * Constructed twice from settings.php (Batch 3), once per `$kind`:
- *   new setting_availability('local_datcursoheatmap/courseavailability', ..., 'course');
- *   new setting_availability('local_datcursoheatmap/categoryavailability', ..., 'category');
+ *   new setting_availability('local_datacurso_heatmap/courseavailability', ..., 'course');
+ *   new setting_availability('local_datacurso_heatmap/categoryavailability', ..., 'category');
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -47,7 +47,7 @@ final class setting_availability extends \admin_setting {
     private string $kind;
 
     /**
-     * @param string $name Full setting name, e.g. 'local_datcursoheatmap/courseavailability'.
+     * @param string $name Full setting name, e.g. 'local_datacurso_heatmap/courseavailability'.
      * @param string $visiblename Localized card title (rendered as the card header's bold title).
      * @param string $description Localized card subtitle (rendered as the card header's grey text).
      * @param string $kind Either 'course' or 'category'.
@@ -93,7 +93,7 @@ final class setting_availability extends \admin_setting {
 
         $mode = is_array($data) ? (string) ($data['mode'] ?? '') : '';
         if (!in_array($mode, self::MODES, true)) {
-            return get_string('setting:availability:error:mode', 'local_datcursoheatmap');
+            return get_string('setting:availability:error:mode', 'local_datacurso_heatmap');
         }
 
         $rawids = (is_array($data) && isset($data['ids'])) ? (array) $data['ids'] : [];
@@ -112,7 +112,7 @@ final class setting_availability extends \admin_setting {
         $ids = array_values($ids);
 
         if (count($ids) > self::MAX_IDS) {
-            return get_string('setting:availability:error:toomany', 'local_datcursoheatmap', self::MAX_IDS);
+            return get_string('setting:availability:error:toomany', 'local_datacurso_heatmap', self::MAX_IDS);
         }
 
         if ($ids) {
@@ -123,7 +123,7 @@ final class setting_availability extends \admin_setting {
         }
 
         if ($mode === 'only' && !$ids) {
-            return get_string('setting:availability:error:emptyonly', 'local_datcursoheatmap');
+            return get_string('setting:availability:error:emptyonly', 'local_datacurso_heatmap');
         }
 
         $modeok = $this->config_write("{$this->kind}mode", $mode);
@@ -165,8 +165,8 @@ final class setting_availability extends \admin_setting {
                 'tone' => $tone,
                 'icon' => ['ok' => 'fa-earth-americas', 'hide' => 'fa-circle-minus', 'only' => 'fa-circle-check'][$tone],
                 'checked' => $mode === $optionmode,
-                'title' => get_string("setting:availability:{$this->kind}:{$optionmode}", 'local_datcursoheatmap'),
-                'desc' => get_string("setting:availability:{$this->kind}:{$optionmode}_desc", 'local_datcursoheatmap'),
+                'title' => get_string("setting:availability:{$this->kind}:{$optionmode}", 'local_datacurso_heatmap'),
+                'desc' => get_string("setting:availability:{$this->kind}:{$optionmode}_desc", 'local_datacurso_heatmap'),
             ];
         }
 
@@ -202,15 +202,15 @@ final class setting_availability extends \admin_setting {
             'error' => $error,
             'options' => $options,
             'pickerhidden' => $mode === 'all',
-            'pickerlabel' => get_string("setting:availability:{$this->kind}:picker", 'local_datcursoheatmap'),
-            'pickerhelp' => get_string('setting:availability:pickerhelp', 'local_datcursoheatmap'),
+            'pickerlabel' => get_string("setting:availability:{$this->kind}:picker", 'local_datacurso_heatmap'),
+            'pickerhelp' => get_string('setting:availability:pickerhelp', 'local_datacurso_heatmap'),
             'pickeroptions' => $pickeroptions,
             'iscourse' => $iscourse,
         ];
 
         return \html_writer::div(
-            $OUTPUT->render_from_template('local_datcursoheatmap/setting_availability', $context),
-            'form-item local-datcursoheatmap-availability-setting'
+            $OUTPUT->render_from_template('local_datacurso_heatmap/setting_availability', $context),
+            'form-item local-datacurso-heatmap-availability-setting'
         );
     }
 
@@ -262,8 +262,8 @@ final class setting_availability extends \admin_setting {
     private function queue_autocomplete(string $elementid, bool $ajax): void {
         global $PAGE;
 
-        $noselectionstring = get_string('setting:availability:noselection', 'local_datcursoheatmap');
-        $searchstring = get_string("setting:availability:{$this->kind}:search", 'local_datcursoheatmap');
+        $noselectionstring = get_string('setting:availability:noselection', 'local_datacurso_heatmap');
+        $searchstring = get_string("setting:availability:{$this->kind}:search", 'local_datacurso_heatmap');
 
         $PAGE->requires->js_call_amd('core/form-autocomplete', 'enhance', [
             '#' . $elementid,

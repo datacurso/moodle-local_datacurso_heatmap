@@ -1,4 +1,4 @@
-# DataCurso Heatmap — `local_datcursoheatmap`
+# DataCurso Heatmap — `local_datacurso_heatmap`
 
 Implementación beta de telemetría por elementos para Moodle 4.5 y posteriores.
 API objetivo: Moodle 4.5–5.2.3. El código local de referencia es Moodle 5.1.3;
@@ -11,12 +11,12 @@ esto NO certifica una matriz de ejecución en todas esas versiones.
 de esta release no requiere subir el número de versión: `upgrade.php` aplica los
 valores por defecto de los settings nuevos igual, y evitarlo evita marcar el
 sitio compartido como pendiente de actualización mientras se coordina la ventana
-de PHPUnit. `lang/en/local_datcursoheatmap.php` contiene los textos base;
-`lang/es/local_datcursoheatmap.php`, las traducciones españolas.
+de PHPUnit. `lang/en/local_datacurso_heatmap.php` contiene los textos base;
+`lang/es/local_datacurso_heatmap.php`, las traducciones españolas.
 
 ## 2. Esquema XMLDB
 
-`db/install.xml` crea `local_datcursoheatmap_logs` automáticamente mediante el
+`db/install.xml` crea `local_datacurso_heatmap_logs` automáticamente mediante el
 instalador de Moodle. La tabla guarda curso, usuario, módulo opcional, tipo de
 evento, selector canónico, valor y fecha de recepción del servidor.
 
@@ -27,13 +27,13 @@ Los nombres lógicos en `$DB` y `{tabla}` respetan `$CFG->prefix` sin hardcodear
 
 ## 3. Integración con las páginas
 
-`lib.php` contiene `local_datcursoheatmap_inject_tracker()` y la navegación del
+`lib.php` contiene `local_datacurso_heatmap_inject_tracker()` y la navegación del
 reporte. `db/hooks.php` y `classes/hook_callbacks.php` registran el hook soportado
 `before_standard_head_html_generation`. No se usa el callback obsoleto
 `before_standard_html_head`.
 
 El tracker se carga solamente en vistas de curso y páginas de actividades de
-estudiantes con matrícula activa y permiso `local/datcursoheatmap:track`.
+estudiantes con matrícula activa y permiso `local/datacurso_heatmap:track`.
 Invitados, usuarios con permiso de reporte, sesiones con rol cambiado e iframes
 quedan excluidos. Simular el rol estudiante no debe generar telemetría docente.
 Los roles personalizados necesitan que el administrador les conceda la capacidad.
@@ -83,7 +83,7 @@ los límites y permisos reducen abuso, no convierten telemetría en prueba fiabl
 
 ## 5b. Configuración del administrador
 
-`settings.php` agrega `local_datcursoheatmap` bajo **Plugins locales**, leído
+`settings.php` agrega `local_datacurso_heatmap` bajo **Plugins locales**, leído
 únicamente a través de `classes/local/config.php` (getters estáticos con
 valores por defecto y acotamiento, nunca acceso directo a `get_config()` desde
 otro lugar):
@@ -125,7 +125,7 @@ autorizados; la respuesta se muestra como texto escapado, nunca HTML ejecutable.
 ## Reporte del profesor
 
 Abrí el enlace **DataCurso Heatmap** en la navegación del curso o
-`/local/datcursoheatmap/view.php?courseid=ID`.
+`/local/datacurso_heatmap/view.php?courseid=ID`.
 
 `view.php`, `classes/output/renderer.php` y `templates/report.mustache` muestran
 dos columnas flexibles 30/70, apiladas en pantallas pequeñas. Los filtros de fecha
@@ -152,12 +152,12 @@ completo ni se vuelve a ofrecer navegación redundante.
 ## Instalación
 
 1. Probá primero en una copia de pruebas, no sobre la base de producción.
-2. Subí el ZIP con una única carpeta raíz `datcursoheatmap/` desde
+2. Subí el ZIP con una única carpeta raíz `datacurso_heatmap/` desde
    **Administración del sitio → Plugins → Instalar plugins**.
 3. Confirmá la instalación para que Moodle cree la tabla, capacidades y tarea.
    No se requieren claves ni configuración de IA para usar el tracker/reporte.
-4. En Moodle 5.1+ la ubicación física es `moodle/public/local/datcursoheatmap/`;
-   en Moodle 4.5/5.0 es `moodle/local/datcursoheatmap/`. La URL es `/local/...`
+4. En Moodle 5.1+ la ubicación física es `moodle/public/local/datacurso_heatmap/`;
+   en Moodle 4.5/5.0 es `moodle/local/datacurso_heatmap/`. La URL es `/local/...`
    en ambos casos. El instalador ZIP resuelve la ubicación del plugin.
 5. Mantené funcionando el cron normal de Moodle. La tarea diaria elimina eventos
    de más de 90 días en lotes de 1000 filas; no necesita cron adicional.
@@ -171,6 +171,24 @@ estudiantes. El plugin implementa metadatos, exportación y borrado por usuario 
 contexto mediante Privacy API. Los registros crudos no se copian al backup de curso.
 El observer de `course_deleted` elimina inmediatamente los registros del curso;
 no deja datos personales huérfanos cuando Moodle elimina su contexto.
+
+## Historial y actualización desde una instalación vieja
+
+Historial: el componente se llamó `local_datcursoheatmap` hasta el 29-sep-2026 (formerly local_datcursoheatmap; carpetas `local/datcursoheatmap` en Moodle 4.5 y `public/local/datcursoheatmap` en 5.x), cuando pasó a llamarse `local_datacurso_heatmap`.
+
+El rename NO pierde datos: la instalación nueva detecta el plugin viejo y migra tablas,
+configuración, capacidades, preferencias de mensajería y tareas al correr el upgrade
+(`classes/local/legacy_adoption.php`). Para actualizar un sitio existente, EN ORDEN:
+
+1. **Backup de la base de datos** antes de tocar nada.
+2. **Borrá la carpeta vieja** del plugin (la del punto Historial de arriba).
+3. **Subí la carpeta nueva** `local_datacurso_heatmap` (`local/datacurso_heatmap` en 4.5,
+   `public/local/datacurso_heatmap` en 5.x).
+4. **Corré la actualización**: `admin/cli/upgrade.php --non-interactive` (o la página de
+   notificaciones del administrador).
+5. **NUNCA uses "Desinstalar"** sobre el plugin viejo que ya no aparece en disco: esa acción
+   borra sus tablas de inmediato, antes de que el paso 4 pueda migrarlas, y la migración
+   ya no tiene de dónde adoptar los datos.
 
 ## Verificación
 
