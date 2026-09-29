@@ -152,7 +152,7 @@ completo ni se vuelve a ofrecer navegación redundante.
 ## Instalación
 
 1. Probá primero en una copia de pruebas, no sobre la base de producción.
-2. Subí el ZIP con una única carpeta raíz `datcursoheatmap/` desde
+2. Subí el ZIP con una única carpeta raíz `datacurso_heatmap/` desde
    **Administración del sitio → Plugins → Instalar plugins**.
 3. Confirmá la instalación para que Moodle cree la tabla, capacidades y tarea.
    No se requieren claves ni configuración de IA para usar el tracker/reporte.
@@ -171,6 +171,24 @@ estudiantes. El plugin implementa metadatos, exportación y borrado por usuario 
 contexto mediante Privacy API. Los registros crudos no se copian al backup de curso.
 El observer de `course_deleted` elimina inmediatamente los registros del curso;
 no deja datos personales huérfanos cuando Moodle elimina su contexto.
+
+## Historial y actualización desde una instalación vieja
+
+Historial: el componente se llamó `local_datcursoheatmap` hasta el 29-sep-2026 (formerly local_datcursoheatmap; carpetas `local/datcursoheatmap` en Moodle 4.5 y `public/local/datcursoheatmap` en 5.x), cuando pasó a llamarse `local_datacurso_heatmap`.
+
+El rename NO pierde datos: la instalación nueva detecta el plugin viejo y migra tablas,
+configuración, capacidades, preferencias de mensajería y tareas al correr el upgrade
+(`classes/local/legacy_adoption.php`). Para actualizar un sitio existente, EN ORDEN:
+
+1. **Backup de la base de datos** antes de tocar nada.
+2. **Borrá la carpeta vieja** del plugin (la del punto Historial de arriba).
+3. **Subí la carpeta nueva** `local_datacurso_heatmap` (`local/datacurso_heatmap` en 4.5,
+   `public/local/datacurso_heatmap` en 5.x).
+4. **Corré la actualización**: `admin/cli/upgrade.php --non-interactive` (o la página de
+   notificaciones del administrador).
+5. **NUNCA uses "Desinstalar"** sobre el plugin viejo que ya no aparece en disco: esa acción
+   borra sus tablas de inmediato, antes de que el paso 4 pueda migrarlas, y la migración
+   ya no tiene de dónde adoptar los datos.
 
 ## Verificación
 

@@ -8,16 +8,22 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
 - Este repo es SOLO el plugin Heatmap. **No tiene relación con la suite ERP Datacurso**
   (`local_erp_datacurso*`, repo `datacurso/moodle-erp-datacurso`). No leer, editar ni
   razonar sobre el ERP desde acá.
-- QA: workspace `/home/user/projects/moodle-plugins-qa/workspaces/datcursoheatmap`
+- QA: workspace `/home/user/projects/moodle-plugins-qa/workspaces/datacursoheatmap`
   (`datacurso/datacursoheatmap-qa`) sobre el motor compartido `moodle-plugins-qa`. Lo maneja la
   sesión "Suite QA para ERP DataCurso".
 - Contexto histórico (sesiones Codex del 25-sep-2026): `docs/CONTEXTO-CODEX.md`.
 
 ## Dónde vive el código
 
-- Fuente de verdad: `/home/user/projects/datcursoheatmap` (WSL). Raíz del repo = raíz del plugin.
-  GitHub: `datacurso/datacursoheatmap` (renombrado el 28-sep-2026 desde `datcursoheatmap`; el
-  componente Moodle sigue siendo `local_datacurso_heatmap` — cambiarlo exige reinstalar y pierde datos).
+- Fuente de verdad: `/home/user/projects/datacursoheatmap` (WSL). Raíz del repo = raíz del plugin. GitHub: `datacurso/datacursoheatmap`.
+- Historial: el componente se llamó `local_datcursoheatmap` (carpeta `local/datcursoheatmap` en Moodle 4.5, `public/local/datcursoheatmap` en 5.x) hasta el 29-sep-2026, cuando se renombró a `local_datacurso_heatmap` (formerly local_datcursoheatmap).
+- **Actualizar un sitio con la instalación vieja** (el rename ya está hecho, NO pierde datos —
+  `classes/local/legacy_adoption.php` migra tablas, config, capacidades y tareas al correr el
+  upgrade): (1) borrar la carpeta vieja del plugin (la del punto Historial de arriba);
+  (2) subir la carpeta nueva `local_datacurso_heatmap` (`public/local/datacurso_heatmap` en 5.x,
+  `local/datacurso_heatmap` en 4.5); (3) correr `admin/cli/upgrade.php --non-interactive` (o la
+  página de notificaciones). **NUNCA** uses "Desinstalar" sobre el plugin viejo que ya no está
+  en disco: eso borra sus tablas antes de que la adopción pueda migrarlas.
 - DDEV (`/home/user/projects/moodle-dev`) lo monta en `public/local/datacurso_heatmap` vía
   `.ddev/docker-compose.heatmap.yaml` (bind mount activo desde el 26-sep-2026 03:43Z): lo que
   editás acá es lo que sirve el sitio, sin sincronizar nada.
@@ -55,7 +61,7 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
 
 ## Tests
 
-- Node (WSL no tiene node: correr desde Windows en `\\wsl$\Ubuntu\home\user\projects\datcursoheatmap`): `node --test tests/tracker_test.cjs tests/report_js_test.cjs tests/amd_loading_test.cjs`
+- Node (WSL no tiene node: correr desde Windows en `\\wsl$\Ubuntu\home\user\projects\datacursoheatmap`): `node --test tests/tracker_test.cjs tests/report_js_test.cjs tests/amd_loading_test.cjs`
 - PHPUnit (desde WSL, en el contenedor):
   `cd /home/user/projects/moodle-dev && docker exec ddev-moodle-dev-web bash -c "cd /var/www/html/moodle && vendor/bin/phpunit --no-progress public/local/datacurso_heatmap/tests/<archivo>_test.php"`
   Listar archivos explícitamente (el directorio imprime "No tests executed").
