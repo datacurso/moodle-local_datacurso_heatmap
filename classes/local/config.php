@@ -248,6 +248,24 @@ final class config {
     /** @var int Maximum digest collection time budget in seconds. */
     private const MAX_DIGEST_TIMELIMIT = 300;
 
+    /** @var int Default number of courses one institutional build page reads. */
+    public const DEFAULT_INSTITUTIONAL_BATCH = 50;
+
+    /** @var int Minimum institutional batch. */
+    private const MIN_INSTITUTIONAL_BATCH = 1;
+
+    /** @var int Maximum institutional batch. */
+    private const MAX_INSTITUTIONAL_BATCH = 1000;
+
+    /** @var int Default time budget, in seconds, of one institutional build run. */
+    public const DEFAULT_INSTITUTIONAL_TIMELIMIT = 60;
+
+    /** @var int Minimum institutional build time budget in seconds. */
+    private const MIN_INSTITUTIONAL_TIMELIMIT = 10;
+
+    /** @var int Maximum institutional build time budget in seconds. */
+    private const MAX_INSTITUTIONAL_TIMELIMIT = 300;
+
     /**
      * @var array<string,string> Maps an availability "kind" to its two stored setting names
      * (design: setting_availability's `{kind}mode`/`{kind}ids` keys).
@@ -523,6 +541,48 @@ final class config {
             self::DEFAULT_DIGEST_TIMELIMIT,
             self::MIN_DIGEST_TIMELIMIT,
             self::MAX_DIGEST_TIMELIMIT
+        );
+    }
+
+    /**
+     * Whether the institutional view (backlog #7) is on: its page, navigation node and build tasks.
+     * On by default; turning it off makes all three inert (kill switch).
+     *
+     * @return bool
+     */
+    public static function institutional_enabled(): bool {
+        $stored = get_config(self::COMPONENT, 'institutionalenabled');
+        if ($stored === false || $stored === '') {
+            return true;
+        }
+        return (bool) $stored;
+    }
+
+    /**
+     * Number of courses one institutional build page reads before it checks for more.
+     *
+     * @return int Clamped batch (1-1000).
+     */
+    public static function institutional_batch(): int {
+        return self::clamped_int(
+            'institutionalbatch',
+            self::DEFAULT_INSTITUTIONAL_BATCH,
+            self::MIN_INSTITUTIONAL_BATCH,
+            self::MAX_INSTITUTIONAL_BATCH
+        );
+    }
+
+    /**
+     * Wall-clock budget, in seconds, of one institutional build run (task or continuation).
+     *
+     * @return int Clamped seconds (10-300).
+     */
+    public static function institutional_timelimit(): int {
+        return self::clamped_int(
+            'institutionaltimelimit',
+            self::DEFAULT_INSTITUTIONAL_TIMELIMIT,
+            self::MIN_INSTITUTIONAL_TIMELIMIT,
+            self::MAX_INSTITUTIONAL_TIMELIMIT
         );
     }
 

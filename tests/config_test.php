@@ -157,6 +157,46 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(45, config::digest_timelimit());
     }
 
+    /**
+     * The institutional view is on by default and reads the stored checkbox value (kill switch).
+     */
+    public function test_institutional_enabled_defaults_on_and_reads_stored_value(): void {
+        $this->resetAfterTest();
+        $this->assertTrue(config::institutional_enabled());
+        set_config('institutionalenabled', 0, 'local_datacurso_heatmap');
+        $this->assertFalse(config::institutional_enabled());
+        set_config('institutionalenabled', '', 'local_datacurso_heatmap');
+        $this->assertTrue(config::institutional_enabled());
+    }
+
+    /**
+     * The institutional batch defaults to 50 courses per page and is clamped to 1-1000.
+     */
+    public function test_institutional_batch_default_and_clamp(): void {
+        $this->resetAfterTest();
+        $this->assertSame(50, config::institutional_batch());
+        set_config('institutionalbatch', 0, 'local_datacurso_heatmap');
+        $this->assertSame(1, config::institutional_batch());
+        set_config('institutionalbatch', 999999, 'local_datacurso_heatmap');
+        $this->assertSame(1000, config::institutional_batch());
+        set_config('institutionalbatch', 120, 'local_datacurso_heatmap');
+        $this->assertSame(120, config::institutional_batch());
+    }
+
+    /**
+     * The institutional build time budget defaults to 60 s and is clamped to 10-300.
+     */
+    public function test_institutional_timelimit_default_and_clamp(): void {
+        $this->resetAfterTest();
+        $this->assertSame(60, config::institutional_timelimit());
+        set_config('institutionaltimelimit', 1, 'local_datacurso_heatmap');
+        $this->assertSame(10, config::institutional_timelimit());
+        set_config('institutionaltimelimit', 999999, 'local_datacurso_heatmap');
+        $this->assertSame(300, config::institutional_timelimit());
+        set_config('institutionaltimelimit', 90, 'local_datacurso_heatmap');
+        $this->assertSame(90, config::institutional_timelimit());
+    }
+
     /** The save-time validator rejects a candidate value below the current retention_days(). */
     public function test_validate_aggretentiondays_rejects_value_below_retention_days(): void {
         $this->resetAfterTest();
