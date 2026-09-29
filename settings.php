@@ -143,6 +143,88 @@ if ($hassiteconfig) {
         $settings->add_tab($availability);
     }
 
+    // ---- Tab: Privacidad (student-consent change) ----
+    // Master switch OFF by default, then the legal-basis mode, the optional policy picker, the
+    // withdrawal-deletion default, and the one-time legacy-data disposition, in that order (design:
+    // "Settings (tab 'Privacidad' ... In order")). Every card here defers ALL storage/DB work into
+    // its own get_setting()/write_setting()/output_html() (classes/admin/setting_cards.php family
+    // and setting_consent_status.php) -- there is no DB read at parse time, same guarantee as
+    // every other tab on this page.
+    $privacy = $hastabs
+        ? new admin_settingpage('local_datacurso_heatmap_privacy', get_string('setting:tab:privacy', 'local_datacurso_heatmap'))
+        : $settings;
+
+    if (!$hastabs) {
+        $privacy->add(new admin_setting_heading(
+            'local_datacurso_heatmap/privacyheading',
+            get_string('setting:tab:privacy', 'local_datacurso_heatmap'),
+            ''
+        ));
+    }
+
+    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_status(
+        'local_datacurso_heatmap/consentstatus',
+        get_string('setting:consent:status', 'local_datacurso_heatmap')
+    ));
+
+    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_switch(
+        'local_datacurso_heatmap/consentenabled',
+        get_string('setting:consent:enabled', 'local_datacurso_heatmap'),
+        get_string('setting:consent:enabled_desc', 'local_datacurso_heatmap')
+    ));
+
+    $privacy->add(new \local_datacurso_heatmap\admin\setting_cards(
+        'local_datacurso_heatmap/consentmode',
+        get_string('setting:consent:mode', 'local_datacurso_heatmap'),
+        get_string('setting:consent:mode_desc', 'local_datacurso_heatmap'),
+        'required',
+        [
+            'required' => get_string('setting:consent:required', 'local_datacurso_heatmap'),
+            'objection' => get_string('setting:consent:objection', 'local_datacurso_heatmap'),
+        ],
+        [
+            'required' => ['tone' => 'ok', 'icon' => 'fa-circle-check',
+                'desc' => get_string('setting:consent:required_desc', 'local_datacurso_heatmap')],
+            'objection' => ['tone' => 'only', 'icon' => 'fa-eye',
+                'desc' => get_string('setting:consent:objection_desc', 'local_datacurso_heatmap')],
+        ],
+        'fa-scale-balanced'
+    ));
+
+    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_policy(
+        'local_datacurso_heatmap/consentpolicyid',
+        get_string('setting:consent:policy', 'local_datacurso_heatmap'),
+        get_string('setting:consent:policy_desc', 'local_datacurso_heatmap')
+    ));
+
+    $privacy->add(new \local_datacurso_heatmap\admin\setting_cards(
+        'local_datacurso_heatmap/consentdeleteonwithdrawal',
+        get_string('setting:consent:deleteonwithdrawal', 'local_datacurso_heatmap'),
+        get_string('setting:consent:deleteonwithdrawal_desc', 'local_datacurso_heatmap'),
+        '1',
+        [
+            '1' => get_string('setting:consent:dow:delete', 'local_datacurso_heatmap'),
+            '0' => get_string('setting:consent:dow:keep', 'local_datacurso_heatmap'),
+        ],
+        [
+            '1' => ['tone' => 'ok', 'icon' => 'fa-trash-can',
+                'desc' => get_string('setting:consent:dow:delete_desc', 'local_datacurso_heatmap')],
+            '0' => ['tone' => 'hide', 'icon' => 'fa-box-archive',
+                'desc' => get_string('setting:consent:dow:keep_desc', 'local_datacurso_heatmap')],
+        ],
+        'fa-user-shield'
+    ));
+
+    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_legacy(
+        'local_datacurso_heatmap/consentlegacy',
+        get_string('setting:consent:legacy', 'local_datacurso_heatmap'),
+        get_string('setting:consent:legacy_desc', 'local_datacurso_heatmap')
+    ));
+
+    if ($hastabs) {
+        $settings->add_tab($privacy);
+    }
+
     // ---- Tab 3: Retención y rendimiento ----
     $retention = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_retention', get_string('setting:tab:retention', 'local_datacurso_heatmap'))

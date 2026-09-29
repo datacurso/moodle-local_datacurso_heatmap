@@ -1,0 +1,63 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/setting_consent_status
+
+    The Privacidad tab's nosave "current state" panel (classes/admin/setting_consent_status.php):
+    a resolved-state line, an optional site-policy-handler mismatch warning, an optional
+    required-mode day-1 warning, and the always-present "not legal advice" note pointing at the
+    two model docs shipped with this plugin (docs/consent-notice.*.md, docs/dpia-template.*.md).
+
+    Example context (json):
+    {
+        "statetext": "Listo: la política está configurada correctamente.",
+        "stateok": true,
+        "handlerwarning": false,
+        "requiredwarning": true,
+        "disclaimer": "Esto no es asesoría legal.",
+        "noticeurl": "https://example.org/local/datacurso_heatmap/docs.php?doc=consent-notice",
+        "noticetitle": "Aviso de tratamiento de datos (modelo)",
+        "dpiaurl": "https://example.org/local/datacurso_heatmap/docs.php?doc=dpia-template",
+        "dpiatitle": "Plantilla de DPIA"
+    }
+}}
+<div class="local-datacurso-heatmap-consentstatus" data-region="dchm-consentstatus">
+    <p class="local-datacurso-heatmap-consentstatus-state{{^stateok}} alert alert-warning{{/stateok}}{{#stateok}} alert alert-success{{/stateok}}"
+        role="status" data-region="consentstatus-state">
+        <i class="fa {{#stateok}}fa-circle-check{{/stateok}}{{^stateok}}fa-triangle-exclamation{{/stateok}}" aria-hidden="true"></i>
+        {{statetext}}
+    </p>
+    {{#handlerwarning}}
+        <p class="alert alert-warning" role="alert" data-region="consentstatus-handlerwarning">
+            <i class="fa fa-triangle-exclamation" aria-hidden="true"></i>
+            {{#str}}setting:consent:state:nohandler, local_datacurso_heatmap{{/str}}
+        </p>
+    {{/handlerwarning}}
+    {{#requiredwarning}}
+        <p class="alert alert-info" role="status" data-region="consentstatus-requiredwarning">
+            {{#str}}setting:consent:state:requiredwarning, local_datacurso_heatmap{{/str}}
+        </p>
+    {{/requiredwarning}}
+    <p class="small text-muted local-datacurso-heatmap-consentstatus-disclaimer" data-region="consentstatus-disclaimer">
+        <i class="fa fa-circle-info" aria-hidden="true"></i>
+        {{disclaimer}}
+    </p>
+    <p class="small text-muted local-datacurso-heatmap-consentstatus-docs" data-region="consentstatus-docs">
+        {{#str}}setting:consent:docs, local_datacurso_heatmap{{/str}}
+        <a href="{{noticeurl}}">{{noticetitle}}</a> · <a href="{{dpiaurl}}">{{dpiatitle}}</a>
+    </p>
+</div>
