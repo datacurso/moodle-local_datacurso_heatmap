@@ -284,4 +284,30 @@ final class snapshot_builder_test extends \advanced_testcase {
 
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
+
+    /**
+     * Institutional view (scenario "inst rows survive"): the teacher-view purge of a long-unviewed
+     * course keeps its inst rows, which the institutional build owns and purges itself.
+     */
+    public function test_cleanup_keeps_institutional_rows(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('snapshotkeepdays', 14, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        course_revision::bump([$course->id]);
+        $DB->set_field('local_datacurso_heatmap_crev', 'lastviewed', time() - (30 * DAYSECS), ['courseid' => $course->id]);
+        foreach (['matrix:last30', 'inst:last30', 'inst:prev30'] as $viewkey) {
+            $DB->insert_record('local_datacurso_heatmap_snap', (object) [
+                'courseid' => $course->id, 'groupid' => 0, 'viewkey' => $viewkey,
+                'variant' => 'UTC', 'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0,
+                'settingshash' => 'x', 'payload' => '{}', 'builtat' => time(), 'buildms' => 0,
+            ]);
+        }
+
+        snapshot_builder::run_stage(time() + 60);
+
+        $left = $DB->get_fieldset_select('local_datacurso_heatmap_snap', 'viewkey', 'courseid = :c', ['c' => $course->id]);
+        sort($left);
+        $this->assertSame(['inst:last30', 'inst:prev30'], $left);
+    }
 }

@@ -46,6 +46,9 @@ final class snapshot_builder {
     /** @var int Custom-range snapshot rows older than this are purged every run_stage(). */
     private const CUSTOM_ROW_MAX_AGE_DAYS = 1;
 
+    /** @var int Largest courseid list per cleanup DELETE. */
+    private const CLEANUP_CHUNK = 500;
+
     /**
      * Build the whole standard bundle for one course's default (groupid=0, cohort=all) variant.
      *
@@ -218,8 +221,12 @@ final class snapshot_builder {
     }
 
     /**
-     * Purge custom-range rows older than {@see self::CUSTOM_ROW_MAX_AGE_DAYS}, and every row of a
-     * course not viewed for 2x {@see config::snapshot_keepdays()} (design/Prebuild gate).
+     * Purge custom-range rows older than {@see self::CUSTOM_ROW_MAX_AGE_DAYS}, and every teacher-view
+     * row of a course not viewed for 2x {@see config::snapshot_keepdays()} (design/Prebuild gate).
+     *
+     * The institutional `inst:*` rows are left alone: they are built for courses no teacher opens
+     * and are purged by {@see \local_datacurso_heatmap\local\institutional\builder} itself
+     * (institutional-view D6).
      *
      * @return void
      */
@@ -236,8 +243,13 @@ final class snapshot_builder {
         $staleids = $DB->get_fieldset_select(
             'local_datacurso_heatmap_crev', 'courseid', 'lastviewed < :stalefloor', ['stalefloor' => $stalefloor]
         );
-        if ($staleids) {
-            $DB->delete_records_list('local_datacurso_heatmap_snap', 'courseid', $staleids);
+        foreach (array_chunk($staleids, self::CLEANUP_CHUNK) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'stale');
+            $DB->delete_records_select(
+                'local_datacurso_heatmap_snap',
+                "courseid $insql AND " . $DB->sql_like('viewkey', ':inst', true, true, true),
+                $params + ['inst' => 'inst:%']
+            );
         }
     }
 }
