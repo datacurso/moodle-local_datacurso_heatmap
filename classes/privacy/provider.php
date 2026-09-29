@@ -53,8 +53,9 @@ use local_datacurso_heatmap\local\userdata;
  */
 class provider implements
     \core_privacy\local\metadata\provider,
+    \core_privacy\local\request\core_userlist_provider,
     \core_privacy\local\request\plugin\provider,
-    \core_privacy\local\request\core_userlist_provider {
+    \core_privacy\local\request\user_preference_provider {
     /** @var int Maximum events in an exported document. */
     private const EXPORT_BATCH_SIZE = 500;
 
@@ -66,6 +67,9 @@ class provider implements
 
     /** @var string The transitory per-recipient follow-up table name (spec P4, inert until B15). */
     private const INTRECIP_TABLE = 'local_datacurso_heatmap_intrecip';
+
+    /** @var string Weekly digest week marker user preference (backlog #5). */
+    private const DIGEST_PREF = 'local_datacurso_heatmap_digestweek';
 
     /**
      * Whether the P0 daily aggregate table exists on this site yet.
@@ -135,11 +139,28 @@ class provider implements
             'closedat' => 'privacy:metadata:interventions:closedat',
         ], 'privacy:metadata:interventions');
 
-        return $collection->add_database_table(self::INTRECIP_TABLE, [
+        $collection->add_database_table(self::INTRECIP_TABLE, [
             'interventionid' => 'privacy:metadata:intrecip:interventionid',
             'userid' => 'privacy:metadata:intrecip:userid',
             'returnedat' => 'privacy:metadata:intrecip:returnedat',
         ], 'privacy:metadata:intrecip');
+
+        return $collection->add_user_preference(self::DIGEST_PREF, 'privacy:metadata:preference:digestweek');
+    }
+
+    /**
+     * Export the weekly digest week marker (the last ISO week a digest was sent to this user).
+     *
+     * @param int $userid User whose preferences are exported.
+     * @return void
+     */
+    public static function export_user_preferences(int $userid): void {
+        $value = get_user_preferences(self::DIGEST_PREF, null, $userid);
+        if ($value === null) {
+            return;
+        }
+        $description = get_string('privacy:metadata:preference:digestweek', 'local_datacurso_heatmap');
+        writer::export_user_preference('local_datacurso_heatmap', self::DIGEST_PREF, $value, $description);
     }
 
     /**

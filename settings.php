@@ -99,6 +99,22 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    // Weekly teacher digest (backlog #5). On by default: see config::digest_enabled().
+    $general->add(new admin_setting_configcheckbox(
+        'local_datacurso_heatmap/digestenabled',
+        get_string('setting:digestenabled', 'local_datacurso_heatmap'),
+        get_string('setting:digestenabled_desc', 'local_datacurso_heatmap'),
+        1
+    ));
+
+    $general->add(new admin_setting_configtext(
+        'local_datacurso_heatmap/digesttimelimit',
+        get_string('setting:digesttimelimit', 'local_datacurso_heatmap'),
+        get_string('setting:digesttimelimit_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_DIGEST_TIMELIMIT,
+        PARAM_INT
+    ));
+
     if ($hastabs) {
         $settings->add_tab($general);
     }

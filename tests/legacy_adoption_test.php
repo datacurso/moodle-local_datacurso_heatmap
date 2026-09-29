@@ -319,7 +319,11 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertEquals(1, $purge->customised);
         $this->assertSame('7', $purge->minute);
         $this->assertEquals(12345, $purge->lastruntime);
-        $this->assertSame(2, $DB->count_records('task_scheduled', ['component' => self::CURRENT]));
+        // Every task the current db/tasks.php declares, once: the two migrated legacy rows plus any
+        // task added after the rename (0.9.0: weekly_digest_task), which the new install registered.
+        $tasks = [];
+        include(__DIR__ . '/../db/tasks.php');
+        $this->assertSame(count($tasks), $DB->count_records('task_scheduled', ['component' => self::CURRENT]));
         $this->assertSame(0, $DB->count_records('task_scheduled', ['component' => self::LEGACY]));
         $adhoc = $DB->get_record('task_adhoc', ['id' => $fixture['adhocid']], '*', MUST_EXIST);
         $this->assertSame('\\local_datacurso_heatmap\\task\\snapshot_build_adhoc', $adhoc->classname);
@@ -459,8 +463,12 @@ final class legacy_adoption_test extends \advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         set_user_preference('message_provider_local_datcursoheatmap_intervention_enabled', 'popup', $user);
 
-        // Scheduled tasks (one customised) and a queued adhoc task.
+        // Scheduled tasks (one customised) and a queued adhoc task. Only the two tasks a legacy
+        // install ever had are relabelled; a task added after the rename stays as installed.
         foreach ($DB->get_records('task_scheduled', ['component' => self::CURRENT]) as $task) {
+            if (!str_ends_with($task->classname, '\\purge_logs') && !str_ends_with($task->classname, '\\aggregate_task')) {
+                continue;
+            }
             $update = ['id' => $task->id, 'component' => self::LEGACY,
                 'classname' => str_replace('\\' . self::CURRENT . '\\', '\\' . self::LEGACY . '\\', $task->classname)];
             if (str_ends_with($task->classname, '\\purge_logs')) {

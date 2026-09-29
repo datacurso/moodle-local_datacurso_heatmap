@@ -239,6 +239,15 @@ final class config {
     /** @var int Maximum allowed snapshot keepdays. */
     private const MAX_SNAPSHOT_KEEPDAYS = 365;
 
+    /** @var int Default time budget, in seconds, of one weekly digest collection slice. */
+    public const DEFAULT_DIGEST_TIMELIMIT = 60;
+
+    /** @var int Minimum digest collection time budget in seconds. */
+    private const MIN_DIGEST_TIMELIMIT = 10;
+
+    /** @var int Maximum digest collection time budget in seconds. */
+    private const MAX_DIGEST_TIMELIMIT = 300;
+
     /**
      * @var array<string,string> Maps an availability "kind" to its two stored setting names
      * (design: setting_availability's `{kind}mode`/`{kind}ids` keys).
@@ -485,6 +494,36 @@ final class config {
     public static function snapshot_keepdays(): int {
         return self::clamped_int('snapshotkeepdays', self::DEFAULT_SNAPSHOT_KEEPDAYS,
             self::MIN_SNAPSHOT_KEEPDAYS, self::MAX_SNAPSHOT_KEEPDAYS);
+    }
+
+    /**
+     * Whether the weekly teacher digest runs at all (backlog #5). On by default: it only reaches
+     * teachers of courses whose report was opened recently, at most once a week, never on an
+     * empty week, and each teacher can still opt out through core notification preferences.
+     * Turning it off also stops the collection work, which core's provider switch does not.
+     *
+     * @return bool
+     */
+    public static function digest_enabled(): bool {
+        $stored = get_config(self::COMPONENT, 'digestenabled');
+        if ($stored === false || $stored === '') {
+            return true;
+        }
+        return (bool) $stored;
+    }
+
+    /**
+     * Wall-clock budget, in seconds, of one weekly digest collection slice.
+     *
+     * @return int Clamped seconds (10-300).
+     */
+    public static function digest_timelimit(): int {
+        return self::clamped_int(
+            'digesttimelimit',
+            self::DEFAULT_DIGEST_TIMELIMIT,
+            self::MIN_DIGEST_TIMELIMIT,
+            self::MAX_DIGEST_TIMELIMIT
+        );
     }
 
     /**

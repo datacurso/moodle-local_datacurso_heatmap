@@ -46,4 +46,15 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '*',
     ],
+    [
+        // Weekly teacher digest (backlog #5): Monday morning, site timezone. It only collects and
+        // queues one deduped send per teacher; the actual work is bounded by digesttimelimit.
+        'classname' => '\\local_datacurso_heatmap\\task\\weekly_digest_task',
+        'blocking' => 0,
+        'minute' => 'R',
+        'hour' => '6',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '1',
+    ],
 ];
