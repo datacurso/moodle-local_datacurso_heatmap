@@ -229,7 +229,7 @@ final class xlsx_writer_test extends \basic_testcase {
         $sheet = $reloaded->getSheetByName('Hallazgos');
         // Row 1 = header, row 2 = the data row written above.
         $this->assertTrue($sheet->getStyle('B2')->getAlignment()->getWrapText());
-        $this->assertFalse($sheet->getStyle('A2')->getAlignment()->getWrapText(), 'a column with no `wrap` flag must not wrap');
+        $this->assertFalse($sheet->getStyle('A2')->getAlignment()->getWrapText(), "a column with no 'wrap' flag must not wrap");
     }
 
     public function test_workbook_properties_are_set(): void {

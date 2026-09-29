@@ -123,7 +123,8 @@ final class compute_guard_test extends \advanced_testcase {
             });
             $this->fail('the exception must propagate to the caller');
         } catch (\moodle_exception $exception) {
-            // Expected: run() must not swallow it.
+            // Expected: run() must not swallow it, and must propagate the SAME exception unchanged.
+            $this->assertSame('invalidrequest', $exception->errorcode);
         }
 
         // If the key/slot locks were not released, this second call would itself return null.
