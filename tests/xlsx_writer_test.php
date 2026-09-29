@@ -76,7 +76,8 @@ final class xlsx_writer_test extends \basic_testcase {
         ];
         $map = new section('map', 'Mapa', $columns, $rows, 1, [1, 2], null, false, [
             ['level' => 3, 'text' => '20-40%'],
-        ]);
+            ['level' => 0, 'text' => '— Sin datos'],
+        ], 0.0, '% de estudiantes alcanzados');
         $filtros = new section('filtros', 'Filtros', [
             ['label' => 'Campo', 'width' => 20.0, 'weight' => 1.0],
             ['label' => 'Valor', 'width' => 30.0, 'weight' => 1.0],
@@ -102,13 +103,14 @@ final class xlsx_writer_test extends \basic_testcase {
         $reloaded = IOFactory::load($path);
         $sheet = $reloaded->getSheetByName('Mapa');
 
-        // Rows: 4 header lines (0-3) + 1 blank (4) + 1 column-header row (5) + data rows (6, 7, 8).
-        // Column 3 (Alcance, 1-indexed) holds the heat cell on the second data row (spreadsheet row 8).
-        $style = $sheet->getStyle('C8');
+        // Rows: 4 header lines (0-3) + 1 blank (4) + legend (item 4, now BEFORE the table: caption
+        // row 5, swatch row 6, label row 7) + 1 column-header row (8) + data rows (9, 10, 11).
+        // Column 3 (Alcance, 1-indexed) holds the heat cell on the second data row (spreadsheet row 11).
+        $style = $sheet->getStyle('C11');
         $this->assertSame('7BD9A0', strtoupper($style->getFill()->getStartColor()->getRGB()));
         $this->assertSame('1A1A1A', strtoupper($style->getFont()->getColor()->getRGB()));
         $this->assertTrue($style->getFont()->getBold());
-        $this->assertSame(42.0, $sheet->getCell('C8')->getValue());
+        $this->assertSame(42.0, $sheet->getCell('C11')->getValue());
     }
 
     public function test_nodata_cell_has_muted_fill_and_italic(): void {
@@ -117,11 +119,11 @@ final class xlsx_writer_test extends \basic_testcase {
         $reloaded = IOFactory::load($path);
         $sheet = $reloaded->getSheetByName('Mapa');
 
-        // Third data row (spreadsheet row 9), column C.
-        $style = $sheet->getStyle('C9');
+        // Third data row (spreadsheet row 12), column C.
+        $style = $sheet->getStyle('C12');
         $this->assertSame('E9ECEF', strtoupper($style->getFill()->getStartColor()->getRGB()));
         $this->assertTrue($style->getFont()->getItalic());
-        $this->assertSame('—', $sheet->getCell('C9')->getValue());
+        $this->assertSame('—', $sheet->getCell('C12')->getValue());
     }
 
     public function test_freeze_panes_applied(): void {
@@ -130,9 +132,10 @@ final class xlsx_writer_test extends \basic_testcase {
         $reloaded = IOFactory::load($path);
         $sheet = $reloaded->getSheetByName('Mapa');
 
-        // freeze=[1,2] -> header row 6 (0-indexed row 5) + label columns 1-2 already written
-        // before the freeze call, so the pane splits at column C, spreadsheet row 7.
-        $this->assertSame('C7', $sheet->getFreezePane());
+        // freeze=[1,2] -> column-header row now sits AFTER the legend (item 4: rows 0-3 header
+        // lines, 4 blank, 5-7 legend caption+swatches+labels, 8 column header), so the pane
+        // splits at column C, spreadsheet row 10.
+        $this->assertSame('C10', $sheet->getFreezePane());
     }
 
     public function test_formula_looking_text_is_stored_as_string_not_formula(): void {
@@ -141,14 +144,29 @@ final class xlsx_writer_test extends \basic_testcase {
         $reloaded = IOFactory::load($path);
         $sheet = $reloaded->getSheetByName('Mapa');
 
-        // Third data row (spreadsheet row 9), column B holds the formula-looking activity name.
+        // Third data row (spreadsheet row 12), column B holds the formula-looking activity name.
         // core\dataformat::escape_spreadsheet_formula() (called by write_string() itself) prefixes
         // a leading apostrophe -- Excel's own "force text" marker -- on top of the TYPE_STRING
         // data type; the point is that no spreadsheet application ever evaluates this as a formula.
-        $cell = $sheet->getCell('B9');
+        $cell = $sheet->getCell('B12');
         $this->assertSame(DataType::TYPE_STRING, $cell->getDataType());
         $this->assertStringContainsString('=HYPERLINK', (string) $cell->getValue());
         $this->assertStringStartsWith("'", (string) $cell->getValue());
+    }
+
+    public function test_legend_renders_before_the_table_with_caption_and_nodata_swatch(): void {
+        // Item 4 (coordinator visual review): the legend is a compact row ABOVE the table (never a
+        // vertical list below it that could spill onto its own page), with a unit caption and the
+        // nodata swatch using the SAME grey as a real nodata cell.
+        $path = $this->temp_path();
+        xlsx_writer::write($this->build_document(), $path);
+        $reloaded = IOFactory::load($path);
+        $sheet = $reloaded->getSheetByName('Mapa');
+
+        $this->assertStringContainsString('% de estudiantes alcanzados', (string) $sheet->getCell('A6')->getValue());
+        $this->assertSame('7BD9A0', strtoupper($sheet->getStyle('A7')->getFill()->getStartColor()->getRGB()));
+        $this->assertSame('E9ECEF', strtoupper($sheet->getStyle('B7')->getFill()->getStartColor()->getRGB()));
+        $this->assertSame('— Sin datos', $sheet->getCell('B8')->getValue());
     }
 
     public function test_section_row_is_bold(): void {
@@ -157,8 +175,8 @@ final class xlsx_writer_test extends \basic_testcase {
         $reloaded = IOFactory::load($path);
         $sheet = $reloaded->getSheetByName('Mapa');
 
-        // First data row (spreadsheet row 6), column A: the section header row.
-        $this->assertTrue($sheet->getStyle('A7')->getFont()->getBold());
-        $this->assertSame('Semana 1', $sheet->getCell('A7')->getValue());
+        // First data row (spreadsheet row 10), column A: the section header row.
+        $this->assertTrue($sheet->getStyle('A10')->getFont()->getBold());
+        $this->assertSame('Semana 1', $sheet->getCell('A10')->getValue());
     }
 }

@@ -49,6 +49,8 @@ final class section {
      *      grid (the 7x24 calendar, 31 rows x 24 hour columns) needs a smaller fixed row height to
      *      guarantee it fits on one page (spec: "the 31x24 calendar must fit legibly") -- a wrap-
      *      based height would otherwise leave no headroom for the header block above it.
+     * @param ?string $legendunit The unit caption shown above the legend swatches (mirrors the
+     *      page's own `legendunit`, e.g. "% de estudiantes alcanzados"); null renders no caption.
      */
     public function __construct(
         public readonly string $key,
@@ -61,6 +63,7 @@ final class section {
         public readonly bool $pagebreak = false,
         public readonly array $legend = [],
         public readonly float $rowheightmm = 0.0,
+        public readonly ?string $legendunit = null,
     ) {
     }
 }

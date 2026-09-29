@@ -43,6 +43,28 @@ use local_datcursoheatmap\output\report_page;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class exporter {
+    /** @var string Compact "no data" cell glyph (item 3): the full localized string is spelled out
+     *  once in the legend instead, {@see self::legend_with_nodata()}. */
+    private const NODATA_SYMBOL = '—';
+
+    /**
+     * Append a "— Sin datos" (localized) entry to a set of heat-level legend swatches, so the
+     * compact {@see self::NODATA_SYMBOL} cell glyph is explained once per table (item 3/4).
+     *
+     * @param array{bucket: int, rangelabel: string}[] $swatches Raw legend_swatches()-shaped entries.
+     * @return array<int, array{level: int, text: string}>
+     */
+    private static function legend_with_nodata(array $swatches): array {
+        $legend = array_map(
+            fn(array $swatch): array => ['level' => (int) $swatch['bucket'], 'text' => (string) $swatch['rangelabel']],
+            $swatches
+        );
+        if ($legend) {
+            $legend[] = ['level' => 0, 'text' => self::NODATA_SYMBOL . ' ' . get_string('nodata', 'local_datcursoheatmap')];
+        }
+        return $legend;
+    }
+
     /**
      * Build the neutral export document for one tab.
      *
@@ -85,15 +107,21 @@ final class exporter {
         if (!empty($dates['clamped'])) {
             $period .= ' (' . get_string('period:rangeclamped', 'local_datcursoheatmap', $dates['maxdays'] ?? 0) . ')';
         }
-        $lines[] = ['label' => get_string('export:filter:period', 'local_datcursoheatmap'), 'value' => $period];
+        // Item 6d: on the compare tab, a bare "Período" next to a bare "Comparado con" reads as
+        // ambiguous ("compared with which one?") -- label each range explicitly as "Período A"
+        // (the CURRENT range, $dates) / "Período B" (the compare-with range, $state->compare()),
+        // the same A/B language the page's own compare KPI cards use.
+        if ($tab === 'compare') {
+            $lines[] = ['label' => get_string('export:compare:perioda', 'local_datcursoheatmap'), 'value' => $period];
+        } else {
+            $lines[] = ['label' => get_string('export:filter:period', 'local_datcursoheatmap'), 'value' => $period];
+        }
 
         if ($tab === 'compare') {
             $compare = $state->compare();
             if (!empty($compare['submitted'])) {
-                $lines[] = [
-                    'label' => get_string('export:filter:compare', 'local_datcursoheatmap'),
-                    'value' => ($compare['from'] ?? '') . ' vs ' . ($compare['to'] ?? ''),
-                ];
+                $comparerange = ($compare['from'] ?? '') . ' → ' . ($compare['to'] ?? '');
+                $lines[] = ['label' => get_string('export:compare:periodb', 'local_datcursoheatmap'), 'value' => $comparerange];
             }
         }
 
@@ -128,6 +156,11 @@ final class exporter {
         if (!empty($fresh['freshnesstext'])) {
             $lines[] = ['label' => get_string('export:filter:freshness', 'local_datcursoheatmap'), 'value' => $fresh['freshnesstext']];
         }
+        global $USER;
+        $lines[] = [
+            'label' => get_string('export:filter:generatedby', 'local_datcursoheatmap'),
+            'value' => fullname($USER),
+        ];
         $lines[] = [
             'label' => get_string('export:filter:generated', 'local_datcursoheatmap'),
             'value' => userdate(time()) . ' (' . \core_date::get_user_timezone_object()->getName() . ')',
@@ -203,14 +236,12 @@ final class exporter {
             }
         }
 
-        $legend = array_map(
-            fn(array $swatch): array => ['level' => (int) $swatch['bucket'], 'text' => (string) $swatch['rangelabel']],
-            $ctx['legendswatches'] ?? []
-        );
+        $legend = self::legend_with_nodata($ctx['legendswatches'] ?? []);
 
         $mapsection = new section(
             'map', get_string('export:sheet:map', 'local_datcursoheatmap'),
-            $columns, $rows, 1, [1, 2], $emptytext, false, $legend
+            $columns, $rows, 1, [1, 2], $emptytext, false, $legend, 0.0,
+            (string) ($ctx['legendunit'] ?? '')
         );
 
         return new document(
@@ -256,11 +287,23 @@ final class exporter {
      */
     private static function map_cm_row(array $cm, array $metricnames, string $sectionname, int $indent): array {
         $row = [cell::text($sectionname), cell::text((string) ($cm['name'] ?? ''), false, $indent)];
-        $bymetric = $cm['metrics'] ?? [];
+        // report_page::map_context() flattens `metrics` from an assoc map (keyed by metric name)
+        // into a numeric LIST of `['name' => $name] + $entry` (server-rendered "current" triple
+        // support, no-JS first paint) -- accept either shape here so a lookup by metric name never
+        // silently misses regardless of which one $cm actually carries.
+        $rawmetrics = $cm['metrics'] ?? [];
+        $bymetric = [];
+        foreach ($rawmetrics as $key => $entry) {
+            $bymetric[is_string($key) ? $key : (string) ($entry['name'] ?? '')] = $entry;
+        }
         foreach ($metricnames as $metricname) {
             $entry = $bymetric[$metricname] ?? null;
             if ($entry === null || !empty($entry['nodata'])) {
-                $row[] = cell::nodata(get_string('nodata', 'local_datcursoheatmap'));
+                // Item 3 (coordinator visual review): the full localized "Sin datos" string
+                // truncates to an unreadable "No"/"Sin" inside a narrow heat cell -- a compact
+                // "—" carries the SAME meaning (nodata=true keeps the distinct grey fill), with the
+                // full word spelled out once in the legend instead ({@see self::legend_with_nodata()}).
+                $row[] = cell::nodata(self::NODATA_SYMBOL);
                 continue;
             }
             $level = (int) ($entry['levelbucket'] ?? $entry['level'] ?? 1);
@@ -301,7 +344,7 @@ final class exporter {
                 $rowcells = [cell::text((string) $daterow['dayname'])];
                 foreach ($daterow['cells'] as $cellinfo) {
                     if (!empty($cellinfo['nodata'])) {
-                        $rowcells[] = cell::nodata(get_string('nodata', 'local_datcursoheatmap'));
+                        $rowcells[] = cell::nodata(self::NODATA_SYMBOL);
                     } else {
                         $count = (float) preg_replace('/\D+/', '', (string) $cellinfo['display']) ?: 0.0;
                         $rowcells[] = cell::heat((string) $cellinfo['display'], $count, (int) $cellinfo['bucket']);
@@ -311,13 +354,11 @@ final class exporter {
             }
         }
 
-        $legend = array_map(
-            fn(array $swatch): array => ['level' => (int) $swatch['bucket'], 'text' => (string) $swatch['rangelabel']],
-            $ctx['legendswatches'] ?? []
-        );
+        $legend = self::legend_with_nodata($ctx['legendswatches'] ?? []);
         $calendarsection = new section(
             'calendar', get_string('export:sheet:calendar', 'local_datcursoheatmap'),
-            $columns, $rows, 1, [1, 1], $emptytext, false, $legend, 4.6
+            $columns, $rows, 1, [1, 1], $emptytext, false, $legend, 4.6,
+            (string) ($ctx['legendunit'] ?? get_string('unitlabel:calendar:date', 'local_datcursoheatmap'))
         );
 
         $trendsection = self::trend_section($rawtrend);
@@ -377,14 +418,26 @@ final class exporter {
         $ctx = $rawcompare !== null ? $reportpage->compare_context($rawcompare) : null;
 
         $columns = [
-            ['label' => get_string('export:col:section', 'local_datcursoheatmap'), 'width' => 26.0, 'weight' => 2.0],
-            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 32.0, 'weight' => 3.0],
+            ['label' => get_string('export:col:section', 'local_datcursoheatmap'), 'width' => 24.0, 'weight' => 2.0],
+            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 30.0, 'weight' => 2.6],
+            ['label' => get_string('export:col:reachbefore', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:reachafter', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
             ['label' => get_string('export:col:viewsbefore', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
             ['label' => get_string('export:col:viewsafter', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
             ['label' => get_string('export:col:timebefore', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.4],
             ['label' => get_string('export:col:timeafter', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.4],
             ['label' => get_string('export:col:delta', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
         ];
+
+        // Item 6a: per-row reach % before/after, mirroring EXACTLY {@see report_page::export_compare()}'s
+        // own (private) math -- the raw before/after reach counts live on $rawcompare's own rows
+        // (keyed by cmid), never re-derived from a different formula.
+        $rawrowsbycmid = $rawcompare['rows'] ?? [];
+        $beforepopulation = (int) ($ctx['beforepopulation'] ?? 0);
+        $afterpopulation = (int) ($ctx['afterpopulation'] ?? 0);
+        $reachpct = static function (int $reach, int $population): int {
+            return $population > 0 ? (int) round(min(100, $reach / $population * 100)) : 0;
+        };
 
         $rows = [];
         $emptytext = null;
@@ -396,15 +449,23 @@ final class exporter {
             $sorted = self::apply_cmpsort($ctx['rows'] ?? [], $state->cmpsort());
             foreach ($sorted as $row) {
                 $delta = (float) ($row['deltareachpp'] ?? 0);
-                $level = $delta <= -20 ? 6 : ($delta < 0 ? 4 : ($delta === 0.0 ? 1 : ($delta < 20 ? 2 : 6)));
+                $cmid = (int) ($row['cmid'] ?? 0);
+                $rawrow = $rawrowsbycmid[$cmid] ?? null;
+                $beforereach = $reachpct((int) ($rawrow['before']['reach'] ?? 0), $beforepopulation);
+                $afterreach = $reachpct((int) ($rawrow['after']['reach'] ?? 0), $afterpopulation);
+                // Item 6b: colour is SIGNED (up/down), never the heat palette -- a 0pp delta reads
+                // as neutral, never as "good" the way a heat bucket 1 (dark green) would.
+                $positive = $delta > 0.0 ? true : ($delta < 0.0 ? false : null);
                 $rows[] = [
                     cell::text((string) ($row['sectionname'] ?? '')),
                     cell::text((string) ($row['name'] ?? '')),
+                    cell::number($beforereach . '%', (float) $beforereach),
+                    cell::number($afterreach . '%', (float) $afterreach),
                     cell::number((string) ($row['beforeviews'] ?? 0), (float) ($row['beforeviews'] ?? 0)),
                     cell::number((string) ($row['afterviews'] ?? 0), (float) ($row['afterviews'] ?? 0)),
                     cell::text((string) ($row['beforeseconds'] ?? '')),
                     cell::text((string) ($row['afterseconds'] ?? '')),
-                    cell::heat((string) ($row['deltadisplay'] ?? ''), $delta, $level),
+                    cell::delta((string) ($row['deltadisplay'] ?? ''), $delta, $positive),
                 ];
             }
             if (!$rows) {
@@ -412,15 +473,54 @@ final class exporter {
             }
         }
 
-        $comparesection = new section(
-            'compare', get_string('export:sheet:compare', 'local_datcursoheatmap'), $columns, $rows, 1, [1, 2], $emptytext
+        $sections = [];
+        // Item 6c: the page's own KPI summary block (avg reach before/after + delta, avg time),
+        // rendered as its own small section right above the results table.
+        if ($ctx !== null && !$noaccess && empty($ctx['suppressed']) && $rows) {
+            $sections[] = self::compare_kpi_section($ctx['kpi'] ?? []);
+        }
+        $sections[] = new section(
+            'compare', get_string('export:sheet:compare', 'local_datcursoheatmap'), $columns, $rows, 1, [1, 3], $emptytext
         );
+        $sections[] = self::filtros_section($headerlines);
 
-        return new document(
-            get_string('export:title', 'local_datcursoheatmap'),
-            $headerlines,
-            [$comparesection, self::filtros_section($headerlines)]
-        );
+        return new document(get_string('export:title', 'local_datcursoheatmap'), $headerlines, $sections);
+    }
+
+    /**
+     * The compare tab's KPI summary block (item 6c): avg reach before/after + delta, avg time --
+     * the SAME numbers {@see \local_datcursoheatmap\output\report_page::export_compare()}'s own
+     * `kpi` sub-array already carries for the on-screen KPI cards (templates/compare.mustache).
+     *
+     * @param array $kpi export_compare()'s own `kpi` array.
+     * @return section
+     */
+    private static function compare_kpi_section(array $kpi): section {
+        $columns = [
+            ['label' => '', 'width' => 30.0, 'weight' => 1.0],
+            ['label' => '', 'width' => 20.0, 'weight' => 1.0],
+        ];
+        $avgreachdelta = !empty($kpi['avgreachdeltapositive']);
+        $rows = [
+            [
+                cell::text(get_string('compare:kpi:avgreach', 'local_datcursoheatmap'), true),
+                cell::delta(
+                    ($kpi['avgreachbefore'] ?? 0) . '% → ' . ($kpi['avgreachafter'] ?? 0) . '% ('
+                        . ($kpi['avgreachdeltadisplay'] ?? '') . ')',
+                    (float) (($kpi['avgreachafter'] ?? 0) - ($kpi['avgreachbefore'] ?? 0)),
+                    $avgreachdelta
+                ),
+            ],
+            [
+                cell::text(get_string('compare:kpi:avgtime', 'local_datcursoheatmap'), true),
+                cell::text(($kpi['avgtimebefore'] ?? '') . ' → ' . ($kpi['avgtimeafter'] ?? '')),
+            ],
+            [
+                cell::text(get_string('compare:kpi:bigdrops', 'local_datcursoheatmap'), true),
+                cell::number((string) ($kpi['bigdropcount'] ?? 0), (float) ($kpi['bigdropcount'] ?? 0)),
+            ],
+        ];
+        return new section('comparekpi', get_string('export:sheet:comparekpi', 'local_datcursoheatmap'), $columns, $rows, 0);
     }
 
     /**
@@ -486,7 +586,9 @@ final class exporter {
                 }
             }
             if (!$rows) {
-                $emptytext = get_string('nodata', 'local_datcursoheatmap');
+                // Item 7: the page's own empty state (`finding:empty`, {@see templates/findings.mustache}),
+                // never the generic "nodata" (which is the map/calendar tab's own wording).
+                $emptytext = get_string('finding:empty', 'local_datcursoheatmap');
             }
         }
 

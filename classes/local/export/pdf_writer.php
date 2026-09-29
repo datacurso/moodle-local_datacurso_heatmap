@@ -48,6 +48,9 @@ final class pdf_writer {
         6 => ['fg' => [0xc9, 0x4b, 0x0d], 'text' => [0xff, 0xff, 0xff]],
     ];
 
+    /** @var array{fg: int[], text: int[]} The nodata swatch's own grey (matches cell_colors()'s nodata fill). */
+    private const NODATA_RGB = ['fg' => [0xe9, 0xec, 0xef], 'text' => [0x49, 0x50, 0x57]];
+
     /**
      * Write $document to a real PDF file at $path.
      *
@@ -61,7 +64,9 @@ final class pdf_writer {
         global $CFG;
         require_once($CFG->libdir . '/pdflib.php');
 
-        $pdf = new \pdf('L', 'mm', 'A4', true, 'UTF-8');
+        $course = self::header_value($document, 'export:filter:course');
+        $generated = self::header_value($document, 'export:filter:generated');
+        $pdf = new heatmap_pdf($course, $generated, 'L', 'mm', 'A4', true, 'UTF-8');
         // Testing strategy (design): compression off, so a level's own text label is a plain,
         // greppable string in the produced file rather than deflated inside a content stream.
         $pdf->SetCompression(false);
@@ -69,6 +74,8 @@ final class pdf_writer {
         $pdf->SetAuthor('local_datcursoheatmap');
         $pdf->SetTitle($document->title);
         $pdf->setPrintHeader(false);
+        // Item 2: a custom Footer() (page X of Y, course shortname, generated date) replaces
+        // TCPDF's own default "Powered by TCPDF" footer entirely.
         $pdf->setPrintFooter(true);
         $pdf->SetMargins(10, 10, 10);
         $pdf->SetAutoPageBreak(false, self::BOTTOM_MARGIN_MM);
@@ -85,9 +92,30 @@ final class pdf_writer {
     }
 
     /**
-     * The per-sheet/per-table 4-ish-line header block: a bold title, then every document
-     * header line (course, tab, period, compare, cohort, group, metric, sort, freshness,
-     * generated, timezone, privacy floor).
+     * Look up one {@see document::$headerlines} value by its own label string key (item 2: the
+     * footer needs the course's own name, already resolved once in the header block, never
+     * re-fetched from the DB).
+     *
+     * @param document $document Owning document.
+     * @param string $labelkey Lang string key used as that line's label.
+     * @return string The line's value, or '' if not present.
+     */
+    private static function header_value(document $document, string $labelkey): string {
+        $label = get_string($labelkey, 'local_datcursoheatmap');
+        foreach ($document->headerlines as $line) {
+            if ($line['label'] === $label) {
+                return (string) $line['value'];
+            }
+        }
+        return '';
+    }
+
+    /**
+     * The per-sheet/per-table header block: a bold title, then EVERY document header line (item 1:
+     * course, tab, period, compare, cohort, group, metric, sort, freshness, generated-by,
+     * generated-at, privacy floor) -- except on the "Filtros" page, which shows ONLY its own title
+     * here, since its own table below already repeats the SAME lines in full (item 1: no more
+     * "list plus table" duplication on that one page).
      *
      * @param \pdf $pdf Target document.
      * @param document $document Owning document.
@@ -98,23 +126,27 @@ final class pdf_writer {
         $pdf->SetFont('freesans', 'B', 14);
         $pdf->Cell(0, 8, $section->title, 0, 1, 'L');
         $pdf->SetFont('freesans', '', 9);
-        // Only a compact subset here (course/tab/period/generated): the FULL metadata list is
-        // {@see document::$headerlines} in its entirety, meant for the xlsx "Filtros" sheet
-        // (design D9) -- repeating all of it on every PDF page would leave little room for data.
-        foreach (array_slice($document->headerlines, 0, 4) as $line) {
-            $pdf->MultiCell(0, 5, $line['label'] . ': ' . $line['value'], 0, 'L', false, 1);
+        if ($section->key !== 'filtros') {
+            foreach ($document->headerlines as $line) {
+                $pdf->MultiCell(0, 5, $line['label'] . ': ' . $line['value'], 0, 'L', false, 1);
+            }
         }
         $pdf->Ln(2);
     }
 
     /**
-     * Render one section's table: column headers, data rows (or $emptytext), and a legend block.
+     * Render one section's table: an optional legend block FIRST (item 4: on the same page as its
+     * own table, never after it -- a vertical legend used to spill onto its own extra page), then
+     * column headers and data rows (or $emptytext).
      *
      * @param \pdf $pdf Target document.
      * @param section $section Section to render.
      * @return void
      */
     private static function render_section(\pdf $pdf, section $section): void {
+        if ($section->legend) {
+            self::render_legend($pdf, $section);
+        }
         if (!$section->columns) {
             return;
         }
@@ -137,10 +169,6 @@ final class pdf_writer {
                 }
                 self::render_row($pdf, $row, $widths, $height);
             }
-        }
-
-        if ($section->legend) {
-            self::render_legend($pdf, $section);
         }
     }
 
@@ -260,6 +288,13 @@ final class pdf_writer {
         if ($cell->suppressed) {
             return [[0xff, 0xff, 0xff], [0x49, 0x50, 0x57], false];
         }
+        // Item 6b: a signed delta is text-coloured only, never a heat fill.
+        if ($cell->positive === true) {
+            return [[0xff, 0xff, 0xff], [0x0f, 0x6b, 0x3a], false];
+        }
+        if ($cell->positive === false) {
+            return [[0xff, 0xff, 0xff], [0xc9, 0x4b, 0x0d], false];
+        }
         if ($cell->level > 0) {
             $colors = self::HEAT_RGB[max(1, min(6, $cell->level))];
             return [$colors['fg'], $colors['text'], true];
@@ -268,8 +303,11 @@ final class pdf_writer {
     }
 
     /**
-     * Draw the section's own legend block below its table: one small filled swatch plus its
-     * localized range label per level (design: colour is never the only cue on-screen either).
+     * Draw the section's own legend as ONE compact horizontal row of swatches (item 4: it used to
+     * be a vertical list that broke across pages -- now it is short enough to always fit on the
+     * same page as its own table, rendered right above it, {@see self::render_section()}), each
+     * swatch's own localized range label printed directly under its colour patch, plus a unit
+     * caption naming what the colours measure.
      *
      * @param \pdf $pdf Target document.
      * @param section $section Section carrying the legend.
@@ -277,18 +315,35 @@ final class pdf_writer {
      */
     private static function render_legend(\pdf $pdf, section $section): void {
         $margins = $pdf->getMargins();
-        $pdf->Ln(3);
-        foreach ($section->legend as $entry) {
-            $level = max(1, min(6, (int) $entry['level']));
-            $colors = self::HEAT_RGB[$level];
-            $y = $pdf->GetY();
-            $pdf->SetXY($margins['left'], $y);
-            $pdf->SetFillColor($colors['fg'][0], $colors['fg'][1], $colors['fg'][2]);
-            $pdf->Cell(8, 5, '', 1, 0, 'C', true);
-            $pdf->SetTextColor(0x1a, 0x1a, 0x1a);
-            $pdf->SetFont('freesans', '', 8);
-            $pdf->SetXY($margins['left'] + 9, $y);
-            $pdf->Cell(0, 5, (string) $entry['text'], 0, 1, 'L');
+        if ($section->legendunit !== null && $section->legendunit !== '') {
+            $pdf->SetFont('freesans', 'I', 8);
+            $pdf->SetTextColor(0x49, 0x50, 0x57);
+            $pdf->Cell(0, 5, get_string('legend:caption', 'local_datcursoheatmap') . ' ' . $section->legendunit, 0, 1, 'L');
         }
+        $count = count($section->legend);
+        if ($count === 0) {
+            return;
+        }
+        $swatchwidth = min(32.0, self::PAGE_WIDTH_MM / $count);
+        $y = $pdf->GetY();
+        $x = $margins['left'];
+        foreach ($section->legend as $entry) {
+            $level = (int) $entry['level'];
+            $colors = $level > 0 ? self::HEAT_RGB[max(1, min(6, $level))] : self::NODATA_RGB;
+            $pdf->SetXY($x, $y);
+            $pdf->SetFillColor($colors['fg'][0], $colors['fg'][1], $colors['fg'][2]);
+            $pdf->Cell($swatchwidth - 1, 5, '', 1, 0, 'C', true);
+            $x += $swatchwidth;
+        }
+        $pdf->SetTextColor(0x1a, 0x1a, 0x1a);
+        $pdf->SetFont('freesans', '', 7);
+        $x = $margins['left'];
+        foreach ($section->legend as $entry) {
+            $pdf->SetXY($x, $y + 5);
+            $pdf->MultiCell($swatchwidth - 1, 4, (string) $entry['text'], 0, 'C', false, 0);
+            $x += $swatchwidth;
+        }
+        $pdf->SetXY($margins['left'], $y + 5 + 4);
+        $pdf->Ln(2);
     }
 }

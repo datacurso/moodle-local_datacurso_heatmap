@@ -48,6 +48,10 @@ final class cell {
      * @param bool $suppressed True for a k-anonymity-suppressed cell (never a raw value).
      * @param bool $bold True for a section/heading row.
      * @param int $indent Visual indent depth (xlsx: alignment indent; pdf: left padding), 0 = none.
+     * @param ?bool $positive For a {@see self::delta()} cell only: true (green "up" text),
+     *      false (red "down" text), or null (neutral, no signed colour at all) -- never a heat
+     *      fill (item 6b: a delta is a CHANGE, not a heat-scale reading, so 0pp must never read as
+     *      "good" the way a heat bucket 1 does).
      */
     private function __construct(
         public readonly string $text,
@@ -58,6 +62,7 @@ final class cell {
         public readonly bool $suppressed,
         public readonly bool $bold,
         public readonly int $indent,
+        public readonly ?bool $positive = null,
     ) {
     }
 
@@ -108,6 +113,20 @@ final class cell {
      */
     public static function nodata(string $text): self {
         return new self($text, null, null, 0, true, false, false, 0);
+    }
+
+    /**
+     * A signed delta cell (item 6b): text-coloured (or null for neutral), NEVER a heat fill -- a
+     * change is not a heat-scale reading, so a 0pp delta must never read as "good" the way a heat
+     * bucket 1 (dark green) would.
+     *
+     * @param string $text Display text (e.g. "+20.5pp", "0pp").
+     * @param float $number Raw numeric delta value.
+     * @param ?bool $positive True (green), false (red), or null (neutral, 0 or unavailable).
+     * @return self
+     */
+    public static function delta(string $text, float $number, ?bool $positive): self {
+        return new self($text, $number, null, 0, false, false, false, 0, $positive);
     }
 
     /**

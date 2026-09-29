@@ -71,12 +71,31 @@ final class xlsx_writer {
         $sheet = $workbook->add_worksheet($section->title);
         $row = 0;
 
+        // Item 1: EVERY header line here (never just the first 4) -- except on the "Filtros"
+        // sheet, whose own rows ARE that same metadata (design D9); showing this list there too
+        // would duplicate it as both a list AND a table on the same sheet.
         if ($section->key !== 'filtros') {
-            foreach (array_slice($document->headerlines, 0, 4) as $line) {
+            foreach ($document->headerlines as $line) {
                 $sheet->write_string($row, 0, $line['label'] . ': ' . $line['value']);
                 $row++;
             }
             $row++;
+        }
+
+        // Item 4: the legend goes right above its own table (a compact horizontal row of
+        // swatches), never below it -- same position {@see pdf_writer::render_section()} uses.
+        if ($section->legend) {
+            if ($section->legendunit) {
+                $sheet->write_string($row, 0, get_string('legend:caption', 'local_datcursoheatmap') . ' ' . $section->legendunit, ['italic' => 1]);
+                $row++;
+            }
+            foreach ($section->legend as $col => $entry) {
+                $sheet->write_string($row, $col, '', self::legend_format((int) $entry['level']));
+            }
+            foreach ($section->legend as $col => $entry) {
+                $sheet->write_string($row + 1, $col, (string) $entry['text'], ['italic' => 1]);
+            }
+            $row += 2;
         }
 
         $headerformat = ['bold' => 1, 'bg_color' => '#f1f3f5', 'border' => 1];
@@ -108,14 +127,6 @@ final class xlsx_writer {
             }
         }
 
-        if ($section->legend) {
-            $row++;
-            foreach ($section->legend as $entry) {
-                $sheet->write_string($row, 0, '', self::heat_format((int) $entry['level']));
-                $sheet->write_string($row, 1, (string) $entry['text']);
-                $row++;
-            }
-        }
     }
 
     /**
@@ -142,7 +153,13 @@ final class xlsx_writer {
             $sheet->write_string($row, $col, $text, $format);
             return;
         }
-        if ($cell->level > 0) {
+        // Item 6b: a signed delta is text-coloured only, never a heat fill (a 0pp change must
+        // never read as "good" the way a heat bucket 1 would).
+        if ($cell->positive === true) {
+            $format += ['color' => '#0f6b3a', 'bold' => 1];
+        } else if ($cell->positive === false) {
+            $format += ['color' => '#c94b0d', 'bold' => 1];
+        } else if ($cell->level > 0) {
             $format += self::heat_format($cell->level);
         }
         if ($cell->number !== null) {
@@ -162,5 +179,20 @@ final class xlsx_writer {
         $level = max(1, min(6, $level));
         $colors = self::HEAT_COLORS[$level];
         return ['bg_color' => '#' . $colors['fg'], 'color' => '#' . $colors['text'], 'bold' => 1];
+    }
+
+    /**
+     * A legend swatch's own format: {@see self::heat_format()} for a real bucket (1-6), or the
+     * SAME grey {@see self::write_cell()} uses for a nodata cell when $level is 0 (the "— Sin
+     * datos" legend entry, {@see \local_datcursoheatmap\local\export\exporter::legend_with_nodata()}).
+     *
+     * @param int $level Bucket, 0 (nodata) to 6.
+     * @return array{bg_color: string, color?: string, bold?: int}
+     */
+    private static function legend_format(int $level): array {
+        if ($level <= 0) {
+            return ['bg_color' => '#e9ecef'];
+        }
+        return self::heat_format($level);
     }
 }

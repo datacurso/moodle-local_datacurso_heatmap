@@ -955,6 +955,17 @@
     max-width: 100%;
 }
 
+/* Item 9 (Moodle 4.5 visual review): at a typical ~500px middle-column width (1400px viewport)
+   the before/after table's numeric columns (views/time/reach delta) used to wrap onto several
+   lines while the activity name column stayed unconstrained -- the scroll container above already
+   handles true overflow, this keeps each numeric VALUE readable on one line inside it, and lets
+   the (potentially long) activity name wrap instead of forcing the whole table wider than it
+   needs to be. */
+.local-datcursoheatmap-compare-scroll:focus-visible {
+    outline: 3px solid var(--dchm-accent);
+    outline-offset: -2px;
+}
+
 /* Compact grid: 24 hour columns + a date column fit the ~50% middle column without scrolling on
    desktop; it only scrolls inside its own container on narrow screens (min-width below).
    UI round 8 (reference design): `border-spacing` + a transparent border (instead of the old solid
@@ -1129,9 +1140,17 @@
     padding: .5rem .75rem;
 }
 
-/* Numeric columns right-aligned via a class (never inline style, per coding standards). */
+/* Numeric columns right-aligned via a class (never inline style, per coding standards). Item 9:
+   `white-space: nowrap` keeps a "before → after" numeric pair (views/time/reach) on one line --
+   the activity/section name columns are the only ones left free to wrap. */
 .local-datcursoheatmap-compare-table .local-datcursoheatmap-num {
     text-align: right;
+    white-space: nowrap;
+}
+
+.local-datcursoheatmap-compare-table th[scope="row"] {
+    white-space: normal;
+    overflow-wrap: break-word;
 }
 
 /* Zebra striping + row hover/focus (round-5 UX rescope): plain CSS, neutral overlay tokens. */
