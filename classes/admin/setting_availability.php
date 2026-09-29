@@ -89,13 +89,45 @@ final class setting_availability extends \admin_setting {
      * @return string '' on success, otherwise a localized error message.
      */
     public function write_setting($data) {
-        global $DB;
+        $mode = $this->parse_mode($data);
+        $ids = $this->parse_ids($data);
 
-        $mode = is_array($data) ? (string) ($data['mode'] ?? '') : '';
-        if (!in_array($mode, self::MODES, true)) {
-            return get_string('setting:availability:error:mode', 'local_datacurso_heatmap');
+        $error = $this->validate($mode, $ids);
+        if ($error !== '') {
+            return $error;
         }
 
+        $ids = $this->existing_ids_only($ids);
+
+        // The empty-"only"-list check must run again AFTER dropping ids that no longer exist, since
+        // that drop can itself turn a non-empty posted list into an empty one.
+        if ($mode === 'only' && !$ids) {
+            return get_string('setting:availability:error:emptyonly', 'local_datacurso_heatmap');
+        }
+
+        return $this->persist($mode, $ids);
+    }
+
+    /**
+     * Extract and validate the posted mode. Does not touch the database.
+     *
+     * @param mixed $data Posted `{fullname}[mode]`/`{fullname}[ids][]` shape.
+     * @return string One of {@see self::MODES}, or '' when the posted value is not one of them.
+     */
+    private function parse_mode($data): string {
+        $mode = is_array($data) ? (string) ($data['mode'] ?? '') : '';
+        return in_array($mode, self::MODES, true) ? $mode : '';
+    }
+
+    /**
+     * Clean, dedupe and drop SITEID (for the 'course' kind) from the posted id list. Does not
+     * touch the database and does not cap or verify existence -- that is {@see self::validate()}
+     * and {@see self::existing_ids_only()}'s job respectively.
+     *
+     * @param mixed $data Posted `{fullname}[mode]`/`{fullname}[ids][]` shape.
+     * @return int[] Cleaned, deduped, reindexed ids.
+     */
+    private function parse_ids($data): array {
         $rawids = (is_array($data) && isset($data['ids'])) ? (array) $data['ids'] : [];
         $ids = [];
         foreach ($rawids as $rawid) {
@@ -109,23 +141,57 @@ final class setting_availability extends \admin_setting {
             }
             $ids[$id] = $id;
         }
-        $ids = array_values($ids);
+        return array_values($ids);
+    }
 
+    /**
+     * Validate the (mode, ids) pair BEFORE any database round trip. Matches the exact order in
+     * design/Classes/signatures: mode, then the id-list cap. The "empty only-list" rule is checked
+     * separately by the caller, both here (cheap pre-filter rejection) and again after
+     * {@see self::existing_ids_only()} (since dropping nonexistent ids can itself empty the list).
+     *
+     * @param string $mode Result of {@see self::parse_mode()}.
+     * @param int[] $ids Result of {@see self::parse_ids()}.
+     * @return string '' when valid, otherwise a localized error message.
+     */
+    private function validate(string $mode, array $ids): string {
+        if ($mode === '') {
+            return get_string('setting:availability:error:mode', 'local_datacurso_heatmap');
+        }
         if (count($ids) > self::MAX_IDS) {
             return get_string('setting:availability:error:toomany', 'local_datacurso_heatmap', self::MAX_IDS);
         }
+        return '';
+    }
 
-        if ($ids) {
-            $table = $this->kind === 'course' ? 'course' : 'course_categories';
-            list($insql, $inparams) = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
-            $ids = array_map('intval', $DB->get_fieldset_select($table, 'id', "id $insql", $inparams));
-            sort($ids);
+    /**
+     * Drop any id that no longer refers to an existing course/category, and sort what remains.
+     *
+     * @param int[] $ids Cleaned ids from {@see self::parse_ids()}.
+     * @return int[] Sorted ids that still exist, or the input unchanged (empty) when there is
+     *         nothing to look up.
+     */
+    private function existing_ids_only(array $ids): array {
+        global $DB;
+
+        if (!$ids) {
+            return $ids;
         }
+        $table = $this->kind === 'course' ? 'course' : 'course_categories';
+        list($insql, $inparams) = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
+        $ids = array_map('intval', $DB->get_fieldset_select($table, 'id', "id $insql", $inparams));
+        sort($ids);
+        return $ids;
+    }
 
-        if ($mode === 'only' && !$ids) {
-            return get_string('setting:availability:error:emptyonly', 'local_datacurso_heatmap');
-        }
-
+    /**
+     * Write both config keys. Each write leaves its own config_log row.
+     *
+     * @param string $mode Validated mode.
+     * @param int[] $ids Validated, existence-checked ids.
+     * @return string '' on success, otherwise a localized error message.
+     */
+    private function persist(string $mode, array $ids): string {
         $modeok = $this->config_write("{$this->kind}mode", $mode);
         $idsok = $this->config_write("{$this->kind}ids", config::format_ids($ids));
 
@@ -144,7 +210,7 @@ final class setting_availability extends \admin_setting {
      * @return string The rendered `<div class="form-item">`.
      */
     public function output_html($data, $query = '') {
-        global $DB, $OUTPUT, $PAGE;
+        global $DB, $OUTPUT;
 
         [$mode, $ids] = $this->normalize($data);
 
