@@ -49,6 +49,15 @@ final class snapshot {
     /** @var bool Whether {@see \local_datcursoheatmap\local\snapshot_builder} is currently building. */
     private static bool $building = false;
 
+    /**
+     * @var bool Report-export mode (design D5): while true, a MISSING view never runs
+     *      {@see compute_guard::run()} inline regardless of window size -- it always queues the
+     *      adhoc build and throws {@see snapshot_pending} immediately. A download request must
+     *      never pay for heavy inline computation; only {@see \local_datcursoheatmap\local\export\request}
+     *      sets this, always paired with {@see self::reset_request_state()} by the next request.
+     */
+    private static bool $serveonly = false;
+
     /** @var int Number of times $compute has actually run this request (test/bench instrumentation). */
     private static int $computecount = 0;
 
@@ -87,6 +96,29 @@ final class snapshot {
         self::$served = [];
         self::$memo = [];
         self::$nesting = 0;
+        self::$serveonly = false;
+    }
+
+    /**
+     * Toggle serve-only mode (design D5): set true by an export request BEFORE any
+     * {@see self::fetch()} call, so a MISSING view is never computed inline. Never toggled back to
+     * false explicitly by a caller -- {@see self::reset_request_state()} clears it for the next
+     * request, the same convention as {@see self::set_building()} for the builder's own flag.
+     *
+     * @param bool $value True to refuse inline compute on a MISSING view.
+     * @return void
+     */
+    public static function set_serveonly(bool $value): void {
+        self::$serveonly = $value;
+    }
+
+    /**
+     * Whether serve-only (export) mode is currently active.
+     *
+     * @return bool
+     */
+    public static function serveonly(): bool {
+        return self::$serveonly;
     }
 
     /**
@@ -215,7 +247,7 @@ final class snapshot {
 
         // MISSING.
         $windowdays = (int) ceil(($end - $start) / DAYSECS);
-        if ($windowdays <= self::MAX_INLINE_CUSTOM_DAYS) {
+        if (!self::$serveonly && $windowdays <= self::MAX_INLINE_CUSTOM_DAYS) {
             $lockkey = $course->id . ':' . $groupid . ':' . $fullkey . ':' . $variant;
             $started = microtime(true);
             $result = compute_guard::run($lockkey, function () use ($compute) {
