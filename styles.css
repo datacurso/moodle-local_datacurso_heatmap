@@ -692,6 +692,31 @@
     background-image: repeating-linear-gradient(45deg, var(--dchm-border) 0 2px, transparent 2px 8px);
 }
 
+/*
+ * Icon-visibility fix: core activity icons are dark monochrome ("monologo") SVGs on BOTH Moodle
+ * 4.5's and 5.x's get_icon_url() (core only serves the coloured/branded variant for a handful of
+ * activity types, and only when the caller explicitly asks for it), so the icon itself vanishes
+ * on the map's own dark heat buckets (1-2, deep green) and on the no-data hatch pattern. Core's
+ * own recolouring lives on `.activityiconcontainer`, whose markup and modifier classes differ
+ * between 4.5 and 5.x, so instead of depending on either we wrap the icon in a small, ALWAYS
+ * light badge (this is an intentional exception to the --dchm-* theme tokens above: the badge
+ * must stay light in every colour mode, precisely because the icon it holds does not) that reads
+ * against every bucket colour and the hatch pattern alike, in the spirit of core's own container
+ * without coupling to its class names.
+ */
+.local-datcursoheatmap-cm-iconbadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: .2rem;
+    border-radius: .375rem;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, .15);
+}
+
 .local-datcursoheatmap-cm-icon {
     width: 1.25rem;
     height: 1.25rem;

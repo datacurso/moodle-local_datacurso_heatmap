@@ -40,7 +40,7 @@
     data-region="map-cm" data-cmid="{{cmid}}" aria-pressed="false" tabindex="-1"
     {{^currentnodata}}data-bucket="{{currentlevelbucket}}"{{/currentnodata}}
     aria-label="{{name}}: {{^currentnodata}}{{currentvalue}}{{/currentnodata}}{{#currentnodata}}{{#str}}nodata, local_datcursoheatmap{{/str}}{{/currentnodata}}">
-    {{#iconurl}}<img src="{{iconurl}}" alt="" class="local-datcursoheatmap-cm-icon">{{/iconurl}}
+    {{#iconurl}}<span class="local-datcursoheatmap-cm-iconbadge"><img src="{{iconurl}}" alt="" class="local-datcursoheatmap-cm-icon"></span>{{/iconurl}}
     <span class="local-datcursoheatmap-cm-name">{{name}}</span>
     <span class="local-datcursoheatmap-cm-value">
         {{^currentnodata}}{{currentvalue}}{{/currentnodata}}
