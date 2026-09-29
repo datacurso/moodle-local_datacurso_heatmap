@@ -207,6 +207,37 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
+     * Defence in depth (QA finding, phpmd unused-parameter): a course's own population is
+     * re-checked against the CURRENT k at export time, not just the status stored on it at the
+     * last nightly build. A manager raising min_cohort_size after the build must not keep seeing
+     * numbers for a course whose population now falls under the new k.
+     */
+    public function test_courses_section_suppresses_a_course_under_the_current_k(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(50, 25), self::agg(50, 25)));
+
+        // Built while k was 5 (population 7 >= 5, so status was "active" and it entered the sums).
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Bajo cohorte']);
+        $this->insert_course_snap($course, self::agg(7, 5));
+
+        // The manager raises the floor above this course's own population.
+        set_config('mincohortsize', 10, 'local_datacurso_heatmap');
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $row = $document->sections[2]->rows[0];
+        $this->assertSame('Bajo cohorte', $row[0]->text);
+        $this->assertTrue($row[2]->suppressed, 'enrolments must be suppressed once population < current k');
+        $this->assertTrue($row[3]->suppressed, 'reach must be suppressed once population < current k');
+        $this->assertTrue($row[4]->suppressed, 'cold must be suppressed once population < current k');
+        $this->assertNull($row[2]->number);
+        $this->assertNull($row[3]->number);
+        $this->assertNull($row[4]->number);
+    }
+
+    /**
      * Categoryid 0 (the whole site) resolves to a generic site-wide label, never an empty string
      * (design D7: the generic pdf footer must always have a real label to fall back on).
      */

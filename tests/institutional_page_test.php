@@ -163,6 +163,39 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
+     * Defence in depth (QA finding): a course's own population is re-checked against the CURRENT
+     * k at render time, not just the status stored on it at the last nightly build. A manager
+     * raising min_cohort_size after the build must not keep seeing numbers for a course whose
+     * population now falls under the new k -- on the page's own own-course table, same as the
+     * export ({@see \local_datacurso_heatmap\local\export\institutional_exporter_test::test_courses_section_suppresses_a_course_under_the_current_k()}).
+     */
+    public function test_own_courses_suppress_a_course_under_the_current_k(): void {
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category();
+        // Built while k was 5 (population 7 >= 5, so status was "active" and it entered the sums).
+        $this->seed_course((int) $category->id, 'active', 7, 5);
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+
+        // The manager raises the floor above this course's own population.
+        set_config('mincohortsize', 10, 'local_datacurso_heatmap');
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 0))
+            ->export_for_template($this->renderer());
+
+        $this->assertSame(1, $data['coursescount']);
+        $row = $data['courses'][0];
+        $this->assertFalse($row['aggregable'], 'population < current k must suppress the row even though its stored status is aggregable');
+        $this->assertNull($row['population']);
+        $this->assertNull($row['activeusers']);
+        $this->assertNull($row['reachpct']);
+        $this->assertNull($row['coldcount']);
+    }
+
+    /**
      * R9/perf: the number of DB reads a page render costs never depends on how many courses the
      * category has, only on the fixed page size.
      *

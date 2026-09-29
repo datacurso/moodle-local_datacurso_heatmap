@@ -77,6 +77,7 @@ final class institutional_page implements \renderable, \templatable {
      * @param \renderer_base $output Renderer requesting this export (unused, kept for the
      *      {@see \templatable} contract).
      * @return array Template context.
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por \templatable::export_for_template().
      */
     public function export_for_template(\renderer_base $output): array {
         $categoryid = (int) $this->category->id;
@@ -115,7 +116,7 @@ final class institutional_page implements \renderable, \templatable {
             'haschildren' => (bool) $subtree['children'],
             'children' => $this->children_context($subtree['children'], $k),
         ] + $this->sidebar_context($categoryid, false, false, $subtree['builtat'])
-          + $this->courses_context($categoryid);
+          + $this->courses_context($categoryid, $k);
     }
 
     /**
@@ -222,10 +223,11 @@ final class institutional_page implements \renderable, \templatable {
      * Ordered by fullname ascending only (R8): there is no sort parameter to honour.
      *
      * @param int $categoryid Category id (0 = the site: never contains courses directly).
+     * @param int $k k-anonymity floor.
      * @return array {courses, coursescount, pagination, filters}
      */
-    private function courses_context(int $categoryid): array {
-        [$rows, $total] = $this->fetch_courses($categoryid);
+    private function courses_context(int $categoryid, int $k): array {
+        [$rows, $total] = $this->fetch_courses($categoryid, $k);
         return [
             'courses' => $rows,
             'coursescount' => count($rows),
@@ -239,9 +241,10 @@ final class institutional_page implements \renderable, \templatable {
      * the category has, only on {@see self::PER_PAGE}.
      *
      * @param int $categoryid Category id.
+     * @param int $k k-anonymity floor.
      * @return array{0: array[], 1: int} Course rows and the total matching count.
      */
-    private function fetch_courses(int $categoryid): array {
+    private function fetch_courses(int $categoryid, int $k): array {
         global $DB;
         [$where, $params] = $this->courses_where($categoryid);
         $joinsql = 'FROM {course} c
@@ -257,7 +260,7 @@ final class institutional_page implements \renderable, \templatable {
         );
         $rows = [];
         foreach ($records as $record) {
-            $rows[] = $this->course_row($record);
+            $rows[] = $this->course_row($record, $k);
         }
         return [$rows, $total];
     }
@@ -289,14 +292,20 @@ final class institutional_page implements \renderable, \templatable {
      * safe default course_stats::status() would give a course with tracking off (R3: no course
      * missing its inst rows can ever leak a number).
      *
+     * Defence in depth: the row's own population is re-checked against the CURRENT $k here, not
+     * just trusted from the status stamped on it at the last nightly build. Without this, raising
+     * `mincohortsize` would keep showing numbers for an already-built course whose population now
+     * falls under the new floor, until the next nightly rebuild recomputes its status.
+     *
      * @param \stdClass $record {id, fullname, payload}.
+     * @param int $k k-anonymity floor.
      * @return array
      */
-    private function course_row(\stdClass $record): array {
+    private function course_row(\stdClass $record, int $k): array {
         $data = $record->payload ? (json_decode($record->payload, true)['data'] ?? null) : null;
         $status = is_array($data) && in_array($data['status'] ?? '', course_stats::STATUSES, true)
             ? $data['status'] : 'notracked';
-        $aggregable = in_array($status, course_stats::AGGREGABLE, true);
+        $aggregable = in_array($status, course_stats::AGGREGABLE, true) && (int) ($data['population'] ?? 0) >= $k;
         return [
             'id' => (int) $record->id,
             'fullname' => format_string($record->fullname),
