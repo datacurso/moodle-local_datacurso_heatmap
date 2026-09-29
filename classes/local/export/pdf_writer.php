@@ -64,9 +64,9 @@ final class pdf_writer {
         global $CFG;
         require_once($CFG->libdir . '/pdflib.php');
 
-        $course = self::header_value($document, 'export:filter:course');
+        $footerlabel = self::resolve_footer_label($document);
         $generated = self::header_value($document, 'export:filter:generated');
-        $pdf = new heatmap_pdf($course, $generated, 'L', 'mm', 'A4', true, 'UTF-8');
+        $pdf = new heatmap_pdf($footerlabel, $generated, 'L', 'mm', 'A4', true, 'UTF-8');
         // Testing strategy (design): compression off, so a level's own text label is a plain,
         // greppable string in the produced file rather than deflated inside a content stream.
         $pdf->SetCompression(false);
@@ -100,6 +100,20 @@ final class pdf_writer {
         }
 
         $pdf->Output($path, 'F');
+    }
+
+    /**
+     * The footer's own identifying label (design D7): $document's own {@see document::$footerlabel}
+     * wins outright; a course export leaves it '' (the default) and falls back to the SAME course
+     * header line the footer always showed before this change (regression: byte-identical footer
+     * for every existing course export). The institutional exporter always sets $footerlabel
+     * explicitly (a category has no `export:filter:course` header line to fall back to).
+     *
+     * @param document $document Owning document.
+     * @return string
+     */
+    private static function resolve_footer_label(document $document): string {
+        return $document->footerlabel !== '' ? $document->footerlabel : self::header_value($document, 'export:filter:course');
     }
 
     /**
