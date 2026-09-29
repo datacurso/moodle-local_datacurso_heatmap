@@ -19,8 +19,10 @@
 
     Right-hand column (~25%, sticky on desktop): the status card ("Actualizado hace X / Actualizar
     ahora" plus health notices; with report snapshots it reads "Datos de hace X" from the OLDEST
-    snapshot this page served, plus a background-update note when any of them was stale), then the active tab's own legend card (map or calendar, shown by CSS
-    from the root's data-active-tab), then the DataCurso IA analysis card.
+    snapshot this page served, plus a background-update note when any of them was stale), then the
+    active tab's own "Descargar" card (templates/exportcard.mustache, moved-to-infobar change), then
+    the active tab's own legend card (map or calendar, shown by CSS from the root's data-active-tab),
+    then the DataCurso IA analysis card.
 
     Example context (json):
     {
@@ -36,7 +38,9 @@
         "formurl": "/local/datacurso_heatmap/view.php",
         "from": "2026-08-27",
         "to": "2026-09-25",
-        "groupid": 0
+        "groupid": 0,
+        "mapfilters": {"tabname": "map", "formid": "dchm-map-filters-form",
+            "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map", "exportdisabled": false}
     }
 }}
 <aside class="local-datacurso-heatmap-infobar" data-region="infobar" aria-label="{{#str}}infobar:heading, local_datacurso_heatmap{{/str}}">
@@ -61,6 +65,30 @@
             <p class="small text-muted mb-0" data-region="freshness-stale">{{#str}}snapshotstale, local_datacurso_heatmap{{/str}}</p>
         {{/freshnessstale}}
     </section>
+
+    {{! Moved-to-infobar change (binding user feedback: "movamos las opciones de descargar a la
+        columna del lado derecho debajo de actualizar datos"): the "Descargar" card, one per tab,
+        directly below the status card above and above the legend below. All four are always
+        server-rendered (same technique as the left sidebar's own per-tab filter forms, templates/
+        sidebar.mustache), each wrapped in its own `[data-region="infobar-download-<tab>"]`
+        container that styles.css shows only while that tab is active. `mapfilters`/`cmpfilters`/
+        `fndfilters` sit at THIS partial's own inherited root context (report.mustache's own top
+        level); the calendar tab's own `filters` is nested one level under `calendar` instead, same
+        as the sidebar's own include. See templates/exportcard.mustache's own docblock for how each
+        button still submits its own tab's filters form (in the LEFT column) via the HTML `form`
+        attribute, without being a DOM descendant of it. }}
+    <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-map">
+        {{#mapfilters}}{{> local_datacurso_heatmap/exportcard}}{{/mapfilters}}
+    </div>
+    <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-calendar">
+        {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/exportcard}}{{/filters}}{{/calendar}}
+    </div>
+    <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-compare">
+        {{#cmpfilters}}{{> local_datacurso_heatmap/exportcard}}{{/cmpfilters}}
+    </div>
+    <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-findings">
+        {{#fndfilters}}{{> local_datacurso_heatmap/exportcard}}{{/fndfilters}}
+    </div>
 
     {{! NOTE FOR EDITORS: never write a literal double-brace token in this comment block itself --
         Mustache closes a comment tag at the FIRST closing double-brace it finds, so any
