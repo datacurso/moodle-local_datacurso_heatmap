@@ -43,6 +43,11 @@ defined('MOODLE_INTERNAL') || die();
  * savepoint; calling one here for a version already equal to the installed one throws
  * `downgrade_exception`, which is exactly what broke `upgrade_test` when first tried.
  *
+ * 2026100300 (0.9.0, weekly digest): no schema change either. The `weeklydigest` provider and
+ * the `weekly_digest_task` scheduled task are registered by core from db/messages.php and
+ * db/tasks.php (moved over from their .pending copies in the same release), the two adhoc task
+ * classes are queued explicitly, and the week marker is a plain user preference. Same no-op.
+ *
  * @param int $oldversion The version the site is upgrading from.
  * @return bool Always true.
  */

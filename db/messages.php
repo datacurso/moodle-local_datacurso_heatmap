@@ -22,6 +22,9 @@
  * this message yet (that lands in B15/P4, gated behind `local/datacurso_heatmap:intervene`). An
  * unregistered `message_send()` call would otherwise be silently rejected by core.
  *
+ * 'weeklydigest' (0.9.0, backlog #5) is the weekly teacher summary sent by
+ * {@see \local_datacurso_heatmap\local\digest}; it is limited to viewreport holders.
+ *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -31,6 +34,15 @@ defined('MOODLE_INTERNAL') || die();
 
 $messageproviders = [
     'intervention' => [
+        'defaults' => [
+            'popup' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
+            'email' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
+        ],
+    ],
+    // Weekly teacher digest (backlog #5): one aggregated notification per teacher per ISO week.
+    // Only offered to users who hold viewreport somewhere; each can opt out in their preferences.
+    'weeklydigest' => [
+        'capability' => 'local/datacurso_heatmap:viewreport',
         'defaults' => [
             'popup' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
             'email' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
