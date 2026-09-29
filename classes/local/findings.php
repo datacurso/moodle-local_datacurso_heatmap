@@ -54,16 +54,32 @@ final class findings {
     /** @var string Before/after trend rule id (spec P2/Finding — Before/After Trend). */
     public const TYPE_TREND = 'trend';
 
+    /** @var string Submitted-without-material rule id (backlog #3). */
+    public const TYPE_MATERIAL_SKIPPED = 'materialskipped';
+
     /**
      * @var int Rule catalogue version, bumped whenever a threshold or formula changes.
      *
      * Public (report-snapshots change): part of {@see snapshot}'s `settingshash`, so any future
      * rule/threshold change here automatically invalidates every persisted findings snapshot.
+     * 2: adds {@see self::TYPE_MATERIAL_SKIPPED}; v1 rows are served stale while they rebuild.
      */
-    public const RULE_VERSION = 1;
+    public const RULE_VERSION = 2;
 
     /** @var string[] Course-module types treated as "expects full reading" (spec/Low Scroll Depth). */
     private const READING_MODNAMES = ['page', 'book'];
+
+    /** @var string[] Course-module types treated as study material (materialskipped rule). */
+    private const MATERIAL_MODNAMES = ['resource', 'page', 'url', 'book', 'folder'];
+
+    /** @var string[] Course-module types whose first submission the materialskipped rule checks. */
+    private const SUBMISSION_MODNAMES = ['assign', 'quiz'];
+
+    /** @var float Materialskipped threshold: % of submitters with no prior material view. */
+    private const MATERIAL_SKIPPED_PCT = 30.0;
+
+    /** @var int Maximum ids per `IN (...)` list in the materialskipped rule's queries. */
+    private const MATERIAL_CHUNK = 200;
 
     /** @var float Cold-activity threshold: at/below this % of the course median is flagged. */
     private const COLD_ACTIVITY_PCT = 25.0;
@@ -148,7 +164,8 @@ final class findings {
             self::section_drop($course, $start, $end, $groupid),
             self::cohort_gap($course, $start, $end, $groupid),
             self::low_scroll($course, $start, $end, $groupid),
-            self::high_frustration($course, $start, $end, $groupid)
+            self::high_frustration($course, $start, $end, $groupid),
+            self::material_skipped($course, $start, $end, $groupid)
         );
     }
 
@@ -477,6 +494,250 @@ final class findings {
                 ['frustrationux'],
                 get_string('finding:highfrustration', 'local_datacurso_heatmap', (object) ['avg' => round($avg, 1)])
             );
+        }
+        return $out;
+    }
+
+    /**
+     * Finding — Submitted Without Material (backlog #3): an assign/quiz flagged when at least
+     * {@see self::MATERIAL_SKIPPED_PCT}% of its qualifying submitters had no view of any eligible
+     * material that precedes it in its section, up to the UTC day of their FIRST submission.
+     *
+     * - Material: visible resource/page/url/book/folder cms before the target in the section's
+     *   flattened course_map order, with no availability conditions, and added no later than the
+     *   student's submission (eligibility is read from modinfo, never the viewer-dependent
+     *   `restricted` flag). A student with no eligible material is left out of the denominator;
+     *   a target with no eligible material at all is skipped.
+     * - First submission: assign = earliest `submitted` timemodified (drafts excluded, team
+     *   assignments out of scope); quiz = earliest `finished` timefinish with preview = 0.
+     * - Qualifying submitter: in {@see population::trackable_userids()} (consent, group), first
+     *   submission in [start, end) and on/after the course's earliest daily row (coverage floor).
+     * - Seen: a daily row with views > 0 whose day is <= the submission's UTC day, so a same-day
+     *   view counts as seen (the daily table has no time of day).
+     *
+     * k-anonymity applies to the submitter count. SQL is scoped by cmid in chunks of at most
+     * {@see self::MATERIAL_CHUNK}; the population intersection happens in PHP (never `userid IN`).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Requested group ID.
+     * @return array Finding structs.
+     */
+    private static function material_skipped(\stdClass $course, int $start, int $end, int $groupid): array {
+        global $DB;
+
+        $categoryid = isset($course->category) ? (int) $course->category : null;
+        if (!availability::is_enabled((int) $course->id, $categoryid)) {
+            return [];
+        }
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
+            return [];
+        }
+        $map = course_map::build($course);
+        if ($map['mode'] !== 'sections') {
+            return [];
+        }
+        $targets = self::material_targets($course, $map);
+        if (!$targets) {
+            return [];
+        }
+        $k = config::min_cohort_size();
+        $trackable = array_flip(population::trackable_userids((int) $course->id, $groupid));
+        if (count($trackable) < $k) {
+            return [];
+        }
+        $coverage = $DB->get_field_sql(
+            'SELECT MIN(day) FROM {local_datacurso_heatmap_daily} WHERE courseid = :courseid',
+            ['courseid' => $course->id]
+        );
+        if ($coverage === false || $coverage === null) {
+            return [];
+        }
+
+        $submissions = self::first_submissions($course, $targets, max($start, (int) $coverage), $end);
+        $materialcmids = [];
+        $submitters = [];
+        foreach ($submissions as $cmid => $users) {
+            $users = array_intersect_key($users, $trackable);
+            if (count($users) < $k) {
+                unset($submissions[$cmid]);
+                continue;
+            }
+            $submissions[$cmid] = $users;
+            $submitters += $users;
+            $materialcmids += $targets[$cmid]['material'];
+        }
+        if (!$submissions) {
+            return [];
+        }
+        $views = self::first_view_days((int) $course->id, array_keys($materialcmids), $end, $submitters);
+
+        $out = [];
+        foreach ($submissions as $cmid => $users) {
+            $total = 0;
+            $skipped = 0;
+            foreach ($users as $userid => $firstts) {
+                $eligible = array_filter($targets[$cmid]['material'], fn(int $added): bool => $added <= $firstts);
+                if (!$eligible) {
+                    continue;
+                }
+                $total++;
+                $subday = $firstts - ($firstts % DAYSECS);
+                $seen = false;
+                foreach (array_keys($eligible) as $materialcmid) {
+                    if (isset($views[$userid][$materialcmid]) && $views[$userid][$materialcmid] <= $subday) {
+                        $seen = true;
+                        break;
+                    }
+                }
+                if (!$seen) {
+                    $skipped++;
+                }
+            }
+            if ($total < $k) {
+                continue;
+            }
+            $pct = $skipped / $total * 100;
+            if ($pct < self::MATERIAL_SKIPPED_PCT) {
+                continue;
+            }
+            $out[] = self::build(
+                self::TYPE_MATERIAL_SKIPPED,
+                $cmid,
+                null,
+                'material',
+                round($pct, 1),
+                $total,
+                self::severity($pct - self::MATERIAL_SKIPPED_PCT, self::MATERIAL_SKIPPED_PCT),
+                ['materialnotlinked', 'materialoptional'],
+                get_string('finding:materialskipped', 'local_datacurso_heatmap', (object) [
+                    'pct' => round($pct), 'submitters' => $total,
+                ])
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Assign/quiz targets of the materialskipped rule, each with the material that precedes it in
+     * its top-level section (nested subsections flattened, course_map order).
+     *
+     * @param \stdClass $course Course record.
+     * @param array $map A {@see course_map::build()} result in 'sections' mode.
+     * @return array<int,array{modname:string,material:array<int,int>}> Target cmid => modname and
+     *         eligible material cmid => time added.
+     */
+    private static function material_targets(\stdClass $course, array $map): array {
+        $cms = get_fast_modinfo($course)->get_cms();
+        $targets = [];
+        foreach ($map['sections'] as $section) {
+            $material = [];
+            foreach (self::flatten_section_cmids($section) as $cmid) {
+                $cm = $cms[$cmid] ?? null;
+                if (!$cm || !$cm->visible || $cm->deletioninprogress) {
+                    continue;
+                }
+                if (in_array($cm->modname, self::MATERIAL_MODNAMES, true)) {
+                    if (empty($cm->availability)) {
+                        $material[$cmid] = (int) $cm->added;
+                    }
+                    continue;
+                }
+                if ($material && in_array($cm->modname, self::SUBMISSION_MODNAMES, true)) {
+                    $targets[$cmid] = ['modname' => $cm->modname, 'material' => $material];
+                }
+            }
+        }
+        return $targets;
+    }
+
+    /**
+     * Earliest submission per (target, user), kept only when it falls in [$floor, $end).
+     *
+     * @param \stdClass $course Course record.
+     * @param array $targets {@see self::material_targets()} result.
+     * @param int $floor Inclusive lower bound: max(window start, coverage floor).
+     * @param int $end Exclusive upper bound.
+     * @return array<int,array<int,int>> Target cmid => userid => first submission timestamp.
+     */
+    private static function first_submissions(\stdClass $course, array $targets, int $floor, int $end): array {
+        global $DB;
+
+        $bymodname = [];
+        foreach ($targets as $cmid => $target) {
+            $bymodname[$target['modname']][] = $cmid;
+        }
+        // Assign: status 'submitted' only (drafts and team submissions excluded). Quiz: state
+        // 'finished' only (inprogress/overdue/abandoned excluded) and never a teacher preview.
+        $queries = [
+            'assign' => "SELECT cm.id AS cmid, s.userid, MIN(s.timemodified) AS firstts
+                           FROM {assign_submission} s
+                           JOIN {assign} a ON a.id = s.assignment AND a.teamsubmission = 0
+                           JOIN {course_modules} cm ON cm.instance = a.id AND cm.course = :courseid
+                           JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                          WHERE cm.id %s AND s.status = :status AND s.userid > 0 AND s.timemodified < :end
+                       GROUP BY cm.id, s.userid
+                         HAVING MIN(s.timemodified) >= :floor",
+            'quiz' => "SELECT cm.id AS cmid, qa.userid, MIN(qa.timefinish) AS firstts
+                         FROM {quiz_attempts} qa
+                         JOIN {course_modules} cm ON cm.instance = qa.quiz AND cm.course = :courseid
+                         JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                        WHERE cm.id %s AND qa.state = :status AND qa.preview = 0 AND qa.timefinish < :end
+                     GROUP BY cm.id, qa.userid
+                       HAVING MIN(qa.timefinish) >= :floor",
+        ];
+        $statuses = ['assign' => 'submitted', 'quiz' => 'finished'];
+
+        $out = [];
+        foreach ($bymodname as $modname => $cmids) {
+            foreach (array_chunk($cmids, self::MATERIAL_CHUNK) as $chunk) {
+                [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'dchmtgt');
+                $params = $inparams + [
+                    'courseid' => $course->id, 'modname' => $modname, 'status' => $statuses[$modname],
+                    'end' => $end, 'floor' => $floor,
+                ];
+                // Recordset: grouped by cmid AND userid, so the first column is not unique.
+                $rowset = $DB->get_recordset_sql(sprintf($queries[$modname], $insql), $params);
+                foreach ($rowset as $row) {
+                    $out[(int) $row->cmid][(int) $row->userid] = (int) $row->firstts;
+                }
+                $rowset->close();
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Earliest viewed day per (user, material cm), read in cmid chunks of at most
+     * {@see self::MATERIAL_CHUNK}; the user filter is applied in PHP, never as `userid IN`.
+     *
+     * @param int $courseid Course id.
+     * @param int[] $cmids Material cmids.
+     * @param int $end Exclusive upper bound for the day.
+     * @param ?array $users Optional userid-keyed set to keep; null keeps every user.
+     * @return array<int,array<int,int>> Userid => material cmid => first viewed day (midnight UTC).
+     */
+    private static function first_view_days(int $courseid, array $cmids, int $end, ?array $users = null): array {
+        global $DB;
+
+        $out = [];
+        foreach (array_chunk(array_values($cmids), self::MATERIAL_CHUNK) as $chunk) {
+            [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'dchmmat');
+            $rowset = $DB->get_recordset_sql(
+                "SELECT cmid, userid, MIN(day) AS firstday
+                   FROM {local_datacurso_heatmap_daily}
+                  WHERE courseid = :courseid AND day < :end AND cmid $insql AND views > 0
+               GROUP BY cmid, userid",
+                $inparams + ['courseid' => $courseid, 'end' => $end]
+            );
+            foreach ($rowset as $row) {
+                if ($users !== null && !isset($users[(int) $row->userid])) {
+                    continue;
+                }
+                $out[(int) $row->userid][(int) $row->cmid] = (int) $row->firstday;
+            }
+            $rowset->close();
         }
         return $out;
     }
