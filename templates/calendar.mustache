@@ -132,7 +132,12 @@
                         {{#rows}}
                             <tr>
                                 <th scope="row">{{dayname}}</th>
-                                {{#cells}}<td class="{{^nodata}}local-datacurso-heatmap-calendar-cell{{/nodata}}{{#nodata}}local-datacurso-heatmap-calendar-nodata{{/nodata}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}<span class="sr-only">{{#str}}nodata, local_datacurso_heatmap{{/str}}</span>—{{/nodata}}</td>{{/cells}}
+                                {{! Perf (item 9): the nodatalabel variable is exported ONCE at the top-level
+                                    calendar context (report_page.php's own export_calendar()) and resolved
+                                    here via Mustache's normal context-stack fallback -- never an inline str
+                                    helper call for the "nodata" string, which would call get_string() once
+                                    per empty cell instead of once per request. }}
+                                {{#cells}}<td class="{{^nodata}}local-datacurso-heatmap-calendar-cell{{/nodata}}{{#nodata}}local-datacurso-heatmap-calendar-nodata{{/nodata}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}<span class="sr-only">{{nodatalabel}}</span>—{{/nodata}}</td>{{/cells}}
                             </tr>
                         {{/rows}}
                     </tbody>

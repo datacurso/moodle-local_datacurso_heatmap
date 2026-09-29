@@ -909,15 +909,19 @@ final class report_page implements \renderable, \templatable {
 
         $population = $raw['population'];
 
-        $daynames = [
-            get_string('day:0', 'local_datacurso_heatmap'),
-            get_string('day:1', 'local_datacurso_heatmap'),
-            get_string('day:2', 'local_datacurso_heatmap'),
-            get_string('day:3', 'local_datacurso_heatmap'),
-            get_string('day:4', 'local_datacurso_heatmap'),
-            get_string('day:5', 'local_datacurso_heatmap'),
-            get_string('day:6', 'local_datacurso_heatmap'),
-        ];
+        // Perf (item 9, static-cleanup change): a full calendar grid is up to 7 rows x 24 cells and
+        // every single cell/row used to re-resolve the SAME get_string() key -- 'nodata' for every
+        // empty cell, 'dayshort:N' for every row sharing a weekday -- ballooning this one view's
+        // get_string() call count for no benefit (the string never varies within a request/language).
+        // Both are hoisted here into a per-request lookup, fetched at most once per distinct key
+        // (never cached across requests/languages: plain local variables, request-scoped).
+        $nodatalabel = get_string('nodata', 'local_datacurso_heatmap');
+        // All 7 weekday labels up front (no per-row branch: keeps export_calendar() under the
+        // NPath threshold while still costing at most 7 get_string() calls per render).
+        $dayshortlabels = array_map(
+            fn(int $d): string => get_string('dayshort:' . $d, 'local_datacurso_heatmap'),
+            range(0, 6)
+        );
 
         $rows = [];
         foreach ($raw['grid'] as $row) {
@@ -926,8 +930,9 @@ final class report_page implements \renderable, \templatable {
             // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
             // which would need the timezone threaded through here again).
             $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($raw['timezone']));
+            $dow = (int) $row['dow'];
             $daylabel = get_string('calendar:datelabel', 'local_datacurso_heatmap', (object) [
-                'weekday' => get_string('dayshort:' . $row['dow'], 'local_datacurso_heatmap'),
+                'weekday' => $dayshortlabels[$dow],
                 'day' => (int) $moment->format('j'),
                 'month' => userdate($moment->getTimestamp(), '%b'),
             ]);
@@ -936,8 +941,8 @@ final class report_page implements \renderable, \templatable {
             // headers don't already give a screen reader for free. amd/src/calendar.js now builds
             // its own hover status text client-side from those same headers plus the cell's own
             // text, via a format string exported once on the table (see calendar.mustache).
-            $cells = array_map(function (array $cell) use ($population): array {
-                $display = $cell['nodata'] ? get_string('nodata', 'local_datacurso_heatmap') : (string) $cell['count'];
+            $cells = array_map(function (array $cell) use ($population, $nodatalabel): array {
+                $display = $cell['nodata'] ? $nodatalabel : (string) $cell['count'];
                 return [
                     'hour' => $cell['hour'],
                     'nodata' => $cell['nodata'],
@@ -961,6 +966,12 @@ final class report_page implements \renderable, \templatable {
             'isdatemode' => true,
             'rows' => $rows,
             'hours' => $hours,
+            // Perf (item 9): a single top-level copy of the 'nodata' string, read by
+            // templates/calendar.mustache INSIDE the per-cell {{#cells}} loop via Mustache's own
+            // context-stack fallback (no 'nodatalabel' key on any row/cell, so every cell resolves
+            // it up here) instead of that template calling {{#str}}nodata, local_datacurso_heatmap{{/str}}
+            // itself once per empty cell (up to 168 separate get_string() calls for one grid).
+            'nodatalabel' => $nodatalabel,
             // Item 3 (fixed colour scale): the calendar's own legend is bucketed against the
             // course's trackable POPULATION (fixed regardless of which dates are selected), never
             // the generic per-metric scale {@see self::legend_swatches()} builds for the course map

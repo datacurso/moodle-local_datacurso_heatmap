@@ -20,7 +20,7 @@ final class ingestor {
     public const MAX_BATCH_SIZE = 100;
 
     /**
-     * @var float Maximum accepted 'time' event value, in seconds.
+     * @var int Maximum accepted 'time' event value, in seconds.
      *
      * Was 60 when the tracker flushed one row every ~20s tick (accumulated time could never
      * exceed one short interval). Now that the tracker accumulates per-activity time client-side
