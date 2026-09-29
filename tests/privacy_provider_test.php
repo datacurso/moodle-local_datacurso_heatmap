@@ -107,6 +107,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         foreach ($items as $item) {
             $bytable[$item->get_name()] = $item;
         }
+        // Institutional view: aggregates only, so the catsnap table is deliberately not declared.
+        $this->assertArrayNotHasKey('local_datacurso_heatmap_catsnap', $bytable);
         $preference = $bytable['local_datacurso_heatmap_digestweek'];
         $this->assertInstanceOf(\core_privacy\local\metadata\types\user_preference::class, $preference);
         $this->assertEqualsCanonicalizing(
@@ -303,6 +305,34 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
         $this->assertSame(2, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $othercourse->id]));
+    }
+
+    /**
+     * Institutional view: a user's erasure also drops the course's inst rows (they are rebuilt
+     * from the remaining data by the next build), and the other course keeps its own.
+     */
+    public function test_delete_data_for_user_drops_institutional_rows(): void {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $student = $generator->create_user();
+        $course = $generator->create_course();
+        $othercourse = $generator->create_course();
+        $this->create_daily($course->id, $student->id);
+        foreach ([$course->id, $othercourse->id] as $courseid) {
+            foreach (['inst:last30', 'inst:prev30'] as $viewkey) {
+                \local_datacurso_heatmap\local\snapshot::persist((int) $courseid, 0, $viewkey, 'UTC', 0, 1, 0, 0, 'x',
+                    ['status' => 'active']);
+            }
+        }
+
+        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap',
+            [\context_course::instance($course->id)->id]));
+
+        $inst = $DB->sql_like('viewkey', ':p');
+        $this->assertSame(0, $DB->count_records_select('local_datacurso_heatmap_snap', "courseid = :c AND $inst",
+            ['c' => $course->id, 'p' => 'inst:%']));
+        $this->assertSame(2, $DB->count_records_select('local_datacurso_heatmap_snap', "courseid = :c AND $inst",
+            ['c' => $othercourse->id, 'p' => 'inst:%']));
     }
 
     /** Report-snapshots: bulk erasure in one course invalidates that course's snapshots too. */
