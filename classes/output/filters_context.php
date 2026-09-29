@@ -119,7 +119,11 @@ final class filters_context {
                 'max' => $dates['maxdays'] ?? $days,
             ];
             if (!$default['capped']) {
-                $rangelabel = get_string('period:sincecoursestart', 'local_datcursoheatmap', $a);
+                // Singular/plural fix (same class of bug as the report's own freshness line):
+                // a course started today (or moments ago) has $days === 1, which "... X days"
+                // cannot express correctly through a single {$a->days} interpolation.
+                $key = $days === 1 ? 'period:sincecoursestartone' : 'period:sincecoursestart';
+                $rangelabel = get_string($key, 'local_datcursoheatmap', $a);
             } else if ($default['coursestart']) {
                 $rangelabel = get_string('period:sincecoursestartcapped', 'local_datcursoheatmap', $a);
             } else {

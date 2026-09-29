@@ -73,7 +73,7 @@
         whole-course read, not tied to any one secondary tab's own range. }}
     <section class="local-datcursoheatmap-sidebar-section local-datcursoheatmap-sidebar-legend" data-region="sidebar-legend">
         {{> local_datcursoheatmap/legend}}
-        <p class="local-datcursoheatmap-maptoolbar-population small text-muted mb-0">{{#str}}calendar:population, local_datcursoheatmap, {{population}}{{/str}}</p>
+        <p class="local-datcursoheatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datcursoheatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datcursoheatmap, {{population}}{{/str}}{{/populationsingular}}</p>
     </section>
 
     {{#calendar}}{{#available}}{{^suppressed}}
@@ -84,7 +84,7 @@
                 <span class="small text-muted">{{#str}}calendar:timezone, local_datcursoheatmap, {{timezone}}{{/str}}</span>
             </div>
             {{> local_datcursoheatmap/legend}}
-            <p class="local-datcursoheatmap-maptoolbar-population small text-muted">{{#str}}calendar:population, local_datcursoheatmap, {{population}}{{/str}}</p>
+            <p class="local-datcursoheatmap-maptoolbar-population small text-muted">{{#populationsingular}}{{#str}}calendar:populationone, local_datcursoheatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datcursoheatmap, {{population}}{{/str}}{{/populationsingular}}</p>
         </div>
     </section>
     {{/suppressed}}{{/available}}{{/calendar}}

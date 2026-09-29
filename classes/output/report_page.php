@@ -393,6 +393,7 @@ final class report_page implements \renderable, \templatable {
             'legendmax' => 100,
             'legendswatches' => self::legend_swatches($this->metric),
             'population' => $population,
+            'populationsingular' => $population === 1,
             'suppressed' => $suppressed,
             'issections' => $map['mode'] === 'sections',
             'issingle' => $map['mode'] === 'single',
@@ -682,10 +683,32 @@ final class report_page implements \renderable, \templatable {
         $oldest = min(array_column($served, 'builtat'));
         $stale = in_array(true, array_column($served, 'stale'), true);
         return [
-            'freshnesstext' => get_string('snapshotage', 'local_datcursoheatmap',
-                format_time(max(MINSECS, time() - $oldest))),
+            'freshnesstext' => self::format_ago(max(MINSECS, time() - $oldest)),
             'freshnessstale' => $stale,
         ];
+    }
+
+    /**
+     * "Data from ... ago."/"Datos de hace ..." text for an elapsed duration, with a correct EN/ES
+     * singular for exactly one minute (bugfix: production showed "Datos de hace 1 minutos" --
+     * get_string()'s {$a} interpolation cannot itself branch on the number it is given, and this
+     * report's own age is almost always under an hour, the exact range core's {@see format_time()}
+     * was being trusted -- wrongly -- to already pluralise correctly). Minute granularity only,
+     * under an hour; an hour or more falls back to {@see format_time()} (day/hour pluralisation is
+     * core's own concern, not reproduced here, since it is not what production reported).
+     *
+     * @param int $elapsed Elapsed seconds, already clamped to at least MINSECS by the caller.
+     * @return string Localized "Data from ... ago." sentence.
+     */
+    private static function format_ago(int $elapsed): string {
+        if ($elapsed < HOURSECS) {
+            $minutes = max(1, (int) round($elapsed / MINSECS));
+            if ($minutes === 1) {
+                return get_string('snapshotageminute', 'local_datcursoheatmap');
+            }
+            return get_string('snapshotageminutes', 'local_datcursoheatmap', $minutes);
+        }
+        return get_string('snapshotage', 'local_datcursoheatmap', format_time($elapsed));
     }
 
     /**
@@ -841,13 +864,15 @@ final class report_page implements \renderable, \templatable {
      */
     private function export_calendar(?array $raw, ?array $trend, string $trendchart): array {
         $empty = ['available' => false, 'suppressed' => false, 'isdatemode' => false, 'rows' => [],
-            'hours' => [], 'timezone' => '', 'population' => 0, 'hastrend' => false, 'trendchart' => ''];
+            'hours' => [], 'timezone' => '', 'population' => 0, 'populationsingular' => false,
+            'hastrend' => false, 'trendchart' => ''];
         if ($raw === null || !$raw['available']) {
             return $empty;
         }
         if ($raw['suppressed']) {
             return ['available' => true, 'suppressed' => true, 'isdatemode' => false, 'rows' => [],
                 'hours' => [], 'timezone' => '', 'population' => $raw['population'],
+                'populationsingular' => $raw['population'] === 1,
                 'hastrend' => false, 'trendchart' => ''];
         }
 
@@ -917,6 +942,7 @@ final class report_page implements \renderable, \templatable {
             'legendunit' => get_string('unitlabel:calendar:date', 'local_datcursoheatmap'),
             'timezone' => $raw['timezone'],
             'population' => $population,
+            'populationsingular' => $population === 1,
             // UI round 8: the daily-trend line/area chart rendered BELOW the grid, same panel.
             // Pre-rendered server-side HTML (never built here, see this method's own docblock for
             // why) -- suppressed exactly like the grid itself (k-anonymity), never merely empty.
