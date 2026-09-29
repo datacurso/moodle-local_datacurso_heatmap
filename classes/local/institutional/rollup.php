@@ -206,9 +206,12 @@ final class rollup {
         if (!$rows || ($rootid && !isset($rows[$rootid]))) {
             return null;
         }
+        // Categoryid 0 (the front page course's pseudo-category) has no course_categories row, so
+        // context_coursecat::instance(0) would throw; the site-wide row is checked at the system
+        // context instead.
         $permitted = array_filter($rows, fn(\stdClass $row): bool => has_capability(
             self::CAPABILITY,
-            \context_coursecat::instance((int) $row->categoryid),
+            (int) $row->categoryid === 0 ? \context_system::instance() : \context_coursecat::instance((int) $row->categoryid),
             $userid
         ));
         $total = self::zero();
@@ -381,6 +384,19 @@ final class rollup {
             \context_helper::preload_from_record($row);
             $row->data = json_decode($row->payload, true)['data'] ?? self::zero();
             $rows[(int) $row->categoryid] = $row;
+        }
+        if ($rootid === 0) {
+            // Categoryid 0 (the front page course's pseudo-category) has no course_categories row,
+            // so the JOIN above never returns it: fetch it separately when present.
+            $siterow = $DB->get_record(self::TABLE, ['categoryid' => 0, 'viewkey' => self::VIEWKEY,
+                'variant' => \core_date::get_server_timezone_object()->getName()]);
+            if ($siterow) {
+                $siterow->parent = -1; // Never a real category id: never listed as anyone's child.
+                $siterow->path = '';
+                $siterow->name = '';
+                $siterow->data = json_decode($siterow->payload, true)['data'] ?? self::zero();
+                $rows[0] = $siterow;
+            }
         }
         return $rows;
     }

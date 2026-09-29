@@ -46,4 +46,15 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    // Institutional view (backlog #7): per-category aggregates of courses and activities, never
+    // of teachers or students. Manager only: course creators are usually teachers too, and a
+    // peer comparison in their hands is the first step towards a ranking. Admins can grant it.
+    'local/datacurso_heatmap:viewinstitutional' => [
+        'riskbitmask' => 0,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_COURSECAT,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
 ];

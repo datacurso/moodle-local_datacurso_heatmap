@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/datacurso_heatmap/db" VERSION="20260929" COMMENT="XMLDB file for local_datacurso_heatmap"
+<XMLDB PATH="local/datacurso_heatmap/db" VERSION="20261004" COMMENT="XMLDB file for local_datacurso_heatmap"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
@@ -191,6 +191,29 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="lastviewed" UNIQUE="false" FIELDS="lastviewed" COMMENT="snapshot_builder::run_stage() candidates and cleanup"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_datacurso_heatmap_catsnap" COMMENT="Per-category additive rollup of the institutional view (institutional-view, 2026100400): sums over the category's OWN courses only, built by cron from the inst snapshot rows. Holds only k-anonymous aggregates, never userids">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="categoryid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="viewkey" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false" COMMENT="Window id, e.g. last30"/>
+        <FIELD NAME="variant" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Server timezone name the windows were built in"/>
+        <FIELD NAME="windowstart" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Inclusive start of the last window"/>
+        <FIELD NAME="windowend" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Exclusive end of the last window"/>
+        <FIELD NAME="settingshash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="snapshot::settings_hash() at fold time"/>
+        <FIELD NAME="payload" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON {v, data}: last/prev sums, matched trend sums, entering, leaving"/>
+        <FIELD NAME="builtat" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="buildms" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Fold duration in milliseconds, for bench/instrumentation"/>
+        <FIELD NAME="lastviewed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Last institutional page view of this category, throttled to one write per hour; gates the nightly build"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="categoryid" TYPE="foreign" FIELDS="categoryid" REFTABLE="course_categories" REFFIELDS="id" COMMENT="Rows of a deleted category are purged lazily by the institutional build task"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="categoryid-viewkey-variant" UNIQUE="true" FIELDS="categoryid, viewkey, variant" COMMENT="Lookup key and upsert race guard"/>
+        <INDEX NAME="lastviewed" UNIQUE="false" FIELDS="lastviewed" COMMENT="Nightly build gate and stale-row purge"/>
       </INDEXES>
     </TABLE>
   </TABLES>

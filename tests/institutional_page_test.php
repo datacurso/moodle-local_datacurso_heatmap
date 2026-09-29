@@ -165,25 +165,42 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * R9/perf: the number of DB reads a page render costs never depends on how many courses the
      * category has, only on the fixed page size.
+     *
+     * Both categories are seeded past {@see institutional_page::PER_PAGE} and read at page 0, so
+     * both renders return exactly 50 course rows: a small-vs-big category with an *equal* number
+     * of rendered rows is what actually isolates "reads don't scale with total category size" from
+     * the one-time DB cost of rendering a course row at all (format_string()/get_string() warm
+     * their caches on first use, a fixed cost paid once per process, not per category or per row).
+     * Comparing a category whose requested page happens to be empty against one whose page is not
+     * would conflate that warm-up cost with the invariant under test.
      */
-    public function test_reads_are_the_same_for_ten_and_two_hundred_courses(): void {
+    public function test_reads_are_the_same_for_sixty_and_two_hundred_courses(): void {
         global $DB;
         $this->resetAfterTest();
         if (!builder::schema_ready()) {
             $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
         }
+        $warmup = $this->getDataGenerator()->create_category();
         $small = $this->getDataGenerator()->create_category();
         $big = $this->getDataGenerator()->create_category();
-        $this->seed_courses((int) $small->id, 10);
+        $this->seed_courses((int) $warmup->id, 1);
+        $this->seed_courses((int) $small->id, 60);
         $this->seed_courses((int) $big->id, 200);
         $this->setAdminUser();
 
+        // Warm up the process-wide, one-time caches (format_string filters, lang strings) that a
+        // real site would already have warm long before an admin opens either page, on a THIRD,
+        // otherwise-unused category: warming small or big itself would also cache that specific
+        // category's own context/record, which is a separate, category-identity-bound saving this
+        // test must not conflate with the size-independence guarantee under test.
+        (new institutional_page(\core_course_category::get((int) $warmup->id), 0))->export_for_template($this->renderer());
+
         $before = $DB->perf_get_reads();
-        (new institutional_page(\core_course_category::get((int) $small->id), 2))->export_for_template($this->renderer());
+        (new institutional_page(\core_course_category::get((int) $small->id), 0))->export_for_template($this->renderer());
         $smallreads = $DB->perf_get_reads() - $before;
 
         $before = $DB->perf_get_reads();
-        (new institutional_page(\core_course_category::get((int) $big->id), 2))->export_for_template($this->renderer());
+        (new institutional_page(\core_course_category::get((int) $big->id), 0))->export_for_template($this->renderer());
         $bigreads = $DB->perf_get_reads() - $before;
 
         $this->assertSame($smallreads, $bigreads);
