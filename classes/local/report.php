@@ -57,6 +57,13 @@ final class report {
     private static array $matrixcache = [];
 
     /**
+     * @var array<string,bool> Per-request memo of group scopes {@see self::require_group_scope()}
+     * already allowed, keyed by "courseid:userid:groupid". Only ALLOWED scopes are memoized, so a
+     * membership added mid-request (tests) is never denied from a stale entry.
+     */
+    private static array $groupscopememo = [];
+
+    /**
      * Clear the per-request matrix() memoization (perf P0), so the next call recomputes from the
      * MUC cache or the daily table. Call this wherever {@see population::reset_cache()} is already
      * called in tests, and after anything that changes aggregated data mid-request (there is no
@@ -71,6 +78,7 @@ final class report {
      */
     public static function reset_request_cache(): void {
         self::$matrixcache = [];
+        self::$groupscopememo = [];
         snapshot::reset_request_state();
         course_revision::reset_cache();
     }
@@ -264,6 +272,53 @@ final class report {
             'restricted' => $restricted,
             'empty' => $restricted && !$groups,
         ];
+    }
+
+    /**
+     * Defensive group-scope guard for every aggregate primitive (report-export security fix).
+     *
+     * {@see self::group_filter()} resolves a separate-groups viewer without accessallgroups and
+     * without any group membership to groupid 0 with `empty` set -- but group id 0 means "whole
+     * course" to every primitive below, so a caller that forgot the `empty` flag leaked
+     * course-wide aggregates. The primary guard is {@see view_state::group_empty()} (nothing is
+     * fetched at all); this one makes the primitives themselves fail closed: a restricted viewer
+     * asking for groupid 0, or anyone asking for a group they cannot see, gets
+     * `errornogroupaccess` instead of data.
+     *
+     * Skipped while {@see snapshot::building()}: cron/adhoc builds compute the groupid 0 bundle on
+     * purpose, persist it, and it is only ever served back through this same guard.
+     *
+     * @param \stdClass|int $course Course record (or id).
+     * @param int $groupid Requested group id; 0 = whole course.
+     * @return void
+     * @throws \moodle_exception errornogroupaccess
+     */
+    public static function require_group_scope(\stdClass|int $course, int $groupid): void {
+        global $USER;
+        if (snapshot::building()) {
+            return;
+        }
+        $courseid = is_int($course) ? $course : (int) $course->id;
+        $key = $courseid . ':' . (int) $USER->id . ':' . $groupid;
+        if (isset(self::$groupscopememo[$key])) {
+            return;
+        }
+        if (is_int($course) || !isset($course->groupmode)) {
+            $course = get_course($courseid);
+        }
+        $context = \context_course::instance($courseid);
+        $restricted = groups_get_course_groupmode($course) == SEPARATEGROUPS
+            && !has_capability('moodle/site:accessallgroups', $context);
+        if ($groupid < 0 || ($groupid === 0 && $restricted)) {
+            throw new \moodle_exception('errornogroupaccess', 'local_datcursoheatmap');
+        }
+        if ($groupid > 0) {
+            $groups = groups_get_all_groups($courseid, $restricted ? $USER->id : 0);
+            if (!isset($groups[$groupid])) {
+                throw new \moodle_exception('errornogroupaccess', 'local_datcursoheatmap');
+            }
+        }
+        self::$groupscopememo[$key] = true;
     }
 
     /**
@@ -503,6 +558,7 @@ final class report {
         if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
             throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
         }
+        self::require_group_scope($course, $groupid);
 
         // report-snapshots change (design/New classes): on a live site before the snapshot schema
         // exists, or with the kill switch off, this must behave EXACTLY as before that change --
@@ -533,6 +589,7 @@ final class report {
         if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
             throw new \moodle_exception('invaliddates', 'local_datcursoheatmap');
         }
+        self::require_group_scope($course, $groupid);
         return snapshot::fetch('matrix', $course, $start, $end, $groupid,
             fn() => self::matrix_bundle_uncached($course, $start, $end, $groupid));
     }

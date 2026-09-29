@@ -1,0 +1,164 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datcursoheatmap\local;
+
+/**
+ * {@see tab_data::load()}: the ONE loader both view.php and export.php use for the calendar,
+ * compare and findings tabs (report-export design D3/D4). The map tab's data stays inside
+ * report_page::map_context(), so load('map') returns no raw data.
+ *
+ * @package local_datcursoheatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datcursoheatmap\local\tab_data
+ */
+final class tab_data_test extends \advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+        report::reset_request_cache();
+    }
+
+    /** Course with one page and one student with a view today, as admin. */
+    private function course(): array {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['startdate' => time() - 10 * DAYSECS]);
+        $cmid = (int) $generator->create_module('page', ['course' => $course->id])->cmid;
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        $now = time();
+        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id,
+            'day' => $now - ($now % DAYSECS), 'clicks' => 1, 'seconds' => 30, 'maxscroll' => 50,
+            'views' => 2, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
+        ]);
+        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        return [$course, $cmid];
+    }
+
+    /**
+     * Today, shifted, as Y-m-d in the user's timezone.
+     *
+     * @param int $days Offset in days (negative = past).
+     * @return string
+     */
+    private function day(int $days): string {
+        return (new \DateTimeImmutable('today', \core_date::get_user_timezone_object()))
+            ->modify(($days >= 0 ? '+' : '') . $days . ' days')->format('Y-m-d');
+    }
+
+    public function test_map_returns_no_raw_data(): void {
+        [$course] = $this->course();
+        $loaded = tab_data::load(view_state::from_array($course, []), 'map', time());
+        $this->assertSame(['raw' => [], 'pending' => null, 'noaccess' => false], $loaded);
+        $this->assertSame(0, snapshot::computecount());
+    }
+
+    public function test_calendar_loads_grid_and_trend_like_view_php(): void {
+        [$course] = $this->course();
+        $state = view_state::from_array($course, []);
+        $loaded = tab_data::load($state, 'calendar', time());
+        $this->assertFalse($loaded['noaccess']);
+        $this->assertNull($loaded['pending']);
+        $dates = $state->tab('calendar')['dates'];
+        report::reset_request_cache();
+        $this->assertEquals(calendar::build($course, $dates['start'], $dates['end'], 0), $loaded['raw']['grid']);
+        $this->assertEquals(calendar::daily_trend($course, $dates['start'], $dates['end'], 0), $loaded['raw']['trend']);
+    }
+
+    public function test_compare_loads_the_compare_result_only(): void {
+        [$course, $cmid] = $this->course();
+        $state = view_state::from_array($course, ['cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0)]);
+        $loaded = tab_data::load($state, 'compare', time());
+        $this->assertNull($loaded['pending']);
+        $this->assertSame('', $loaded['raw']['error']);
+        $this->assertArrayHasKey('before', $loaded['raw']['compare']);
+        $this->assertArrayHasKey('after', $loaded['raw']['compare']);
+        // view.php passes the tab's OWN period as range A ("before" in report::compare()'s keys).
+        $this->assertSame(2, $loaded['raw']['compare']['rows'][$cmid]['before']['views']);
+        $this->assertArrayNotHasKey('trend', $loaded['raw'], 'Trend findings belong to the findings tab (D4).');
+    }
+
+    public function test_compare_submitted_overlap_is_an_error_not_data(): void {
+        [$course] = $this->course();
+        $state = view_state::from_array($course, [
+            'cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0),
+            'comparefrom' => $this->day(-3), 'compareto' => $this->day(-1),
+        ]);
+        $loaded = tab_data::load($state, 'compare', time());
+        $this->assertNull($loaded['raw']['compare']);
+        $this->assertSame(get_string('invalidcomparerange', 'local_datcursoheatmap'), $loaded['raw']['error']);
+        $this->assertNull($loaded['pending']);
+    }
+
+    public function test_compare_invalid_submitted_range_never_queries(): void {
+        [$course] = $this->course();
+        $state = view_state::from_array($course, ['comparefrom' => 'bad', 'compareto' => 'worse']);
+        $loaded = tab_data::load($state, 'compare', time());
+        $this->assertNull($loaded['raw']['compare']);
+        $this->assertSame(get_string('invalidcomparerange', 'local_datcursoheatmap'), $loaded['raw']['error']);
+        $this->assertSame(0, snapshot::computecount());
+    }
+
+    public function test_findings_loads_findings_and_trend_from_compare_params(): void {
+        [$course] = $this->course();
+        $state = view_state::from_array($course, ['cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0)]);
+        $loaded = tab_data::load($state, 'findings', time());
+        $this->assertNull($loaded['pending']);
+        $this->assertIsArray($loaded['raw']['findings']);
+        $this->assertIsArray($loaded['raw']['trend']);
+
+        $fnd = $state->tab('findings')['dates'];
+        $cmp = $state->tab('compare')['dates'];
+        $compare = $state->compare()['dates'];
+        report::reset_request_cache();
+        $this->assertEquals(findings::compute($course, $fnd['start'], $fnd['end'], 0), $loaded['raw']['findings']);
+        $this->assertEquals(findings::trend($course, ['start' => $cmp['start'], 'end' => $cmp['end']],
+            ['start' => $compare['start'], 'end' => $compare['end']], 0, 'all'), $loaded['raw']['trend']);
+    }
+
+    public function test_findings_cohort_filter_keeps_agnostic_and_matching_only(): void {
+        [$course] = $this->course();
+        $state = view_state::from_array($course, ['fndcohort' => 'high']);
+        $loaded = tab_data::load($state, 'findings', time());
+        foreach ($loaded['raw']['findings'] as $finding) {
+            $this->assertContains($finding['cohort'], [null, 'high']);
+        }
+        $this->assertSame(array_values($loaded['raw']['findings']), $loaded['raw']['findings'], 'List, re-indexed.');
+    }
+
+    public function test_long_custom_findings_range_is_pending_with_poll_context(): void {
+        [$course] = $this->course();
+        $since = time();
+        $state = view_state::from_array($course, ['fndfrom' => $this->day(-100), 'fndto' => $this->day(-1)]);
+        $loaded = tab_data::load($state, 'findings', $since);
+        $this->assertNotNull($loaded['pending']);
+        $this->assertSame(0, $loaded['pending']['groupid']);
+        $this->assertSame($since, $loaded['pending']['since']);
+        $this->assertStringContainsString('findings:c:', $loaded['pending']['keys']);
+        $this->assertSame([], $loaded['raw']['findings']);
+    }
+
+    public function test_unknown_tab_is_a_coding_exception(): void {
+        [$course] = $this->course();
+        $this->expectException(\coding_exception::class);
+        tab_data::load(view_state::from_array($course, []), 'bogus', time());
+    }
+}

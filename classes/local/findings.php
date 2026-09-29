@@ -98,6 +98,8 @@ final class findings {
     public static function compute(\stdClass $course, int $start, int $end, int $groupid = 0): array {
         global $DB;
 
+        report::require_group_scope($course, $groupid);
+
         // report-snapshots change: once the snapshot layer is available, it replaces this method's
         // own MUC caching entirely -- {@see snapshot::fetch()} serves a persisted row without ever
         // touching $compute again. Before that (pre-bump on the live site, or the kill switch off),

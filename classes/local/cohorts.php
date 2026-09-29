@@ -45,6 +45,8 @@ final class cohorts {
     public static function compute(int $courseid, int $groupid = 0): array {
         global $DB;
 
+        report::require_group_scope($courseid, $groupid);
+
         $item = $DB->get_record('grade_items', ['courseid' => $courseid, 'itemtype' => 'course']);
         // No course grade item, or a degenerate min/max range: the selector cannot be computed
         // (spec P1/No course grade_item disables the selector).
@@ -98,6 +100,7 @@ final class cohorts {
      *      risk: array{count:int,suppressed:bool}}
      */
     public static function meta(int $courseid, int $groupid = 0): array {
+        report::require_group_scope($courseid, $groupid);
         if (!snapshot::available() && !snapshot::building()) {
             return self::meta_uncached($courseid, $groupid);
         }
