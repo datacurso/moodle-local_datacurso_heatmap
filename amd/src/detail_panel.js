@@ -15,7 +15,7 @@
 
 /**
  * Per-activity detail panel (spec P1/Detail Panel; item 4, polish round 2: full UI/UX redesign):
- * opens on a `dchm:select` event dispatched by local_datcursoheatmap/map, renders a "Resumen"
+ * opens on a `dchm:select` event dispatched by local_datacurso_heatmap/map, renders a "Resumen"
  * metric-card grid (reach, average time, scroll depth, frustration), an optional highlighted
  * "N students have not opened this yet" callout, an optional "Notas altas vs. En riesgo" cohort
  * comparison (two bars), an optional trend section (vs. the previous period) and related findings
@@ -26,7 +26,7 @@
  * the JSON island's own strings), so an activity/section name or an AI-adjacent string can never
  * inject markup into the page.
  *
- * @module     local_datcursoheatmap/detail_panel
+ * @module     local_datacurso_heatmap/detail_panel
  * @copyright  2026 DataCurso
  * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -77,27 +77,27 @@ const focusableIn = panel => {
  */
 const buildCard = (label, value, sub, barpct) => {
     const card = document.createElement('div');
-    card.className = 'local-datcursoheatmap-detail-card';
+    card.className = 'local-datacurso-heatmap-detail-card';
     const labelEl = document.createElement('span');
-    labelEl.className = 'local-datcursoheatmap-detail-card-label';
+    labelEl.className = 'local-datacurso-heatmap-detail-card-label';
     labelEl.textContent = label;
     const valueEl = document.createElement('span');
-    valueEl.className = 'local-datcursoheatmap-detail-card-value';
+    valueEl.className = 'local-datacurso-heatmap-detail-card-value';
     valueEl.textContent = value;
     card.appendChild(labelEl);
     card.appendChild(valueEl);
     if (typeof barpct === 'number') {
         const bar = document.createElement('span');
-        bar.className = 'local-datcursoheatmap-detail-bar';
+        bar.className = 'local-datacurso-heatmap-detail-bar';
         const fill = document.createElement('span');
-        fill.className = 'local-datcursoheatmap-detail-bar-fill';
+        fill.className = 'local-datacurso-heatmap-detail-bar-fill';
         fill.style.width = Math.max(0, Math.min(100, barpct)) + '%';
         bar.appendChild(fill);
         card.appendChild(bar);
     }
     if (sub) {
         const subEl = document.createElement('span');
-        subEl.className = 'local-datcursoheatmap-detail-card-sub';
+        subEl.className = 'local-datacurso-heatmap-detail-card-sub';
         subEl.textContent = sub;
         card.appendChild(subEl);
     }
@@ -114,18 +114,18 @@ const buildCard = (label, value, sub, barpct) => {
  */
 const buildCohortRow = (label, value, barpct) => {
     const row = document.createElement('div');
-    row.className = 'local-datcursoheatmap-detail-cohort-row';
+    row.className = 'local-datacurso-heatmap-detail-cohort-row';
     const labelEl = document.createElement('span');
-    labelEl.className = 'local-datcursoheatmap-detail-cohort-label';
+    labelEl.className = 'local-datacurso-heatmap-detail-cohort-label';
     labelEl.textContent = label;
     const bar = document.createElement('span');
-    bar.className = 'local-datcursoheatmap-detail-bar';
+    bar.className = 'local-datacurso-heatmap-detail-bar';
     const fill = document.createElement('span');
-    fill.className = 'local-datcursoheatmap-detail-bar-fill';
+    fill.className = 'local-datacurso-heatmap-detail-bar-fill';
     fill.style.width = Math.max(0, Math.min(100, barpct)) + '%';
     bar.appendChild(fill);
     const valueEl = document.createElement('span');
-    valueEl.className = 'local-datcursoheatmap-detail-cohort-value';
+    valueEl.className = 'local-datacurso-heatmap-detail-cohort-value';
     valueEl.textContent = value;
     row.appendChild(labelEl);
     row.appendChild(bar);
@@ -137,7 +137,7 @@ const buildCohortRow = (label, value, barpct) => {
  * Initialise the detail panel.
  */
 export const init = () => {
-    const root = document.querySelector('[data-region="datcursoheatmap-report"]');
+    const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.detailInitialised) {
         return;
     }
@@ -181,7 +181,7 @@ export const init = () => {
     const setOpenVisual = open => {
         // A bare test stub's panel/backdrop may have no real classList; guard rather than throw.
         if (panel.classList) {
-            panel.classList.toggle('local-datcursoheatmap-detail-open', open);
+            panel.classList.toggle('local-datacurso-heatmap-detail-open', open);
         }
     };
 
@@ -331,7 +331,7 @@ export const init = () => {
                 detail.riskreachpct + '%', detail.riskreachpct
             ));
             const timeline = document.createElement('p');
-            timeline.className = 'local-datcursoheatmap-detail-cohort-time';
+            timeline.className = 'local-datacurso-heatmap-detail-cohort-time';
             timeline.textContent = detail.cohorttext || '';
             cohortbody.appendChild(timeline);
             if (cohortsection) {
@@ -340,7 +340,7 @@ export const init = () => {
         } else if (detail.hascohorthiddentext) {
             cohortbody.innerHTML = '';
             const note = document.createElement('p');
-            note.className = 'local-datcursoheatmap-detail-cohort-hidden';
+            note.className = 'local-datacurso-heatmap-detail-cohort-hidden';
             note.textContent = detail.cohorthiddentext;
             cohortbody.appendChild(note);
             if (cohortsection) {
@@ -354,8 +354,8 @@ export const init = () => {
             trendbody.innerHTML = '';
             const arrow = document.createElement('span');
             arrow.className = detail.trendpositive
-                ? 'local-datcursoheatmap-detail-trend-up'
-                : 'local-datcursoheatmap-detail-trend-down';
+                ? 'local-datacurso-heatmap-detail-trend-up'
+                : 'local-datacurso-heatmap-detail-trend-down';
             arrow.setAttribute('aria-hidden', 'true');
             arrow.textContent = detail.trendpositive ? '↑' : '↓';
             const text = document.createElement('span');
@@ -485,8 +485,8 @@ export const init = () => {
 
     /**
      * Open the course page's own detail view (item 3: "Página del curso"), reusing {@see open()}
-     * unchanged -- {@see \local_datcursoheatmap\output\report_page}'s own `coursepage` JSON-island
-     * entry is built from the exact same {@see \local_datcursoheatmap\output\report_page::
+     * unchanged -- {@see \local_datacurso_heatmap\output\report_page}'s own `coursepage` JSON-island
+     * entry is built from the exact same {@see \local_datacurso_heatmap\output\report_page::
      * export_detail()} shape a real cm's own `detail` already is, so no separate rendering path is
      * needed here at all.
      */

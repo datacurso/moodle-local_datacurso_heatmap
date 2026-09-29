@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\task;
+namespace local_datacurso_heatmap\task;
 
 /**
  * On-demand aggregation, queued by the "actualizar ahora" control (D7/ajax/refresh.php, B4).
@@ -26,7 +26,7 @@ namespace local_datcursoheatmap\task;
  * shared watermark makes per-course runs unsafe), just with a short fixed deadline suited to an
  * interactive "refresh" click rather than a background cron slot.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -40,6 +40,6 @@ class aggregate_now_adhoc extends \core\task\adhoc_task {
      * @return void
      */
     public function execute(): void {
-        \local_datcursoheatmap\local\aggregator::run(time() + self::DEADLINE_SECONDS);
+        \local_datacurso_heatmap\local\aggregator::run(time() + self::DEADLINE_SECONDS);
     }
 }

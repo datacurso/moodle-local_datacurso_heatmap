@@ -14,21 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
-use local_datcursoheatmap\local\calendar;
-use local_datcursoheatmap\local\population;
-use local_datcursoheatmap\local\report;
+use local_datacurso_heatmap\local\calendar;
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\report;
 
 /**
  * The public report_page builders (report-export design D3/Interfaces) are exactly what
  * {@see report_page::export_for_template()} composes, so the export (Batch 2) shapes data with
  * the SAME code the page renders -- parity by construction.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\output\report_page
+ * @covers \local_datacurso_heatmap\output\report_page
  */
 final class report_page_builders_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -40,7 +40,7 @@ final class report_page_builders_test extends \advanced_testcase {
     /** Renderer for the builders. */
     private function renderer(): \renderer_base {
         global $PAGE;
-        return $PAGE->get_renderer('local_datcursoheatmap');
+        return $PAGE->get_renderer('local_datacurso_heatmap');
     }
 
     /** Course with data on one page, plus a representative $extra like view.php builds. */
@@ -55,13 +55,13 @@ final class report_page_builders_test extends \advanced_testcase {
         for ($i = 0; $i < 3; $i++) {
             $student = $generator->create_user();
             $generator->enrol_user($student->id, $course->id, 'student');
-            $DB->insert_record('local_datcursoheatmap_daily', (object) [
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $course->id, 'cmid' => $page->cmid, 'userid' => $student->id,
                 'day' => $now - ($now % DAYSECS), 'clicks' => 1, 'seconds' => 60, 'maxscroll' => 40,
                 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
             ]);
         }
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $start = $now - 5 * DAYSECS;
         $end = $now + DAYSECS;
         $finding = [

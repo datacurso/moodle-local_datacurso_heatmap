@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -24,10 +24,10 @@ defined('MOODLE_INTERNAL') || die();
  * alongside its own colour (never colour-only). Compression is off (design's own testing
  * strategy), so a level's own label is a plain, greppable string in the file.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\export\pdf_writer
+ * @covers \local_datacurso_heatmap\local\export\pdf_writer
  */
 final class pdf_writer_test extends \basic_testcase {
     /** @var string[] Temp files to clean up. */

@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/report
+    @template local_datacurso_heatmap/report
 
     Teacher report (round-6 UX rescope, binding, moves every tab's filters OUT of its tab panel and
     INTO the sidebar -- see templates/sidebar.mustache's own docblock for why): accessible tabs
@@ -32,13 +32,13 @@
     Example context (json):
     {
         "courseid": 2,
-        "formurl": "/local/datcursoheatmap/view.php",
+        "formurl": "/local/datacurso_heatmap/view.php",
         "sesskey": "example",
         "analysissubmitted": false,
         "analysis": "",
         "schemaready": true,
         "freshnesstext": "Updated 3 minutes ago.",
-        "refreshurl": "/local/datcursoheatmap/ajax/refresh.php",
+        "refreshurl": "/local/datacurso_heatmap/ajax/refresh.php",
         "logstorepartial": false,
         "legendmin": 0,
         "legendmax": 100,
@@ -58,53 +58,53 @@
         "datajson": "{}"
     }
 }}
-<div class="local-datcursoheatmap" data-region="datcursoheatmap-report" data-active-tab="map">
-    <div class="local-datcursoheatmap-layout" data-region="layout">
-        {{> local_datcursoheatmap/sidebar}}
+<div class="local-datacurso-heatmap" data-region="datacurso-heatmap-report" data-active-tab="map">
+    <div class="local-datacurso-heatmap-layout" data-region="layout">
+        {{> local_datacurso_heatmap/sidebar}}
 
-        <div class="local-datcursoheatmap-main" data-region="main">
+        <div class="local-datacurso-heatmap-main" data-region="main">
             <div data-region="tabs">
-                <div role="tablist" class="nav nav-tabs local-datcursoheatmap-tablist" data-region="tablist"
-                    aria-label="{{#str}}tablist:aria, local_datcursoheatmap{{/str}}">
+                <div role="tablist" class="nav nav-tabs local-datacurso-heatmap-tablist" data-region="tablist"
+                    aria-label="{{#str}}tablist:aria, local_datacurso_heatmap{{/str}}">
                     <button type="button" role="tab" id="dchm-tab-map" aria-controls="dchm-panel-map"
-                        class="nav-link active local-datcursoheatmap-tab" data-tab="map"
+                        class="nav-link active local-datacurso-heatmap-tab" data-tab="map"
                         aria-selected="true" tabindex="0">
-                        {{#str}}tab:map, local_datcursoheatmap{{/str}}
+                        {{#str}}tab:map, local_datacurso_heatmap{{/str}}
                     </button>
                     <button type="button" role="tab" id="dchm-tab-calendar" aria-controls="dchm-panel-calendar"
-                        class="nav-link local-datcursoheatmap-tab" data-tab="calendar"
+                        class="nav-link local-datacurso-heatmap-tab" data-tab="calendar"
                         aria-selected="false" tabindex="-1">
-                        {{#str}}tab:calendar, local_datcursoheatmap{{/str}}
+                        {{#str}}tab:calendar, local_datacurso_heatmap{{/str}}
                     </button>
                     <button type="button" role="tab" id="dchm-tab-compare" aria-controls="dchm-panel-compare"
-                        class="nav-link local-datcursoheatmap-tab" data-tab="compare"
+                        class="nav-link local-datacurso-heatmap-tab" data-tab="compare"
                         aria-selected="false" tabindex="-1">
-                        {{#str}}tab:compare, local_datcursoheatmap{{/str}}
+                        {{#str}}tab:compare, local_datacurso_heatmap{{/str}}
                     </button>
                     <button type="button" role="tab" id="dchm-tab-findings" aria-controls="dchm-panel-findings"
-                        class="nav-link local-datcursoheatmap-tab" data-tab="findings"
+                        class="nav-link local-datacurso-heatmap-tab" data-tab="findings"
                         aria-selected="false" tabindex="-1">
-                        {{#str}}tab:findings, local_datcursoheatmap{{/str}}
+                        {{#str}}tab:findings, local_datacurso_heatmap{{/str}}
                         {{#hasfindings}}<span class="badge badge-secondary" data-region="findings-tab-count">{{findingscount}}</span>{{/hasfindings}}
                     </button>
                 </div>
 
                 <div role="tabpanel" id="dchm-panel-map" aria-labelledby="dchm-tab-map" tabindex="0"
-                    class="local-datcursoheatmap-tabpanel" data-region="tabpanel" data-tab-panel="map">
+                    class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="map">
                     {{! Item 3 (consistency across tabs): every tab panel starts with the same
                         title + one-line description pattern. Round-6 UX rescope: this tab's own
                         filters form (prefix "map") no longer renders here -- it moved into the
                         left sidebar (templates/sidebar.mustache, `[data-region="sidebar-filters-
                         map"]`), CSS-shown only while this tab is active. Nothing filter-related
                         remains in this panel; it starts directly with the map itself. }}
-                    <div class="local-datcursoheatmap-tabheader sr-only visually-hidden">
-                        <h3 class="h5">{{#str}}tab:map, local_datcursoheatmap{{/str}}</h3>
-                        <p class="small text-muted">{{#str}}tab:map:desc, local_datcursoheatmap{{/str}}</p>
+                    <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
+                        <h3 class="h5">{{#str}}tab:map, local_datacurso_heatmap{{/str}}</h3>
+                        <p class="small text-muted">{{#str}}tab:map:desc, local_datacurso_heatmap{{/str}}</p>
                     </div>
-                    {{> local_datcursoheatmap/course_map}}
+                    {{> local_datacurso_heatmap/course_map}}
                 </div>
                 <div role="tabpanel" id="dchm-panel-calendar" aria-labelledby="dchm-tab-calendar" tabindex="0"
-                    class="local-datcursoheatmap-tabpanel" data-region="tabpanel" data-tab-panel="calendar" hidden>
+                    class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="calendar" hidden>
                     {{! calendar.mustache reads its own keys unqualified (available, suppressed,
                         population, ...), unlike compare.mustache (which uses dotted compare-dot-
                         prefixed paths) -- it MUST be scoped into the `calendar` sub-object
@@ -114,23 +114,23 @@
                         message, regardless of real data. NOTE FOR EDITORS: do not paste a literal
                         double-brace mustache tag into this comment -- see the matching note in
                         findings.mustache for why that truncates the comment early. }}
-                    {{#calendar}}{{> local_datcursoheatmap/calendar}}{{/calendar}}
+                    {{#calendar}}{{> local_datacurso_heatmap/calendar}}{{/calendar}}
                 </div>
                 <div role="tabpanel" id="dchm-panel-compare" aria-labelledby="dchm-tab-compare" tabindex="0"
-                    class="local-datcursoheatmap-tabpanel" data-region="tabpanel" data-tab-panel="compare" hidden>
-                    {{> local_datcursoheatmap/compare}}
+                    class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="compare" hidden>
+                    {{> local_datacurso_heatmap/compare}}
                 </div>
                 <div role="tabpanel" id="dchm-panel-findings" aria-labelledby="dchm-tab-findings" tabindex="0"
-                    class="local-datcursoheatmap-tabpanel" data-region="tabpanel" data-tab-panel="findings" hidden>
-                    {{> local_datcursoheatmap/findings}}
+                    class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="findings" hidden>
+                    {{> local_datacurso_heatmap/findings}}
                 </div>
             </div>
 
-            {{> local_datcursoheatmap/detail_panel}}
-            {{> local_datcursoheatmap/intervention_recipients}}
+            {{> local_datacurso_heatmap/detail_panel}}
+            {{> local_datacurso_heatmap/intervention_recipients}}
         </div>
 
-        {{> local_datcursoheatmap/infobar}}
+        {{> local_datacurso_heatmap/infobar}}
 
     </div>
 

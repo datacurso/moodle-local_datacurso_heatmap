@@ -65,21 +65,21 @@ test('the export buttons use Font Awesome file icons, aria-hidden, with an acces
     const cardsection = source.slice(exportcardstart, noaccessblockstart);
     assert.match(cardsection, /<i class="fa fa-file-excel" aria-hidden="true"><\/i>/);
     assert.match(cardsection, /<i class="fa fa-file-pdf" aria-hidden="true"><\/i>/);
-    assert.match(cardsection, /aria-label="\{\{#str\}\}export:xlsxlabel, local_datcursoheatmap\{\{\/str\}\}"/);
-    assert.match(cardsection, /aria-label="\{\{#str\}\}export:pdflabel, local_datcursoheatmap\{\{\/str\}\}"/);
+    assert.match(cardsection, /aria-label="\{\{#str\}\}export:xlsxlabel, local_datacurso_heatmap\{\{\/str\}\}"/);
+    assert.match(cardsection, /aria-label="\{\{#str\}\}export:pdflabel, local_datacurso_heatmap\{\{\/str\}\}"/);
 });
 
 test('the export card heading and button labels use export:* language strings, never hardcoded text', () => {
     const cardsection = source.slice(exportcardstart, noaccessblockstart);
-    assert.match(cardsection, /\{\{#str\}\}export:heading, local_datcursoheatmap\{\{\/str\}\}/);
-    assert.match(cardsection, /\{\{#str\}\}export:xlsx, local_datcursoheatmap\{\{\/str\}\}/);
-    assert.match(cardsection, /\{\{#str\}\}export:pdf, local_datcursoheatmap\{\{\/str\}\}/);
+    assert.match(cardsection, /\{\{#str\}\}export:heading, local_datacurso_heatmap\{\{\/str\}\}/);
+    assert.match(cardsection, /\{\{#str\}\}export:xlsx, local_datacurso_heatmap\{\{\/str\}\}/);
+    assert.match(cardsection, /\{\{#str\}\}export:pdf, local_datacurso_heatmap\{\{\/str\}\}/);
 });
 
 test('a hidden warning line for the dirty-date JS guard exists, starting hidden', () => {
     const cardsection = source.slice(exportcardstart, noaccessblockstart);
     assert.match(cardsection, /data-region="export-unapplied-warning"[^>]*\bhidden\b/);
-    assert.match(cardsection, /\{\{#str\}\}export:unapplied, local_datcursoheatmap\{\{\/str\}\}/);
+    assert.match(cardsection, /\{\{#str\}\}export:unapplied, local_datacurso_heatmap\{\{\/str\}\}/);
 });
 
 test('the pending note only renders while exportdisabled, using export:pendingnote', () => {
@@ -93,7 +93,7 @@ test('the pending note only renders while exportdisabled, using export:pendingno
     assert.notEqual(guardend, -1);
     const guarded = cardsection.slice(guardstart, guardend);
     assert.match(guarded, /export-pending-note/);
-    assert.match(guarded, /\{\{#str\}\}export:pendingnote, local_datcursoheatmap\{\{\/str\}\}/);
+    assert.match(guarded, /\{\{#str\}\}export:pendingnote, local_datacurso_heatmap\{\{\/str\}\}/);
 });
 
 test('a no-group-access notice renders after the export card, guarded by {{#noaccess}}, using groupnoaccess', () => {
@@ -103,7 +103,7 @@ test('a no-group-access notice renders after the export card, guarded by {{#noac
     const noaccessend = source.indexOf('{{/noaccess}}');
     assert.notEqual(noaccessend, -1);
     const guarded = source.slice(noaccessblockstart, noaccessend);
-    assert.match(guarded, /\{\{#str\}\}groupnoaccess, local_datcursoheatmap\{\{\/str\}\}/);
+    assert.match(guarded, /\{\{#str\}\}groupnoaccess, local_datacurso_heatmap\{\{\/str\}\}/);
 });
 
 test('the docblock example context documents exporturl/exportdisabled/cmpsort/noaccess', () => {

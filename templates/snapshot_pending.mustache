@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/snapshot_pending
+    @template local_datacurso_heatmap/snapshot_pending
 
     Per-tab "Calculando…" block (report-snapshots change): shown instead of a tab's own content
     when its snapshot is missing and could not be computed inline (every compute slot busy, or a
@@ -32,8 +32,8 @@
         "keys": "matrix:last30"
     }
 }}
-<div class="local-datcursoheatmap-pending alert alert-info" data-region="snapshot-pending"
+<div class="local-datacurso-heatmap-pending alert alert-info" data-region="snapshot-pending"
     data-groupid="{{groupid}}" data-since="{{since}}" data-keys="{{keys}}" role="status" aria-live="polite">
-    <span class="spinner-border spinner-border-sm local-datcursoheatmap-pending-spinner" aria-hidden="true"></span>
-    <span data-region="snapshot-pending-text">{{#str}}snapshotpending, local_datcursoheatmap{{/str}}</span>
+    <span class="spinner-border spinner-border-sm local-datacurso-heatmap-pending-spinner" aria-hidden="true"></span>
+    <span data-region="snapshot-pending-text">{{#str}}snapshotpending, local_datacurso_heatmap{{/str}}</span>
 </div>

@@ -14,19 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\admin;
+namespace local_datacurso_heatmap\admin;
 
 /**
  * A plain {@see \admin_setting_configtext} that additionally rejects a save with a caller-supplied
  * validator, matching the `empty string = valid` contract already documented on
- * {@see \local_datcursoheatmap\local\config::validate_aggretentiondays()}.
+ * {@see \local_datacurso_heatmap\local\config::validate_aggretentiondays()}.
  *
  * Core's own {@see \admin_setting_configtext} has no `set_validate_function()` (unlike
  * {@see \admin_setting_configselect} or {@see \admin_setting_configduration}), so
  * `config::validate_aggretentiondays()` had no admin_setting to actually call it until this class
  * wired it into the "Retención y rendimiento" tab.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -35,7 +35,7 @@ final class setting_configtext_validated extends \admin_setting_configtext {
     private $validator;
 
     /**
-     * @param string $name Setting name (e.g. 'local_datcursoheatmap/aggretentiondays').
+     * @param string $name Setting name (e.g. 'local_datacurso_heatmap/aggretentiondays').
      * @param string $visiblename Localized label.
      * @param string $description Localized help text.
      * @param mixed $defaultsetting Default value.

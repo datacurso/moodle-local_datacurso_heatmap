@@ -14,21 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Per-course revision and dirty-tracking (design/New classes: course_revision).
  *
- * Runs only once the 2026092900 savepoint has created `local_datcursoheatmap_crev` (Phase B/C of
+ * Runs only once the 2026092900 savepoint has created `local_datacurso_heatmap_crev` (Phase B/C of
  * this change); every production method degrades to a safe no-op before that, exercised instead by
- * {@see \local_datcursoheatmap\local\snapshot_test}'s kill-switch/pre-bump scenarios.
+ * {@see \local_datacurso_heatmap\local\snapshot_test}'s kill-switch/pre-bump scenarios.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\course_revision
+ * @covers \local_datacurso_heatmap\local\course_revision
  */
 final class course_revision_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -93,7 +93,7 @@ final class course_revision_test extends \advanced_testcase {
         global $DB;
         // Force the stored lastviewed far enough in the past to prove throttling reads the STORED
         // value (not merely "always allow the very first write in a test run").
-        $DB->set_field('local_datcursoheatmap_crev', 'lastviewed', time() - 10, ['courseid' => $course->id]);
+        $DB->set_field('local_datacurso_heatmap_crev', 'lastviewed', time() - 10, ['courseid' => $course->id]);
         course_revision::reset_cache();
         $before = course_revision::get($course->id)->lastviewed;
 

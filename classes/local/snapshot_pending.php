@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -22,10 +22,10 @@ defined('MOODLE_INTERNAL') || die();
  * Thrown by {@see snapshot::fetch()} when a view is missing AND cannot be computed right now
  * (every compute slot busy, the per-key single-flight lost, or the range is too long to compute
  * inline) -- an adhoc build has already been queued by the time this is thrown. Callers (view.php /
- * {@see \local_datcursoheatmap\output\report_page}) catch this per tab and render a "Calculando…"
+ * {@see \local_datacurso_heatmap\output\report_page}) catch this per tab and render a "Calculando…"
  * state instead of letting the page fail.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -38,6 +38,6 @@ final class snapshot_pending extends \moodle_exception {
      */
     public function __construct(array $keys) {
         $this->keys = $keys;
-        parent::__construct('snapshotpending', 'local_datcursoheatmap');
+        parent::__construct('snapshotpending', 'local_datacurso_heatmap');
     }
 }

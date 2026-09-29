@@ -14,12 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
 /**
  * Maintain interaction-data lifecycle when core removes its owning course.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -36,7 +36,7 @@ class observer {
      * schema exists there (HARD RULES — course deletion must not fatal on a pre-upgrade site).
      * Raw logs deletion is unconditional and unchanged from before this batch.
      *
-     * `local_datcursoheatmap_intrecip` has no courseid of its own (design), so its rows are
+     * `local_datacurso_heatmap_intrecip` has no courseid of its own (design), so its rows are
      * deleted via the interventions they belong to, in the same pass as the interventions
      * themselves, before those parent rows are removed.
      *
@@ -46,30 +46,30 @@ class observer {
     public static function course_deleted(\core\event\course_deleted $event): void {
         global $DB;
         $courseid = (int) $event->objectid;
-        $DB->delete_records('local_datcursoheatmap_logs', ['courseid' => $courseid]);
+        $DB->delete_records('local_datacurso_heatmap_logs', ['courseid' => $courseid]);
         $dbman = $DB->get_manager();
-        if ($dbman->table_exists('local_datcursoheatmap_daily')) {
-            $DB->delete_records('local_datcursoheatmap_daily', ['courseid' => $courseid]);
+        if ($dbman->table_exists('local_datacurso_heatmap_daily')) {
+            $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $courseid]);
         }
-        if ($dbman->table_exists('local_datcursoheatmap_hourly')) {
-            $DB->delete_records('local_datcursoheatmap_hourly', ['courseid' => $courseid]);
+        if ($dbman->table_exists('local_datacurso_heatmap_hourly')) {
+            $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid]);
         }
-        if ($dbman->table_exists('local_datcursoheatmap_frustkind')) {
-            $DB->delete_records('local_datcursoheatmap_frustkind', ['courseid' => $courseid]);
+        if ($dbman->table_exists('local_datacurso_heatmap_frustkind')) {
+            $DB->delete_records('local_datacurso_heatmap_frustkind', ['courseid' => $courseid]);
         }
-        if ($dbman->table_exists('local_datcursoheatmap_interventions')) {
-            if ($dbman->table_exists('local_datcursoheatmap_intrecip')) {
+        if ($dbman->table_exists('local_datacurso_heatmap_interventions')) {
+            if ($dbman->table_exists('local_datacurso_heatmap_intrecip')) {
                 $interventionids = $DB->get_fieldset_select(
-                    'local_datcursoheatmap_interventions', 'id', 'courseid = :courseid', ['courseid' => $courseid]
+                    'local_datacurso_heatmap_interventions', 'id', 'courseid = :courseid', ['courseid' => $courseid]
                 );
                 if ($interventionids) {
-                    $DB->delete_records_list('local_datcursoheatmap_intrecip', 'interventionid', $interventionids);
+                    $DB->delete_records_list('local_datacurso_heatmap_intrecip', 'interventionid', $interventionids);
                 }
             }
-            $DB->delete_records('local_datcursoheatmap_interventions', ['courseid' => $courseid]);
+            $DB->delete_records('local_datacurso_heatmap_interventions', ['courseid' => $courseid]);
         }
         // Report-snapshots (spec/Privacy: "Course deletion cascades"): snapshot + revision rows,
         // each guarded by its own table_exists() inside, so this stays a no-op pre-upgrade.
-        \local_datcursoheatmap\local\snapshot::purge_course($courseid);
+        \local_datacurso_heatmap\local\snapshot::purge_course($courseid);
     }
 }

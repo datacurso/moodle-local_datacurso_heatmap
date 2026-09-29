@@ -14,22 +14,22 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
-use local_datcursoheatmap\local\snapshot;
-use local_datcursoheatmap\local\view_state;
-use local_datcursoheatmap\output\report_page;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\view_state;
+use local_datacurso_heatmap\output\report_page;
 
 /**
  * {@see exporter::build()} shapes each tab with the SAME public report_page builders the page
  * itself uses (design D3): one document per tab, "Filtros" always last (D9).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\export\exporter
+ * @covers \local_datacurso_heatmap\local\export\exporter
  */
 final class exporter_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -45,7 +45,7 @@ final class exporter_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
-        $renderer = $PAGE->get_renderer('local_datcursoheatmap');
+        $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
         return [$course, $renderer];
     }
 
@@ -68,7 +68,7 @@ final class exporter_test extends \advanced_testcase {
 
         $this->assertSame(['map', 'filtros'], array_map(fn($s) => $s->key, $document->sections));
         $this->assertNotEmpty($document->headerlines);
-        $this->assertSame(get_string('export:title', 'local_datcursoheatmap'), $document->title);
+        $this->assertSame(get_string('export:title', 'local_datacurso_heatmap'), $document->title);
     }
 
     public function test_calendar_document_has_calendar_trend_then_filtros_sections(): void {

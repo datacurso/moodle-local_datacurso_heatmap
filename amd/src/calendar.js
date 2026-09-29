@@ -27,7 +27,7 @@
  * Keyboard users rely entirely on the table's own native row/column header navigation, so there is
  * deliberately no focus/blur wiring here at all.
  *
- * @module     local_datcursoheatmap/calendar
+ * @module     local_datacurso_heatmap/calendar
  * @copyright  2026 DataCurso
  * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -59,7 +59,7 @@ const textFor = (cell, headercells, format, nodataformat) => {
  * Initialise the calendar's hover status line.
  */
 export const init = () => {
-    const root = document.querySelector('[data-region="datcursoheatmap-report"]');
+    const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.calendarInitialised) {
         return;
     }

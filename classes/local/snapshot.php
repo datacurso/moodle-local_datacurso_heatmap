@@ -14,28 +14,28 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Report snapshot read/write path (design: "The snapshot layer goes in at the primitive level").
  *
- * {@see \local_datcursoheatmap\local\report::matrix()}, {@see \local_datcursoheatmap\local\findings::compute()},
- * {@see \local_datcursoheatmap\local\calendar::build()}/{@see \local_datcursoheatmap\local\calendar::daily_trend()}
- * and {@see \local_datcursoheatmap\local\cohorts::meta()} all route their heavy computation through
+ * {@see \local_datacurso_heatmap\local\report::matrix()}, {@see \local_datacurso_heatmap\local\findings::compute()},
+ * {@see \local_datacurso_heatmap\local\calendar::build()}/{@see \local_datacurso_heatmap\local\calendar::daily_trend()}
+ * and {@see \local_datacurso_heatmap\local\cohorts::meta()} all route their heavy computation through
  * {@see self::fetch()}. The order is: snapshot row (DB) -> compute_guard inline -> adhoc + pending.
  * Every path is gated by {@see self::available()} (setting on AND both new tables exist, memoized
  * per request): without it, this is a pure passthrough to $compute -- exactly today's behaviour,
  * the kill switch and the pre-bump-on-a-live-site safety net.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class snapshot {
     /** @var string Table storing one persisted view row. */
-    private const TABLE = 'local_datcursoheatmap_snap';
+    private const TABLE = 'local_datacurso_heatmap_snap';
 
     /** @var int Payload envelope format version; part of {@see self::settings_hash()}. */
     private const FORMAT = 1;
@@ -46,14 +46,14 @@ final class snapshot {
     /** @var ?bool Per-request memoization of {@see self::available()}. */
     private static ?bool $availablememo = null;
 
-    /** @var bool Whether {@see \local_datcursoheatmap\local\snapshot_builder} is currently building. */
+    /** @var bool Whether {@see \local_datacurso_heatmap\local\snapshot_builder} is currently building. */
     private static bool $building = false;
 
     /**
      * @var bool Report-export mode (design D5): while true, a MISSING view never runs
      *      {@see compute_guard::run()} inline regardless of window size -- it always queues the
      *      adhoc build and throws {@see snapshot_pending} immediately. A download request must
-     *      never pay for heavy inline computation; only {@see \local_datcursoheatmap\local\export\request}
+     *      never pay for heavy inline computation; only {@see \local_datacurso_heatmap\local\export\request}
      *      sets this, always paired with {@see self::reset_request_state()} by the next request.
      */
     private static bool $serveonly = false;
@@ -84,7 +84,7 @@ final class snapshot {
 
     /**
      * Clear every per-request static (available() memo, building flag, computecount, served
-     * registry). Same convention as {@see \local_datcursoheatmap\local\population::reset_cache()}:
+     * registry). Same convention as {@see \local_datacurso_heatmap\local\population::reset_cache()}:
      * plain statics are not touched by {@see \advanced_testcase::resetAfterTest()}'s DB rollback.
      *
      * @return void
@@ -123,7 +123,7 @@ final class snapshot {
 
     /**
      * Whether the snapshot layer is on for this request: the `snapshotsenabled` setting AND both
-     * `local_datcursoheatmap_snap`/`local_datcursoheatmap_crev` exist. Memoized per request.
+     * `local_datacurso_heatmap_snap`/`local_datacurso_heatmap_crev` exist. Memoized per request.
      *
      * @return bool
      */
@@ -133,13 +133,13 @@ final class snapshot {
             $dbman = $DB->get_manager();
             self::$availablememo = config::snapshots_enabled()
                 && $dbman->table_exists(self::TABLE)
-                && $dbman->table_exists('local_datcursoheatmap_crev');
+                && $dbman->table_exists('local_datacurso_heatmap_crev');
         }
         return self::$availablememo;
     }
 
     /**
-     * Whether {@see \local_datcursoheatmap\local\snapshot_builder} is currently mid-build: nested
+     * Whether {@see \local_datacurso_heatmap\local\snapshot_builder} is currently mid-build: nested
      * {@see self::fetch()} calls from a primitive the builder itself calls (e.g.
      * report::matrix() inside {@see snapshot_builder::build_course()}) must compute directly, never
      * recurse into locks/adhoc queuing -- the builder persists the standard bundle keys itself.
@@ -323,7 +323,7 @@ final class snapshot {
      * @return void
      */
     private static function queue_adhoc(int $courseid, int $groupid, \DateTimeZone $timezone, bool $usebundle, string $fullkey): void {
-        $task = new \local_datcursoheatmap\task\snapshot_build_adhoc();
+        $task = new \local_datacurso_heatmap\task\snapshot_build_adhoc();
         $task->set_custom_data([
             'courseid' => $courseid,
             'groupid' => $groupid,
@@ -360,7 +360,7 @@ final class snapshot {
         global $DB;
         $payload = json_encode(['v' => 1, 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
         if (strlen($payload) > 1024 * 1024) {
-            debugging('local_datcursoheatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
+            debugging('local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
                 DEBUG_DEVELOPER);
             return;
         }

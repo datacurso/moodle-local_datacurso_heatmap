@@ -14,34 +14,34 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
 /**
  * Template context for the data-health panel (D15): raw/daily/hourly counts, aggregation lag,
  * backfill progress, logstore state, last purge and a retention recommendation.
  *
- * Takes an already-built {@see \local_datcursoheatmap\local\health::summary()} array rather than
+ * Takes an already-built {@see \local_datacurso_heatmap\local\health::summary()} array rather than
  * calling it itself, so nothing in this class ever touches the database -- the caller (either the
  * standalone `health.php` redirect target's admin page or
- * {@see \local_datcursoheatmap\admin\setting_health}) decides when that happens.
+ * {@see \local_datacurso_heatmap\admin\setting_health}) decides when that happens.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class health_panel implements \renderable, \templatable {
-    /** @var array Pre-built summary, see {@see \local_datcursoheatmap\local\health::summary()}. */
+    /** @var array Pre-built summary, see {@see \local_datacurso_heatmap\local\health::summary()}. */
     private array $summary;
 
     /**
-     * @param array $summary Return value of {@see \local_datcursoheatmap\local\health::summary()}.
+     * @param array $summary Return value of {@see \local_datacurso_heatmap\local\health::summary()}.
      */
     public function __construct(array $summary) {
         $this->summary = $summary;
     }
 
     /**
-     * Build the template context for `local_datcursoheatmap/health_panel`.
+     * Build the template context for `local_datacurso_heatmap/health_panel`.
      *
      * @param \renderer_base $output Renderer requesting this export (unused, kept for the
      *   {@see \templatable} contract).
@@ -53,13 +53,13 @@ final class health_panel implements \renderable, \templatable {
         if (!$summary['available']) {
             return [
                 'available' => false,
-                'schemapendingmessage' => get_string('health:warning:schemapending', 'local_datcursoheatmap'),
+                'schemapendingmessage' => get_string('health:warning:schemapending', 'local_datacurso_heatmap'),
             ];
         }
 
         $warningstrings = [
-            'stalelag' => get_string('health:warning:stalelag', 'local_datcursoheatmap'),
-            'nologstore' => get_string('health:warning:nologstore', 'local_datcursoheatmap'),
+            'stalelag' => get_string('health:warning:stalelag', 'local_datacurso_heatmap'),
+            'nologstore' => get_string('health:warning:nologstore', 'local_datacurso_heatmap'),
         ];
         $warnings = [];
         foreach ($summary['warnings'] as $code) {
@@ -69,26 +69,26 @@ final class health_panel implements \renderable, \templatable {
         $notices = [];
         if ($summary['backfillinprogress']) {
             $notices[] = ['message' => get_string(
-                'health:notice:backfillinprogress', 'local_datcursoheatmap', $summary['backfillpercent'])];
+                'health:notice:backfillinprogress', 'local_datacurso_heatmap', $summary['backfillpercent'])];
         }
         if ($summary['retentionrecommendation'] !== null) {
             $notices[] = ['message' => get_string(
-                'health:notice:lowerretention', 'local_datcursoheatmap', $summary['retentionrecommendation'])];
+                'health:notice:lowerretention', 'local_datacurso_heatmap', $summary['retentionrecommendation'])];
         }
         // Item d (polish round 2): the aggregation task is running fine, there is simply nothing
         // new to merge -- an informational notice, never the severe `stalelag` warning above
         // (which now means the task itself is not executing on schedule).
         if (!empty($summary['rawtsnonewevents'])) {
             $notices[] = ['message' => get_string(
-                'health:notice:nonewevents', 'local_datcursoheatmap', userdate($summary['rawtsnonewevents']))];
+                'health:notice:nonewevents', 'local_datacurso_heatmap', userdate($summary['rawtsnonewevents']))];
         }
 
         return [
             'available' => true,
             'warnings' => $warnings,
             'notices' => $notices,
-            'metriclabel' => get_string('health:column:metric', 'local_datcursoheatmap'),
-            'valuelabel' => get_string('health:column:value', 'local_datcursoheatmap'),
+            'metriclabel' => get_string('health:column:metric', 'local_datacurso_heatmap'),
+            'valuelabel' => get_string('health:column:value', 'local_datacurso_heatmap'),
             'rows' => $this->rows($summary),
         ];
     }
@@ -100,33 +100,33 @@ final class health_panel implements \renderable, \templatable {
      * @return array List of ['label' => string, 'value' => string] rows.
      */
     private function rows(array $summary): array {
-        $never = get_string('health:value:never', 'local_datcursoheatmap');
+        $never = get_string('health:value:never', 'local_datacurso_heatmap');
 
         return [
-            ['label' => get_string('health:label:rawrows', 'local_datcursoheatmap'), 'value' => $summary['rawrows']],
-            ['label' => get_string('health:label:dailyrows', 'local_datcursoheatmap'), 'value' => $summary['dailyrows']],
-            ['label' => get_string('health:label:hourlyrows', 'local_datcursoheatmap'), 'value' => $summary['hourlyrows']],
-            ['label' => get_string('health:label:lastrun', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:rawrows', 'local_datacurso_heatmap'), 'value' => $summary['rawrows']],
+            ['label' => get_string('health:label:dailyrows', 'local_datacurso_heatmap'), 'value' => $summary['dailyrows']],
+            ['label' => get_string('health:label:hourlyrows', 'local_datacurso_heatmap'), 'value' => $summary['hourlyrows']],
+            ['label' => get_string('health:label:lastrun', 'local_datacurso_heatmap'),
                 'value' => $summary['lastrun'] ? userdate($summary['lastrun']) : $never],
-            ['label' => get_string('health:label:lastrunduration', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:lastrunduration', 'local_datacurso_heatmap'),
                 'value' => $summary['lastrunduration'] . 's'],
-            ['label' => get_string('health:label:rawlag', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:rawlag', 'local_datacurso_heatmap'),
                 'value' => $this->format_lag($summary['rawlag'])],
-            ['label' => get_string('health:label:loglag', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:loglag', 'local_datacurso_heatmap'),
                 'value' => $this->format_lag($summary['loglag'])],
-            ['label' => get_string('health:label:backfillpercent', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:backfillpercent', 'local_datacurso_heatmap'),
                 'value' => $summary['backfillpercent'] . '%'],
-            ['label' => get_string('health:label:logstoreenabled', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:logstoreenabled', 'local_datacurso_heatmap'),
                 'value' => $summary['logstoreenabled'] ? get_string('yes') : get_string('no')],
-            ['label' => get_string('health:label:loglifetimedays', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:loglifetimedays', 'local_datacurso_heatmap'),
                 'value' => $summary['loglifetimedays']],
-            ['label' => get_string('health:label:lastpurge', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:lastpurge', 'local_datacurso_heatmap'),
                 'value' => $summary['lastpurge'] ? userdate($summary['lastpurge']) : $never],
-            ['label' => get_string('health:label:lastpurgerows', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:lastpurgerows', 'local_datacurso_heatmap'),
                 'value' => $summary['lastpurgerows']],
-            ['label' => get_string('health:label:retentiondays', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:retentiondays', 'local_datacurso_heatmap'),
                 'value' => $summary['retentiondays']],
-            ['label' => get_string('health:label:aggretentiondays', 'local_datcursoheatmap'),
+            ['label' => get_string('health:label:aggretentiondays', 'local_datacurso_heatmap'),
                 'value' => $summary['aggretentiondays']],
         ];
     }
@@ -139,7 +139,7 @@ final class health_panel implements \renderable, \templatable {
      */
     private function format_lag(?int $seconds): string {
         if ($seconds === null) {
-            return get_string('health:value:never', 'local_datcursoheatmap');
+            return get_string('health:value:never', 'local_datacurso_heatmap');
         }
         return format_time($seconds);
     }

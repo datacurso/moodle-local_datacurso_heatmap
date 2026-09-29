@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -23,7 +23,7 @@ defined('MOODLE_INTERNAL') || die();
  * table block. {@see xlsx_writer} and {@see pdf_writer} both render the SAME section unchanged,
  * so a column width/legend/freeze decision made once here holds in both formats.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/calendar
+    @template local_datacurso_heatmap/calendar
 
     7x24 activity calendar (spec P2, D8): a real HTML <table> with <th scope> headers, so screen
     readers announce "day, hour" for every cell without any extra markup (spec Cross-Cutting/
@@ -30,7 +30,7 @@
     `calendar` here, unlike `mapfilters`/`cmpfilters`/`fndfilters` which sit at report.mustache's
     own root -- report_page.php's own export_calendar() docblock explains why). It has no cohort
     control at all (spec P2/Cohort filter does not apply -- hourly aggregates carry no per-user
-    grain to filter by cohort with, {@see \local_datcursoheatmap\local\calendar}'s own docblock), so
+    grain to filter by cohort with, {@see \local_datacurso_heatmap\local\calendar}'s own docblock), so
     `filters.hascalnote` is always true, printing a one-line privacy note inside the sidebar's own
     "Periodo" card instead.
 
@@ -64,38 +64,38 @@
         "filters": {"prefix": "cal", "hascalnote": true, "rangelabel": "21 sep – 27 sep"}
     }
 }}
-<section class="local-datcursoheatmap-calendar" data-region="calendar" aria-labelledby="datcursoheatmap-calendar-heading">
+<section class="local-datacurso-heatmap-calendar" data-region="calendar" aria-labelledby="datacurso-heatmap-calendar-heading">
     {{! Item 3 (consistency across tabs): title + one-line description, matching the pattern the
         other 3 tabs (map, compare, findings) now share. }}
-    <div class="local-datcursoheatmap-tabheader sr-only visually-hidden">
-        <h3 id="datcursoheatmap-calendar-heading" class="h5">{{#str}}calendar:heading, local_datcursoheatmap{{/str}}</h3>
-        <p class="small text-muted">{{#str}}tab:calendar:desc, local_datcursoheatmap{{/str}}</p>
+    <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
+        <h3 id="datacurso-heatmap-calendar-heading" class="h5">{{#str}}calendar:heading, local_datacurso_heatmap{{/str}}</h3>
+        <p class="small text-muted">{{#str}}tab:calendar:desc, local_datacurso_heatmap{{/str}}</p>
     </div>
-    {{#pending}}{{> local_datcursoheatmap/snapshot_pending}}{{/pending}}
+    {{#pending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/pending}}
     {{^pending}}
     {{^available}}
-        <p class="alert alert-info" role="status">{{#str}}calendar:unavailable, local_datcursoheatmap{{/str}}</p>
+        <p class="alert alert-info" role="status">{{#str}}calendar:unavailable, local_datacurso_heatmap{{/str}}</p>
     {{/available}}
     {{/pending}}
     {{#available}}
         {{#suppressed}}
-            <p class="alert alert-info" role="status">{{#str}}calendar:suppressed, local_datcursoheatmap{{/str}}</p>
+            <p class="alert alert-info" role="status">{{#str}}calendar:suppressed, local_datacurso_heatmap{{/str}}</p>
         {{/suppressed}}
         {{^suppressed}}
             {{! UX round 7 (item 2): a VISIBLE mode-dependent title + subtitle, since the calendar
                 is exactly the part of the report the user found confusing -- unlike the sr-only
                 tabheader above (kept purely for the accessible name, same pattern every tab uses),
                 this one is meant to be seen. }}
-            <div class="local-datcursoheatmap-calendar-modeheader" data-region="calendar-modeheader">
-                <p class="local-datcursoheatmap-calendar-modetitle h6" data-region="calendar-modetitle">
-                    {{#str}}calendar:title, local_datcursoheatmap{{/str}}
+            <div class="local-datacurso-heatmap-calendar-modeheader" data-region="calendar-modeheader">
+                <p class="local-datacurso-heatmap-calendar-modetitle h6" data-region="calendar-modetitle">
+                    {{#str}}calendar:title, local_datacurso_heatmap{{/str}}
                 </p>
                 <p class="small text-muted" data-region="calendar-modesubtitle">
-                    {{#str}}calendar:subtitle2, local_datcursoheatmap{{/str}}
+                    {{#str}}calendar:subtitle2, local_datacurso_heatmap{{/str}}
                 </p>
                 {{#filters}}
                     <p class="small text-muted" data-region="calendar-rangesubtitle">
-                        {{#str}}calendar:subtitle, local_datcursoheatmap, {{rangelabel}}{{/str}}
+                        {{#str}}calendar:subtitle, local_datacurso_heatmap, {{rangelabel}}{{/str}}
                     </p>
                 {{/filters}}
             </div>
@@ -104,13 +104,13 @@
                 exactly the "hovering shifts the layout" complaint. amd/src/calendar.js only ever
                 sets this line's textContent (never inserts/removes elements, see that module's own
                 docblock), so the fix is a fixed min-height reserved in styles.css
-                (.local-datcursoheatmap-calendar-status) sized for 2 lines of text: the line is
+                (.local-datacurso-heatmap-calendar-status) sized for 2 lines of text: the line is
                 always exactly that tall, whether empty or holding the longest status text, so no
                 hover interaction ever changes the calendar's layout. Round-9: keyboard users no
                 longer focus individual cells at all (see the table's own comment below), so this
                 status line is now a mouse-hover-only affordance, never wired to focus/blur. }}
-            <p class="small text-muted local-datcursoheatmap-calendar-status" data-region="calendar-status" aria-live="polite"></p>
-            <div class="local-datcursoheatmap-calendar-scroll" data-region="calendar-scroll">
+            <p class="small text-muted local-datacurso-heatmap-calendar-status" data-region="calendar-status" aria-live="polite"></p>
+            <div class="local-datacurso-heatmap-calendar-scroll" data-region="calendar-scroll">
                 {{! Round-9 perf/a11y fix: no per-cell tabindex/aria-label any more (744 cells made
                     every keyboard user Tab 744 times, and doubled markup weight). Screen readers
                     navigate a real <table> via its <th scope="row">/<th scope="col"> headers
@@ -118,13 +118,13 @@
                     hover/focus status line (amd/src/calendar.js) now builds its text from those
                     same headers plus the cell's own text, using data-status-format/data-nodata-text
                     exported ONCE here rather than a label baked into every cell. }}
-                <table class="local-datcursoheatmap-calendar-table" data-region="calendar-table"
-                       data-status-format="{{#str}}calendar:statusformat, local_datcursoheatmap{{/str}}"
-                       data-nodata-text="{{#str}}calendar:statusnodata, local_datcursoheatmap{{/str}}">
-                    <caption class="sr-only">{{#str}}calendar:heading, local_datcursoheatmap{{/str}}</caption>
+                <table class="local-datacurso-heatmap-calendar-table" data-region="calendar-table"
+                       data-status-format="{{#str}}calendar:statusformat, local_datacurso_heatmap{{/str}}"
+                       data-nodata-text="{{#str}}calendar:statusnodata, local_datacurso_heatmap{{/str}}">
+                    <caption class="sr-only">{{#str}}calendar:heading, local_datacurso_heatmap{{/str}}</caption>
                     <thead>
                         <tr>
-                            <th scope="col">{{#str}}calendar:cornerlabel, local_datcursoheatmap{{/str}}</th>
+                            <th scope="col">{{#str}}calendar:cornerlabel, local_datacurso_heatmap{{/str}}</th>
                             {{#hours}}<th scope="col">{{hour}}</th>{{/hours}}
                         </tr>
                     </thead>
@@ -132,7 +132,7 @@
                         {{#rows}}
                             <tr>
                                 <th scope="row">{{dayname}}</th>
-                                {{#cells}}<td class="{{^nodata}}local-datcursoheatmap-calendar-cell{{/nodata}}{{#nodata}}local-datcursoheatmap-calendar-nodata{{/nodata}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}<span class="sr-only">{{#str}}nodata, local_datcursoheatmap{{/str}}</span>—{{/nodata}}</td>{{/cells}}
+                                {{#cells}}<td class="{{^nodata}}local-datacurso-heatmap-calendar-cell{{/nodata}}{{#nodata}}local-datacurso-heatmap-calendar-nodata{{/nodata}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}<span class="sr-only">{{#str}}nodata, local_datacurso_heatmap{{/str}}</span>—{{/nodata}}</td>{{/cells}}
                             </tr>
                         {{/rows}}
                     </tbody>
@@ -147,8 +147,8 @@
                     is the same signal core's own Chart.js integration already listens for to
                     recompute its canvas size, so no bespoke JS is needed in this plugin's own
                     calendar.js for it. }}
-                <div class="local-datcursoheatmap-calendar-trend" data-region="calendar-trend">
-                    <h4 class="h6" data-region="calendar-trend-heading">{{#str}}calendar:trendheading, local_datcursoheatmap{{/str}}</h4>
+                <div class="local-datacurso-heatmap-calendar-trend" data-region="calendar-trend">
+                    <h4 class="h6" data-region="calendar-trend-heading">{{#str}}calendar:trendheading, local_datacurso_heatmap{{/str}}</h4>
                     {{{trendchart}}}
                 </div>
             {{/hastrend}}

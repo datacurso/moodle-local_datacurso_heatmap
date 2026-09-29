@@ -18,7 +18,7 @@
  * or acts on the course (spec P1/Report Never Navigates): a cell only ever dispatches a
  * `dchm:select` event with its own cmid.
  *
- * @module     local_datcursoheatmap/map
+ * @module     local_datacurso_heatmap/map
  * @copyright  2026 DataCurso
  * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -48,7 +48,7 @@ const readIsland = root => {
  * @param {Object} config Unused; reserved for future server-provided options.
  */
 export const init = config => {
-    const root = document.querySelector('[data-region="datcursoheatmap-report"]');
+    const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.mapInitialised) {
         return;
     }
@@ -135,13 +135,13 @@ export const init = config => {
             // metric_level_bucket(), one source of truth shared with the initial server-rendered
             // markup and the 7x24 calendar) -- this only ever copies it onto data-bucket, never
             // re-derives the 0-100 -> 1-5 mapping itself.
-            cell.classList.toggle('local-datcursoheatmap-cm-nodata', metricdata.nodata);
+            cell.classList.toggle('local-datacurso-heatmap-cm-nodata', metricdata.nodata);
             if (metricdata.nodata) {
                 cell.removeAttribute('data-bucket');
             } else {
                 cell.setAttribute('data-bucket', String(metricdata.levelbucket));
             }
-            const valuenode = cell.querySelector('.local-datcursoheatmap-cm-value');
+            const valuenode = cell.querySelector('.local-datacurso-heatmap-cm-value');
             const display = metricdata.nodata ? '—' : metricdata.display;
             if (valuenode) {
                 valuenode.textContent = display;

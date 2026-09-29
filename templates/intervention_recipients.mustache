@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/intervention_recipients
+    @template local_datacurso_heatmap/intervention_recipients
 
     Static shell for the "send a follow-up intervention" dialog (spec P4/Visible, Deselectable
     Recipient List). amd/src/intervention_modal.js opens this on a `dchm:intervene` event (fired by
@@ -28,42 +28,42 @@
 
     Example context (json): {}
 }}
-<div class="local-datcursoheatmap-intervene-backdrop" data-region="intervene-backdrop" hidden></div>
-<aside class="local-datcursoheatmap-intervene-modal" data-region="intervene-modal" role="dialog" aria-modal="true"
-    aria-labelledby="datcursoheatmap-intervene-title" hidden>
-    <div class="local-datcursoheatmap-intervene-header">
-        <h3 class="h5" id="datcursoheatmap-intervene-title" data-region="intervene-title"></h3>
-        <button type="button" class="local-datcursoheatmap-intervene-closeicon" data-region="intervene-close-icon"
-            aria-label="{{#str}}closepanel, local_datcursoheatmap{{/str}}">
+<div class="local-datacurso-heatmap-intervene-backdrop" data-region="intervene-backdrop" hidden></div>
+<aside class="local-datacurso-heatmap-intervene-modal" data-region="intervene-modal" role="dialog" aria-modal="true"
+    aria-labelledby="datacurso-heatmap-intervene-title" hidden>
+    <div class="local-datacurso-heatmap-intervene-header">
+        <h3 class="h5" id="datacurso-heatmap-intervene-title" data-region="intervene-title"></h3>
+        <button type="button" class="local-datacurso-heatmap-intervene-closeicon" data-region="intervene-close-icon"
+            aria-label="{{#str}}closepanel, local_datacurso_heatmap{{/str}}">
             <span aria-hidden="true">&times;</span>
         </button>
     </div>
 
-    <p class="local-datcursoheatmap-intervene-status" data-region="intervene-status" aria-live="polite"></p>
-    <p data-region="intervene-loading">{{#str}}intervention:loading, local_datcursoheatmap{{/str}}</p>
+    <p class="local-datacurso-heatmap-intervene-status" data-region="intervene-status" aria-live="polite"></p>
+    <p data-region="intervene-loading">{{#str}}intervention:loading, local_datacurso_heatmap{{/str}}</p>
 
     <form data-region="intervene-form" hidden>
         <fieldset>
-            <legend class="h6">{{#str}}intervention:recipientsheading, local_datcursoheatmap{{/str}}</legend>
-            <label class="local-datcursoheatmap-intervene-selectall">
+            <legend class="h6">{{#str}}intervention:recipientsheading, local_datacurso_heatmap{{/str}}</legend>
+            <label class="local-datacurso-heatmap-intervene-selectall">
                 <input type="checkbox" data-region="intervene-selectall" checked>
-                {{#str}}intervention:selectall, local_datcursoheatmap{{/str}}
+                {{#str}}intervention:selectall, local_datacurso_heatmap{{/str}}
             </label>
-            <ul class="local-datcursoheatmap-intervene-recipients" data-region="intervene-recipients"></ul>
+            <ul class="local-datacurso-heatmap-intervene-recipients" data-region="intervene-recipients"></ul>
         </fieldset>
 
         <div class="form-group">
-            <label for="dchm-intervene-subject">{{#str}}intervention:subjectlabel, local_datcursoheatmap{{/str}}</label>
+            <label for="dchm-intervene-subject">{{#str}}intervention:subjectlabel, local_datacurso_heatmap{{/str}}</label>
             <input type="text" id="dchm-intervene-subject" class="form-control" data-region="intervene-subject">
         </div>
         <div class="form-group">
-            <label for="dchm-intervene-body">{{#str}}intervention:bodylabel, local_datcursoheatmap{{/str}}</label>
+            <label for="dchm-intervene-body">{{#str}}intervention:bodylabel, local_datacurso_heatmap{{/str}}</label>
             <textarea id="dchm-intervene-body" class="form-control" rows="5" data-region="intervene-body"></textarea>
         </div>
 
-        <div class="local-datcursoheatmap-intervene-actions">
+        <div class="local-datacurso-heatmap-intervene-actions">
             <button type="submit" class="btn btn-primary" data-region="intervene-send">
-                {{#str}}intervention:sendaction, local_datcursoheatmap{{/str}}
+                {{#str}}intervention:sendaction, local_datacurso_heatmap{{/str}}
             </button>
             <button type="button" class="btn btn-outline-secondary" data-region="intervene-cancel">
                 {{#str}}cancel, core{{/str}}

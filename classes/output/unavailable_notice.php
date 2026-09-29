@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -23,7 +23,7 @@ defined('MOODLE_INTERNAL') || die();
  * Every visitor sees the title and body; only an admin with `moodle/site:config` additionally gets a
  * link to the availability settings, so a teacher never learns HOW to change it, only that it is off.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -39,7 +39,7 @@ final class unavailable_notice implements \renderable, \templatable {
     }
 
     /**
-     * Build the template context for `local_datcursoheatmap/unavailable_notice`.
+     * Build the template context for `local_datacurso_heatmap/unavailable_notice`.
      *
      * @param \renderer_base $output Renderer requesting this export (unused, kept for the
      *      {@see \templatable} contract).
@@ -47,11 +47,11 @@ final class unavailable_notice implements \renderable, \templatable {
      */
     public function export_for_template(\renderer_base $output): array {
         $context = [
-            'title' => get_string('notavailable:title', 'local_datcursoheatmap'),
-            'body' => get_string('notavailable:body', 'local_datcursoheatmap'),
+            'title' => get_string('notavailable:title', 'local_datacurso_heatmap'),
+            'body' => get_string('notavailable:body', 'local_datacurso_heatmap'),
         ];
         if ($this->canconfigure) {
-            $context['settingsurl'] = (new \moodle_url('/admin/settings.php', ['section' => 'local_datcursoheatmap']))
+            $context['settingsurl'] = (new \moodle_url('/admin/settings.php', ['section' => 'local_datacurso_heatmap']))
                 ->out(false);
         }
         return $context;

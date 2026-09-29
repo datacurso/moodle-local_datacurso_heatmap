@@ -14,17 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Report snapshot read/write path (design: snapshot.php).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\snapshot
+ * @covers \local_datacurso_heatmap\local\snapshot
  */
 final class snapshot_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -94,12 +94,12 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertSame(0, $calls, 'stale must serve the OLD payload, not recompute inline');
         $this->assertSame(1, $result['population']);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
 
         // A second stale hit for the SAME key must not queue a second adhoc task (dedupe).
         snapshot::reset_request_state();
         snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 3, 'suppressed' => false, 'metrics' => []]);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
     }
 
     /** A cacherev mismatch is treated as stale, same as a datarev mismatch. */
@@ -132,7 +132,7 @@ final class snapshot_test extends \advanced_testcase {
 
         // Directly corrupt the stored window to simulate "yesterday's last30" (same viewkey id,
         // different concrete window).
-        $DB->set_field('local_datcursoheatmap_snap', 'windowstart', $window['start'] - DAYSECS,
+        $DB->set_field('local_datacurso_heatmap_snap', 'windowstart', $window['start'] - DAYSECS,
             ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
         snapshot::reset_request_state();
 
@@ -152,7 +152,7 @@ final class snapshot_test extends \advanced_testcase {
         $window = $this->last30_window($course);
         snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]);
 
-        $DB->set_field('local_datcursoheatmap_snap', 'settingshash', 'deadbeef', ['courseid' => $course->id]);
+        $DB->set_field('local_datacurso_heatmap_snap', 'settingshash', 'deadbeef', ['courseid' => $course->id]);
         snapshot::reset_request_state();
 
         $calls = 0;
@@ -174,14 +174,14 @@ final class snapshot_test extends \advanced_testcase {
             fn() => ['population' => 4, 'suppressed' => false, 'metrics' => []]);
 
         $this->assertSame(4, $result['population']);
-        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
     /** With every compute slot busy, a missing row queues an adhoc build and throws pending. */
     public function test_missing_with_slots_busy_queues_adhoc_and_throws_pending(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
-        set_config('computeslots', 1, 'local_datcursoheatmap');
+        set_config('computeslots', 1, 'local_datacurso_heatmap');
         // The mysql/mariadb lock factory's GET_LOCK() is reentrant for the SAME connection: a fresh
         // factory instance (compute_guard's own) would silently re-acquire a slot THIS test already
         // holds. Force the row-based factory so the simulated busy slot is a real mutex.
@@ -189,7 +189,7 @@ final class snapshot_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
-        $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
+        $factory = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap');
         $held = $factory->get_lock('computeslot_0', 0);
         $this->assertNotFalse($held);
 
@@ -202,8 +202,8 @@ final class snapshot_test extends \advanced_testcase {
                 $this->assertSame(['matrix:last30'], $pending->keys);
             }
             $this->assertTrue($threw);
-            $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
-            $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+            $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+            $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
         } finally {
             $held->release();
         }
@@ -231,14 +231,14 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertTrue($threw);
         $this->assertSame(0, $calls);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
     }
 
     /** With the kill switch off, snapshot::fetch() is a pure passthrough: zero rows ever written. */
     public function test_kill_switch_disabled_is_pure_passthrough(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         snapshot::reset_request_state();
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
@@ -251,7 +251,7 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertSame(1, $calls, 'the kill switch must still call $compute directly');
         $this->assertSame(7, $result['population']);
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap'));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
     /** The window-less cohortmeta kind is stored and found again as `cohortmeta:-` (0/0 window). */
@@ -268,7 +268,7 @@ final class snapshot_test extends \advanced_testcase {
             return [];
         });
 
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'cohortmeta:-']));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'cohortmeta:-']));
         $this->assertSame(0, $calls);
     }
 
@@ -280,7 +280,7 @@ final class snapshot_test extends \advanced_testcase {
 
         $meta = cohorts::meta($course->id);
 
-        $row = $DB->get_record('local_datcursoheatmap_snap', ['courseid' => $course->id, 'viewkey' => 'cohortmeta:-']);
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'cohortmeta:-']);
         $this->assertNotFalse($row);
         $this->assertStringNotContainsString('userids', $row->payload);
         $this->assertSame($meta, json_decode($row->payload, true)['data']);
@@ -308,7 +308,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_nested_fetch_inside_inline_compute_needs_no_second_slot(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('computeslots', 1, 'local_datcursoheatmap');
+        set_config('computeslots', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
@@ -321,14 +321,14 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertSame(['fromnested' => 7], $result);
         // Only the outer key is persisted; the nested one was computed directly.
-        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
     /** Kill switch: report::matrix() takes the legacy path and writes no snapshot row. */
     public function test_kill_switch_report_matrix_writes_no_rows(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('snapshotsenabled', 0, 'local_datcursoheatmap');
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         snapshot::reset_request_state();
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
@@ -338,7 +338,7 @@ final class snapshot_test extends \advanced_testcase {
         calendar::daily_trend($course, $window['start'], $window['end'], 0);
         cohorts::meta($course->id);
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap'));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
     /** In build mode, fetch() is a direct passthrough with no lock/adhoc/persist side effects. */
@@ -358,6 +358,6 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertSame(3, $result['population']);
         $this->assertSame(1, snapshot::computecount());
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap'), 'the builder itself decides what to persist');
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'), 'the builder itself decides what to persist');
     }
 }

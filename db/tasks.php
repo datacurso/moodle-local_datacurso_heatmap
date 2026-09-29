@@ -17,7 +17,7 @@
 /**
  * Automatic retention schedule.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $tasks = [
     [
-        'classname' => '\\local_datcursoheatmap\\task\\purge_logs',
+        'classname' => '\\local_datacurso_heatmap\\task\\purge_logs',
         'blocking' => 0,
         'minute' => 'R',
         'hour' => '3',
@@ -38,7 +38,7 @@ $tasks = [
         // Re-added now that classes/task/aggregate_task.php exists (B2). It was removed after B1
         // because it referenced a class that did not exist yet, which would have broken any
         // PHPUnit init on the shared site that instantiates every scheduled task class.
-        'classname' => '\\local_datcursoheatmap\\task\\aggregate_task',
+        'classname' => '\\local_datacurso_heatmap\\task\\aggregate_task',
         'blocking' => 0,
         'minute' => '*/15',
         'hour' => '*',

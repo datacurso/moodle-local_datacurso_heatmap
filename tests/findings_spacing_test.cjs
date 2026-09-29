@@ -82,14 +82,14 @@ function remValue(block, property) {
 
 test('findings.mustache still renders the exact selectors this spacing test measures', () => {
     // If any of these drift, the CSS assertions below would be silently measuring dead rules.
-    assert.match(mustache, /class="local-datcursoheatmap-findings-group"/);
-    assert.match(mustache, /class="h6 local-datcursoheatmap-findings-group-heading"/);
-    assert.match(mustache, /class="local-datcursoheatmap-findings-list"/);
-    assert.match(mustache, /local-datcursoheatmap-finding local-datcursoheatmap-finding-\{\{severity\}\}/);
+    assert.match(mustache, /class="local-datacurso-heatmap-findings-group"/);
+    assert.match(mustache, /class="h6 local-datacurso-heatmap-findings-group-heading"/);
+    assert.match(mustache, /class="local-datacurso-heatmap-findings-list"/);
+    assert.match(mustache, /local-datacurso-heatmap-finding local-datacurso-heatmap-finding-\{\{severity\}\}/);
 });
 
 test('group heading top gap: >=1.5rem from the end of the PREVIOUS group, immune to margin collapse', () => {
-    const block = ruleBlock('.local-datcursoheatmap-findings-group + .local-datcursoheatmap-findings-group');
+    const block = ruleBlock('.local-datacurso-heatmap-findings-group + .local-datacurso-heatmap-findings-group');
 
     const marginTop = remValue(block, 'margin-top');
     assert.ok(marginTop >= 1.5, `margin-top ${marginTop}rem must be >= 1.5rem`);
@@ -114,43 +114,43 @@ test('group heading top gap: >=1.5rem from the end of the PREVIOUS group, immune
 
     // The heading itself must not declare its own margin-top that could compound this OR that
     // depends on a theme's reboot to be zero -- it is pinned to 0 explicitly (defense in depth).
-    const headingBlock = ruleBlock('.local-datcursoheatmap-findings-group-heading');
+    const headingBlock = ruleBlock('.local-datacurso-heatmap-findings-group-heading');
     const headingMarginTop = remValue(headingBlock, 'margin-top');
     assert.equal(headingMarginTop, 0, 'heading margin-top must be pinned to 0, not left to theme defaults');
 });
 
 test('the FIRST group gets no oversized top gap (no blanket margin-top on the bare group selector)', () => {
     // Only the "A + B" adjacent-sibling rule may set margin-top; a bare, non-combinator
-    // ".local-datcursoheatmap-findings-group" rule (which WOULD also match the first rendered
+    // ".local-datacurso-heatmap-findings-group" rule (which WOULD also match the first rendered
     // group, since it has no preceding sibling to satisfy "+") must not set one, so the first group
     // stays flush against the tab header/filters row above it.
-    if (hasExactRule('.local-datcursoheatmap-findings-group')) {
-        const block = ruleBlock('.local-datcursoheatmap-findings-group');
+    if (hasExactRule('.local-datacurso-heatmap-findings-group')) {
+        const block = ruleBlock('.local-datacurso-heatmap-findings-group');
         assert.doesNotMatch(block, /margin-top/, 'the bare group selector (matches the FIRST group too) must not set margin-top');
     }
 });
 
 test('group heading bottom gap: >=0.75rem down to its own first card', () => {
-    const headingBlock = ruleBlock('.local-datcursoheatmap-findings-group-heading');
+    const headingBlock = ruleBlock('.local-datacurso-heatmap-findings-group-heading');
     const marginBottom = remValue(headingBlock, 'margin-bottom');
     assert.ok(marginBottom >= 0.75, `heading margin-bottom ${marginBottom}rem must be >= 0.75rem`);
 
     // The list right below the heading (the first card's container) must not itself add a
     // margin that would compound or shrink that gap unpredictably -- it is pinned to 0.
-    const listBlock = ruleBlock('.local-datcursoheatmap-findings-list');
+    const listBlock = ruleBlock('.local-datacurso-heatmap-findings-list');
     assert.match(listBlock, /margin:\s*0\b/, 'the findings list must not add its own margin above the first card');
 });
 
 test('a subtle separator (border) OR a hierarchical font size sets the heading apart from card text', () => {
-    const groupPlusBlock = ruleBlock('.local-datcursoheatmap-findings-group + .local-datcursoheatmap-findings-group');
+    const groupPlusBlock = ruleBlock('.local-datacurso-heatmap-findings-group + .local-datacurso-heatmap-findings-group');
     const hasSeparator = /border-top:\s*\S+\s+solid/.test(groupPlusBlock);
 
-    const headingBlock = ruleBlock('.local-datcursoheatmap-findings-group-heading');
+    const headingBlock = ruleBlock('.local-datacurso-heatmap-findings-group-heading');
     const headingFontSize = remValue(headingBlock, 'font-size');
-    // Card body text (.local-datcursoheatmap-finding-text) declares no font-size of its own, so it
+    // Card body text (.local-datacurso-heatmap-finding-text) declares no font-size of its own, so it
     // inherits the plugin's root/body size, i.e. 1rem -- any explicit heading size above 1rem is a
     // genuine hierarchy, not a coincidence of two unset values happening to render the same.
-    const findingTextBlock = ruleBlock('.local-datcursoheatmap-finding-text');
+    const findingTextBlock = ruleBlock('.local-datacurso-heatmap-finding-text');
     assert.doesNotMatch(findingTextBlock, /font-size/, 'card text must stay at the inherited 1rem baseline for this comparison to be meaningful');
     const hasHierarchy = headingFontSize > 1;
 
@@ -161,12 +161,12 @@ test('a subtle separator (border) OR a hierarchical font size sets the heading a
 });
 
 test('cards keep a consistent gap between siblings, including inside the trend group', () => {
-    // The trend group renders through the exact same `.local-datcursoheatmap-findings-list` /
-    // `.local-datcursoheatmap-finding` markup as every severity group (templates/findings.mustache's
+    // The trend group renders through the exact same `.local-datacurso-heatmap-findings-list` /
+    // `.local-datacurso-heatmap-finding` markup as every severity group (templates/findings.mustache's
     // single shared `findingsgroups` loop -- see the Round-5 template comment), so one shared CSS
     // rule already guarantees consistency; this test pins its numeric value so a future edit can't
     // silently shrink it back to "cramped".
-    const listBlock = ruleBlock('.local-datcursoheatmap-findings-list');
+    const listBlock = ruleBlock('.local-datacurso-heatmap-findings-list');
     assert.match(listBlock, /display:\s*flex/);
     assert.match(listBlock, /flex-direction:\s*column/);
     const gap = remValue(listBlock, 'gap');
@@ -174,7 +174,7 @@ test('cards keep a consistent gap between siblings, including inside the trend g
 });
 
 test('cards have comfortable internal padding (>=1rem on every side)', () => {
-    const cardBlock = ruleBlock('.local-datcursoheatmap-finding');
+    const cardBlock = ruleBlock('.local-datacurso-heatmap-finding');
     const paddingMatch = cardBlock.match(/padding:\s*([0-9.]+)rem\s+([0-9.]+)rem/);
     assert.ok(paddingMatch, `expected a two-value rem padding shorthand in:\n${cardBlock}`);
     const vertical = parseFloat(paddingMatch[1]);

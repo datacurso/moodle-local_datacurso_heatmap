@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -22,10 +22,10 @@ defined('MOODLE_INTERNAL') || die();
  * Report export (design D5): {@see snapshot::set_serveonly()} must never let a MISSING view be
  * computed inline, however short the window, and must still queue exactly one adhoc rebuild.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\snapshot
+ * @covers \local_datacurso_heatmap\local\snapshot
  */
 final class snapshot_serveonly_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -57,7 +57,7 @@ final class snapshot_serveonly_test extends \advanced_testcase {
         } finally {
             $this->assertSame(0, $calls, 'serve-only must never invoke $compute inline');
             $this->assertSame(0, snapshot::computecount());
-            $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datcursoheatmap\\task\\snapshot_build_adhoc']));
+            $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
         }
     }
 

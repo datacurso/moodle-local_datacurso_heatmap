@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -29,10 +29,10 @@ defined('MOODLE_INTERNAL') || die();
  *
  * An empty id list always normalizes its own mode to 'all' (design/Empty lists: defensive
  * fail-open), so a course/category card left in 'hide' or 'only' with nothing selected never
- * silently disables everything -- the admin-setting validator ({@see \local_datcursoheatmap\admin\setting_availability})
+ * silently disables everything -- the admin-setting validator ({@see \local_datacurso_heatmap\admin\setting_availability})
  * additionally refuses to ever save 'only' with an empty list in the first place.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -51,7 +51,7 @@ final class availability {
 
     /**
      * Clear every per-request memo. Called at the start of {@see aggregator::run()} and
-     * {@see \local_datcursoheatmap\task\snapshot_build_adhoc::execute()} (one cron process runs many
+     * {@see \local_datacurso_heatmap\task\snapshot_build_adhoc::execute()} (one cron process runs many
      * tasks/courses, so a stale memo from an earlier one must never leak into the next).
      *
      * @return void
@@ -169,7 +169,7 @@ final class availability {
      */
     public static function require_enabled(int $courseid, ?int $categoryid = null): void {
         if (!self::is_enabled($courseid, $categoryid)) {
-            throw new \moodle_exception('errornotavailable', 'local_datcursoheatmap');
+            throw new \moodle_exception('errornotavailable', 'local_datacurso_heatmap');
         }
     }
 
@@ -268,7 +268,7 @@ final class availability {
             $more = max(0, count($labels) - count($shown));
             $list = implode(', ', $shown);
             if ($more > 0) {
-                $list .= ' ' . get_string('setting:availability:summary:andmore', 'local_datcursoheatmap', $more);
+                $list .= ' ' . get_string('setting:availability:summary:andmore', 'local_datacurso_heatmap', $more);
             }
             $lines[] = ['key' => 'category_' . $rules['kmode'], 'a' => [$list]];
         }
@@ -294,7 +294,7 @@ final class availability {
         $out = [];
         foreach (self::summary_lines($rules, $labels) as $line) {
             $key = 'setting:availability:summary:' . $line['key'];
-            $out[] = get_string($key, 'local_datcursoheatmap', $line['a'][0] ?? null);
+            $out[] = get_string($key, 'local_datacurso_heatmap', $line['a'][0] ?? null);
         }
         return $out;
     }

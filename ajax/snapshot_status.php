@@ -8,9 +8,9 @@
 
 /**
  * Poll endpoint for a "Calculando…" tab (report-snapshots change): whether the adhoc build queued
- * by {@see \local_datcursoheatmap\local\snapshot::fetch()} has finished yet.
+ * by {@see \local_datacurso_heatmap\local\snapshot::fetch()} has finished yet.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -39,21 +39,21 @@ try {
     $course = get_course($courseid);
     require_login($course, false, null, false, true);
     require_sesskey();
-    \local_datcursoheatmap\local\availability::require_enabled($courseid, (int) $course->category);
+    \local_datacurso_heatmap\local\availability::require_enabled($courseid, (int) $course->category);
 
     // Design D12: input validation moved to a plain, unit-testable class -- runs after
     // auth/sesskey/availability, on the raw request values (never the resolved group filter).
-    \local_datcursoheatmap\local\snapshot_status_endpoint::validate(array_values($keys), $since, $groupidparam);
+    \local_datacurso_heatmap\local\snapshot_status_endpoint::validate(array_values($keys), $since, $groupidparam);
 
-    $filter = \local_datcursoheatmap\local\report::group_filter($course, $groupidparam);
+    $filter = \local_datacurso_heatmap\local\report::group_filter($course, $groupidparam);
 
-    $result = \local_datcursoheatmap\local\snapshot::status(
+    $result = \local_datacurso_heatmap\local\snapshot::status(
         $courseid, $filter['groupid'], array_values($keys), $since,
         \core_date::get_user_timezone_object(), current_language()
     );
     echo json_encode($result);
 } catch (\Throwable $exception) {
-    [$statuscode, $body] = \local_datcursoheatmap\local\snapshot_status_endpoint::error_response($exception);
+    [$statuscode, $body] = \local_datacurso_heatmap\local\snapshot_status_endpoint::error_response($exception);
     http_response_code($statuscode);
     echo json_encode($body);
 }

@@ -99,7 +99,7 @@ function documentFixture(form, activeElement) {
     return {
         activeElement: activeElement || null,
         querySelector(selector) {
-            assert.equal(selector, '[data-region="datcursoheatmap-report"]');
+            assert.equal(selector, '[data-region="datacurso-heatmap-report"]');
             return root;
         },
     };
@@ -113,7 +113,7 @@ const loadAmd = document => {
             constructor(type, init) { this.type = type; this.detail = init && init.detail; }
         },
         define(name, dependencies, factory) {
-            assert.equal(name, 'local_datcursoheatmap/filters');
+            assert.equal(name, 'local_datacurso_heatmap/filters');
             assert.equal(dependencies.length, 0);
             exports = factory();
         },

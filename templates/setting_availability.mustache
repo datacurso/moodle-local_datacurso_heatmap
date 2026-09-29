@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/setting_availability
+    @template local_datacurso_heatmap/setting_availability
 
     One "Disponibilidad por curso" / "Disponibilidad por categorías" card
     (classes/admin/setting_availability.php, one instance per kind). A real radio group (fieldset/
@@ -31,7 +31,7 @@
     Example context (json):
     {
         "kind": "course",
-        "fullname": "s_local_datcursoheatmap_courseavailability",
+        "fullname": "s_local_datacurso_heatmap_courseavailability",
         "title": "Disponibilidad por curso",
         "subtitle": "Controlá en qué cursos aparece el heatmap.",
         "headericon": "fa-graduation-cap",
@@ -51,42 +51,42 @@
         "pickeroptions": [{"value": 5, "label": "Curso 5", "selected": true}]
     }
 }}
-<div class="local-datcursoheatmap-availability" data-region="dchm-availability-card" data-kind="{{kind}}">
+<div class="local-datacurso-heatmap-availability" data-region="dchm-availability-card" data-kind="{{kind}}">
     {{#error}}
         <div class="alert alert-danger" role="alert">{{error}}</div>
     {{/error}}
-    <div class="local-datcursoheatmap-availability-header">
-        <span class="local-datcursoheatmap-availability-headericon">
+    <div class="local-datacurso-heatmap-availability-header">
+        <span class="local-datacurso-heatmap-availability-headericon">
             <i class="fa {{headericon}}" aria-hidden="true"></i>
         </span>
-        <div class="local-datcursoheatmap-availability-headertext">
-            <p class="local-datcursoheatmap-availability-title">{{title}}</p>
-            <p class="local-datcursoheatmap-availability-subtitle">{{subtitle}}</p>
+        <div class="local-datacurso-heatmap-availability-headertext">
+            <p class="local-datacurso-heatmap-availability-title">{{title}}</p>
+            <p class="local-datacurso-heatmap-availability-subtitle">{{subtitle}}</p>
         </div>
     </div>
-    <fieldset class="local-datcursoheatmap-availability-fieldset">
-        <legend class="local-datcursoheatmap-availability-legend">
-            {{#str}}setting:availability:mode, local_datcursoheatmap{{/str}}
+    <fieldset class="local-datacurso-heatmap-availability-fieldset">
+        <legend class="local-datacurso-heatmap-availability-legend">
+            {{#str}}setting:availability:mode, local_datacurso_heatmap{{/str}}
         </legend>
         {{#options}}
-        <label class="local-datcursoheatmap-availability-option{{#checked}} is-selected{{/checked}}"
+        <label class="local-datacurso-heatmap-availability-option{{#checked}} is-selected{{/checked}}"
             data-region="dchm-availability-optioncard">
-            <input type="radio" class="local-datcursoheatmap-availability-radio"
+            <input type="radio" class="local-datacurso-heatmap-availability-radio"
                 name="{{fullname}}[mode]" value="{{mode}}" {{#checked}}checked{{/checked}}>
-            <span class="local-datcursoheatmap-availability-optionicon" data-tone="{{tone}}">
+            <span class="local-datacurso-heatmap-availability-optionicon" data-tone="{{tone}}">
                 <i class="fa {{icon}}" aria-hidden="true"></i>
             </span>
-            <span class="local-datcursoheatmap-availability-optiontext">
-                <span class="local-datcursoheatmap-availability-optiontitle">{{title}}</span>
-                <span class="local-datcursoheatmap-availability-optiondesc">{{desc}}</span>
+            <span class="local-datacurso-heatmap-availability-optiontext">
+                <span class="local-datacurso-heatmap-availability-optiontitle">{{title}}</span>
+                <span class="local-datacurso-heatmap-availability-optiondesc">{{desc}}</span>
             </span>
         </label>
         {{/options}}
     </fieldset>
-    <div class="local-datcursoheatmap-availability-picker" data-region="dchm-availability-picker"
+    <div class="local-datacurso-heatmap-availability-picker" data-region="dchm-availability-picker"
         {{#pickerhidden}}hidden{{/pickerhidden}}>
-        <label class="local-datcursoheatmap-availability-pickerlabel" for="{{fullname}}_ids">{{pickerlabel}}</label>
-        <select id="{{fullname}}_ids" class="local-datcursoheatmap-availability-pickerselect"
+        <label class="local-datacurso-heatmap-availability-pickerlabel" for="{{fullname}}_ids">{{pickerlabel}}</label>
+        <select id="{{fullname}}_ids" class="local-datacurso-heatmap-availability-pickerselect"
             name="{{fullname}}[ids][]" multiple="multiple"
             {{#iscourse}}data-requiredcapabilities="" data-exclude="1" data-limittoenrolled="0"
             data-includefrontpage="0" data-onlywithcompletion="0"{{/iscourse}}>
@@ -94,6 +94,6 @@
             <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
             {{/pickeroptions}}
         </select>
-        <p class="local-datcursoheatmap-availability-pickerhelp">{{pickerhelp}}</p>
+        <p class="local-datacurso-heatmap-availability-pickerhelp">{{pickerhelp}}</p>
     </div>
 </div>

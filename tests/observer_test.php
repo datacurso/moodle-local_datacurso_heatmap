@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
 /**
  * Verify that course deletion cannot orphan personal interaction data.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\observer
+ * @covers \local_datacurso_heatmap\observer
  */
 final class observer_test extends \advanced_testcase {
     /**
@@ -34,7 +34,7 @@ final class observer_test extends \advanced_testcase {
      */
     private function create_log(int $courseid, int $userid): int {
         global $DB;
-        return $DB->insert_record('local_datcursoheatmap_logs', (object) [
+        return $DB->insert_record('local_datacurso_heatmap_logs', (object) [
             'courseid' => $courseid,
             'userid' => $userid,
             'cmid' => null,
@@ -56,7 +56,7 @@ final class observer_test extends \advanced_testcase {
     private function create_daily(int $courseid, int $userid): void {
         global $DB;
         $day = time() - (time() % DAYSECS);
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid,
             'cmid' => 0,
             'userid' => $userid,
@@ -80,7 +80,7 @@ final class observer_test extends \advanced_testcase {
     private function create_hourly(int $courseid): void {
         global $DB;
         $hour = time() - (time() % HOURSECS);
-        $DB->insert_record('local_datcursoheatmap_hourly', (object) [
+        $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
             'courseid' => $courseid,
             'groupid' => 0,
             'hourstart' => $hour,
@@ -112,10 +112,10 @@ final class observer_test extends \advanced_testcase {
 
         observer::course_deleted($event);
 
-        $this->assertEquals(0, $DB->count_records('local_datcursoheatmap_daily', ['courseid' => $course->id]));
-        $this->assertEquals(0, $DB->count_records('local_datcursoheatmap_hourly', ['courseid' => $course->id]));
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_daily', ['courseid' => $othercourse->id]));
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_hourly', ['courseid' => $othercourse->id]));
+        $this->assertEquals(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $this->assertEquals(0, $DB->count_records('local_datacurso_heatmap_hourly', ['courseid' => $course->id]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $othercourse->id]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_hourly', ['courseid' => $othercourse->id]));
     }
 
     /** On a pre-upgrade site without the daily/hourly schema, the observer still removes logs. */
@@ -124,8 +124,8 @@ final class observer_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $dbman = $DB->get_manager();
-        $dailytable = new \xmldb_table('local_datcursoheatmap_daily');
-        $hourlytable = new \xmldb_table('local_datcursoheatmap_hourly');
+        $dailytable = new \xmldb_table('local_datacurso_heatmap_daily');
+        $hourlytable = new \xmldb_table('local_datacurso_heatmap_hourly');
         $dbman->drop_table($dailytable);
         $dbman->drop_table($hourlytable);
 
@@ -144,12 +144,12 @@ final class observer_test extends \advanced_testcase {
 
             observer::course_deleted($event);
 
-            $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['courseid' => $course->id]));
+            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
         } finally {
             // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
             // cannot undo drop_table(): restore both tables so later tests are unaffected.
-            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_hourly');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_hourly');
         }
     }
 
@@ -171,9 +171,9 @@ final class observer_test extends \advanced_testcase {
         $this->assertTrue(delete_course($course, false));
 
         $this->assertFalse($DB->record_exists('context', ['id' => $contextid]));
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['courseid' => $course->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $kept]));
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $kept]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
     /** The observer remains safe to retry without a live course/context lookup. */
@@ -198,8 +198,8 @@ final class observer_test extends \advanced_testcase {
         observer::course_deleted($event);
         observer::course_deleted($event);
 
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['courseid' => $course->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $kept]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $kept]));
     }
 
     /**
@@ -210,7 +210,7 @@ final class observer_test extends \advanced_testcase {
      */
     private function create_snapshot(int $courseid): void {
         global $DB;
-        $DB->insert_record('local_datcursoheatmap_snap', (object) [
+        $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $courseid, 'groupid' => 0, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
             'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
             'payload' => '{"v":1,"data":[]}', 'builtat' => time(), 'buildms' => 0,
@@ -227,7 +227,7 @@ final class observer_test extends \advanced_testcase {
         $othercourse = $generator->create_course();
         $this->create_snapshot($course->id);
         $this->create_snapshot($othercourse->id);
-        \local_datcursoheatmap\local\course_revision::bump([$course->id, $othercourse->id]);
+        \local_datacurso_heatmap\local\course_revision::bump([$course->id, $othercourse->id]);
         $event = \core\event\course_deleted::create([
             'objectid' => $course->id,
             'courseid' => $course->id,
@@ -238,10 +238,10 @@ final class observer_test extends \advanced_testcase {
 
         observer::course_deleted($event);
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $course->id]));
-        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $othercourse->id]));
-        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $othercourse->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $othercourse->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $othercourse->id]));
     }
 
     /** Without the snapshot schema (pre-bump live site), course deletion still works. */
@@ -250,7 +250,7 @@ final class observer_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $dbman = $DB->get_manager();
-        foreach (['local_datcursoheatmap_snap', 'local_datcursoheatmap_crev'] as $name) {
+        foreach (['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev'] as $name) {
             $dbman->drop_table(new \xmldb_table($name));
         }
 
@@ -262,10 +262,10 @@ final class observer_test extends \advanced_testcase {
 
             $this->assertTrue(delete_course($course, false));
 
-            $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['courseid' => $course->id]));
+            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
         } finally {
-            $this->restore_table_from_install_xml('local_datcursoheatmap_snap');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_crev');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_snap');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_crev');
         }
     }
 
@@ -277,7 +277,7 @@ final class observer_test extends \advanced_testcase {
         if ($dbman->table_exists($table)) {
             return;
         }
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }

@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
 require_once(__DIR__ . '/../lib.php');
 
@@ -22,10 +22,10 @@ require_once(__DIR__ . '/../lib.php');
  * Verify the tracker is only ever injected on an activity's own page (D10/B8 task 1.10/1.15),
  * never on a course overview listing several modules.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers ::local_datcursoheatmap_inject_tracker
+ * @covers ::local_datacurso_heatmap_inject_tracker
  */
 final class lib_test extends \advanced_testcase {
     /**
@@ -75,9 +75,9 @@ final class lib_test extends \advanced_testcase {
         $PAGE->set_cm($cm, $course);
         $COURSE = $course;
 
-        local_datcursoheatmap_inject_tracker();
+        local_datacurso_heatmap_inject_tracker();
 
-        $this->assertContains('local_datcursoheatmap/tracker', $this->queued_amd_modules($PAGE->requires));
+        $this->assertContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
     /** A course-view-* overview page never queues the tracker (D10: no course-page injection). */
@@ -93,9 +93,9 @@ final class lib_test extends \advanced_testcase {
         $PAGE->set_course($course);
         $COURSE = $course;
 
-        local_datcursoheatmap_inject_tracker();
+        local_datacurso_heatmap_inject_tracker();
 
-        $this->assertNotContains('local_datcursoheatmap/tracker', $this->queued_amd_modules($PAGE->requires));
+        $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
     /** A mod-* pagetype without $PAGE->cm actually set never queues the tracker. */
@@ -111,9 +111,9 @@ final class lib_test extends \advanced_testcase {
         $PAGE->set_course($course);
         $COURSE = $course;
 
-        local_datcursoheatmap_inject_tracker();
+        local_datacurso_heatmap_inject_tracker();
 
-        $this->assertNotContains('local_datcursoheatmap/tracker', $this->queued_amd_modules($PAGE->requires));
+        $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
     /** A teacher (viewreport holder) on an activity page never queues the tracker. */
@@ -133,18 +133,18 @@ final class lib_test extends \advanced_testcase {
         $PAGE->set_cm($cm, $course);
         $COURSE = $course;
 
-        local_datcursoheatmap_inject_tracker();
+        local_datacurso_heatmap_inject_tracker();
 
-        $this->assertNotContains('local_datcursoheatmap/tracker', $this->queued_amd_modules($PAGE->requires));
+        $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
     /** A disabled course never queues the tracker, even though every other gate would pass. */
     public function test_tracker_not_injected_for_disabled_course(): void {
         global $PAGE, $COURSE, $USER;
         [$course, $pagemod, $student] = $this->prepare();
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
-        \local_datcursoheatmap\local\availability::reset_cache();
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\availability::reset_cache();
         $this->setUser($student);
         $modinfo = get_fast_modinfo($course);
         $cm = $modinfo->get_cm($pagemod->cmid);
@@ -156,9 +156,9 @@ final class lib_test extends \advanced_testcase {
         $PAGE->set_cm($cm, $course);
         $COURSE = $course;
 
-        local_datcursoheatmap_inject_tracker();
+        local_datacurso_heatmap_inject_tracker();
 
-        $this->assertNotContains('local_datcursoheatmap/tracker', $this->queued_amd_modules($PAGE->requires));
+        $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
     /** A disabled course's navigation node is hidden even for a teacher with viewreport. */
@@ -166,15 +166,15 @@ final class lib_test extends \advanced_testcase {
         [$course, , ] = $this->prepare();
         $teacher = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
-        \local_datcursoheatmap\local\availability::reset_cache();
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\availability::reset_cache();
         $this->setUser($teacher);
 
         $navigation = new \navigation_node('root');
-        local_datcursoheatmap_extend_navigation_course($navigation, $course, \context_course::instance($course->id));
+        local_datacurso_heatmap_extend_navigation_course($navigation, $course, \context_course::instance($course->id));
 
-        $this->assertFalse($navigation->find('local_datcursoheatmap', \navigation_node::TYPE_CUSTOM));
+        $this->assertFalse($navigation->find('local_datacurso_heatmap', \navigation_node::TYPE_CUSTOM));
     }
 
     /** An enabled course's navigation node is still added for a teacher with viewreport. */
@@ -182,12 +182,12 @@ final class lib_test extends \advanced_testcase {
         [$course, , ] = $this->prepare();
         $teacher = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
-        \local_datcursoheatmap\local\availability::reset_cache();
+        \local_datacurso_heatmap\local\availability::reset_cache();
         $this->setUser($teacher);
 
         $navigation = new \navigation_node('root');
-        local_datcursoheatmap_extend_navigation_course($navigation, $course, \context_course::instance($course->id));
+        local_datacurso_heatmap_extend_navigation_course($navigation, $course, \context_course::instance($course->id));
 
-        $this->assertNotFalse($navigation->find('local_datcursoheatmap', \navigation_node::TYPE_CUSTOM));
+        $this->assertNotFalse($navigation->find('local_datacurso_heatmap', \navigation_node::TYPE_CUSTOM));
     }
 }

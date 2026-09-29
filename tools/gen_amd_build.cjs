@@ -5,7 +5,7 @@
  * (amd/src/<name>.js), following the same convention already used by this plugin's own
  * report.js/tracker.js build files:
  *   - The header (license + jsdoc) is kept verbatim.
- *   - The body is wrapped in `define('local_datcursoheatmap/<name>', [], function() { 'use
+ *   - The body is wrapped in `define('local_datacurso_heatmap/<name>', [], function() { 'use
  *     strict'; ... return {<exports>}; });` plus a sourceMappingURL comment.
  *   - Every `export const X = ...` becomes `const X = ...` (the "export " prefix is stripped,
  *     nothing else changes), so every body line maps 1:1 back to its source line.
@@ -101,7 +101,7 @@ const body = srcLines.slice(bodyStartIndex).map(line => {
 });
 
 const wrapperOpen = [
-    `define('local_datcursoheatmap/${name}', [], function() {`,
+    `define('local_datacurso_heatmap/${name}', [], function() {`,
     `'use strict';`,
 ];
 const wrapperClose = [
@@ -175,7 +175,7 @@ const map = {
     sources: [`../src/${name}.js`],
     names: [],
     mappings,
-    x_datcursoheatmap_mapping_note: 'Directly authored AMD. Maps exact shared line starts only; wrapper lines intentionally unmapped.',
+    x_datacurso_heatmap_mapping_note: 'Directly authored AMD. Maps exact shared line starts only; wrapper lines intentionally unmapped.',
 };
 fs.writeFileSync(mapPath, JSON.stringify(map), 'utf8');
 

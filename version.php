@@ -17,13 +17,13 @@
 /**
  * Plugin version metadata.
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->component = 'local_datcursoheatmap';
+$plugin->component = 'local_datacurso_heatmap';
 $plugin->version = 2026092900;
 $plugin->requires = 2024100700; // Moodle 4.5.
 $plugin->maturity = MATURITY_BETA;

@@ -14,12 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
 /**
  * Integrates tracking without using the deprecated lib.php output callback.
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -33,7 +33,7 @@ final class hook_callbacks {
         \core\hook\output\before_standard_head_html_generation $hook
     ): void {
         global $CFG;
-        require_once($CFG->dirroot . '/local/datcursoheatmap/lib.php');
-        local_datcursoheatmap_inject_tracker();
+        require_once($CFG->dirroot . '/local/datacurso_heatmap/lib.php');
+        local_datacurso_heatmap_inject_tracker();
     }
 }

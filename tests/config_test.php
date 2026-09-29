@@ -14,17 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\config;
+use local_datacurso_heatmap\local\config;
 
 /**
  * Defaults, clamping and type-filtering behaviour of the admin-configurable settings.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\config
+ * @covers \local_datacurso_heatmap\local\config
  */
 final class config_test extends \advanced_testcase {
     /** An unconfigured site behaves as fully enabled with every default value. */
@@ -46,19 +46,19 @@ final class config_test extends \advanced_testcase {
     /** The global kill switch reads the stored checkbox value. */
     public function test_enabled_reads_stored_value(): void {
         $this->resetAfterTest();
-        set_config('enabled', 0, 'local_datcursoheatmap');
+        set_config('enabled', 0, 'local_datacurso_heatmap');
         $this->assertFalse(config::is_enabled());
-        set_config('enabled', 1, 'local_datcursoheatmap');
+        set_config('enabled', 1, 'local_datacurso_heatmap');
         $this->assertTrue(config::is_enabled());
     }
 
     /** A value inside its bounds is returned unchanged. */
     public function test_values_within_range_are_unchanged(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 30, 'local_datcursoheatmap');
-        set_config('flushinterval', 45, 'local_datcursoheatmap');
-        set_config('idletimeout', 120, 'local_datcursoheatmap');
-        set_config('ratelimit', 1000, 'local_datcursoheatmap');
+        set_config('retentiondays', 30, 'local_datacurso_heatmap');
+        set_config('flushinterval', 45, 'local_datacurso_heatmap');
+        set_config('idletimeout', 120, 'local_datacurso_heatmap');
+        set_config('ratelimit', 1000, 'local_datacurso_heatmap');
         $this->assertSame(30, config::retention_days());
         $this->assertSame(45, config::flush_interval());
         $this->assertSame(120, config::idle_timeout());
@@ -68,10 +68,10 @@ final class config_test extends \advanced_testcase {
     /** Values below the minimum are clamped up, not left invalid or ignored. */
     public function test_values_below_minimum_are_clamped_up(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', -5, 'local_datcursoheatmap');
-        set_config('flushinterval', 0, 'local_datcursoheatmap');
-        set_config('idletimeout', 1, 'local_datcursoheatmap');
-        set_config('ratelimit', 1, 'local_datcursoheatmap');
+        set_config('retentiondays', -5, 'local_datacurso_heatmap');
+        set_config('flushinterval', 0, 'local_datacurso_heatmap');
+        set_config('idletimeout', 1, 'local_datacurso_heatmap');
+        set_config('ratelimit', 1, 'local_datacurso_heatmap');
         $this->assertSame(1, config::retention_days());
         $this->assertSame(5, config::flush_interval());
         $this->assertSame(5, config::idle_timeout());
@@ -81,10 +81,10 @@ final class config_test extends \advanced_testcase {
     /** Values above the maximum are clamped down. */
     public function test_values_above_maximum_are_clamped_down(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 999999, 'local_datcursoheatmap');
-        set_config('flushinterval', 999999, 'local_datcursoheatmap');
-        set_config('idletimeout', 999999, 'local_datcursoheatmap');
-        set_config('ratelimit', 999999, 'local_datcursoheatmap');
+        set_config('retentiondays', 999999, 'local_datacurso_heatmap');
+        set_config('flushinterval', 999999, 'local_datacurso_heatmap');
+        set_config('idletimeout', 999999, 'local_datacurso_heatmap');
+        set_config('ratelimit', 999999, 'local_datacurso_heatmap');
         $this->assertSame(3650, config::retention_days());
         $this->assertSame(300, config::flush_interval());
         $this->assertSame(600, config::idle_timeout());
@@ -94,15 +94,15 @@ final class config_test extends \advanced_testcase {
     /** A blank stored value behaves like an unset one, not like zero. */
     public function test_blank_stored_value_falls_back_to_default(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', '', 'local_datcursoheatmap');
+        set_config('retentiondays', '', 'local_datacurso_heatmap');
         $this->assertSame(config::DEFAULT_RETENTION_DAYS, config::retention_days());
     }
 
     /** aggretentiondays is clamped within its own bounds like the other integer settings. */
     public function test_aggretentiondays_clamped_within_range(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 1, 'local_datcursoheatmap');
-        set_config('aggretentiondays', 999999, 'local_datcursoheatmap');
+        set_config('retentiondays', 1, 'local_datacurso_heatmap');
+        set_config('aggretentiondays', 999999, 'local_datacurso_heatmap');
         $this->assertSame(3650, config::aggretentiondays());
     }
 
@@ -111,8 +111,8 @@ final class config_test extends \advanced_testcase {
      *  save-time validator). */
     public function test_aggretentiondays_floor_is_retention_days(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 200, 'local_datcursoheatmap');
-        set_config('aggretentiondays', 30, 'local_datcursoheatmap');
+        set_config('retentiondays', 200, 'local_datacurso_heatmap');
+        set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
         $this->assertSame(200, config::aggretentiondays());
     }
 
@@ -120,13 +120,13 @@ final class config_test extends \advanced_testcase {
      *  settings, defaulting to the P0 batching design values when unset. */
     public function test_aggregate_batch_and_timelimit_clamped(): void {
         $this->resetAfterTest();
-        set_config('aggregatebatch', 500, 'local_datcursoheatmap');
-        set_config('aggregatetimelimit', 1, 'local_datcursoheatmap');
+        set_config('aggregatebatch', 500, 'local_datacurso_heatmap');
+        set_config('aggregatetimelimit', 1, 'local_datacurso_heatmap');
         $this->assertSame(1000, config::aggregate_batch());
         $this->assertSame(10, config::aggregate_timelimit());
 
-        set_config('aggregatebatch', 999999999, 'local_datcursoheatmap');
-        set_config('aggregatetimelimit', 999999, 'local_datcursoheatmap');
+        set_config('aggregatebatch', 999999999, 'local_datacurso_heatmap');
+        set_config('aggregatetimelimit', 999999, 'local_datacurso_heatmap');
         $this->assertSame(200000, config::aggregate_batch());
         $this->assertSame(300, config::aggregate_timelimit());
     }
@@ -134,14 +134,14 @@ final class config_test extends \advanced_testcase {
     /** The save-time validator rejects a candidate value below the current retention_days(). */
     public function test_validate_aggretentiondays_rejects_value_below_retention_days(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 90, 'local_datcursoheatmap');
+        set_config('retentiondays', 90, 'local_datacurso_heatmap');
         $this->assertNotSame('', config::validate_aggretentiondays('5'));
     }
 
     /** The save-time validator accepts a candidate value at or above retention_days(). */
     public function test_validate_aggretentiondays_accepts_value_at_or_above_retention_days(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 90, 'local_datcursoheatmap');
+        set_config('retentiondays', 90, 'local_datacurso_heatmap');
         $this->assertSame('', config::validate_aggretentiondays('90'));
         $this->assertSame('', config::validate_aggretentiondays('400'));
     }
@@ -149,21 +149,21 @@ final class config_test extends \advanced_testcase {
     /** Only the recorded, valid types are returned, in a stable known set. */
     public function test_track_types_reads_stored_subset(): void {
         $this->resetAfterTest();
-        set_config('tracktypes', 'click,time', 'local_datcursoheatmap');
+        set_config('tracktypes', 'click,time', 'local_datacurso_heatmap');
         $this->assertEqualsCanonicalizing(['click', 'time'], config::track_types());
     }
 
     /** Explicitly saving no checkbox means no type is tracked; this is not the same as unset. */
     public function test_track_types_empty_string_means_none_enabled(): void {
         $this->resetAfterTest();
-        set_config('tracktypes', '', 'local_datcursoheatmap');
+        set_config('tracktypes', '', 'local_datacurso_heatmap');
         $this->assertSame([], config::track_types());
     }
 
     /** Unknown stored values never leak into the returned set. */
     public function test_track_types_ignores_unknown_values(): void {
         $this->resetAfterTest();
-        set_config('tracktypes', 'click,bogus,time', 'local_datcursoheatmap');
+        set_config('tracktypes', 'click,bogus,time', 'local_datacurso_heatmap');
         $this->assertEqualsCanonicalizing(['click', 'time'], config::track_types());
     }
 
@@ -180,7 +180,7 @@ final class config_test extends \advanced_testcase {
      * `element_kind` from install -- there is no longer a fresh-install state where the column is
      * absent. The gate this test protects only still matters for an EXISTING site that has not
      * yet run the B14 upgrade step, so the "not ready" state has to be produced here the same way
-     * {@see \local_datcursoheatmap\local\aggregator_test} already does for its own schema-absent
+     * {@see \local_datacurso_heatmap\local\aggregator_test} already does for its own schema-absent
      * tests: drop the column for the duration of the test, restore it in `finally` (DDL commits
      * implicitly on MySQL/MariaDB, so `resetAfterTest()`'s rollback would not undo a bare drop).
      */
@@ -188,7 +188,7 @@ final class config_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $dbman->drop_field($table, $field);
         try {
@@ -207,11 +207,11 @@ final class config_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $dbman->drop_field($table, $field);
         try {
-            set_config('tracktypes', 'click,frustration', 'local_datcursoheatmap');
+            set_config('tracktypes', 'click,frustration', 'local_datacurso_heatmap');
             $this->assertEqualsCanonicalizing(['click'], config::track_types());
         } finally {
             $dbman->add_field($table, $field);
@@ -242,7 +242,7 @@ final class config_test extends \advanced_testcase {
 
         $this->resetAfterTest();
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_logs');
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
         $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
         $addedhere = false;
         if (!$dbman->field_exists($table, $field)) {
@@ -251,7 +251,7 @@ final class config_test extends \advanced_testcase {
         }
         try {
             $this->assertTrue(config::frustration_schema_ready());
-            set_config('tracktypes', 'click,frustration', 'local_datcursoheatmap');
+            set_config('tracktypes', 'click,frustration', 'local_datacurso_heatmap');
             $this->assertEqualsCanonicalizing(['click', 'frustration'], config::track_types());
         } finally {
             if ($addedhere) {

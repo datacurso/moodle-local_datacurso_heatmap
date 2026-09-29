@@ -28,7 +28,7 @@
  * original `<select>` whenever its selection changes, which this module's own delegated 'change'
  * listener (bound on each card, not on the select directly) already picks up.
  *
- * @module     local_datcursoheatmap/availability_setting
+ * @module     local_datacurso_heatmap/availability_setting
  * @copyright  2026 DataCurso
  * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -37,7 +37,7 @@
  * Build the "current effect" summary lines for a given state, from a set of already-localized
  * line templates. Pure and side-effect free: {@see init} is the only caller that touches the DOM.
  *
- * Mirrors `\local_datcursoheatmap\local\availability::summary_lines()`/`describe()` EXACTLY (design:
+ * Mirrors `\local_datacurso_heatmap\local\availability::summary_lines()`/`describe()` EXACTLY (design:
  * "Summary strings" / "Live summary parity") -- the shared tests/fixtures/availability_summary_cases.json
  * fixture is what keeps this in sync with that PHP method as either one changes. Each template uses
  * Moodle's own `{$a}` placeholder (one substitution per template, same as `get_string()`), never a

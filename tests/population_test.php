@@ -14,24 +14,24 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Trackable population: enrolled `track` holders minus `viewreport` holders (DD4/DD5), memoized.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\population
+ * @covers \local_datacurso_heatmap\local\population
  */
 final class population_test extends \advanced_testcase {
     /**
      * {@see population::$cache} is a process-lifetime static cache, keyed only by "courseid:
      * groupid", with no natural per-test invalidation (in production it is reset once per
-     * {@see \local_datcursoheatmap\local\aggregator::run()}; every other caller — this test class
-     * and {@see \local_datcursoheatmap\local\report}'s direct callers — relies on courseids never
+     * {@see \local_datacurso_heatmap\local\aggregator::run()}; every other caller — this test class
+     * and {@see \local_datacurso_heatmap\local\report}'s direct callers — relies on courseids never
      * repeating). Moodle's PHPUnit framework deliberately resets each table's auto_increment to a
      * deterministic per-test baseline, so two different tests' "first course created" can end up
      * with the exact same numeric id, and a stale cache entry from an earlier test would otherwise
@@ -69,7 +69,7 @@ final class population_test extends \advanced_testcase {
 
         $context = \context_course::instance($course->id);
         $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
-        assign_capability('local/datcursoheatmap:track', CAP_ALLOW, $roleid, $context->id, true);
+        assign_capability('local/datacurso_heatmap:track', CAP_ALLOW, $roleid, $context->id, true);
         $context->mark_dirty();
         accesslib_clear_all_caches_for_unit_testing();
 

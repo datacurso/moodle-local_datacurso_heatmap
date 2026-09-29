@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -31,12 +31,12 @@ defined('MOODLE_INTERNAL') || die();
  * ({@see self::stage_hourly()}), which feeds the 7x24 calendar (P2) without ever storing
  * per-user rows (D8): only distinct trackable-active-user counts and summed seconds, per
  * (course, group, closed hour). B13 (P3) folds rageclicks/deadclicks into the same raw-log merge
- * and adds a course-wide, per-element-kind breakdown into `local_datcursoheatmap_frustkind`
+ * and adds a course-wide, per-element-kind breakdown into `local_datacurso_heatmap_frustkind`
  * ({@see self::merge_frustkind()}), gated by {@see config::frustration_schema_ready()} so it stays
  * a clean no-op until the B14 lock window actually migrates this database. Interventions
  * follow-up (`close_interventions()`) is added in P4.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -73,12 +73,12 @@ final class aggregator {
 
         // Pre-upgrade site (B1's lock window has not landed yet on this environment): the
         // state/daily/hourly schema does not exist. No-op cleanly instead of fataling cron — see
-        // the matching guard in \local_datcursoheatmap\task\purge_logs::purge_before().
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_state')) {
+        // the matching guard in \local_datacurso_heatmap\task\purge_logs::purge_before().
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
             return false;
         }
 
-        $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
+        $factory = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap');
         $lock = $factory->get_lock(self::LOCK_RESOURCE, 0);
         if (!$lock) {
             // Another run already holds the lock: no-op exit, never block waiting for it.
@@ -124,7 +124,7 @@ final class aggregator {
                 try {
                     snapshot_builder::run_stage($deadline);
                 } catch (\Throwable $exception) {
-                    debugging('local_datcursoheatmap: snapshot prebuild stage failed: ' . $exception->getMessage(),
+                    debugging('local_datacurso_heatmap: snapshot prebuild stage failed: ' . $exception->getMessage(),
                         DEBUG_DEVELOPER);
                 }
             }
@@ -136,7 +136,7 @@ final class aggregator {
     }
 
     /**
-     * Merge closed hours (D8/DD3) into `local_datcursoheatmap_hourly`, one bounded pass per run.
+     * Merge closed hours (D8/DD3) into `local_datacurso_heatmap_hourly`, one bounded pass per run.
      *
      * An hour is "closed" once its end is at or before the same safety margin used by the raw and
      * logstore stages (`hourstart + 3600 <= $safe`): this keeps the three stages consistent about
@@ -187,7 +187,7 @@ final class aggregator {
      * "going-forward calendar feed, not a fully backfilled table like daily" (see the comment
      * just above in {@see self::stage_hourly()}). That reasoning only holds for a brand-new
      * install with no raw history yet — on a site that already had weeks of raw logs sitting in
-     * `local_datcursoheatmap_logs` at upgrade time, it silently orphaned that entire history from
+     * `local_datacurso_heatmap_logs` at upgrade time, it silently orphaned that entire history from
      * the hourly table forever (confirmed live: daily had 2610 rows, hourly had 0), which starves
      * the 7x24 calendar (P2) of everything older than the upgrade moment.
      *
@@ -213,7 +213,7 @@ final class aggregator {
 
         $retentionfloor = $safe - (config::retention_days() * DAYSECS);
         $minraw = $DB->get_field_sql(
-            'SELECT MIN(timecreated) FROM {local_datcursoheatmap_logs} WHERE timecreated >= :floor',
+            'SELECT MIN(timecreated) FROM {local_datacurso_heatmap_logs} WHERE timecreated >= :floor',
             ['floor' => $retentionfloor]
         );
         // No raw rows within retention (empty/new site): nothing to backfill, start from now —
@@ -249,7 +249,7 @@ final class aggregator {
 
         $rawsql = "SELECT courseid, userid,
                           SUM(CASE WHEN event_type = 'time' THEN value ELSE 0 END) AS seconds
-                     FROM {local_datcursoheatmap_logs}
+                     FROM {local_datacurso_heatmap_logs}
                     WHERE timecreated >= :start1 AND timecreated < :end1
                  GROUP BY courseid, userid";
         $activity = [];
@@ -321,7 +321,7 @@ final class aggregator {
             return;
         }
 
-        $DB->delete_records('local_datcursoheatmap_hourly', ['courseid' => $courseid, 'hourstart' => $hourstart]);
+        $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid, 'hourstart' => $hourstart]);
 
         $trackable = array_flip(population::trackable_userids($courseid, 0));
         self::insert_hourly_row($courseid, 0, $hourstart, array_intersect_key($userseconds, $trackable));
@@ -369,7 +369,7 @@ final class aggregator {
         if (!$active) {
             return;
         }
-        $DB->insert_record('local_datcursoheatmap_hourly', (object) [
+        $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
             'courseid' => $courseid,
             'groupid' => $groupid,
             'hourstart' => $hourstart,
@@ -385,8 +385,8 @@ final class aggregator {
      * a window is never closed before its own follow-up activity has actually been processed (see
      * {@see self::mark_returns()} and {@see self::close_expired_interventions()}).
      *
-     * A clean no-op before the B14 lock window creates `local_datcursoheatmap_interventions`/
-     * `local_datcursoheatmap_intrecip` on this database, same `table_exists()`-guard convention as
+     * A clean no-op before the B14 lock window creates `local_datacurso_heatmap_interventions`/
+     * `local_datacurso_heatmap_intrecip` on this database, same `table_exists()`-guard convention as
      * every other P3/P4 addition to this class.
      *
      * @param int $safe Same safety-margin instant every other stage in this run uses.
@@ -394,7 +394,7 @@ final class aggregator {
      */
     private static function close_interventions(int $safe): void {
         global $DB;
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_intrecip')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_intrecip')) {
             return;
         }
         self::mark_returns($safe);
@@ -421,8 +421,8 @@ final class aggregator {
         global $DB;
 
         $sql = "SELECT ir.id, ir.userid, iv.courseid, iv.timecreated
-                  FROM {local_datcursoheatmap_intrecip} ir
-                  JOIN {local_datcursoheatmap_interventions} iv ON iv.id = ir.interventionid
+                  FROM {local_datacurso_heatmap_intrecip} ir
+                  JOIN {local_datacurso_heatmap_interventions} iv ON iv.id = ir.interventionid
                  WHERE ir.returnedat IS NULL";
         $open = $DB->get_records_sql($sql);
         if (!$open) {
@@ -432,7 +432,7 @@ final class aggregator {
         $logstoreenabled = logstore::is_enabled();
         foreach ($open as $row) {
             $hasraw = $DB->record_exists_select(
-                'local_datcursoheatmap_logs',
+                'local_datacurso_heatmap_logs',
                 'courseid = :courseid AND userid = :userid AND timecreated > :sent AND timecreated <= :safe',
                 ['courseid' => $row->courseid, 'userid' => $row->userid, 'sent' => $row->timecreated, 'safe' => $safe]
             );
@@ -452,7 +452,7 @@ final class aggregator {
                 );
             }
             if ($hasraw || $hasview) {
-                $DB->set_field('local_datcursoheatmap_intrecip', 'returnedat', $safe, ['id' => $row->id]);
+                $DB->set_field('local_datacurso_heatmap_intrecip', 'returnedat', $safe, ['id' => $row->id]);
             }
         }
     }
@@ -491,7 +491,7 @@ final class aggregator {
         }
 
         $candidates = $DB->get_records_select(
-            'local_datcursoheatmap_interventions',
+            'local_datacurso_heatmap_interventions',
             'closedat IS NULL AND timecreated <= :cutoff',
             ['cutoff' => $cutoff]
         );
@@ -499,16 +499,16 @@ final class aggregator {
             $transaction = $DB->start_delegated_transaction();
             try {
                 $returned = $DB->count_records_select(
-                    'local_datcursoheatmap_intrecip',
+                    'local_datacurso_heatmap_intrecip',
                     'interventionid = :id AND returnedat IS NOT NULL',
                     ['id' => $intervention->id]
                 );
-                $DB->update_record('local_datcursoheatmap_interventions', (object) [
+                $DB->update_record('local_datacurso_heatmap_interventions', (object) [
                     'id' => $intervention->id,
                     'returnedcount' => $returned,
                     'closedat' => time(),
                 ]);
-                $DB->delete_records('local_datcursoheatmap_intrecip', ['interventionid' => $intervention->id]);
+                $DB->delete_records('local_datacurso_heatmap_intrecip', ['interventionid' => $intervention->id]);
                 $transaction->allow_commit();
             } catch (\Throwable $exception) {
                 $transaction->rollback($exception);
@@ -534,7 +534,7 @@ final class aggregator {
         // since the watermark then never advances. Ordering by id and limiting by row count finds
         // the batch boundary correctly regardless of where ids start.
         $rows = $DB->get_records_sql(
-            'SELECT id FROM {local_datcursoheatmap_logs} WHERE id > :watermark AND timecreated <= :safe ORDER BY id ASC',
+            'SELECT id FROM {local_datacurso_heatmap_logs} WHERE id > :watermark AND timecreated <= :safe ORDER BY id ASC',
             ['watermark' => $watermark, 'safe' => $safe],
             0, config::aggregate_batch()
         );
@@ -553,7 +553,7 @@ final class aggregator {
                        SUM(CASE WHEN l.event_type = 'rageclick' THEN 1 ELSE 0 END) AS rageclicks,
                        SUM(CASE WHEN l.event_type = 'deadclick' THEN 1 ELSE 0 END) AS deadclicks,
                        MAX(l.timecreated) AS maxtimecreated
-                  FROM {local_datcursoheatmap_logs} l
+                  FROM {local_datacurso_heatmap_logs} l
                  WHERE l.id > :watermark AND l.id <= :upper
               GROUP BY l.courseid, COALESCE(l.cmid, 0), l.userid, $dayexpr";
         $deltas = [];
@@ -577,7 +577,7 @@ final class aggregator {
             $frustsql = "SELECT l.courseid, COALESCE(l.cmid, 0) AS cmid, $dayexpr AS day, l.element_kind AS elementkind,
                                 SUM(CASE WHEN l.event_type = 'rageclick' THEN 1 ELSE 0 END) AS rage,
                                 SUM(CASE WHEN l.event_type = 'deadclick' THEN 1 ELSE 0 END) AS dead
-                           FROM {local_datcursoheatmap_logs} l
+                           FROM {local_datacurso_heatmap_logs} l
                           WHERE l.id > :watermark AND l.id <= :upper
                                 AND l.event_type IN ('rageclick', 'deadclick')
                        GROUP BY l.courseid, COALESCE(l.cmid, 0), $dayexpr, l.element_kind";
@@ -722,9 +722,9 @@ final class aggregator {
                 'userid' => (int) $delta->userid,
                 'day' => (int) $delta->day,
             ];
-            $existing = $DB->get_record('local_datcursoheatmap_daily', $conditions);
+            $existing = $DB->get_record('local_datacurso_heatmap_daily', $conditions);
             if ($existing) {
-                $DB->update_record('local_datcursoheatmap_daily', (object) [
+                $DB->update_record('local_datacurso_heatmap_daily', (object) [
                     'id' => $existing->id,
                     'clicks' => $existing->clicks + (int) $delta->clicks,
                     'seconds' => $existing->seconds + (int) round((float) $delta->seconds),
@@ -734,7 +734,7 @@ final class aggregator {
                     'timemodified' => $now,
                 ]);
             } else {
-                $DB->insert_record('local_datcursoheatmap_daily', (object) array_merge($conditions, [
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) array_merge($conditions, [
                     'clicks' => (int) $delta->clicks,
                     'seconds' => (int) round((float) $delta->seconds),
                     'maxscroll' => (int) round((float) $delta->maxscroll),
@@ -770,15 +770,15 @@ final class aggregator {
                 'day' => (int) $delta->day,
                 'elementkind' => $delta->elementkind,
             ];
-            $existing = $DB->get_record('local_datcursoheatmap_frustkind', $conditions);
+            $existing = $DB->get_record('local_datacurso_heatmap_frustkind', $conditions);
             if ($existing) {
-                $DB->update_record('local_datcursoheatmap_frustkind', (object) [
+                $DB->update_record('local_datacurso_heatmap_frustkind', (object) [
                     'id' => $existing->id,
                     'rage' => $existing->rage + (int) $delta->rage,
                     'dead' => $existing->dead + (int) $delta->dead,
                 ]);
             } else {
-                $DB->insert_record('local_datcursoheatmap_frustkind', (object) array_merge($conditions, [
+                $DB->insert_record('local_datacurso_heatmap_frustkind', (object) array_merge($conditions, [
                     'rage' => (int) $delta->rage,
                     'dead' => (int) $delta->dead,
                 ]));
@@ -810,15 +810,15 @@ final class aggregator {
                 'userid' => (int) $delta->userid,
                 'day' => (int) $delta->day,
             ];
-            $existing = $DB->get_record('local_datcursoheatmap_daily', $conditions);
+            $existing = $DB->get_record('local_datacurso_heatmap_daily', $conditions);
             if ($existing) {
-                $DB->update_record('local_datcursoheatmap_daily', (object) [
+                $DB->update_record('local_datacurso_heatmap_daily', (object) [
                     'id' => $existing->id,
                     'views' => $existing->views + (int) $delta->views,
                     'timemodified' => $now,
                 ]);
             } else {
-                $DB->insert_record('local_datcursoheatmap_daily', (object) array_merge($conditions, [
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) array_merge($conditions, [
                     'clicks' => 0,
                     'seconds' => 0,
                     'maxscroll' => 0,

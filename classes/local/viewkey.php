@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -22,7 +22,7 @@ defined('MOODLE_INTERNAL') || die();
  * Snapshot window identity (design/Window identity): a viewkey is either a relative id
  * (`last7`, `last30`, `last90`, `prev7`, `prev30`, `prev90`, `start180`) or a custom
  * `c:YYYYMMDD-YYYYMMDD` range, always resolved against an EXPLICIT {@see \DateTimeZone}, never the
- * ambient user timezone -- this is what makes {@see \local_datcursoheatmap\local\snapshot_builder}
+ * ambient user timezone -- this is what makes {@see \local_datacurso_heatmap\local\snapshot_builder}
  * deterministic for a course viewed in several timezones and for a CLI/adhoc build with no logged
  * in user at all.
  *
@@ -31,7 +31,7 @@ defined('MOODLE_INTERNAL') || die();
  * yesterday for `last30` is treated as STALE (its `windowstart`/`windowend` no longer match), not
  * missing -- {@see snapshot::fetch()} serves it labelled with its age while a rebuild is queued.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -116,7 +116,7 @@ final class viewkey {
                 return self::last_n_window($days, $tz);
             }
         }
-        throw new \moodle_exception('invalidrequest', 'local_datcursoheatmap');
+        throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
     }
 
     /**
@@ -152,7 +152,7 @@ final class viewkey {
 
     /**
      * The course's own "since it started" window, capped at $maxdays (mirrors view.php's
-     * `local_datcursoheatmap_view_course_default()`, but timestamp-based and against an explicit
+     * `local_datacurso_heatmap_view_course_default()`, but timestamp-based and against an explicit
      * timezone rather than the ambient user one, so a snapshot build is deterministic).
      *
      * @param \stdClass $course Course record.

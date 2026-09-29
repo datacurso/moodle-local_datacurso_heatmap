@@ -14,18 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
-use local_datcursoheatmap\local\cohorts;
-use local_datcursoheatmap\local\report;
-use local_datcursoheatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\cohorts;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\snapshot_pending;
 
 /**
  * Per-tab filter-row presentation helpers (report-export design D2): moved VERBATIM from view.php's
  * former global functions, so view.php stays a thin controller and export.php can reuse the same
  * period/summary labels. Each builds one piece of a tab's templates/tabfilters.mustache context.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -56,7 +56,7 @@ final class filters_context {
         }
         $params[$prefix . 'from'] = $from;
         $params[$prefix . 'to'] = $to;
-        return (new \moodle_url('/local/datcursoheatmap/view.php', $params))->out(false) . '#dchm-tab=' . $tabname;
+        return (new \moodle_url('/local/datacurso_heatmap/view.php', $params))->out(false) . '#dchm-tab=' . $tabname;
     }
 
     /**
@@ -104,7 +104,7 @@ final class filters_context {
         // teacher may have arrived at these exact dates via a preset OR a hand-typed custom range;
         // either way, this reads the same).
         $shortformat = '%d %b';
-        $rangelabel = get_string('period:daterangelabel', 'local_datcursoheatmap', (object) [
+        $rangelabel = get_string('period:daterangelabel', 'local_datacurso_heatmap', (object) [
             'from' => userdate($dates['start'], $shortformat),
             'to' => userdate($dates['end'] - DAYSECS, $shortformat),
         ]);
@@ -123,11 +123,11 @@ final class filters_context {
                 // a course started today (or moments ago) has $days === 1, which "... X days"
                 // cannot express correctly through a single {$a->days} interpolation.
                 $key = $days === 1 ? 'period:sincecoursestartone' : 'period:sincecoursestart';
-                $rangelabel = get_string($key, 'local_datcursoheatmap', $a);
+                $rangelabel = get_string($key, 'local_datacurso_heatmap', $a);
             } else if ($default['coursestart']) {
-                $rangelabel = get_string('period:sincecoursestartcapped', 'local_datcursoheatmap', $a);
+                $rangelabel = get_string('period:sincecoursestartcapped', 'local_datacurso_heatmap', $a);
             } else {
-                $rangelabel = get_string('period:lastmaxdays', 'local_datcursoheatmap', $a);
+                $rangelabel = get_string('period:lastmaxdays', 'local_datacurso_heatmap', $a);
             }
         }
         // UI round 8 (binding decision, "never throw"): a request past this tab's own max span was
@@ -136,7 +136,7 @@ final class filters_context {
         // shorter range than the teacher asked for.
         $rangeclamped = !empty($dates['clamped']);
         $clampednotice = $rangeclamped
-            ? get_string('period:rangeclamped', 'local_datcursoheatmap', $dates['maxdays'] ?? 0)
+            ? get_string('period:rangeclamped', 'local_datacurso_heatmap', $dates['maxdays'] ?? 0)
             : '';
 
         return [
@@ -185,7 +185,7 @@ final class filters_context {
         foreach (['all', 'high', 'risk'] as $value) {
             $options[] = [
                 'value' => $value,
-                'label' => get_string('cohort:' . $value, 'local_datcursoheatmap'),
+                'label' => get_string('cohort:' . $value, 'local_datacurso_heatmap'),
                 'selected' => $selected === $value,
                 'disabled' => $value !== 'all' && !$available,
                 'inputid' => 'dchm-' . $prefix . '-cohort-' . $value,
@@ -248,7 +248,7 @@ final class filters_context {
         $presets = [
             [
                 'value' => 'previous',
-                'label' => get_string('compare:option:previous', 'local_datcursoheatmap'),
+                'label' => get_string('compare:option:previous', 'local_datacurso_heatmap'),
                 'from' => $previous['from'],
                 'to' => $previous['to'],
                 'active' => $ispreviousactive,
@@ -256,7 +256,7 @@ final class filters_context {
             ],
             [
                 'value' => 'custom',
-                'label' => get_string('period:custom', 'local_datcursoheatmap'),
+                'label' => get_string('period:custom', 'local_datacurso_heatmap'),
                 'from' => '',
                 'to' => '',
                 'active' => !$ispreviousactive,
@@ -307,7 +307,7 @@ final class filters_context {
             }
             $params[$name] = $value;
         }
-        return (new \moodle_url('/local/datcursoheatmap/view.php', $params))->out(false) . '#dchm-tab=' . $tabname;
+        return (new \moodle_url('/local/datacurso_heatmap/view.php', $params))->out(false) . '#dchm-tab=' . $tabname;
     }
 
     /**
@@ -330,7 +330,7 @@ final class filters_context {
      * @param ?array $groupctx {@see self::group_options()} result, or null.
      * @param bool $hasmetric Whether this tab carries the metric selector (map only) -- its own
      *                        `metricoptions`/`currentmetric` are NOT built here: they depend on
-     *                        {@see \local_datcursoheatmap\output\report_page}'s own frustration-aware
+     *                        {@see \local_datacurso_heatmap\output\report_page}'s own frustration-aware
      *                        metric list (only known once the map's own matrix has been computed), so
      *                        this relies on the plain Mustache parent-context fallback to the SAME
      *                        root-level `metricoptions`/`currentmetric` report_page.php already builds
@@ -394,7 +394,7 @@ final class filters_context {
             'frommax' => $rangebounds['frommax'] ?? '',
             'tomax' => $rangebounds['tomax'] ?? '',
             'periodname' => $prefix . 'periodpick',
-            'summarytext' => get_string('filterssummary', 'local_datcursoheatmap', $summaryjoined),
+            'summarytext' => get_string('filterssummary', 'local_datacurso_heatmap', $summaryjoined),
             'reseturl' => $reseturl,
             'hascohort' => $cohortctx !== null,
             'hasgroups' => false,
@@ -406,7 +406,7 @@ final class filters_context {
             // Report-export change: the "Descargar" card's own export.php target, one per tab
             // (export.php's own `tab` param mirrors this partial's `tabname`, never `prefix`).
             'exporturl' => (new \moodle_url(
-                '/local/datcursoheatmap/export.php', ['courseid' => $courseid, 'tab' => $tabname]
+                '/local/datacurso_heatmap/export.php', ['courseid' => $courseid, 'tab' => $tabname]
             ))->out(false),
             'exportdisabled' => $exportdisabled,
             'cmpsort' => $cmpsort,

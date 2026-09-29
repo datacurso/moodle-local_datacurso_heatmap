@@ -14,18 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Intervention candidate resolution, server-side revalidation and anti-spam limits (spec P4).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\intervention
- * @covers \local_datcursoheatmap\event\intervention_sent
+ * @covers \local_datacurso_heatmap\local\intervention
+ * @covers \local_datacurso_heatmap\event\intervention_sent
  */
 final class intervention_test extends \advanced_testcase {
     /**
@@ -37,7 +37,7 @@ final class intervention_test extends \advanced_testcase {
      * inherit its stale trackable-population list, exactly the kind of cross-test pollution
      * population_test::setUp(), report_page_test::setUp() and friends already guard against.
      *
-     * Report-snapshots: {@see \local_datcursoheatmap\local\report}'s per-request statics (memo,
+     * Report-snapshots: {@see \local_datacurso_heatmap\local\report}'s per-request statics (memo,
      * crev memo) survive resetAfterTest() the same way and must be cleared alongside population's.
      */
     protected function setUp(): void {
@@ -49,7 +49,7 @@ final class intervention_test extends \advanced_testcase {
     /** Insert a daily aggregate row directly (bypassing the aggregator) so a student "has reach". */
     private function give_reach(\stdClass $course, int $cmid, \stdClass $user, int $day): void {
         global $DB;
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $user->id, 'day' => $day,
             'clicks' => 0, 'seconds' => 30, 'maxscroll' => 0, 'views' => 1,
             'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
@@ -100,8 +100,8 @@ final class intervention_test extends \advanced_testcase {
         $teacher = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
         $this->setUser($teacher);
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $this->assert_throws_errorcode('errornotavailable', fn() =>
@@ -116,8 +116,8 @@ final class intervention_test extends \advanced_testcase {
         $teacher = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
         $this->setUser($teacher);
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $this->assert_throws_errorcode('errornotavailable', fn() =>
@@ -227,7 +227,7 @@ final class intervention_test extends \advanced_testcase {
         // this plugin's own component isolates exactly what this test is actually about: how many
         // INTERVENTION messages send() produced.
         $messages = array_values(array_filter(
-            $sink->get_messages(), fn($message): bool => $message->component === 'local_datcursoheatmap'
+            $sink->get_messages(), fn($message): bool => $message->component === 'local_datacurso_heatmap'
         ));
         $this->assertCount(1, $messages);
         $this->assertSame((int) $keep->id, (int) $messages[0]->useridto);
@@ -235,18 +235,18 @@ final class intervention_test extends \advanced_testcase {
         $this->assertSame('Subject', $messages[0]->subject);
 
         global $DB;
-        $intervention = $DB->get_record('local_datcursoheatmap_interventions', ['id' => $result['interventionid']]);
+        $intervention = $DB->get_record('local_datacurso_heatmap_interventions', ['id' => $result['interventionid']]);
         $this->assertSame(1, (int) $intervention->recipientcount);
         $this->assertTrue($DB->record_exists(
-            'local_datcursoheatmap_intrecip', ['interventionid' => $result['interventionid'], 'userid' => $keep->id]
+            'local_datacurso_heatmap_intrecip', ['interventionid' => $result['interventionid'], 'userid' => $keep->id]
         ));
         $this->assertFalse($DB->record_exists(
-            'local_datcursoheatmap_intrecip', ['interventionid' => $result['interventionid'], 'userid' => $deselected->id]
+            'local_datacurso_heatmap_intrecip', ['interventionid' => $result['interventionid'], 'userid' => $deselected->id]
         ));
 
         $events = array_filter(
             $eventsink->get_events(),
-            fn($event): bool => $event instanceof \local_datcursoheatmap\event\intervention_sent
+            fn($event): bool => $event instanceof \local_datacurso_heatmap\event\intervention_sent
         );
         $this->assertCount(1, $events);
         $event = reset($events);
@@ -290,7 +290,7 @@ final class intervention_test extends \advanced_testcase {
         // enrol_user() calls above (unrelated to this plugin); filter to this plugin's own
         // component to isolate the actual intervention send this test cares about.
         $messages = array_values(array_filter(
-            $sink->get_messages(), fn($message): bool => $message->component === 'local_datcursoheatmap'
+            $sink->get_messages(), fn($message): bool => $message->component === 'local_datacurso_heatmap'
         ));
         $this->assertCount(1, $messages);
         $this->assertSame((int) $ingroup->id, (int) $messages[0]->useridto);
@@ -332,7 +332,7 @@ final class intervention_test extends \advanced_testcase {
         // (unrelated to this plugin) the same way as the two tests above -- this test's real intent
         // is "this plugin sent no intervention message", not "the sink is empty".
         $ownmessages = array_filter(
-            $sink->get_messages(), fn($message): bool => $message->component === 'local_datcursoheatmap'
+            $sink->get_messages(), fn($message): bool => $message->component === 'local_datacurso_heatmap'
         );
         $this->assertCount(0, $ownmessages);
     }
@@ -368,7 +368,7 @@ final class intervention_test extends \advanced_testcase {
     public function test_send_rejects_too_many_recipients(): void {
         $this->resetAfterTest();
         $this->redirectMessages();
-        set_config('interventionmaxrecipients', 2, 'local_datcursoheatmap');
+        set_config('interventionmaxrecipients', 2, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         $teacher = $this->getDataGenerator()->create_user();
@@ -392,7 +392,7 @@ final class intervention_test extends \advanced_testcase {
     public function test_send_rejects_beyond_daily_cap_across_different_activities(): void {
         $this->resetAfterTest();
         $this->redirectMessages();
-        set_config('interventionmaxperday', 1, 'local_datcursoheatmap');
+        set_config('interventionmaxperday', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $activitya = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         $activityb = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
@@ -426,12 +426,12 @@ final class intervention_test extends \advanced_testcase {
         $teacher = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
 
-        $DB->insert_record('local_datcursoheatmap_interventions', (object) [
+        $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
             'courseid' => $course->id, 'cmid' => $activity->cmid, 'criterion' => 'notviewed',
             'criteriondata' => '{}', 'senderid' => $teacher->id, 'recipientcount' => 12,
             'returnedcount' => 7, 'timecreated' => time() - (10 * DAYSECS), 'closedat' => time() - (3 * DAYSECS),
         ]);
-        $DB->insert_record('local_datcursoheatmap_interventions', (object) [
+        $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
             'courseid' => $course->id, 'cmid' => $activity->cmid, 'criterion' => 'notviewed',
             'criteriondata' => '{}', 'senderid' => $teacher->id, 'recipientcount' => 4,
             'returnedcount' => null, 'timecreated' => time() - DAYSECS, 'closedat' => null,

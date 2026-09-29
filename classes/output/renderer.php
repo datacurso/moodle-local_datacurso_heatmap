@@ -14,12 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
 /**
  * Heatmap report output renderer.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -31,7 +31,7 @@ class renderer extends \plugin_renderer_base {
      * @return string Report HTML.
      */
     public function report(array $data): string {
-        return $this->render_from_template('local_datcursoheatmap/report', $data);
+        return $this->render_from_template('local_datacurso_heatmap/report', $data);
     }
 
     /**
@@ -42,18 +42,18 @@ class renderer extends \plugin_renderer_base {
      */
     public function render_report_page(report_page $page): string {
         $data = $page->export_for_template($this);
-        return $this->render_from_template('local_datcursoheatmap/report', $data);
+        return $this->render_from_template('local_datacurso_heatmap/report', $data);
     }
 
     /**
      * Render the data-health panel (D15), used both by the standalone health.php redirect target
-     * and by the "Salud de datos" admin settings tab ({@see \local_datcursoheatmap\admin\setting_health}).
+     * and by the "Salud de datos" admin settings tab ({@see \local_datacurso_heatmap\admin\setting_health}).
      *
      * @param health_panel $panel Renderable.
      * @return string Panel HTML.
      */
     public function health_panel(health_panel $panel): string {
         $data = $panel->export_for_template($this);
-        return $this->render_from_template('local_datcursoheatmap/health_panel', $data);
+        return $this->render_from_template('local_datacurso_heatmap/health_panel', $data);
     }
 }

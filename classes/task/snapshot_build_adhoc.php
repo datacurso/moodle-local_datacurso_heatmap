@@ -14,21 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\task;
+namespace local_datacurso_heatmap\task;
 
-use local_datcursoheatmap\local\availability;
-use local_datcursoheatmap\local\calendar;
-use local_datcursoheatmap\local\cohorts;
-use local_datcursoheatmap\local\compute_guard;
-use local_datcursoheatmap\local\course_revision;
-use local_datcursoheatmap\local\findings;
-use local_datcursoheatmap\local\report;
-use local_datcursoheatmap\local\snapshot;
-use local_datcursoheatmap\local\snapshot_builder;
-use local_datcursoheatmap\local\viewkey;
+use local_datacurso_heatmap\local\availability;
+use local_datacurso_heatmap\local\calendar;
+use local_datacurso_heatmap\local\cohorts;
+use local_datacurso_heatmap\local\compute_guard;
+use local_datacurso_heatmap\local\course_revision;
+use local_datacurso_heatmap\local\findings;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\snapshot_builder;
+use local_datacurso_heatmap\local\viewkey;
 
 /**
- * Off-request snapshot rebuild, queued by {@see \local_datcursoheatmap\local\snapshot::fetch()} for
+ * Off-request snapshot rebuild, queued by {@see \local_datacurso_heatmap\local\snapshot::fetch()} for
  * a stale row (dedupe: `queue_adhoc_task($task, true)`) or a missing one that could not be computed
  * inline (all compute slots busy, or a custom range over 31 days).
  *
@@ -38,7 +38,7 @@ use local_datcursoheatmap\local\viewkey;
  * Deliberately does NOT take the aggregate lock (design/New classes): it is a lightweight, per-key
  * rebuild, never a full re-aggregation.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

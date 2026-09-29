@@ -107,7 +107,7 @@ function fixture({initialHash = ''} = {}) {
             return [];
         },
     };
-    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; }};
+    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
     return {root, tabs, panels, forms, resetlinks, document, history, location};
 }
 
@@ -116,7 +116,7 @@ const loadAmd = (document, history, location) => {
     vm.runInNewContext(runtime, {
         document, history, location,
         define(name, dependencies, factory) {
-            assert.equal(name, 'local_datcursoheatmap/tabs');
+            assert.equal(name, 'local_datacurso_heatmap/tabs');
             assert.equal(dependencies.length, 0);
             exports = factory();
         },

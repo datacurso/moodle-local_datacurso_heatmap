@@ -97,7 +97,7 @@ function fixture(cmcount = 3) {
             return cells;
         },
     };
-    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datcursoheatmap-report"]'); return root; }};
+    const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
     return {root, cells, dispatched, document};
 }
 
@@ -109,7 +109,7 @@ const loadAmd = document => {
             constructor(type, init) { this.type = type; this.detail = init && init.detail; }
         },
         define(name, dependencies, factory) {
-            assert.equal(name, 'local_datcursoheatmap/map');
+            assert.equal(name, 'local_datacurso_heatmap/map');
             assert.equal(dependencies.length, 0);
             exports = factory();
         },
@@ -193,7 +193,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         root.dispatchEvent({type: 'dchm:metric', detail: {metric: 'tiempo'}});
         assert.equal(cells[0]._valueNode.textContent, '—');
         assert.equal(cells[0]._ariaLabel, 'Activity 1: Sin datos');
-        assert.equal(cells[0].classList.has('local-datcursoheatmap-cm-nodata'), true);
+        assert.equal(cells[0].classList.has('local-datacurso-heatmap-cm-nodata'), true);
     });
 
     test(`${implementation}: a no-data metric removes any previously set data-bucket attribute`, () => {

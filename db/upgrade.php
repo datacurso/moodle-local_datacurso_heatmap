@@ -17,7 +17,7 @@
 /**
  * Upgrade steps for DataCurso Heatmap.
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -30,7 +30,7 @@ defined('MOODLE_INTERNAL') || die();
  * @param int $oldversion The version the site is upgrading from; 0 for a genuinely fresh install.
  * @return bool Always true; Moodle aborts the whole upgrade if an exception is thrown instead.
  */
-function xmldb_local_datcursoheatmap_upgrade(int $oldversion): bool {
+function xmldb_local_datacurso_heatmap_upgrade(int $oldversion): bool {
     global $DB;
     $dbman = $DB->get_manager();
 
@@ -39,36 +39,36 @@ function xmldb_local_datcursoheatmap_upgrade(int $oldversion): bool {
         seed_state_watermarks($DB);
         apply_retention_defaults($DB, $oldversion);
 
-        upgrade_plugin_savepoint(true, 2026092600, 'local', 'datcursoheatmap');
+        upgrade_plugin_savepoint(true, 2026092600, 'local', 'datacurso_heatmap');
     }
 
     if ($oldversion < 2026092700) {
         add_frustration_and_intervention_schema($dbman);
 
-        upgrade_plugin_savepoint(true, 2026092700, 'local', 'datcursoheatmap');
+        upgrade_plugin_savepoint(true, 2026092700, 'local', 'datacurso_heatmap');
     }
 
     if ($oldversion < 2026092800) {
         reorder_daily_covering_index($dbman);
 
-        upgrade_plugin_savepoint(true, 2026092800, 'local', 'datcursoheatmap');
+        upgrade_plugin_savepoint(true, 2026092800, 'local', 'datacurso_heatmap');
     }
 
     if ($oldversion < 2026092900) {
         create_snapshot_tables($dbman);
 
-        upgrade_plugin_savepoint(true, 2026092900, 'local', 'datcursoheatmap');
+        upgrade_plugin_savepoint(true, 2026092900, 'local', 'datacurso_heatmap');
     }
 
     return true;
 }
 
 /**
- * Report snapshots (2026092900): create `local_datcursoheatmap_snap` (prebuilt report payloads) and
- * `local_datcursoheatmap_crev` (per-course data revision / dirty / view bookkeeping).
+ * Report snapshots (2026092900): create `local_datacurso_heatmap_snap` (prebuilt report payloads) and
+ * `local_datacurso_heatmap_crev` (per-course data revision / dirty / view bookkeeping).
  *
- * The code that reads and writes both tables ({@see \local_datcursoheatmap\local\snapshot},
- * {@see \local_datcursoheatmap\local\course_revision}) is live-mounted before this step runs and
+ * The code that reads and writes both tables ({@see \local_datacurso_heatmap\local\snapshot},
+ * {@see \local_datacurso_heatmap\local\course_revision}) is live-mounted before this step runs and
  * guards every access on `table_exists()`, so the site behaves exactly as before until this step
  * creates them. The definitions MUST match db/install.xml field for field.
  *
@@ -83,7 +83,7 @@ function xmldb_local_datcursoheatmap_upgrade(int $oldversion): bool {
  * @return void
  */
 function create_snapshot_tables(\database_manager $dbman): void {
-    $snap = new xmldb_table('local_datcursoheatmap_snap');
+    $snap = new xmldb_table('local_datacurso_heatmap_snap');
     $snap->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
     $snap->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
     $snap->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
@@ -106,7 +106,7 @@ function create_snapshot_tables(\database_manager $dbman): void {
         $dbman->create_table($snap);
     }
 
-    $crev = new xmldb_table('local_datcursoheatmap_crev');
+    $crev = new xmldb_table('local_datacurso_heatmap_crev');
     $crev->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
     $crev->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
     $crev->add_field('datarev', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
@@ -127,11 +127,11 @@ function create_snapshot_tables(\database_manager $dbman): void {
  * Perf P0 (2026092800): replace the daily table's `courseid-cmid-userid-day` unique index and its
  * separate `courseid-day` index with a single unique index over the SAME 4 columns as the first one
  * -- (courseid, cmid, userid, day) -- reordered to (courseid, day, cmid, userid): equality column
- * first, the range column ({@see \local_datcursoheatmap\local\report}'s queries always filter
+ * first, the range column ({@see \local_datacurso_heatmap\local\report}'s queries always filter
  * `day` as a range, never an equality) second, then the two grouping columns.
  *
  * This is the fix for the perf-benchmark FAIL (memory topic `heatmap/perf-benchmark`): with the old
- * column order, {@see \local_datcursoheatmap\local\report::compute_matrix()} and friends' `courseid
+ * column order, {@see \local_datacurso_heatmap\local\report::compute_matrix()} and friends' `courseid
  * + day-range` query could not use that index past its first column, and MariaDB sometimes chose the
  * single-column `userid` FK-support index instead (22+ seconds per call at benchmark scale). Once
  * `courseid, day` lead this index, the same query becomes the obviously cheap plan -- combined with
@@ -139,7 +139,7 @@ function create_snapshot_tables(\database_manager $dbman): void {
  * there is no longer a userid predicate to tempt the optimizer away from it in the first place.
  *
  * Uniqueness is preserved (same 4 columns, so this is still the merge-lookup/idempotency guard
- * {@see \local_datcursoheatmap\local\aggregator::merge_daily()} relies on via `$DB->get_record()`
+ * {@see \local_datacurso_heatmap\local\aggregator::merge_daily()} relies on via `$DB->get_record()`
  * on the same 4-column condition), and the old standalone `courseid-day` NOTUNIQUE index is dropped
  * because it is now a strict, redundant prefix of this one -- keeping it would only cost extra
  * write-time index maintenance during aggregation with no read benefit.
@@ -154,7 +154,7 @@ function create_snapshot_tables(\database_manager $dbman): void {
  * @return void
  */
 function reorder_daily_covering_index(\database_manager $dbman): void {
-    $daily = new xmldb_table('local_datcursoheatmap_daily');
+    $daily = new xmldb_table('local_datacurso_heatmap_daily');
 
     $oldcombined = new xmldb_index('courseid-cmid-userid-day', XMLDB_INDEX_UNIQUE,
         ['courseid', 'cmid', 'userid', 'day']);
@@ -184,7 +184,7 @@ function reorder_daily_covering_index(\database_manager $dbman): void {
  * @return void
  */
 function create_daily_hourly_state_tables(\database_manager $dbman): void {
-    $daily = new xmldb_table('local_datcursoheatmap_daily');
+    $daily = new xmldb_table('local_datacurso_heatmap_daily');
     $daily->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
     $daily->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
     $daily->add_field('cmid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
@@ -210,7 +210,7 @@ function create_daily_hourly_state_tables(\database_manager $dbman): void {
         $dbman->create_table($daily);
     }
 
-    $hourly = new xmldb_table('local_datcursoheatmap_hourly');
+    $hourly = new xmldb_table('local_datacurso_heatmap_hourly');
     $hourly->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
     $hourly->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
     $hourly->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
@@ -225,7 +225,7 @@ function create_daily_hourly_state_tables(\database_manager $dbman): void {
         $dbman->create_table($hourly);
     }
 
-    $state = new xmldb_table('local_datcursoheatmap_state');
+    $state = new xmldb_table('local_datacurso_heatmap_state');
     $state->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
     $state->add_field('name', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL, null, null);
     $state->add_field('value', XMLDB_TYPE_INTEGER, '18', null, XMLDB_NOTNULL, null, '0');
@@ -260,8 +260,8 @@ function seed_state_watermarks(\moodle_database $db): void {
         'backfilldone' => 0,
     ];
     foreach ($defaults as $name => $value) {
-        if (!$db->record_exists('local_datcursoheatmap_state', ['name' => $name])) {
-            $db->insert_record('local_datcursoheatmap_state', ['name' => $name, 'value' => $value]);
+        if (!$db->record_exists('local_datacurso_heatmap_state', ['name' => $name])) {
+            $db->insert_record('local_datacurso_heatmap_state', ['name' => $name, 'value' => $value]);
         }
     }
 }
@@ -269,7 +269,7 @@ function seed_state_watermarks(\moodle_database $db): void {
 /**
  * Apply the retention-related config defaults for this step, per design decision DD10.
  *
- * A genuinely fresh install ($oldversion === 0) is left alone: {@see \local_datcursoheatmap\local\config}
+ * A genuinely fresh install ($oldversion === 0) is left alone: {@see \local_datacurso_heatmap\local\config}
  * already defaults retentiondays to 14 when nothing is stored, so no explicit write is needed and
  * none is made. A site that already had this plugin installed before this step ($oldversion > 0)
  * must NOT silently start behaving as if retentiondays were 14 just because the new default
@@ -282,17 +282,17 @@ function seed_state_watermarks(\moodle_database $db): void {
  * @return void
  */
 function apply_retention_defaults(\moodle_database $db, int $oldversion): void {
-    if ($oldversion > 0 && get_config('local_datcursoheatmap', 'retentiondays') === false) {
-        set_config('retentiondays', 90, 'local_datcursoheatmap');
+    if ($oldversion > 0 && get_config('local_datacurso_heatmap', 'retentiondays') === false) {
+        set_config('retentiondays', 90, 'local_datacurso_heatmap');
     }
 
-    $flushinterval = get_config('local_datcursoheatmap', 'flushinterval');
+    $flushinterval = get_config('local_datacurso_heatmap', 'flushinterval');
     if ($flushinterval !== false && (int) $flushinterval === 20) {
-        set_config('flushinterval', 60, 'local_datcursoheatmap');
+        set_config('flushinterval', 60, 'local_datacurso_heatmap');
     }
 
-    if (get_config('local_datcursoheatmap', 'aggretentiondays') === false) {
-        set_config('aggretentiondays', 365, 'local_datcursoheatmap');
+    if (get_config('local_datacurso_heatmap', 'aggretentiondays') === false) {
+        set_config('aggretentiondays', 365, 'local_datacurso_heatmap');
     }
 }
 
@@ -311,19 +311,19 @@ function apply_retention_defaults(\moodle_database $db, int $oldversion): void {
  * @return void
  */
 function add_frustration_and_intervention_schema(\database_manager $dbman): void {
-    $logs = new xmldb_table('local_datcursoheatmap_logs');
+    $logs = new xmldb_table('local_datacurso_heatmap_logs');
     $elementkind = new xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, null, null, null);
     if (!$dbman->field_exists($logs, $elementkind)) {
         $dbman->add_field($logs, $elementkind);
     }
 
-    $daily = new xmldb_table('local_datcursoheatmap_daily');
+    $daily = new xmldb_table('local_datacurso_heatmap_daily');
     $dailydayindex = new xmldb_index('day', XMLDB_INDEX_NOTUNIQUE, ['day']);
     if (!$dbman->index_exists($daily, $dailydayindex)) {
         $dbman->add_index($daily, $dailydayindex);
     }
 
-    $frustkind = new xmldb_table('local_datcursoheatmap_frustkind');
+    $frustkind = new xmldb_table('local_datacurso_heatmap_frustkind');
     $frustkind->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
     $frustkind->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
     $frustkind->add_field('cmid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
@@ -341,7 +341,7 @@ function add_frustration_and_intervention_schema(\database_manager $dbman): void
         $dbman->create_table($frustkind);
     }
 
-    $interventions = new xmldb_table('local_datcursoheatmap_interventions');
+    $interventions = new xmldb_table('local_datacurso_heatmap_interventions');
     $interventions->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
     $interventions->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
     $interventions->add_field('cmid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
@@ -361,14 +361,14 @@ function add_frustration_and_intervention_schema(\database_manager $dbman): void
         $dbman->create_table($interventions);
     }
 
-    $intrecip = new xmldb_table('local_datcursoheatmap_intrecip');
+    $intrecip = new xmldb_table('local_datacurso_heatmap_intrecip');
     $intrecip->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
     $intrecip->add_field('interventionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
     $intrecip->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
     $intrecip->add_field('returnedat', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
     $intrecip->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
     $intrecip->add_key('interventionid', XMLDB_KEY_FOREIGN, ['interventionid'],
-        'local_datcursoheatmap_interventions', ['id']);
+        'local_datacurso_heatmap_interventions', ['id']);
     $intrecip->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
     // No separate index on userid alone: see the matching comment in install.xml -- the KEY
     // userid foreign key above already gets a supporting index on that column from the DB layer,

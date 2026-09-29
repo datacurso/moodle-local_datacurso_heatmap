@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -23,10 +23,10 @@ defined('MOODLE_INTERNAL') || die();
  * length immediately before the current range, rather than showing only a validation error the
  * first time it is opened.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\report::default_compare_range
+ * @covers \local_datacurso_heatmap\local\report::default_compare_range
  */
 final class report_compare_defaults_test extends \advanced_testcase {
     /** A 25-day range gets a 25-day "before" range ending the day before it starts. */

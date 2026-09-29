@@ -1,4 +1,4 @@
-# DataCurso Heatmap — `local_datcursoheatmap`
+# DataCurso Heatmap — `local_datacurso_heatmap`
 
 Plugin local de Moodle: telemetría de interacción por elemento (cmid/selectores canónicos,
 no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de calor.
@@ -17,8 +17,8 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
 
 - Fuente de verdad: `/home/user/projects/datcursoheatmap` (WSL). Raíz del repo = raíz del plugin.
   GitHub: `datacurso/datacursoheatmap` (renombrado el 28-sep-2026 desde `datcursoheatmap`; el
-  componente Moodle sigue siendo `local_datcursoheatmap` — cambiarlo exige reinstalar y pierde datos).
-- DDEV (`/home/user/projects/moodle-dev`) lo monta en `public/local/datcursoheatmap` vía
+  componente Moodle sigue siendo `local_datacurso_heatmap` — cambiarlo exige reinstalar y pierde datos).
+- DDEV (`/home/user/projects/moodle-dev`) lo monta en `public/local/datacurso_heatmap` vía
   `.ddev/docker-compose.heatmap.yaml` (bind mount activo desde el 26-sep-2026 03:43Z): lo que
   editás acá es lo que sirve el sitio, sin sincronizar nada.
 - DDEV es compartido con la suite ERP. Reinicios y cambios en `.ddev/` los coordina la sesión
@@ -57,7 +57,7 @@ no coordenadas X/Y) y reporte docente con iframe del curso pintado como mapa de 
 
 - Node (WSL no tiene node: correr desde Windows en `\\wsl$\Ubuntu\home\user\projects\datcursoheatmap`): `node --test tests/tracker_test.cjs tests/report_js_test.cjs tests/amd_loading_test.cjs`
 - PHPUnit (desde WSL, en el contenedor):
-  `cd /home/user/projects/moodle-dev && docker exec ddev-moodle-dev-web bash -c "cd /var/www/html/moodle && vendor/bin/phpunit --no-progress public/local/datcursoheatmap/tests/<archivo>_test.php"`
+  `cd /home/user/projects/moodle-dev && docker exec ddev-moodle-dev-web bash -c "cd /var/www/html/moodle && vendor/bin/phpunit --no-progress public/local/datacurso_heatmap/tests/<archivo>_test.php"`
   Listar archivos explícitamente (el directorio imprime "No tests executed").
   La BD de PHPUnit es compartida con otras sesiones: coordinar con `qa-lock.sh` si corresponde.
 - Desde Windows: `MSYS_NO_PATHCONV=1 wsl -d Ubuntu -- bash -s < script.sh` (no inlinear `$VAR`).

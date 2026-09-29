@@ -17,7 +17,7 @@
 /**
  * English strings for DataCurso Heatmap.
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -73,9 +73,9 @@ $string['compare:summary'] = 'Comparing {$a->currentfrom} – {$a->currentto} wi
 $string['compare:suppressed'] = 'Fewer than 5 contributing students in one of the two ranges: the comparison is hidden to protect their privacy.';
 $string['coursemap'] = 'Course activity map';
 $string['coursepage'] = 'Course page';
-$string['datcursoheatmap:intervene'] = 'Send follow-up interventions to students';
-$string['datcursoheatmap:track'] = 'Record own course interactions';
-$string['datcursoheatmap:viewreport'] = 'View aggregated course heatmaps';
+$string['datacurso_heatmap:intervene'] = 'Send follow-up interventions to students';
+$string['datacurso_heatmap:track'] = 'Record own course interactions';
+$string['datacurso_heatmap:viewreport'] = 'View aggregated course heatmaps';
 $string['datefrom'] = 'From';
 $string['dateto'] = 'To';
 $string['day:0'] = 'Sunday';

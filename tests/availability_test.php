@@ -14,17 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\availability;
+use local_datacurso_heatmap\local\availability;
 
 /**
  * The truth-table resolver for per-course/per-category heatmap availability.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\availability
+ * @covers \local_datacurso_heatmap\local\availability
  */
 final class availability_test extends \advanced_testcase {
     protected function tearDown(): void {
@@ -75,8 +75,8 @@ final class availability_test extends \advanced_testcase {
         $this->resetAfterTest();
         $c5 = $this->getDataGenerator()->create_course();
         $c9 = $this->getDataGenerator()->create_course();
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', $c5->id . ',' . $c9->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', $c5->id . ',' . $c9->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $this->assertFalse(availability::is_enabled($c5->id, (int) $c5->category));
@@ -89,8 +89,8 @@ final class availability_test extends \advanced_testcase {
         $this->resetAfterTest();
         $c5 = $this->getDataGenerator()->create_course();
         $c9 = $this->getDataGenerator()->create_course();
-        set_config('coursemode', 'only', 'local_datcursoheatmap');
-        set_config('courseids', (string) $c5->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'only', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $c5->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $this->assertFalse(availability::is_enabled($c9->id, (int) $c9->category));
@@ -102,8 +102,8 @@ final class availability_test extends \advanced_testcase {
         $parent = \core_course_category::create(['name' => 'Parent']);
         $child = \core_course_category::create(['name' => 'Child', 'parent' => $parent->id]);
         $course = $this->getDataGenerator()->create_course(['category' => $child->id]);
-        set_config('categorymode', 'hide', 'local_datcursoheatmap');
-        set_config('categoryids', (string) $parent->id, 'local_datcursoheatmap');
+        set_config('categorymode', 'hide', 'local_datacurso_heatmap');
+        set_config('categoryids', (string) $parent->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $this->assertFalse(availability::is_enabled($course->id, $child->id));
@@ -113,10 +113,10 @@ final class availability_test extends \advanced_testcase {
         $this->resetAfterTest();
         $category = \core_course_category::create(['name' => 'Cat']);
         $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
-        set_config('categorymode', 'only', 'local_datcursoheatmap');
-        set_config('categoryids', (string) $category->id, 'local_datcursoheatmap');
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        set_config('categorymode', 'only', 'local_datacurso_heatmap');
+        set_config('categoryids', (string) $category->id, 'local_datacurso_heatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $this->assertFalse(availability::is_enabled($course->id, $category->id));
@@ -135,8 +135,8 @@ final class availability_test extends \advanced_testcase {
     /** Normalization: a stored mode other than the 3 valid ones is treated as 'all'. */
     public function test_normalization_invalid_mode_falls_back_to_all(): void {
         $this->resetAfterTest();
-        set_config('coursemode', 'bogus', 'local_datcursoheatmap');
-        set_config('courseids', '5', 'local_datcursoheatmap');
+        set_config('coursemode', 'bogus', 'local_datacurso_heatmap');
+        set_config('courseids', '5', 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $rules = availability::rules();
@@ -146,8 +146,8 @@ final class availability_test extends \advanced_testcase {
     /** Normalization: an empty id list forces the effective mode back to 'all' (defensive fail-open). */
     public function test_normalization_empty_ids_forces_mode_all(): void {
         $this->resetAfterTest();
-        set_config('coursemode', 'only', 'local_datcursoheatmap');
-        set_config('courseids', '', 'local_datcursoheatmap');
+        set_config('coursemode', 'only', 'local_datacurso_heatmap');
+        set_config('courseids', '', 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $rules = availability::rules();
@@ -159,8 +159,8 @@ final class availability_test extends \advanced_testcase {
     public function test_deleted_course_id_no_longer_matches(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
         availability::reset_cache();
         $this->assertFalse(availability::is_enabled($course->id, (int) $course->category));
 
@@ -187,10 +187,10 @@ final class availability_test extends \advanced_testcase {
         $incategory = $this->getDataGenerator()->create_course(['category' => $category->id]);
         $outcategory = $this->getDataGenerator()->create_course(['category' => $other->id]);
 
-        set_config('coursemode', $cmode, 'local_datcursoheatmap');
-        set_config('courseids', $useknownc ? (string) $incategory->id : '', 'local_datcursoheatmap');
-        set_config('categorymode', $kmode, 'local_datcursoheatmap');
-        set_config('categoryids', $useknownk ? (string) $category->id : '', 'local_datcursoheatmap');
+        set_config('coursemode', $cmode, 'local_datacurso_heatmap');
+        set_config('courseids', $useknownc ? (string) $incategory->id : '', 'local_datacurso_heatmap');
+        set_config('categorymode', $kmode, 'local_datacurso_heatmap');
+        set_config('categoryids', $useknownk ? (string) $category->id : '', 'local_datacurso_heatmap');
         availability::reset_cache();
 
         // Cast: the generator's course ids are not guaranteed to already be ints, and the strict
@@ -254,8 +254,8 @@ final class availability_test extends \advanced_testcase {
         availability::reset_cache();
         $this->assertTrue(availability::is_enabled($course->id, (int) $course->category));
 
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
 
         $this->assertFalse(availability::is_enabled($course->id, (int) $course->category));
     }
@@ -263,8 +263,8 @@ final class availability_test extends \advanced_testcase {
     public function test_require_enabled_throws_for_disabled_course(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $course->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $course->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $this->expectException(\moodle_exception::class);
@@ -283,8 +283,8 @@ final class availability_test extends \advanced_testcase {
         $this->resetAfterTest();
         $enabled = $this->getDataGenerator()->create_course();
         $disabled = $this->getDataGenerator()->create_course();
-        set_config('coursemode', 'hide', 'local_datcursoheatmap');
-        set_config('courseids', (string) $disabled->id, 'local_datcursoheatmap');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $disabled->id, 'local_datacurso_heatmap');
         availability::reset_cache();
 
         $result = availability::filter_courseids([$enabled->id, $disabled->id]);

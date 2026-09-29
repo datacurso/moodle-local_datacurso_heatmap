@@ -14,16 +14,16 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
-use local_datcursoheatmap\local\config;
-use local_datcursoheatmap\local\report;
-use local_datcursoheatmap\local\snapshot_pending;
-use local_datcursoheatmap\local\tab_data;
-use local_datcursoheatmap\local\view_state;
-use local_datcursoheatmap\output\report_page;
+use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\tab_data;
+use local_datacurso_heatmap\local\view_state;
+use local_datacurso_heatmap\output\report_page;
 
 /**
  * Turns the SAME state/data/shaping the page already uses into a neutral {@see document} (design:
@@ -38,7 +38,7 @@ use local_datcursoheatmap\output\report_page;
  * (pre-split) private helpers as closely as the design allows; a genuine shape mismatch surfaces as
  * an integration failure once that batch lands, not a silent wrong export.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -60,7 +60,7 @@ final class exporter {
             $swatches
         );
         if ($legend) {
-            $legend[] = ['level' => 0, 'text' => self::NODATA_SYMBOL . ' ' . get_string('nodata', 'local_datcursoheatmap')];
+            $legend[] = ['level' => 0, 'text' => self::NODATA_SYMBOL . ' ' . get_string('nodata', 'local_datacurso_heatmap')];
         }
         return $legend;
     }
@@ -120,7 +120,7 @@ final class exporter {
             'calendar' => self::build_calendar($state, $reportpage),
             'compare' => self::build_compare($state, $reportpage),
             'findings' => self::build_findings($state, $reportpage),
-            default => throw new \coding_exception('local_datcursoheatmap: unknown export tab "' . $tab . '"'),
+            default => throw new \coding_exception('local_datacurso_heatmap: unknown export tab "' . $tab . '"'),
         };
     }
 
@@ -138,36 +138,36 @@ final class exporter {
         $dates = $tabinfo['dates'] ?? ['from' => '', 'to' => '', 'clamped' => false, 'maxdays' => 0];
 
         $lines = [
-            ['label' => get_string('export:filter:course', 'local_datcursoheatmap'), 'value' => format_string($course->fullname)],
-            ['label' => get_string('export:filter:tab', 'local_datcursoheatmap'), 'value' => get_string('tab:' . $tab, 'local_datcursoheatmap')],
+            ['label' => get_string('export:filter:course', 'local_datacurso_heatmap'), 'value' => format_string($course->fullname)],
+            ['label' => get_string('export:filter:tab', 'local_datacurso_heatmap'), 'value' => get_string('tab:' . $tab, 'local_datacurso_heatmap')],
         ];
 
         $period = ($dates['from'] ?? '') . ' → ' . ($dates['to'] ?? '');
         if (!empty($dates['clamped'])) {
-            $period .= ' (' . get_string('period:rangeclamped', 'local_datcursoheatmap', $dates['maxdays'] ?? 0) . ')';
+            $period .= ' (' . get_string('period:rangeclamped', 'local_datacurso_heatmap', $dates['maxdays'] ?? 0) . ')';
         }
         // Item 6d: on the compare tab, a bare "Período" next to a bare "Comparado con" reads as
         // ambiguous ("compared with which one?") -- label each range explicitly as "Período A"
         // (the CURRENT range, $dates) / "Período B" (the compare-with range, $state->compare()),
         // the same A/B language the page's own compare KPI cards use.
         if ($tab === 'compare') {
-            $lines[] = ['label' => get_string('export:compare:perioda', 'local_datcursoheatmap'), 'value' => $period];
+            $lines[] = ['label' => get_string('export:compare:perioda', 'local_datacurso_heatmap'), 'value' => $period];
         } else {
-            $lines[] = ['label' => get_string('export:filter:period', 'local_datcursoheatmap'), 'value' => $period];
+            $lines[] = ['label' => get_string('export:filter:period', 'local_datacurso_heatmap'), 'value' => $period];
         }
 
         if ($tab === 'compare') {
             $compare = $state->compare();
             if (!empty($compare['submitted'])) {
                 $comparerange = ($compare['from'] ?? '') . ' → ' . ($compare['to'] ?? '');
-                $lines[] = ['label' => get_string('export:compare:periodb', 'local_datcursoheatmap'), 'value' => $comparerange];
+                $lines[] = ['label' => get_string('export:compare:periodb', 'local_datacurso_heatmap'), 'value' => $comparerange];
             }
         }
 
         if (!empty($tabinfo['cohort'])) {
             $lines[] = [
-                'label' => get_string('export:filter:cohort', 'local_datcursoheatmap'),
-                'value' => get_string('cohort:' . $tabinfo['cohort'], 'local_datcursoheatmap'),
+                'label' => get_string('export:filter:cohort', 'local_datacurso_heatmap'),
+                'value' => get_string('cohort:' . $tabinfo['cohort'], 'local_datacurso_heatmap'),
             ];
         }
 
@@ -175,36 +175,36 @@ final class exporter {
         $groupid = (int) ($group['groupid'] ?? 0);
         $groupname = ($groupid > 0 && isset($group['groups'][$groupid]))
             ? $group['groups'][$groupid]->name
-            : get_string('cohort:all', 'local_datcursoheatmap');
-        $lines[] = ['label' => get_string('export:filter:group', 'local_datcursoheatmap'), 'value' => $groupname];
+            : get_string('cohort:all', 'local_datacurso_heatmap');
+        $lines[] = ['label' => get_string('export:filter:group', 'local_datacurso_heatmap'), 'value' => $groupname];
 
         if ($tab === 'map') {
             $lines[] = [
-                'label' => get_string('export:filter:metric', 'local_datcursoheatmap'),
-                'value' => get_string('metric:' . $state->metric(), 'local_datcursoheatmap'),
+                'label' => get_string('export:filter:metric', 'local_datacurso_heatmap'),
+                'value' => get_string('metric:' . $state->metric(), 'local_datacurso_heatmap'),
             ];
         }
         if ($tab === 'compare' && $state->cmpsort() !== '') {
             $lines[] = [
-                'label' => get_string('export:filter:sort', 'local_datcursoheatmap'),
-                'value' => get_string('export:sort:' . $state->cmpsort(), 'local_datcursoheatmap'),
+                'label' => get_string('export:filter:sort', 'local_datacurso_heatmap'),
+                'value' => get_string('export:sort:' . $state->cmpsort(), 'local_datacurso_heatmap'),
             ];
         }
 
         $fresh = report_page::freshness();
         if (!empty($fresh['freshnesstext'])) {
-            $lines[] = ['label' => get_string('export:filter:freshness', 'local_datcursoheatmap'), 'value' => $fresh['freshnesstext']];
+            $lines[] = ['label' => get_string('export:filter:freshness', 'local_datacurso_heatmap'), 'value' => $fresh['freshnesstext']];
         }
         global $USER;
         $lines[] = [
-            'label' => get_string('export:filter:generatedby', 'local_datcursoheatmap'),
+            'label' => get_string('export:filter:generatedby', 'local_datacurso_heatmap'),
             'value' => fullname($USER),
         ];
         $lines[] = [
-            'label' => get_string('export:filter:generated', 'local_datcursoheatmap'),
+            'label' => get_string('export:filter:generated', 'local_datacurso_heatmap'),
             'value' => userdate(time()) . ' (' . \core_date::get_user_timezone_object()->getName() . ')',
         ];
-        $lines[] = ['label' => get_string('export:filter:privacy', 'local_datcursoheatmap'), 'value' => (string) config::min_cohort_size()];
+        $lines[] = ['label' => get_string('export:filter:privacy', 'local_datacurso_heatmap'), 'value' => (string) config::min_cohort_size()];
 
         return $lines;
     }
@@ -226,7 +226,7 @@ final class exporter {
             fn(array $line): array => [cell::text($line['label'], true), cell::text($line['value'])],
             $headerlines
         );
-        return new section('filtros', get_string('export:sheet:filters', 'local_datcursoheatmap'), $columns, $rows, 0);
+        return new section('filtros', get_string('export:sheet:filters', 'local_datacurso_heatmap'), $columns, $rows, 0);
     }
 
     /**
@@ -253,18 +253,18 @@ final class exporter {
 
         $columns = [
             // Round-3 item 3: Sección ~25, Actividad ~40 (was 26/32).
-            ['label' => get_string('export:col:section', 'local_datcursoheatmap'), 'width' => 25.0, 'weight' => 2.0],
-            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 40.0, 'weight' => 3.0],
+            ['label' => get_string('export:col:section', 'local_datacurso_heatmap'), 'width' => 25.0, 'weight' => 2.0],
+            ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 3.0],
         ];
         foreach ($ordered as $metricname) {
-            $label = get_string('metric:' . $metricname, 'local_datcursoheatmap');
+            $label = get_string('metric:' . $metricname, 'local_datacurso_heatmap');
             // Item B: the SELECTED metric is the only coloured column (its own column is already
             // FIRST after Actividad, {@see self::$ordered}'s own array_merge([$current], ...)) --
             // marking its header too, in words, never colour alone, means a teacher who prints the
             // page in grayscale (or a screen reader) still knows which column the single legend
             // describes.
             if ($metricname === $current) {
-                $label = get_string('export:col:coloredmetric', 'local_datcursoheatmap', $label);
+                $label = get_string('export:col:coloredmetric', 'local_datacurso_heatmap', $label);
             }
             $columns[] = ['label' => $label, 'width' => 14.0, 'weight' => 1.5];
         }
@@ -272,7 +272,7 @@ final class exporter {
         $rows = [];
         $emptytext = null;
         if (!empty($ctx['suppressed'])) {
-            $emptytext = get_string('suppressedcohort', 'local_datcursoheatmap', config::min_cohort_size());
+            $emptytext = get_string('suppressedcohort', 'local_datacurso_heatmap', config::min_cohort_size());
         } else {
             foreach (($ctx['sections'] ?? []) as $node) {
                 array_push($rows, ...self::map_rows($node, $ordered, '', $current));
@@ -281,20 +281,20 @@ final class exporter {
                 $rows[] = self::map_cm_row($ctx['singlecm'], $ordered, '', 0, $current);
             }
             if (!$rows) {
-                $emptytext = get_string('nodata', 'local_datcursoheatmap');
+                $emptytext = get_string('nodata', 'local_datacurso_heatmap');
             }
         }
 
         $legend = self::legend_with_nodata($ctx['legendswatches'] ?? []);
 
         $mapsection = new section(
-            'map', get_string('export:sheet:map', 'local_datcursoheatmap'),
+            'map', get_string('export:sheet:map', 'local_datacurso_heatmap'),
             $columns, $rows, 1, [1, 2], $emptytext, false, $legend, 0.0,
             (string) ($ctx['legendunit'] ?? '')
         );
 
         return new document(
-            get_string('export:title', 'local_datcursoheatmap'),
+            get_string('export:title', 'local_datacurso_heatmap'),
             $headerlines,
             [$mapsection, self::filtros_section($headerlines)]
         );
@@ -336,7 +336,7 @@ final class exporter {
      * @param int $indent Visual indent depth for the activity name.
      * @param string $currentmetric The teacher's own selected metric (item B: only this column
      *      gets a heat fill -- the page and its single legend only ever describe ONE metric's
-     *      colour scale at a time, {@see \local_datcursoheatmap\output\report_page::legend_swatches()}).
+     *      colour scale at a time, {@see \local_datacurso_heatmap\output\report_page::legend_swatches()}).
      *      Every OTHER metric column still shows its real value/display text, just with no fill,
      *      never re-deriving or hiding the number itself.
      * @return cell[]
@@ -398,7 +398,7 @@ final class exporter {
         $rawtrend = $raw['trend'] ?? null;
         $ctx = $reportpage->calendar_context($rawgrid, $rawtrend, '');
 
-        $columns = [['label' => get_string('export:col:day', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 25.0]];
+        $columns = [['label' => get_string('export:col:day', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 25.0]];
         foreach (($ctx['hours'] ?? []) as $hour) {
             $columns[] = ['label' => (string) $hour['hour'], 'width' => 5.0, 'weight' => 10.5];
         }
@@ -407,8 +407,8 @@ final class exporter {
         $emptytext = null;
         if ($noaccess || !empty($ctx['suppressed']) || empty($ctx['available'])) {
             $emptytext = !empty($ctx['suppressed'])
-                ? get_string('calendar:suppressed', 'local_datcursoheatmap')
-                : get_string('calendar:unavailable', 'local_datcursoheatmap');
+                ? get_string('calendar:suppressed', 'local_datacurso_heatmap')
+                : get_string('calendar:unavailable', 'local_datacurso_heatmap');
         } else {
             foreach (($ctx['rows'] ?? []) as $daterow) {
                 $rowcells = [cell::text((string) $daterow['dayname'])];
@@ -426,15 +426,15 @@ final class exporter {
 
         $legend = self::legend_with_nodata($ctx['legendswatches'] ?? []);
         $calendarsection = new section(
-            'calendar', get_string('export:sheet:calendar', 'local_datcursoheatmap'),
+            'calendar', get_string('export:sheet:calendar', 'local_datacurso_heatmap'),
             $columns, $rows, 1, [1, 1], $emptytext, false, $legend, 4.6,
-            (string) ($ctx['legendunit'] ?? get_string('unitlabel:calendar:date', 'local_datcursoheatmap'))
+            (string) ($ctx['legendunit'] ?? get_string('unitlabel:calendar:date', 'local_datacurso_heatmap'))
         );
 
         $trendsection = self::trend_section($rawtrend);
 
         return new document(
-            get_string('export:title', 'local_datcursoheatmap'),
+            get_string('export:title', 'local_datacurso_heatmap'),
             $headerlines,
             [$calendarsection, $trendsection, self::filtros_section($headerlines)]
         );
@@ -449,26 +449,26 @@ final class exporter {
      */
     private static function trend_section(?array $rawtrend): section {
         $columns = [
-            ['label' => get_string('export:col:date', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.0],
-            ['label' => get_string('export:col:activestudents', 'local_datcursoheatmap'), 'width' => 16.0, 'weight' => 1.0],
+            ['label' => get_string('export:col:date', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.0],
+            ['label' => get_string('export:col:activestudents', 'local_datacurso_heatmap'), 'width' => 16.0, 'weight' => 1.0],
         ];
         if ($rawtrend === null || empty($rawtrend['available'])) {
             return new section(
-                'trend', get_string('export:sheet:trend', 'local_datcursoheatmap'), $columns, [],
-                1, null, get_string('nodata', 'local_datcursoheatmap')
+                'trend', get_string('export:sheet:trend', 'local_datacurso_heatmap'), $columns, [],
+                1, null, get_string('nodata', 'local_datacurso_heatmap')
             );
         }
         if (!empty($rawtrend['suppressed'])) {
             return new section(
-                'trend', get_string('export:sheet:trend', 'local_datcursoheatmap'), $columns, [],
-                1, null, get_string('calendar:suppressed', 'local_datcursoheatmap')
+                'trend', get_string('export:sheet:trend', 'local_datacurso_heatmap'), $columns, [],
+                1, null, get_string('calendar:suppressed', 'local_datacurso_heatmap')
             );
         }
         $rows = array_map(
             fn(array $day): array => [cell::text((string) $day['date']), cell::number((string) $day['count'], (float) $day['count'])],
             $rawtrend['days'] ?? []
         );
-        return new section('trend', get_string('export:sheet:trend', 'local_datcursoheatmap'), $columns, $rows);
+        return new section('trend', get_string('export:sheet:trend', 'local_datacurso_heatmap'), $columns, $rows);
     }
 
     /**
@@ -490,15 +490,15 @@ final class exporter {
         $columns = [
             // Round-3 item 3: Sección ~25, Actividad ~40; reach columns are a metric like the map's
             // own, so the same ~14 width.
-            ['label' => get_string('export:col:section', 'local_datcursoheatmap'), 'width' => 25.0, 'weight' => 2.0],
-            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 40.0, 'weight' => 2.6],
-            ['label' => get_string('export:col:reachbefore', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.2],
-            ['label' => get_string('export:col:reachafter', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.2],
-            ['label' => get_string('export:col:viewsbefore', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
-            ['label' => get_string('export:col:viewsafter', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
-            ['label' => get_string('export:col:timebefore', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.4],
-            ['label' => get_string('export:col:timeafter', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.4],
-            ['label' => get_string('export:col:delta', 'local_datcursoheatmap'), 'width' => 12.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:section', 'local_datacurso_heatmap'), 'width' => 25.0, 'weight' => 2.0],
+            ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 2.6],
+            ['label' => get_string('export:col:reachbefore', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:reachafter', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:viewsbefore', 'local_datacurso_heatmap'), 'width' => 12.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:viewsafter', 'local_datacurso_heatmap'), 'width' => 12.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:timebefore', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.4],
+            ['label' => get_string('export:col:timeafter', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.4],
+            ['label' => get_string('export:col:delta', 'local_datacurso_heatmap'), 'width' => 12.0, 'weight' => 1.2],
         ];
 
         // Item 6a: per-row reach % before/after, mirroring EXACTLY {@see report_page::export_compare()}'s
@@ -514,9 +514,9 @@ final class exporter {
         $rows = [];
         $emptytext = null;
         if ($noaccess || $ctx === null) {
-            $emptytext = get_string('nodata', 'local_datcursoheatmap');
+            $emptytext = get_string('nodata', 'local_datacurso_heatmap');
         } else if (!empty($ctx['suppressed'])) {
-            $emptytext = get_string('suppressedcohort', 'local_datcursoheatmap', config::min_cohort_size());
+            $emptytext = get_string('suppressedcohort', 'local_datacurso_heatmap', config::min_cohort_size());
         } else {
             $sorted = self::apply_cmpsort($ctx['rows'] ?? [], $state->cmpsort());
             foreach ($sorted as $row) {
@@ -546,7 +546,7 @@ final class exporter {
                 ];
             }
             if (!$rows) {
-                $emptytext = get_string('nodata', 'local_datcursoheatmap');
+                $emptytext = get_string('nodata', 'local_datacurso_heatmap');
             }
         }
 
@@ -557,16 +557,16 @@ final class exporter {
             $sections[] = self::compare_kpi_section($ctx['kpi'] ?? []);
         }
         $sections[] = new section(
-            'compare', get_string('export:sheet:compare', 'local_datcursoheatmap'), $columns, $rows, 1, [1, 3], $emptytext
+            'compare', get_string('export:sheet:compare', 'local_datacurso_heatmap'), $columns, $rows, 1, [1, 3], $emptytext
         );
         $sections[] = self::filtros_section($headerlines);
 
-        return new document(get_string('export:title', 'local_datcursoheatmap'), $headerlines, $sections);
+        return new document(get_string('export:title', 'local_datacurso_heatmap'), $headerlines, $sections);
     }
 
     /**
      * The compare tab's KPI summary block (item 6c): avg reach before/after + delta, avg time --
-     * the SAME numbers {@see \local_datcursoheatmap\output\report_page::export_compare()}'s own
+     * the SAME numbers {@see \local_datacurso_heatmap\output\report_page::export_compare()}'s own
      * `kpi` sub-array already carries for the on-screen KPI cards (templates/compare.mustache).
      *
      * @param array $kpi export_compare()'s own `kpi` array.
@@ -580,7 +580,7 @@ final class exporter {
         $avgreachdelta = !empty($kpi['avgreachdeltapositive']);
         $rows = [
             [
-                cell::text(get_string('compare:kpi:avgreach', 'local_datcursoheatmap'), true),
+                cell::text(get_string('compare:kpi:avgreach', 'local_datacurso_heatmap'), true),
                 cell::delta(
                     ($kpi['avgreachbefore'] ?? 0) . '% → ' . ($kpi['avgreachafter'] ?? 0) . '% ('
                         . ($kpi['avgreachdeltadisplay'] ?? '') . ')',
@@ -589,15 +589,15 @@ final class exporter {
                 ),
             ],
             [
-                cell::text(get_string('compare:kpi:avgtime', 'local_datcursoheatmap'), true),
+                cell::text(get_string('compare:kpi:avgtime', 'local_datacurso_heatmap'), true),
                 cell::text(($kpi['avgtimebefore'] ?? '') . ' → ' . ($kpi['avgtimeafter'] ?? '')),
             ],
             [
-                cell::text(get_string('compare:kpi:bigdrops', 'local_datcursoheatmap'), true),
+                cell::text(get_string('compare:kpi:bigdrops', 'local_datacurso_heatmap'), true),
                 cell::number((string) ($kpi['bigdropcount'] ?? 0), (float) ($kpi['bigdropcount'] ?? 0)),
             ],
         ];
-        return new section('comparekpi', get_string('export:sheet:comparekpi', 'local_datcursoheatmap'), $columns, $rows, 0);
+        return new section('comparekpi', get_string('export:sheet:comparekpi', 'local_datacurso_heatmap'), $columns, $rows, 0);
     }
 
     /**
@@ -614,8 +614,8 @@ final class exporter {
             return '';
         }
         $key = $prefix . $code;
-        return get_string_manager()->string_exists($key, 'local_datcursoheatmap')
-            ? get_string($key, 'local_datcursoheatmap')
+        return get_string_manager()->string_exists($key, 'local_datacurso_heatmap')
+            ? get_string($key, 'local_datacurso_heatmap')
             : $code;
     }
 
@@ -666,19 +666,19 @@ final class exporter {
         $ctx = $reportpage->findings_context($raw['findings'] ?? [], $raw['trend'] ?? [], $modinfo);
 
         $columns = [
-            ['label' => get_string('export:col:severity', 'local_datcursoheatmap'), 'width' => 14.0, 'weight' => 1.2],
-            ['label' => get_string('export:col:type', 'local_datcursoheatmap'), 'width' => 18.0, 'weight' => 1.4],
+            ['label' => get_string('export:col:severity', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:type', 'local_datacurso_heatmap'), 'width' => 18.0, 'weight' => 1.4],
             // Round-3 item 3: Actividad ~40 (was 28); Hallazgo ~60 WITH wrap (was 50, no wrap --
             // a 60-char-wide column of unwrapped prose just runs off the edge of the sheet).
-            ['label' => get_string('export:col:activity', 'local_datcursoheatmap'), 'width' => 40.0, 'weight' => 2.2],
-            ['label' => get_string('export:col:finding', 'local_datcursoheatmap'), 'width' => 60.0, 'weight' => 3.5, 'wrap' => true],
-            ['label' => get_string('export:col:causes', 'local_datcursoheatmap'), 'width' => 30.0, 'weight' => 2.2],
+            ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 2.2],
+            ['label' => get_string('export:col:finding', 'local_datacurso_heatmap'), 'width' => 60.0, 'weight' => 3.5, 'wrap' => true],
+            ['label' => get_string('export:col:causes', 'local_datacurso_heatmap'), 'width' => 30.0, 'weight' => 2.2],
         ];
 
         $rows = [];
         $emptytext = null;
         if ($noaccess) {
-            $emptytext = get_string('nodata', 'local_datcursoheatmap');
+            $emptytext = get_string('nodata', 'local_datacurso_heatmap');
         } else {
             $groups = $ctx['findingsgroups'] ?? [];
             foreach ($groups as $group) {
@@ -704,16 +704,16 @@ final class exporter {
             if (!$rows) {
                 // Item 7: the page's own empty state (`finding:empty`, {@see templates/findings.mustache}),
                 // never the generic "nodata" (which is the map/calendar tab's own wording).
-                $emptytext = get_string('finding:empty', 'local_datcursoheatmap');
+                $emptytext = get_string('finding:empty', 'local_datacurso_heatmap');
             }
         }
 
         $findingssection = new section(
-            'findings', get_string('export:sheet:findings', 'local_datcursoheatmap'), $columns, $rows, 1, null, $emptytext
+            'findings', get_string('export:sheet:findings', 'local_datacurso_heatmap'), $columns, $rows, 1, null, $emptytext
         );
 
         return new document(
-            get_string('export:title', 'local_datcursoheatmap'),
+            get_string('export:title', 'local_datacurso_heatmap'),
             $headerlines,
             [$findingssection, self::filtros_section($headerlines)]
         );

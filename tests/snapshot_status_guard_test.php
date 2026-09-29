@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
 /**
  * Source-order guard for ajax/snapshot_status.php (design/Enforcement #11): this AJAX_SCRIPT
@@ -23,10 +23,10 @@ namespace local_datcursoheatmap;
  * required statement order: `require_sesskey()` BEFORE `availability::require_enabled(...)`, which
  * itself must run before the group filter / snapshot status lookup.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\availability
+ * @covers \local_datacurso_heatmap\local\availability
  */
 final class snapshot_status_guard_test extends \advanced_testcase {
     /** availability::require_enabled() must run after require_sesskey() and before the status lookup. */
@@ -36,7 +36,7 @@ final class snapshot_status_guard_test extends \advanced_testcase {
         $availabilityposition = strpos($source, 'availability::require_enabled(');
         $statusposition = strpos($source, 'availability::status(') !== false
             ? strpos($source, 'availability::status(')
-            : strpos($source, '\local_datcursoheatmap\local\snapshot::status(');
+            : strpos($source, '\local_datacurso_heatmap\local\snapshot::status(');
 
         $this->assertNotFalse($sesskeyposition, 'snapshot_status.php must call require_sesskey()');
         $this->assertNotFalse($availabilityposition, 'snapshot_status.php must call availability::require_enabled()');

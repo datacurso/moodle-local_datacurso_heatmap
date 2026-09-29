@@ -14,14 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Intervention candidate lists and the send/revalidation pipeline (spec P4).
  *
- * Every public entry point re-checks `local/datcursoheatmap:intervene` itself (never trusts a
+ * Every public entry point re-checks `local/datacurso_heatmap:intervene` itself (never trusts a
  * caller to have done it) and re-derives the candidate list from the CURRENT database state, never
  * from a client-supplied list, so a manipulated payload can never widen who gets contacted (spec
  * P4/Server-Side Revalidation).
@@ -33,7 +33,7 @@ defined('MOODLE_INTERNAL') || die();
  * explicitly optional). {@see self::match_criterion()} is written as a switch so a future criterion
  * (e.g. low scroll, cohort gap) is a pure addition here plus in the UI, never a redesign.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -53,7 +53,7 @@ final class intervention {
      */
     public static function require_intervene(int $courseid): \context_course {
         $context = \context_course::instance($courseid);
-        require_capability('local/datcursoheatmap:intervene', $context);
+        require_capability('local/datacurso_heatmap:intervene', $context);
         availability::require_enabled($courseid);
         return $context;
     }
@@ -67,7 +67,7 @@ final class intervention {
      */
     public static function validate_criterion(string $criterion): void {
         if (!in_array($criterion, self::VALID_CRITERIA, true)) {
-            throw new \moodle_exception('invalidinterventioncriterion', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidinterventioncriterion', 'local_datacurso_heatmap');
         }
     }
 
@@ -98,11 +98,11 @@ final class intervention {
         self::require_intervene($course->id);
         self::validate_criterion($criterion);
         if ($cmid <= 0) {
-            throw new \moodle_exception('invalidinterventiontarget', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidinterventiontarget', 'local_datacurso_heatmap');
         }
         $modinfo = get_fast_modinfo($course);
         if (!isset($modinfo->cms[$cmid])) {
-            throw new \moodle_exception('invalidinterventiontarget', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidinterventiontarget', 'local_datacurso_heatmap');
         }
 
         // report::group_filter() enforces the exact same "separate groups + no accessallgroups"
@@ -162,9 +162,9 @@ final class intervention {
      * "Has not opened this activity yet" (spec P4 scope): trackable population minus every student
      * with any reach signal (views/seconds/clicks, same signal {@see report::fold_matrix_rows()}
      * folds into `reach`) on this cmid within the window. Queried directly against
-     * `local_datcursoheatmap_daily` rather than {@see report::matrix()} (whose folded output never
+     * `local_datacurso_heatmap_daily` rather than {@see report::matrix()} (whose folded output never
      * carries individual userids, by design, DD14) -- the same per-user query shape
-     * {@see \local_datcursoheatmap\local\findings}'s own `low_scroll()` already uses for the same
+     * {@see \local_datacurso_heatmap\local\findings}'s own `low_scroll()` already uses for the same
      * reason.
      *
      * @param \stdClass $course Course record.
@@ -181,7 +181,7 @@ final class intervention {
         if (!$trackable) {
             return [];
         }
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             // Pre-P0-upgrade site: no aggregate to check reach against, so nobody can be said to
             // have "not viewed" it from this data source. Safer to return no candidates than a
             // false positive for every trackable user.
@@ -191,7 +191,7 @@ final class intervention {
         [$insql, $params] = $DB->get_in_or_equal($trackable, SQL_PARAMS_NAMED, 'user');
         $params += ['courseid' => $course->id, 'cmid' => $cmid, 'end' => $end, 'periodstart' => $start - DAYSECS];
         $sql = "SELECT DISTINCT userid
-                  FROM {local_datcursoheatmap_daily}
+                  FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND cmid = :cmid AND day < :end AND day > :periodstart
                        AND userid $insql AND (views > 0 OR seconds > 0 OR clicks > 0)";
         $reached = array_map('intval', $DB->get_fieldset_sql($sql, $params));
@@ -237,7 +237,7 @@ final class intervention {
         $subject = trim($subject);
         $body = trim($body);
         if ($subject === '' || $body === '') {
-            throw new \moodle_exception('invalidinterventionmessage', 'local_datcursoheatmap');
+            throw new \moodle_exception('invalidinterventionmessage', 'local_datacurso_heatmap');
         }
 
         // Full server-side revalidation (spec P4): recompute the candidate set NOW, from scratch,
@@ -248,10 +248,10 @@ final class intervention {
         $selected = array_values(array_unique(array_map('intval', $selectedids)));
         $recipientids = array_values(array_intersect($currentids, $selected));
         if (!$recipientids) {
-            throw new \moodle_exception('nointerventionrecipients', 'local_datcursoheatmap');
+            throw new \moodle_exception('nointerventionrecipients', 'local_datacurso_heatmap');
         }
         if (count($recipientids) > config::intervention_max_recipients()) {
-            throw new \moodle_exception('toomanyinterventionrecipients', 'local_datcursoheatmap',
+            throw new \moodle_exception('toomanyinterventionrecipients', 'local_datacurso_heatmap',
                 '', config::intervention_max_recipients());
         }
 
@@ -263,13 +263,13 @@ final class intervention {
         // still actually exist.
         $recipientids = array_values(array_intersect($recipientids, array_keys($recipientusers)));
         if (!$recipientids) {
-            throw new \moodle_exception('nointerventionrecipients', 'local_datcursoheatmap');
+            throw new \moodle_exception('nointerventionrecipients', 'local_datacurso_heatmap');
         }
 
         $interventionid = null;
         $transaction = $DB->start_delegated_transaction();
         try {
-            $interventionid = $DB->insert_record('local_datcursoheatmap_interventions', (object) [
+            $interventionid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
                 'courseid' => $course->id,
                 'cmid' => $cmid,
                 'criterion' => $criterion,
@@ -281,7 +281,7 @@ final class intervention {
                 'closedat' => null,
             ]);
             foreach ($recipientids as $userid) {
-                $DB->insert_record('local_datcursoheatmap_intrecip', (object) [
+                $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
                     'interventionid' => $interventionid,
                     'userid' => $userid,
                     'returnedat' => null,
@@ -297,7 +297,7 @@ final class intervention {
         $sent = 0;
         foreach ($recipientids as $userid) {
             $message = new \core\message\message();
-            $message->component = 'local_datcursoheatmap';
+            $message->component = 'local_datacurso_heatmap';
             $message->name = 'intervention';
             $message->userfrom = $USER;
             $message->userto = $recipientusers[$userid];
@@ -318,7 +318,7 @@ final class intervention {
             }
         }
 
-        \local_datcursoheatmap\event\intervention_sent::create([
+        \local_datacurso_heatmap\event\intervention_sent::create([
             'context' => $context,
             'objectid' => $interventionid,
             'other' => [
@@ -344,28 +344,28 @@ final class intervention {
     private static function check_rate_limits(int $courseid, int $cmid, string $criterion): void {
         global $DB, $USER;
 
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_interventions')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_interventions')) {
             return;
         }
 
         $cooldownsince = time() - config::intervention_cooldown_seconds();
         $recent = $DB->record_exists_select(
-            'local_datcursoheatmap_interventions',
+            'local_datacurso_heatmap_interventions',
             'courseid = :courseid AND cmid = :cmid AND criterion = :criterion AND timecreated >= :since',
             ['courseid' => $courseid, 'cmid' => $cmid, 'criterion' => $criterion, 'since' => $cooldownsince]
         );
         if ($recent) {
-            throw new \moodle_exception('interventioncooldown', 'local_datcursoheatmap');
+            throw new \moodle_exception('interventioncooldown', 'local_datacurso_heatmap');
         }
 
         $daystart = time() - DAYSECS;
         $sendstoday = $DB->count_records_select(
-            'local_datcursoheatmap_interventions',
+            'local_datacurso_heatmap_interventions',
             'courseid = :courseid AND senderid = :senderid AND timecreated >= :since',
             ['courseid' => $courseid, 'senderid' => $USER->id, 'since' => $daystart]
         );
         if ($sendstoday >= config::intervention_max_per_day()) {
-            throw new \moodle_exception('toomanyinterventionstoday', 'local_datcursoheatmap');
+            throw new \moodle_exception('toomanyinterventionstoday', 'local_datacurso_heatmap');
         }
     }
 
@@ -381,11 +381,11 @@ final class intervention {
      */
     public static function history_for_course(int $courseid): array {
         global $DB;
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_interventions')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_interventions')) {
             return [];
         }
         $records = $DB->get_records_select(
-            'local_datcursoheatmap_interventions',
+            'local_datacurso_heatmap_interventions',
             'courseid = :courseid AND closedat IS NOT NULL',
             ['courseid' => $courseid],
             'timecreated DESC'

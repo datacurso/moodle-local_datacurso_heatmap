@@ -21,7 +21,7 @@
  * pattern. The active tab is remembered in the URL hash so a reload (including a filter form's
  * plain GET submit) keeps the same tab selected.
  *
- * @module     local_datcursoheatmap/tabs
+ * @module     local_datacurso_heatmap/tabs
  * @copyright  2026 DataCurso
  * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -33,7 +33,7 @@ const HASH_PREFIX = '#dchm-tab=';
  * Initialise the tablist.
  */
 export const init = () => {
-    const root = document.querySelector('[data-region="datcursoheatmap-report"]');
+    const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.tabsInitialised) {
         return;
     }

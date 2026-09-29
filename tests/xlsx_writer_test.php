@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -27,12 +27,12 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
  * colours, the freeze pane, and that a formula-looking string is stored as TEXT, never a formula
  * (design's own binding "write() is FORBIDDEN" constraint / formula injection).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\export\xlsx_writer
- * @covers \local_datcursoheatmap\local\export\workbook
- * @covers \local_datcursoheatmap\local\export\worksheet
+ * @covers \local_datacurso_heatmap\local\export\xlsx_writer
+ * @covers \local_datacurso_heatmap\local\export\workbook
+ * @covers \local_datacurso_heatmap\local\export\worksheet
  */
 final class xlsx_writer_test extends \basic_testcase {
     /** @var string[] Temp files to clean up. */

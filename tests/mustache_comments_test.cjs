@@ -20,7 +20,7 @@
  * "Example context" (and the doc prose "keeps a future AI-provider string") appearing in the
  * would-be-rendered remainder.
  *
- * Run: node --test public/local/datcursoheatmap/tests/mustache_comments_test.cjs
+ * Run: node --test public/local/datacurso_heatmap/tests/mustache_comments_test.cjs
  */
 'use strict';
 

@@ -17,7 +17,7 @@
 /**
  * Course integration for DataCurso Heatmap.
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -27,22 +27,22 @@ defined('MOODLE_INTERNAL') || die();
  * Include the tracker only in a course view or one of its activity pages.
  *
  * Called by the supported output hook, not the deprecated
- * local_datcursoheatmap_before_standard_html_head callback.
+ * local_datacurso_heatmap_before_standard_html_head callback.
  */
-function local_datcursoheatmap_inject_tracker(): void {
+function local_datacurso_heatmap_inject_tracker(): void {
     global $COURSE, $PAGE, $USER;
 
     if (during_initial_install() || !isloggedin() || isguestuser() || empty($COURSE->id) || $COURSE->id == SITEID) {
         return;
     }
-    if (!\local_datcursoheatmap\local\config::is_enabled()) {
+    if (!\local_datacurso_heatmap\local\config::is_enabled()) {
         return;
     }
-    $types = \local_datcursoheatmap\local\config::track_types();
+    $types = \local_datacurso_heatmap\local\config::track_types();
     if (!$types) {
         return;
     }
-    if (!\local_datcursoheatmap\local\availability::is_enabled((int) $COURSE->id, (int) ($COURSE->category ?? 0))) {
+    if (!\local_datacurso_heatmap\local\availability::is_enabled((int) $COURSE->id, (int) ($COURSE->category ?? 0))) {
         return;
     }
 
@@ -58,8 +58,8 @@ function local_datcursoheatmap_inject_tracker(): void {
 
     $context = context_course::instance($COURSE->id);
     if (is_role_switched($COURSE->id) || !is_enrolled($context, $USER, '', true) ||
-            !has_capability('local/datcursoheatmap:track', $context) ||
-            has_capability('local/datcursoheatmap:viewreport', $context)) {
+            !has_capability('local/datacurso_heatmap:track', $context) ||
+            has_capability('local/datacurso_heatmap:viewreport', $context)) {
         return;
     }
 
@@ -68,13 +68,13 @@ function local_datcursoheatmap_inject_tracker(): void {
         return;
     }
 
-    $PAGE->requires->js_call_amd('local_datcursoheatmap/tracker', 'init', [[
+    $PAGE->requires->js_call_amd('local_datacurso_heatmap/tracker', 'init', [[
         'courseid' => (int)$COURSE->id,
         'cmid' => (int)$cm->id,
         'sesskey' => sesskey(),
-        'endpoint' => (new moodle_url('/local/datcursoheatmap/ajax/save_batch.php'))->out(false),
-        'interval' => \local_datcursoheatmap\local\config::flush_interval() * 1000,
-        'idle' => \local_datcursoheatmap\local\config::idle_timeout() * 1000,
+        'endpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/save_batch.php'))->out(false),
+        'interval' => \local_datacurso_heatmap\local\config::flush_interval() * 1000,
+        'idle' => \local_datacurso_heatmap\local\config::idle_timeout() * 1000,
         'types' => $types,
     ]]);
 }
@@ -86,23 +86,23 @@ function local_datcursoheatmap_inject_tracker(): void {
  * @param stdClass $course Course record.
  * @param context_course $context Course context.
  */
-function local_datcursoheatmap_extend_navigation_course(
+function local_datacurso_heatmap_extend_navigation_course(
     navigation_node $navigation,
     stdClass $course,
     context_course $context
 ): void {
-    if ($course->id == SITEID || !has_capability('local/datcursoheatmap:viewreport', $context)) {
+    if ($course->id == SITEID || !has_capability('local/datacurso_heatmap:viewreport', $context)) {
         return;
     }
-    if (!\local_datcursoheatmap\local\availability::is_enabled((int) $course->id, (int) ($course->category ?? 0))) {
+    if (!\local_datacurso_heatmap\local\availability::is_enabled((int) $course->id, (int) ($course->category ?? 0))) {
         return;
     }
     $navigation->add(
-        get_string('pluginname', 'local_datcursoheatmap'),
-        new moodle_url('/local/datcursoheatmap/view.php', ['courseid' => $course->id]),
+        get_string('pluginname', 'local_datacurso_heatmap'),
+        new moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $course->id]),
         navigation_node::TYPE_CUSTOM,
         null,
-        'local_datcursoheatmap',
+        'local_datacurso_heatmap',
         new pix_icon('i/report', '')
     );
 }

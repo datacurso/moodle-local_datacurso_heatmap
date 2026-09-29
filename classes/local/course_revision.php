@@ -14,18 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Per-course revision and dirty-tracking, backing {@see snapshot}'s freshness check.
  *
- * Every method is guarded by `table_exists('local_datcursoheatmap_crev')`, since this schema lands
+ * Every method is guarded by `table_exists('local_datacurso_heatmap_crev')`, since this schema lands
  * only with the 2026092900 upgrade savepoint: the tree is bind-mounted live before that bump, so
  * on a not-yet-upgraded site every method here is a clean no-op / safe default, exactly matching
  * this plugin's every other "new table added this batch" convention (see e.g.
- * {@see \local_datcursoheatmap\local\aggregator::run()}'s own `wm_rawid` guard).
+ * {@see \local_datacurso_heatmap\local\aggregator::run()}'s own `wm_rawid` guard).
  *
  * `datarev` is bumped ({@see self::bump()}) whenever a merge actually changes this course's data
  * (raw/log/hourly stage, or a grade fingerprint flip) -- it is what {@see snapshot}'s freshness
@@ -33,13 +33,13 @@ defined('MOODLE_INTERNAL') || die();
  * weaker signal: "please rebuild soon" without necessarily meaning the data actually changed (e.g.
  * a manual "Actualizar ahora" click wants a fresher `builtat` label even when nothing changed).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class course_revision {
     /** @var string Table storing one row per course. */
-    private const TABLE = 'local_datcursoheatmap_crev';
+    private const TABLE = 'local_datacurso_heatmap_crev';
 
     /** @var int Minimum seconds between two accepted `touch_viewed()` writes for the same course. */
     private const TOUCH_THROTTLE_SECONDS = HOURSECS;
@@ -49,7 +49,7 @@ final class course_revision {
 
     /**
      * Clear the per-request memoization of {@see self::get()}. Tests call this the same way
-     * {@see \local_datcursoheatmap\local\population::reset_cache()} is called: a plain static, not
+     * {@see \local_datacurso_heatmap\local\population::reset_cache()} is called: a plain static, not
      * touched by {@see \advanced_testcase::resetAfterTest()}'s DB rollback.
      *
      * @return void
@@ -195,7 +195,7 @@ final class course_revision {
 
     /**
      * Record that a teacher just viewed this course's report, throttled to at most once per hour
-     * (mirrors {@see \local_datcursoheatmap\local\refresh}'s own per-course throttle convention) so
+     * (mirrors {@see \local_datacurso_heatmap\local\refresh}'s own per-course throttle convention) so
      * a busy course does not turn this into a write on every single page render.
      *
      * @param int $courseid Course ID.

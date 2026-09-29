@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -24,7 +24,7 @@ defined('MOODLE_INTERNAL') || die();
  * generated-at date, replacing TCPDF's own default "Powered by TCPDF (www.tcpdf.org)" footer --
  * TCPDF has no setter for that text, overriding Footer() is the documented way to replace it.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -52,7 +52,7 @@ final class heatmap_pdf extends \pdf {
      * @return void
      */
     public function Footer(): void { // phpcs:ignore moodle.NamingConventions.ValidFunctionName.LowercaseMethod
-        $text = get_string('export:footer', 'local_datcursoheatmap', (object) [
+        $text = get_string('export:footer', 'local_datacurso_heatmap', (object) [
             'page' => $this->getAliasNumPage(),
             'total' => $this->getAliasNbPages(),
             'course' => $this->footercourse,

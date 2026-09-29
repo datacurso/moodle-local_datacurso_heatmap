@@ -1,4 +1,4 @@
-/* EN/ES string-key parity for local_datcursoheatmap (design task 2.1: "new lang_parity_test.cjs
+/* EN/ES string-key parity for local_datacurso_heatmap (design task 2.1: "new lang_parity_test.cjs
    asserting en/es key sets are equal" -- none existed before this change). Parses both lang files
    as plain text (this plugin's Node toolchain has no PHP interpreter available), extracting every
    `$string['key'] = ...;` assignment key -- good enough since neither file uses any other way of
@@ -15,7 +15,7 @@ const plugin = path.resolve(__dirname, '..');
 /**
  * Extract every `$string['key']` identifier assigned in a Moodle lang file.
  *
- * @param {string} file Absolute path to a lang/<lang>/local_datcursoheatmap.php file.
+ * @param {string} file Absolute path to a lang/<lang>/local_datacurso_heatmap.php file.
  * @return {string[]} Every key found, in file order (duplicates kept as-is).
  */
 function extractKeys(file) {
@@ -30,8 +30,8 @@ function extractKeys(file) {
 }
 
 test('lang/en and lang/es define the exact same set of string keys', () => {
-    const enkeys = extractKeys(path.join(plugin, 'lang/en/local_datcursoheatmap.php'));
-    const eskeys = extractKeys(path.join(plugin, 'lang/es/local_datcursoheatmap.php'));
+    const enkeys = extractKeys(path.join(plugin, 'lang/en/local_datacurso_heatmap.php'));
+    const eskeys = extractKeys(path.join(plugin, 'lang/es/local_datacurso_heatmap.php'));
 
     assert.ok(enkeys.length > 0, 'sanity: the EN lang file must yield at least one key');
 
@@ -46,7 +46,7 @@ test('lang/en and lang/es define the exact same set of string keys', () => {
 
 test('neither lang file defines the same key twice', () => {
     for (const lang of ['en', 'es']) {
-        const keys = extractKeys(path.join(plugin, `lang/${lang}/local_datcursoheatmap.php`));
+        const keys = extractKeys(path.join(plugin, `lang/${lang}/local_datacurso_heatmap.php`));
         const seen = new Set();
         const duplicates = [];
         keys.forEach(key => {
@@ -60,8 +60,8 @@ test('neither lang file defines the same key twice', () => {
 });
 
 test('every new course/category availability string key exists in both languages', () => {
-    const enkeys = new Set(extractKeys(path.join(plugin, 'lang/en/local_datcursoheatmap.php')));
-    const eskeys = new Set(extractKeys(path.join(plugin, 'lang/es/local_datcursoheatmap.php')));
+    const enkeys = new Set(extractKeys(path.join(plugin, 'lang/en/local_datacurso_heatmap.php')));
+    const eskeys = new Set(extractKeys(path.join(plugin, 'lang/es/local_datacurso_heatmap.php')));
     const expected = [
         'errornotavailable',
         'notavailable:title', 'notavailable:body', 'notavailable:adminlink',

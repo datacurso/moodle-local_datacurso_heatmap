@@ -14,17 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Data-health summary: lag, backfill progress, logstore status, retention recommendation (D15).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\health
+ * @covers \local_datacurso_heatmap\local\health
  */
 final class health_test extends \advanced_testcase {
     /**
@@ -38,9 +38,9 @@ final class health_test extends \advanced_testcase {
     private function mark_aggregate_task(int $lastruntime, bool $disabled = false): void {
         global $DB;
         $DB->set_field('task_scheduled', 'lastruntime', $lastruntime,
-            ['classname' => '\\local_datcursoheatmap\\task\\aggregate_task']);
+            ['classname' => '\\local_datacurso_heatmap\\task\\aggregate_task']);
         $DB->set_field('task_scheduled', 'disabled', $disabled ? 1 : 0,
-            ['classname' => '\\local_datcursoheatmap\\task\\aggregate_task']);
+            ['classname' => '\\local_datacurso_heatmap\\task\\aggregate_task']);
     }
 
     /** A recently-run task with logstore enabled produces no warnings. */
@@ -120,7 +120,7 @@ final class health_test extends \advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $ids = [];
         for ($i = 0; $i < 10; $i++) {
-            $ids[] = $DB->insert_record('local_datcursoheatmap_logs', (object) [
+            $ids[] = $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id, 'userid' => $user->id, 'cmid' => null,
                 'eventid' => sprintf('00000000-0000-4000-8000-%012d', $i + 1),
                 'event_type' => 'click', 'element_selector' => '#x', 'value' => 1,
@@ -141,7 +141,7 @@ final class health_test extends \advanced_testcase {
     /** A site still on the old 90-day default is told to lower it to the new default (DD10). */
     public function test_retention_recommendation_shown_when_above_new_default(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 90, 'local_datcursoheatmap');
+        set_config('retentiondays', 90, 'local_datacurso_heatmap');
 
         $summary = health::summary();
 
@@ -152,7 +152,7 @@ final class health_test extends \advanced_testcase {
     /** A site already at (or below) the new default gets no recommendation. */
     public function test_no_retention_recommendation_at_new_default(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', config::DEFAULT_RETENTION_DAYS, 'local_datcursoheatmap');
+        set_config('retentiondays', config::DEFAULT_RETENTION_DAYS, 'local_datacurso_heatmap');
 
         $summary = health::summary();
 
@@ -164,7 +164,7 @@ final class health_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_state');
+        $table = new \xmldb_table('local_datacurso_heatmap_state');
         $dbman->drop_table($table);
 
         try {
@@ -175,7 +175,7 @@ final class health_test extends \advanced_testcase {
         } finally {
             // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
             // cannot undo drop_table(): restore it so later tests in this process are unaffected.
-            $this->restore_table_from_install_xml('local_datcursoheatmap_state');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
         }
     }
 
@@ -187,7 +187,7 @@ final class health_test extends \advanced_testcase {
         if ($dbman->table_exists($table)) {
             return;
         }
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }

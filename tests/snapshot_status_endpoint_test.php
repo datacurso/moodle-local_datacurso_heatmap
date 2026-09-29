@@ -14,9 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\snapshot_status_endpoint;
+use local_datacurso_heatmap\local\snapshot_status_endpoint;
 
 /**
  * Unit tests for {@see snapshot_status_endpoint} (Batch 4, design D12/"status endpoint mapping"):
@@ -25,10 +25,10 @@ use local_datcursoheatmap\local\snapshot_status_endpoint;
  * (AJAX_SCRIPT, same constraint as {@see snapshot_status_guard_test}), which is exactly why this
  * logic lives in its own plain, directly-testable class.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\snapshot_status_endpoint
+ * @covers \local_datacurso_heatmap\local\snapshot_status_endpoint
  */
 final class snapshot_status_endpoint_test extends \advanced_testcase {
     public function setUp(): void {
@@ -130,7 +130,7 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
 
     public function test_required_capability_maps_to_403(): void {
         $context = \context_system::instance();
-        $exception = new \required_capability_exception($context, 'local/datcursoheatmap:viewreport', 'nopermissions', 'error');
+        $exception = new \required_capability_exception($context, 'local/datacurso_heatmap:viewreport', 'nopermissions', 'error');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
         $this->assertSame(403, $status);
         $this->assertFalse($body['success']);
@@ -138,14 +138,14 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
     }
 
     public function test_unavailable_report_maps_to_403(): void {
-        $exception = new \moodle_exception('errornotavailable', 'local_datcursoheatmap');
+        $exception = new \moodle_exception('errornotavailable', 'local_datacurso_heatmap');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
         $this->assertSame(403, $status);
         $this->assertSame('unavailable', $body['errorcode']);
     }
 
     public function test_invalid_group_maps_to_403(): void {
-        $exception = new \moodle_exception('invalidgroup', 'local_datcursoheatmap');
+        $exception = new \moodle_exception('invalidgroup', 'local_datacurso_heatmap');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
         $this->assertSame(403, $status);
         $this->assertSame('invalidgroup', $body['errorcode']);
@@ -175,7 +175,7 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
     }
 
     public function test_invalidrequest_maps_to_400(): void {
-        $exception = new \moodle_exception('invalidrequest', 'local_datcursoheatmap');
+        $exception = new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
         $this->assertSame(400, $status);
         $this->assertSame('invalidrequest', $body['errorcode']);

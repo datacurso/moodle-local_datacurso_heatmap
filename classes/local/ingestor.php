@@ -6,12 +6,12 @@
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 /**
  * Validates and persists bounded, idempotent student event batches.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -68,9 +68,9 @@ final class ingestor {
         $context = \context_course::instance($courseid);
         if ($courseid == SITEID || !isloggedin() || isguestuser() || is_role_switched($courseid) || !empty($USER->suspended) ||
                 !empty($USER->deleted) || !is_enrolled($context, $USER, '', true) ||
-                !has_capability('local/datcursoheatmap:track', $context) ||
-                has_capability('local/datcursoheatmap:viewreport', $context)) {
-            throw new \required_capability_exception($context, 'local/datcursoheatmap:track', 'nopermissions', '');
+                !has_capability('local/datacurso_heatmap:track', $context) ||
+                has_capability('local/datacurso_heatmap:viewreport', $context)) {
+            throw new \required_capability_exception($context, 'local/datacurso_heatmap:track', 'nopermissions', '');
         }
         return $context;
     }
@@ -95,22 +95,22 @@ final class ingestor {
         if (!$events) {
             return 0;
         }
-        if (!\local_datcursoheatmap\local\config::is_enabled()) {
+        if (!\local_datacurso_heatmap\local\config::is_enabled()) {
             // Ignored, not rejected: a client that has not reloaded its config yet is not abusive.
             // This global-off precedence check stays FIRST, ahead of the per-course availability
             // check below (a client is never told which of the two reasons applies).
             return 0;
         }
-        \local_datcursoheatmap\local\availability::require_enabled($courseid);
+        \local_datacurso_heatmap\local\availability::require_enabled($courseid);
 
         $now = time();
         $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();
-        $trackedtypes = \local_datcursoheatmap\local\config::track_types();
+        $trackedtypes = \local_datacurso_heatmap\local\config::track_types();
         // The element_kind column (spec P3) does not exist yet on this batch's schema (it lands
         // with the B13/B14 bump) -- gate whether we even attempt to set that property on the
         // record, so a frustration event never fails a live insert against a column that is not
         // there. See config::frustration_schema_ready().
-        $schemaready = \local_datcursoheatmap\local\config::frustration_schema_ready();
+        $schemaready = \local_datacurso_heatmap\local\config::frustration_schema_ready();
         $records = [];
         foreach ($events as $event) {
             // Validate structure even for a disabled type, so a malformed batch is never
@@ -139,17 +139,17 @@ final class ingestor {
             return 0;
         }
 
-        $factory = \core\lock\lock_config::get_lock_factory('local_datcursoheatmap');
+        $factory = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap');
         $lock = $factory->get_lock('ingest-user-' . $USER->id, 2);
         if (!$lock) {
-            throw new \moodle_exception('errorbusy', 'local_datcursoheatmap');
+            throw new \moodle_exception('errorbusy', 'local_datacurso_heatmap');
         }
 
         try {
             [$insql, $params] = $DB->get_in_or_equal(array_keys($records), SQL_PARAMS_NAMED, 'event');
             $params['userid'] = $USER->id;
             $existing = $DB->get_fieldset_select(
-                'local_datcursoheatmap_logs',
+                'local_datacurso_heatmap_logs',
                 'eventid',
                 "userid = :userid AND eventid $insql",
                 $params
@@ -162,17 +162,17 @@ final class ingestor {
             }
 
             $recent = $DB->count_records_select(
-                'local_datcursoheatmap_logs',
+                'local_datacurso_heatmap_logs',
                 'courseid = :courseid AND userid = :userid AND timecreated >= :since',
                 ['courseid' => $courseid, 'userid' => $USER->id, 'since' => $now - MINSECS]
             );
-            if ($recent + count($records) > \local_datcursoheatmap\local\config::rate_limit()) {
-                throw new \moodle_exception('errorratelimit', 'local_datcursoheatmap');
+            if ($recent + count($records) > \local_datacurso_heatmap\local\config::rate_limit()) {
+                throw new \moodle_exception('errorratelimit', 'local_datacurso_heatmap');
             }
 
             $transaction = $DB->start_delegated_transaction();
             try {
-                $DB->insert_records('local_datcursoheatmap_logs', array_values($records));
+                $DB->insert_records('local_datacurso_heatmap_logs', array_values($records));
                 $transaction->allow_commit();
             } catch (\Throwable $exception) {
                 // Rollback rethrows, before the outer finally releases our ingestion lock.
@@ -227,7 +227,7 @@ final class ingestor {
         $elementkind = null;
         if ($isfrustration) {
             if (!isset($event['element_kind']) || !is_string($event['element_kind']) ||
-                    !in_array($event['element_kind'], \local_datcursoheatmap\local\config::VALID_ELEMENT_KINDS, true)) {
+                    !in_array($event['element_kind'], \local_datacurso_heatmap\local\config::VALID_ELEMENT_KINDS, true)) {
                 throw new \invalid_parameter_exception('Invalid heatmap element kind.');
             }
             $elementkind = $event['element_kind'];

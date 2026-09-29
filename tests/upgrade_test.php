@@ -14,19 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
-use local_datcursoheatmap\local\config;
-use local_datcursoheatmap\local\state;
+use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\state;
 
 /**
  * Upgrade step behaviour: table creation is idempotent and the P0 retention-default rules (DD10)
  * distinguish a genuinely fresh install from a site that already had this plugin installed.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers ::xmldb_local_datcursoheatmap_upgrade
+ * @covers ::xmldb_local_datacurso_heatmap_upgrade
  */
 final class upgrade_test extends \advanced_testcase {
     /** Load the upgrade step function once per process. */
@@ -38,7 +38,7 @@ final class upgrade_test extends \advanced_testcase {
         // here, outside that real upgrade flow, does not have that guarantee, so this test file
         // loads it explicitly.
         require_once($CFG->libdir . '/upgradelib.php');
-        require_once($CFG->dirroot . '/local/datcursoheatmap/db/upgrade.php');
+        require_once($CFG->dirroot . '/local/datacurso_heatmap/db/upgrade.php');
         parent::setUpBeforeClass();
     }
 
@@ -47,7 +47,7 @@ final class upgrade_test extends \advanced_testcase {
      *
      * {@see upgrade_plugin_savepoint()} validates its target version against the version already
      * stored in `config_plugins`, not against the `$oldversion` argument passed to
-     * `xmldb_local_datcursoheatmap_upgrade()` itself. PHPUnit's `init.php` installs this plugin
+     * `xmldb_local_datacurso_heatmap_upgrade()` itself. PHPUnit's `init.php` installs this plugin
      * fresh at version.php's own version — now the same 2026092600 the (only) upgrade step
      * targets, since B6's live lock window bumped it to match — so a bare, direct call to the
      * upgrade function throws `downgrade_exception: Cannot downgrade ... from 2026092600 to
@@ -59,8 +59,8 @@ final class upgrade_test extends \advanced_testcase {
      * @return bool The upgrade step's own return value.
      */
     private function run_upgrade_from(int $oldversion): bool {
-        set_config('version', $oldversion, 'local_datcursoheatmap');
-        return \xmldb_local_datcursoheatmap_upgrade($oldversion);
+        set_config('version', $oldversion, 'local_datacurso_heatmap');
+        return \xmldb_local_datacurso_heatmap_upgrade($oldversion);
     }
 
     /**
@@ -74,11 +74,11 @@ final class upgrade_test extends \advanced_testcase {
         // admin_apply_default_settings() already wrote into config_plugins when the plugin was
         // installed (before any test ran). Explicitly unset it so this assertion reflects the
         // upgrade step's own behaviour rather than that pre-existing default.
-        unset_config('retentiondays', 'local_datcursoheatmap');
+        unset_config('retentiondays', 'local_datacurso_heatmap');
 
         $this->assertTrue($this->run_upgrade_from(0));
 
-        $this->assertFalse(get_config('local_datcursoheatmap', 'retentiondays'));
+        $this->assertFalse(get_config('local_datacurso_heatmap', 'retentiondays'));
         $this->assertSame(14, config::retention_days());
         $this->assertSame(365, config::aggretentiondays());
     }
@@ -90,7 +90,7 @@ final class upgrade_test extends \advanced_testcase {
      */
     public function test_existing_site_keeps_its_admin_set_value(): void {
         $this->resetAfterTest();
-        set_config('retentiondays', 90, 'local_datcursoheatmap');
+        set_config('retentiondays', 90, 'local_datacurso_heatmap');
 
         $this->assertTrue($this->run_upgrade_from(2026092500));
 
@@ -108,33 +108,33 @@ final class upgrade_test extends \advanced_testcase {
         // admin_apply_default_settings() already wrote into config_plugins when the plugin was
         // installed (before any test ran). Explicitly unset it to simulate the genuinely-never-
         // stored case this test is about; otherwise get_config() below would never be false.
-        unset_config('retentiondays', 'local_datcursoheatmap');
-        $this->assertFalse(get_config('local_datcursoheatmap', 'retentiondays'));
+        unset_config('retentiondays', 'local_datacurso_heatmap');
+        $this->assertFalse(get_config('local_datacurso_heatmap', 'retentiondays'));
 
         $this->assertTrue($this->run_upgrade_from(2026092500));
 
         $this->assertSame(90, config::retention_days());
-        $this->assertSame('90', get_config('local_datcursoheatmap', 'retentiondays'));
+        $this->assertSame('90', get_config('local_datacurso_heatmap', 'retentiondays'));
     }
 
     /** flushinterval moves an existing site off the old explicit default (20). */
     public function test_flushinterval_moves_old_default_forward(): void {
         $this->resetAfterTest();
-        set_config('flushinterval', 20, 'local_datcursoheatmap');
+        set_config('flushinterval', 20, 'local_datacurso_heatmap');
 
         $this->assertTrue($this->run_upgrade_from(2026092500));
 
-        $this->assertSame('60', get_config('local_datcursoheatmap', 'flushinterval'));
+        $this->assertSame('60', get_config('local_datacurso_heatmap', 'flushinterval'));
     }
 
     /** flushinterval leaves a value the admin already customized untouched. */
     public function test_flushinterval_leaves_custom_value_untouched(): void {
         $this->resetAfterTest();
-        set_config('flushinterval', 45, 'local_datcursoheatmap');
+        set_config('flushinterval', 45, 'local_datacurso_heatmap');
 
         $this->assertTrue($this->run_upgrade_from(2026092500));
 
-        $this->assertSame('45', get_config('local_datcursoheatmap', 'flushinterval'));
+        $this->assertSame('45', get_config('local_datacurso_heatmap', 'flushinterval'));
     }
 
     /** The three P0 tables exist after the step, and running it twice does not error. */
@@ -148,9 +148,9 @@ final class upgrade_test extends \advanced_testcase {
         // again would make upgrade_plugin_savepoint() see a same-to-same "downgrade" and throw.
         $this->assertTrue($this->run_upgrade_from(2026092600));
 
-        $this->assertTrue($DB->get_manager()->table_exists('local_datcursoheatmap_daily'));
-        $this->assertTrue($DB->get_manager()->table_exists('local_datcursoheatmap_hourly'));
-        $this->assertTrue($DB->get_manager()->table_exists('local_datcursoheatmap_state'));
+        $this->assertTrue($DB->get_manager()->table_exists('local_datacurso_heatmap_daily'));
+        $this->assertTrue($DB->get_manager()->table_exists('local_datacurso_heatmap_hourly'));
+        $this->assertTrue($DB->get_manager()->table_exists('local_datacurso_heatmap_state'));
     }
 
     /** Every watermark/counter name the aggregator relies on is seeded, and re-running the step
@@ -189,11 +189,11 @@ final class upgrade_test extends \advanced_testcase {
         // PHPUnit's own init already installs the FULL install.xml (this batch's schema
         // included), so this test must first tear that down to genuinely simulate an
         // already-upgraded-to-B1-only site.
-        $dbman->drop_field(new \xmldb_table('local_datcursoheatmap_logs'), new \xmldb_field('element_kind'));
-        $dbman->drop_table(new \xmldb_table('local_datcursoheatmap_frustkind'));
-        $dbman->drop_table(new \xmldb_table('local_datcursoheatmap_intrecip'));
-        $dbman->drop_table(new \xmldb_table('local_datcursoheatmap_interventions'));
-        $dailytable = new \xmldb_table('local_datcursoheatmap_daily');
+        $dbman->drop_field(new \xmldb_table('local_datacurso_heatmap_logs'), new \xmldb_field('element_kind'));
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_frustkind'));
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_intrecip'));
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_interventions'));
+        $dailytable = new \xmldb_table('local_datacurso_heatmap_daily');
         $dailydayindex = new \xmldb_index('day', XMLDB_INDEX_NOTUNIQUE, ['day']);
         if ($dbman->index_exists($dailytable, $dailydayindex)) {
             $dbman->drop_index($dailytable, $dailydayindex);
@@ -204,10 +204,10 @@ final class upgrade_test extends \advanced_testcase {
 
             $this->assertTrue($this->run_upgrade_from(2026092600));
 
-            $this->assertTrue($dbman->field_exists('local_datcursoheatmap_logs', 'element_kind'));
-            $this->assertTrue($dbman->table_exists('local_datcursoheatmap_frustkind'));
-            $this->assertTrue($dbman->table_exists('local_datcursoheatmap_interventions'));
-            $this->assertTrue($dbman->table_exists('local_datcursoheatmap_intrecip'));
+            $this->assertTrue($dbman->field_exists('local_datacurso_heatmap_logs', 'element_kind'));
+            $this->assertTrue($dbman->table_exists('local_datacurso_heatmap_frustkind'));
+            $this->assertTrue($dbman->table_exists('local_datacurso_heatmap_interventions'));
+            $this->assertTrue($dbman->table_exists('local_datacurso_heatmap_intrecip'));
             $this->assertTrue($dbman->index_exists($dailytable, $dailydayindex));
             $this->assertTrue(config::frustration_schema_ready());
 
@@ -217,17 +217,17 @@ final class upgrade_test extends \advanced_testcase {
         } finally {
             // Same DDL-implicit-commit concern documented throughout this suite: restore
             // everything before any later test in this process runs, regardless of outcome above.
-            $this->restore_field_from_install_xml('local_datcursoheatmap_logs', 'element_kind');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_frustkind');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_interventions');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_intrecip');
+            $this->restore_field_from_install_xml('local_datacurso_heatmap_logs', 'element_kind');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_frustkind');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_interventions');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_intrecip');
         }
     }
 
     /**
      * Report snapshots step (2026092900): from a site already at 2026092800, both
-     * `local_datcursoheatmap_snap` and `local_datcursoheatmap_crev` get created with exactly the
-     * schema db/install.xml declares, {@see \local_datcursoheatmap\local\snapshot::available()}'s
+     * `local_datacurso_heatmap_snap` and `local_datacurso_heatmap_crev` get created with exactly the
+     * schema db/install.xml declares, {@see \local_datacurso_heatmap\local\snapshot::available()}'s
      * table precondition flips true, and a retried run of the same step against the tables it just
      * created is a clean no-op.
      */
@@ -238,37 +238,37 @@ final class upgrade_test extends \advanced_testcase {
 
         // PHPUnit's own init already installs the FULL install.xml (these two tables included),
         // so drop them first to genuinely simulate a site upgraded only as far as 2026092800.
-        $dbman->drop_table(new \xmldb_table('local_datcursoheatmap_snap'));
-        $dbman->drop_table(new \xmldb_table('local_datcursoheatmap_crev'));
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_snap'));
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_crev'));
 
         try {
-            $this->assertFalse($dbman->table_exists('local_datcursoheatmap_snap'));
-            $this->assertFalse($dbman->table_exists('local_datcursoheatmap_crev'));
+            $this->assertFalse($dbman->table_exists('local_datacurso_heatmap_snap'));
+            $this->assertFalse($dbman->table_exists('local_datacurso_heatmap_crev'));
 
             $this->assertTrue($this->run_upgrade_from(2026092800));
 
-            $this->assertTrue($dbman->table_exists('local_datcursoheatmap_snap'));
-            $this->assertTrue($dbman->table_exists('local_datcursoheatmap_crev'));
-            $this->assertSame('2026092900', get_config('local_datcursoheatmap', 'version'));
+            $this->assertTrue($dbman->table_exists('local_datacurso_heatmap_snap'));
+            $this->assertTrue($dbman->table_exists('local_datacurso_heatmap_crev'));
+            $this->assertSame('2026092900', get_config('local_datacurso_heatmap', 'version'));
 
-            $snap = new \xmldb_table('local_datcursoheatmap_snap');
+            $snap = new \xmldb_table('local_datacurso_heatmap_snap');
             $this->assertTrue($dbman->index_exists($snap, new \xmldb_index('courseid-groupid-viewkey-variant',
                 XMLDB_INDEX_UNIQUE, ['courseid', 'groupid', 'viewkey', 'variant'])));
             $this->assertTrue($dbman->index_exists($snap, new \xmldb_index('builtat', XMLDB_INDEX_NOTUNIQUE, ['builtat'])));
-            $crev = new \xmldb_table('local_datcursoheatmap_crev');
+            $crev = new \xmldb_table('local_datacurso_heatmap_crev');
             $this->assertTrue($dbman->index_exists($crev, new \xmldb_index('lastviewed', XMLDB_INDEX_NOTUNIQUE, ['lastviewed'])));
 
             // The upgrade-built schema must be indistinguishable from the install.xml one.
             $this->assertSame([], $this->schema_diff_against_install_xml(
-                ['local_datcursoheatmap_snap', 'local_datcursoheatmap_crev']));
+                ['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev']));
 
             // One row per course: the foreign-unique key must actually enforce uniqueness.
             $course = $this->getDataGenerator()->create_course();
             $row = ['courseid' => $course->id, 'datarev' => 0, 'dirty' => 1, 'gradefp' => '',
                 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time()];
-            $DB->insert_record('local_datcursoheatmap_crev', (object) $row);
+            $DB->insert_record('local_datacurso_heatmap_crev', (object) $row);
             try {
-                $DB->insert_record('local_datcursoheatmap_crev', (object) $row);
+                $DB->insert_record('local_datacurso_heatmap_crev', (object) $row);
                 $this->fail('A second crev row for the same course must be rejected');
             } catch (\dml_write_exception $exception) {
                 $this->assertInstanceOf(\dml_write_exception::class, $exception);
@@ -276,13 +276,13 @@ final class upgrade_test extends \advanced_testcase {
 
             // A retried CLI upgrade re-enters the step with the tables already there.
             $this->assertTrue($this->run_upgrade_from(2026092800));
-            $this->assertSame(1, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $course->id]));
+            $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
             $this->assertSame([], $this->schema_diff_against_install_xml(
-                ['local_datcursoheatmap_snap', 'local_datcursoheatmap_crev']));
+                ['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev']));
         } finally {
             // DDL implicitly commits, so restore both tables before any later test runs.
-            $this->restore_table_from_install_xml('local_datcursoheatmap_snap');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_crev');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_snap');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_crev');
         }
     }
 
@@ -295,10 +295,10 @@ final class upgrade_test extends \advanced_testcase {
      */
     private function schema_diff_against_install_xml(array $tablenames): array {
         global $DB;
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $full = $xmldbfile->getStructure();
-        $subset = new \xmldb_structure('local_datcursoheatmap_snapshots');
+        $subset = new \xmldb_structure('local_datacurso_heatmap_snapshots');
         foreach ($tablenames as $tablename) {
             $table = $full->getTable($tablename);
             $this->assertNotNull($table, "install.xml must declare $tablename");
@@ -315,7 +315,7 @@ final class upgrade_test extends \advanced_testcase {
         if ($dbman->table_exists($table)) {
             return;
         }
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }
@@ -329,7 +329,7 @@ final class upgrade_test extends \advanced_testcase {
         if ($dbman->field_exists($table, $field)) {
             return;
         }
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $sourcefield = $xmldbfile->getStructure()->getTable($tablename)->getField($fieldname);
         $dbman->add_field($table, $sourcefield);

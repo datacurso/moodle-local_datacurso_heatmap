@@ -17,7 +17,7 @@
 /**
  * Supported output hook registration (Moodle 4.5 and later).
  *
- * @package    local_datcursoheatmap
+ * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -26,6 +26,6 @@ defined('MOODLE_INTERNAL') || die();
 $callbacks = [
     [
         'hook' => \core\hook\output\before_standard_head_html_generation::class,
-        'callback' => [\local_datcursoheatmap\hook_callbacks::class, 'before_standard_head_html_generation'],
+        'callback' => [\local_datacurso_heatmap\hook_callbacks::class, 'before_standard_head_html_generation'],
     ],
 ];

@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -24,19 +24,19 @@ defined('MOODLE_INTERNAL') || die();
  * Every getter is defensive: an unset, blank or out-of-range stored value falls back to a safe
  * default instead of propagating configuration errors into the tracker or the ingestor.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class config {
     /** @var string Frankenstyle component used for every get_config() lookup. */
-    private const COMPONENT = 'local_datcursoheatmap';
+    private const COMPONENT = 'local_datacurso_heatmap';
 
     /**
      * @var int Default retention window in days, for raw event logs.
      *
      * Was 90 before P0 aggregation landed; a raw-log-only report needed a long raw retention.
-     * Now that {@see \local_datcursoheatmap\local\state} tables hold durable daily/hourly
+     * Now that {@see \local_datacurso_heatmap\local\state} tables hold durable daily/hourly
      * aggregates, raw logs only need to survive long enough to be merged, so new installs
      * default to a much shorter window. `db/upgrade.php` deliberately does NOT let this new
      * default silently apply to a site that already had this plugin installed (DD10) — see the
@@ -65,7 +65,7 @@ final class config {
      * Perf P0 (2026092800): was 20000. Raised alongside {@see self::DEFAULT_AGGREGATE_TIMELIMIT} so
      * a large backlog (e.g. a first-time backfill on a site with weeks of unmerged raw logs, or the
      * perf-benchmark's ~5M-row seed) clears in far fewer scheduled-task/cron runs. This alone does
-     * not change the per-row cost of {@see \local_datcursoheatmap\local\aggregator::merge_daily()}'s
+     * not change the per-row cost of {@see \local_datacurso_heatmap\local\aggregator::merge_daily()}'s
      * select-then-update-or-insert loop (still one to two round trips per distinct
      * (courseid, cmid, userid, day) key in the batch, since Moodle's DML layer has no portable
      * cross-DB upsert primitive) -- it only changes how many keys one run is willing to attempt
@@ -83,7 +83,7 @@ final class config {
     /**
      * @var int Default wall-clock time budget, in seconds, for one aggregation task run.
      *
-     * Perf P0 (2026092800): was 60. {@see \local_datcursoheatmap\local\aggregator::run()} only
+     * Perf P0 (2026092800): was 60. {@see \local_datacurso_heatmap\local\aggregator::run()} only
      * checks this deadline BETWEEN whole batches (a single {@see aggregator::stage_raw()}/
      * {@see aggregator::stage_log()} batch is never interrupted mid-merge), so at the old 60-second
      * default a bigger {@see self::DEFAULT_AGGREGATE_BATCH} could routinely overrun its own budget
@@ -140,7 +140,7 @@ final class config {
      * @var string[] Event types the ingestor and tracker are allowed to record.
      *
      * 'frustration' (spec P3) is a category, not a single event_type value: it covers both
-     * 'rageclick' and 'deadclick' raw events (see {@see \local_datcursoheatmap\local\ingestor}).
+     * 'rageclick' and 'deadclick' raw events (see {@see \local_datacurso_heatmap\local\ingestor}).
      * {@see self::track_types()} additionally gates it behind {@see self::frustration_schema_ready()}
      * regardless of what is stored, so this constant alone never determines whether frustration
      * capture is actually live.
@@ -221,7 +221,7 @@ final class config {
     /** @var int Maximum allowed value for the per-day send cap. */
     private const MAX_INTERVENTION_MAX_PER_DAY = 500;
 
-    /** @var int Default number of global compute slots for {@see \local_datcursoheatmap\local\compute_guard}. */
+    /** @var int Default number of global compute slots for {@see \local_datacurso_heatmap\local\compute_guard}. */
     public const DEFAULT_COMPUTE_SLOTS = 2;
 
     /** @var int Minimum allowed compute slots. */
@@ -330,7 +330,7 @@ final class config {
     /**
      * Whether the database schema needed to store frustration events exists on this site yet.
      *
-     * `local_datcursoheatmap_logs.element_kind` (and the `local_datcursoheatmap_frustkind` table)
+     * `local_datacurso_heatmap_logs.element_kind` (and the `local_datacurso_heatmap_frustkind` table)
      * land with the P3 schema bump (design DD8; tasks B13 writes the upgrade step, B14 actually
      * runs it inside a qa-lock window). This batch (B12) intentionally ships none of that schema
      * (hard rule: no install.xml/upgrade.php changes here). Checking the live schema directly --
@@ -343,7 +343,7 @@ final class config {
      */
     public static function frustration_schema_ready(): bool {
         global $DB;
-        return $DB->get_manager()->field_exists('local_datcursoheatmap_logs', 'element_kind');
+        return $DB->get_manager()->field_exists('local_datacurso_heatmap_logs', 'element_kind');
     }
 
     /**
@@ -466,7 +466,7 @@ final class config {
     }
 
     /**
-     * Global number of concurrent on-demand {@see \local_datcursoheatmap\local\compute_guard} slots.
+     * Global number of concurrent on-demand {@see \local_datacurso_heatmap\local\compute_guard} slots.
      *
      * @return int Clamped slot count (1-8).
      */
@@ -477,7 +477,7 @@ final class config {
 
     /**
      * Number of days a course's snapshot rows are kept prebuilt after it was last viewed
-     * (design/Prebuild gate): {@see \local_datcursoheatmap\local\snapshot_builder::run_stage()} only
+     * (design/Prebuild gate): {@see \local_datacurso_heatmap\local\snapshot_builder::run_stage()} only
      * ever prebuilds courses viewed within this window.
      *
      * @return int Clamped keepdays.
@@ -491,7 +491,7 @@ final class config {
      * Effective availability mode for a course or category card (design/`config.php`).
      *
      * @param string $kind 'course' or 'category'.
-     * @return string One of {@see \local_datcursoheatmap\local\availability::MODES}, defaulting to
+     * @return string One of {@see \local_datacurso_heatmap\local\availability::MODES}, defaulting to
      *      'all' when unset, blank, or not a recognised mode.
      */
     public static function availability_mode(string $kind): string {
@@ -499,7 +499,7 @@ final class config {
             return 'all';
         }
         $stored = get_config(self::COMPONENT, $kind . 'mode');
-        if (!is_string($stored) || !in_array($stored, \local_datcursoheatmap\local\availability::MODES, true)) {
+        if (!is_string($stored) || !in_array($stored, \local_datacurso_heatmap\local\availability::MODES, true)) {
             return 'all';
         }
         return $stored;
@@ -510,7 +510,7 @@ final class config {
      *
      * @param string $kind 'course' or 'category'.
      * @return int[] Positive, unique, sorted ids, capped at
-     *      {@see \local_datcursoheatmap\local\availability::MAX_IDS}.
+     *      {@see \local_datacurso_heatmap\local\availability::MAX_IDS}.
      */
     public static function availability_ids(string $kind): array {
         if (!isset(self::AVAILABILITY_KINDS[$kind])) {
@@ -543,7 +543,7 @@ final class config {
         }
         $ids = array_keys($ids);
         sort($ids, SORT_NUMERIC);
-        $limit = \local_datcursoheatmap\local\availability::MAX_IDS;
+        $limit = \local_datacurso_heatmap\local\availability::MAX_IDS;
         return array_slice($ids, 0, $limit);
     }
 

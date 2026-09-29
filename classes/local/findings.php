@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Deterministic finding rules (spec P2): every rule is plain SQL/PHP over
- * {@see \local_datcursoheatmap\local\report}'s aggregate queries — never raw logs or the
+ * {@see \local_datacurso_heatmap\local\report}'s aggregate queries — never raw logs or the
  * logstore live — and every rule is self-contained: the AI layer ({@see
- * \local_datcursoheatmap\ai\datacurso_provider}) only narrates/prioritizes these structs, it is
+ * \local_datacurso_heatmap\ai\datacurso_provider}) only narrates/prioritizes these structs, it is
  * never required for a finding to exist (spec P2/Panel Functions Without AI).
  *
  * Every rule is gated by k-anonymity ({@see config::min_cohort_size()}, default 5): a
@@ -31,7 +31,7 @@ defined('MOODLE_INTERNAL') || die();
  * Wording): every finding string names measurable facts (percentages, counts) and never blames a
  * named student or the teacher; `suggestedcauses` are possible-cause hints, not a verdict.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -115,13 +115,13 @@ final class findings {
         // low_scroll() -- in the same MUC 'reportdata' cache {@see report::matrix()} already uses,
         // keyed the same way (course/range/group + aggrevision), means a warm render pays for this
         // once per (course, range, group) tuple, not once per render.
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             // Pre-upgrade fallback: no aggrevision to key a cache on, same convention as
             // report::get_data()/matrix()'s own table_exists() guard.
             return self::compute_uncached($course, $start, $end, $groupid);
         }
 
-        $cache = \cache::make('local_datcursoheatmap', 'reportdata');
+        $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
         $cachekey = sha1(json_encode(['findings', $course->id, $start, $end, $groupid, state::get('aggrevision', 0)]));
         $cached = $cache->get($cachekey);
         if ($cached !== false) {
@@ -199,7 +199,7 @@ final class findings {
                 $median,
                 self::severity(self::COLD_ACTIVITY_PCT - $pct, self::COLD_ACTIVITY_PCT),
                 ['notpromoted', 'duedatefar'],
-                get_string('finding:coldactivity', 'local_datcursoheatmap', (object) [
+                get_string('finding:coldactivity', 'local_datacurso_heatmap', (object) [
                     'pct' => round($pct), 'views' => $value, 'median' => round($median, 1),
                 ])
             );
@@ -248,10 +248,10 @@ final class findings {
             $out[] = self::build(
                 self::TYPE_SECTION_DROP,
                 // Tech debt fix: a section-level finding is not tied to a single activity, same
-                // convention {@see db/install.xml}'s own local_datcursoheatmap_interventions.cmid
+                // convention {@see db/install.xml}'s own local_datacurso_heatmap_interventions.cmid
                 // already uses ("0 = not tied to a single activity") -- never null, which this
                 // struct still reserves for "no target at all" on OTHER finding types. The actual
-                // target is `$sectionid` below; {@see \local_datcursoheatmap\output\report_page}
+                // target is `$sectionid` below; {@see \local_datacurso_heatmap\output\report_page}
                 // must not read this 0 as the course-page sentinel it means for every other type.
                 0,
                 null,
@@ -260,7 +260,7 @@ final class findings {
                 round($priorpct, 1),
                 self::severity($droppp, self::SECTION_DROP_PP),
                 ['contentchange', 'accessissue'],
-                get_string('finding:sectiondrop', 'local_datcursoheatmap', (object) [
+                get_string('finding:sectiondrop', 'local_datacurso_heatmap', (object) [
                     'section' => $section['name'], 'droppp' => round($droppp),
                     'before' => round($priorpct), 'after' => round($curpct),
                 ]),
@@ -312,7 +312,7 @@ final class findings {
                 round($highavg),
                 self::severity($highavg - $riskavg, $highavg * self::COHORT_GAP_RATIO),
                 ['cohortgap', 'readingdifficulty'],
-                get_string('finding:cohortgap', 'local_datcursoheatmap', (object) [
+                get_string('finding:cohortgap', 'local_datacurso_heatmap', (object) [
                     // B14 fix: format_time() returns "now" for 0 seconds (an elapsed-since-instant
                     // reading, not a duration), which misread as "…versus now for at-risk
                     // students" whenever a cohort's average rounded to zero -- a normal, real data
@@ -342,7 +342,7 @@ final class findings {
     private static function low_scroll(\stdClass $course, int $start, int $end, int $groupid): array {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datcursoheatmap_daily')) {
+        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             return [];
         }
         $map = course_map::build($course);
@@ -372,7 +372,7 @@ final class findings {
             'periodstart' => $start - DAYSECS,
         ]);
         $sql = "SELECT cmid, userid, MAX(maxscroll) AS maxscroll
-                  FROM {local_datcursoheatmap_daily}
+                  FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
                        AND cmid $cminsql
               GROUP BY cmid, userid";
@@ -424,7 +424,7 @@ final class findings {
                 self::SHALLOW_READ_PCT,
                 self::severity(self::SHALLOW_READ_PCT - $median, self::SHALLOW_READ_PCT),
                 ['readingdifficulty', 'contentlength'],
-                get_string('finding:shallowread', 'local_datcursoheatmap', round($median))
+                get_string('finding:shallowread', 'local_datacurso_heatmap', round($median))
             );
         }
         return $out;
@@ -475,7 +475,7 @@ final class findings {
                 self::HIGH_FRUSTRATION_AVG,
                 self::severity($avg - self::HIGH_FRUSTRATION_AVG, self::HIGH_FRUSTRATION_AVG),
                 ['frustrationux'],
-                get_string('finding:highfrustration', 'local_datcursoheatmap', (object) ['avg' => round($avg, 1)])
+                get_string('finding:highfrustration', 'local_datacurso_heatmap', (object) ['avg' => round($avg, 1)])
             );
         }
         return $out;
@@ -526,7 +526,7 @@ final class findings {
                     round($pcta),
                     self::severity(abs($deltapp), self::TREND_PP),
                     ['trendshift'],
-                    get_string('finding:trend' . $direction, 'local_datcursoheatmap', (object) [
+                    get_string('finding:trend' . $direction, 'local_datacurso_heatmap', (object) [
                         'droppp' => round(abs($deltapp)), 'before' => round($pcta), 'after' => round($pctb),
                     ])
                 );

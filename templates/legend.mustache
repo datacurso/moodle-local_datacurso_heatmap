@@ -15,7 +15,7 @@
     along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 }}
 {{!
-    @template local_datcursoheatmap/legend
+    @template local_datacurso_heatmap/legend
 
     Round-3 UX redesign, item 2: the compact 5-segment colour legend (caption, bar, less/more
     ends, no-data sample), extracted into its own partial so the course map toolbar and the
@@ -40,26 +40,26 @@
         "legendswatches": [{"bucket": 1, "rangelabel": "0–20"}]
     }
 }}
-<div class="local-datcursoheatmap-legend" data-region="legend" role="group"
-    aria-label="{{#str}}legend:caption, local_datcursoheatmap{{/str}}">
-    <p class="local-datcursoheatmap-legend-caption">
-        {{#str}}legend:caption, local_datcursoheatmap{{/str}}
-        <span data-region="legend-unit" class="local-datcursoheatmap-legend-unit">{{legendunit}}</span>
+<div class="local-datacurso-heatmap-legend" data-region="legend" role="group"
+    aria-label="{{#str}}legend:caption, local_datacurso_heatmap{{/str}}">
+    <p class="local-datacurso-heatmap-legend-caption">
+        {{#str}}legend:caption, local_datacurso_heatmap{{/str}}
+        <span data-region="legend-unit" class="local-datacurso-heatmap-legend-unit">{{legendunit}}</span>
     </p>
-    <div class="local-datcursoheatmap-legend-bar" data-region="legend-bar">
+    <div class="local-datacurso-heatmap-legend-bar" data-region="legend-bar">
         {{#legendswatches}}
-            <span class="local-datcursoheatmap-legend-item" data-region="legend-item">
-                <span class="local-datcursoheatmap-legend-segment" data-bucket="{{bucket}}" title="{{rangelabel}}"></span>
-                <span class="local-datcursoheatmap-legend-value" data-region="legend-swatch-label" data-bucket="{{bucket}}">{{rangelabel}}</span>
+            <span class="local-datacurso-heatmap-legend-item" data-region="legend-item">
+                <span class="local-datacurso-heatmap-legend-segment" data-bucket="{{bucket}}" title="{{rangelabel}}"></span>
+                <span class="local-datacurso-heatmap-legend-value" data-region="legend-swatch-label" data-bucket="{{bucket}}">{{rangelabel}}</span>
             </span>
         {{/legendswatches}}
     </div>
-    <div class="local-datcursoheatmap-legend-ends" aria-hidden="true">
-        <span>{{#str}}legend:less, local_datcursoheatmap{{/str}}</span>
-        <span>{{#str}}legend:more, local_datcursoheatmap{{/str}}</span>
+    <div class="local-datacurso-heatmap-legend-ends" aria-hidden="true">
+        <span>{{#str}}legend:less, local_datacurso_heatmap{{/str}}</span>
+        <span>{{#str}}legend:more, local_datacurso_heatmap{{/str}}</span>
     </div>
-    <p class="local-datcursoheatmap-legend-nodata">
-        <span class="local-datcursoheatmap-nodata-sample" aria-hidden="true"></span>
-        {{#str}}nodata, local_datcursoheatmap{{/str}}
+    <p class="local-datacurso-heatmap-legend-nodata">
+        <span class="local-datacurso-heatmap-nodata-sample" aria-hidden="true"></span>
+        {{#str}}nodata, local_datacurso_heatmap{{/str}}
     </p>
 </div>

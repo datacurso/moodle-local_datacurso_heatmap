@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/datcursoheatmap/db" VERSION="20260929" COMMENT="XMLDB file for local_datcursoheatmap"
+<XMLDB PATH="local/datacurso_heatmap/db" VERSION="20260929" COMMENT="XMLDB file for local_datacurso_heatmap"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
-    <TABLE NAME="local_datcursoheatmap_logs" COMMENT="Batched student interactions with canonical course activity identifiers">
+    <TABLE NAME="local_datacurso_heatmap_logs" COMMENT="Batched student interactions with canonical course activity identifiers">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
@@ -30,7 +30,7 @@
         <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_datcursoheatmap_daily" COMMENT="Per-user daily aggregates merged incrementally from raw logs and the standard logstore">
+    <TABLE NAME="local_datacurso_heatmap_daily" COMMENT="Per-user daily aggregates merged incrementally from raw logs and the standard logstore">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
@@ -55,7 +55,7 @@
         <INDEX NAME="day" UNIQUE="false" FIELDS="day" COMMENT="Retention purge scans across all courses, with no courseid predicate"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_datcursoheatmap_hourly" COMMENT="Course/group hourly aggregates for the 7x24 calendar, deliberately without userid">
+    <TABLE NAME="local_datacurso_heatmap_hourly" COMMENT="Course/group hourly aggregates for the 7x24 calendar, deliberately without userid">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
@@ -73,7 +73,7 @@
         <INDEX NAME="hourstart" UNIQUE="false" FIELDS="hourstart" COMMENT="Retention purge by aggretentiondays"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_datcursoheatmap_state" COMMENT="Single-row-per-name watermarks and run bookkeeping for the aggregation task">
+    <TABLE NAME="local_datacurso_heatmap_state" COMMENT="Single-row-per-name watermarks and run bookkeeping for the aggregation task">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="name" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="e.g. wm_rawid, wm_logid, wm_hour, wm_rawts, wm_logts, aggrevision, lastrun, lastrunduration, lastpurge, lastpurgerows, backfilldone"/>
@@ -86,7 +86,7 @@
         <INDEX NAME="name" UNIQUE="true" FIELDS="name"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_datcursoheatmap_frustkind" COMMENT="Per-course/cm/day rage+dead click breakdown by closed-vocabulary element kind, deliberately without userid (spec P3/D9)">
+    <TABLE NAME="local_datacurso_heatmap_frustkind" COMMENT="Per-course/cm/day rage+dead click breakdown by closed-vocabulary element kind, deliberately without userid (spec P3/D9)">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
@@ -106,7 +106,7 @@
         <INDEX NAME="day" UNIQUE="false" FIELDS="day" COMMENT="Retention purge scans across all courses, with no courseid predicate"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_datcursoheatmap_interventions" COMMENT="Teacher-sent follow-up interventions and their aggregate return outcome (spec P4, inert until that phase's code lands)">
+    <TABLE NAME="local_datacurso_heatmap_interventions" COMMENT="Teacher-sent follow-up interventions and their aggregate return outcome (spec P4, inert until that phase's code lands)">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
@@ -129,7 +129,7 @@
         <INDEX NAME="closedat" UNIQUE="false" FIELDS="closedat" COMMENT="Follow-up task scans for interventions whose 7-day window just closed"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_datcursoheatmap_intrecip" COMMENT="Transitory per-recipient follow-up state, purged once its intervention's 7-day window closes (spec P4, inert until that phase's code lands)">
+    <TABLE NAME="local_datacurso_heatmap_intrecip" COMMENT="Transitory per-recipient follow-up state, purged once its intervention's 7-day window closes (spec P4, inert until that phase's code lands)">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="interventionid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
@@ -138,7 +138,7 @@
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="interventionid" TYPE="foreign" FIELDS="interventionid" REFTABLE="local_datcursoheatmap_interventions" REFFIELDS="id"/>
+        <KEY NAME="interventionid" TYPE="foreign" FIELDS="interventionid" REFTABLE="local_datacurso_heatmap_interventions" REFFIELDS="id"/>
         <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
@@ -147,9 +147,9 @@
       <!-- No separate index on userid alone: the KEY userid foreign key above already gets a
            supporting index on that column from the DB layer, and an XMLDB index with the exact
            same field set as an existing key is rejected as a coding_exception, same gotcha
-           already documented for local_datcursoheatmap_daily's userid key in db/upgrade.php. -->
+           already documented for local_datacurso_heatmap_daily's userid key in db/upgrade.php. -->
     </TABLE>
-    <TABLE NAME="local_datcursoheatmap_snap" COMMENT="Prebuilt report payloads (matrix/findings/calendar/cohort meta) per course, group, window and variant, so a page view never runs the heavy aggregate queries (report-snapshots, 2026092900). Holds only k-anonymous aggregates, never userids">
+    <TABLE NAME="local_datacurso_heatmap_snap" COMMENT="Prebuilt report payloads (matrix/findings/calendar/cohort meta) per course, group, window and variant, so a page view never runs the heavy aggregate queries (report-snapshots, 2026092900). Holds only k-anonymous aggregates, never userids">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
@@ -158,7 +158,7 @@
         <FIELD NAME="variant" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Timezone name, or tz|lang for localized findings"/>
         <FIELD NAME="windowstart" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Inclusive window start the payload was built for; a mismatch means stale, not missing"/>
         <FIELD NAME="windowend" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Exclusive window end the payload was built for"/>
-        <FIELD NAME="datarev" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="local_datcursoheatmap_crev.datarev at build start"/>
+        <FIELD NAME="datarev" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="local_datacurso_heatmap_crev.datarev at build start"/>
         <FIELD NAME="cacherev" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="course.cacherev at build start"/>
         <FIELD NAME="settingshash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="sha1 of cohort thresholds, findings rule version and snapshot format"/>
         <FIELD NAME="payload" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON {v, data}, at most 1 MB"/>
@@ -174,7 +174,7 @@
         <INDEX NAME="builtat" UNIQUE="false" FIELDS="builtat" COMMENT="Cleanup of old custom-range rows"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_datcursoheatmap_crev" COMMENT="Per-course data revision, dirty flag, grade fingerprint and view/build bookkeeping backing snapshot freshness (report-snapshots, 2026092900)">
+    <TABLE NAME="local_datacurso_heatmap_crev" COMMENT="Per-course data revision, dirty flag, grade fingerprint and view/build bookkeeping backing snapshot freshness (report-snapshots, 2026092900)">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>

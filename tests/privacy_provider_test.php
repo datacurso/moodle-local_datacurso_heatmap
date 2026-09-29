@@ -14,22 +14,22 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap;
+namespace local_datacurso_heatmap;
 
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
-use local_datcursoheatmap\privacy\provider;
+use local_datacurso_heatmap\privacy\provider;
 
 /**
  * Privacy ownership and course-context boundaries.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\privacy\provider
+ * @covers \local_datacurso_heatmap\privacy\provider
  */
 final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
     /**
@@ -53,13 +53,13 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'courseid' => $courseid,
             'userid' => $userid,
             'cmid' => null,
-            'eventid' => sprintf('00000000-0000-4000-8000-%012d', $DB->count_records('local_datcursoheatmap_logs') + 1),
+            'eventid' => sprintf('00000000-0000-4000-8000-%012d', $DB->count_records('local_datacurso_heatmap_logs') + 1),
             'event_type' => 'scroll',
             'element_selector' => 'course-content',
             'value' => 75,
             'timecreated' => time(),
         ];
-        $record->id = $DB->insert_record('local_datcursoheatmap_logs', $record);
+        $record->id = $DB->insert_record('local_datacurso_heatmap_logs', $record);
         return $record;
     }
 
@@ -88,19 +88,19 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'deadclicks' => 0,
             'timemodified' => time(),
         ];
-        $record->id = $DB->insert_record('local_datcursoheatmap_daily', $record);
+        $record->id = $DB->insert_record('local_datacurso_heatmap_daily', $record);
         return $record;
     }
 
     /**
      * Every personal field is declared to the privacy subsystem, for logs, daily, AND (B13) the
      * new interventions/intrecip tables -- `frustkind` is deliberately excluded (no userid, see
-     * {@see \local_datcursoheatmap\privacy\provider}'s own class docblock). This test predates the
+     * {@see \local_datacurso_heatmap\privacy\provider}'s own class docblock). This test predates the
      * B13 registrations and was never run until this batch (B14's own PHPUnit gate), so it still
      * asserted the pre-B13 count/field lists; updated here to match, not weakened.
      */
     public function test_metadata_declares_all_personal_fields(): void {
-        $collection = provider::get_metadata(new collection('local_datcursoheatmap'));
+        $collection = provider::get_metadata(new collection('local_datacurso_heatmap'));
         $items = $collection->get_collection();
         $this->assertCount(4, $items);
         $bytable = [];
@@ -109,29 +109,29 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         }
         $this->assertEqualsCanonicalizing(
             [
-                'local_datcursoheatmap_logs',
-                'local_datcursoheatmap_daily',
-                'local_datcursoheatmap_interventions',
-                'local_datcursoheatmap_intrecip',
+                'local_datacurso_heatmap_logs',
+                'local_datacurso_heatmap_daily',
+                'local_datacurso_heatmap_interventions',
+                'local_datacurso_heatmap_intrecip',
             ],
             array_keys($bytable)
         );
         $this->assertEqualsCanonicalizing(
             ['courseid', 'userid', 'cmid', 'eventid', 'event_type', 'element_selector', 'value', 'timecreated',
                 'element_kind'],
-            array_keys($bytable['local_datcursoheatmap_logs']->get_privacy_fields())
+            array_keys($bytable['local_datacurso_heatmap_logs']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
             ['courseid', 'cmid', 'userid', 'day', 'clicks', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks'],
-            array_keys($bytable['local_datcursoheatmap_daily']->get_privacy_fields())
+            array_keys($bytable['local_datacurso_heatmap_daily']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
             ['courseid', 'cmid', 'criterion', 'senderid', 'recipientcount', 'returnedcount', 'timecreated', 'closedat'],
-            array_keys($bytable['local_datcursoheatmap_interventions']->get_privacy_fields())
+            array_keys($bytable['local_datacurso_heatmap_interventions']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
             ['interventionid', 'userid', 'returnedat'],
-            array_keys($bytable['local_datcursoheatmap_intrecip']->get_privacy_fields())
+            array_keys($bytable['local_datacurso_heatmap_intrecip']->get_privacy_fields())
         );
     }
 
@@ -158,9 +158,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $mine = $this->create_daily($course->id, $student->id, 5);
         $this->create_daily($course->id, $other->id, 5);
 
-        provider::export_user_data(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
+        provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
 
-        $data = writer::with_context($context)->get_data([get_string('privacy:export:daily', 'local_datcursoheatmap'), '1']);
+        $data = writer::with_context($context)->get_data([get_string('privacy:export:daily', 'local_datacurso_heatmap'), '1']);
         $this->assertCount(1, $data->days);
         $this->assertEquals($mine->clicks, $data->days[0]->clicks);
         $this->assertFalse(property_exists($data->days[0], 'userid'));
@@ -177,10 +177,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $removed = $this->create_daily($course->id, $student->id);
         $kept = $this->create_daily($course->id, $other->id);
 
-        provider::delete_data_for_user(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
+        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
 
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_daily', ['id' => $removed->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_daily', ['id' => $kept->id]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $removed->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $kept->id]));
     }
 
     /** Context-wide erasure also removes daily rows, scoped to that course only. */
@@ -194,8 +194,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         provider::delete_data_for_all_users_in_context(\context_course::instance($course->id));
 
-        $this->assertEquals(0, $DB->count_records('local_datcursoheatmap_daily', ['courseid' => $course->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_daily', ['id' => $kept->id]));
+        $this->assertEquals(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $kept->id]));
     }
 
     /** User discovery also finds a user who only has daily aggregate rows in the course. */
@@ -205,7 +205,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $course = $generator->create_course();
         $this->create_daily($course->id, $dailyonly->id);
 
-        $users = new userlist(\context_course::instance($course->id), 'local_datcursoheatmap');
+        $users = new userlist(\context_course::instance($course->id), 'local_datacurso_heatmap');
         provider::get_users_in_context($users);
         $this->assertEquals([$dailyonly->id], array_values($users->get_userids()));
     }
@@ -221,10 +221,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $removed = $this->create_daily($course->id, $student->id);
         $kept = $this->create_daily($course->id, $other->id);
 
-        provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [$student->id]));
+        provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
 
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_daily', ['id' => $removed->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_daily', ['id' => $kept->id]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $removed->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $kept->id]));
     }
 
     /**
@@ -235,7 +235,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
      */
     private function create_snapshot(int $courseid): void {
         global $DB;
-        $DB->insert_record('local_datcursoheatmap_snap', (object) [
+        $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $courseid, 'groupid' => 0, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
             'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
             'payload' => '{"v":1,"data":[]}', 'builtat' => time(), 'buildms' => 0,
@@ -250,14 +250,14 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $othercourse = $generator->create_course();
         $this->create_snapshot($course->id);
         $this->create_snapshot($othercourse->id);
-        \local_datcursoheatmap\local\course_revision::bump([$course->id, $othercourse->id]);
+        \local_datacurso_heatmap\local\course_revision::bump([$course->id, $othercourse->id]);
 
         provider::delete_data_for_all_users_in_context(\context_course::instance($course->id));
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $course->id]));
-        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $othercourse->id]));
-        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_crev', ['courseid' => $othercourse->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $othercourse->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $othercourse->id]));
     }
 
     /** Report-snapshots: one user's erasure drops the course's snapshots and bumps its datarev. */
@@ -270,14 +270,14 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->create_daily($course->id, $student->id);
         $this->create_snapshot($course->id);
         $this->create_snapshot($othercourse->id);
-        \local_datcursoheatmap\local\course_revision::bump([$course->id]);
+        \local_datacurso_heatmap\local\course_revision::bump([$course->id]);
 
-        provider::delete_data_for_user(new approved_contextlist($student, 'local_datcursoheatmap',
+        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap',
             [\context_course::instance($course->id)->id]));
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
-        $this->assertSame(2, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $course->id]));
-        $this->assertSame(1, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $othercourse->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(2, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $othercourse->id]));
     }
 
     /** Report-snapshots: bulk erasure in one course invalidates that course's snapshots too. */
@@ -290,17 +290,17 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->create_daily($course->id, $student->id);
         $this->create_snapshot($course->id);
 
-        provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [$student->id]));
+        provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
 
-        $this->assertSame(0, $DB->count_records('local_datcursoheatmap_snap', ['courseid' => $course->id]));
-        $this->assertSame(1, (int) $DB->get_field('local_datcursoheatmap_crev', 'datarev', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+        $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
     }
 
     /** Without the snapshot schema (pre-bump live site), erasure entry points still work. */
     public function test_provider_noops_gracefully_without_snapshot_schema(): void {
         global $DB;
         $dbman = $DB->get_manager();
-        foreach (['local_datcursoheatmap_snap', 'local_datcursoheatmap_crev'] as $name) {
+        foreach (['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev'] as $name) {
             $dbman->drop_table(new \xmldb_table($name));
         }
         try {
@@ -310,25 +310,25 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             $context = \context_course::instance($course->id);
             $row = $this->create_daily($course->id, $student->id);
 
-            provider::delete_data_for_user(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
-            provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [$student->id]));
+            provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+            provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
             provider::delete_data_for_all_users_in_context($context);
 
-            $this->assertFalse($DB->record_exists('local_datcursoheatmap_daily', ['id' => $row->id]));
+            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $row->id]));
         } finally {
-            $this->restore_table_from_install_xml('local_datcursoheatmap_snap');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_crev');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_snap');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_crev');
         }
     }
 
     /**
      * On a pre-upgrade site (no daily table yet), every provider entry point still works using
-     * only the raw logs table, instead of fataling on a missing `local_datcursoheatmap_daily`.
+     * only the raw logs table, instead of fataling on a missing `local_datacurso_heatmap_daily`.
      */
     public function test_provider_noops_gracefully_without_daily_schema(): void {
         global $DB;
         $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datcursoheatmap_daily');
+        $table = new \xmldb_table('local_datacurso_heatmap_daily');
         $this->assertTrue($dbman->table_exists($table));
         $dbman->drop_table($table);
 
@@ -342,22 +342,22 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             $contextids = provider::get_contexts_for_userid($student->id)->get_contextids();
             $this->assertEquals([$context->id], array_values($contextids));
 
-            provider::export_user_data(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
-            $data = writer::with_context($context)->get_data([get_string('privacy:export:logs', 'local_datcursoheatmap'), '1']);
+            provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+            $data = writer::with_context($context)->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
             $this->assertCount(1, $data->events);
 
-            $users = new userlist($context, 'local_datcursoheatmap');
+            $users = new userlist($context, 'local_datacurso_heatmap');
             provider::get_users_in_context($users);
             $this->assertEquals([$student->id], array_values($users->get_userids()));
 
-            provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [$student->id]));
-            $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['id' => $log->id]));
+            provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
+            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $log->id]));
 
             provider::delete_data_for_all_users_in_context($context);
         } finally {
             // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
             // cannot undo drop_table(): restore it so later tests in this process are unaffected.
-            $this->restore_table_from_install_xml('local_datcursoheatmap_daily');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
     }
 
@@ -391,10 +391,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->create_log($othercourse->id, $student->id);
         $this->setUser($other);
 
-        provider::export_user_data(new approved_contextlist($student, 'local_datcursoheatmap', [
+        provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [
             $context->id, \context_system::instance()->id,
         ]));
-        $data = writer::with_context($context)->get_data([get_string('privacy:export:logs', 'local_datcursoheatmap'), '1']);
+        $data = writer::with_context($context)->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
         $this->assertCount(1, $data->events);
         $this->assertSame($log->eventid, $data->events[0]->eventid);
         $this->assertEquals($student->id, $data->events[0]->userid);
@@ -412,10 +412,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             $this->create_log($course->id, $student->id);
         }
 
-        provider::export_user_data(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
+        provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
         $writer = writer::with_context($context);
-        $first = $writer->get_data([get_string('privacy:export:logs', 'local_datcursoheatmap'), '1']);
-        $second = $writer->get_data([get_string('privacy:export:logs', 'local_datcursoheatmap'), '2']);
+        $first = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
+        $second = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '2']);
         $this->assertCount(500, $first->events);
         $this->assertCount(1, $second->events);
         $eventids = array_column(array_merge($first->events, $second->events), 'eventid');
@@ -427,7 +427,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $student = $this->getDataGenerator()->create_user();
         $course = $this->getDataGenerator()->create_course();
         $this->create_log($course->id, $student->id);
-        provider::export_user_data(new approved_contextlist($student, 'local_datcursoheatmap', []));
+        provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', []));
         $this->assertFalse(writer::with_context(\context_course::instance($course->id))->has_any_data());
     }
 
@@ -444,12 +444,12 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $keptcourse = $this->create_log($othercourse->id, $student->id);
         $this->setUser($other);
 
-        provider::delete_data_for_user(new approved_contextlist($student, 'local_datcursoheatmap', [
+        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [
             \context_course::instance($course->id)->id, \context_system::instance()->id,
         ]));
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['id' => $removed->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $keptuser->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $keptcourse->id]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $removed->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $keptuser->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $keptcourse->id]));
     }
 
     /** Context erasure applies only to courses, never the entire site. */
@@ -465,10 +465,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $kept = $this->create_log($othercourse->id, $student->id);
 
         provider::delete_data_for_all_users_in_context(\context_system::instance());
-        $this->assertEquals(3, $DB->count_records('local_datcursoheatmap_logs'));
+        $this->assertEquals(3, $DB->count_records('local_datacurso_heatmap_logs'));
         provider::delete_data_for_all_users_in_context(\context_course::instance($course->id));
-        $this->assertEquals(1, $DB->count_records('local_datcursoheatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $kept->id]));
+        $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $kept->id]));
     }
 
     /** User discovery is limited to the supplied course and has no duplicates. */
@@ -482,10 +482,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->create_log($course->id, $student->id);
         $this->create_log($othercourse->id, $other->id);
 
-        $users = new userlist(\context_course::instance($course->id), 'local_datcursoheatmap');
+        $users = new userlist(\context_course::instance($course->id), 'local_datacurso_heatmap');
         provider::get_users_in_context($users);
         $this->assertEquals([$student->id], array_values($users->get_userids()));
-        $invalid = new userlist(\context_system::instance(), 'local_datcursoheatmap');
+        $invalid = new userlist(\context_system::instance(), 'local_datacurso_heatmap');
         provider::get_users_in_context($invalid);
         $this->assertEmpty($invalid->get_userids());
     }
@@ -503,15 +503,15 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $keptuser = $this->create_log($course->id, $other->id);
         $keptcourse = $this->create_log($othercourse->id, $student->id);
 
-        provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', []));
-        provider::delete_data_for_users(new approved_userlist(\context_system::instance(), 'local_datcursoheatmap', [
+        provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', []));
+        provider::delete_data_for_users(new approved_userlist(\context_system::instance(), 'local_datacurso_heatmap', [
             $student->id,
         ]));
-        $this->assertEquals(3, $DB->count_records('local_datcursoheatmap_logs'));
-        provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [$student->id]));
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['id' => $removed->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $keptuser->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_logs', ['id' => $keptcourse->id]));
+        $this->assertEquals(3, $DB->count_records('local_datacurso_heatmap_logs'));
+        provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $removed->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $keptuser->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $keptcourse->id]));
     }
 
     /** Create one intervention row (spec P4, inert until B15), owned by the given sender. */
@@ -529,7 +529,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'timecreated' => time(),
             'closedat' => $closedat,
         ];
-        $record->id = $DB->insert_record('local_datcursoheatmap_interventions', $record);
+        $record->id = $DB->insert_record('local_datacurso_heatmap_interventions', $record);
         return $record;
     }
 
@@ -541,7 +541,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'userid' => $userid,
             'returnedat' => $returnedat,
         ];
-        $record->id = $DB->insert_record('local_datcursoheatmap_intrecip', $record);
+        $record->id = $DB->insert_record('local_datacurso_heatmap_intrecip', $record);
         return $record;
     }
 
@@ -559,8 +559,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $contextids = provider::get_contexts_for_userid($teacher->id)->get_contextids();
         $this->assertEquals([$context->id], array_values($contextids));
 
-        provider::export_user_data(new approved_contextlist($teacher, 'local_datcursoheatmap', [$context->id]));
-        $data = writer::with_context($context)->get_data([get_string('privacy:export:interventions', 'local_datcursoheatmap')]);
+        provider::export_user_data(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
+        $data = writer::with_context($context)->get_data([get_string('privacy:export:interventions', 'local_datacurso_heatmap')]);
         $this->assertCount(1, $data->interventions);
         $this->assertSame(3, $data->interventions[0]->recipientcount);
         $this->assertSame(2, $data->interventions[0]->returnedcount);
@@ -583,8 +583,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $contextids = provider::get_contexts_for_userid($student->id)->get_contextids();
         $this->assertEquals([$context->id], array_values($contextids));
 
-        provider::export_user_data(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
-        $data = writer::with_context($context)->get_data([get_string('privacy:export:intrecip', 'local_datcursoheatmap')]);
+        provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+        $data = writer::with_context($context)->get_data([get_string('privacy:export:intrecip', 'local_datacurso_heatmap')]);
         $this->assertCount(1, $data->received);
         $this->assertNull($data->received[0]->returnedat);
     }
@@ -604,14 +604,14 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $intervention = $this->create_intervention($course->id, 0, $teacher->id);
         $recipient = $this->create_intrecip($intervention->id, $student->id);
 
-        provider::delete_data_for_user(new approved_contextlist($teacher, 'local_datcursoheatmap', [$context->id]));
-        $this->assertSame('0', $DB->get_field('local_datcursoheatmap_interventions', 'senderid', ['id' => $intervention->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_intrecip', ['id' => $recipient->id]),
+        provider::delete_data_for_user(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
+        $this->assertSame('0', $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $intervention->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]),
             'Deleting the SENDER must never touch an unrelated recipient row.');
 
-        provider::delete_data_for_user(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_intrecip', ['id' => $recipient->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_interventions', ['id' => $intervention->id]),
+        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]),
             'The intervention row itself is never deleted, only the recipient identity within it.');
     }
 
@@ -626,12 +626,12 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $intervention = $this->create_intervention($course->id, 0, $teacher->id);
         $recipient = $this->create_intrecip($intervention->id, $student->id);
 
-        provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [
+        provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [
             $teacher->id, $student->id,
         ]));
 
-        $this->assertSame('0', $DB->get_field('local_datcursoheatmap_interventions', 'senderid', ['id' => $intervention->id]));
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_intrecip', ['id' => $recipient->id]));
+        $this->assertSame('0', $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $intervention->id]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]));
     }
 
     /** Course-context erasure removes only that course's intrecip rows, via their interventions. */
@@ -649,10 +649,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         provider::delete_data_for_all_users_in_context(\context_course::instance($course->id));
 
-        $this->assertFalse($DB->record_exists('local_datcursoheatmap_intrecip', ['id' => $removed->id]));
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_intrecip', ['id' => $kept->id]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $removed->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $kept->id]));
         // The interventions rows themselves are never deleted by an erasure request (DD19).
-        $this->assertTrue($DB->record_exists('local_datcursoheatmap_interventions', ['id' => $intervention->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]));
     }
 
     /** get_users_in_context() finds both the sender and any still-open recipients. */
@@ -665,7 +665,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $intervention = $this->create_intervention($course->id, 0, $teacher->id);
         $this->create_intrecip($intervention->id, $student->id);
 
-        $users = new userlist($context, 'local_datcursoheatmap');
+        $users = new userlist($context, 'local_datacurso_heatmap');
         provider::get_users_in_context($users);
 
         // B14 fix: assertContains() does a strict in_array() check, and $teacher->id/$student->id
@@ -688,8 +688,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     public function test_provider_noops_gracefully_without_intervention_schema(): void {
         global $DB;
         $dbman = $DB->get_manager();
-        $interventionstable = new \xmldb_table('local_datcursoheatmap_interventions');
-        $intreciptable = new \xmldb_table('local_datcursoheatmap_intrecip');
+        $interventionstable = new \xmldb_table('local_datacurso_heatmap_interventions');
+        $intreciptable = new \xmldb_table('local_datacurso_heatmap_intrecip');
         $this->assertTrue($dbman->table_exists($interventionstable));
         $this->assertTrue($dbman->table_exists($intreciptable));
         $dbman->drop_table($intreciptable);
@@ -705,17 +705,17 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             $contextids = provider::get_contexts_for_userid($student->id)->get_contextids();
             $this->assertEquals([$context->id], array_values($contextids));
 
-            provider::export_user_data(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
-            provider::delete_data_for_user(new approved_contextlist($student, 'local_datcursoheatmap', [$context->id]));
-            $this->assertFalse($DB->record_exists('local_datcursoheatmap_logs', ['id' => $log->id]));
+            provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+            provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $log->id]));
 
-            $users = new userlist($context, 'local_datcursoheatmap');
+            $users = new userlist($context, 'local_datacurso_heatmap');
             provider::get_users_in_context($users);
-            provider::delete_data_for_users(new approved_userlist($context, 'local_datcursoheatmap', [$student->id]));
+            provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
             provider::delete_data_for_all_users_in_context($context);
         } finally {
-            $this->restore_table_from_install_xml('local_datcursoheatmap_interventions');
-            $this->restore_table_from_install_xml('local_datcursoheatmap_intrecip');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_interventions');
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_intrecip');
         }
     }
 
@@ -727,7 +727,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         if ($dbman->table_exists($table)) {
             return;
         }
-        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datcursoheatmap') . '/db/install.xml');
+        $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }

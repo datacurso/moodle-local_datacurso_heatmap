@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -28,11 +28,11 @@ defined('MOODLE_INTERNAL') || die();
  * teacher/manager count as a tracked learner in the hourly calendar or any cohort-derived metric.
  *
  * Results are memoized per (courseid, groupid) for the lifetime of one aggregation run, since
- * {@see \local_datcursoheatmap\local\aggregator::run()}'s hourly stage asks the same course/group
+ * {@see \local_datacurso_heatmap\local\aggregator::run()}'s hourly stage asks the same course/group
  * pair repeatedly across many closed hours. {@see self::reset_cache()} is called once per run
  * (never mid-run) so a run never sees a stale answer from a previous run's enrolment snapshot.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -69,11 +69,11 @@ final class population {
      *
      * B10: a courseid can legitimately reach here for a course that no longer exists — raw
      * interaction/logstore rows are never retroactively cleaned up when a course is deleted (this
-     * plugin's own {@see \local_datcursoheatmap\observer} only reacts going forward), and the B10
-     * hourly-backfill fix ({@see \local_datcursoheatmap\local\aggregator::seed_hourly_backfill_once()})
+     * plugin's own {@see \local_datacurso_heatmap\observer} only reacts going forward), and the B10
+     * hourly-backfill fix ({@see \local_datacurso_heatmap\local\aggregator::seed_hourly_backfill_once()})
      * means the hourly stage can now reach years-old rows that predate a course deletion. Without
      * this guard, {@see \context_course::instance()} throws `dml_missing_record_exception` for
-     * that phantom courseid, which {@see \local_datcursoheatmap\local\aggregator::stage_hourly()}'s
+     * that phantom courseid, which {@see \local_datacurso_heatmap\local\aggregator::stage_hourly()}'s
      * transaction rollback re-throws — permanently stalling the hourly watermark on that one hour,
      * since every future run would hit the exact same phantom course again. A deleted course has
      * no one left to track, so "no trackable population" is the correct, safe answer here, not an
@@ -91,14 +91,14 @@ final class population {
             return [];
         }
 
-        [$trackedsql, $trackedparams] = get_enrolled_sql($context, 'local/datcursoheatmap:track', $groupid, true);
+        [$trackedsql, $trackedparams] = get_enrolled_sql($context, 'local/datacurso_heatmap:track', $groupid, true);
         $tracked = array_map('intval', $DB->get_fieldset_sql($trackedsql, $trackedparams));
         if (!$tracked) {
             return [];
         }
 
         [$viewreportsql, $viewreportparams] = get_enrolled_sql(
-            $context, 'local/datcursoheatmap:viewreport', $groupid, true);
+            $context, 'local/datacurso_heatmap:viewreport', $groupid, true);
         $viewreport = array_map('intval', $DB->get_fieldset_sql($viewreportsql, $viewreportparams));
 
         return array_values(array_diff($tracked, $viewreport));

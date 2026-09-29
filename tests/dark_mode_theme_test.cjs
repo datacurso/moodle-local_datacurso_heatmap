@@ -12,11 +12,11 @@
  * near-black hatch pattern, activity icons (already dark monochrome SVGs) vanished into it, and
  * the unselected "Estudiantes" segmented buttons (which paint themselves with those same tokens)
  * looked solid black. The fix (see the availability card's own comment in styles.css, and the new
- * comment right above `[data-bs-theme="dark"] .local-datcursoheatmap`) keys the dark variant on
+ * comment right above `[data-bs-theme="dark"] .local-datacurso-heatmap`) keys the dark variant on
  * the THEME's own Bootstrap colour-mode attribute instead, so it only applies when the theme
  * itself has switched to dark -- never off the raw OS preference.
  *
- * Run: node --test public/local/datcursoheatmap/tests/dark_mode_theme_test.cjs
+ * Run: node --test public/local/datacurso_heatmap/tests/dark_mode_theme_test.cjs
  */
 'use strict';
 
@@ -40,8 +40,8 @@ test('styles.css never keys a rule on the OS colour-scheme preference', () => {
 test('the dark colour-mode override is scoped to [data-bs-theme="dark"]', () => {
     assert.match(
         stylescss,
-        /\[data-bs-theme="dark"\]\s*\.local-datcursoheatmap\s*\{/,
-        'expected a [data-bs-theme="dark"] .local-datcursoheatmap block defining the dark ' +
+        /\[data-bs-theme="dark"\]\s*\.local-datacurso-heatmap\s*\{/,
+        'expected a [data-bs-theme="dark"] .local-datacurso-heatmap block defining the dark ' +
         '--dchm-surface/--dchm-text/--dchm-border overrides.'
     );
 });

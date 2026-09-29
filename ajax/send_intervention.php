@@ -16,11 +16,11 @@
 
 /**
  * Send a follow-up intervention (spec P4): full server-side revalidation against the CURRENT
- * database state happens inside {@see \local_datcursoheatmap\local\intervention::send()}, never
+ * database state happens inside {@see \local_datacurso_heatmap\local\intervention::send()}, never
  * here -- this endpoint only decodes the request and translates the resulting exceptions into
  * response codes, same shape as every other endpoint in this directory.
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -55,8 +55,8 @@ try {
     require_login($course, false, null, false, true);
     require_sesskey();
 
-    $range = \local_datcursoheatmap\local\report::date_filters($from, $to);
-    $result = \local_datcursoheatmap\local\intervention::send(
+    $range = \local_datacurso_heatmap\local\report::date_filters($from, $to);
+    $result = \local_datacurso_heatmap\local\intervention::send(
         $course, $cmid, $criterion, $range['start'], $range['end'], $groupid, $userids, $subject, $body
     );
 

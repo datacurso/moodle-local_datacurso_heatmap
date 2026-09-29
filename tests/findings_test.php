@@ -14,17 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local;
+namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
  * Deterministic finding rule tests (spec P2).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\local\findings
+ * @covers \local_datacurso_heatmap\local\findings
  */
 final class findings_test extends \advanced_testcase {
     /**
@@ -69,7 +69,7 @@ final class findings_test extends \advanced_testcase {
             $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
             $this->insert_daily_scroll($course->id, $student->id, $activity->cmid, $maxscroll);
         }
-        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
 
         $findings = findings::compute($course, time() - 60, time() + 60);
 
@@ -99,7 +99,7 @@ final class findings_test extends \advanced_testcase {
             $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
             $this->insert_daily_scroll($course->id, $student->id, $activity->cmid, $maxscroll);
         }
-        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
 
         $findings = findings::compute($course, time() - 60, time() + 60);
 
@@ -129,7 +129,7 @@ final class findings_test extends \advanced_testcase {
             // ever produced a scroll sample: maxscroll is the aggregator's own "no data" default.
             $this->insert_daily_scroll($course->id, $student->id, $activity->cmid, 0);
         }
-        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
 
         $findings = findings::compute($course, time() - 60, time() + 60);
 
@@ -148,7 +148,7 @@ final class findings_test extends \advanced_testcase {
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
 
         // Only 2 students have a real scroll sample -- below the k=3 floor -- even though 3 more
         // students also have daily rows for this cm (with no scroll signal at all). The bug would
@@ -183,7 +183,7 @@ final class findings_test extends \advanced_testcase {
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        set_config('mincohortsize', 3, 'local_datcursoheatmap');
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
 
         // 3 students with real, low scroll data (median 20) meet k=3 on their own; 2 more students
         // have a daily row for this cm but no scroll signal at all (maxscroll 0, no-data default).
@@ -217,7 +217,7 @@ final class findings_test extends \advanced_testcase {
      * for at-risk students". This seeds a real cohort gap (5 high-grade students averaging 300s, 5
      * at-risk students averaging exactly 0s -- present via a click so they still count toward
      * reach, per the same reach/frustrationreach distinction fixed elsewhere in this batch) and
-     * asserts the rendered message uses `local_datcursoheatmap\local\report::format_duration()`'s
+     * asserts the rendered message uses `local_datacurso_heatmap\local\report::format_duration()`'s
      * explicit zero-duration string, never the word "now".
      */
     public function test_cohort_gap_zero_second_average_never_reads_as_now(): void {
@@ -226,7 +226,7 @@ final class findings_test extends \advanced_testcase {
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        set_config('mincohortsize', 5, 'local_datcursoheatmap');
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
 
         $courseitem = \grade_item::fetch_course_item($course->id);
         foreach (range(1, 5) as $i) {
@@ -251,14 +251,14 @@ final class findings_test extends \advanced_testcase {
         $this->assertSame($activity->cmid, $gaps[0]['cmid']);
         $this->assertStringNotContainsString('now', $gaps[0]['text'],
             'A zero-second average must render as an explicit zero duration, never as "now".');
-        $this->assertStringContainsString(get_string('duration:zero', 'local_datcursoheatmap'), $gaps[0]['text']);
+        $this->assertStringContainsString(get_string('duration:zero', 'local_datacurso_heatmap'), $gaps[0]['text']);
     }
 
     /**
      * Tech debt fix: {@see findings::section_drop()} must include a real `sectionid` in its
      * struct (never resolved downstream by regex-matching the localized `text`), and its `cmid`
      * must be 0 (the plugin's own "not tied to a single activity" convention, {@see
-     * db/install.xml}'s local_datcursoheatmap_interventions.cmid), never null -- a section-level
+     * db/install.xml}'s local_datacurso_heatmap_interventions.cmid), never null -- a section-level
      * finding is not "no target", it just has no SINGLE-cm target.
      *
      * One activity in section 1: the student reached it in the prior (yesterday) window but not
@@ -272,7 +272,7 @@ final class findings_test extends \advanced_testcase {
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1]);
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-        set_config('mincohortsize', 1, 'local_datcursoheatmap');
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
 
         $now = time();
         $today = $now - ($now % DAYSECS);
@@ -318,7 +318,7 @@ final class findings_test extends \advanced_testcase {
      */
     private function insert_daily_row(int $courseid, int $userid, int $cmid, int $day, int $views): void {
         global $DB;
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid,
             'cmid' => $cmid,
             'userid' => $userid,
@@ -345,7 +345,7 @@ final class findings_test extends \advanced_testcase {
     private function insert_daily_seconds(int $courseid, int $userid, int $cmid, int $seconds): void {
         global $DB;
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid,
             'cmid' => $cmid,
             'userid' => $userid,
@@ -371,7 +371,7 @@ final class findings_test extends \advanced_testcase {
     private function insert_daily_scroll(int $courseid, int $userid, int $cmid, int $maxscroll): void {
         global $DB;
         $now = time();
-        $DB->insert_record('local_datcursoheatmap_daily', (object) [
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid,
             'cmid' => $cmid,
             'userid' => $userid,
@@ -401,7 +401,7 @@ final class findings_test extends \advanced_testcase {
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        set_config('mincohortsize', 5, 'local_datcursoheatmap');
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
 
         $old = time() - 400;
         foreach (range(1, 5) as $i) {
@@ -415,7 +415,7 @@ final class findings_test extends \advanced_testcase {
             $this->insert_raw_logs($course->id, $student->id, $activity->cmid, 'rageclick', 5, [$old, $old, $old]);
         }
 
-        $this->assertTrue(\local_datcursoheatmap\local\aggregator::run(time() + 5));
+        $this->assertTrue(\local_datacurso_heatmap\local\aggregator::run(time() + 5));
 
         $findings = findings::compute($course, time() - 3600, time() + 3600);
         $high = array_values(array_filter(
@@ -447,7 +447,7 @@ final class findings_test extends \advanced_testcase {
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        set_config('mincohortsize', 5, 'local_datcursoheatmap');
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
 
         $old = time() - 400;
         foreach (range(1, 5) as $i) {
@@ -461,7 +461,7 @@ final class findings_test extends \advanced_testcase {
         $this->getDataGenerator()->enrol_user($frustrationonly->id, $course->id, 'student');
         $this->insert_raw_logs($course->id, $frustrationonly->id, $activity->cmid, 'rageclick', 5, [$old, $old, $old]);
 
-        $this->assertTrue(\local_datcursoheatmap\local\aggregator::run(time() + 5));
+        $this->assertTrue(\local_datacurso_heatmap\local\aggregator::run(time() + 5));
 
         $findings = findings::compute($course, time() - 3600, time() + 3600);
         $high = array_values(array_filter(
@@ -494,6 +494,6 @@ final class findings_test extends \advanced_testcase {
                 'element_kind' => $eventtype === 'rageclick' ? 'text' : null,
             ];
         }
-        $DB->insert_records('local_datcursoheatmap_logs', $records);
+        $DB->insert_records('local_datacurso_heatmap_logs', $records);
     }
 }

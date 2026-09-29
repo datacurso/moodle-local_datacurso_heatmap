@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\privacy;
+namespace local_datacurso_heatmap\privacy;
 
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
@@ -27,26 +27,26 @@ use core_privacy\local\request\writer;
 /**
  * Describes, exports, and erases course interaction data.
  *
- * `local_datcursoheatmap_daily` holds one personal (per-user) row per course/activity/day and is
+ * `local_datacurso_heatmap_daily` holds one personal (per-user) row per course/activity/day and is
  * covered here on the same footing as `_logs`, guarded by {@see self::daily_table_exists()} since
  * this provider can run (via a user-deletion privacy request) on a site that has not yet been
  * through the B6 lock window that creates the P0 aggregation schema (HARD RULES: never fatal on a
- * pre-upgrade site). `local_datcursoheatmap_hourly`, `local_datcursoheatmap_state` and (new in
- * B13) `local_datcursoheatmap_frustkind` are deliberately NOT registered here: none of the three
+ * pre-upgrade site). `local_datacurso_heatmap_hourly`, `local_datacurso_heatmap_state` and (new in
+ * B13) `local_datacurso_heatmap_frustkind` are deliberately NOT registered here: none of the three
  * store a userid or any other value that identifies an individual (D8/DD2/DD9) — hourly holds
  * only distinct-active-user *counts* and summed seconds per course/group/hour, state holds only
  * watermark/run bookkeeping, and frustkind holds only a course/cm/day/element-kind rage+dead
  * *count*, deliberately without userid — so there is nothing in any of the three for the privacy
  * API to export or erase.
  *
- * `local_datcursoheatmap_interventions` and `local_datcursoheatmap_intrecip` (spec P4, inert until
+ * `local_datacurso_heatmap_interventions` and `local_datacurso_heatmap_intrecip` (spec P4, inert until
  * B15's code lands, but present from this batch's schema bump onward) ARE registered: an
  * intervention's `senderid` is personal data (anonymized to 0 on that user's own deletion, per
  * design DD19 — the row's aggregate N/M counts are never personal and are never deleted), and
  * `intrecip` rows are personal data for as long as they exist at all (the 7-day follow-up window;
  * P4's own aggregator purges them once it closes).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -58,13 +58,13 @@ class provider implements
     private const EXPORT_BATCH_SIZE = 500;
 
     /** @var string The daily aggregate table name. */
-    private const DAILY_TABLE = 'local_datcursoheatmap_daily';
+    private const DAILY_TABLE = 'local_datacurso_heatmap_daily';
 
     /** @var string The interventions table name (spec P4, inert until B15). */
-    private const INTERVENTIONS_TABLE = 'local_datcursoheatmap_interventions';
+    private const INTERVENTIONS_TABLE = 'local_datacurso_heatmap_interventions';
 
     /** @var string The transitory per-recipient follow-up table name (spec P4, inert until B15). */
-    private const INTRECIP_TABLE = 'local_datcursoheatmap_intrecip';
+    private const INTRECIP_TABLE = 'local_datacurso_heatmap_intrecip';
 
     /**
      * Whether the P0 daily aggregate table exists on this site yet.
@@ -98,7 +98,7 @@ class provider implements
      * @return collection Updated metadata.
      */
     public static function get_metadata(collection $collection): collection {
-        $collection->add_database_table('local_datcursoheatmap_logs', [
+        $collection->add_database_table('local_datacurso_heatmap_logs', [
             'courseid' => 'privacy:metadata:logs:courseid',
             'userid' => 'privacy:metadata:logs:userid',
             'cmid' => 'privacy:metadata:logs:cmid',
@@ -152,7 +152,7 @@ class provider implements
         $contextlist->add_from_sql(
             'SELECT DISTINCT ctx.id
                FROM {context} ctx
-               JOIN {local_datcursoheatmap_logs} logs ON logs.courseid = ctx.instanceid
+               JOIN {local_datacurso_heatmap_logs} logs ON logs.courseid = ctx.instanceid
               WHERE ctx.contextlevel = :contextlevel AND logs.userid = :userid',
             ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]
         );
@@ -228,7 +228,7 @@ class provider implements
         $lastid = 0;
         $page = 1;
         do {
-            $records = $DB->get_records_select('local_datcursoheatmap_logs',
+            $records = $DB->get_records_select('local_datacurso_heatmap_logs',
                 'courseid = :courseid AND userid = :userid AND id > :lastid',
                 ['courseid' => $context->instanceid, 'userid' => $userid, 'lastid' => $lastid],
                 'id ASC', '*', 0, self::EXPORT_BATCH_SIZE);
@@ -243,7 +243,7 @@ class provider implements
                 $events[] = $record;
             }
             writer::with_context($context)->export_data([
-                get_string('privacy:export:logs', 'local_datcursoheatmap'), (string) $page,
+                get_string('privacy:export:logs', 'local_datacurso_heatmap'), (string) $page,
             ], (object) ['events' => $events]);
             $page++;
         } while (count($records) === self::EXPORT_BATCH_SIZE);
@@ -280,7 +280,7 @@ class provider implements
                 $rows[] = $record;
             }
             writer::with_context($context)->export_data([
-                get_string('privacy:export:daily', 'local_datcursoheatmap'), (string) $page,
+                get_string('privacy:export:daily', 'local_datacurso_heatmap'), (string) $page,
             ], (object) ['days' => $rows]);
             $page++;
         } while (count($records) === self::EXPORT_BATCH_SIZE);
@@ -321,7 +321,7 @@ class provider implements
             ];
         }
         writer::with_context($context)->export_data(
-            [get_string('privacy:export:interventions', 'local_datcursoheatmap')],
+            [get_string('privacy:export:interventions', 'local_datacurso_heatmap')],
             (object) ['interventions' => $sent]
         );
     }
@@ -356,7 +356,7 @@ class provider implements
             ];
         }
         writer::with_context($context)->export_data(
-            [get_string('privacy:export:intrecip', 'local_datcursoheatmap')],
+            [get_string('privacy:export:intrecip', 'local_datacurso_heatmap')],
             (object) ['received' => $received]
         );
     }
@@ -376,7 +376,7 @@ class provider implements
         if ($context->contextlevel !== CONTEXT_COURSE) {
             return;
         }
-        $DB->delete_records('local_datcursoheatmap_logs', ['courseid' => $context->instanceid]);
+        $DB->delete_records('local_datacurso_heatmap_logs', ['courseid' => $context->instanceid]);
         if (self::daily_table_exists()) {
             $DB->delete_records(self::DAILY_TABLE, ['courseid' => $context->instanceid]);
         }
@@ -390,7 +390,7 @@ class provider implements
         }
         // Report-snapshots: every persisted aggregate of this course was built from the rows just
         // erased (k-anonymous, no userids, so no metadata entry -- but never servable again).
-        \local_datcursoheatmap\local\snapshot::purge_course((int) $context->instanceid);
+        \local_datacurso_heatmap\local\snapshot::purge_course((int) $context->instanceid);
     }
 
     /**
@@ -408,7 +408,7 @@ class provider implements
             if ($context->contextlevel !== CONTEXT_COURSE) {
                 continue;
             }
-            $DB->delete_records('local_datcursoheatmap_logs', [
+            $DB->delete_records('local_datacurso_heatmap_logs', [
                 'courseid' => $context->instanceid,
                 'userid' => $userid,
             ]);
@@ -438,7 +438,7 @@ class provider implements
             }
             // Report-snapshots: this user's rows fed the course's persisted aggregates; drop them
             // and bump datarev so nothing built from the erased data is ever served again.
-            \local_datcursoheatmap\local\snapshot::invalidate_course((int) $context->instanceid);
+            \local_datacurso_heatmap\local\snapshot::invalidate_course((int) $context->instanceid);
         }
     }
 
@@ -454,7 +454,7 @@ class provider implements
             return;
         }
         $userlist->add_from_sql('userid',
-            'SELECT DISTINCT userid FROM {local_datcursoheatmap_logs} WHERE courseid = :courseid',
+            'SELECT DISTINCT userid FROM {local_datacurso_heatmap_logs} WHERE courseid = :courseid',
             ['courseid' => $context->instanceid]);
         if (self::daily_table_exists()) {
             $userlist->add_from_sql('userid',
@@ -497,7 +497,7 @@ class provider implements
         foreach (array_chunk($userlist->get_userids(), 500) as $userids) {
             [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'user');
             $params['courseid'] = $context->instanceid;
-            $DB->delete_records_select('local_datcursoheatmap_logs',
+            $DB->delete_records_select('local_datacurso_heatmap_logs',
                 "courseid = :courseid AND userid {$insql}", $params);
             if ($dailyexists) {
                 $DB->delete_records_select(self::DAILY_TABLE,
@@ -516,6 +516,6 @@ class provider implements
             }
         }
         // Report-snapshots: same invalidation as delete_data_for_user(), once for the course.
-        \local_datcursoheatmap\local\snapshot::invalidate_course((int) $context->instanceid);
+        \local_datacurso_heatmap\local\snapshot::invalidate_course((int) $context->instanceid);
     }
 }

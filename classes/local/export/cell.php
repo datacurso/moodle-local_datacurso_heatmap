@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\local\export;
+namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -23,13 +23,13 @@ defined('MOODLE_INTERNAL') || die();
  * through its own named factories, never `new` directly, so a caller can never construct a
  * half-valid combination (e.g. a numbered "nodata" cell).
  *
- * `level` is always the SAME 1-6 fixed colour-scale bucket {@see \local_datcursoheatmap\output\report_page}
+ * `level` is always the SAME 1-6 fixed colour-scale bucket {@see \local_datacurso_heatmap\output\report_page}
  * already computes for the page (0 for a cell that carries no heat colour at all, e.g. a plain
  * label or a KPI number) -- {@see xlsx_writer} and {@see pdf_writer} both derive their fill purely
  * from this field, never re-deriving a bucket themselves (parity holds by construction, design's
  * own "one parser, one loader, one shaper").
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

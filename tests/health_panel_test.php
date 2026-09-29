@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_datcursoheatmap\output;
+namespace local_datacurso_heatmap\output;
 
 /**
  * Data-health panel template context (D15 tabs centralization).
  *
- * @package local_datcursoheatmap
+ * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datcursoheatmap\output\health_panel
+ * @covers \local_datacurso_heatmap\output\health_panel
  */
 final class health_panel_test extends \advanced_testcase {
     /** A full summary (schema present) exports rows, and skips notices/warnings that don't apply. */
@@ -36,8 +36,8 @@ final class health_panel_test extends \advanced_testcase {
         $this->assertSame([], $context['notices']);
         $this->assertNotEmpty($context['rows']);
         $labels = array_column($context['rows'], 'label');
-        $this->assertContains(get_string('health:label:rawrows', 'local_datcursoheatmap'), $labels);
-        $this->assertContains(get_string('health:label:aggretentiondays', 'local_datcursoheatmap'), $labels);
+        $this->assertContains(get_string('health:label:rawrows', 'local_datacurso_heatmap'), $labels);
+        $this->assertContains(get_string('health:label:aggretentiondays', 'local_datacurso_heatmap'), $labels);
     }
 
     /** Warning identifiers are turned into their matching localized message, in order. */
@@ -48,8 +48,8 @@ final class health_panel_test extends \advanced_testcase {
         $context = (new health_panel($summary))->export_for_template($this->get_renderer());
 
         $this->assertSame([
-            ['message' => get_string('health:warning:stalelag', 'local_datcursoheatmap')],
-            ['message' => get_string('health:warning:nologstore', 'local_datcursoheatmap')],
+            ['message' => get_string('health:warning:stalelag', 'local_datacurso_heatmap')],
+            ['message' => get_string('health:warning:nologstore', 'local_datacurso_heatmap')],
         ], $context['warnings']);
     }
 
@@ -74,11 +74,11 @@ final class health_panel_test extends \advanced_testcase {
 
         $this->assertCount(2, $context['notices']);
         $this->assertSame(
-            get_string('health:notice:backfillinprogress', 'local_datcursoheatmap', 42),
+            get_string('health:notice:backfillinprogress', 'local_datacurso_heatmap', 42),
             $context['notices'][0]['message']
         );
         $this->assertSame(
-            get_string('health:notice:lowerretention', 'local_datcursoheatmap', '14'),
+            get_string('health:notice:lowerretention', 'local_datacurso_heatmap', '14'),
             $context['notices'][1]['message']
         );
     }
@@ -98,7 +98,7 @@ final class health_panel_test extends \advanced_testcase {
         $this->assertSame([], $context['warnings']);
         $this->assertCount(1, $context['notices']);
         $this->assertSame(
-            get_string('health:notice:nonewevents', 'local_datcursoheatmap', userdate($now - 5 * HOURSECS)),
+            get_string('health:notice:nonewevents', 'local_datacurso_heatmap', userdate($now - 5 * HOURSECS)),
             $context['notices'][0]['message']
         );
     }
@@ -113,12 +113,12 @@ final class health_panel_test extends \advanced_testcase {
 
         $context = (new health_panel($summary))->export_for_template($this->get_renderer());
 
-        $never = get_string('health:value:never', 'local_datcursoheatmap');
+        $never = get_string('health:value:never', 'local_datacurso_heatmap');
         $byLabel = array_combine(array_column($context['rows'], 'label'), array_column($context['rows'], 'value'));
-        $this->assertSame($never, $byLabel[get_string('health:label:lastrun', 'local_datcursoheatmap')]);
-        $this->assertSame($never, $byLabel[get_string('health:label:lastpurge', 'local_datcursoheatmap')]);
-        $this->assertSame($never, $byLabel[get_string('health:label:rawlag', 'local_datcursoheatmap')]);
-        $this->assertSame($never, $byLabel[get_string('health:label:loglag', 'local_datcursoheatmap')]);
+        $this->assertSame($never, $byLabel[get_string('health:label:lastrun', 'local_datacurso_heatmap')]);
+        $this->assertSame($never, $byLabel[get_string('health:label:lastpurge', 'local_datacurso_heatmap')]);
+        $this->assertSame($never, $byLabel[get_string('health:label:rawlag', 'local_datacurso_heatmap')]);
+        $this->assertSame($never, $byLabel[get_string('health:label:loglag', 'local_datacurso_heatmap')]);
     }
 
     /** A pre-upgrade site (schema absent) exports only the pending-schema message, no rows. */
@@ -139,7 +139,7 @@ final class health_panel_test extends \advanced_testcase {
 
         $this->assertFalse($context['available']);
         $this->assertSame(
-            get_string('health:warning:schemapending', 'local_datcursoheatmap'),
+            get_string('health:warning:schemapending', 'local_datacurso_heatmap'),
             $context['schemapendingmessage']
         );
         $this->assertArrayNotHasKey('rows', $context);
@@ -165,6 +165,6 @@ final class health_panel_test extends \advanced_testcase {
     /** @return \renderer_base A renderer instance; export_for_template() never actually uses it. */
     private function get_renderer(): \renderer_base {
         global $PAGE;
-        return $PAGE->get_renderer('local_datcursoheatmap');
+        return $PAGE->get_renderer('local_datacurso_heatmap');
     }
 }
