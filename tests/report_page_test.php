@@ -581,6 +581,35 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * Security: `datajson` is embedded straight into a literal <script> tag by the mustache
+     * template (never HTML-escaped the way a normal Mustache variable would be). An activity name
+     * containing a raw "&" (a common, entirely legitimate course-content string, e.g. "Tutoriales &
+     * Videos") must never reach that script block unescaped — json_encode() needs JSON_HEX_AMP.
+     * A course/activity name is always run through format_string() first, which itself normalizes a
+     * bare "&" into the literal characters "&amp;" (still containing a raw "&") before this ever
+     * reaches json_encode(), so this is a realistic, config-independent reproduction (unlike "<",
+     * whose fate depends on the site's $CFG->formatstringstriptags setting).
+     */
+    public function test_datajson_escapes_ampersand_in_activity_name(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $name = 'Tutoriales & Videos';
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => $name]);
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->export_for_template($this->get_renderer());
+
+        $this->assertStringNotContainsString('&', $context['datajson'],
+            'A raw "&" inside an inline <script> payload is unnecessary risk; JSON_HEX_AMP must escape it.');
+        $decoded = json_decode($context['datajson'], true);
+        $this->assertNotNull($decoded, 'The escaping must still produce valid, decodable JSON.');
+        $names = array_column($decoded['cms'] ?? [], 'name');
+        $this->assertContains('Tutoriales & Videos', $names,
+            'The escaping must be reversible: decoding must yield the formatted name back, "&" intact.');
+    }
+
+    /**
      * UI round 8, unification round: the calendar's own legend is a 6-bucket scale, population-
      * share bucketed (never metric-threshold bucketed like the map's own legend above) -- the two
      * legends share the same 6-step COLOUR palette since the unification round, but each still
