@@ -53,9 +53,7 @@
     {{#exportdisabled}}
         <p class="small text-muted mb-0" role="status" data-region="export-pending-note">{{#str}}export:pendingnote, local_datacurso_heatmap{{/str}}</p>
     {{/exportdisabled}}
-    {{! Hidden until amd/src/filters.js's own dirty-date guard shows it (a date input in the OWNER
-        form -- templates/tabfilters.mustache, still in the left column -- was typed but never
-        applied) -- a no-JS page never reveals this at all, since there is no click to intercept:
-        export.php there simply reads the last APPLIED (server-rendered) state. }}
+    {{! Hidden until amd/src/filters.js finds a date typed in the filter form but not applied.
+        Without JavaScript it never shows, and export.php uses the last applied filters. }}
     <p class="alert alert-warning mb-0 mt-2" role="alert" data-region="export-unapplied-warning" hidden>{{#str}}export:unapplied, local_datacurso_heatmap{{/str}}</p>
 </div>

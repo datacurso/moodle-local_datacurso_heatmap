@@ -59,9 +59,8 @@
         {{policy}}
     </p>
 
-    {{! Carries categoryid/status/page for the download buttons below, which live in the right
-        column, physically apart from the status-filter links on the left -- bound to this form
-        only through the HTML form/formaction attributes (design: no filters-column duplication). }}
+    {{! Carries categoryid, status and page for the download buttons in the right column, which are
+        linked to this form through the HTML form and formaction attributes. }}
     <form id="{{exportformid}}" method="get" data-region="institutional-exportform">
         <input type="hidden" name="categoryid" value="{{exportcategoryid}}">
         <input type="hidden" name="status" value="{{statusfilter}}">

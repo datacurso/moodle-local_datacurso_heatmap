@@ -87,12 +87,8 @@
 
                 <div role="tabpanel" id="dchm-panel-map" aria-labelledby="dchm-tab-map" tabindex="0"
                     class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="map">
-                    {{! Item 3 (consistency across tabs): every tab panel starts with the same
-                        title + one-line description pattern. Round-6 UX rescope: this tab's own
-                        filters form (prefix "map") no longer renders here -- it moved into the
-                        left sidebar (templates/sidebar.mustache, `[data-region="sidebar-filters-
-                        map"]`), CSS-shown only while this tab is active. Nothing filter-related
-                        remains in this panel; it starts directly with the map itself. }}
+                    {{! Every tab panel starts with a title and a one-line description. The map
+                        filters are in the sidebar, so the panel starts directly with the map. }}
                     <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
                         <h3 class="h5">{{#str}}tab:map, local_datacurso_heatmap{{/str}}</h3>
                         <p class="small text-muted">{{#str}}tab:map:desc, local_datacurso_heatmap{{/str}}</p>
@@ -101,15 +97,10 @@
                 </div>
                 <div role="tabpanel" id="dchm-panel-calendar" aria-labelledby="dchm-tab-calendar" tabindex="0"
                     class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="calendar" hidden>
-                    {{! calendar.mustache reads its own keys unqualified (available, suppressed,
-                        population, ...), unlike compare.mustache (which uses dotted compare-dot-
-                        prefixed paths) -- it MUST be scoped into the `calendar` sub-object
-                        report_page.php actually builds, or an inverted-section check on
-                        `available` resolves against this template's own root context (where
-                        `available` does not exist at all) and always renders the "not installed"
-                        message, regardless of real data. NOTE FOR EDITORS: do not paste a literal
-                        double-brace mustache tag into this comment -- see the matching note in
-                        findings.mustache for why that truncates the comment early. }}
+                    {{! calendar.mustache reads its keys without a prefix, so it must be scoped to
+                        the calendar object. Otherwise the available check resolves at the root,
+                        where it does not exist, and the not installed message always shows. Do not
+                        write two closing curly braces in a row in this comment. }}
                     {{#calendar}}{{> local_datacurso_heatmap/calendar}}{{/calendar}}
                 </div>
                 <div role="tabpanel" id="dchm-panel-compare" aria-labelledby="dchm-tab-compare" tabindex="0"

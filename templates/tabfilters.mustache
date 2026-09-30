@@ -73,9 +73,7 @@
         <input type="hidden" name="{{name}}" value="{{value}}">
     {{/hiddenfields}}
 
-    {{! "Mostrando" card: a human summary of every currently-active filter for this tab, plus the
-        per-tab "Restablecer" link -- always the first card, so it always reads as a quick answer
-        to "what am I looking at right now". }}
+    {{! Showing card: a summary of the active filters and the reset link. Always the first card. }}
     <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="tabfilters-summary-card">
         <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}filtercard:showing, local_datacurso_heatmap{{/str}}</p>
         <div class="local-datacurso-heatmap-filterssummary" data-region="tabfilters-summary">
@@ -85,11 +83,8 @@
                 {{#str}}resetfilters, local_datacurso_heatmap{{/str}}
             </a>
         </div>
-        {{! Student-consent change (design D13): the teacher-facing exclusion indicator, right
-            after the summary, inside the SAME "Mostrando" card -- one per tab, using that tab's
-            own resolved group (never a single page-wide note, since tabs can show different
-            groups). Null (nothing rendered) when the switch is off, nobody is excluded, or this
-            tab has no access at all. }}
+        {{! Note for teachers on how many students are excluded because of consent, for the group of
+            this tab. Empty when consent is off, nobody is excluded or the tab has no access. }}
         {{#privacynote}}
             <p class="local-datacurso-heatmap-privacynote" role="note" data-region="tabfilters-privacynote">
                 <i class="fa fa-user-shield" aria-hidden="true"></i> {{text}}
@@ -97,16 +92,11 @@
         {{/privacynote}}
     </div>
 
-    {{! "Periodo" card (UX round 7 rescope, binding user feedback: "dates are for showing the
-        heatmap between given dates"): the two Desde/Hasta date inputs are now ALWAYS visible and
-        ARE the period -- there is no more "pick a chip, maybe reveal custom dates" two-step. A
-        small row of preset LINKS below just fills both inputs and submits (amd/src/filters.js); a
-        no-JS click just follows that link's own href, which already carries the same dates
-        (view.php's own local_datacurso_heatmap_view_preset_url()). On the compare tab, this card
-        ALSO carries the short "Período actual" caption pairing it with the "Comparar con" card
-        right below (round-5 UX rescope's own pairing, kept). The calendar tab's own "cohort does
-        not apply" privacy note lives at the bottom of THIS card (spec: no cohort card exists there
-        at all, so the note needs a home). }}
+    {{! Period card. The From and To inputs are always visible and define the period. The preset
+        links below fill both inputs and submit through amd/src/filters.js. Without JavaScript they
+        are plain links with the same dates. On the compare tab this card also shows the current
+        period caption. On the calendar tab the note that cohorts do not apply goes at the bottom of
+        this card. }}
     <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="period-filter-card">
         {{#hascomparerange}}
             <p class="local-datacurso-heatmap-comparepairlabel small text-muted mb-1">{{#str}}compare:currentlegend, local_datacurso_heatmap{{/str}}</p>
@@ -141,10 +131,8 @@
         {{/hascalnote}}
     </div>
 
-    {{! "Comparar con" card (compare tab only): "Período anterior"/"Personalizado" chips (+ its own
-        reveal) plus the "Comparando X con Y" sentence, all in their own card right below "Periodo"
-        so the pairing reads as two clearly separate, but related, blocks instead of one crowded
-        fieldset pair. }}
+    {{! Compare with card, compare tab only: the previous period and custom options and the
+        comparison summary. }}
     {{#hascomparerange}}
         <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="compare-range-filter-card">
             <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="compare-range-filter">
@@ -187,8 +175,8 @@
         </div>
     {{/hascomparerange}}
 
-    {{! "Estudiantes" card: the segmented control stacks full-width in the narrow sidebar column
-        (styles.css), so its three options stay legible instead of squeezing into one row. }}
+    {{! Students card. The segmented control stacks at full width in the sidebar so the three
+        options stay readable. }}
     {{#hascohort}}
         <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="cohort-filter-card">
             <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="cohort-filter">
@@ -209,8 +197,7 @@
         </div>
     {{/hascohort}}
 
-    {{! "Grupo" card: only rendered when this course actually has groups worth filtering by
-        (`hasgroups`) -- when it does not, `nogroups` prints a small note instead of an empty card. }}
+    {{! Group card, only when the course has groups. Otherwise nogroups prints a short note. }}
     {{#hasgroups}}
         <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="group-filter-card">
             <div class="local-datacurso-heatmap-filter" data-region="group-filter">
@@ -225,7 +212,7 @@
     {{/hasgroups}}
     {{#nogroups}}<p class="small text-muted local-datacurso-heatmap-nogroupsnote" data-region="nogroups-note">{{#str}}nogroups, local_datacurso_heatmap{{/str}}</p>{{/nogroups}}
 
-    {{! "Métrica" card (map tab only). }}
+    {{! Metric card, map tab only. }}
     {{#hasmetric}}
         <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="metric-filter-card">
             <div class="local-datacurso-heatmap-filter" data-region="metric-filter">
@@ -235,11 +222,9 @@
                         <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
                     {{/metricoptions}}
                 </select>
-                {{! The metric switch itself never reloads the page (spec P1): this hidden input
-                    only carries the CURRENTLY selected metric along whenever some OTHER control in
-                    this same form auto-submits (period/cohort/group change), so a permalink after
-                    that reload still opens on the same metric. amd/src/filters.js keeps it in sync
-                    with the visible select on every change. }}
+                {{! Changing the metric does not reload the page. This hidden input carries the
+                    selected metric when another control submits the form, so the reloaded page
+                    keeps it. amd/src/filters.js keeps it in sync with the select. }}
                 <input type="hidden" name="metric" value="{{currentmetric}}" data-region="metric-hidden">
             </div>
         </div>
@@ -250,30 +235,17 @@
         <button type="submit" class="btn btn-primary mt-2">{{#str}}applyfilters, local_datacurso_heatmap{{/str}}</button>
     </noscript>
 
-    {{! Report-export change, moved-to-infobar change: the "Descargar" card's own VISIBLE markup now
-        lives in templates/infobar.mustache (via templates/exportcard.mustache), in the right column,
-        directly below the status card's "Actualizar ahora" -- binding user feedback: "movamos las
-        opciones de descargar a la columna del lado derecho debajo de actualizar datos". Its buttons
-        carry their own `form` attribute (naming this form's own id, `formid`, set above), the HTML
-        `form` attribute mechanism: per spec, a submit button need not be a DOM descendant of the
-        form it submits, so moving the buttons out of this form's own subtree changes nothing about
-        what they submit. What DOES have to stay
-        HERE, inside this exact `<form>`, are the two hidden fields that button submission alone
-        cannot carry: the hidden `tab` input tells export.php which of the four tabs to render (this
-        partial's own `tabname`, e.g. "map"); on the compare tab only, a second hidden `cmpsort`
-        input (data-region="cmpsort-hidden", amd/src/compare.js keeps it synced with the table's own
-        client-only sort) carries the CURRENT on-screen sort order along, since that sort never
-        round-trips through the URL otherwise. A `form` attribute only associates the ELEMENT that
-        carries it (here, each button) with a form elsewhere in the document -- it does not pull any
-        other, unrelated hidden field along, so these two stay put. }}
+    {{! The download buttons are in infobar.mustache, through exportcard.mustache, and submit this
+        form through the HTML form attribute. Two hidden fields must stay inside this form because
+        the buttons cannot carry them: tab tells export.php which tab to render, and on the compare
+        tab cmpsort carries the current table sort, which amd/src/compare.js keeps in sync and which
+        is not in the URL. }}
     <input type="hidden" name="tab" value="{{tabname}}">
     {{#hascomparerange}}
         <input type="hidden" name="cmpsort" value="{{cmpsort}}" data-region="cmpsort-hidden">
     {{/hascomparerange}}
-    {{! Empty-no-group-access notice (group-scope fix): a separate-groups user with zero group
-        memberships gets an explicit, honest empty state on every tab instead of a silently
-        unfiltered whole-course aggregate -- {@see \local_datacurso_heatmap\local\report::
-        require_group_scope()} and view_state::group_empty(). }}
+    {{! Shown when a user in a separate groups course belongs to no group, instead of whole-course
+        figures. See report::require_group_scope() and view_state::group_empty(). }}
     {{#noaccess}}
         <p class="alert alert-warning" role="status" data-region="tabfilters-noaccess-notice">{{#str}}groupnoaccess, local_datacurso_heatmap{{/str}}</p>
     {{/noaccess}}

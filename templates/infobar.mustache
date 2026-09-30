@@ -63,17 +63,10 @@
         {{/freshnessstale}}
     </section>
 
-    {{! Moved-to-infobar change (binding user feedback: "movamos las opciones de descargar a la
-        columna del lado derecho debajo de actualizar datos"): the "Descargar" card, one per tab,
-        directly below the status card above and above the legend below. All four are always
-        server-rendered (same technique as the left sidebar's own per-tab filter forms, templates/
-        sidebar.mustache), each wrapped in its own `[data-region="infobar-download-<tab>"]`
-        container that styles.css shows only while that tab is active. `mapfilters`/`cmpfilters`/
-        `fndfilters` sit at THIS partial's own inherited root context (report.mustache's own top
-        level); the calendar tab's own `filters` is nested one level under `calendar` instead, same
-        as the sidebar's own include. See templates/exportcard.mustache's own docblock for how each
-        button still submits its own tab's filters form (in the LEFT column) via the HTML `form`
-        attribute, without being a DOM descendant of it. }}
+    {{! Download card, one per tab, below the status card and above the legend. All four are
+        rendered and styles.css shows only the one for the active tab. mapfilters, cmpfilters and
+        fndfilters are at the root context, while the calendar filters are nested under calendar.
+        See exportcard.mustache for how the buttons submit the filter form in the left column. }}
     <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-map">
         {{#mapfilters}}{{> local_datacurso_heatmap/exportcard}}{{/mapfilters}}
     </div>
@@ -87,15 +80,9 @@
         {{#fndfilters}}{{> local_datacurso_heatmap/exportcard}}{{/fndfilters}}
     </div>
 
-    {{! NOTE FOR EDITORS: never write a literal double-brace token in this comment block itself --
-        Mustache closes a comment tag at the FIRST closing double-brace it finds, so any
-        double-brace example inside this comment (even describing the syntax in prose) truncates
-        the comment early and leaks the remainder of this block as visible page text (see the
-        matching note in findings.mustache). The analysis result below is rendered through the
-        escaping (double-brace, not triple-brace) variable syntax, so a provider response can
-        never inject HTML into the page. The analysis request form still posts the current MAP
-        tab's own from/to/groupid (the report's primary filter set), since the AI narration is a
-        whole-course read, not tied to any one secondary tab's own range. }}
+    {{! Do not write two closing curly braces in a row in this comment, or Mustache ends it early.
+        The analysis result is escaped, so a provider response cannot inject HTML. The request form
+        posts the dates and group of the map tab, because the analysis covers the whole course. }}
     <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-sidebar-legend" data-region="sidebar-legend">
         {{> local_datacurso_heatmap/legend}}
         <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
