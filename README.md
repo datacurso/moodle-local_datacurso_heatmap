@@ -1,253 +1,145 @@
-# DataCurso Heatmap — `local_datacurso_heatmap`
+# DataCurso Heatmap
 
-Implementación beta de telemetría por elementos para Moodle 4.5 y posteriores.
-API objetivo: Moodle 4.5–5.2.3. El código local de referencia es Moodle 5.1.3;
-esto NO certifica una matriz de ejecución en todas esas versiones.
+`local_datacurso_heatmap` shows teachers how students use the activities of a course. It records a few simple signals on activity pages (clicks, scroll depth, active time and, if you enable it, frustration clicks), combines them with the views Moodle already logs, and turns them into a course map, an hour-by-date calendar, a before/after comparison and a list of findings. Teachers see aggregates, and small groups are hidden. The one exception is the list of students who have not opened an activity yet, which editing teachers see when they send those students a follow-up message.
 
-## 1. Versión e idiomas
+[Leer en español](README.es.md)
 
-`version.php` declara Moodle 4.5 como mínimo (`2024100700`), versión de plugin
-`2026092500` (release `0.2.0`) y madurez beta. La configuración de administrador
-de esta release no requiere subir el número de versión: `upgrade.php` aplica los
-valores por defecto de los settings nuevos igual, y evitarlo evita marcar el
-sitio compartido como pendiente de actualización mientras se coordina la ventana
-de PHPUnit. `lang/en/local_datacurso_heatmap.php` contiene los textos base;
-`lang/es/local_datacurso_heatmap.php`, las traducciones españolas.
+## Requirements
 
-## 2. Esquema XMLDB
+- Moodle 4.5 to 5.1.
+- PHP 8.1 or later.
+- MySQL 8, MariaDB 10.6 or later, or PostgreSQL 13 or later.
+- Cron must run. Aggregation, retention, snapshots, the weekly summary and the institutional view all depend on scheduled tasks.
+- The standard log store (`logstore_standard`) should be enabled. Reach and views come from it.
 
-`db/install.xml` crea `local_datacurso_heatmap_logs` automáticamente mediante el
-instalador de Moodle. La tabla guarda curso, usuario, módulo opcional, tipo de
-evento, selector canónico, valor y fecha de recepción del servidor.
+## Installation
 
-Se añade `eventid` (UUID) con unicidad `(userid, eventid)` para deduplicar
-reintentos y carreras entre fetch y beacon. Los índices cubren consultas por
-curso/fecha, curso/módulo/fecha, límites de ingestión y retención.
-Los nombres lógicos en `$DB` y `{tabla}` respetan `$CFG->prefix` sin hardcodearlo.
+Install from the ZIP in *Site administration > Plugins > Install plugins*. You can also unzip it by hand into `local/datacurso_heatmap` (on Moodle 5.1 that is `public/local/datacurso_heatmap`) and then run the upgrade from *Site administration > Notifications* or with `php admin/cli/upgrade.php`.
 
-## 3. Integración con las páginas
+The plugin needs no API keys or external services.
 
-`lib.php` contiene `local_datacurso_heatmap_inject_tracker()` y la navegación del
-reporte. `db/hooks.php` y `classes/hook_callbacks.php` registran el hook soportado
-`before_standard_head_html_generation`. No se usa el callback obsoleto
-`before_standard_html_head`.
+## What gets collected
 
-El tracker se carga solamente en vistas de curso y páginas de actividades de
-estudiantes con matrícula activa y permiso `local/datacurso_heatmap:track`.
-Invitados, usuarios con permiso de reporte, sesiones con rol cambiado e iframes
-quedan excluidos. Simular el rol estudiante no debe generar telemetría docente.
-Los roles personalizados necesitan que el administrador les conceda la capacidad.
+Tracking is on as soon as the plugin is installed. From that moment, every student enrolled in a course starts being tracked on activity pages. If you want to review the settings, set up consent or limit the plugin to some courses first, turn it off right after installing: *Site administration > Plugins > Local plugins > DataCurso Heatmap > General*, uncheck **Enable tracking**. While it is off, the tracker is not loaded and the server discards anything it receives.
 
-## 4. Tracker y entrega por lotes
+The tracker runs only on an activity's own page (a page, quiz, forum and so on), not on the course page. It records:
 
-`amd/src/tracker.js` es el módulo ES y `amd/build/tracker.min.js` su distribución
-AMD lista para RequireJS, escrita directamente; no se ejecutó un build.
-El nombre `.min.js` responde al cargador de Moodle: este artefacto es legible,
-no está minificado. Se incluyen ambos para no exigir Node/Grunt al instalar.
-Se distribuyen también mapas Source Map v3 coherentes con los fuentes. Son
-necesarios para que el cargador de Moodle entregue el AMD al desactivar la caché
-JavaScript: sin `.min.js.map`, ese modo vuelve al archivo ES original y falla
-con `Unexpected token 'export'`. No se cambia la configuración global de caché.
+- Clicks: a count of clicks on the activity page.
+- Scroll depth: the maximum percentage of the page the student scrolled to.
+- Active time: seconds with the page visible and focused. Time stops counting after 30 seconds without interaction.
+- Frustration clicks: clicks on things that look clickable but do nothing, such as plain text, an image, a link without a destination or a disabled button. Three or more on the same element within one second count as one rage click, a single one counts as a dead click. These are off by default. Enable them under **Tracked event types**. For each one the plugin stores only a coarse element category such as text, image, link or button.
 
-- Clics delegados sobre `.activity` o elementos con `data-cmid`, asociados a un
-  `cmid` visible. No se capturan coordenadas, texto, teclas ni campos de formulario.
-- Scroll: máximo porcentaje del documento alcanzado, consolidado al enviar;
-  no se crea una fila por cada evento nativo de scroll.
-- Tiempo: segundos estimados con la página visible y enfocada, hasta 30 segundos
-  sin interacción. No es tiempo de atención, asistencia ni evidencia de aprendizaje.
-- En una página de actividad el tiempo/scroll se asocia a su `cmid`; en el listado
-  del curso usa `cmid = NULL`. No se atribuye falsamente a un módulo el tiempo
-  total de la página del curso.
-- Envío cada 20 segundos, máximo 100 eventos por solicitud y cola en memoria de
-  300 eventos. Se descartan nuevos eventos cuando se llena para acotar memoria.
-- `visibilitychange`/`pagehide` intentan `navigator.sendBeacon`; si se rechaza,
-  se intenta fetch con `keepalive`. No se bloquea la navegación ni se usa
-  `beforeunload`, para conservar la compatibilidad con la caché atrás/adelante.
-- Reintentos normales conservan el UUID. Un beacon aceptado por el navegador NO
-  confirma recepción del servidor. Cierre, suspensión, bloqueo y pérdida de red
-  pueden perder datos. No hay almacenamiento persistente local ni entrega garantizada.
+It never records coordinates, keystrokes, typed text, page content or CSS selectors. It uses no cookies and no browser storage.
 
-## 5. Endpoint y seguridad
+Views are not collected by the tracker. They are read from Moodle's standard log, so they also cover views logged before the plugin was installed, as far back as the log goes.
 
-`ajax/save_batch.php` acepta POST del mismo origen y valida `require_login`,
-`sesskey`, contexto del curso, matrícula activa y capacidades. El servicio
-`classes/local/ingestor.php` valida nuevamente el acceso, todas las filas y la
-pertenencia/visibilidad de cada actividad antes de insertar el lote.
+Only users who meet all of these are tracked: logged in and not a guest, actively enrolled in the course, holding `local/datacurso_heatmap:track`, not holding `local/datacurso_heatmap:viewreport`, and not using *Switch role to*. Teachers are never tracked.
 
-El servidor decide `userid`, `timecreated` y los selectores (`#module-N` o
-`#region-main`), ignorando identidades, timestamps o selectores arbitrarios del
-cliente. Limita el JSON a 32 KiB, la petición a 64 KiB y los eventos por minuto.
-Usa `$DB`, transacción y bloqueo nativo de Moodle; no SQL interpolado.
-Los datos del navegador siguen siendo manipulables por el propio estudiante:
-los límites y permisos reducen abuso, no convierten telemetría en prueba fiable.
+Events are sent in batches every 60 seconds by default, and when the student leaves the page. Delivery is best effort. If the browser closes or the network drops, some events can be lost.
 
-## 5b. Configuración del administrador
+## Consent and privacy
 
-`settings.php` agrega `local_datacurso_heatmap` bajo **Plugins locales**, leído
-únicamente a través de `classes/local/config.php` (getters estáticos con
-valores por defecto y acotamiento, nunca acceso directo a `get_config()` desde
-otro lugar):
+Consent checking is optional and off by default. When it is off, every student who meets the conditions above is tracked. To turn it on you need the Policies admin tool (`tool_policy`) set as the site policy handler, and an optional policy for logged-in users with a current version.
 
-- **Habilitar el seguimiento** (`enabled`, checkbox, por defecto activado):
-  interruptor general. Si se desactiva, `lib.php` no inyecta el tracker y
-  `ingestor::save_batch()` ignora cualquier evento entrante sin generar error.
-- **Retención** (`retentiondays`, por defecto 90, acotado 1–3650 días): usado
-  por la tarea programada `purge_logs`.
-- **Intervalo de envío del cliente** (`flushinterval`, por defecto 20 s,
-  acotado 5–300) e **inactividad** (`idletimeout`, por defecto 30 s, acotado
-  5–600): se envían al tracker en milisegundos junto con la config de la página.
-- **Límite de eventos** (`ratelimit`, por defecto 600 por usuario y minuto,
-  acotado 60–10000): validado en `ingestor::save_batch()`.
-- **Tipos de evento registrados** (`tracktypes`, checkboxes de clic/scroll/
-  tiempo, todos activos por defecto): controla qué inyecta el tracker y qué
-  acepta el servidor; un tipo deshabilitado se descarta también del lado del
-  servidor, por si un cliente en caché todavía lo envía.
+The **Privacy** tab of the settings has two modes:
 
-`MAX_BATCH_SIZE` (100) y la cola en memoria del cliente (300) siguen siendo
-constantes fijas, no configurables: cliente y servidor deben coincidir en ese
-límite sin depender de un ajuste de administrador.
+- **Requires authorization**: only students who accepted the chosen policy are tracked. Nobody is tracked until they accept.
+- **Notice + objection**: every student is tracked unless they declined the policy. Students see the policy and can object at any time.
 
-## 6. Proveedor DataCurso IA
+When a student declines or withdraws, their heatmap data is deleted by a background task. You can change that to keep existing data and only stop new tracking. When you first turn consent on, you also decide once what happens to the data collected before that point: keep it, or delete the data of the students who have not consented. Nothing is deleted until you make that choice.
 
-`classes/ai/datacurso_provider.php` expone:
+The same tab links to a model consent notice and a DPIA template, in English and Spanish. They are templates, not legal advice.
 
-```php
-public function get_course_analysis(int $courseid, array $heatmap_data): ?string {
-    return null;
-}
-```
+Groups and cohorts with fewer students than the **Minimum cohort/group size** (5 by default) are not shown. This applies to the map, the cohort comparison, the calendar, the before/after comparison and the courses of the institutional view. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
 
-No realiza solicitudes ni depende de OpenAI u otros proveedores. Inyectá ahí tu
-integración con DataCurso IA usando el cliente HTTP nativo de Moodle, credenciales
-del servidor, HTTPS y timeouts. Recibe únicamente agregados del curso y los grupos
-autorizados; la respuesta se muestra como texto escapado, nunca HTML ejecutable.
+The plugin implements the Moodle Privacy API: data export and deletion work through the standard data requests.
 
-## Reporte del profesor
+## Capabilities
 
-Abrí el enlace **DataCurso Heatmap** en la navegación del curso o
-`/local/datacurso_heatmap/view.php?courseid=ID`.
+| Capability | Context | Default roles | What it allows |
+|---|---|---|---|
+| `local/datacurso_heatmap:track` | Course | Student | Being tracked. Custom student roles need it too. |
+| `local/datacurso_heatmap:viewreport` | Course | Teacher, Editing teacher, Manager | Opening the course report and downloading it. |
+| `local/datacurso_heatmap:intervene` | Course | Editing teacher, Manager | Sending a follow-up message to the students who have not opened an activity. |
+| `local/datacurso_heatmap:viewinstitutional` | Category | Manager | Opening the institutional view of a category. |
 
-`view.php`, `classes/output/renderer.php` y `templates/report.mustache` muestran
-dos columnas flexibles 30/70, apiladas en pantallas pequeñas. Los filtros de fecha
-usan la zona horaria del usuario, intervalo inclusivo de días y ventana máxima
-de 366 días; por defecto muestran los últimos 30 días. Los datos conservados son
-solo los últimos 90 días. Se respetan grupos separados y `accessallgroups`.
+The settings, the Data health tab and the model documents are for site administrators only.
 
-El iframe es únicamente un detalle interno: el panel muestra las secciones y
-actividades, sin otra barra de Moodle, menú de usuario, navegación del curso,
-drawers ni pie de página. Su altura se adapta al contenido y no hay enlace
-**Open course / Abrir el curso**. La navegación de la página principal se conserva.
-La vista sigue usando el curso real con la sesión y permisos del profesor:
-NO impersona a estudiantes ni reproduce sus restricciones de disponibilidad.
-`amd/src/report.js` aplica colores fríos/cálidos según clics relativos por `cmid`,
-sin evaluar selectores de base de datos. La vista bloquea navegación manual de
-enlaces/formularios. Los temas/formatos personalizados deben conservar los
-identificadores de actividad o adaptar el módulo de reporte.
+Teachers open the report from the **DataCurso Heatmap** link in the course navigation.
 
-No se cambian CSP ni cabeceras anti-iframe de Moodle. El panel permanece oculto
-hasta aislar el contenido. Si una política impide cargarlo o no se encuentra la
-estructura del curso, se muestra un aviso informativo; no se expone Moodle
-completo ni se vuelve a ofrecer navegación redundante.
+## Settings
 
-## Instalación
+The settings page is in *Site administration > Plugins > Local plugins > DataCurso Heatmap* and has six tabs.
 
-1. Probá primero en una copia de pruebas, no sobre la base de producción.
-2. Subí el ZIP con una única carpeta raíz `datacurso_heatmap/` desde
-   **Administración del sitio → Plugins → Instalar plugins**.
-3. Confirmá la instalación para que Moodle cree la tabla, capacidades y tarea.
-   No se requieren claves ni configuración de IA para usar el tracker/reporte.
-4. En Moodle 5.1+ la ubicación física es `moodle/public/local/datacurso_heatmap/`;
-   en Moodle 4.5/5.0 es `moodle/local/datacurso_heatmap/`. La URL es `/local/...`
-   en ambos casos. El instalador ZIP resuelve la ubicación del plugin.
-5. Mantené funcionando el cron normal de Moodle. La tarea diaria elimina eventos
-   de más de 90 días en lotes de 1000 filas; no necesita cron adicional.
+- **General**: the tracking switch, the tracked event types, how often the browser sends events (60 s), the idle timeout (30 s), a rate limit per user (600 events per minute), the weekly summary for teachers and the institutional view, each with its time budget.
+- **Availability**: turn the heatmap on or off per course and per category. A course rule wins over its category rule. In a disabled course nothing is tracked and the report shows a notice. Existing data is kept.
+- **Privacy**: consent, as described above.
+- **Retention & performance**: raw events are kept 14 days and daily and hourly aggregates 365 days. Aggregates can never be kept for less time than raw events. This tab also has the aggregation batch size and time budget, report snapshots, how many report views can be calculated at the same time (2), and for how many days recently viewed courses are prepared in advance (14).
+- **Cohorts**: the grade thresholds for the high grades cohort (80% of the course grade range and above) and the at-risk cohort (below 60%), and the minimum cohort/group size.
+- **Data health**: row counts, the last aggregation and purge runs, lag, backfill progress and warnings, for example when cron is not running.
 
-Esta tarea no ejecutó una instalación ni un upgrade de la base principal. En la
-revisión UX posterior se observó el reporte operativo del curso 16; esa observación
-no certifica la versión instalada ni autoriza usar ese curso como dato de prueba
-descartable. El administrador debe revisar
-su política de privacidad y comunicar la recopilación antes de habilitarla para
-estudiantes. El plugin implementa metadatos, exportación y borrado por usuario y
-contexto mediante Privacy API. Los registros crudos no se copian al backup de curso.
-El observer de `course_deleted` elimina inmediatamente los registros del curso;
-no deja datos personales huérfanos cuando Moodle elimina su contexto.
+The follow-up message limits have no settings page. The defaults are 200 recipients per message, one message per activity per day and 10 messages per teacher per course per day. You can change them with `admin/cli/cfg.php --component=local_datacurso_heatmap` and the names `interventionmaxrecipients`, `interventioncooldown` (seconds) and `interventionmaxperday`.
 
-## Historial y actualización desde una instalación vieja
+## Scheduled tasks
 
-Historial: el componente se llamó `local_datcursoheatmap` hasta el 29-sep-2026 (formerly local_datcursoheatmap; carpetas `local/datcursoheatmap` en Moodle 4.5 y `public/local/datcursoheatmap` en 5.x), cuando pasó a llamarse `local_datacurso_heatmap`.
+| Task | Default schedule | What it does |
+|---|---|---|
+| Merge interaction data into daily aggregates | Every 15 minutes | Merges new events and new log views into the daily and hourly tables, closes the 7-day follow-up window of sent messages and prepares the report of courses viewed recently. |
+| Delete expired heatmap data | Daily, between 03:00 and 04:00 | Deletes raw events older than the raw retention, only once they have been merged, and aggregates older than the aggregate retention. |
+| Build the institutional view | Daily at 03:15 | Rebuilds the categories that a manager opened recently. |
+| Weekly heatmap summary for teachers | Mondays, between 06:00 and 07:00 | Sends each teacher one notification with the main findings of the courses whose report they opened recently. Weeks without findings send nothing. |
 
-El rename NO pierde datos: la instalación nueva detecta el plugin viejo y migra tablas,
-configuración, capacidades, preferencias de mensajería y tareas al correr el upgrade
-(`classes/local/legacy_adoption.php`). Para actualizar un sitio existente, EN ORDEN:
+Longer work continues in ad hoc tasks, and the **Refresh now** button in the report queues one aggregation run. Teachers can turn the weekly summary off in their notification preferences.
 
-1. **Backup de la base de datos** antes de tocar nada.
-2. **Borrá la carpeta vieja** del plugin (la del punto Historial de arriba).
-3. **Subí la carpeta nueva** `local_datacurso_heatmap` (`local/datacurso_heatmap` en 4.5,
-   `public/local/datacurso_heatmap` en 5.x).
-4. **Corré la actualización**: `admin/cli/upgrade.php --non-interactive` (o la página de
-   notificaciones del administrador).
-5. **NUNCA uses "Desinstalar"** sobre el plugin viejo que ya no aparece en disco: esa acción
-   borra sus tablas de inmediato, antes de que el paso 4 pueda migrarlas, y la migración
-   ya no tiene de dónde adoptar los datos.
+## The report
 
-## Verificación
+The course report has four tabs, each with its own filters:
 
-- `node --test tests/tracker_test.cjs tests/report_js_test.cjs tests/amd_loading_test.cjs`:
-  **65/65 PASS** (19 del tracker, 38 del reporte y 8 del cargador), con equivalencia
-  entre fuente y distribución y validación de los mapas de código.
-  El baseline histórico 0.1.0 tenía 32 pruebas; no probaba el fallback ES del
-  cargador real ni la política CSP sobre los estilos inyectados.
-- PHP: **23/23 archivos con sintaxis válida**; esquema XMLDB validado contra el XSD
-  de Moodle. Estos chequeos no reemplazan pruebas funcionales con la base de datos.
-- PHPUnit: `tests/ingestor_test.php`, `tests/report_test.php`,
-  `tests/privacy_provider_test.php`, `tests/purge_logs_test.php` y `tests/observer_test.php`.
-- El entorno activo está en WSL Ubuntu, `/home/user/projects/moodle-dev`.
-  `C:\moodle-dev` es una copia distinta: invocar DDEV desde Windows no resuelve
-  correctamente la ruta Linux. Se sincronizó solamente esta nueva carpeta de plugin.
-- QA funcional usa una copia de core/vendor, base de datos, dataroot y red propios;
-  un prefijo distinto dentro de la base del sitio no es aislamiento suficiente.
-  No uses el lanzador genérico que inicializa PHPUnit automáticamente ni un seed
-  del ERP para probar este plugin. La sincronización al sitio compartido sí requiere
-  una ventana exclusiva coordinada mediante `qa-lock.sh`, sin forzar locks ajenos.
-- El candidato UX1 ejecutó las cinco suites en Moodle 5.1.3, PHP 8.3.30 y
-  MariaDB 11.8.6: **35/36 PASS**, corrida `20260926T023941Z-phpunit-ux1`.
-  El fallo de grupos fue un fixture sin matrícula; UX2 conserva el esperado y
-  corrige su preparación. La prueba independiente de cambio de rol reprodujo
-  **1 fallo real de telemetría** en `20260926T024113Z-phpunit-probe-role-switch-ux1`.
-  Son evidencias históricas de UX1, no aprobación de UX2 ni del navegador.
-- Nunca ejecutes la suite contra la base real ni apliques un upgrade live para
-  resolver un error de inicialización de PHPUnit.
-- Aceptación pendiente en Moodle: instalar ZIP; navegar como estudiante;
-  verificar POST cada 20 segundos; probar ocultar/volver a pestaña; comprobar
-  agregados y filtros con profesor limitado a un grupo; probar borrado/exportación
-  y cron; verificar iframe en Boost y en el tema real de la institución.
+- **Course map**: every section and activity coloured by reach, time, scroll depth or frustration. Clicking an activity opens a detail panel.
+- **7x24 calendar**: active students per hour for each date, plus a daily trend.
+- **Before / after**: each activity in the current period against the previous or a custom period.
+- **Findings**: rule-based observations such as cold activities, drops in a section, shallow reading, high frustration, gaps between cohorts and submissions made without viewing the material. Each one lists possible causes.
 
-### Candidatos UX1 y UX2 (cambios de código, no actualización de esquema)
+The report also has an AI analysis card. This release ships no AI provider, so the button shows a message saying the analysis is not available yet.
 
-El ZIP original `datcursoheatmap-0.1.0.zip` se conserva como baseline histórico;
-no se sobrescribe. UX1 corrige la navegación duplicada y la carga AMD en modo
-sin caché. Mantiene `version.php` y la base de datos intactos: no es un paquete
-de upgrade versionado para instalaciones que ya tienen la misma versión, sino
-un candidato de código para revisión y validación. Una release de actualización
-deberá versionarse en su ventana de instalación autorizada.
+## Institutional view
 
-Al preparar UX1, el navegador real había reproducido el error AMD del baseline
-con revisión `-1` y la interfaz Moodle duplicada en el curso 16. La corrección
-pasó las pruebas locales, pero la sincronización y el retest visual esperaban una
-ventana coordinada con el QA ERP activo. UX2 añade la exclusión de sesiones con
-rol cambiado en la inyección y la ingestión, su regresión PHP y la reparación del
-fixture de grupos. UX1 se conserva sin sobrescribir. Al congelar UX2, su retest
-independiente y la aceptación visual siguen pendientes; las corridas posteriores
-deben identificar el ZIP y su hash. Los resultados de mocks no equivalen a
-aceptación del navegador, y este documento no afirma esa aceptación.
+Managers get an aggregated view per category, and a site-wide one in *Site administration > Reports > Institutional view*. It shows participation, mean reach, courses without activity, cold activities and a 30-day trend, then the subcategories and the courses of the category with their status.
 
-Los cursos excepcionales que superen 120000 px pueden conservar desplazamiento
-interno por el límite de seguridad de altura. Si el formato no ofrece
-`.course-content`, el panel muestra un aviso seguro en vez de Moodle completo.
+It is built to avoid ranking people. Courses are listed by name only, can only be filtered by status, and a course with too few students shows its status without numbers. Reach counts enrolments, not people.
 
-### Referencias oficiales
+The view is built at night and the first time a category is opened. You can turn it off in the General tab.
 
-- [Hooks API 4.5](https://moodledev.io/docs/4.5/apis/core/hooks)
-- [JavaScript y módulos](https://moodledev.io/docs/4.5/guides/javascript)
-- [Privacy API](https://moodledev.io/docs/4.5/apis/subsystems/privacy)
-- [Versiones oficiales](https://moodledev.io/general/releases)
+## Exports
+
+Every report tab has an Excel and a PDF download that matches the view on screen, with the filters that were applied. The institutional view has its own Excel and PDF export. Each download is logged as an event.
+
+## Limits
+
+- Daily figures are grouped by UTC day. On sites outside UTC, daily numbers near midnight can fall on the neighbouring day. The calendar uses hourly data and is exact in the teacher's time zone.
+- Active time is an estimate. It is not attention, attendance or proof of learning.
+- The data comes from the student's browser. Rate limits and server checks reduce abuse, but a student can still alter their own events.
+- Frustration clicks are detected inside the page's main region (`#region-main`). Themes that remove that region get no frustration data.
+
+## Upgrading
+
+From 0.7.0 or later: replace the plugin folder, or install the new ZIP over it, and run the upgrade. All data is kept.
+
+Versions before 0.7.0 used the component name `local_datcursoheatmap`. The new install finds the old data and adopts it: tables, settings, permissions, message preferences and tasks. Do it in this order:
+
+1. Back up the database.
+2. Delete the old folder `local/datcursoheatmap` (`public/local/datcursoheatmap` on Moodle 5.1). Do not uninstall the old plugin from Moodle, because that drops its tables.
+3. Add the new folder `local/datacurso_heatmap`.
+4. Run the upgrade.
+
+The install stops without changing anything if the old folder is still there.
+
+## Uninstalling
+
+Uninstall from *Site administration > Plugins > Plugins overview*. Moodle drops the plugin's tables, so all heatmap data is deleted. Export anything you want to keep first. Messages already sent to students and teachers stay in their Moodle messages.
+
+## License
+
+GNU GPL v3 or later. See [LICENSE.txt](LICENSE.txt).
+
+Copyright 2026 DataCurso.
