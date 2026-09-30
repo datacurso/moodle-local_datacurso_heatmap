@@ -113,4 +113,96 @@ final class snapshot_status_test extends \advanced_testcase {
 
         $this->assertTrue($result['ready']);
     }
+
+    // ---- fix/pending-inline: a MISSING key gets one inline build attempt right here. ----
+
+    /**
+     * A MISSING row within the inline window (<=31 days), with a free compute slot: status() builds
+     * it right here and answers ready=true -- no cron round-trip needed.
+     */
+    public function test_missing_row_is_built_inline_and_reported_ready(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $timezone = new \DateTimeZone('UTC');
+        $since = time() - 5;
+
+        $result = snapshot::status($course->id, 0, ['matrix:last30'], $since, $timezone, 'en');
+
+        $this->assertSame(['success' => true, 'ready' => true, 'retryafter' => 0], $result);
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
+        $this->assertNotFalse($row, 'the inline build must actually persist the row');
+    }
+
+    /**
+     * A MISSING row whose window is over MAX_INLINE_CUSTOM_DAYS is never built inline by a poll,
+     * same as an inline compute on fetch() -- it stays not-ready, waiting on the queued adhoc.
+     */
+    public function test_missing_row_over_max_inline_days_is_never_built_inline(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $timezone = new \DateTimeZone('UTC');
+
+        $result = snapshot::status($course->id, 0, ['matrix:last90'], time() - 5, $timezone, 'en');
+
+        $this->assertFalse($result['ready']);
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /** At most ONE key is built inline per poll request, even when several keys are missing. */
+    public function test_at_most_one_key_is_built_inline_per_poll(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $timezone = new \DateTimeZone('UTC');
+
+        $result = snapshot::status(
+            $course->id, 0, ['matrix:last30', 'findings:last30'], time() - 5, $timezone, 'en'
+        );
+
+        $this->assertFalse($result['ready'], 'the second key is still missing: not ready yet');
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /** With every compute slot busy, a MISSING row is left alone: ready=false, retryafter=5 as today. */
+    public function test_missing_row_stays_pending_when_no_slot_is_free(): void {
+        global $DB, $CFG;
+        $this->resetAfterTest();
+        set_config('computeslots', 1, 'local_datacurso_heatmap');
+        // Force the row-based lock factory: a fresh factory instance (compute_guard's own) would
+        // otherwise silently re-acquire a slot THIS test already holds on the same DB connection.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
+        $course = $this->getDataGenerator()->create_course();
+        $timezone = new \DateTimeZone('UTC');
+        $held = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap')->get_lock('computeslot_0', 0);
+        $this->assertNotFalse($held);
+
+        try {
+            $result = snapshot::status($course->id, 0, ['matrix:last30'], time() - 5, $timezone, 'en');
+        } finally {
+            $held->release();
+        }
+
+        $this->assertSame(['success' => true, 'ready' => false, 'retryafter' => 5], $result);
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /** A STALE row (exists, wrong datarev) is served as-is by fetch() and is left alone by status():
+     *  no inline rebuild is attempted for it here, only for a genuinely MISSING row. */
+    public function test_stale_row_is_not_rebuilt_inline_by_a_poll(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $timezone = new \DateTimeZone('UTC');
+        snapshot_builder::build_course($course, $timezone);
+        course_revision::bump([$course->id]);
+        $before = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
+
+        $result = snapshot::status($course->id, 0, ['matrix:last30'], time() - 60, $timezone, 'en');
+
+        $this->assertFalse($result['ready']);
+        $after = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
+        $this->assertSame($before->builtat, $after->builtat, 'a stale row must not be silently rebuilt by a poll');
+    }
 }

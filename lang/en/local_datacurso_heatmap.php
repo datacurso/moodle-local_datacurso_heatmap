@@ -591,6 +591,7 @@ $string['snapshotage'] = 'Data from {$a} ago.';
 $string['snapshotageminute'] = 'Data from 1 minute ago.';
 $string['snapshotageminutes'] = 'Data from {$a} minutes ago.';
 $string['snapshotpending'] = 'Calculating… this view is being prepared and will load automatically.';
+$string['snapshotpendingretry'] = 'Retry';
 $string['snapshotpendingtimeout'] = 'Still calculating. Reload the page in a few minutes.';
 $string['snapshotstale'] = 'Updating in the background: this view will show newer data shortly.';
 $string['suppressedcohort'] = 'Fewer than {$a} contributing students: data hidden to protect their privacy.';

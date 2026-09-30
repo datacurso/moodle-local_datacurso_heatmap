@@ -24,7 +24,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_datacurso_heatmap';
-$plugin->version = 2026100400;
+$plugin->version = 2026100401;
 $plugin->requires = 2024100700; // Moodle 4.5.
 $plugin->maturity = MATURITY_BETA;
-$plugin->release = '0.10.0';
+$plugin->release = '0.10.1';

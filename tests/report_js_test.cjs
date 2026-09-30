@@ -80,11 +80,24 @@ const config = {labels: {refreshqueued: 'Encolado', refreshthrottled: 'Esperá %
 function pendingFixture(blocks) {
     const nodes = blocks.map(dataset => {
         const text = {textContent: 'Calculando…'};
+        const retryListeners = [];
+        const retry = {
+            hidden: true,
+            addEventListener(name, fn) { assert.equal(name, 'click'); retryListeners.push(fn); },
+            click() { return Promise.all(retryListeners.map(fn => fn())); },
+        };
         return {
             dataset: {...dataset},
             text,
+            retry,
             querySelector(selector) {
-                return selector.includes('snapshot-pending-text') ? text : null;
+                if (selector.includes('snapshot-pending-text')) {
+                    return text;
+                }
+                if (selector.includes('snapshot-pending-retry')) {
+                    return retry;
+                }
+                return null;
             },
         };
     });
@@ -211,7 +224,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(fx.timers[0].delay, 12000);
     });
 
-    test(`${implementation}: initPending shows the timeout label after maxtries and stops polling`, async() => {
+    test(`${implementation}: initPending shows the timeout label and reveals the retry button after maxtries`, async() => {
         const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:c:20260101-20260215'}]);
         const exportsobj = loadPending(fx, async() => ({ok: true, json: async() => ({success: true, ready: false, retryafter: 5})}));
         exportsobj.initPending(pendingconfig);
@@ -222,6 +235,88 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(fx.timers.length, 0, 'no further poll once maxtries is reached');
         assert.equal(fx.reloads.length, 0);
         assert.equal(fx.nodes[0].text.textContent, pendingconfig.labels.timeout);
+        assert.equal(fx.nodes[0].retry.hidden, false, 'the retry button must be revealed on giveUp');
+    });
+
+    test(`${implementation}: clicking the retry button restarts polling from scratch`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:c:20260101-20260215'}]);
+        let calls = 0;
+        const exportsobj = loadPending(fx, async() => {
+            calls++;
+            // The first maxtries calls never resolve, then a retry poll succeeds immediately --
+            // exactly the scenario this fix targets (the backend now builds inline on the retry).
+            return calls <= pendingconfig.maxtries
+                ? {ok: true, json: async() => ({success: true, ready: false, retryafter: 5})}
+                : {ok: true, json: async() => ({success: true, ready: true, retryafter: 0})};
+        });
+        exportsobj.initPending(pendingconfig);
+        for (let i = 0; i < pendingconfig.maxtries; i++) {
+            await fx.tick();
+        }
+        assert.equal(fx.nodes[0].retry.hidden, false);
+
+        await fx.nodes[0].retry.click();
+        for (let i = 0; i < 5; i++) {
+            await Promise.resolve();
+        }
+
+        assert.equal(fx.reloads.length, 1, 'the retried poll succeeded and reloaded the page');
+        assert.equal(fx.nodes[0].text.textContent, 'Calculando…', 'the original pending text is restored');
+    });
+
+    test(`${implementation}: a 5xx status backs off instead of giving up immediately (transient, not permanent)`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:last7'}]);
+        const exportsobj = loadPending(fx, async() => ({ok: false, status: 502, json: async() => { throw new Error('not json'); }}));
+        exportsobj.initPending(pendingconfig);
+        await fx.tick();
+        assert.equal(fx.timers.length, 1, 'a 5xx must keep polling, not give up');
+        assert.equal(fx.timers[0].delay, 5000, 'first transient failure backs off to the base interval');
+        assert.notEqual(fx.nodes[0].text.textContent, pendingconfig.labels.timeout);
+    });
+
+    test(`${implementation}: a non-JSON body (e.g. an HTML 502 page) is treated as transient, not a silent no-op`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:last7'}]);
+        const exportsobj = loadPending(fx, async() => ({ok: true, json: async() => { throw new SyntaxError('Unexpected token <'); }}));
+        exportsobj.initPending(pendingconfig);
+        await fx.tick();
+        assert.equal(fx.timers.length, 1, 'a non-JSON body must still be retried, not silently dropped');
+        assert.equal(fx.timers[0].delay, 5000);
+    });
+
+    test(`${implementation}: repeated transient failures back off 5s->10s->20s and cap, giving up on a streak`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:last7'}]);
+        const manytries = {...pendingconfig, maxtries: 100, maxfailures: 3};
+        const exportsobj = loadPending(fx, async() => { throw new Error('offline'); });
+        exportsobj.initPending(manytries);
+
+        await fx.tick();
+        assert.equal(fx.timers[0].delay, 5000, 'failure 1: base interval');
+        await fx.tick();
+        assert.equal(fx.timers[0].delay, 10000, 'failure 2: doubled');
+        await fx.tick();
+        assert.equal(fx.timers.length, 0, 'failure 3 hits maxfailures: gives up');
+        assert.equal(fx.nodes[0].text.textContent, pendingconfig.labels.timeout);
+        assert.equal(fx.nodes[0].retry.hidden, false);
+    });
+
+    test(`${implementation}: a "not ready yet" answer resets the transient-failure streak`, async() => {
+        const fx = pendingFixture([{groupid: '0', since: '1', keys: 'matrix:last7'}]);
+        let calls = 0;
+        const manytries = {...pendingconfig, maxtries: 100, maxfailures: 2};
+        const exportsobj = loadPending(fx, async() => {
+            calls++;
+            if (calls === 2) {
+                return {ok: true, json: async() => ({success: true, ready: false, retryafter: 5})};
+            }
+            throw new Error('offline');
+        });
+        exportsobj.initPending(manytries);
+
+        await fx.tick(); // failure 1 (delay 5000).
+        await fx.tick(); // a clean "not ready" answer: streak resets.
+        await fx.tick(); // failure 1 again (streak was reset, not failure 2 -> no giveUp yet).
+        assert.equal(fx.timers.length, 1, 'the reset streak must not have hit maxfailures yet');
+        assert.equal(fx.timers[0].delay, 5000);
     });
 
     test(`${implementation}: initPending reads EXACTLY success/ready -- a look-alike key never reloads`, async() => {

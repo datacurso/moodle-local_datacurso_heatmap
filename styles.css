@@ -1640,11 +1640,19 @@ body.local-datacurso-heatmap-noscroll {
 .local-datacurso-heatmap-pending {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: .5rem;
 }
 
 .local-datacurso-heatmap-pending-spinner {
     flex: 0 0 auto;
+}
+
+/* fix/pending-inline: the "Reintentar" button only appears once initPending() gives up (maxtries or
+   repeated transient failures); it is plain Bootstrap (btn-outline-secondary), already AA-compliant
+   in both themes as a core Bootstrap component, so no extra [data-bs-theme="dark"] override here. */
+.local-datacurso-heatmap-pending-retry {
+    margin-left: auto;
 }
 
 /*

@@ -48,6 +48,34 @@ final class snapshot_status_guard_test extends \advanced_testcase {
     }
 
     /**
+     * fix/pending-inline: this endpoint can now run a multi-second inline build
+     * ({@see \local_datacurso_heatmap\local\snapshot::status()}); holding the session write lock for
+     * that whole time serialises every OTHER request from the same user (another tab's own poll, a
+     * page load) behind this one -- reproducing the exact "stuck" symptom this branch fixes,
+     * elsewhere. `\core\session\manager::write_close()` must run right after `require_sesskey()`
+     * (this endpoint never writes to $SESSION) and before both the availability check and the
+     * status lookup that may build inline.
+     */
+    public function test_session_write_lock_is_released_before_availability_check_and_status_lookup(): void {
+        $source = $this->source();
+        $sesskeyposition = strpos($source, 'require_sesskey()');
+        $writeclosepositon = strpos($source, '\core\session\manager::write_close()');
+        $availabilityposition = strpos($source, 'availability::require_enabled(');
+        $statusposition = strpos($source, '\local_datacurso_heatmap\local\snapshot::status(');
+
+        $this->assertNotFalse($sesskeyposition, 'snapshot_status.php must call require_sesskey()');
+        $this->assertNotFalse($writeclosepositon, 'snapshot_status.php must call \core\session\manager::write_close()');
+        $this->assertNotFalse($availabilityposition, 'snapshot_status.php must call availability::require_enabled()');
+        $this->assertNotFalse($statusposition, 'snapshot_status.php must call snapshot::status()');
+        $this->assertLessThan($writeclosepositon, $sesskeyposition,
+            'require_sesskey() must run before the session write lock is released');
+        $this->assertLessThan($availabilityposition, $writeclosepositon,
+            'the session write lock must be released before the availability check');
+        $this->assertLessThan($statusposition, $writeclosepositon,
+            'the session write lock must be released before the (possibly inline-building) status lookup');
+    }
+
+    /**
      * Read the endpoint's source once.
      *
      * @return string Raw PHP source of ajax/snapshot_status.php.
