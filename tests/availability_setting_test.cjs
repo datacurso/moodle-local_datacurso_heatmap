@@ -31,10 +31,14 @@ function load(code, amd, context) {
     if (amd) {
         let exportsobj;
         vm.runInNewContext(code, Object.assign({}, context, {
+            // Grunt's real AMD build calls the factory with an `exports` object as its first
+            // argument and mutates it, rather than returning it.
             define(name, dependencies, factory) {
                 assert.equal(name, 'local_datacurso_heatmap/availability_setting');
-                assert.equal(dependencies.length, 0);
-                exportsobj = factory();
+                assert.equal(dependencies.length, 1);
+                assert.equal(dependencies[0], 'exports');
+                const exportsholder = {};
+                exportsobj = factory(exportsholder) || exportsholder;
             },
         }), {filename: 'availability_setting.min.js'});
         return exportsobj;

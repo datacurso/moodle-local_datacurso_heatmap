@@ -43,11 +43,9 @@ const readIsland = root => {
 
 /**
  * Initialise the course map: roving-tabindex keyboard navigation, aria-pressed selection state,
- * and metric recolor on a `dchm:metric` custom event (spec P1/Metric Selector, Detail Panel).
- *
- * @param {Object} config Unused; reserved for future server-provided options.
+ * and metric recolor on a `dchm:metric` custom event.
  */
-export const init = config => {
+export const init = () => {
     const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.mapInitialised) {
         return;

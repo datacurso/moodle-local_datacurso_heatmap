@@ -214,10 +214,14 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
                 URLSearchParams,
                 CustomEvent: CustomEventStub,
                 setTimeout: () => {},
+                // Grunt's real AMD build calls the factory with an `exports` object as its first
+                // argument and mutates it, rather than returning it.
                 define(name, dependencies, factory) {
                     assert.equal(name, 'local_datacurso_heatmap/intervention_modal');
-                    assert.equal(dependencies.length, 0);
-                    exportsobj = factory();
+                    assert.equal(dependencies.length, 1);
+                    assert.equal(dependencies[0], 'exports');
+                    const exportsholder = {};
+                    exportsobj = factory(exportsholder) || exportsholder;
                 },
             }, {filename: 'intervention_modal.min.js'});
         } else {

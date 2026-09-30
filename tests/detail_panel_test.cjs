@@ -235,10 +235,14 @@ const loadAmd = document => {
     vm.runInNewContext(runtime, {
         document,
         CustomEvent: CustomEventStub,
+        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
+        // and mutates it, rather than returning it.
         define(name, dependencies, factory) {
             assert.equal(name, 'local_datacurso_heatmap/detail_panel');
-            assert.equal(dependencies.length, 0);
-            exports = factory();
+            assert.equal(dependencies.length, 1);
+            assert.equal(dependencies[0], 'exports');
+            const exportsobj = {};
+            exports = factory(exportsobj) || exportsobj;
         },
     }, {filename: 'detail_panel.min.js'});
     return exports;

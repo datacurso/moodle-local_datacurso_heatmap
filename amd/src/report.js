@@ -85,7 +85,10 @@ export const init = config => {
     });
 };
 
-/** @var {number} Backoff multiplier cap on a transient failure: interval*1, *2, *4, then held (5→10→20s at the default 5s interval). */
+/**
+ * @var {number} Backoff multiplier cap on a transient failure: interval*1, *2, *4, then held
+ * (5→10→20s at the default 5s interval).
+ */
 const MAX_BACKOFF_MULTIPLIER = 4;
 
 /** @var {number} Default cap on CONSECUTIVE transient failures before giving up, independent of maxtries. */

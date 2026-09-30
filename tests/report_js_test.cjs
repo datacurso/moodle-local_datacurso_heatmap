@@ -56,10 +56,14 @@ const loadModule = (amd, globals) => {
     const context = {URLSearchParams, console, ...globals};
     if (amd) {
         let exports;
+        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
+        // and mutates it, rather than returning it.
         context.define = (name, dependencies, factory) => {
             assert.equal(name, 'local_datacurso_heatmap/report');
-            assert.equal(dependencies.length, 0);
-            exports = factory();
+            assert.equal(dependencies.length, 1);
+            assert.equal(dependencies[0], 'exports');
+            const exportsobj = {};
+            exports = factory(exportsobj) || exportsobj;
         };
         vm.runInNewContext(runtime, context, {filename: 'report.min.js'});
         return exports;
