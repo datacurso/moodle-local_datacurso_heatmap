@@ -73,8 +73,9 @@ final class setting_consent_status extends \admin_setting {
      * @param mixed $data Ignored (this setting has no stored value).
      * @param string $query Ignored.
      * @return string The rendered `<div class="form-item">`.
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por admin_setting::output_html() ($data y $query no se usan).
      */
+    // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- $data/$query are required by the
+    // admin_setting::output_html() signature this overrides, but this setting has no stored value.
     public function output_html($data, $query = '') {
         global $CFG, $OUTPUT;
 
