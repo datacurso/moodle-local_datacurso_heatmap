@@ -620,3 +620,7 @@ $string['unitlabel:calendar:date'] = 'active students per hour';
 $string['unitlabel:frustracion'] = 'frustration events per active student';
 $string['unitlabel:scroll'] = 'scroll depth (%)';
 $string['unitlabel:tiempo'] = 'average time on task per student';
+
+// New strings added for the 1.0.0 release (kept in their own block, not merged into the sorted
+// list above, per the release coordination split between the code and docs/text branches).
+['privacy:metadata:subsystem:coremessage'] = 'Interventions and the weekly digest are both sent through the core messaging subsystem.';

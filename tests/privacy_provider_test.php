@@ -102,7 +102,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     public function test_metadata_declares_all_personal_fields(): void {
         $collection = provider::get_metadata(new collection('local_datacurso_heatmap'));
         $items = $collection->get_collection();
-        $this->assertCount(5, $items);
+        $this->assertCount(6, $items);
         $bytable = [];
         foreach ($items as $item) {
             $bytable[$item->get_name()] = $item;
@@ -111,6 +111,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertArrayNotHasKey('local_datacurso_heatmap_catsnap', $bytable);
         $preference = $bytable['local_datacurso_heatmap_digestweek'];
         $this->assertInstanceOf(\core_privacy\local\metadata\types\user_preference::class, $preference);
+        // Interventions and the weekly digest are both sent through core_message's message_send().
+        $this->assertInstanceOf(\core_privacy\local\metadata\types\subsystem_link::class, $bytable['core_message']);
         $this->assertEqualsCanonicalizing(
             [
                 'local_datacurso_heatmap_logs',
@@ -657,6 +659,30 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $data = $writer->get_data([get_string('privacy:export:intrecip', 'local_datacurso_heatmap')]);
         $this->assertCount(1, $data->received);
         $this->assertNull($data->received[0]->returnedat);
+    }
+
+    /**
+     * B13 bug: export_intrecip() must not collapse rows when several open recipients share the
+     * same (null) returnedat. The query used to key get_records_sql() on ir.returnedat, so every
+     * still-open row for a user overwrote the previous one in the result array.
+     */
+    public function test_export_intrecip_keeps_every_row_when_returnedat_repeats(): void {
+        $generator = $this->getDataGenerator();
+        $teacher = $generator->create_user();
+        $student = $generator->create_user();
+        $course = $generator->create_course();
+        $context = \context_course::instance($course->id);
+        $first = $this->create_intervention($course->id, 1, $teacher->id);
+        $second = $this->create_intervention($course->id, 2, $teacher->id);
+        $this->create_intrecip($first->id, $student->id);
+        $this->create_intrecip($second->id, $student->id);
+
+        provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context($context);
+        $data = $writer->get_data([get_string('privacy:export:intrecip', 'local_datacurso_heatmap')]);
+        $this->assertCount(2, $data->received);
     }
 
     /**
