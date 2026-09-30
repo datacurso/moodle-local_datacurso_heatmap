@@ -444,4 +444,68 @@ final class intervention_test extends \advanced_testcase {
         $this->assertSame(12, $history[$activity->cmid][0]['recipientcount']);
         $this->assertSame(7, $history[$activity->cmid][0]['returnedcount']);
     }
+
+    /**
+     * Scale bug: {@see intervention::get_users_chunked()} used to bind every requested id in one
+     * `IN (...)` clause, which breaks MSSQL's ~2100-parameter limit and Oracle's 1000-item IN
+     * limit ({@see config::intervention_max_recipients()} alone allows up to 5000 ids). Calling the
+     * chunking helper directly with more than 1000 ids proves it chunks internally rather than
+     * relying on a real MSSQL/Oracle site to fail loudly.
+     */
+    public function test_get_users_chunked_handles_more_than_a_thousand_ids(): void {
+        $this->resetAfterTest();
+        $real = [];
+        for ($i = 0; $i < 3; $i++) {
+            $real[] = (int) $this->getDataGenerator()->create_user()->id;
+        }
+        // Pad with 1500 ids that do not exist, so the request spans at least two 1000-id chunks
+        // without needing to actually create thousands of users.
+        $padding = range(900000, 901499);
+        $requested = array_merge($real, $padding);
+
+        $method = new \ReflectionMethod(intervention::class, 'get_users_chunked');
+        $method->setAccessible(true);
+        $users = $method->invoke(null, $requested);
+
+        $this->assertCount(3, $users);
+        foreach ($real as $userid) {
+            $this->assertArrayHasKey($userid, $users);
+        }
+    }
+
+    /**
+     * Scale bug: {@see intervention::notviewed_userids()} used to bind the whole trackable
+     * population in one `userid IN (...)` clause (the same MSSQL/Oracle limit as above). The fix
+     * intersects with the trackable set in PHP instead; this proves that intersection is still
+     * correct once more than one page worth of unrelated daily rows exist for the same cm.
+     */
+    public function test_candidates_notviewed_correct_with_many_daily_rows(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $othercourse = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_user();
+        $notviewed = $this->getDataGenerator()->create_user(['firstname' => 'Dana', 'lastname' => 'Notviewed']);
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($notviewed->id, $course->id, 'student');
+        $today = (int) (time() - (time() % DAYSECS));
+        // Unrelated reach rows in another course, on other cms/days: none of these are the
+        // trackable population for $course, so they must never leak into the "not viewed" result.
+        for ($i = 0; $i < 20; $i++) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $othercourse->id, 'cmid' => $activity->cmid, 'userid' => $notviewed->id,
+                'day' => $today, 'clicks' => 1, 'seconds' => 5, 'maxscroll' => 0, 'views' => 1,
+                'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+            ]);
+        }
+        $this->setUser($teacher);
+
+        $candidates = intervention::candidates(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - (2 * DAYSECS), time() + DAYSECS
+        );
+
+        $this->assertCount(1, $candidates);
+        $this->assertSame((int) $notviewed->id, $candidates[0]['id']);
+    }
 }

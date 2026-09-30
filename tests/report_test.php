@@ -488,6 +488,99 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
+     * Scale bug: {@see report::compute_matrix_from_raw_logs()} used to bind the whole trackable
+     * population in one `userid IN (...)` clause, breaking MSSQL's ~2100-parameter limit and
+     * Oracle's 1000-item IN limit on a large course. Enrolling more than 1000 trackable students
+     * (only a few of whom have any logged activity) proves the now-chunked query still folds
+     * every chunk's contribution into the same accumulator instead of losing the later chunks.
+     */
+    public function test_matrix_raw_log_fallback_chunks_more_than_a_thousand_trackable_users(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
+
+        $dbman = $DB->get_manager();
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_daily'));
+        try {
+            // Enrol students across three groups of ~350 so trackable population exceeds 1000 and
+            // spans multiple 1000-id chunks, but give only the LAST student in the list activity
+            // (the chunk most likely to be silently dropped by an off-by-one chunking bug).
+            $last = null;
+            for ($i = 0; $i < 1001; $i++) {
+                $student = $this->getDataGenerator()->create_user();
+                $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+                $last = $student;
+            }
+            $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+                'courseid' => $course->id,
+                'userid' => $last->id,
+                'cmid' => $activity->cmid,
+                'event_type' => 'click',
+                'element_selector' => '#module-' . $activity->cmid,
+                'value' => 1,
+                'timecreated' => time(),
+                'eventid' => sprintf('00000000-0000-4000-8000-%012d', 1),
+            ]);
+
+            $matrix = report::matrix($course, time() - 60, time() + 60);
+
+            $this->assertFalse($matrix['suppressed']);
+            $this->assertSame(1001, $matrix['population']);
+            $this->assertSame(1, $matrix['metrics'][$activity->cmid]['clicks'],
+                'The last-created student\'s click must survive, regardless of which 1000-id chunk they fall in.');
+        } finally {
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
+        }
+    }
+
+    /**
+     * Scale bug: {@see report::compute_matrix_multi_from_raw_logs()} used to bind the union of
+     * every active cohort's userids in one `userid IN (...)` clause, same MSSQL/Oracle parameter
+     * limits as the single-cohort raw-log path above. Exercised through {@see report::matrix_bundle()}
+     * (its only caller) with more than 1000 trackable students.
+     */
+    public function test_matrix_bundle_raw_log_fallback_chunks_more_than_a_thousand_trackable_users(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
+
+        $dbman = $DB->get_manager();
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_daily'));
+        try {
+            $last = null;
+            for ($i = 0; $i < 1001; $i++) {
+                $student = $this->getDataGenerator()->create_user();
+                $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+                $last = $student;
+            }
+            $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+                'courseid' => $course->id,
+                'userid' => $last->id,
+                'cmid' => $activity->cmid,
+                'event_type' => 'click',
+                'element_selector' => '#module-' . $activity->cmid,
+                'value' => 1,
+                'timecreated' => time(),
+                'eventid' => sprintf('00000000-0000-4000-8000-%012d', 2),
+            ]);
+
+            $bundle = report::matrix_bundle($course, time() - 60, time() + 60);
+
+            $this->assertSame(1001, $bundle['all']['population']);
+            $this->assertSame(1, $bundle['all']['metrics'][$activity->cmid]['clicks'],
+                'The last-created student\'s click must survive the chunked union query.');
+        } finally {
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
+        }
+    }
+
+    /**
      * Insert a pre-aggregated daily row, as {@see \local_datacurso_heatmap\local\aggregator} would
      * have merged it, for the report tests.
      *

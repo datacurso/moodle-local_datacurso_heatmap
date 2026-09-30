@@ -302,6 +302,28 @@ final class availability_test extends \advanced_testcase {
         $this->assertSame([1, 2, 3], $result);
     }
 
+    /**
+     * Scale bug: filter_courseids() used to bind every id in one `IN (...)` clause, which breaks
+     * MSSQL's ~2100-parameter limit and Oracle's 1000-item IN limit on a large candidate list.
+     * Passing more than 1000 ids (mostly nonexistent, to avoid creating thousands of courses)
+     * proves the chunked query still returns exactly the real, enabled course.
+     */
+    public function test_filter_courseids_handles_more_than_a_thousand_ids(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $disabled = $this->getDataGenerator()->create_course();
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $disabled->id, 'local_datacurso_heatmap');
+        availability::reset_cache();
+        // Mostly nonexistent ids, to span more than one 1000-id chunk without creating thousands
+        // of real courses.
+        $ids = array_merge([(int) $course->id, (int) $disabled->id], range(900000, 901499));
+
+        $result = availability::filter_courseids($ids);
+
+        $this->assertSame([(int) $course->id], $result);
+    }
+
     public function test_summary_lines_all_mode(): void {
         $this->resetAfterTest();
         availability::reset_cache();
