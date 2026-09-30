@@ -50,7 +50,7 @@ final class snapshot {
     private static bool $building = false;
 
     /**
-     * @var bool Report-export mode (design D5): while true, a MISSING view never runs
+     * @var bool Report-export mode: while true, a MISSING view never runs
      *      {@see compute_guard::run()} inline regardless of window size -- it always queues the
      *      adhoc build and throws {@see snapshot_pending} immediately. A download request must
      *      never pay for heavy inline computation; only {@see \local_datacurso_heatmap\local\export\request}
@@ -79,7 +79,7 @@ final class snapshot {
      */
     private static int $nesting = 0;
 
-    /** @var string Fixed id of the window-less `cohortmeta` kind (design/Schemas: `cohortmeta:-`). */
+    /** @var string Fixed id of the window-less `cohortmeta` kind (`cohortmeta:-`). */
     public const NOWINDOW_ID = '-';
 
     /**
@@ -100,7 +100,7 @@ final class snapshot {
     }
 
     /**
-     * Toggle serve-only mode (design D5): set true by an export request BEFORE any
+     * Toggle serve-only mode: set true by an export request BEFORE any
      * {@see self::fetch()} call, so a MISSING view is never computed inline. Never toggled back to
      * false explicitly by a caller -- {@see self::reset_request_state()} clears it for the next
      * request, the same convention as {@see self::set_building()} for the builder's own flag.
@@ -174,7 +174,7 @@ final class snapshot {
 
     /**
      * What was actually served this request, keyed by the full viewkey (e.g. "matrix:last30"),
-     * for the view's own freshness label (oldest builtat wins, see design/View / AJAX / JS).
+     * for the view's own freshness label (oldest builtat wins).
      *
      * @return array<string,array{builtat:int,stale:bool}>
      */
@@ -215,10 +215,10 @@ final class snapshot {
         $id = $kind === 'cohortmeta' ? self::NOWINDOW_ID : viewkey::classify($course, $kind, $start, $end, $timezone);
         $variant = self::variant($kind, $timezone);
         $fullkey = $kind . ':' . $id;
-        // A full course-wide rebuild only makes sense for the groupid=0 bundle: any other group
-        // (or cohort-filtered variant, never persisted by cron per design/Group and cohort
-        // variants) always queues a single-key rebuild instead, regardless of whether its id is
-        // one of the standard relative ones or a custom range.
+        // A full course-wide rebuild only makes sense for the groupid=0 bundle: any other group (or
+        // cohort-filtered variant, never persisted by cron) always queues a single-key rebuild
+        // instead, regardless of whether its id is one of the standard relative ones or a custom
+        // range.
         $usebundle = $groupid === 0 && !str_starts_with($id, 'c:');
 
         $crev = course_revision::get($course->id);
@@ -412,6 +412,14 @@ final class snapshot {
      * Persist a computed result, upserting on the (courseid, groupid, viewkey, variant) unique key
      * with a retry on the rare race where two callers both found the row missing.
      *
+     * Must never be called from inside an existing transaction: on a failed statement, Postgres
+     * (unlike MySQL/MariaDB) aborts the WHOLE enclosing transaction and rejects every further
+     * command until it is rolled back -- so the recovery re-read below would itself fail with
+     * "current transaction is aborted" if a caller's own transaction were still open around the
+     * failed insert. {@see \moodle_database::transactions_forbidden()} enforces this rather than
+     * silently risking that failure mode on Postgres; every current call site already runs outside
+     * any transaction.
+     *
      * @param int $courseid Course ID.
      * @param int $groupid Group ID.
      * @param string $fullkey Full viewkey, e.g. "matrix:last30".
@@ -431,6 +439,7 @@ final class snapshot {
         int $buildms = 0
     ): void {
         global $DB;
+        $DB->transactions_forbidden();
         $payload = json_encode(['v' => 1, 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
         if (strlen($payload) > 1024 * 1024) {
             debugging('local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
@@ -491,8 +500,8 @@ final class snapshot {
             config::min_cohort_size(), config::cohort_high_pct(), config::cohort_risk_pct(),
             findings::RULE_VERSION, self::FORMAT,
         ];
-        // Consent (D7): appended only while the gate is on, so the hash stays byte-identical when
-        // it is off (no mass rebuild on upgrade). A mode, policy or policy-version change then
+        // Consent: appended only while the gate is on, so the hash stays byte-identical when it is
+        // off (no mass rebuild on upgrade). A mode, policy or policy-version change then
         // invalidates every persisted snapshot.
         $fingerprint = consent::fingerprint();
         if ($fingerprint !== '') {

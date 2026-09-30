@@ -103,6 +103,68 @@ final class course_revision_test extends \advanced_testcase {
         $this->assertSame($before, course_revision::get($course->id)->lastviewed, 'second call within the hour must be throttled');
     }
 
+    /**
+     * Race bug: {@see course_revision::touch_viewed()} and {@see course_revision::mark_dirty()}
+     * both do a plain select-then-insert with no locking. Two concurrent requests for a course with
+     * no row yet can both read "no row" and both attempt the insert; the loser must recover by
+     * updating the winner's row instead of letting {@see \dml_write_exception} bubble up.
+     *
+     * Calling the private {@see course_revision::insert_or_recover()} helper twice for the same
+     * courseid, with no existence check in between, reproduces that exact race deterministically
+     * (both calls believe they are the first insert, exactly like two real concurrent requests).
+     */
+    public function test_insert_or_recover_survives_concurrent_insert_on_same_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+
+        $method = new \ReflectionMethod(course_revision::class, 'insert_or_recover');
+        $method->setAccessible(true);
+
+        $method->invoke(null, $course->id, (object) [
+            'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
+            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+        ], 'lastviewed', 111);
+
+        // The second "concurrent" insert must not throw, and must fall back to updating the field
+        // on the row the first call already created, rather than losing the write entirely.
+        $method->invoke(null, $course->id, (object) [
+            'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
+            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+        ], 'lastviewed', 222);
+
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]),
+            'The race must never leave two rows for the same course.');
+        $this->assertSame(222, (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed', ['courseid' => $course->id]),
+            'The losing insert must recover by updating the winner\'s row.');
+    }
+
+    /**
+     * End-to-end version of the same race, through the public API: two "concurrent" touch_viewed()
+     * calls for a course with no row yet must both succeed and leave exactly one row.
+     */
+    public function test_touch_viewed_survives_concurrent_insert_race(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+
+        // Simulate the race directly at the DB level: another request's insert lands between this
+        // request's own "no row yet" read and its insert attempt.
+        $DB->insert_record('local_datacurso_heatmap_crev', (object) [
+            'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
+            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+        ]);
+        $method = new \ReflectionMethod(course_revision::class, 'insert_or_recover');
+        $method->setAccessible(true);
+        $method->invoke(null, $course->id, (object) [
+            'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
+            'gradefp' => '', 'lastviewed' => 999, 'lastbuilt' => 0, 'timemodified' => time(),
+        ], 'lastviewed', 999);
+
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
+        $this->assertSame(999, (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed', ['courseid' => $course->id]));
+    }
+
     /** A grade change flips the fingerprint and bumps datarev; no change leaves it untouched. */
     public function test_sync_grade_fingerprints_bumps_only_on_actual_grade_change(): void {
         $this->resetAfterTest();

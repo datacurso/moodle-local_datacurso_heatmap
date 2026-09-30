@@ -392,4 +392,44 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(1, snapshot::computecount());
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'), 'the builder itself decides what to persist');
     }
+
+    /**
+     * Postgres bug: persist()'s unique-key-race recovery re-reads the row after a FAILED insert.
+     * On Postgres (unlike MySQL/MariaDB), a failed statement aborts the WHOLE enclosing
+     * transaction and rejects every further command until it is rolled back, so that re-read would
+     * itself fail if persist() ever ran inside a caller's own open transaction. Decision: enforce
+     * "never inside a transaction" via {@see \moodle_database::transactions_forbidden()} rather
+     * than attempting a nested-savepoint rollback -- Moodle's delegated transactions do not emit a
+     * real SQL SAVEPOINT for a nested level (only the outermost start_delegated_transaction() opens
+     * a real transaction), so nesting one inside persist() would not actually isolate a failed
+     * statement from the caller's own transaction on Postgres.
+     */
+    public function test_persist_refuses_to_run_inside_a_transaction(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $window = $this->last30_window($course);
+
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            $this->expectException(\dml_transaction_exception::class);
+            snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
+                ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        } finally {
+            $transaction->rollback(new \moodle_exception('test cleanup'));
+        }
+    }
+
+    /** persist() still works normally outside any transaction (every real call site's shape). */
+    public function test_persist_works_outside_a_transaction(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $window = $this->last30_window($course);
+
+        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
+            ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
 }
