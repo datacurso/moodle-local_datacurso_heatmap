@@ -19,10 +19,9 @@
  * re-renders the "current effect" summary client-side so it always matches what a fresh page load
  * with the same state would render server-side (design: "Live summary parity").
  *
- * Like amd/src/intervention_modal.js, this module cannot depend on core/form-autocomplete or any
- * other core AMD module: this plugin's own build tool (tools/gen_amd_build.cjs) only ever emits
- * `define(name, [], function() {...})`, a hard-coded empty dependency list. The course/category
- * `<select multiple>` pickers are instead enhanced straight from PHP via
+ * Like amd/src/intervention_modal.js, this module does not import core/form-autocomplete or any
+ * other core AMD module. The course/category `<select multiple>` pickers are instead enhanced
+ * straight from PHP via
  * `$PAGE->requires->js_call_amd('core/form-autocomplete', 'enhance', [...])`
  * (classes/admin/setting_availability.php) -- that call fires a native 'change' event on the
  * original `<select>` whenever its selection changes, which this module's own delegated 'change'

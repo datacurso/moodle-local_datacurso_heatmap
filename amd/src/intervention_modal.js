@@ -21,10 +21,8 @@
  * subject/body, then posts to ajax/send_intervention.php, which fully revalidates before sending.
  *
  * A hand-built dialog with its own focus trap, the same pattern
- * local_datacurso_heatmap/detail_panel already uses -- this plugin's own AMD build tool
- * (tools/gen_amd_build.cjs) only ever emits `define(name, [], function() {...})` with a hard-coded
- * empty dependency list (no bundler resolves `import` from another AMD module), so this module
- * cannot depend on core/modal_save_cancel; it is intentionally self-contained instead.
+ * local_datacurso_heatmap/detail_panel already uses -- this module does not depend on
+ * core/modal_save_cancel; it is intentionally self-contained instead.
  *
  * @module     local_datacurso_heatmap/intervention_modal
  * @copyright  2026 DataCurso
