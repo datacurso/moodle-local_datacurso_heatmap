@@ -17,12 +17,9 @@
 {{!
     @template local_datacurso_heatmap/infobar
 
-    Right-hand column (~25%, sticky on desktop): the status card ("Actualizado hace X / Actualizar
-    ahora" plus health notices; with report snapshots it reads "Datos de hace X" from the OLDEST
-    snapshot this page served, plus a background-update note when any of them was stale), then the
-    active tab's own "Descargar" card (templates/exportcard.mustache, moved-to-infobar change), then
-    the active tab's own legend card (map or calendar, shown by CSS from the root's data-active-tab),
-    then the DataCurso IA analysis card.
+    Right-hand column of the teacher report. From top to bottom: the status card with data
+    freshness and the refresh button, the download card of the active tab, the legend of the
+    active tab and the AI analysis card.
 
     Example context (json):
     {

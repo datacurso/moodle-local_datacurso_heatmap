@@ -17,13 +17,10 @@
 {{!
     @template local_datacurso_heatmap/institutional
 
-    The institutional view (institutional-view R1-R11): a two-column admin report -- main content
-    on the left (KPIs, subtree/trend, subcategories, own-course table), a right-hand column with
-    the freshness card, the download card directly below it, then the status legend. The right
-    column always renders, in every state (disabled/pending/fewdata/normal): only its freshness
-    text and the download card's disabled state change, so the layout itself never shifts. Exactly
-    one of disabled/pending/the normal main body renders on the left. The policy note (no teacher
-    ranking, reach counts enrolments) is always shown above both columns.
+    Institutional view of a category or of the whole site. The left column shows the summary
+    figures, the trend, the subcategories and the courses of the category. The right column
+    shows data freshness, the download card and the status legend. It is rendered in every
+    state, so the layout does not move. The policy note is always shown at the top.
 
     Example context (json):
     {
@@ -48,7 +45,7 @@
         },
         "legend": [{"status": "active", "label": "Activo"}],
         "haschildren": true,
-        "children": [{"id": 7, "name": "Matemática", "url": "#", "kpis": {"participation": 40.0}}],
+        "children": [{"id": 7, "name": "Matemática", "url": "#", "kpis": {"participation": 40.0} }],
         "coursescount": 1,
         "courses": [{"id": 3, "fullname": "Álgebra I", "status": "active", "statuslabel": "Activo",
             "aggregable": true, "population": 30, "activeusers": 18, "reachpct": 60.0, "coldcount": 1}],

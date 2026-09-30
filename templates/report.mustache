@@ -17,17 +17,13 @@
 {{!
     @template local_datacurso_heatmap/report
 
-    Teacher report (round-6 UX rescope, binding, moves every tab's filters OUT of its tab panel and
-    INTO the sidebar -- see templates/sidebar.mustache's own docblock for why): accessible tabs
-    (Mapa del curso, Calendario 7x24, Antes/después, Hallazgos) as the main ~75% right column, plus
-    a left ~25% sticky sidebar (status card, then the active tab's own filter cards, then the map
-    colour legend while the map tab is active, then AI analysis). Each tab's own filters
-    (templates/tabfilters.mustache, one per tab, each with its own GET param prefix) render inside
-    that sidebar now, never inside these tab panels, so a teacher can still set a different
-    period/cohort/group per tab, just without any of it crowding the tab content itself. Each tab's
-    title + description stays in the markup for screen readers only (visually hidden). Every panel
-    is server-rendered; amd/src/tabs.js only toggles which one is shown and mirrors the active tab
-    on the root's data-active-tab attribute.
+    Teacher report page. Four tabs in the main column: course map, calendar, before/after and
+    findings. The left sidebar holds the filters of the active tab and the right-hand column
+    holds status, downloads and legends. Each tab keeps its own filters.
+
+    All panels are rendered on the server. amd/src/tabs.js switches the visible panel and keeps
+    data-active-tab on the root element up to date. Tab titles and descriptions are kept for
+    screen readers only.
 
     Example context (json):
     {

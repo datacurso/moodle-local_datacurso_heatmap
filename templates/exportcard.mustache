@@ -17,31 +17,14 @@
 {{!
     @template local_datacurso_heatmap/exportcard
 
-    The "Descargar" card (moved-to-infobar change, binding user feedback: "movamos las opciones de
-    descargar a la columna del lado derecho debajo de actualizar datos"): Excel/PDF of THIS tab's
-    current view, byte-for-byte matching what is on screen. This partial now renders in the RIGHT
-    column (templates/infobar.mustache), directly below the status card's own "Actualizar ahora",
-    and ABOVE the legend -- one include per tab (map/calendar/compare/findings), each wrapped in its
-    own `[data-region="infobar-download-<tab>"]` container that styles.css shows only while that tab
-    is active (the exact same `data-active-tab` technique the legend cards and the left sidebar's own
-    filter forms already use).
+    Download card for one tab, with Excel and PDF buttons. The file matches the view on screen.
+    The card is shown in the right-hand column, one per tab, and CSS shows only the card of the
+    active tab.
 
-    Both buttons are plain submit buttons, but they are NO LONGER inside this tab's own
-    `<form data-region="tab-filters-form">` (templates/tabfilters.mustache) -- that form still lives
-    in the LEFT column. Each button instead carries its own `form` attribute (naming this tab's own
-    form id, `formid`), the HTML `form` attribute mechanism: per spec, a submit button (or any other
-    form-associated element) that is not a descendant of a
-    `<form>` still belongs to, and submits, whichever form its own `form` attribute names by id. A
-    no-JS click therefore still GETs this exact tab's own already-applied filters (the hidden `tab`
-    and, on the compare tab, `cmpsort` inputs the button's own owner form still carries, unchanged --
-    see that partial's own "Descargar" docblock), never the last-typed, unapplied values -- this
-    button contributes only its own `name="format"` `value="xlsx"|"pdf"` to that submission, exactly
-    as it did when it was a DOM descendant. Both buttons render server-side `disabled` while
-    `exportdisabled` (this tab is pending a snapshot build, or -- group-scope fix -- the current user
-    has no group data on this tab at all), with a short status note explaining why; amd/src/filters.js
-    also blocks the click client-side when a date input (still inside the OWNER form) has unapplied
-    edits (spec: "Dirty-date JS guard") -- since that guard's `submit` listener is on the owner FORM,
-    not on these buttons, it still fires no matter where in the DOM the triggering button lives.
+    The buttons are not inside the tab's filter form. Each one names that form through the HTML
+    form attribute, so a download always uses the filters already applied, never unapplied
+    edits. The buttons are disabled while the view is still being calculated or when the user
+    has no group data for it, with a short note that says why.
 
     Example context (json):
     {

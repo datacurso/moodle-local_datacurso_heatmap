@@ -17,36 +17,13 @@
 {{!
     @template local_datacurso_heatmap/tabfilters
 
-    Round-6 UX rescope (binding, replaces round-4/5's single toolbar row this template used to
-    render): the user's own feedback was that having every filter (period, cohort, group, compare,
-    metric) crammed into one row/panel read as "crowded and hard to understand". Every tab's own
-    filters form now lives in the LEFT sidebar instead of its tab panel (see templates/sidebar.
-    mustache, which includes this same partial four times -- once per tab, each wrapped in its own
-    `[data-region="sidebar-filters-<tabname>"]` container CSS shows only while that tab is active,
-    the same technique already used for the map/calendar legend cards), and each filter CONCERN
-    renders as its own small card (reusing the `.local-datacurso-heatmap-sidebar-section` look) inside
-    this ONE `<form>`, stacked vertically with breathing room between them, instead of one packed
-    row: "Mostrando" (summary + reset), "Periodo" (chips + custom reveal), "Comparar con" (compare
-    tab only), "Estudiantes" (cohort), "Grupo" (only when this course has groups), "Métrica" (map
-    only). Submit/auto-submit keeps working exactly as before (amd/src/filters.js only ever looks
-    up controls by `data-region`, never by their position in the DOM) since every card still lives
-    inside the SAME `<form data-region="tab-filters-form">` this module already wires.
+    Filter form of one report tab, rendered in the sidebar. The same partial is used by all four
+    tabs. The caller's flags (hascohort, hasgroups, hasmetric, hascomparerange and hascalnote)
+    decide which cards appear.
 
-    This one partial is reused by all four tabs (templates/sidebar.mustache includes it once per
-    tab, reading `mapfilters`/`cmpfilters`/`fndfilters` at report.mustache's own root context and
-    `calendar.filters` nested one level, exactly as report_page.php/view.php already build them --
-    see that partial's own docblock); which optional cards render is controlled by the caller's own
-    `hascohort`/`hasgroups`/`hasmetric`/`hascomparerange`/`hascalnote` flags, so a single
-    markup+JS implementation covers every tab's own combination of controls.
-
-    Every id here is built from `prefix` (server-side, or precomputed per-item as `inputid` for
-    period/cohort options, since those are looped and cannot reference the parent `prefix` safely)
-    so four simultaneously server-rendered copies of this partial never collide on element ids
-    (spec: "ids únicos por pestaña ... cero ids duplicados").
-
-    This form's own hidden inputs (`hiddenfields`) carry every OTHER tab's currently resolved
-    params along on submit, so submitting THIS tab's filters never resets any other tab's own
-    state -- the whole point of "cada pestaña recuerde sus filtros".
+    Every id is built from prefix, so the four copies on the page never share an id. Hidden
+    fields carry the current filters of the other tabs, so applying one tab does not reset the
+    rest.
 
     Example context (json):
     {

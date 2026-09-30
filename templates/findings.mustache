@@ -17,40 +17,16 @@
 {{!
     @template local_datacurso_heatmap/findings
 
-    Deterministic finding cards (spec P2): every card states its evidence (already embedded in
-    `text`, e.g. "20% of the course median") and, when present, a non-accusatory list of possible
-    causes. `text` is plain, server-generated get_string() output (never raw HTML): this template
-    prints it through the double-brace (auto-escaping) variable syntax, never the triple-brace
-    (raw/unescaped) one, which keeps a future AI-provider string (spec P2/AI Provider Output Is
-    Escaped) safe too, since findings and AI narration share this same rendering path conceptually.
-    NOTE FOR EDITORS: never write a literal double-brace token in this comment block itself --
-    Mustache closes a comment tag at the FIRST closing double-brace it finds, so any double-brace
-    example inside this comment (even describing the syntax in prose) truncates the comment early
-    and leaks the remainder of this block as visible page text.
+    Findings tab. Cards are grouped by severity, and the before/after trend cards form their own
+    group. Each card states its evidence and can list possible causes in a section that starts
+    collapsed. Clicking a card opens the activity detail panel. The card text comes from the
+    server as plain strings and is always escaped.
 
-    Round-6 UX rescope (binding): this tab's own filters (`fndfilters`, prefix "fnd" -- templates/
-    tabfilters.mustache) no longer render HERE -- they moved into the left sidebar (templates/
-    sidebar.mustache's own conditional include of that same partial, keyed off `fndfilters`, which
-    sits at report.mustache's own root, unchanged). Its "Estudiantes" cohort card filters which
-    ALREADY-COMPUTED findings are shown (a finding's own `cohort` field, when set, must match)
-    rather than recomputing anything.
+    The filters for this tab are rendered in the sidebar. The cohort filter only selects which
+    findings are shown, it does not recalculate them.
 
-    Round-5 UX rescope (binding, de-crowd this tab): the two near-identical `<ul>` blocks this
-    template used to have (one for `findings`, one for `trendfindings`, each with its own copy of
-    the same card markup) are now ONE loop over `findingsgroups`
-    ({@see \local_datacurso_heatmap\output\report_page::export_for_template()}): three severity
-    groups ("Requieren atención"/"Para revisar"/"Informativos") plus a fourth "Cambios respecto del
-    período anterior" group for the before/after trend cards, each rendered with the exact same
-    card markup, and a group with zero cards is simply never present in `findingsgroups` (never a
-    heading with an empty list under it). `findings`/`trendfindings`/`hasfindings`/`findingscount`
-    stay available at this same top level unchanged -- report.mustache's own sidebar tab-count
-    badge reads `hasfindings`/`findingscount` directly and must keep working.
-
-    A11y fix (tech debt): the interactive region is a real `<button type="button">` (keyboard + aria
-    for free) nested INSIDE the `<li>`, never the `<li role="button">` itself. The possible-causes
-    `<details>` stays a sibling AFTER the button, and (round-5 UX rescope) is now COLLAPSED by
-    default (no `open` attribute) so a card with several causes does not push everything below it
-    down the page before the teacher has even asked to see them.
+    Do not write two closing curly braces in a row anywhere in this comment. Mustache ends the
+    comment at the first pair it finds and the rest would show on the page.
 
     Example context (json):
     {

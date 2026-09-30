@@ -17,32 +17,14 @@
 {{!
     @template local_datacurso_heatmap/calendar
 
-    7x24 activity calendar (spec P2, D8): a real HTML <table> with <th scope> headers, so screen
-    readers announce "day, hour" for every cell without any extra markup (spec Cross-Cutting/
-    Accessibility) -- there is deliberately no canvas/SVG heatmap here. Colour is never the only
-    signal (spec Cross-Cutting/Color is never the only signal): every cell also prints its numeric
-    average, or an explicit "no data" marker.
+    Activity calendar by date and hour. A table with one row per date and one column per hour.
+    Each cell shows the number of active students and a colour level, and cells without data say
+    so. A daily trend chart for the same range sits below the grid. Both are hidden when fewer
+    students than the minimum cohort size contributed.
 
-    Round-6 UX rescope (binding): this tab's own filters (`filters`, prefix "cal" --
-    templates/tabfilters.mustache) no longer render HERE -- they moved into the left sidebar
-    (templates/sidebar.mustache's own conditional include of that same partial, unwrapped from
-    this template's own `calendar` sub-object first, since `filters` is nested one level under
-    `calendar` here, unlike `mapfilters`/`cmpfilters`/`fndfilters` which sit at report.mustache's
-    own root -- report_page.php's own export_calendar() docblock explains why). It has no cohort
-    control at all (spec P2/Cohort filter does not apply -- hourly aggregates carry no per-user
-    grain to filter by cohort with, {@see \local_datacurso_heatmap\local\calendar}'s own docblock), so
-    `filters.hascalnote` is always true, printing a one-line privacy note inside the sidebar's own
-    "Periodo" card instead.
-
-    UI round 8 (binding decision, replaces UX round 7's two-mode header): the old weekday-averaged
-    `weekly` mode is gone entirely -- every row is now a REAL calendar date, always, so this
-    template no longer branches on `isdatemode` for the header at all. The visible title/subtitle
-    now match the reference design verbatim: "Concurrencia por día y hora" / "Estudiantes activos
-    en cada hora del día (más cálido = más actividad)" (`calendar:title`/`calendar:subtitle2`).
-    Below the grid, in the SAME panel, a daily-trend line/area chart (`trendchart`, pre-rendered
-    server-side HTML from `\core\chart_line` via report_page.php's own build_calendar_trend_chart())
-    shows distinct active students per day over the same range -- suppressed (`hastrend` false)
-    exactly like the grid itself under k-anonymity.
+    The filters for this tab are rendered in the sidebar. The calendar has no cohort filter
+    because the hourly data carries no per-student detail, so the sidebar shows a short note
+    instead.
 
     Example context (json):
     {

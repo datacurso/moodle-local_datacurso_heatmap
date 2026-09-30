@@ -17,11 +17,9 @@
 {{!
     @template local_datacurso_heatmap/sidebar
 
-    Left-hand column (~25%, sticky on desktop): the ACTIVE tab's own filters form
-    (templates/tabfilters.mustache, split into small cards: Mostrando, Periodo, Comparar con,
-    Estudiantes, Grupo, Métrica). All four tabs' forms are always server-rendered, but CSS only shows
-    the one matching the root's data-active-tab. Status, legends and the DataCurso IA analysis live
-    in the right-hand column (templates/infobar.mustache).
+    Left-hand column of the teacher report. It holds the filter form of each tab, split into
+    small cards: showing, period, compare with, students, group and metric. All four forms are
+    rendered and CSS shows only the one for the active tab.
 
     Example context (json):
     {

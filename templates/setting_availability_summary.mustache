@@ -17,12 +17,11 @@
 {{!
     @template local_datacurso_heatmap/setting_availability_summary
 
-    The nosave "current effect" panel (classes/admin/setting_availability_summary.php): a live,
-    server-rendered-first summary of the two availability cards' combined effect, plus a static
-    explanation list. The JSON island below carries the SAME localized line templates (with plain
-    {count}/{list}/{more} placeholders, not Moodle's own {$a} syntax) that amd/src/
-    availability_setting.js re-interpolates client-side, so the two never drift apart (design:
-    "Live summary parity").
+    Current effect panel of the availability settings. It summarises what the course and
+    category cards do together, followed by a fixed list of what disabling a course or category
+    means. The JSON block carries the same translated lines, with {count}, {list} and {more}
+    placeholders, so amd/src/availability_setting.js can update the summary as the admin changes
+    the cards.
 
     Example context (json):
     {
