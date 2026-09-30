@@ -120,6 +120,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
                 'local_datacurso_heatmap_interventions',
                 'local_datacurso_heatmap_intrecip',
                 'local_datacurso_heatmap_digestweek',
+                'core_message',
             ],
             array_keys($bytable)
         );

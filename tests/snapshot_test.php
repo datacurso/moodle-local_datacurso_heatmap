@@ -415,8 +415,12 @@ final class snapshot_test extends \advanced_testcase {
             $this->expectException(\dml_transaction_exception::class);
             snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
                 ['population' => 1, 'suppressed' => false, 'metrics' => []]);
-        } finally {
-            $transaction->rollback(new \moodle_exception('test cleanup'));
+        } catch (\Throwable $exception) {
+            // moodle_transaction::rollback() always re-throws whatever it is given, so passing the
+            // SAME exception back through it (rather than a fresh one, which would replace it and
+            // hide its real type from PHPUnit's expectException check) both cleans up the
+            // transaction and preserves the dml_transaction_exception this test is asserting on.
+            $transaction->rollback($exception);
         }
     }
 

@@ -490,12 +490,13 @@ final class intervention_test extends \advanced_testcase {
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
         $this->getDataGenerator()->enrol_user($notviewed->id, $course->id, 'student');
         $today = (int) (time() - (time() % DAYSECS));
-        // Unrelated reach rows in another course, on other cms/days: none of these are the
-        // trackable population for $course, so they must never leak into the "not viewed" result.
+        // Unrelated reach rows in another course, on other days (one row per day: courseid/cmid/
+        // userid/day is unique): none of these are the trackable population for $course, so they
+        // must never leak into the "not viewed" result.
         for ($i = 0; $i < 20; $i++) {
             $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $othercourse->id, 'cmid' => $activity->cmid, 'userid' => $notviewed->id,
-                'day' => $today, 'clicks' => 1, 'seconds' => 5, 'maxscroll' => 0, 'views' => 1,
+                'day' => $today - ($i * DAYSECS), 'clicks' => 1, 'seconds' => 5, 'maxscroll' => 0, 'views' => 1,
                 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
             ]);
         }
