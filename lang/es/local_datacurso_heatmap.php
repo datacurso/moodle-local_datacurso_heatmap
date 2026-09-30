@@ -624,4 +624,4 @@ $string['unitlabel:tiempo'] = 'tiempo promedio en la actividad por estudiante';
 // Cadenas nuevas agregadas para la version 1.0.0 (bloque separado, sin fusionar con la lista
 // ordenada de arriba, segun el reparto de la coordinacion de release entre las ramas de codigo y
 // de texto/docs).
-['privacy:metadata:subsystem:coremessage'] = 'Las intervenciones y el resumen semanal se envian a traves del subsistema de mensajeria de Moodle.';
+$string['privacy:metadata:subsystem:coremessage'] = 'Las intervenciones y el resumen semanal se envian a traves del subsistema de mensajeria de Moodle.';
