@@ -12,7 +12,9 @@
 - Cron must run. Aggregation, retention, snapshots, the weekly summary and the institutional view all depend on scheduled tasks.
 - The standard log store (`logstore_standard`) should be enabled. Reach and views come from it.
 
-Tested on Moodle 4.5, 5.0 and 5.1.
+No other plugins are required.
+
+Tested on Moodle 4.5 with PostgreSQL 14 and PHP 8.1, Moodle 5.0 with MySQL 8.4 and PHP 8.2, and Moodle 5.1 with PostgreSQL 16 and PHP 8.3 and with MariaDB 10.11 and PHP 8.4.
 
 ## Installation
 

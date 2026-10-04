@@ -12,7 +12,9 @@
 - El cron tiene que estar corriendo. La agregación, la retención, las instantáneas, el resumen semanal y la vista institucional dependen de tareas programadas.
 - Conviene tener habilitado el registro estándar (`logstore_standard`). El alcance y las vistas salen de ahí.
 
-Probado en Moodle 4.5, 5.0 y 5.1.
+No necesita otros plugins.
+
+Probado en Moodle 4.5 con PostgreSQL 14 y PHP 8.1, Moodle 5.0 con MySQL 8.4 y PHP 8.2, y Moodle 5.1 con PostgreSQL 16 y PHP 8.3 y con MariaDB 10.11 y PHP 8.4.
 
 ## Instalación
 
