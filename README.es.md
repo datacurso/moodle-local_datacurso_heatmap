@@ -142,6 +142,11 @@ Si la carpeta vieja sigue ahí, la instalación se detiene sin cambiar nada.
 
 Desinstalalo desde *Administración del sitio > Extensiones > Vista general de extensiones*. Moodle borra las tablas del plugin, así que se pierden todos los datos del mapa de calor. Exportá antes lo que quieras conservar. Los mensajes ya enviados a estudiantes y docentes quedan en sus mensajes de Moodle.
 
+## Documentación
+
+- [Cómo funciona](docs/how-it-works.es.md): vistas, métricas, privacidad, consentimiento, disponibilidad, exportaciones, el resumen semanal y los mensajes de seguimiento, para administradores y docentes. [In English](docs/how-it-works.md).
+- [Referencia técnica](docs/technical.es.md): fuentes de datos, flujo de datos, tablas, tareas, opciones que afectan la carga y consumo de recursos medido, para desarrolladores y administradores de sistemas. [In English](docs/technical.md).
+
 ## Licencia
 
 GNU GPL v3 o posterior. Ver [LICENSE.txt](LICENSE.txt).

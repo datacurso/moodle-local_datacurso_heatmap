@@ -1,0 +1,348 @@
+# DataCurso Heatmap: technical reference
+
+This document is for developers and system administrators. It describes version 1.0.0 (`2026100500`). Every file reference points to that release. Behaviour for teachers and administrators is described in [how-it-works.md](how-it-works.md).
+
+[Leer en español](technical.es.md)
+
+## Contents
+
+- [Data sources](#data-sources)
+- [Data flow](#data-flow)
+- [Database tables](#database-tables)
+- [Scheduled and ad hoc tasks](#scheduled-and-ad-hoc-tasks)
+- [Caches, events, messages, capabilities and hooks](#caches-events-messages-capabilities-and-hooks)
+- [Settings that affect load](#settings-that-affect-load)
+- [Resource consumption](#resource-consumption)
+- [External calls](#external-calls)
+- [Privacy API](#privacy-api)
+- [Uninstall](#uninstall)
+- [Compatibility tested](#compatibility-tested)
+
+## Data sources
+
+### (a) The browser tracker
+
+**Where it is injected.** `classes/hook_callbacks.php:32-38` handles `\core\hook\output\before_standard_head_html_generation` (registered in `db/hooks.php:26-31`) and calls `local_datacurso_heatmap_inject_tracker()` in `lib.php:32-84`. The tracker is added only when all of these hold:
+
+- the user is logged in, not a guest, and the course is not the site course (`lib.php:35`),
+- tracking is enabled and at least one event type is enabled (`lib.php:38-44`),
+- the course is available (`lib.php:45`),
+- the page type starts with `mod-` and the page has a course module (`lib.php:55`),
+- the user is not role-switched, has an active enrolment, holds `track` and does not hold `viewreport` (`lib.php:60-64`),
+- the course module is visible to the user and not being deleted (`lib.php:67`),
+- the consent gate allows the user (`lib.php:71`).
+
+The server passes `courseid`, `cmid`, `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php:75-83`).
+
+**What it records** (`amd/src/tracker.js`):
+
+| Event type | When | Value |
+|---|---|---|
+| `click` | Every click while the page is visible (`tracker.js:321-330`) | 1 |
+| `scroll` | At a flush, if the deepest point reached went up since the last one (`tracker.js:256-259`) | Percentage of the page that has been on screen, 0 to 100 (`tracker.js:236-247`) |
+| `time` | At a flush, the whole seconds accumulated (`tracker.js:249-255`) | Seconds. Accrues only while the page is visible and focused, until `idle` ms after the last interaction (`tracker.js:220-229`), capped at 3600 per flush (`tracker.js:29`, `226`) |
+| `rageclick` | 3 or more clicks within 1000 ms on the same non-interactive element inside `#region-main`, reported once per element (`tracker.js:192-214`) | Burst size, capped at 50 |
+| `deadclick` | A click on a non-interactive element inside `#region-main` that is not part of a rage burst (`tracker.js:215-217`) | 1 |
+
+`rageclick` and `deadclick` only run when the `frustration` type is enabled and the `element_kind` column exists (`tracker.js:184`, `classes/local/config.php:340-369`). Frustration events also carry `element_kind`, one of a closed list (`config.php:157-159`).
+
+**When it sends.** A `setInterval` at the flush interval samples time and scroll and sends the queue (`tracker.js:365-368`). Nothing is sent when the queue is empty (`tracker.js:268`). On `visibilitychange` to hidden and on `pagehide` it sends with `navigator.sendBeacon`, falling back to `fetch` with `keepalive` (`tracker.js:278-299`, `335-359`). The queue holds at most 300 events and a request carries at most 100 (`tracker.js:27-28`, `163`, `271`). A response of 400, 401, 403 or 413 drops the batch, and 401 or 403 also stops the tracker for that page (`tracker.js:302-309`). Other failures keep the events for the next flush with the same event ids.
+
+**Payload.** A form-encoded POST to `ajax/save_batch.php` with three fields (`tracker.js:272-276`):
+
+```
+courseid=<int>
+sesskey=<string>
+events=[{"eventid":"<uuid v4>","event_type":"click","cmid":123,"element_selector":"#module-123","value":1}, ...]
+```
+
+No user id is sent.
+
+**Server checks** (`ajax/save_batch.php`, `classes/local/ingestor.php`):
+
+1. POST only, else 405 (`save_batch.php:36-42`). `Content-Length` over 65536 bytes, 413 (`save_batch.php:43-48`).
+2. `require_login`, `require_sesskey`, then `ingestor::require_tracking_access()`: not the site course, logged in, not a guest, not role-switched, not suspended or deleted, active enrolment, holds `track`, does not hold `viewreport` (`ingestor.php:73-84`).
+3. The `events` field may be at most 32768 bytes and must be a JSON array (`save_batch.php:61-68`).
+4. The session lock is released (`save_batch.php:72`).
+5. At most 100 events (`ingestor.php:28`, `100-102`). If tracking is disabled the batch is ignored and 0 is returned (`ingestor.php:106-111`). Then course availability, then consent (`ingestor.php:113`).
+6. Each event is validated: UUID event id, known type, numeric finite value, a `cmid` that is null or a visible, not-being-deleted module of the course, a selector of at most 255 characters, `element_kind` only on frustration events and only from the closed list (`ingestor.php:206-246`). Value ranges: click 1, scroll 0 to 100, time 0.01 to 3600, rageclick 3 to 50, deadclick 1 (`ingestor.php:248-256`). One invalid event rejects the whole batch.
+7. Events of a type the administrator disabled are dropped (`ingestor.php:128-132`).
+8. A per-user lock with a 2 second wait (`ingestor.php:151-155`), duplicates by `(userid, eventid)` are skipped (`ingestor.php:158-171`), and the rate limit counts the user's rows in the last 60 seconds (`ingestor.php:173-180`).
+9. Rows are inserted in one transaction. The server sets `courseid`, `userid`, `timecreated` and rebuilds `element_selector` from the cmid (`ingestor.php:182-189`, `258-272`).
+
+Response: `{"success":true,"accepted":N}`, where N counts new rows only. Errors: 400 `invalidbatch`, 403 `accessdenied` (no reason given), 429 `retrylater` with `Retry-After: 20` for a busy lock or the rate limit, 500 `savefailed` (`save_batch.php:75-93`).
+
+### (b) Moodle's standard log
+
+`aggregator::stage_log()` (`classes/local/aggregator.php:631-708`) reads `{logstore_standard_log}` only when `logstore_standard` is an enabled reader (`classes/local/logstore.php:46-86`).
+
+- **Watermark:** ids above `wm_logid` with `timecreated <= now - 300`, ordered by id, at most `aggregatebatch` rows per batch (`aggregator.php:643-651`). The watermark advances to the highest id of the batch whether or not any row matched the filters below (`aggregator.php:691-703`).
+- **Rows counted as views:** `contextlevel = CONTEXT_MODULE`, `crud = 'r'`, `target = 'course_module'`, `action = 'viewed'`, `anonymous = 0`, `userid > 0`, `realuserid IS NULL` (no "log in as"), `courseid > 1`, plus the availability and consent filters (`aggregator.php:660-682`). Grouped per course, cmid (`contextinstanceid`), user and UTC day, counted into `daily.views`.
+- The hourly stage reads the same view filter per closed hour (`aggregator.php:262-293`), and the follow-up stage checks it for returns (`aggregator.php:440-453`).
+
+The report never reads the standard log directly. It reads the plugin's aggregates (test `aggregator_test::test_report_never_queries_logstore`).
+
+### (c) Gradebook
+
+Used for the high grade and at risk cohorts:
+
+- `classes/local/cohorts.php:50-81` reads the course grade item (`grade_items.itemtype = 'course'`) and `grade_grades.finalgrade`. The percentage is `(finalgrade - grademin) / (grademax - grademin) * 100`. Students with no final grade are in neither cohort.
+- `classes/local/course_revision.php:298-326` stores a fingerprint of that grade item (its `timemodified` and `needsupdate`, plus `MAX(timemodified)` and `COUNT(id)` of its grades) for courses about to be prebuilt. A change marks the course's snapshots stale.
+
+### (d) Policies tool (`tool_policy`)
+
+Read only when the consent switch is on (`classes/local/consent.php`). The plugin reads `tool_policy.currentversionid`, `tool_policy_acceptances.status` for that version (`consent.php:160-184`, `236-255`) and `tool_policy_versions.optional` for the status panel (`consent.php:274-300`). It observes `\tool_policy\event\acceptance_created` and `acceptance_updated` (`db/events.php:37-46`); a status 0 on the current version queues `consent_withdrawn_adhoc` (`classes/observer.php:90-107`).
+
+### (e) Submissions
+
+The "submitted without material" finding reads first submissions from `{assign_submission}` (status `submitted`, no team assignments) and `{quiz_attempts}` (state `finished`, `preview = 0`) (`classes/local/findings.php:775-830`).
+
+## Data flow
+
+```mermaid
+flowchart TD
+    B["Browser tracker<br/>amd/src/tracker.js"] -->|"POST every flush interval,<br/>sendBeacon on leave"| S["ajax/save_batch.php<br/>ingestor"]
+    S --> L[("local_datacurso_heatmap_logs<br/>raw events")]
+    LS[("logstore_standard_log<br/>course_module viewed")] --> A
+    L --> A["aggregate_task every 15 min<br/>aggregator::run<br/>watermarks, 300 s margin"]
+    A --> D[("daily<br/>per user, cm, UTC day")]
+    A --> H[("hourly<br/>per course, group, hour")]
+    A --> F[("frustkind")]
+    A --> R[("crev<br/>datarev, dirty")]
+    A --> P["snapshot prebuild stage"]
+    D --> P
+    H --> P
+    P --> SN[("snap<br/>prebuilt view payloads")]
+    V["view.php, export.php, digest"] --> SN
+    V -->|"missing view"| G["compute_guard<br/>inline build or adhoc"]
+    G --> SN
+    N["institutional_build_task 03:15"] --> SN
+    N --> C[("catsnap<br/>per category")]
+    I["institutional.php"] --> C
+    PU["purge_logs 03:xx"] -->|"retention"| L
+    PU --> D
+    PU --> H
+```
+
+1. **Ingest.** The tracker posts batches. Each accepted event becomes one row in `local_datacurso_heatmap_logs`.
+2. **Aggregate.** `aggregate_task` runs every 15 minutes (`db/tasks.php:37-48`) and calls `aggregator::run()` with a deadline of `aggregatetimelimit` seconds (`classes/task/aggregate_task.php:46-49`). Under a non-blocking lock (`aggregator.php:80-85`) it:
+   - merges raw rows above `wm_rawid` and standard log rows above `wm_logid`, both only up to `now - 300` seconds (`aggregator.php:50`, `91`), in batches of `aggregatebatch` rows, until nothing is left or the deadline minus a reserve is reached (`aggregator.php:95-101`). The reserve is min(30 s, 25% of the budget) and is kept for the snapshot stage,
+   - merges closed hours into `hourly`, at most 168 hours per run (`aggregator.php:53`, `152-182`),
+   - marks follow-up returns and closes follow-ups older than 7 days of ingested data (`aggregator.php:395-517`),
+   - bumps `crev.datarev` for every course whose data changed, inside the same transaction as the merge (`aggregator.php:603`, `700`, `338`),
+   - runs the snapshot prebuild stage with the time left (`aggregator.php:121-130`).
+   Every merge and its watermark move commit in one transaction, so a rerun never counts twice (test `aggregator_test::test_rerun_same_batch_no_double_count`).
+3. **Snapshots.** `snapshot_builder::run_stage()` (`classes/local/snapshot_builder.php:265-315`) takes courses whose report was viewed within `snapshotkeepdays` and that are dirty or not built today, most dirty and most recently viewed first, syncs their grade fingerprints and builds the standard bundle for each until the deadline or until no compute slot is free. The bundle is 10 rows for group 0: `matrix` for `start180`, `last30`, `last7`, `prev30`; `findings` for `start180`, `last30`, `last7`; `calgrid`, `caltrend` and `cohortmeta` (`snapshot_builder.php:38-44`, `95-118`).
+4. **Serving.** `snapshot::fetch()` (`classes/local/snapshot.php:197-273`) serves a row when its `datarev`, `cacherev`, `settingshash` and window match. A row that no longer matches is served with its age and a rebuild is queued. A missing row is computed inline through `compute_guard` when the window is 31 days or less and a slot is free, otherwise an ad hoc build is queued and the tab shows "Calculating…". `compute_guard` holds one of `computeslots` global locks plus a per-key lock, both with timeout 0 (`classes/local/compute_guard.php:59-99`). The poll endpoint `ajax/snapshot_status.php` builds at most one missing key per poll (`snapshot.php:299-334`). Exports and the weekly summary never compute: they read in serve-only mode (`snapshot.php:59`, `classes/local/export/request.php`, `classes/local/digest.php:354-367`).
+5. **Institutional.** `institutional_build_task` runs at 03:15 (`db/tasks.php:60-71`). It builds per-course `inst:last30` and `inst:prev30` rows in `snap`, `institutionalbatch` courses at a time, under `institutionaltimelimit` and the shared compute slots, and continues with a deduplicated ad hoc task. When a scope is complete it folds each category into `catsnap` (`classes/local/institutional/builder.php`). The page reads `catsnap` only (`classes/output/institutional_page.php`).
+6. **Retention.** `purge_logs` deletes raw rows older than `retentiondays`, but only rows already merged: `id <= wm_rawid` and `timecreated < wm_hour` (`classes/task/purge_logs.php:119-148`). It deletes `daily`, `hourly` and `frustkind` rows older than `aggretentiondays` (`purge_logs.php:72-103`), in batches of 1000 ids.
+
+## Database tables
+
+All tables are created from `db/install.xml`. Only `logs`, `daily`, `intrecip` and the `senderid` column of `interventions` hold user ids.
+
+| Table | One row is | Key columns | Retention | Written by | Read by |
+|---|---|---|---|---|---|
+| `local_datacurso_heatmap_logs` | One accepted tracker event | `courseid`, `userid`, `cmid`, `eventid` (unique per user), `event_type`, `value`, `timecreated` (server time), `element_kind` | `retentiondays` (default 14), only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
+| `local_datacurso_heatmap_daily` | One user, one course module (0 = course page), one UTC day | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; unique (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (default 365) | `aggregator` | report, findings, calendar trend, institutional build, follow-ups, privacy provider |
+| `local_datacurso_heatmap_hourly` | One course or group, one closed UTC hour, with activity | `courseid`, `groupid` (0 = whole course), `hourstart`, `activeusers`, `seconds` | `aggretentiondays` | `aggregator` | 7x24 calendar |
+| `local_datacurso_heatmap_frustkind` | One course module, one UTC day, one element kind | `courseid`, `cmid`, `day`, `elementkind`, `rage`, `dead` | `aggretentiondays` | `aggregator` | Not read by any 1.0.0 report screen (only written, purged and deleted) |
+| `local_datacurso_heatmap_state` | One named value | `name` (unique), `value`. Names include `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Kept | aggregator, purge, digest, institutional | Same, health panel |
+| `local_datacurso_heatmap_snap` | One prebuilt view payload | `courseid`, `groupid`, `viewkey`, `variant` (timezone, or timezone and language for findings), window, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, refused above 1 MB), `builtat`, `buildms` | Custom-range rows: 1 day. Other teacher rows: deleted when the course was not viewed for 2 x `snapshotkeepdays`. `inst:*` rows: by the institutional build | `snapshot`, `snapshot_builder`, institutional builder | Report, exports, digest, institutional build |
+| `local_datacurso_heatmap_crev` | One course | `courseid` (unique), `datarev`, `dirty`, `gradefp`, `lastviewed` (written at most once per hour), `lastbuilt` | Deleted with the course | aggregator, snapshot layer, `refresh` | Snapshot layer, prebuild stage, digest |
+| `local_datacurso_heatmap_catsnap` | One category, one window id, one timezone | `categoryid`, `viewkey`, `variant`, window, `settingshash`, `payload`, `lastviewed` | Rows of deleted or long-unviewed categories are purged by the nightly build | `rollup` | Institutional page and export |
+| `local_datacurso_heatmap_interventions` | One follow-up message sent | `courseid`, `cmid`, `criterion`, `criteriondata` (JSON window and group, no student ids), `senderid`, `recipientcount`, `returnedcount`, `timecreated`, `closedat` | Kept. `senderid` set to 0 on the sender's privacy deletion | `intervention::send()`, aggregator | Report detail panel, privacy provider |
+| `local_datacurso_heatmap_intrecip` | One recipient of one follow-up | `interventionid`, `userid`, `returnedat` | Deleted when the follow-up closes after 7 days | `intervention::send()`, aggregator | Aggregator, privacy provider |
+
+Source: `db/install.xml:6-218`. Retention: `classes/task/purge_logs.php`, `classes/local/snapshot_builder.php:326-347`, `classes/local/aggregator.php:473-517`. Course deletion removes the course's rows from `logs`, `daily`, `hourly`, `frustkind`, `interventions`, `intrecip`, `snap` and `crev` (`classes/observer.php:46-74`).
+
+## Scheduled and ad hoc tasks
+
+Scheduled (`db/tasks.php`; times use the server timezone):
+
+| Task | Schedule | What it does | Bounds |
+|---|---|---|---|
+| `aggregate_task` | Every 15 minutes | Merge, hourly, follow-ups, snapshot prebuild | `aggregatetimelimit` (default 120 s, 10 to 300), checked between batches; `aggregatebatch` rows per batch (default 50000, 1000 to 200000); 168 hours per run |
+| `purge_logs` | Daily, 03:xx (random minute) | Retention | Batches of 1000 ids |
+| `institutional_build_task` | Daily, 03:15 | Nightly institutional build | `institutionaltimelimit` (default 60 s), `institutionalbatch` courses per page (default 50), compute slots |
+| `weekly_digest_task` | Mondays, 06:xx (random minute) | Queues one send per teacher | `digesttimelimit` (default 60 s), 200 courses per page |
+
+Ad hoc (queued, deduplicated with `queue_adhoc_task(..., true)`):
+
+| Task | Queued by | What it does | Bounds |
+|---|---|---|---|
+| `aggregate_now_adhoc` | Refresh button, once per 5 minutes per course | Same as `aggregate_task` | 60 s deadline |
+| `snapshot_build_adhoc` | A stale or missing view | Rebuilds the bundle or one key | One compute slot; requeued up to 5 times, 30 s x attempt later, when no slot is free |
+| `institutional_build_adhoc` | First view of a category, or a build that ran out of time | Continues the institutional build | `institutionaltimelimit`; waits 60 s when slots are busy |
+| `digest_collect_adhoc` | A collection that ran out of time | Continues the weekly collection | `digesttimelimit`; dropped if the week changed |
+| `digest_send_adhoc` | Weekly collection | Sends one teacher's summary | At most one per ISO week per teacher |
+| `consent_withdrawn_adhoc` | Policy decline or revoke | Deletes the user's data, or invalidates snapshots | One user |
+| `consent_legacy_purge_adhoc` | Administrator's "delete" decision | Deletes data of non-consenting users, course by course | 60 s per run, continues itself |
+
+## Caches, events, messages, capabilities and hooks
+
+**Caches** (`db/caches.php`):
+
+| Name | Mode | TTL | Use |
+|---|---|---|---|
+| `reportdata` | Application | 900 s | Report matrices when the snapshot layer is off (`classes/local/report.php:631-653`) |
+| `refreshthrottle` | Application | 300 s | Refresh button throttle per course (`classes/local/refresh.php:52-60`) |
+
+**Events triggered:**
+
+| Event | CRUD | Level | Data |
+|---|---|---|---|
+| `\local_datacurso_heatmap\event\report_exported` | r | Teaching | Course, tab, format |
+| `\local_datacurso_heatmap\event\institutional_exported` | r | Other | Category, format |
+| `\local_datacurso_heatmap\event\intervention_sent` | c | Teaching | Intervention id, cmid, criterion, recipient count (no recipient ids) |
+
+**Events observed** (`db/events.php`): `\core\event\course_deleted`, `\tool_policy\event\acceptance_created`, `\tool_policy\event\acceptance_updated`.
+
+**Message providers** (`db/messages.php`): `intervention` and `weeklydigest` (limited to `viewreport` holders). Both default to popup and email, permitted and enabled.
+
+**Capabilities** (`db/access.php`):
+
+| Capability | Context | Risk | Archetypes |
+|---|---|---|---|
+| `local/datacurso_heatmap:track` | Course | Personal | student |
+| `local/datacurso_heatmap:viewreport` | Course | Personal | teacher, editingteacher, manager |
+| `local/datacurso_heatmap:intervene` | Course | Personal, spam | editingteacher, manager |
+| `local/datacurso_heatmap:viewinstitutional` | Category | None | manager |
+
+**Hooks** (`db/hooks.php`): one callback on `\core\hook\output\before_standard_head_html_generation`. The legacy `before_standard_html_head` callback is not used. Navigation is added through `local_datacurso_heatmap_extend_navigation_course()` and `local_datacurso_heatmap_extend_navigation_category_settings()` in `lib.php`.
+
+## Settings that affect load
+
+Defaults come from `classes/local/config.php` and are the values `settings.php` stores on install.
+
+| Setting | Default | Range | Effect |
+|---|---|---|---|
+| `flushinterval` | 60 s | 5 to 300 | How often each open activity page sends a request |
+| `idletimeout` | 30 s | 5 to 600 | How long time keeps accruing after the last interaction |
+| `ratelimit` | 600 | 60 to 10000 | Events accepted per user per minute |
+| `tracktypes` | click, scroll, time | | Fewer types, fewer rows |
+| `retentiondays` | 14 | 1 to 3650 | Size of the raw table |
+| `aggretentiondays` | 365 | 1 to 3650, not below `retentiondays` | Size of `daily`, `hourly`, `frustkind`. Below 362 days, a purge that deletes daily rows marks every course's snapshots stale (`purge_logs.php:55`, `86-88`) |
+| `aggregatebatch` | 50000 | 1000 to 200000 | Rows read per merge batch |
+| `aggregatetimelimit` | 120 s | 10 to 300 | Budget of one aggregation run |
+| `snapshotsenabled` | On | | Off: every page view computes from the aggregates, with the `reportdata` cache |
+| `computeslots` | 2 | 1 to 8 | Site-wide concurrent heavy computations (web, prebuild, ad hoc, institutional) |
+| `snapshotkeepdays` | 14 | 1 to 365 | Which courses get prebuilt and summarized, and when old snapshot rows go |
+| `institutionalbatch` | 50 | 1 to 1000 | Courses per institutional build page |
+| `institutionaltimelimit` | 60 s | 10 to 300 | Budget of one institutional build run |
+| `digesttimelimit` | 60 s | 10 to 300 | Budget of one weekly collection slice |
+
+## Resource consumption
+
+### Environment and method
+
+All numbers in this section were measured on 4 October 2026 on one isolated test stack, with the 1.0.0 release ZIP (SHA-256 `e7022b34b655434b8f95867b1fb66a722c52a2eb473038b622dff924c1a13a95`, same plugin code as `main@2e5043f`):
+
+- Moodle 5.1.7+ (Build 20260928), PHP 8.3.35, PostgreSQL 16.15, nginx and php-fpm in Docker on WSL2, host with 12 vCPU and 32 GB RAM.
+- Fresh database for each phase, plugin installed with its defaults.
+- Seeded courses with 5 pages and 30 or 300 students. For each student: 80 synthetic raw rows inserted directly into the logs table (60 `time`, 5 `scroll`, 15 `click`) with timestamps spread over a 2-hour window ending 1 hour before the run, and one real `\mod_page\event\course_module_viewed` event per page, written by the standard log store and then moved into the same window.
+- Aggregation measured with `aggregator::run()` (the call `aggregate_task` makes) and Moodle's `$DB` read and write counters. HTTP measured with `curl` against the stack, logged in as a seeded student or teacher. Page queries and time come from Moodle's performance footer (`perfdebug = 15`).
+- Table sizes from PostgreSQL `pg_relation_size` and `pg_indexes_size`, right after the inserts and the merge, without a `VACUUM`.
+
+MariaDB and MySQL were not measured.
+
+### Results
+
+| What | Measured value |
+|---|---|
+| `save_batch` request, 3 events, body size | 585 bytes up, 29 bytes down |
+| `save_batch` request, 100 events (the maximum), body size | 18043 bytes up, 31 bytes down |
+| `save_batch` time over HTTP (curl, same host) | 0.020 to 0.031 s (3 events), 0.028 s (100 events) |
+| DB rows written per batch | 1 row per new event: 3 for the 3-event batch, 0 when the same batch was resent twice, 100 for the 100-event batch |
+| Server cost of `ingestor::save_batch()`, 5 events, 20 batches | 6.05 DB reads and 1 DB write per batch, median 2.44 ms |
+| Tracker request bodies (Node, real timers, flush interval set to 3 s) | 221 to 588 bytes for batches of 1 to 3 events |
+| Aggregation, 30 students: 2400 raw rows and 150 views | 223 ms, 738 queries (411 reads, 327 writes), 16 MB peak; produced 150 daily rows and 3 hourly rows |
+| Aggregation, 300 students: 24000 raw rows and 1500 views | 1984 ms, 6138 queries (3111 reads, 3027 writes), 28 MB peak; produced 1500 daily rows and 3 hourly rows |
+| Aggregation with nothing new | 17 to 18 ms, 30 queries |
+| `aggregate_task` through `admin/cli/scheduled_task.php`, nothing new | 22 queries, 0.024 s, 15.3 MB peak |
+| Snapshot prebuild of one course (10 rows) | 30 students: 94 ms, 68 reads, 11 writes, 4644 bytes of payload. 300 students: 192 ms, 68 reads, 11 writes, 4728 bytes |
+| Teacher report page, 30 students (1st, 2nd, 3rd load) | 0.187 s 116/11, 0.118 s 58/2, 0.081 s 45/0 (DB reads/writes) |
+| Teacher report page, 300 students (1st, 2nd, 3rd load) | 0.345 s 116/10, 0.245 s 58/2, 0.123 s 45/1 |
+| Report page HTML size | about 346 to 352 KB |
+| Map export | xlsx about 8.6 KB in 0.12 to 0.15 s; PDF about 228 KB in 0.18 to 0.21 s |
+| Student activity page, tracking on vs off (warm loads) | 36 vs 35 DB reads, same writes. The time difference was within the run-to-run noise |
+| `logs` table size per row (24000 rows) | 417 bytes (141 heap, 275 indexes). With 2400 rows: 502 bytes |
+| `daily` table size per row (1500 rows) | 513 bytes (257 heap, 240 indexes), including the row versions left by the views update |
+
+The hourly count is 3 in both phases because the synthetic data covered 3 clock hours of one course without groups. The first report load built the missing views inline. No tab showed "Calculating…".
+
+### Requests per active student
+
+Derived from the code, and confirmed by running `amd/src/tracker.js` in Node with real timers:
+
+- With the default flush interval of 60 s, each open activity page sends **at most one request per minute** while the queue has something, plus one on leaving or hiding the page. In the Node run with a 3 s interval and simulated activity, the tracker sent 10 requests in 30.5 s, one per tick.
+- With no interaction, time stops accruing after the idle timeout and the queue empties. In the Node run with a 6 s idle timeout, the tracker sent 2 requests and then nothing for the rest of the 30.5 s.
+- The existing tests check one request per tick and one beacon on hide (`tests/tracker_test.cjs`).
+
+This was not observed in a real browser.
+
+### Raw rows per student-hour
+
+Derived from the code (`tracker.js:249-260`, `321-330`): per flush, at most one `time` row and at most one `scroll` row (only when the depth went up), plus one row per click and, if enabled, one row per rage burst or dead click. With the default 60 s interval, one hour of continuous activity on one page gives at most 60 `time` rows and at most 60 `scroll` rows, plus clicks. The 80 rows per student-hour used in the measurements are a synthetic mix, not a measurement of real students.
+
+### Storage estimate
+
+This is an estimate built from the measured row sizes above. Replace the inputs with your own numbers.
+
+```
+raw logs  = students x active hours per day x rows per student-hour x retention days x 417 B
+          = 30 x 1 x 80 x 14 x 417 B  = 14,011,200 B  (about 14 MB, steady state)
+
+daily     <= students x activities touched per UTC day x days kept x 513 B
+          <= 30 x 5 x 365 x 513 B      = 28,086,750 B  (about 28 MB, if every student touches
+                                                         every activity every day for a year)
+```
+
+`hourly` holds at most one row per course per active hour, plus one per group with active members. Its row size was not measured with enough rows to give a figure. `snap` holds 10 rows per viewed course for the default bundle, plus rows for other groups, cohorts and custom ranges that teachers open. The measured payloads were 4644 and 4728 bytes for a 5-page course; payloads carry one entry per activity, so they grow with the number of activities.
+
+### Earlier measurement of the institutional view (0.10.0)
+
+On 29 September 2026, version 0.10.0 was benchmarked on a different isolated stack (Moodle 4.5, MariaDB, Docker on WSL2) with 1000 courses in 10 categories and about 350000 daily rows. The nightly institutional build of all 1000 courses took 13.8 s with an 18 MB peak, and building the page context took under 5 ms at the 95th percentile with 5 queries, for any category, filter or page. In that same run, the two page controllers failed on real HTTP requests; both were fixed in 0.10.1. These are 0.10.0 numbers and were not repeated on 1.0.0.
+
+## External calls
+
+The plugin's PHP code makes no outbound network calls. A search of every PHP file outside `tests/` for `curl`, `download_file_content`, `file_get_contents`, `fopen`, `fsockopen`, `stream_context`, socket and HTTP client use finds only:
+
+- a comment in `classes/ai/datacurso_provider.php:32` describing how a provider could be written. The method `get_course_analysis()` returns `null` (`datacurso_provider.php:50-56`) and makes no call,
+- `classes/local/docs.php:87`, which reads a local file from the plugin's own `docs/` folder, limited to the names `consent-notice` and `dpia-template` (`docs.php:35`).
+
+The JavaScript calls only the plugin's own endpoints, with URLs built by the server: `ajax/save_batch.php` (tracker), `ajax/snapshot_status.php` and `ajax/refresh.php` (report), `ajax/get_recipients.php` and `ajax/send_intervention.php` (follow-ups).
+
+Follow-up messages and the weekly summary are handed to Moodle's `message_send()`. Whether they leave the server, for example by email, depends on the site's messaging configuration, not on the plugin.
+
+## Privacy API
+
+`classes/privacy/provider.php` implements the metadata provider, the plugin request provider, the userlist provider and the user preference provider (`provider.php:60-64`).
+
+**Declared:** `logs` (all columns), `daily` (all columns), `interventions` (as sender), `intrecip` (as recipient), the `local_datacurso_heatmap_digestweek` user preference, and a link to `core_message` (`provider.php:111-160`).
+
+**Export** (`provider.php:233-398`), per course context: the user's raw events and daily rows (paged, 500 rows per page), the follow-ups they sent (counts only, no recipients), and the open follow-ups they received. The digest preference is exported as a user preference.
+
+**Delete:**
+
+- *One user in some courses* and *some users in one course*: deletes their `logs` and `daily` rows, sets `senderid = 0` on their sent follow-ups, deletes their `intrecip` rows, and deletes the course's snapshot rows and bumps its revision (`classes/local/userdata.php`, `delete_users_in_course`).
+- *All users in a course*: deletes the course's `logs`, `daily` and `intrecip` rows and all its snapshot and revision rows. The `interventions` rows of the course are kept unchanged (`provider.php:403-429`).
+
+`hourly`, `frustkind`, `snap` and `catsnap` hold no user ids and are not declared.
+
+## Uninstall
+
+`db/uninstall.php` deletes every `local_datacurso_heatmap_digestweek` user preference, which Moodle core's plugin uninstall does not remove (tests `uninstall_test`). Everything else is left to Moodle core's normal plugin uninstall. The release test on the four stacks below uninstalled the plugin and found no leftovers, user preferences included.
+
+## Compatibility tested
+
+The 1.0.0 release (commit `963e43a`, same plugin code as `main@2e5043f`) passed the release matrix on these four combinations: fresh install with a clean database schema check, the Moodle plugin validator, PHPUnit (812 tests, 0 failures, 0 errors, 2 skipped on each), HTTP smoke tests of the report tabs, the report and institutional exports, the institutional view and the documents page, uninstall and the upgrade from 0.10.1.
+
+| Moodle | Database | PHP |
+|---|---|---|
+| 5.1.7+ | PostgreSQL 16 | 8.3 |
+| 5.0.10+ | MySQL 8.4 | 8.2 |
+| 4.5.14+ | PostgreSQL 14 | 8.1 |
+| 5.1.7+ | MariaDB 10.11 | 8.4 |
+
+No other combination has been tested.

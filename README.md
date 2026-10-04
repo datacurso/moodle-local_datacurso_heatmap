@@ -142,6 +142,11 @@ The install stops without changing anything if the old folder is still there.
 
 Uninstall from *Site administration > Plugins > Plugins overview*. Moodle drops the plugin's tables, so all heatmap data is deleted. Export anything you want to keep first. Messages already sent to students and teachers stay in their Moodle messages.
 
+## Documentation
+
+- [How it works](docs/how-it-works.md): views, metrics, privacy, consent, availability, exports, the weekly summary and follow-up messages, for administrators and teachers. [En español](docs/how-it-works.es.md).
+- [Technical reference](docs/technical.md): data sources, data flow, tables, tasks, settings that affect load and measured resource use, for developers and sysadmins. [En español](docs/technical.es.md).
+
 ## License
 
 GNU GPL v3 or later. See [LICENSE.txt](LICENSE.txt).
