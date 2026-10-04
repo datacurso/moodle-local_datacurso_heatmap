@@ -46,10 +46,10 @@ function local_datacurso_heatmap_inject_tracker(): void {
         return;
     }
 
-    // D10/B8 (1.10): the tracker only ever runs on a single activity's own page now, with the
+    // The tracker only ever runs on a single activity's own page now, with the
     // cmid injected server-side. A course overview listing (course-view-*) is no longer a
     // tracked page at all: tracker.js's own click handler stopped resolving "which OTHER module
-    // on the page was clicked" back in B4/D10, and the report's own map (course_map.php) is built
+    // on the page was clicked" earlier, and the report's own map (course_map.php) is built
     // entirely from modinfo/aggregates, never from a live, in-DOM course rendering to compare
     // against.
     if (!str_starts_with($PAGE->pagetype, 'mod-') || !$PAGE->cm) {
@@ -112,8 +112,7 @@ function local_datacurso_heatmap_extend_navigation_course(
 }
 
 /**
- * Add the institutional view to a category's own settings navigation (backlog #7,
- * institutional-view task 2.4). Off entirely while the kill switch is off, or for anyone without
+ * Add the institutional view to a category's own settings navigation. Off entirely while the kill switch is off, or for anyone without
  * {@see \local_datacurso_heatmap\local\institutional\rollup::CAPABILITY} in that category context
  * -- which, until the release commit registers the capability, is nobody: {@see has_capability()}
  * returns false for an unknown capability, so this node stays hidden pre-release without any extra

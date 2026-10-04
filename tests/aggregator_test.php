@@ -37,8 +37,8 @@ final class aggregator_test extends \advanced_testcase {
      * `eventid` used to be `$index + 1` local to THIS call's own `$timestamps` array, so
      * two calls for the same user (e.g. one rageclick batch then one deadclick batch, or the same
      * user appearing in a later call) produced the exact same eventid values and collided on the
-     * table's (userid, eventid) unique index -- a real, previously-undetected bug, since B12/B13's
-     * frustration tests were written but never actually run (per this batch's own gate). A
+     * table's (userid, eventid) unique index -- a real, previously-undetected bug, since the
+     * frustration tests had never actually been run. A
      * class-static counter, incrementing across every record from every call in the whole test
      * run, guarantees uniqueness; nothing in this file depends on the literal eventid value.
      */
@@ -517,7 +517,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * `db/upgrade.php`'s original B1 seeding set `wm_hour` to the CURRENT closed hour
+     * The original upgrade seeding set `wm_hour` to the CURRENT closed hour
      * even on a site that already had raw history sitting in the logs table, which silently
      * orphaned all of that history from `local_datacurso_heatmap_hourly` forever (confirmed live:
      * daily had 2610 rows, hourly had 0). The one-time correction in
@@ -619,7 +619,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * B13: rageclick/deadclick raw events merge into `local_datacurso_heatmap_daily`'s
+     * Rageclick/deadclick raw events merge into `local_datacurso_heatmap_daily`'s
      * rageclicks/deadclicks columns, same idempotency
      * guarantees as every other counter merged by {@see aggregator::stage_raw()}.
      */
@@ -649,7 +649,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * B13/D9: the same batch also breaks rage/dead events down by closed-vocabulary element kind
+     * The same batch also breaks rage/dead events down by closed-vocabulary element kind
      * into `local_datacurso_heatmap_frustkind`, deliberately without userid, summed across every
      * contributing student for that (course, cm, day, element kind).
      */
@@ -690,10 +690,10 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * Pre-B14 site: `element_kind` does not exist yet ({@see config::frustration_schema_ready()}
+     * Pre-upgrade site: `element_kind` does not exist yet ({@see config::frustration_schema_ready()}
      * is false). The frustkind merge must stay a clean no-op (no query against a missing column),
      * while the rest of stage_raw (clicks/seconds/maxscroll, and the daily table itself, which
-     * already carries rageclicks/deadclicks since B1) keeps working exactly as before.
+     * already carries rageclicks/deadclicks already) keeps working exactly as before.
      */
     public function test_frustkind_merge_noops_without_element_kind_column(): void {
         global $DB;
@@ -730,7 +730,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * Spec P4/DD20: a still-open recipient with genuine post-intervention activity gets
+     * A still-open recipient with genuine post-intervention activity gets
      * `returnedat` marked, but the intervention itself only closes once BOTH 7 days have elapsed
      * AND that activity has actually been ingested (never the wall clock alone) -- a single raw
      * event, safely inside the safety margin, both IS the return and pushes `wm_rawts` far enough

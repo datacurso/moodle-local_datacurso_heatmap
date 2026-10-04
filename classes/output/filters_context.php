@@ -31,8 +31,8 @@ use local_datacurso_heatmap\local\snapshot_pending;
  */
 final class filters_context {
     /**
-     * Build one tab's own date-range href for one of the fixed period-preset LINKS (UX round 7,
-     * binding decision #1: replaces the old preset radio chips with plain links that fill both date
+     * Build one tab's own date-range href for one of the fixed period-preset LINKS
+     * (replaces the old preset radio chips with plain links that fill both date
      * inputs and submit via JS, or -- with JS disabled -- just navigate straight to this href, which
      * already carries the same dates): every OTHER tab's own currently-resolved params, plus THIS tab's
      * own from/to overridden to the preset's own dates, so following the link (or a screen reader/
@@ -60,9 +60,7 @@ final class filters_context {
     }
 
     /**
-     * Build one tab's own "Periodo" card context (UX round 7 rescope, binding user feedback: "if I
-     * choose the last 7 days I expect to see those 7 days up to today, but it shows the same grid with
-     * other colours ... dates are for showing the heatmap between given dates"): the period is now an
+     * Build one tab's own "Periodo" card context: the period is an
      * always-visible, always-editable date range (never a hidden "custom" reveal gated behind a preset
      * chip), plus a handful of small preset LINKS ("Últimos 7 días · Últimos 30 días · Todo el curso")
      * that just fill both date inputs and submit -- there is no separate "which preset is active" radio
@@ -130,7 +128,7 @@ final class filters_context {
                 $rangelabel = get_string('period:lastmaxdays', 'local_datacurso_heatmap', $a);
             }
         }
-        // UI round 8 (binding decision, "never throw"): a request past this tab's own max span was
+        // A request past this tab's own max span was
         // clamped (never rejected) by {@see report::date_filters()} -- surfaced here as a visible
         // notice in the "Mostrando" card, naming the actual span shown, rather than silently serving a
         // shorter range than the teacher asked for.
@@ -149,8 +147,7 @@ final class filters_context {
     }
 
     /**
-     * Client-side `min`/`max` attributes for one tab's own Desde/Hasta date inputs (UI round 8: "client-
-     * side date inputs also get min/max attributes"): `to` cannot be in the future, and `from` cannot
+     * Client-side `min`/`max` attributes for one tab's own Desde/Hasta date inputs: `to` cannot be in the future, and `from` cannot
      * be earlier than $maxdays-1 days before the CURRENTLY resolved `to` value nor later than it -- a
      * light client-side nudge alongside the authoritative SERVER-side clamp in
      * {@see report::date_filters()} (which still applies regardless of whether the browser enforces
@@ -446,8 +443,8 @@ final class filters_context {
     }
 
     /**
-     * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context (report-snapshots
-     * change): templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
+     * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context:
+     * templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
      * initPending() polls ajax/snapshot_status.php with exactly those values. A tab can hit more than
      * one pending view (e.g. the calendar grid AND its daily trend), so keys are merged, never replaced.
      *

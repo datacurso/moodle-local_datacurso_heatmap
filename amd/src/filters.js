@@ -14,8 +14,8 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Wires the map tab's metric selector to a client-side recolor (spec P1/Metric Selector:
- * switching metric recolors the map "without a page reload"), plus every tab's OWN auto-submitting
+ * Wires the map tab's metric selector to a client-side recolor (switching metric
+ * recolors the map "without a page reload"), plus every tab's OWN auto-submitting
  * filter controls (round-4 UX rescope, binding: replaces the round-3 single shared sidebar
  * filters form with one independent filters row per tab, `[data-region="tab-filters-form"]` --
  * templates/tabfilters.mustache): the "Periodo" preset chips, the "Estudiantes" cohort segmented
@@ -137,7 +137,7 @@ const wirePresetGroup = (form, regions, submit) => {
 };
 
 /**
- * Wire the "Periodo" card's own preset LINKS (UX round 7 rescope, binding: replaces the old
+ * Wire the "Periodo" card's own preset LINKS (replaces the old
  * "Periodo" preset radio chips -- the two date inputs are now always visible and ARE the period,
  * so there is no more "custom" option to reveal). Each link already carries a real href (a no-JS
  * click just navigates there, view.php's own local_datacurso_heatmap_view_preset_url()); with JS,

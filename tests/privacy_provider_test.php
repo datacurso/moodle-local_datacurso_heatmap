@@ -96,8 +96,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
      * Every personal field is declared to the privacy subsystem, for logs, daily, AND the
      * new interventions/intrecip tables -- `frustkind` is deliberately excluded (no userid, see
      * {@see \local_datacurso_heatmap\privacy\provider}'s own class docblock). This test predates the
-     * B13 registrations and was never run until this batch, so it still
-     * asserted the pre-B13 count/field lists; updated here to match, not weakened.
+     * interventions registrations and was never run, so it still
+     * asserted the older count/field lists; updated here to match, not weakened.
      */
     public function test_metadata_declares_all_personal_fields(): void {
         $collection = provider::get_metadata(new collection('local_datacurso_heatmap'));
@@ -615,7 +615,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * B13: a course an intervention was SENT in (never received) is discovered for the sender,
+     * A course an intervention was SENT in (never received) is discovered for the sender,
      * and export never leaks a per-recipient list -- only the aggregate counts.
      */
     public function test_intervention_sender_context_and_export(): void {
@@ -639,7 +639,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * B13: a student who RECEIVED an intervention (intrecip row still open) is discovered and
+     * A student who RECEIVED an intervention (intrecip row still open) is discovered and
      * exported for their own request, distinctly from the sender's export path above.
      */
     public function test_intervention_recipient_context_and_export(): void {
@@ -663,7 +663,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * B13 bug: export_intrecip() must not collapse rows when several open recipients share the
+     * export_intrecip() must not collapse rows when several open recipients share the
      * same (null) returnedat. The query used to key get_records_sql() on ir.returnedat, so every
      * still-open row for a user overwrote the previous one in the result array.
      */
@@ -687,7 +687,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * B13/design DD19: a sender's own privacy deletion anonymizes `senderid` to 0 and keeps the
+     * A sender's own privacy deletion anonymizes `senderid` to 0 and keeps the
      * row (the N/M aggregate counts are not personal), while a recipient's deletion removes their
      * `intrecip` row outright.
      */
@@ -779,7 +779,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * On a pre-B14 site (interventions/intrecip tables do not exist yet), every provider entry
+     * On a pre-upgrade site (interventions/intrecip tables do not exist yet), every provider entry
      * point still works using only logs/daily, instead of fataling.
      */
     public function test_provider_noops_gracefully_without_intervention_schema(): void {

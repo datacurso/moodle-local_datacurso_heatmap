@@ -76,7 +76,7 @@ final class institutional_builder_test extends \advanced_testcase {
     }
 
     /**
-     * B3: fresh rows are never recomputed; a datarev bump makes them stale again.
+     * Fresh rows are never recomputed; a datarev bump makes them stale again.
      */
     public function test_fresh_rows_are_skipped_until_the_data_changes(): void {
         $this->resetAfterTest();
@@ -95,7 +95,7 @@ final class institutional_builder_test extends \advanced_testcase {
     }
 
     /**
-     * B4: with every compute slot busy the build yields (null) and writes nothing.
+     * With every compute slot busy the build yields (null) and writes nothing.
      */
     public function test_build_course_yields_when_no_slot_is_free(): void {
         global $DB, $CFG;
@@ -229,7 +229,7 @@ final class institutional_builder_test extends \advanced_testcase {
     }
 
     /**
-     * B5: the catsnap row of a deleted category disappears on the next completed run.
+     * The catsnap row of a deleted category disappears on the next completed run.
      */
     public function test_orphan_catsnap_rows_are_purged(): void {
         global $DB;

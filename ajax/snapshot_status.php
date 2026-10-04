@@ -54,7 +54,7 @@ try {
     \core\session\manager::write_close();
     \local_datacurso_heatmap\local\availability::require_enabled($courseid, (int) $course->category);
 
-    // Design D12: input validation moved to a plain, unit-testable class -- runs after
+    // Input validation moved to a plain, unit-testable class -- runs after
     // auth/sesskey/availability, on the raw request values (never the resolved group filter).
     \local_datacurso_heatmap\local\snapshot_status_endpoint::validate(array_values($keys), $since, $groupidparam);
 

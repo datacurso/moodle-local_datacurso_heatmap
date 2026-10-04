@@ -387,15 +387,15 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
-     * Frustration capture is inert on this batch's schema (spec P3, design DD8: element_kind
-     * lands with B13/B14): even a valid, fully-formed rage/dead-click event, with 'frustration'
+     * Frustration capture is inert on a site not yet upgraded to the schema that adds element_kind:
+     * even a valid, fully-formed rage/dead-click event, with 'frustration'
      * explicitly enabled by the admin, must never be stored while the column does not exist --
      * dropped silently, not a fatal DB error (the live tracker runs for real students right now).
      */
     public function test_frustration_events_are_dropped_gracefully_without_the_schema(): void {
         global $DB;
 
-        // B14: a fresh PHPUnit site already carries `element_kind` from install.xml (20260927),
+        // A fresh PHPUnit site already carries `element_kind` from install.xml (20260927),
         // so "the schema does not exist" is no longer this suite's default state -- it has to be
         // produced here, the same way every other "_once_schema_exists" test below produces the
         // opposite state with a transient, self-cleaning DDL change (never install.xml/upgrade.php

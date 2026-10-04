@@ -57,7 +57,7 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * UI round 8 (binding decision, "never throw"): a range longer than $maxdays is CLAMPED to end
+     * A range longer than $maxdays is CLAMPED to end
      * at the requested "to" date, never rejected with an exception -- the old "reject windows over
      * 365 days" behaviour this replaces.
      */
@@ -148,7 +148,7 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Pre-upgrade fallback: without the daily table, the
-     * report must still work by reading raw logs directly, uncached, exactly as it did before B4.
+     * report must still work by reading raw logs directly, uncached, exactly as it did before the daily table existed.
      */
     public function test_falls_back_to_raw_logs_without_daily_schema(): void {
         global $DB;
@@ -166,7 +166,7 @@ final class report_test extends \advanced_testcase {
         try {
             // Population.php's own SQL does not touch this plugin's schema, so an unenrolled
             // user's raw events are still counted here: the fallback path never filters by
-            // population, matching this method's pre-B4 behaviour exactly (see the docblock).
+            // population, matching this method's pre-aggregation behaviour exactly (see the docblock).
             $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id,
                 'userid' => $user->id,
@@ -273,7 +273,7 @@ final class report_test extends \advanced_testcase {
         $this->assertSame([], $data['modules']);
     }
 
-    /** DD14 matrix: separate groups and a cohort filter compose. */
+    /** Matrix: separate groups and a cohort filter compose. */
     public function test_matrix_group_and_cohort_combined(): void {
         global $DB;
         $this->resetAfterTest();
@@ -364,7 +364,7 @@ final class report_test extends \advanced_testcase {
         report::matrix($course, time() - 60, time() + 60, 0, 'bogus');
     }
 
-    /** matrix() also falls back to raw logs pre-B6, matching get_data()'s own fallback pattern. */
+    /** matrix() also falls back to raw logs before the daily table exists, matching get_data()'s own fallback pattern. */
     public function test_matrix_falls_back_to_raw_logs_without_daily_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -433,9 +433,9 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * Same B10 collapse-bug shape as
+     * Same collapse-bug shape as
      * {@see self::test_matrix_daily_path_keeps_every_student_on_same_activity()}, through the
-     * pre-B6 raw-log fallback path ({@see report::compute_matrix_from_raw_logs()}), which had the
+     * raw-log fallback path ({@see report::compute_matrix_from_raw_logs()}), which had the
      * identical `get_records_sql()`-keyed-by-cmid bug over its own (cmid, userid) grouped query.
      */
     public function test_matrix_raw_log_fallback_keeps_every_student_on_same_activity(): void {

@@ -167,7 +167,7 @@ final class legacy_adoption_test extends \advanced_testcase {
 
         $this->assertSame(4, $DB->count_records(self::CURRENT . '_logs'));
         $this->assertTrue($dbman->field_exists(self::CURRENT . '_logs', 'element_kind'));
-        // Watermarks seeded by the replayed B1 helper.
+        // Watermarks seeded by the replayed seeding helper.
         $this->assertTrue($DB->record_exists(self::CURRENT . '_state', ['name' => 'wm_rawid']));
         $this->assertSame(11, $DB->count_records(self::CURRENT . '_state'));
         // Retention defaults evaluated against the MIGRATED legacy config.

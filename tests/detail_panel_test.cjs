@@ -1,6 +1,6 @@
-/* Unit tests for the per-activity detail panel (spec P1/Detail Panel, item 4: richer content in
-   an accessible overlay drawer -- focus trap, return-focus-on-close, backdrop click closes; item 4
-   polish round 2: metric-card grid, notyet callout, cohort bars, trend arrow). */
+/* Unit tests for the per-activity detail panel (richer content in
+   an accessible overlay drawer -- focus trap, return-focus-on-close, backdrop click closes;
+   metric-card grid, notyet callout, cohort bars, trend arrow). */
 'use strict';
 
 const {test} = require('node:test');
@@ -80,7 +80,7 @@ function fixture() {
                 cohorthigh: 'Notas altas', cohortrisk: 'En riesgo',
                 sectionnotyet: '{count} actividades sin visitas todavía.',
             },
-            // Item 3 (finding-card consistency): the exact same tree
+            // The exact same tree
             // {@see \local_datacurso_heatmap\output\report_page::export_sections()} builds, plus the
             // course page's own detail payload -- both read by amd/src/detail_panel.js's
             // `openSection()`/`openCoursePage()`.
@@ -337,7 +337,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(callout.hidden, true);
     });
 
-    test(`${implementation}: the intervene button renders only when the server allows it (spec P4)`, () => {
+    test(`${implementation}: the intervene button renders only when the server allows it`, () => {
         const {root, intervenesection, intervenebutton} = run();
         root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
             showintervene: true, intervenetext: 'Send a message to the 8 students who have not opened this activity yet',

@@ -2,7 +2,7 @@
 // GPL v3 or later. Copyright 2026 DataCurso.
 
 /**
- * B11: a documentation comment inside templates/findings.mustache literally contained a
+ * A documentation comment inside templates/findings.mustache literally contained a
  * double-brace mustache tag in its own prose ("Mustache HTML-escapes {{text}} by default...").
  * Mustache comments (`{{! ... }}`) close at the FIRST closing double-brace found after the
  * opening `{{!`, with no awareness of nested tag-like text -- so that comment closed right after

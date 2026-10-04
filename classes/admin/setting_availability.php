@@ -81,8 +81,7 @@ final class setting_availability extends \admin_setting {
     }
 
     /**
-     * Validate then persist both config keys. Matches the exact order in design/Classes/
-     * signatures: mode, clean+dedupe+drop-SITEID, cap, drop unknown/deleted ids, reject an empty
+     * Validate then persist both config keys. Order of checks: mode, clean+dedupe+drop-SITEID, cap, drop unknown/deleted ids, reject an empty
      * "only" list, THEN write both keys (each write leaves its own config_log row).
      *
      * @param mixed $data Posted `{fullname}[mode]`/`{fullname}[ids][]` shape.
@@ -145,8 +144,7 @@ final class setting_availability extends \admin_setting {
     }
 
     /**
-     * Validate the (mode, ids) pair BEFORE any database round trip. Matches the exact order in
-     * design/Classes/signatures: mode, then the id-list cap. The "empty only-list" rule is checked
+     * Validate the (mode, ids) pair BEFORE any database round trip. Order of checks: mode, then the id-list cap. The "empty only-list" rule is checked
      * separately by the caller, both here (cheap pre-filter rejection) and again after
      * {@see self::existing_ids_only()} (since dropping nonexistent ids can itself empty the list).
      *

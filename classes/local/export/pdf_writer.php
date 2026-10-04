@@ -19,8 +19,8 @@ namespace local_datacurso_heatmap\local\export;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Renders a neutral {@see document} into a real PDF file using {@see \pdf} (TCPDF) primitives
- * (design D7): Cell/MultiCell only, never writeHTML. A4 landscape, a repeated column-header row on
+ * Renders a neutral {@see document} into a real PDF file using {@see \pdf} (TCPDF) primitives:
+ * Cell/MultiCell only, never writeHTML. A4 landscape, a repeated column-header row on
  * every page break, and every coloured cell also carries its level as TEXT (spec: colour is never
  * the only cue).
  *
@@ -74,7 +74,7 @@ final class pdf_writer {
         $pdf->SetAuthor('local_datacurso_heatmap');
         $pdf->SetTitle($document->title);
         $pdf->setPrintHeader(false);
-        // Item 2: a custom Footer() (page X of Y, course shortname, generated date) replaces
+        // A custom Footer() (page X of Y, course shortname, generated date) replaces
         // TCPDF's own default "Powered by TCPDF" footer entirely.
         $pdf->setPrintFooter(true);
         $pdf->SetMargins(10, 10, 10);

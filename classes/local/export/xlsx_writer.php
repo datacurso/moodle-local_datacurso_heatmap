@@ -54,7 +54,7 @@ final class xlsx_writer {
         foreach ($document->sections as $section) {
             self::write_section($workbook, $document, $section);
         }
-        // Item 4: real Title/Subject document properties, so a viewer shows "DataCurso Heatmap —
+        // Real Title/Subject document properties, so a viewer shows "DataCurso Heatmap —
         // Mapa — Curso de Revisión" instead of "Untitled Spreadsheet". The subject names the FIRST
         // real content tab (never 'filtros'/'comparekpi', both auxiliary), matching what a teacher
         // actually asked to export.
@@ -103,7 +103,7 @@ final class xlsx_writer {
 
     /**
      * Render one section as one sheet: an optional 4-line header block (every sheet except
-     * "filtros", whose own rows ARE that same metadata, design D9), the column header row(s),
+     * "filtros", whose own rows ARE that same metadata), the column header row(s),
      * the data rows (or $emptytext), and a legend block.
      *
      * @param workbook $workbook Target workbook.
@@ -119,7 +119,7 @@ final class xlsx_writer {
         // and making every row absurdly tall.
         $lastcol = max(0, count($section->columns) - 1);
 
-        // Item 1: EVERY header line here (never just the first 4) -- except on the "Filtros"
+        // EVERY header line here (never just the first 4) -- except on the "Filtros"
         // sheet, whose own rows ARE that same metadata; showing this list there too
         // would duplicate it as both a list AND a table on the same sheet.
         if ($section->key !== 'filtros') {
@@ -131,7 +131,7 @@ final class xlsx_writer {
             $row++;
         }
 
-        // Item 4: the legend goes right above its own table (a compact horizontal row of
+        // The legend goes right above its own table (a compact horizontal row of
         // swatches), never below it -- same position {@see pdf_writer::render_section()} uses.
         if ($section->legend) {
             if ($section->legendunit) {

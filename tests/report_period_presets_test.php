@@ -19,8 +19,8 @@ namespace local_datacurso_heatmap;
 use local_datacurso_heatmap\local\report;
 
 /**
- * Date-range shortcut presets (spec/UI round 3): 7/30/90-day shortcuts plus "Todo el curso", the
- * latter capped at {@see report::MAX_STANDARD_RANGE_DAYS} days (UI round 8: was a flat 365-day
+ * Date-range shortcut presets : 7/30/90-day shortcuts plus "Todo el curso", the
+ * latter capped at {@see report::MAX_STANDARD_RANGE_DAYS} days (was a flat 365-day
  * cap for every tab; now each tab passes its own ceiling -- these tests exercise the default,
  * used by the map/findings tabs).
  *

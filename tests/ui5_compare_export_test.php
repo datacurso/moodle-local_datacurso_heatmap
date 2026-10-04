@@ -31,7 +31,7 @@ use local_datacurso_heatmap\local\report;
  */
 final class ui5_compare_export_test extends \advanced_testcase {
     /**
-     * Bugfix: {@see report::$matrixcache} (perf P0, UI round 8) is a process-lifetime static, same
+     * Bugfix: {@see report::$matrixcache} is a process-lifetime static, same
      * kind as {@see population::$cache} above -- already reset in report_test::setUp() and
      * findings_test::setUp(), but missed here even though {@see report_page::export_compare()}
      * (this file's own subject) calls {@see report::matrix()} internally. Moodle's

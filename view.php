@@ -120,7 +120,7 @@ if ($analysissubmitted) {
     }
 }
 
-// Shared building blocks for every tab's own tabfilters context. UI round 8: each tab enforces its
+// Shared building blocks for every tab's own tabfilters context. Each tab enforces its
 // OWN max span, so presets and the "Todo el curso" label are built per tab's own maxdays.
 $formurl = (new moodle_url('/local/datacurso_heatmap/view.php'))->out(false);
 $cohortlabels = [

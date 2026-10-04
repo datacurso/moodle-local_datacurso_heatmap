@@ -93,7 +93,7 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertArrayHasKey('after', $loaded['raw']['compare']);
         // view.php passes the tab's OWN period as range A ("before" in report::compare()'s keys).
         $this->assertSame(2, $loaded['raw']['compare']['rows'][$cmid]['before']['views']);
-        $this->assertArrayNotHasKey('trend', $loaded['raw'], 'Trend findings belong to the findings tab (D4).');
+        $this->assertArrayNotHasKey('trend', $loaded['raw'], 'Trend findings belong to the findings tab.');
     }
 
     public function test_compare_submitted_overlap_is_an_error_not_data(): void {

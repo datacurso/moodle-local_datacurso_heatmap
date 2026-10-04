@@ -20,8 +20,7 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * Fired once a teacher/manager sends a follow-up intervention, strictly AFTER the
- * intervention/intrecip rows are committed and outside any DB transaction (spec P4/Message Send
- * and Event Outside Transaction) -- see {@see \local_datacurso_heatmap\local\intervention::send()}.
+ * intervention/intrecip rows are committed and outside any DB transaction -- see {@see \local_datacurso_heatmap\local\intervention::send()}.
  *
  * Carries no recipient identities at all: `other.recipientcount` is the only headcount, matching
  * every other aggregate-only surface this plugin exposes.

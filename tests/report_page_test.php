@@ -34,7 +34,7 @@ final class report_page_test extends \advanced_testcase {
      * (see the matching note in population_test::setUp()); export_for_template() calls
      * report::matrix() -> population::trackable_userids() directly.
      *
-     * Bugfix: {@see report::$matrixcache} (perf P0, UI round 8) is the SAME kind of process-
+     * Bugfix: {@see report::$matrixcache} is the SAME kind of process-
      * lifetime static, already reset in report_test::setUp() and findings_test::setUp() but
      * missed here. Moodle's resetAfterTest() rolls back the DB (course ids get reused across
      * tests in this same process), so a stale matrix() entry from an earlier test in this file
@@ -281,7 +281,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Item 3 (colour scale), unification round: every cm metric entry must carry a discrete
+     * Unification round: every cm metric entry must carry a discrete
      * `levelbucket` (1-6, the SAME shared 6-step palette the calendar uses, bucket 1 an exact
      * zero) alongside the existing continuous `level`, and the legend must expose exactly 6
      * swatches with no gap or overlap.
@@ -339,7 +339,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Item 4 (detail panel): a cm with no data at all still gets a coherent detail payload (0%
+     * A cm with no data at all still gets a coherent detail payload (0%
      * reach, everyone counted as "not yet opened", no average time/frustration text), and no grade
      * item means the cohort comparison is explicitly marked hidden rather than silently absent.
      */
@@ -381,7 +381,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Item 4: a finding naming this cm's activity must show up in that cm's own `detail.findings`
+     * A finding naming this cm's activity must show up in that cm's own `detail.findings`
      * list (plain text, already localized -- the same string {@see self::export_findings()} shows
      * on the Hallazgos tab), so the detail panel and the findings tab never disagree.
      */
@@ -413,7 +413,7 @@ final class report_page_test extends \advanced_testcase {
      * Round-2 bugfix (coordinator item 2): a real live-site symptom on course 15's "Examen parcial
      * 1" -- every enrolled student opened the activity (reach > 0) but NONE of them ever produced a
      * real scroll sample (a quiz page with no scrollable content the tracker measures). The detail
-     * panel must say "no scroll data", never a fake "0%" (same B11 reasoning already applied in
+     * panel must say "no scroll data", never a fake "0%" (same reasoning already applied in
      * {@see \local_datacurso_heatmap\local\findings::shallow_read()}: the tracker can never report a
      * genuine depth of exactly 0, so a stored 0.0 here is always "no event", not a real reading).
      */
@@ -459,8 +459,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * UX round 7 (item 3, binding user feedback: "same colour = same meaning regardless of the
-     * dates"): the "tiempo" metric's colour bucket must depend ONLY on its own fixed, absolute
+     * "Same colour = same meaning regardless of the dates": the "tiempo" metric's colour bucket must depend ONLY on its own fixed, absolute
      * minute thresholds -- never on the current range's own observed maximum. Two cms with the SAME
      * real average time must land in the SAME bucket, even though one of them shares the page with
      * a much busier cm that would previously have pulled the range's own maximum (and therefore
@@ -513,7 +512,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * UX round 7 (item 3): "frustracion" must be a per-CONTRIBUTING-student average (matching
+     * "frustracion" must be a per-CONTRIBUTING-student average (matching
      * `unitlabel:frustracion`, "frustration events per active student"), never a raw class-wide
      * total that grows with class size.
      */
@@ -550,7 +549,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * UX round 7 (item 3): the map legend's own swatch labels are metric-specific fixed ranges
+     * The map legend's own swatch labels are metric-specific fixed ranges
      * (e.g. "20–40%" for a percentage metric, "5–15 min" for tiempo), not a generic 0-100 range
      * shared by every metric.
      */
@@ -614,7 +613,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * UI round 8, unification round: the calendar's own legend is a 6-bucket scale, population-
+     * Unification round: the calendar's own legend is a 6-bucket scale, population-
      * share bucketed (never metric-threshold bucketed like the map's own legend above) -- the two
      * legends share the same 6-step COLOUR palette since the unification round, but each still
      * derives its own bucket boundaries from its own domain (population share here, metric
@@ -656,7 +655,7 @@ final class report_page_test extends \advanced_testcase {
         $context = $page->export_for_template($this->get_renderer());
 
         $calendar = $context['calendar'];
-        $this->assertCount(6, $calendar['legendswatches'], 'UI round 8: the calendar legend must have 6 buckets.');
+        $this->assertCount(6, $calendar['legendswatches'], 'The calendar legend must have 6 buckets.');
         $this->assertSame([1, 2, 3, 4, 5, 6], array_column($calendar['legendswatches'], 'bucket'));
         $this->assertTrue($calendar['hastrend']);
         $this->assertNotSame('', $calendar['trendchart'], 'The trend chart must be pre-rendered HTML, not left for the template to build.');

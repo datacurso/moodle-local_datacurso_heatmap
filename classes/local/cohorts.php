@@ -49,7 +49,7 @@ final class cohorts {
 
         $item = $DB->get_record('grade_items', ['courseid' => $courseid, 'itemtype' => 'course']);
         // No course grade item, or a degenerate min/max range: the selector cannot be computed
-        // (spec P1/No course grade_item disables the selector).
+        // (no course grade_item disables the selector).
         if (!$item || (float) $item->grademax <= (float) $item->grademin) {
             return self::disabled_result();
         }

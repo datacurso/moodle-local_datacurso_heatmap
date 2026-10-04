@@ -14,7 +14,7 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Finding cards (spec P2, item 3 UI/UX round 4: every card opens a CONSISTENT detail drawer, not
+ * Finding cards (every card opens a CONSISTENT detail drawer, not
  * just the ones naming a real activity):
  * - An activity finding (`data-cmid`, cmid > 0) jumps to that activity's own map cell and clicks
  *   it, reusing local_datacurso_heatmap/map's own click handling (which already dispatches

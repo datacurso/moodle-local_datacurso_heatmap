@@ -95,9 +95,9 @@ final class population {
     /**
      * Compute the trackable population for one (courseid, groupid) pair.
      *
-     * B10: a courseid can legitimately reach here for a course that no longer exists — raw
+     * A courseid can legitimately reach here for a course that no longer exists — raw
      * interaction/logstore rows are never retroactively cleaned up when a course is deleted (this
-     * plugin's own {@see \local_datacurso_heatmap\observer} only reacts going forward), and the B10
+     * plugin's own {@see \local_datacurso_heatmap\observer} only reacts going forward), and the
      * hourly-backfill fix ({@see \local_datacurso_heatmap\local\aggregator::seed_hourly_backfill_once()})
      * means the hourly stage can now reach years-old rows that predate a course deletion. Without
      * this guard, {@see \context_course::instance()} throws `dml_missing_record_exception` for

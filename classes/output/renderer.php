@@ -35,7 +35,7 @@ class renderer extends \plugin_renderer_base {
     }
 
     /**
-     * Render the B8 report page: own course map, filters and detail panel (no iframe).
+     * Render the report page: own course map, filters and detail panel (no iframe).
      *
      * @param report_page $page Renderable.
      * @return string Report HTML.

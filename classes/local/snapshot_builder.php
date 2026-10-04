@@ -23,7 +23,7 @@ defined('MOODLE_INTERNAL') || die();
  * (design: snapshot_builder.php).
  *
  * {@see self::build_course()} always builds the DEFAULT variant only (groupid=0, cohort=all):
- * design/Group and cohort variants says any other group/cohort combination is built lazily on
+ * any other group/cohort combination is built lazily on
  * first request through {@see compute_guard}, never by cron.
  *
  * @package local_datacurso_heatmap
@@ -223,8 +223,8 @@ final class snapshot_builder {
     }
 
     /**
-     * Persist one bundle key, refusing anything absurdly large rather than fatal (design/Schemas:
-     * "The builder refuses to persist anything over 1 MB").
+     * Persist one bundle key, refusing anything absurdly large rather than fatal (the builder never persists
+     * anything over 1 MB).
      *
      * @param int $courseid Course ID.
      * @param int $groupid Group ID.
@@ -319,8 +319,7 @@ final class snapshot_builder {
      * row of a course not viewed for 2x {@see config::snapshot_keepdays()}.
      *
      * The institutional `inst:*` rows are left alone: they are built for courses no teacher opens
-     * and are purged by {@see \local_datacurso_heatmap\local\institutional\builder} itself
-     * (institutional-view D6).
+     * and are purged by {@see \local_datacurso_heatmap\local\institutional\builder} itself.
      *
      * @return void
      */

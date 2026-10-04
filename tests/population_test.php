@@ -116,7 +116,7 @@ final class population_test extends \advanced_testcase {
 
     /**
      * raw/logstore telemetry can outlive the course it references (deletion never
-     * retroactively cleans up a logstore row this plugin does not own, and the B10 hourly-backfill
+     * retroactively cleans up a logstore row this plugin does not own, and the hourly-backfill
      * fix means the hourly stage can now reach years-old rows predating a course deletion). Before
      * the fix, {@see \context_course::instance()} threw `dml_missing_record_exception` for that
      * phantom courseid, which population::compute() left uncaught. A deleted course has no one

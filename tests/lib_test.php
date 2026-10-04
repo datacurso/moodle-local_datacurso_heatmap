@@ -226,8 +226,8 @@ final class lib_test extends \advanced_testcase {
     /**
      * Once the capability exists (release commit) and a manager holds it, the enabled kill switch
      * shows the category nav node, pointed at this category's institutional page. Skipped before
-     * release: the capability is only in db/access.php.pending until then, so has_capability()
-     * always returns false regardless of role.
+     * release: until then the capability is not registered, so has_capability() always
+     * returns false regardless of role.
      */
     public function test_category_nav_shown_when_enabled_and_capable(): void {
         global $DB;

@@ -166,7 +166,7 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_legend_renders_before_the_table_with_caption_and_nodata_swatch(): void {
-        // Item 4 (coordinator visual review): the legend is a compact row ABOVE the table (never a
+        // The legend is a compact row ABOVE the table (never a
         // vertical list below it that could spill onto its own page), with a unit caption and the
         // nodata swatch using the SAME grey as a real nodata cell.
         $path = $this->temp_path();

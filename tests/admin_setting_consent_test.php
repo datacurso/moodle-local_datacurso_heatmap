@@ -44,7 +44,7 @@ final class admin_setting_consent_test extends \advanced_testcase {
 
     /**
      * `\admin_setting`/`\admin_setting_configselect` only exist once `lib/adminlib.php` is
-     * included, which is NOT part of Moodle's normal PHPUnit bootstrap (same B14-style convention
+     * included, which is NOT part of Moodle's normal PHPUnit bootstrap (same convention
      * as {@see \local_datacurso_heatmap\admin\admin_setting_availability_test}).
      */
     public static function setUpBeforeClass(): void {

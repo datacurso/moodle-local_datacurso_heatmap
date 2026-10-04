@@ -18,7 +18,7 @@
  * Core events observed by DataCurso Heatmap.
  *
  * The two `tool_policy` observers below were added by the student-consent change (0.8.0,
- * 2026100200), moved here from the now-removed `db/events.php.pending` at bump time.
+ * 2026100200) and registered here.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

@@ -21,8 +21,7 @@ use local_datacurso_heatmap\local\config;
 /**
  * Wires an arbitrary validator into a plain {@see \admin_setting_configtext}, since core's own
  * class has no `set_validate_function()` (unlike admin_setting_configselect/configduration).
- * Used to finally connect {@see config::validate_aggretentiondays()} -- documented since the D15
- * batch that added it, but never actually called from any admin_setting until this class existed.
+ * Used to finally connect {@see config::validate_aggretentiondays()} -- documented from the start, but never actually called from any admin_setting until this class existed.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

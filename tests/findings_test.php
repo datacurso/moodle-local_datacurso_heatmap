@@ -387,7 +387,7 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
-     * B13: the High Frustration rule has existed, dormant, since B10 -- it reads
+     * The High Frustration rule has existed, dormant -- it reads
      * `metrics[cmid]['frustration']`, which folds `daily.rageclicks + daily.deadclicks`
      * ({@see report::fold_matrix_rows()}), but those two columns were always merged as a hardcoded
      * 0 by {@see aggregator::merge_daily()} before this batch, so the rule could never fire on
@@ -428,7 +428,7 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
-     * B14 fix for a known B13 defect:
+     * Regression:
      * {@see report::fold_matrix_rows()}'s `reach` counter only counts views/seconds/clicks, never
      * rage/dead-click alone, so a student whose ONLY signal on an activity is frustration was
      * silently dropped from the denominator — understating "contributing students" and skewing

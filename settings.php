@@ -342,7 +342,7 @@ if ($hassiteconfig) {
     }
 
     // ---- Tab 4: Cohortes ----
-    // Cohort thresholds (P1, spec/Cohorts): plain settings per DD15, no upgrade step required.
+    // Cohort thresholds: plain settings, no upgrade step required.
     $cohorts = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_cohorts', get_string('setting:tab:cohorts', 'local_datacurso_heatmap'))
         : $settings;

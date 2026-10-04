@@ -22,7 +22,7 @@ namespace local_datacurso_heatmap\task;
  * Intentionally NOT registered in db/tasks.php: Moodle only registers scheduled tasks there, and
  * ad-hoc tasks like this one are queued directly via
  * {@see \core\task\manager::queue_adhoc_task()} instead. Runs the exact same global, batch-bounded
- * incremental aggregation as {@see aggregate_task} (D7: never scoped to a single course, since a
+ * incremental aggregation as {@see aggregate_task} (never scoped to a single course, since a
  * shared watermark makes per-course runs unsafe), just with a short fixed deadline suited to an
  * interactive "refresh" click rather than a background cron slot.
  *

@@ -31,7 +31,7 @@ use local_datacurso_heatmap\local\state;
  * raw events they were built from.
  *
  * Every new-schema code path here checks `table_exists()` first: this task is bind-mounted into
- * the live, shared site and runs on cron TONIGHT, before the B1/B2 schema (`_state`, `_daily`,
+ * the live, shared site and runs on cron TONIGHT, before the aggregation schema (`_state`, `_daily`,
  * `_hourly`) exists there. Without these guards, an ordinary cron tick would fatal.
  *
  * @package local_datacurso_heatmap

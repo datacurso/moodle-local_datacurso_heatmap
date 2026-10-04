@@ -54,8 +54,8 @@ final class heatmap_pdf extends \pdf {
      * @return void
      */
     public function Footer(): void { // phpcs:ignore moodle.NamingConventions.ValidFunctionName.LowercaseMethod
-        // The lang string's own placeholder is still named `course` (design D7 keeps the EXISTING
-        // export:footer string unchanged -- lang files are owned by a parallel batch): it now
+        // The lang string's own placeholder is still named `course` (the EXISTING
+        // export:footer string is kept unchanged): it now
         // holds either a course name or a category name, never re-derived here.
         $text = get_string('export:footer', 'local_datacurso_heatmap', (object) [
             'page' => $this->getAliasNumPage(),

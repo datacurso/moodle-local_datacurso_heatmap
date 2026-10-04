@@ -81,9 +81,9 @@ function harness(code = source, amd = false) {
         ...overrides,
     });
     const event = (target, name, value = {}) => (listeners.get(target + ':' + name) || []).forEach(fn => fn(value));
-    // D10: the tracker only runs on one activity's own page now (server-injected cmid), so a
+    // The tracker only runs on one activity's own page now (server-injected cmid), so a
     // click is always attributed to that page's cmid. An optional fake `target` element (see
-    // `fakeElement()` below) exercises the P3 rage/dead-click detection; existing calls with no
+    // `fakeElement()` below) exercises the rage/dead-click detection; existing calls with no
     // target are unaffected (`handleFrustrationClick` no-ops on an undefined target).
     const click = target => event('document', 'click', {target});
     const tick = async milliseconds => {
@@ -298,7 +298,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.requests.length, 1);
     });
 
-    // --- Spec P3: frustration capture (rage/dead clicks) --------------------------------------
+    // --- Frustration capture (rage/dead clicks) --------------------------------------
 
     test(name + ': frustration capture is a strict no-op unless the server enabled the "frustration" type', async () => {
         const h = harness(code, amd);

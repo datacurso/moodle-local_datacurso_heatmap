@@ -116,7 +116,7 @@ final class export_map_realdata_test extends \advanced_testcase {
         $mapsection = $document->sections[0];
         $this->assertSame('map', $mapsection->key);
 
-        // Item 3 (coordinator visual review): the export cell shows a compact "—" glyph rather
+        // The export cell shows a compact "—" glyph rather
         // than the full localized "Sin datos" string, which used to truncate inside a narrow
         // heat cell -- {@see \local_datacurso_heatmap\local\export\exporter::NODATA_SYMBOL}.
         $nodatatext = '—';

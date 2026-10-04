@@ -84,7 +84,7 @@ final class health_panel_test extends \advanced_testcase {
     }
 
     /**
-     * Item d: a task running fine with simply no new events gets the milder
+     * A task running fine with simply no new events gets the milder
      * informational `nonewevents` notice (never the severe `stalelag` warning, which health.php
      * only sets when the task itself is not executing on schedule).
      */

@@ -25,7 +25,7 @@ defined('MOODLE_INTERNAL') || die();
  * {@see aggregator::stage_hourly()}. The cohort filter deliberately never applies here (spec
  * P2/Cohort filter does not apply): hourly has no per-user grain to filter by cohort with.
  *
- * UI round 8: the weekday-AVERAGED
+ * The weekday-AVERAGED
  * `weekly` fallback mode is gone entirely -- {@see self::build()} now always returns one row per
  * REAL calendar date (`mode` is always `date`), because the caller ({@see \local_datacurso_heatmap\local\report}
  * date_filters()/view.php) enforces {@see \local_datacurso_heatmap\local\report::MAX_CALENDAR_RANGE_DAYS}
@@ -47,7 +47,7 @@ final class calendar {
 
     /**
      * @var int Longest range (in days, inclusive) this class will ever build as one row per real
-     * date (UI round 8: kept here too as a defensive ceiling, mirroring
+     * date (kept here too as a defensive ceiling, mirroring
      * {@see \local_datacurso_heatmap\local\report::MAX_CALENDAR_RANGE_DAYS}, the actual single source
      * of truth view.php enforces before calling in).
      */
@@ -55,7 +55,7 @@ final class calendar {
 
     /**
      * Build the 7x24 grid for a course/group over a date range, in the current user's timezone
-     * (spec P2/Teacher timezone rendering). Always one row per REAL calendar date (UI round 8: the
+     * Always one row per REAL calendar date (the
      * old weekday-averaged fallback is gone); a range longer than {@see self::MAX_RANGE_DAYS} is
      * clamped to that many days, ending at $end, rather than thrown or averaged away.
      *
@@ -79,7 +79,7 @@ final class calendar {
             return $empty;
         }
         if (!empty($payload['suppressed'])) {
-            // Spec P2/Small group hidden: suppress rather than show partial/inferred data. Applied
+            // Small group hidden: suppress rather than show partial/inferred data. Applied
             // uniformly to groupid=0 too, since a tiny course is exactly as identifying as a tiny
             // group (k-anonymity does not care which filter produced the small population).
             return [
@@ -114,8 +114,8 @@ final class calendar {
     }
 
     /**
-     * Report-snapshots change: the raw, timezone-independent data behind {@see self::build()} --
-     * exactly what a `calgrid:*` snapshot row stores (design/Calendar payload: the raw
+     * The raw, timezone-independent data behind {@see self::build()} --
+     * exactly what a `calgrid:*` snapshot row stores (the raw
      * `hourstart -> activeusers` list + coveredfrom + population, never the rendered grid). Routed
      * through {@see snapshot::fetch()} once the snapshot layer is available; before that (or with
      * the kill switch off) computed directly, so {@see self::build()}'s output is unchanged.
@@ -129,8 +129,7 @@ final class calendar {
      */
     public static function grid_payload(\stdClass $course, int $start, int $end, int $groupid = 0): array {
         // Report-snapshots: clamp BEFORE routing through snapshot::fetch(), never inside the
-        // uncached compute closure -- fetch()'s own custom-range classification (design/Staleness
-        // policy: a custom range over MAX_INLINE_CUSTOM_DAYS always goes adhoc) must see the SAME
+        // uncached compute closure -- fetch()'s own custom-range classification (a custom range over MAX_INLINE_CUSTOM_DAYS always goes adhoc) must see the SAME
         // bounded window this method actually builds, or a raw caller skipping view.php's own
         // clamp (report::MAX_CALENDAR_RANGE_DAYS) would get routed to "always adhoc" for a range
         // that is, once clamped, well within the inline-compute limit.
@@ -202,7 +201,7 @@ final class calendar {
     }
 
     /**
-     * Distinct active-student daily trend (UI round 8): one point per REAL calendar day in
+     * Distinct active-student daily trend: one point per REAL calendar day in
      * [$start, $end), counting DISTINCT trackable user ids active that day from
      * {@see \local_datacurso_heatmap_daily}. Group scoping reuses
      * the exact same access rules as everywhere else in this report -- {@see population

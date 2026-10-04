@@ -59,7 +59,7 @@ final class tab_data {
     }
 
     /**
-     * Calendar grid plus (UI round 8) its distinct-active-student daily trend, same range/group.
+     * Calendar grid plus its distinct-active-student daily trend, same range/group.
      *
      * @param view_state $state State.
      * @param array $resolved {@see view_state::tab()} for the calendar.
@@ -221,8 +221,8 @@ final class tab_data {
     }
 
     /**
-     * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context (report-snapshots
-     * change): templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
+     * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context:
+     * templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
      * initPending() polls ajax/snapshot_status.php with exactly those values. A tab can hit more than
      * one pending view (e.g. the calendar grid AND its daily trend), so keys are merged, never replaced.
      *

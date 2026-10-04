@@ -99,7 +99,7 @@ final class health {
         $recommendedretentiondays = config::DEFAULT_RETENTION_DAYS;
         $retentionrecommendation = $retentiondays > $recommendedretentiondays ? (string) $recommendedretentiondays : null;
 
-        // Item d: the old rule fired the SEVERE "task not running" warning purely
+        // The old rule fired the SEVERE "task not running" warning purely
         // from $rawlag (time since the last confirmed MERGE) -- which also goes stale simply
         // because no new raw events arrived, even while cron faithfully runs the aggregation task
         // every 15 minutes (nothing new to merge is not the same as "the task is broken"). This
@@ -136,7 +136,7 @@ final class health {
             'retentiondays' => $retentiondays,
             'aggretentiondays' => $aggretentiondays,
             'retentionrecommendation' => $retentionrecommendation,
-            // Item d: only meaningful (non-null) when the task itself is healthy but there is
+            // Only meaningful (non-null) when the task itself is healthy but there is
             // simply nothing new to report -- health_panel.php turns this into the "Sin eventos
             // nuevos desde {fecha}" informational notice, never a warning.
             'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && $rawlag !== null && $rawlag > self::STALE_LAG_SECONDS)

@@ -232,7 +232,7 @@ final class pdf_writer_test extends \basic_testcase {
     }
 
     /**
-     * Generic footer (design D7, spec "export (MODIFIED) / Generic pdf footer"), scenario "course
+     * Generic footer, scenario "course
      * regression": a course export never sets {@see document::$footerlabel} (default ''), so the
      * footer MUST still fall back to the SAME `export:filter:course` header line it always used --
      * byte-identical behaviour to before this change, for every existing course export

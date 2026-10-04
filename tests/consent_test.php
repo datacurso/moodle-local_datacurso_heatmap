@@ -269,10 +269,10 @@ final class consent_test extends \advanced_testcase {
         $this->assertSame($reads + 1, $DB->perf_get_reads(), 'One query per user per request.');
 
         // A decline through tool_policy's own API fires the live acceptance_updated observer
-        // (registered once the site is at consent::REQUIRED_VERSION, D8), which calls
+        // (registered once the site is at consent::REQUIRED_VERSION), which calls
         // consent::reset_cache() on every acceptance change. So this is no longer "still
         // memoized" once that observer is live (it was, pre-bump, while the two observers still
-        // lived only in db/events.php.pending and never actually registered): the very next call
+        // were not yet registered): the very next call
         // already reflects the decline, without needing a key change or an explicit reset_cache().
         global $USER;
         $this->setAdminUser();

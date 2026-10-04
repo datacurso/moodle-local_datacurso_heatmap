@@ -1,4 +1,4 @@
-/* Unit tests for finding-card interactivity (spec P2, B10; item 3 UI/UX round 4: every card opens
+/* Unit tests for finding-card interactivity (every card opens
    a consistent detail drawer, not just the ones naming a real activity). */
 'use strict';
 

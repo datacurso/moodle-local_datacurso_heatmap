@@ -29,7 +29,7 @@ use local_datacurso_heatmap\task\consent_legacy_purge_adhoc;
  *
  * "delete" is guarded twice:
  *  - {@see consent::is_active()} and {@see consent::policy_state()} === 'ok' must both hold
- *    (setting:consent:legacy:error:notready otherwise), matching the switch's own D12 guard in
+ *    (setting:consent:legacy:error:notready otherwise), matching the switch's own guard in
  *    spirit: never queue a mass delete against a half-configured policy.
  *  - the admin must tick a companion confirmation checkbox naming the CURRENT affected-user count
  *    ("Entiendo que se borrarán los datos de N estudiantes"). That checkbox is not itself a
@@ -173,7 +173,7 @@ final class setting_consent_legacy extends setting_cards {
      * The current policy's own acceptance rate among students who have actually answered
      * (accepted or declined the CURRENT version) -- read-only, direct SQL over
      * {tool_policy_acceptances}, matching the same table {@see consent::status()} already reads
-     * (design D2: never routes through tool_policy\api for this).
+     * (never routes through tool_policy\api for this).
      *
      * @return ?int Percentage 0-100, or null when consent is not configured, or nobody has
      *         answered the current version yet.

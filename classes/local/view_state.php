@@ -299,7 +299,7 @@ final class view_state {
     }
 
     /**
-     * Resolve the compare-with range (moved verbatim from view.php). Item 2: a
+     * Resolve the compare-with range (moved verbatim from view.php). A
      * teacher who never touched the compare inputs gets the previous period of equal length,
      * never the "choose two ranges" error, which is reserved for a range they actually SUBMITTED.
      * Overlap with the current period is NOT detected here: {@see report::compare()} validates it
@@ -343,7 +343,7 @@ final class view_state {
      * would give a brand-new visit, rather than crashing pages that still use the OTHER three tabs'
      * still-valid links.
      *
-     * UI round 8 (binding decision): every tab now enforces its OWN maximum span ($maxdays --
+     * Every tab now enforces its OWN maximum span ($maxdays --
      * {@see report::MAX_CALENDAR_RANGE_DAYS}/{@see report::MAX_STANDARD_RANGE_DAYS}/
      * {@see report::MAX_COMPARE_RANGE_DAYS}), and a request past that cap is CLAMPED, never rejected
      * (report::date_filters()'s own "never throw" contract) -- the resolved result's own `clamped`/

@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\config;
 /**
  * Tests for {@see setting_availability} (design: Course/category availability).
  *
- * B14-style convention (see {@see \local_datacurso_heatmap\admin\admin_setting_health_test}):
+ * Convention (see {@see \local_datacurso_heatmap\admin\admin_setting_health_test}):
  * `\admin_setting` is only defined once `lib/adminlib.php` is included, which is NOT part of
  * Moodle's normal PHPUnit bootstrap.
  *

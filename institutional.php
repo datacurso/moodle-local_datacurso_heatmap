@@ -15,8 +15,8 @@
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Institutional view: per-category rollup of course status and reach (backlog #7, institutional-view
- * R1-R11). A thin controller: capability and the kill switch gate access, everything else (the
+ * Institutional view: per-category rollup of course status and reach.
+ * A thin controller: capability and the kill switch gate access, everything else (the
  * subtree rollup, the paginated own-course list, the pending state) is built by
  * {@see \local_datacurso_heatmap\output\institutional_page}. The page never computes; with no
  * catsnap row yet it queues one deduped adhoc build and shows the pending notice (R9).

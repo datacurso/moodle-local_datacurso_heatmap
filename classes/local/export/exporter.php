@@ -28,7 +28,7 @@ use local_datacurso_heatmap\output\report_page;
 /**
  * Turns the SAME state/data/shaping the page already uses into a neutral {@see document} (design:
  * "one parser, one loader, one shaper"). Reads {@see tab_data::load()} itself for calendar/compare/
- * findings (map stays inside {@see report_page::map_context()}, D3) and feeds the raw result into
+ * findings (map stays inside {@see report_page::map_context()}) and feeds the raw result into
  * $reportpage's own public context method -- the exact SAME shaping the page's own template uses,
  * so a heat bucket/sort order/suppression rule can never drift between screen and file.
  *
@@ -363,7 +363,7 @@ final class exporter {
         foreach ($metricnames as $metricname) {
             $entry = $bymetric[$metricname] ?? null;
             if ($entry === null || !empty($entry['nodata'])) {
-                // Item 3 (coordinator visual review): the full localized "Sin datos" string
+                // The full localized "Sin datos" string
                 // truncates to an unreadable "No"/"Sin" inside a narrow heat cell -- a compact
                 // "—" carries the SAME meaning (nodata=true keeps the distinct grey fill), with the
                 // full word spelled out once in the legend instead ({@see self::legend_with_nodata()}).
@@ -391,7 +391,7 @@ final class exporter {
     }
 
     /**
-     * CALENDAR tab: {@see tab_data::load()} supplies the raw grid/trend (D3: calendar IS handled
+     * CALENDAR tab: {@see tab_data::load()} supplies the raw grid/trend (calendar IS handled
      * by tab_data), fed into report_page::calendar_context() for the SAME shaping the page uses;
      * the Tendencia sheet is built directly from the raw trend days (never from a rendered chart).
      */
@@ -659,7 +659,7 @@ final class exporter {
     }
 
     /**
-     * FINDINGS tab: raw findings + trend from {@see tab_data::load()} (D4: the before/after
+     * FINDINGS tab: raw findings + trend from {@see tab_data::load()} (the before/after
      * trend's own pending state surfaces HERE, since its cards render on this tab), shaped by
      * report_page::findings_context() into the SAME severity-grouped order the page shows.
      */
@@ -710,7 +710,7 @@ final class exporter {
                 }
             }
             if (!$rows) {
-                // Item 7: the page's own empty state (`finding:empty`, {@see templates/findings.mustache}),
+                // The page's own empty state (`finding:empty`, {@see templates/findings.mustache}),
                 // never the generic "nodata" (which is the map/calendar tab's own wording).
                 $emptytext = get_string('finding:empty', 'local_datacurso_heatmap');
             }

@@ -1,5 +1,5 @@
-/* Unit tests for the intervention "send follow-up message" dialog (spec P4/Visible, Deselectable
-   Recipient List). */
+/* Unit tests for the intervention "send follow-up message" dialog (visible, deselectable
+   recipient list). */
 'use strict';
 
 const {test} = require('node:test');

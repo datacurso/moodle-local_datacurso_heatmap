@@ -52,8 +52,8 @@ final class report_page implements \renderable, \templatable {
     private const LEVEL_BUCKETS = 6;
 
     /**
-     * @var array<string, float[]> UX round 7 (binding user decision #3: "same colour = same
-     * meaning regardless of the dates"), extended by the unification round to zero-anchor bucket 1:
+     * @var array<string, float[]> Same colour = same
+     * meaning regardless of the dates, extended by the unification round to zero-anchor bucket 1:
      * FIXED, absolute ascending bounds separating buckets 2-6 (bucket 1 is the singleton "exactly
      * zero" case, handled directly in {@see self::metric_fixed_bucket()} before this table is ever
      * consulted -- it holds no bound of its own), one list per metric, in that metric's own natural
@@ -451,7 +451,7 @@ final class report_page implements \renderable, \templatable {
                     fn($name) => get_string('unitlabel:' . $name, 'local_datacurso_heatmap'),
                     $metricoptions
                 )),
-                // UX round 7 (item 3): the fixed swatch labels for EVERY offered metric, keyed by
+                // The fixed swatch labels for EVERY offered metric, keyed by
                 // metric name, so amd/src/map.js can update the sidebar legend's own visible
                 // numeric labels on a client-side metric switch (spec: "same colour = same
                 // meaning" -- switching metric changes what a bucket MEANS, so the legend's own
@@ -461,7 +461,7 @@ final class report_page implements \renderable, \templatable {
                     fn($name) => array_column(self::legend_swatches($name), 'rangelabel'),
                     $metricoptions
                 )),
-                // Item 3 (detail-panel redesign): localized labels amd/src/detail_panel.js needs
+                // Localized labels amd/src/detail_panel.js needs
                 // to build the metric-card grid and cohort bars client-side, without embedding raw
                 // string ids into the JS module itself. `reachsub` carries literal `{reach}`/
                 // `{population}` placeholders the JS replaces itself (this island already goes
@@ -481,7 +481,7 @@ final class report_page implements \renderable, \templatable {
                     'cohortreachlabel' => get_string('detail:cohortreachlabel', 'local_datacurso_heatmap'),
                     'cohorthigh' => get_string('cohort:high', 'local_datacurso_heatmap'),
                     'cohortrisk' => get_string('cohort:risk', 'local_datacurso_heatmap'),
-                    // Item 3: the "N activities not yet visited" callout a SECTION's own detail
+                    // The "N activities not yet visited" callout a SECTION's own detail
                     // view shows (amd/src/detail_panel.js's `openSection()`), parallel to the
                     // per-cm `notyettext`/`hasnotyettext` pair above but counted across a whole
                     // section's activities instead of one activity's own population.
@@ -818,7 +818,7 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Render the calendar's daily-trend line chart (UI round 8) via Moodle's own chart API
+     * Render the calendar's daily-trend line chart via Moodle's own chart API
      * (`\core\chart_line` + `\core\chart_series`, rendered through `$output->render($chart)`):
      * Moodle ships Chart.js through its OWN AMD modules (`core/chart_output_chartjs`), so this
      * plugin's own AMD builds need no new dependency at all -- {@see \local_datacurso_heatmap\local
@@ -881,7 +881,7 @@ final class report_page implements \renderable, \templatable {
      * calendar class itself, which stays pure data), so the same raw grid could back a future
      * non-HTML consumer unchanged.
      *
-     * UI round 8: the old `weekly`
+     * The old `weekly`
      * weekday-averaged fallback is GONE -- every row is now a REAL calendar date, always (`mode` is
      * always `date`, {@see \local_datacurso_heatmap\local\calendar::build()}'s own docblock), so this
      * method no longer branches on it at all.
@@ -978,12 +978,12 @@ final class report_page implements \renderable, \templatable {
             // it up here) instead of that template calling {{#str}}nodata, local_datacurso_heatmap{{/str}}
             // itself once per empty cell (up to 168 separate get_string() calls for one grid).
             'nodatalabel' => $nodatalabel,
-            // Item 3 (fixed colour scale): the calendar's own legend is bucketed against the
+            // The calendar's own legend is bucketed against the
             // course's trackable POPULATION (fixed regardless of which dates are selected), never
             // the generic per-metric scale {@see self::legend_swatches()} builds for the course map
             // -- {@see self::calendar_legend_swatches()} is this sub-object's own, separate source.
             'legendswatches' => self::calendar_legend_swatches($population),
-            // Item 2 (round-3 UX redesign): the calendar toolbar reuses the SAME legend partial as
+            // The calendar toolbar reuses the SAME legend partial as
             // the course map toolbar (templates/legend.mustache), which reads a generic
             // `legendunit` key -- this is the calendar's own short unit phrase, parallel to the map
             // toolbar's per-metric `unitlabel:<metric>` strings.
@@ -991,7 +991,7 @@ final class report_page implements \renderable, \templatable {
             'timezone' => $raw['timezone'],
             'population' => $population,
             'populationsingular' => $population === 1,
-            // UI round 8: the daily-trend line/area chart rendered BELOW the grid, same panel.
+            // The daily-trend line/area chart rendered BELOW the grid, same panel.
             // Pre-rendered server-side HTML (never built here, see this method's own docblock for
             // why) -- suppressed exactly like the grid itself (k-anonymity), never merely empty.
             'hastrend' => $hastrend,
@@ -1222,7 +1222,7 @@ final class report_page implements \renderable, \templatable {
     /**
      * Quantize one metric's raw value into one of {@see self::LEVEL_BUCKETS} discrete colour-scale
      * buckets, using that metric's own FIXED, absolute thresholds ({@see self::METRIC_THRESHOLDS},
-     * UX round 7 binding decision #3, extended by the unification round to zero-anchor bucket 1
+     * extended by the unification round to zero-anchor bucket 1
      * -- see that constant's own docblock for the exact half-open convention) -- never relative to
      * the current date range's own observed maximum (the behaviour this replaces): the same raw
      * value always lands in the same bucket regardless of which dates are selected or how many
@@ -1281,12 +1281,12 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 6 legend swatches for the 7x24 CALENDAR (item 3; UI round 8: grew from 5 to 6 buckets):
+     * The 6 legend swatches for the 7x24 CALENDAR (grew from 5 to 6 buckets):
      * FIXED per course (bounds derive only from the course's own trackable population, never from
      * which dates are selected), so the same colour always means the same share of the class
      * regardless of the chosen range. Bucket 1 is a genuine recorded zero (never confused with "no
      * data at all", which the calendar already renders as its own distinct "sin datos" pattern);
-     * buckets 2-6 are the population shares UI round 8 calls for (≤5%/≤10%/≤25%/≤50%/>50%), shown
+     * buckets 2-6 are the population shares (≤5%/≤10%/≤25%/≤50%/>50%), shown
      * here as the resulting ABSOLUTE headcounts (spec: "the legend shows the resulting absolute
      * numbers").
      *
@@ -1334,14 +1334,14 @@ final class report_page implements \renderable, \templatable {
 
     /**
      * Bucket one calendar cell's real headcount against {@see self::calendar_population_bounds()}
-     * (item 3; UI round 8: 5 bounds separating {@see self::LEVEL_BUCKETS} 6 buckets, the SAME
+     * (5 bounds separating {@see self::LEVEL_BUCKETS} 6 buckets, the SAME
      * bucket count the course map now shares, unification round): a genuine zero is always bucket 1
      * (distinct from "no data at all", handled entirely by the caller's own `nodata` flag before
      * this is ever called) -- exactly the same zero-anchoring convention
      * {@see self::metric_fixed_bucket()} now uses for the map.
      *
      * @param int $count Active-student headcount for this cell (an exact count, `date` mode is the
-     *                   only mode left, UI round 8).
+     *                   only mode left).
      * @param int $population Trackable population.
      * @return int Bucket, 1-6.
      */
@@ -1613,7 +1613,7 @@ final class report_page implements \renderable, \templatable {
                 $value = (float) $row['scroll'];
                 return [$value, format_float($value, 0) . '%'];
             case 'frustracion':
-                // UX round 7 fix (item 3, fixed thresholds need a fixed UNIT): `row['frustration']`
+                // Fixed thresholds need a fixed UNIT: `row['frustration']`
                 // is a raw SUM of rage/dead-clicks across every student who touched this cm
                 // ({@see \local_datacurso_heatmap\local\report::fold_matrix_rows()}), which grows
                 // with class size and was never comparable across cms/courses -- exactly the same
@@ -1645,7 +1645,7 @@ final class report_page implements \renderable, \templatable {
     /**
      * Express one metric's raw value as a rough 0-100 position (informational only -- no colour in
      * this report is ever driven by this any more, {@see self::metric_fixed_bucket()} is the single
-     * source of truth for that since UX round 7). `scroll`/`alcance` are already percentages, so
+     * source of truth for that). `scroll`/`alcance` are already percentages, so
      * they are clamped as-is; `tiempo`/`frustracion` are positioned against their OWN fixed top
      * bound ({@see self::METRIC_THRESHOLDS}'s last entry) rather than the current range's observed
      * maximum (the range-relative behaviour this round replaces), so this stays consistent with

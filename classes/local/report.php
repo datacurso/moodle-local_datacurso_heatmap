@@ -25,17 +25,16 @@ namespace local_datacurso_heatmap\local;
  */
 final class report {
     /**
-     * @var int UI round 8: max span (inclusive days) for the calendar + daily-trend chart, per
-     * binding decision. The weekly-averaged fallback mode is gone ({@see \local_datacurso_heatmap\local\calendar}),
+     * @var int Max span (inclusive days) for the calendar + daily-trend chart. The weekly-averaged fallback mode is gone ({@see \local_datacurso_heatmap\local\calendar}),
      * so this is now a hard ceiling enforced by clamping (never throwing, see {@see self::date_filters()}),
      * not merely the point where the view used to switch rendering mode.
      */
     public const MAX_CALENDAR_RANGE_DAYS = 31;
 
-    /** @var int UI round 8: max span (inclusive days) for the course map and findings tabs. */
+    /** @var int Max span (inclusive days) for the course map and findings tabs. */
     public const MAX_STANDARD_RANGE_DAYS = 180;
 
-    /** @var int UI round 8: max span (inclusive days) per PERIOD for the before/after comparison. */
+    /** @var int Max span (inclusive days) per PERIOD for the before/after comparison. */
     public const MAX_COMPARE_RANGE_DAYS = 90;
 
     /**
@@ -110,7 +109,7 @@ final class report {
     /**
      * Validate date-only inputs in the current user's timezone.
      *
-     * UI round 8 (binding decision, replaces the old "throw past 365 days" behaviour): a range
+     * A range
      * longer than $maxdays is never rejected -- it is CLAMPED to the last $maxdays days ending at
      * the requested "to" date, and the result says so via `clamped`/`requestedfrom`, so the caller
      * (view.php) can show a visible "Mostrando los últimos N días del rango elegido" notice instead
@@ -176,8 +175,7 @@ final class report {
      *
      * @param string $from Current range's inclusive "from" date (already normalized ISO date).
      * @param string $to Current range's inclusive "to" date (already normalized ISO date).
-     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep (UI round
-     *                      8: {@see self::MAX_COMPARE_RANGE_DAYS} per period); a current range
+     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep ({@see self::MAX_COMPARE_RANGE_DAYS} per period); a current range
      *                      longer than this (already clamped upstream in the ordinary flow, but
      *                      defended here too) clamps the compare-with period to the same ceiling.
      * @return array Same shape as {@see self::date_filters()}: normalized dates and half-open
@@ -203,7 +201,7 @@ final class report {
      * preset's own computed dates are exactly what the request already carries once a chip is
      * selected and the form auto-submits (spec item 1: "the server needs no new API").
      *
-     * "Todo el curso" is capped to the last $maxdays days (UI round 8: the same span {@see
+     * "Todo el curso" is capped to the last $maxdays days (the same span {@see
      * self::date_filters()} itself allows for this tab) when the course is older than that: the
      * `capped` flag on that one preset lets the template explain the cap to the teacher, rather
      * than silently truncating history.
@@ -211,7 +209,7 @@ final class report {
      * @param \stdClass $course Course record (only `startdate` is read).
      * @param int $maxdays Longest span (inclusive days) any preset here may keep -- one of
      *                      {@see self::MAX_CALENDAR_RANGE_DAYS}/{@see self::MAX_STANDARD_RANGE_DAYS}/
-     *                      {@see self::MAX_COMPARE_RANGE_DAYS}, per calling tab (UI round 8).
+     *                      {@see self::MAX_COMPARE_RANGE_DAYS}, per calling tab.
      * @return array{'7': array, '30': array, '90': array, 'all': array} Each entry is a
      *              {@see self::date_filters()} result, and the 'all' entry additionally carries a
      *              boolean `capped` key.
@@ -597,7 +595,7 @@ final class report {
 
     /**
      * Pre-snapshot body of {@see self::matrix()}: one MUC-cached query per (course, range, group,
-     * cohort). Kept byte-for-byte so a live site without the report-snapshots schema (or with
+     * cohort). Kept byte-for-byte so a live site without the snapshot schema (or with
      * `snapshotsenabled=0`) behaves exactly as before the snapshot layer existed.
      *
      * @param \stdClass $course Course record.

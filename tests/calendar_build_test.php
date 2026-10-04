@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap\local;
 
 /**
- * UI round 8: {@see calendar::build()}
+ * {@see calendar::build()}
  * always returns one row per REAL calendar date now -- the old weekday-averaged `weekly` fallback
  * is gone. A range longer than {@see calendar::MAX_RANGE_DAYS} is clamped (never thrown), and
  * {@see calendar::daily_trend()} provides the distinct-active-student trend the chart below the
@@ -145,8 +145,8 @@ final class calendar_build_test extends \advanced_testcase {
 
     /**
      * A range longer than {@see calendar::MAX_RANGE_DAYS} is CLAMPED to that many days, ending at
-     * $end -- never thrown, and never falls back to an averaged view (UI round 8: the weekly mode
-     * this replaces no longer exists at all).
+     * $end -- never thrown, and never falls back to an averaged view (the weekly mode
+     * no longer exists at all).
      */
     public function test_range_over_the_cap_is_clamped_to_max_range_days(): void {
         $this->resetAfterTest();

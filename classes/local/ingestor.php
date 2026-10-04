@@ -115,8 +115,8 @@ final class ingestor {
         $now = time();
         $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();
         $trackedtypes = \local_datacurso_heatmap\local\config::track_types();
-        // The element_kind column does not exist yet on this batch's schema (it lands
-        // with the B13/B14 bump) -- gate whether we even attempt to set that property on the
+        // The element_kind column does not exist yet on a site not upgraded to the
+        // schema that adds it -- gate whether we even attempt to set that property on the
         // record, so a frustration event never fails a live insert against a column that is not
         // there. See config::frustration_schema_ready().
         $schemaready = \local_datacurso_heatmap\local\config::frustration_schema_ready();
@@ -222,7 +222,7 @@ final class ingestor {
 
         $cmid = $event['cmid'];
         if ($isfrustration && $cmid === null) {
-            // Spec P3: a frustration event is always about a specific activity's content; there
+            // A frustration event is always about a specific activity's content; there
             // is no course-page equivalent the way scroll/time have one.
             throw new \invalid_parameter_exception('Invalid heatmap activity.');
         }

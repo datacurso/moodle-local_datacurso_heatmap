@@ -60,7 +60,7 @@ final class aggregator {
      * merge before the safety margin, or the deadline is reached, whichever comes first.
      *
      * A non-blocking lock acquisition means two overlapping runs (the scheduled task and an
-     * "actualizar ahora" ad-hoc task both firing around the same time, per DD12) never merge the
+     * "actualizar ahora" ad-hoc task both firing around the same time) never merge the
      * same range concurrently: the second caller simply no-ops instead of waiting.
      *
      * @param int $deadline Unix timestamp; the run stops starting new batches at or after this.
@@ -238,7 +238,7 @@ final class aggregator {
      * "Active" means either a raw interaction row (any type) or a genuine logstore course-module
      * view in the window; seconds are summed only from raw 'time' rows, since logstore views carry
      * no duration. Runs inside the caller's transaction (the same one that advances `wm_hour`), so
-     * DD3's "one pass, exactly once" guarantee for `activeusers` holds even across a crash.
+     * the "one pass, exactly once" guarantee for `activeusers` holds even across a crash.
      *
      * @param int $hourstart Inclusive start of the hour (unix ts, UTC-aligned).
      * @param int $hourend Exclusive end of the hour.

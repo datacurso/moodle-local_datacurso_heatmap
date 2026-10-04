@@ -41,7 +41,7 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
-    // Spec P4/design DD: gates the whole intervention
+    // Gates the whole intervention
     // feature end-to-end (candidate list, send endpoint, capability check on both). Deliberately
     // NOT granted to a non-editing 'teacher' archetype (unlike viewreport above): sending a
     // message to students is a spam risk (RISK_SPAM), not just a read of aggregate data.

@@ -70,7 +70,7 @@ function tabFormFixture() {
         };
     }
 
-    // UX round 7 rescope: the "Periodo" card's own preset chips became plain LINKS (the two date
+    // The "Periodo" card's own preset chips became plain LINKS (the two date
     // inputs are now always visible and ARE the period, so there is no more "custom" radio option
     // to reveal -- see amd/src/filters.js's own wirePresetLinks()).
     const periodLinks = [
@@ -300,7 +300,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     };
 
     test(`${implementation}: clicking a period preset link fills from/to and submits that tab's own form, ` +
-        'without navigating (UX round 7: the dates are always visible now, no more custom radio)', () => {
+        'without navigating (the dates are always visible now, no more custom radio)', () => {
         const fx = tabFormFixture();
         loadTabForm(fx).init();
         let prevented = false;

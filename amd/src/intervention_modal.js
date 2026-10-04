@@ -166,7 +166,7 @@ export const init = () => {
     };
 
     /**
-     * Build one recipient's checkbox row (spec P4: visible by name, individually deselectable,
+     * Build one recipient's checkbox row (visible by name, individually deselectable,
      * checked by default).
      *
      * @param {Object} recipient {id, fullname}.

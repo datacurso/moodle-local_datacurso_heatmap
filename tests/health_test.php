@@ -28,7 +28,7 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class health_test extends \advanced_testcase {
     /**
-     * Item d: mark core's own task_scheduled record for the aggregation task as
+     * Mark core's own task_scheduled record for the aggregation task as
      * having last run at a given time (and, optionally, disabled), so {@see health::summary()}'s
      * task-based `stalelag` check has something other than "never ran" to read. A fresh PHPUnit
      * install ships this row with `lastruntime = 0`, which {@see health::summary()} now correctly
@@ -75,7 +75,7 @@ final class health_test extends \advanced_testcase {
     }
 
     /**
-     * Item d root fix: the task ran on schedule 5 minutes ago, but no new raw events have arrived
+     * The task ran on schedule 5 minutes ago, but no new raw events have arrived
      * in a long while (a quiet course, not a broken cron). This must NOT produce the severe
      * `stalelag` warning -- only the milder `rawtsnonewevents` signal health_panel.php turns into
      * an informational notice.
