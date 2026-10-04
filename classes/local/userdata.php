@@ -161,6 +161,12 @@ final class userdata {
                 ['userid' => $userid]
             );
             $ids = array_merge($ids, $ivcourseids);
+            // As the sender: senderid is personal data on the intervention row itself.
+            $sentcourseids = $DB->get_fieldset_sql(
+                'SELECT DISTINCT courseid FROM {' . self::INTERVENTIONS_TABLE . '} WHERE senderid = :userid',
+                ['userid' => $userid]
+            );
+            $ids = array_merge($ids, $sentcourseids);
         }
         $ids = array_values(array_unique(array_map('intval', $ids)));
         sort($ids, SORT_NUMERIC);

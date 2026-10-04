@@ -968,6 +968,53 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         ], $this->matrix_remaining());
     }
 
+    /**
+     * Seed a teacher whose only data is one intervention sent in a second course.
+     *
+     * @return array{0: \stdClass, 1: \stdClass, 2: \stdClass} Teacher, the sender-only course, the intervention.
+     */
+    private function seed_sender_only(): array {
+        $generator = $this->getDataGenerator();
+        $teacher = $generator->create_user();
+        $course = $generator->create_course();
+        return [$teacher, $course, $this->create_intervention($course->id, 0, $teacher->id)];
+    }
+
+    /** A user whose only data is a sent intervention is found, exported and erased like any other. */
+    public function test_sender_only_user_is_discovered_exported_and_anonymised(): void {
+        global $DB;
+        [$teacher, $course, $intervention] = $this->seed_sender_only();
+        $context = \context_course::instance($course->id);
+
+        $this->assertEquals([$context->id], array_values(provider::get_contexts_for_userid($teacher->id)->get_contextids()));
+        $users = new userlist($context, 'local_datacurso_heatmap');
+        provider::get_users_in_context($users);
+        $this->assertEquals([$teacher->id], array_values($users->get_userids()));
+
+        provider::export_user_data(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context($context);
+        $data = $writer->get_data([get_string('privacy:export:interventions', 'local_datacurso_heatmap')]);
+        $this->assertCount(1, $data->interventions);
+
+        provider::delete_data_for_user(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
+        $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid',
+            ['id' => $intervention->id]));
+        $this->assertEmpty(provider::get_contexts_for_userid($teacher->id)->get_contextids());
+    }
+
+    /** Bulk erasure anonymises a sender-only user too. */
+    public function test_delete_data_for_users_anonymises_a_sender_only_user(): void {
+        global $DB;
+        [$teacher, $course, $intervention] = $this->seed_sender_only();
+
+        provider::delete_data_for_users(new approved_userlist(\context_course::instance($course->id),
+            'local_datacurso_heatmap', [$teacher->id]));
+
+        $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid',
+            ['id' => $intervention->id]));
+    }
+
     /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
