@@ -1,0 +1,8 @@
+# Files kept out of release archives (git archive, GitHub source downloads).
+.gitattributes export-ignore
+.gitignore export-ignore
+CLAUDE.md export-ignore
+tools/ export-ignore
+cli/seed_demo.php export-ignore
+tests/*.cjs export-ignore
+tests/fixtures/ export-ignore
