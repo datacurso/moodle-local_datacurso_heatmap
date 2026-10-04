@@ -1021,34 +1021,50 @@ final class report {
                 continue;
             }
             $userid = (int) $record->userid;
-            $views = (int) $record->views;
-            $seconds = (float) $record->seconds;
-            $clicks = (int) $record->clicks;
             $frustration = $hasfrustration ? ((int) $record->rageclicks + (int) $record->deadclicks) : 0;
-            $scroll = (float) $record->maxscroll;
-            $hasactivity = $views > 0 || $seconds > 0 || $clicks > 0;
             foreach ($sets as $name => $set) {
-                if (!isset($set[$userid])) {
-                    continue;
-                }
-                if (!isset($result[$name][$cmid])) {
-                    $result[$name][$cmid] = ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'clicks' => 0,
-                        'frustration' => 0, 'reach' => 0, 'frustrationreach' => 0];
-                }
-                $result[$name][$cmid]['views'] += $views;
-                $result[$name][$cmid]['seconds'] += $seconds;
-                $result[$name][$cmid]['scroll'] = max($result[$name][$cmid]['scroll'], $scroll);
-                $result[$name][$cmid]['clicks'] += $clicks;
-                $result[$name][$cmid]['frustration'] += $frustration;
-                if ($hasactivity) {
-                    $result[$name][$cmid]['reach']++;
-                }
-                if ($hasactivity || $frustration > 0) {
-                    $result[$name][$cmid]['frustrationreach']++;
+                if (isset($set[$userid])) {
+                    $result[$name][$cmid] = self::add_record_to_metrics(
+                        $result[$name][$cmid] ?? self::empty_metrics(), $record, $frustration
+                    );
                 }
             }
         }
         return $result;
+    }
+
+    /**
+     * A zeroed per-cmid metrics entry, the shape {@see self::fold_matrix_rows_multi()} accumulates into.
+     *
+     * @return array{views: int, seconds: float, scroll: float, clicks: int, frustration: int,
+     *      reach: int, frustrationreach: int}
+     */
+    private static function empty_metrics(): array {
+        return ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'clicks' => 0,
+            'frustration' => 0, 'reach' => 0, 'frustrationreach' => 0];
+    }
+
+    /**
+     * Add one (cmid, userid) grain record to a per-cmid metrics entry.
+     *
+     * @param array $entry Entry from {@see self::empty_metrics()} or a previous call.
+     * @param \stdClass $record Row with views, seconds, clicks and maxscroll.
+     * @param int $frustration Rage plus dead clicks of this record (0 when not captured).
+     * @return array The updated entry.
+     */
+    private static function add_record_to_metrics(array $entry, \stdClass $record, int $frustration): array {
+        $views = (int) $record->views;
+        $seconds = (float) $record->seconds;
+        $clicks = (int) $record->clicks;
+        $hasactivity = $views > 0 || $seconds > 0 || $clicks > 0;
+        $entry['views'] += $views;
+        $entry['seconds'] += $seconds;
+        $entry['scroll'] = max($entry['scroll'], (float) $record->maxscroll);
+        $entry['clicks'] += $clicks;
+        $entry['frustration'] += $frustration;
+        $entry['reach'] += $hasactivity ? 1 : 0;
+        $entry['frustrationreach'] += ($hasactivity || $frustration > 0) ? 1 : 0;
+        return $entry;
     }
 
     /**

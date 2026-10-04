@@ -925,42 +925,7 @@ final class report_page implements \renderable, \templatable {
         // Both are hoisted here into a per-request lookup, fetched at most once per distinct key
         // (never cached across requests/languages: plain local variables, request-scoped).
         $nodatalabel = get_string('nodata', 'local_datacurso_heatmap');
-        // All 7 weekday labels up front (no per-row branch: keeps export_calendar() under the
-        // NPath threshold while still costing at most 7 get_string() calls per render).
-        $dayshortlabels = array_map(
-            fn(int $d): string => get_string('dayshort:' . $d, 'local_datacurso_heatmap'),
-            range(0, 6)
-        );
-
-        $rows = [];
-        foreach ($raw['grid'] as $row) {
-            // A real date's own short label ("Lun 21 sep"): weekday name + day-of-month +
-            // localized abbreviated month, built from the date string calendar.php already
-            // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
-            // which would need the timezone threaded through here again).
-            $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($raw['timezone']));
-            $dow = (int) $row['dow'];
-            $daylabel = get_string('calendar:datelabel', 'local_datacurso_heatmap', (object) [
-                'weekday' => $dayshortlabels[$dow],
-                'day' => (int) $moment->format('j'),
-                'month' => userdate($moment->getTimestamp(), '%b'),
-            ]);
-            // No more per-cell accessible label built here -- 744 of them
-            // doubled this template's markup weight for nothing a real <table>'s own <th scope>
-            // headers don't already give a screen reader for free. amd/src/calendar.js now builds
-            // its own hover status text client-side from those same headers plus the cell's own
-            // text, via a format string exported once on the table (see calendar.mustache).
-            $cells = array_map(function (array $cell) use ($population, $nodatalabel): array {
-                $display = $cell['nodata'] ? $nodatalabel : (string) $cell['count'];
-                return [
-                    'hour' => $cell['hour'],
-                    'nodata' => $cell['nodata'],
-                    'bucket' => $cell['nodata'] ? 0 : self::calendar_bucket_for_count($cell['count'], $population),
-                    'display' => $display,
-                ];
-            }, $row['cells']);
-            $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
-        }
+        $rows = $this->calendar_rows($raw['grid'], $raw['timezone'], $population, $nodatalabel);
 
         $hours = [];
         for ($hour = 0; $hour < 24; $hour++) {
@@ -1000,6 +965,56 @@ final class report_page implements \renderable, \templatable {
             'hastrend' => $hastrend,
             'trendchart' => $hastrend ? $trendchart : '',
         ];
+    }
+
+    /**
+     * The calendar grid's template rows: one per real calendar date, each with its localized short
+     * day label and its 24 bucketed cells.
+     *
+     * @param array $grid Raw grid rows from {@see \local_datacurso_heatmap\local\calendar::build()}.
+     * @param string $timezone The teacher's timezone the dates were resolved in.
+     * @param int $population Trackable population, the bucketing denominator.
+     * @param string $nodatalabel The localized "no data" cell text.
+     * @return array Template rows.
+     */
+    private function calendar_rows(array $grid, string $timezone, int $population, string $nodatalabel): array {
+        // All 7 weekday labels up front (no per-row branch: keeps the complexity low while still
+        // costing at most 7 get_string() calls per render).
+        $dayshortlabels = array_map(
+            fn(int $d): string => get_string('dayshort:' . $d, 'local_datacurso_heatmap'),
+            range(0, 6)
+        );
+
+        $rows = [];
+        foreach ($grid as $row) {
+            // A real date's own short label ("Lun 21 sep"): weekday name + day-of-month +
+            // localized abbreviated month, built from the date string calendar.php already
+            // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
+            // which would need the timezone threaded through here again).
+            $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($timezone));
+            $dow = (int) $row['dow'];
+            $daylabel = get_string('calendar:datelabel', 'local_datacurso_heatmap', (object) [
+                'weekday' => $dayshortlabels[$dow],
+                'day' => (int) $moment->format('j'),
+                'month' => userdate($moment->getTimestamp(), '%b'),
+            ]);
+            // No more per-cell accessible label built here -- 744 of them
+            // doubled this template's markup weight for nothing a real <table>'s own <th scope>
+            // headers don't already give a screen reader for free. amd/src/calendar.js now builds
+            // its own hover status text client-side from those same headers plus the cell's own
+            // text, via a format string exported once on the table (see calendar.mustache).
+            $cells = array_map(function (array $cell) use ($population, $nodatalabel): array {
+                $display = $cell['nodata'] ? $nodatalabel : (string) $cell['count'];
+                return [
+                    'hour' => $cell['hour'],
+                    'nodata' => $cell['nodata'],
+                    'bucket' => $cell['nodata'] ? 0 : self::calendar_bucket_for_count($cell['count'], $population),
+                    'display' => $display,
+                ];
+            }, $row['cells']);
+            $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
+        }
+        return $rows;
     }
 
     /**
