@@ -17,14 +17,10 @@
 {{!
     @template local_datacurso_heatmap/intervention_recipients
 
-    Static shell for the "send a follow-up intervention" dialog (spec P4/Visible, Deselectable
-    Recipient List). amd/src/intervention_modal.js opens this on a `dchm:intervene` event (fired by
-    detail_panel.js's own "Enviar mensaje" button), fetches the CURRENT recipient list server-side
-    (never client-computed, spec P4/Server-Side Revalidation), and lets the teacher deselect
-    individual students and edit the prefilled plain-text subject/body before sending. Same
-    hand-built dialog/focus-trap pattern as templates/detail_panel.mustache (this plugin never
-    depends on core/modal_* from its own AMD build, see tools/gen_amd_build.cjs's own docblock: it
-    only supports a hard-coded empty dependency array).
+    Empty shell for the follow-up message dialog. amd/src/intervention_modal.js opens it from
+    the activity detail panel and loads the current recipient list from the server. The teacher
+    can deselect students and edit the subject and message before sending. Focus is handled the
+    same way as in the detail panel.
 
     Example context (json): {}
 }}

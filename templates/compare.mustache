@@ -17,28 +17,12 @@
 {{!
     @template local_datacurso_heatmap/compare
 
-    Before/after comparison (spec P2, DD9): a real HTML table with the two ranges side by side and
-    a per-activity delta, once a comparison was actually requested/defaulted. Invalid or
-    overlapping ranges are rejected server-side before any query runs and shown here as a plain
-    error message, never partially rendered.
+    Before/after comparison tab. A row of summary figures, then a table with one row per
+    activity: views, time and reach change between the current period and the comparison period.
+    The table can be sorted by reach change, and clicking a row opens the activity detail panel.
+    Invalid or overlapping ranges are rejected on the server and shown as an error message.
 
-    Round-6 UX rescope (binding): this tab's own filters (`cmpfilters`, prefix "cmp" -- templates/
-    tabfilters.mustache) no longer render HERE -- they moved into the left sidebar (templates/
-    sidebar.mustache's own conditional include of that same partial, keyed off `cmpfilters`, which
-    sits at report.mustache's own root, unchanged). That form carries BOTH the current period
-    (period chips/cohort/group, same shape every other tab uses) AND the second, "compare with"
-    range (`cmpfilters.hascomparerange`/`comparefrom`/`compareto`/`compareerror`), each now its own
-    card.
-
-    Round-5 UX rescope (binding, full redesign of this tab per the user's own feedback): on top of
-    that, this template now also renders a small KPI strip (`compare.kpi`) above the results table,
-    and the table itself gained a "Sección" column, right-aligned numeric columns, zebra striping
-    (styles.css), a sticky header within its own scroll container, and a client-side sortable
-    "Cambio de alcance" header (amd/src/compare.js) -- see that module's own docblock and
-    {@see \local_datacurso_heatmap\output\report_page::export_compare()}'s docblock for why a plain
-    section COLUMN was chosen over grouped header rows. Clicking a row (or, below 768px, its
-    stacked-card equivalent) dispatches the same `dchm:select` event the map/findings cards already
-    use, so the activity detail drawer opens consistently everywhere in this report.
+    The filters for this tab, including the comparison range, are rendered in the sidebar.
 
     Example context (json):
     {
@@ -64,8 +48,7 @@
     }
 }}
 <section class="local-datacurso-heatmap-compare" data-region="compare" aria-labelledby="datacurso-heatmap-compare-heading">
-    {{! Item 3 (consistency across tabs): title + one-line description, matching the pattern the
-        other 3 tabs (map, calendar, findings) now share. }}
+    {{! Title and one-line description, the same pattern as the other tabs. }}
     <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
         <h3 id="datacurso-heatmap-compare-heading" class="h5">{{#str}}compare:heading, local_datacurso_heatmap{{/str}}</h3>
         <p class="small text-muted">{{#str}}tab:compare:desc, local_datacurso_heatmap{{/str}}</p>

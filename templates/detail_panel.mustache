@@ -17,20 +17,14 @@
 {{!
     @template local_datacurso_heatmap/detail_panel
 
-    Static shell for the per-activity detail panel (spec P1/Detail Panel; item 4, polish round 2:
-    full UI/UX redesign of this drawer). amd/src/detail_panel.js fills every `[data-region]` below
-    from the cm's own `detail`/`metrics` data already present in the JSON island (no extra
-    request), and nothing here ever links to or acts on the course (spec P1/Report Never
-    Navigates). A sibling backdrop closes the panel on click; both the panel and the backdrop start
-    `hidden`, and detail_panel.js traps focus inside the panel and returns it to the control that
-    opened it on close (Esc, the close icon/button, or a backdrop click).
+    Empty shell for the activity detail panel. amd/src/detail_panel.js fills it from the data
+    already on the page, without another request: summary cards, the number of students who have
+    not opened the activity, the high grades vs. at risk comparison, the trend and related
+    findings. Nothing in the panel links to the course.
 
-    Layout: a header row (activity icon + name as h3 + a top-right "X" icon button, clearly
-    separated by `justify-content: space-between`), a "Resumen" metric-card grid (2 columns desktop
-    / 1 mobile), an optional highlighted "N students have not opened this yet" callout, an optional
-    "Notas altas vs. En riesgo" cohort-bars section, an optional "Tendencia" section, related
-    findings, and a secondary Close button at the bottom (kept alongside the header's icon button,
-    per spec item 4).
+    The panel and its backdrop start hidden. While the panel is open, focus stays inside it.
+    Esc, the close buttons or a click on the backdrop close it and return focus to the control
+    that opened it.
 
     Example context (json): {}
 }}

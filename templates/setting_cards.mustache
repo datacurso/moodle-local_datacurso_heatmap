@@ -17,15 +17,10 @@
 {{!
     @template local_datacurso_heatmap/setting_cards
 
-    A generic radio-card group (classes/admin/setting_cards.php, student-consent design D11):
-    header icon + title/subtitle, then one stacked card per choice, reusing the SAME visual
-    language as templates/setting_availability.mustache (a real fieldset/legend radio group, one
-    native input per option -- selection highlight uses CSS ":has(input:checked)" plus a server
-    "is-selected" class, both applied by styles.css). Every icon is a plain core Font Awesome 6
-    glyph (`fa fa-<name>`, aria-hidden), decorative only -- the option title/desc text carries the
-    meaning. `extrahtml` is an escape hatch for a subclass (e.g. setting_consent_legacy) to inject
-    a count line, a confirmation checkbox, or a "done" notice right after the option list, without
-    this shared template needing to know about any of that.
+    Generic group of radio cards, used by classes/admin/setting_cards.php. It looks like the
+    availability cards: a header icon, title and subtitle, then one card per option. Icons are
+    decorative. extrahtml lets a subclass such as setting_consent_legacy add content after the
+    options, for example a count, a confirmation checkbox or a notice that the action is done.
 
     Example context (json):
     {

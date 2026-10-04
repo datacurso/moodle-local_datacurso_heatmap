@@ -17,10 +17,9 @@
 {{!
     @template local_datacurso_heatmap/institutional_courses
 
-    The category's own courses (R8): always ordered by fullname ascending, paginated at 50 and
-    refined only through a status filter -- there is deliberately no column-sort control, and no
-    numeric rank or top/bottom N of any kind. A suppressed course (aggregable false) shows its
-    status only, never a number (R3). Included by institutional.mustache at the top-level context.
+    Courses of the current category, ordered by full name and paginated at 50. They can only be
+    filtered by status. There is no sort control and no ranking of any kind. A course with too
+    few students shows its status only, never a number.
 
     Example context (json):
     {

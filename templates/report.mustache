@@ -17,17 +17,13 @@
 {{!
     @template local_datacurso_heatmap/report
 
-    Teacher report (round-6 UX rescope, binding, moves every tab's filters OUT of its tab panel and
-    INTO the sidebar -- see templates/sidebar.mustache's own docblock for why): accessible tabs
-    (Mapa del curso, Calendario 7x24, Antes/después, Hallazgos) as the main ~75% right column, plus
-    a left ~25% sticky sidebar (status card, then the active tab's own filter cards, then the map
-    colour legend while the map tab is active, then AI analysis). Each tab's own filters
-    (templates/tabfilters.mustache, one per tab, each with its own GET param prefix) render inside
-    that sidebar now, never inside these tab panels, so a teacher can still set a different
-    period/cohort/group per tab, just without any of it crowding the tab content itself. Each tab's
-    title + description stays in the markup for screen readers only (visually hidden). Every panel
-    is server-rendered; amd/src/tabs.js only toggles which one is shown and mirrors the active tab
-    on the root's data-active-tab attribute.
+    Teacher report page. Four tabs in the main column: course map, calendar, before/after and
+    findings. The left sidebar holds the filters of the active tab and the right-hand column
+    holds status, downloads and legends. Each tab keeps its own filters.
+
+    All panels are rendered on the server. amd/src/tabs.js switches the visible panel and keeps
+    data-active-tab on the root element up to date. Tab titles and descriptions are kept for
+    screen readers only.
 
     Example context (json):
     {
@@ -91,12 +87,8 @@
 
                 <div role="tabpanel" id="dchm-panel-map" aria-labelledby="dchm-tab-map" tabindex="0"
                     class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="map">
-                    {{! Item 3 (consistency across tabs): every tab panel starts with the same
-                        title + one-line description pattern. Round-6 UX rescope: this tab's own
-                        filters form (prefix "map") no longer renders here -- it moved into the
-                        left sidebar (templates/sidebar.mustache, `[data-region="sidebar-filters-
-                        map"]`), CSS-shown only while this tab is active. Nothing filter-related
-                        remains in this panel; it starts directly with the map itself. }}
+                    {{! Every tab panel starts with a title and a one-line description. The map
+                        filters are in the sidebar, so the panel starts directly with the map. }}
                     <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
                         <h3 class="h5">{{#str}}tab:map, local_datacurso_heatmap{{/str}}</h3>
                         <p class="small text-muted">{{#str}}tab:map:desc, local_datacurso_heatmap{{/str}}</p>
@@ -105,15 +97,10 @@
                 </div>
                 <div role="tabpanel" id="dchm-panel-calendar" aria-labelledby="dchm-tab-calendar" tabindex="0"
                     class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="calendar" hidden>
-                    {{! calendar.mustache reads its own keys unqualified (available, suppressed,
-                        population, ...), unlike compare.mustache (which uses dotted compare-dot-
-                        prefixed paths) -- it MUST be scoped into the `calendar` sub-object
-                        report_page.php actually builds, or an inverted-section check on
-                        `available` resolves against this template's own root context (where
-                        `available` does not exist at all) and always renders the "not installed"
-                        message, regardless of real data. NOTE FOR EDITORS: do not paste a literal
-                        double-brace mustache tag into this comment -- see the matching note in
-                        findings.mustache for why that truncates the comment early. }}
+                    {{! calendar.mustache reads its keys without a prefix, so it must be scoped to
+                        the calendar object. Otherwise the available check resolves at the root,
+                        where it does not exist, and the not installed message always shows. Do not
+                        write two closing curly braces in a row in this comment. }}
                     {{#calendar}}{{> local_datacurso_heatmap/calendar}}{{/calendar}}
                 </div>
                 <div role="tabpanel" id="dchm-panel-compare" aria-labelledby="dchm-tab-compare" tabindex="0"

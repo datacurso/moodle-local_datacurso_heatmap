@@ -1,123 +1,159 @@
-This document is a general-purpose template and does NOT constitute legal advice. It must be reviewed and adapted by the institution's legal department or data protection officer before use.
+This is a general template, not legal advice. Your institution's legal team or data protection officer must review and adapt it before use.
 
 # Data Protection Impact Assessment (DPIA)
-## Plugin `local_datacurso_heatmap` — Student Interaction Tracking in the Course
 
-Structure based on GDPR article 35(7). Sections marked **[FILL IN]** require an institution-specific decision; the rest are pre-filled with facts verified against the plugin's source code.
+## Plugin `local_datacurso_heatmap`: tracking of student interaction in courses
+
+The structure follows article 35(7) of the GDPR. Sections marked **[FILL IN]** need a decision by the institution. The rest describes how the plugin works, checked against its source code.
 
 ---
 
-## 1. Systematic description of the processing and its purposes
+## 1. Description of the processing and its purposes
 
 ### 1.1 Nature of the processing
 
-The plugin records, client-side (in the browser), student interaction events with course elements: clicks and scroll depth, classified into a **closed, predefined list of element categories** (`config::VALID_ELEMENT_KINDS`, `classes/local/config.php`) — never screen coordinates (X/Y) or text content. Events are batched in the browser (`amd/src/tracker.js`) and sent to the server (`ajax/save_batch.php` → `classes/local/ingestor.php`), which inserts them into the `local_datacurso_heatmap_logs` table.
+A script in the student's browser (`amd/src/tracker.js`) records interaction events on an activity's own page. It does not run on the course page. The events are:
 
-A scheduled process (`classes/local/aggregator.php`) consolidates those raw records into daily/hourly aggregates per course, element, and (where applicable) interaction category, feeding the teacher report (heatmap) and automated pattern findings (`classes/local/findings.php`).
+- **click**: a count of clicks on the page;
+- **scroll**: the maximum scroll depth reached, as a percentage of the page;
+- **time**: estimated active seconds with the page visible and focused. Time stops accruing after 30 seconds without interaction and is capped at one hour per batch;
+- **rage click** and **dead click** (off by default, enabled by the administrator): clicks on elements that are not interactive, such as text, an image, a link without a destination or a disabled button. Three or more clicks on the same element within one second are one rage click. A single click is a dead click. Each event carries only a category from a closed list (`link`, `button`, `image`, `media`, `heading`, `text`, `formfield`, `embed`, `other`).
 
-### 1.2 Categories of data processed
+The browser sends the events in batches (every 60 seconds by default, and when the page is left) to `ajax/save_batch.php`. The server checks the session, the course, the enrolment, the capabilities and the event format again, and stores the events in `local_datacurso_heatmap_logs`. The server, not the browser, sets the user and the time, and it checks that the activity belongs to the course and is visible to the student.
 
-- User and course identifiers (to link the event, prior to aggregation).
-- Course-module identifier (`cmid`) and its closed category (`element_kind`).
-- Interaction type (click, scroll depth) and timestamp.
-- **Not processed**: mouse/screen coordinates, keystrokes, entered text content, or any special-category data under GDPR art. 9 (health, ethnicity, opinions, etc.).
+The plugin also reads activity views from Moodle's standard log (`logstore_standard`). It does not create these records. Moodle already keeps them.
 
-### 1.3 Purpose(s)
+A scheduled task (`classes/local/aggregator.php`) merges both sources into:
 
-1. Improve the course's instructional design (which elements drive use, drop-off, or friction).
-2. Support teachers in identifying students who might benefit from a pedagogical intervention, through aggregate findings and a teacher-initiated messaging mechanism (`ajax/send_intervention.php`, gated by `sesskey` and capabilities — not an automatic send).
+- a daily table per student, activity and day (`local_datacurso_heatmap_daily`);
+- an hourly table per course and group, without user identifiers (`local_datacurso_heatmap_hourly`);
+- a daily table of frustration clicks by element category, per course and activity, without user identifiers (`local_datacurso_heatmap_frustkind`).
 
-### 1.4 Legal basis / legitimate interest
+These tables feed the teacher report, the rule-based findings (`classes/local/findings.php`), the weekly summary for teachers and the institutional view per category. Precomputed report views (`local_datacurso_heatmap_snap`, `local_datacurso_heatmap_catsnap`) hold aggregates only, never user identifiers.
 
-**[FILL IN]** — The institution must choose and document the applicable legal basis (explicit consent, legitimate interest/public-task, or the "enrollment authorization already covers learning analytics" framework, depending on jurisdiction). The plugin technically supports two mutually exclusive operating modes:
+### 1.2 Messaging
 
-- **"Requires authorization"**: processing is only active for users whose acceptance status of a specific Moodle policy (`tool_policy`) is "accepted" (`status===1`). Aligned with frameworks requiring prior, express, informed authorization.
-- **"Notice + objection"**: processing is on by default (any user whose status is not explicitly "declined", `status!==0`), with notice to the student and the ability to object at any time. Intended for legitimate-interest or public-task frameworks, or where enrollment authorization already covers learning analytics.
+The plugin sends two kinds of message through Moodle's messaging subsystem (`core_message`):
 
-A master switch (`consentenabled`, default `0`/off) determines whether consent-gated processing is active at all; when off, the plugin behaves exactly as it did before this feature (zero-read fast path).
+- **Follow-up messages** (`intervention` provider). A teacher with `local/datacurso_heatmap:intervene` writes a message to the students who have not opened an activity yet. The teacher sees the list of those students, can remove names and edits the text before sending. The plugin records the send (`local_datacurso_heatmap_interventions`) and, for 7 days, each recipient and whether they came back to the activity (`local_datacurso_heatmap_intrecip`). When the 7 days are over, the per-recipient rows are deleted and only the counts remain.
+- **Weekly summary** (`weeklydigest` provider). Teachers who can view the report receive, at most once a week, the main findings of the courses whose report they opened recently. It contains aggregate figures and activity names, never student names. The plugin stores the last week sent as a user preference so it is not sent twice.
 
-### 1.5 Controller and contact
+Moodle stores and delivers these messages (popup notification and email by default, subject to each user's notification preferences). The message content is therefore also held in Moodle's own message tables and covered by Moodle's own privacy provider for messaging.
 
-**[FILL IN]**: name of the data controller (the educational institution), and of the data protection officer (DPO) or contact point, if applicable.
+### 1.3 Categories of data
+
+- User, course and activity identifiers.
+- Event type, value (count, percentage or seconds) and the time the server received it.
+- For frustration clicks, the element category from the closed list.
+- A random event identifier used to discard duplicate network retries.
+- Views taken from Moodle's standard log.
+- For follow-up messages: the sender, the recipients for 7 days, the counts, and the message itself in Moodle's messaging tables.
+- **Not processed**: screen or mouse coordinates, keystrokes, typed text, page content, CSS selectors, or any special category of data under article 9 of the GDPR.
+
+### 1.4 Purposes
+
+1. Improve the instructional design of the course: which activities are used, where students drop off or get stuck.
+2. Help teachers notice students who may need support, through aggregate findings and follow-up messages that a teacher writes and sends.
+
+### 1.5 Legal basis
+
+**[FILL IN]** The institution must choose and document its legal basis: consent, legitimate interest or public task, or an enrolment agreement that already covers learning analytics, depending on the jurisdiction. The plugin supports two modes, based on an optional policy of Moodle's Policies tool (`tool_policy`):
+
+- **Requires authorization**: only users who accepted the chosen policy are tracked. Intended for frameworks that require prior, express and informed authorization.
+- **Notice + objection**: every user is tracked unless they declined the policy, and they can object at any time. Intended for legitimate interest or public task frameworks, or where the enrolment agreement already covers learning analytics.
+
+A master switch (`consentenabled`) is off by default. While it is off, consent is not checked and every enrolled student who holds `local/datacurso_heatmap:track` is tracked.
+
+### 1.6 Controller and contact
+
+**[FILL IN]** Name of the data controller (the institution) and of the data protection officer or contact point, if there is one.
 
 ---
 
-## 2. Assessment of necessity and proportionality
+## 2. Necessity and proportionality
 
-### 2.1 Data minimization
+### 2.1 Data minimisation
 
-- The element-category vocabulary is **closed and predefined** by the plugin (`config::VALID_ELEMENT_KINDS`); the client cannot send arbitrary categories — `classes/local/ingestor.php` validates every incoming event against that list and discards any value outside it.
-- No mouse coordinates or keystrokes are captured (see 1.2).
-- The system **does not use cookies or browser local storage** (`localStorage`/`sessionStorage`) for tracking — verified directly in `amd/src/tracker.js` (no references to `localStorage`, `sessionStorage`, or `document.cookie`).
+- Only the event types listed in 1.1 exist. The administrator can switch each one off, and the server drops a disabled type even if an old browser session still sends it.
+- The element categories are a closed list. The server rejects any value outside it.
+- The tracker uses no cookies and no browser storage (`localStorage`, `sessionStorage`).
+- Teachers are never tracked: anyone who can view the report is excluded, as are guests, users who are not actively enrolled and users who switched role.
+- Tracking can be turned off per course and per category.
 
-### 2.2 Proportionality of retention
+### 2.2 Retention
 
-- Raw logs are kept for **14 days** by default (`config::DEFAULT_RETENTION_DAYS = 14`), configurable by the administrator between 1 and 3650 days (`local_datacurso_heatmap/retentiondays`).
-- Aggregates (already stripped of direct individual identification at the report level) are kept for **365 days** by default, configurable (`local_datacurso_heatmap/aggretentiondays`), with validation preventing the aggregate retention from being set below the raw retention.
-- A scheduled task (`classes/task/purge_logs.php`) automatically deletes expired records.
+- Raw events: 14 days by default (`retentiondays`, 1 to 3650). They are deleted only after they have been merged into the aggregates.
+- Daily and hourly aggregates: 365 days by default (`aggretentiondays`). They can never be kept for less time than the raw events.
+- Per-recipient follow-up rows: 7 days.
+- A scheduled task (`classes/task/purge_logs.php`) deletes expired rows every day.
+- Views in Moodle's standard log follow Moodle's own log retention, not the plugin's.
 
-### 2.3 Necessity versus less invasive alternatives
+### 2.3 Necessity compared with less invasive options
 
-**[FILL IN]** — The institution must document why element-level tracking (rather than, for example, only the completion statistics Moodle already provides) is necessary for the stated purpose.
+**[FILL IN]** Explain why activity-level tracking is needed for the stated purposes, rather than only the completion and log reports Moodle already provides.
 
 ---
 
 ## 3. Risks to the rights and freedoms of data subjects
 
-| Risk | Description | Level (to be assessed) |
+| Risk | Description | Level |
 |---|---|---|
-| Profiling of learning behaviour | Aggregates and findings (`findings.php`) could be used to classify or label students beyond the stated pedagogical purpose. | **[FILL IN]** |
-| Inference about minors | Minor students may be subject to the same tracking; the plugin delegates acceptance/objection on their behalf to Moodle's standard mechanism (`tool_policy`, "accept on behalf of"), but implements no age-verification logic of its own. | **[FILL IN]** |
-| Chilling effect | Knowing that course activity is observed, even in aggregate, could inhibit a student's free exploration of the material. | **[FILL IN]** |
-| Re-identification of small groups | An aggregate over a very small group could allow inference about a specific individual's activity. | Mitigated technically (see 4.1), though not eliminated in every edge case (e.g. the teacher also knows the group's exact composition). |
-| Misuse for staff evaluation | Aggregate data could be misused to compare or rank teachers by their courses' activity. | Mitigated by design (see 4.1) — the system does not generate any teacher ranking. |
-| Automated decisions about the student (GDPR art. 22) | An automated "finding" leading to an academic or disciplinary consequence without human involvement. | Mitigated by design (see 4.1) — no such automation exists in the current code. |
+| Profiling of learning behaviour | Aggregates and findings could be used to label students beyond the stated teaching purpose. | **[FILL IN]** |
+| Minors | Minor students can be tracked like anyone else. Acceptance or objection on their behalf uses Moodle's standard option in `tool_policy`. The plugin does not check age. | **[FILL IN]** |
+| Chilling effect | Knowing that activity is observed, even in aggregate, could make students explore the material less freely. | **[FILL IN]** |
+| Re-identification in small groups | A figure about a very small group could reveal what one person did. | Reduced by the minimum group size (see 4.1). Not removed in every case, for example when the teacher knows exactly who is in a group. |
+| Identification of non-openers | A teacher sending a follow-up message sees which students have not opened an activity. | Limited to `local/datacurso_heatmap:intervene` (editing teachers and managers by default) and to that one fact. **[FILL IN]** |
+| Unwanted or excessive messages | Follow-up messages could be sent too often. | Reduced by per-send and per-day limits (see 4.1). Recipients can manage the notification in their preferences. |
+| Evaluation of staff | Aggregates could be used to compare or rank teachers by their courses' activity. | Reduced by design (see 4.1). The plugin produces no teacher ranking. |
+| Automated decisions (GDPR article 22) | A finding could lead to an academic or disciplinary consequence without a person involved. | Reduced by design (see 4.1). No such automation exists. |
 
 ---
 
-## 4. Measures envisaged to address the risks
+## 4. Measures to address the risks
 
-### 4.1 Measures already implemented in the plugin (verified in code)
+### 4.1 Measures built into the plugin
 
-- **K-anonymity**: no aggregate or finding is shown if the group of students involved is smaller than the configurable threshold `mincohortsize` (default **5**, `config::DEFAULT_MIN_COHORT_SIZE = 5`, `classes/local/config.php`). Applied consistently in `classes/local/cohorts.php`, `classes/local/findings.php`, `classes/local/report.php`, and `classes/local/calendar.php`. Below the threshold, the UI shows "fewer than N students" instead of an exact count.
-- **No coordinates or text content**: confirmed in `amd/src/tracker.js` and in server-side validation in `ingestor.php` against `VALID_ELEMENT_KINDS`.
-- **No on-device storage**: the tracker uses no cookies or `localStorage`/`sessionStorage` (confirmed by inspecting `amd/src/tracker.js`).
-- **No automated decisions affecting the student**: "findings" (`findings.php`) are suggestions shown to the teacher; any message to a student is manually initiated and sent by the teacher through `ajax/send_intervention.php` (gated by `sesskey` and Moodle capabilities), with configurable anti-spam limits (max recipients per send, cooldown, max sends per day — `config::intervention_max_recipients()`, `intervention_cooldown_seconds()`, `intervention_max_per_day()`). There is no mechanism that sends an intervention automatically without teacher action.
-- **Course/category availability controls**: `classes/local/availability.php` allows enabling or disabling tracking per course and per category (with inheritance up the category hierarchy via `category_path_ids()`), so the institution can exclude entire courses or categories (e.g. courses for minors, or a faculty that opts out).
-- **Access, export, and deletion rights (Moodle privacy API)**: `classes/privacy/provider.php` implements `export_user_data()`, `delete_data_for_user()`, and `delete_data_for_users()`, integrated with Moodle's standard "Data requests" flow.
-- **Consent modes (this feature)**: master switch off by default (`consentenabled=0`); when enabled, two modes ("Requires authorization" / "Notice + objection"); withdrawal of authorization triggers, depending on configuration (`consentdeleteonwithdrawal`, on by default), deletion of the user's data via a dedicated asynchronous task.
-- **Pre-existing data**: when the feature is enabled, the disposition of data already collected before enabling it (keep vs. delete) requires an **explicit administrator decision** — it is never silently purged nor silently kept by default.
+- **Minimum group size**: no figure or finding is shown for a group, cohort or course with fewer students than `mincohortsize` (5 by default). The screen then shows "fewer than N students" instead of a number. This applies to the course report, the calendar, the before/after comparison, the cohort comparison and the institutional view.
+- **No coordinates, text or selectors**: see 1.1 and 2.1.
+- **No storage on the device**: see 2.1.
+- **No automated decisions**: findings are suggestions shown to the teacher. Every follow-up message is written and sent by a teacher (`ajax/send_intervention.php`, protected by session key and capability checks). The server rebuilds the recipient list itself and never trusts a list sent by the browser. Limits apply: 200 recipients per send, one send per activity and criterion per day, and 10 sends per teacher per course per day by default.
+- **No ranking in the institutional view**: courses are listed by name only, can only be filtered by status, and a course below the minimum size shows its status without numbers. The view is restricted to `local/datacurso_heatmap:viewinstitutional` (managers by default).
+- **Availability controls**: the administrator can turn tracking off per course and per category (`classes/local/availability.php`), for example for courses with minors or for a faculty that does not take part.
+- **Data subject rights**: `classes/privacy/provider.php` implements Moodle's Privacy API. Export and deletion work through Moodle's standard data requests. When a teacher's data is deleted, the sender of their follow-up messages is anonymised.
+- **Consent modes**: see 1.5. When a user declines or withdraws, a background task deletes their heatmap data (`consentdeleteonwithdrawal`, on by default) or, if the administrator chose to keep it, only stops new tracking.
+- **Data collected before consent was enabled**: the administrator has to choose explicitly whether to keep it or to delete the data of users who have not consented. Nothing is deleted or kept silently.
 
-### 4.2 Measures pending institutional decision
+### 4.2 Measures that need an institutional decision
 
-**[FILL IN]**:
-- Data controller and DPO/contact (section 1.5).
-- Chosen legal basis and its documented justification (section 1.4).
-- Retention values actually adopted, if different from the defaults (14/365 days).
-- Outcome of prior consultation with the supervisory authority, if residual risk is assessed as high (GDPR art. 36) — **[FILL IN: is prior consultation required? YES/NO and why]**.
-- Final text of the student notice (see `docs/consent-notice.en.md`), adapted and approved by the legal department.
-- Procedure and owner for handling rights requests (a real contact, not the notice's placeholder).
+**[FILL IN]**
 
----
-
-## Annex: reference regulatory mapping
-
-*Informational section; it does not replace the institution's own legal analysis. Mechanisms are described without assuming automatic applicability.*
-
-### Colombia — Ley 1581 de 2012 and Decreto 1377 de 2013
-
-- Ley 1581/2012 requires **prior, express, informed authorization** from the data subject for processing personal data, subject to the exceptions the law itself contemplates. The plugin's **"Requires authorization"** mode is designed to align with this requirement: only users who have expressly accepted the corresponding policy are tracked.
-- For minors, Ley 1581/2012 requires that their rights and best interest prevail; the accept-on-behalf mechanism (see section 1.4) delegates that verification to Moodle's institutional process, not to the plugin.
-- Data subjects have the right to know, update, correct, and delete their data, and to revoke a given authorization — technically supported by the privacy API (section 4.1) and by the ability to withdraw policy acceptance.
-- The Superintendencia de Industria y Comercio (SIC) is Colombia's supervisory authority; Decreto 1377/2013 develops aspects of authorization, privacy notices, and data transfer. **[FILL IN: verify with the legal department whether additional registration requirements (RNBD) apply to the institution.]**
-
-### Brazil — LGPD (Lei Geral de Proteção de Dados, Lei 13.709/2018)
-
-- The LGPD recognizes multiple legal bases besides consent, including legitimate interest — which could align with the **"Notice + objection"** mode, subject to the balancing-of-interests assessment the LGPD itself requires to invoke that basis.
-- It recognizes analogous data-subject rights (access, correction, deletion, objection, portability), supported by the same technical mechanisms in section 4.1.
-- It contains reinforced provisions for processing children's and adolescents' data, generally requiring specific and prominent consent from at least one parent or legal guardian. **[FILL IN: confirm with the legal department the applicable treatment for minor students under the LGPD.]**
-- The supervisory authority is the ANPD (Autoridade Nacional de Proteção de Dados). **[FILL IN: assess whether any report or registration with the ANPD is required.]**
+- Data controller and contact (section 1.6).
+- Legal basis and its justification (section 1.5).
+- Retention periods actually used, if different from the defaults (14 and 365 days).
+- Whether prior consultation with the supervisory authority is needed because residual risk is high (GDPR article 36): YES/NO and why.
+- Final text of the student notice (see `docs/consent-notice.en.md`), approved by the legal team.
+- Who handles data subject requests and how (a real contact, not the placeholder in the notice).
 
 ---
 
-*Template generated for local_datacurso_heatmap, based on the plugin's code in the `feat/student-consent` worktree. Every section marked [FILL IN] requires an institution-specific decision before this DPIA can be considered final.*
+## Annex: reference notes by jurisdiction
+
+These notes are for orientation only and do not replace the institution's own legal analysis.
+
+### Colombia: Ley 1581 de 2012 and Decreto 1377 de 2013
+
+- Ley 1581/2012 requires prior, express and informed authorization from the data subject, with the exceptions the law itself sets out. The **Requires authorization** mode is meant to fit this requirement: only users who accepted the policy are tracked.
+- For minors, the law requires their rights and best interest to prevail. Acceptance on their behalf goes through the institution's Moodle process (see 1.5), not through the plugin.
+- Data subjects can know, update, correct and delete their data, and revoke an authorization. The Privacy API and the option to withdraw policy acceptance support this (see 4.1).
+- The supervisory authority is the Superintendencia de Industria y Comercio (SIC). Decreto 1377/2013 covers authorization, privacy notices and transfers. **[FILL IN: check with the legal team whether registration in the RNBD applies.]**
+
+### Brazil: LGPD (Lei 13.709/2018)
+
+- The LGPD accepts several legal bases besides consent, including legitimate interest. That could fit the **Notice + objection** mode, subject to the balancing test the LGPD requires for that basis.
+- It grants similar rights (access, correction, deletion, objection, portability), supported by the same mechanisms in 4.1.
+- Processing of children's and adolescents' data has stricter rules and generally needs specific consent from at least one parent or guardian. **[FILL IN: confirm with the legal team how this applies to minor students.]**
+- The supervisory authority is the ANPD (Autoridade Nacional de Proteção de Dados). **[FILL IN: check whether any report or registration with the ANPD is needed.]**
+
+---
+
+Template provided with local_datacurso_heatmap. Every section marked [FILL IN] needs a decision by the institution before this DPIA can be considered final.
