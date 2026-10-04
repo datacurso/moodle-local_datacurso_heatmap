@@ -74,7 +74,7 @@
     {{#cmppending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/cmppending}}
     {{#hascompare}}
         {{#compare.suppressed}}
-            <p class="alert alert-info" role="status">{{#str}}compare:suppressed, local_datacurso_heatmap{{/str}}</p>
+            <p class="alert alert-info" role="status">{{compare.suppressedmessage}}</p>
         {{/compare.suppressed}}
         {{^compare.suppressed}}
             {{^compare.hasrows}}

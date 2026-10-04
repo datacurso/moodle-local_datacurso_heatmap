@@ -79,7 +79,7 @@
     {{/pending}}
     {{#available}}
         {{#suppressed}}
-            <p class="alert alert-info" role="status">{{#str}}calendar:suppressed, local_datacurso_heatmap{{/str}}</p>
+            <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
         {{/suppressed}}
         {{^suppressed}}
             {{! UX round 7 (item 2): a VISIBLE mode-dependent title + subtitle, since the calendar

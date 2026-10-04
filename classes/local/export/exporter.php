@@ -415,7 +415,7 @@ final class exporter {
         $emptytext = null;
         if ($noaccess || !empty($ctx['suppressed']) || empty($ctx['available'])) {
             $emptytext = !empty($ctx['suppressed'])
-                ? get_string('calendar:suppressed', 'local_datacurso_heatmap')
+                ? get_string('calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size())
                 : get_string('calendar:unavailable', 'local_datacurso_heatmap');
         } else {
             foreach (($ctx['rows'] ?? []) as $daterow) {
@@ -469,7 +469,7 @@ final class exporter {
         if (!empty($rawtrend['suppressed'])) {
             return new section(
                 'trend', get_string('export:sheet:trend', 'local_datacurso_heatmap'), $columns, [],
-                1, null, get_string('calendar:suppressed', 'local_datacurso_heatmap')
+                1, null, get_string('calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size())
             );
         }
         $rows = array_map(

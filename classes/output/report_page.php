@@ -908,6 +908,9 @@ final class report_page implements \renderable, \templatable {
         }
         if ($raw['suppressed']) {
             return ['available' => true, 'suppressed' => true, 'isdatemode' => false, 'rows' => [],
+                'suppressedmessage' => get_string(
+                    'calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size()
+                ),
                 'hours' => [], 'timezone' => '', 'population' => $raw['population'],
                 'populationsingular' => $raw['population'] === 1,
                 'hastrend' => false, 'trendchart' => ''];
@@ -1098,6 +1101,9 @@ final class report_page implements \renderable, \templatable {
 
         return [
             'suppressed' => $suppressed,
+            'suppressedmessage' => $suppressed
+                ? get_string('compare:suppressed', 'local_datacurso_heatmap', config::min_cohort_size())
+                : '',
             'rows' => $rows,
             'hasrows' => (bool) $rows,
             'beforepopulation' => $beforepopulation,

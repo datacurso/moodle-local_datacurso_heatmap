@@ -41,7 +41,7 @@ $string['calendar:statusformat'] = '{day} {hour}:00 — {value} active students'
 $string['calendar:statusnodata'] = '{day} {hour}:00 — no data';
 $string['calendar:subtitle'] = 'Showing {$a}.';
 $string['calendar:subtitle2'] = 'Active students each hour of the day (warmer = more activity).';
-$string['calendar:suppressed'] = 'Fewer than 5 contributing students: the calendar is hidden to protect their privacy.';
+$string['calendar:suppressed'] = 'Fewer than {$a} contributing students: the calendar is hidden to protect their privacy.';
 $string['calendar:timezone'] = 'Times shown in your own timezone ({$a}).';
 $string['calendar:title'] = 'Concurrency by day and hour';
 $string['calendar:toolbarlabel'] = 'Hourly activity';
@@ -70,7 +70,7 @@ $string['compare:option:previous'] = 'Previous period';
 $string['compare:rangelegend'] = 'Compare with';
 $string['compare:submit'] = 'Compare';
 $string['compare:summary'] = 'Comparing {$a->currentfrom} – {$a->currentto} with {$a->comparefrom} – {$a->compareto}.';
-$string['compare:suppressed'] = 'Fewer than 5 contributing students in one of the two ranges: the comparison is hidden to protect their privacy.';
+$string['compare:suppressed'] = 'Fewer than {$a} contributing students in one of the two ranges: the comparison is hidden to protect their privacy.';
 $string['coursemap'] = 'Course activity map';
 $string['coursepage'] = 'Course page';
 $string['datacurso_heatmap:intervene'] = 'Send follow-up interventions to students';

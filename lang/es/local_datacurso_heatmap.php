@@ -41,7 +41,7 @@ $string['calendar:statusformat'] = '{day} {hour}:00 — {value} estudiantes acti
 $string['calendar:statusnodata'] = '{day} {hour}:00 — sin datos';
 $string['calendar:subtitle'] = 'Mostrando {$a}.';
 $string['calendar:subtitle2'] = 'Estudiantes activos en cada hora del día (más cálido = más actividad).';
-$string['calendar:suppressed'] = 'Menos de 5 estudiantes aportando: el calendario se oculta para proteger su privacidad.';
+$string['calendar:suppressed'] = 'Menos de {$a} estudiantes aportando: el calendario se oculta para proteger su privacidad.';
 $string['calendar:timezone'] = 'Horarios mostrados en tu propia zona horaria ({$a}).';
 $string['calendar:title'] = 'Concurrencia por día y hora';
 $string['calendar:toolbarlabel'] = 'Actividad por hora';
@@ -70,7 +70,7 @@ $string['compare:option:previous'] = 'Período anterior';
 $string['compare:rangelegend'] = 'Comparar con';
 $string['compare:submit'] = 'Comparar';
 $string['compare:summary'] = 'Comparando {$a->currentfrom} – {$a->currentto} con {$a->comparefrom} – {$a->compareto}.';
-$string['compare:suppressed'] = 'Menos de 5 estudiantes aportando en uno de los dos rangos: la comparación se oculta para proteger su privacidad.';
+$string['compare:suppressed'] = 'Menos de {$a} estudiantes aportando en uno de los dos rangos: la comparación se oculta para proteger su privacidad.';
 $string['coursemap'] = 'Mapa de actividades del curso';
 $string['coursepage'] = 'Página del curso';
 $string['datacurso_heatmap:intervene'] = 'Enviar intervenciones de seguimiento a estudiantes';

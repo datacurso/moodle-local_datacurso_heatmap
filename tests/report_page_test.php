@@ -580,6 +580,44 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * The "fewer than N" suppression notices must name the REAL, configurable minimum cohort size,
+     * not a hardcoded 5: with mincohortsize=7 both the calendar and compare notices must say 7.
+     */
+    public function test_suppression_notices_name_the_configured_minimum_cohort_size(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 7, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+
+        $calendar = $page->calendar_context(
+            ['available' => true, 'suppressed' => true, 'population' => 3, 'timezone' => 'UTC', 'grid' => []],
+            null
+        );
+        $this->assertTrue($calendar['suppressed']);
+        $this->assertStringContainsString('7', $calendar['suppressedmessage']);
+        $this->assertStringNotContainsString('5', $calendar['suppressedmessage']);
+
+        $side = ['suppressed' => true, 'population' => 3, 'metrics' => []];
+        $compare = $page->compare_context(['before' => $side, 'after' => $side, 'rows' => []]);
+        $this->assertTrue($compare['suppressed']);
+        $this->assertStringContainsString('7', $compare['suppressedmessage']);
+        $this->assertStringNotContainsString('5', $compare['suppressedmessage']);
+    }
+
+    /** Both suppression lang strings take the minimum as {$a}, in every shipped language. */
+    public function test_suppression_lang_strings_take_the_minimum_as_a_parameter(): void {
+        $manager = get_string_manager();
+        foreach (['en', 'es'] as $lang) {
+            foreach (['calendar:suppressed', 'compare:suppressed'] as $key) {
+                $text = $manager->get_string($key, 'local_datacurso_heatmap', 9, $lang);
+                $this->assertStringContainsString('9', $text, "$lang/$key must render the given minimum.");
+                $this->assertStringNotContainsString('5', $text, "$lang/$key must not hardcode a minimum.");
+            }
+        }
+    }
+
+    /**
      * Security: `datajson` is embedded straight into a literal <script> tag by the mustache
      * template (never HTML-escaped the way a normal Mustache variable would be). An activity name
      * containing a raw "&" (a common, entirely legitimate course-content string, e.g. "Tutoriales &
