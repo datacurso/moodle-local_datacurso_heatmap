@@ -165,6 +165,37 @@ final class course_revision_test extends \advanced_testcase {
         $this->assertSame(999, (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed', ['courseid' => $course->id]));
     }
 
+    /**
+     * touch_viewed() and mark_dirty() must work inside a caller's open transaction: there the write
+     * is check-then-insert/update, never a caught insert failure (which aborts a Postgres
+     * transaction). Calling the insert helper twice for the same course inside one transaction is
+     * the race shape, and must update the existing row rather than fail.
+     */
+    public function test_touch_viewed_and_mark_dirty_work_inside_a_transaction(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $other = $this->getDataGenerator()->create_course();
+
+        $transaction = $DB->start_delegated_transaction();
+        course_revision::touch_viewed($course->id);
+        course_revision::mark_dirty($other->id);
+        $method = new \ReflectionMethod(course_revision::class, 'insert_or_recover');
+        $method->setAccessible(true);
+        foreach ([111, 222] as $value) {
+            $method->invoke(null, $course->id, (object) [
+                'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
+                'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+            ], 'lastviewed', $value);
+        }
+        $transaction->allow_commit();
+
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
+        $this->assertSame(222, (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed',
+            ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $other->id]));
+    }
+
     /** A grade change flips the fingerprint and bumps datarev; no change leaves it untouched. */
     public function test_sync_grade_fingerprints_bumps_only_on_actual_grade_change(): void {
         $this->resetAfterTest();

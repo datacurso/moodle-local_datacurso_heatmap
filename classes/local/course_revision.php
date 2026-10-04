@@ -208,6 +208,17 @@ final class course_revision {
      */
     private static function insert_or_recover(int $courseid, \stdClass $insertdata, string $field, int $value): void {
         global $DB;
+        if ($DB->is_transaction_started()) {
+            // Inside a transaction a failed insert would abort it on Postgres, so never rely on
+            // catching one: check, then write.
+            $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id');
+            if ($existing) {
+                $DB->set_field(self::TABLE, $field, $value, ['id' => $existing->id]);
+            } else {
+                $DB->insert_record(self::TABLE, $insertdata);
+            }
+            return;
+        }
         try {
             $DB->insert_record(self::TABLE, $insertdata);
         } catch (\dml_write_exception $exception) {

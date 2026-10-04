@@ -394,34 +394,28 @@ final class snapshot_test extends \advanced_testcase {
     }
 
     /**
-     * Postgres bug: persist()'s unique-key-race recovery re-reads the row after a FAILED insert.
-     * On Postgres (unlike MySQL/MariaDB), a failed statement aborts the WHOLE enclosing
-     * transaction and rejects every further command until it is rolled back, so that re-read would
-     * itself fail if persist() ever ran inside a caller's own open transaction. Decision: enforce
-     * "never inside a transaction" via {@see \moodle_database::transactions_forbidden()} rather
-     * than attempting a nested-savepoint rollback -- Moodle's delegated transactions do not emit a
-     * real SQL SAVEPOINT for a nested level (only the outermost start_delegated_transaction() opens
-     * a real transaction), so nesting one inside persist() would not actually isolate a failed
-     * statement from the caller's own transaction on Postgres.
+     * persist() must work inside a caller's open transaction (an observer, a transaction-wrapped
+     * task, or PHPUnit itself on Postgres): there it writes check-then-insert/update and never
+     * relies on catching a failed insert, which would abort the enclosing transaction on Postgres.
+     * Writing the same key twice inside one transaction must update in place, not fail.
      */
-    public function test_persist_refuses_to_run_inside_a_transaction(): void {
+    public function test_persist_works_inside_a_transaction(): void {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
         $transaction = $DB->start_delegated_transaction();
-        try {
-            $this->expectException(\dml_transaction_exception::class);
-            snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
-                ['population' => 1, 'suppressed' => false, 'metrics' => []]);
-        } catch (\Throwable $exception) {
-            // moodle_transaction::rollback() always re-throws whatever it is given, so passing the
-            // SAME exception back through it (rather than a fresh one, which would replace it and
-            // hide its real type from PHPUnit's expectException check) both cleans up the
-            // transaction and preserves the dml_transaction_exception this test is asserting on.
-            $transaction->rollback($exception);
-        }
+        $this->assertTrue($DB->is_transaction_started());
+        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
+            ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 1, 0, 'x',
+            ['population' => 2, 'suppressed' => false, 'metrics' => []]);
+        $transaction->allow_commit();
+
+        $rows = $DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]);
+        $this->assertCount(1, $rows);
+        $this->assertSame(1, (int) reset($rows)->datarev, 'the second write updated the row in place');
     }
 
     /** persist() still works normally outside any transaction (every real call site's shape). */

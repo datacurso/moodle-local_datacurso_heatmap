@@ -409,16 +409,14 @@ final class snapshot {
     }
 
     /**
-     * Persist a computed result, upserting on the (courseid, groupid, viewkey, variant) unique key
-     * with a retry on the rare race where two callers both found the row missing.
+     * Persist a computed result, upserting on the (courseid, groupid, viewkey, variant) unique key.
      *
-     * Must never be called from inside an existing transaction: on a failed statement, Postgres
-     * (unlike MySQL/MariaDB) aborts the WHOLE enclosing transaction and rejects every further
-     * command until it is rolled back -- so the recovery re-read below would itself fail with
-     * "current transaction is aborted" if a caller's own transaction were still open around the
-     * failed insert. {@see \moodle_database::transactions_forbidden()} enforces this rather than
-     * silently risking that failure mode on Postgres; every current call site already runs outside
-     * any transaction.
+     * Outside a transaction a rare race (two callers both finding the row missing) is recovered by
+     * catching the failed insert and updating the winner's row. Inside a transaction that recovery
+     * is never used: on Postgres a failed statement aborts the WHOLE enclosing transaction and
+     * rejects every further command, so catching the insert failure would leave the caller's
+     * transaction unusable. There the write is a plain check-then-insert/update; concurrent builds
+     * of the same key are already serialised by the compute guard and the build lock.
      *
      * @param int $courseid Course ID.
      * @param int $groupid Group ID.
@@ -439,7 +437,6 @@ final class snapshot {
         int $buildms = 0
     ): void {
         global $DB;
-        $DB->transactions_forbidden();
         $payload = json_encode(['v' => 1, 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
         if (strlen($payload) > 1024 * 1024) {
             debugging('local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
@@ -456,6 +453,11 @@ final class snapshot {
         if ($existing) {
             $record->id = $existing->id;
             $DB->update_record(self::TABLE, $record);
+            return;
+        }
+        if ($DB->is_transaction_started()) {
+            // The row was just checked above: write it directly, never catch-and-reread here.
+            $DB->insert_record(self::TABLE, $record);
             return;
         }
         try {
