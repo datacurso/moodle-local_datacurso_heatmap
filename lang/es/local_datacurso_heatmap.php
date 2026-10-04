@@ -416,6 +416,7 @@ $string['privacy:metadata:logs:timecreated'] = 'La fecha y hora en que el servid
 $string['privacy:metadata:logs:userid'] = 'El estudiante autenticado que realizó la interacción.';
 $string['privacy:metadata:logs:value'] = 'La cantidad de clics, el porcentaje máximo de scroll, los segundos activos estimados o la cantidad de clics de una ráfaga de clics repetidos.';
 $string['privacy:metadata:preference:digestweek'] = 'La última semana (año y semana ISO) en que se envió a este usuario un resumen semanal del mapa de calor, para no enviarlo dos veces.';
+$string['privacy:metadata:subsystem:coremessage'] = 'Las intervenciones y el resumen semanal se envian a traves del subsistema de mensajeria de Moodle.';
 $string['refresherror'] = 'No se pudo solicitar la actualización. Volvé a intentarlo en unos segundos.';
 $string['refreshnow'] = 'Actualizar ahora';
 $string['refreshqueued'] = 'Actualización encolada. Los datos nuevos van a aparecer en unos minutos.';
@@ -598,8 +599,3 @@ $string['unitlabel:calendar:date'] = 'estudiantes activos por hora';
 $string['unitlabel:frustracion'] = 'eventos de frustración por estudiante activo';
 $string['unitlabel:scroll'] = 'profundidad de scroll (%)';
 $string['unitlabel:tiempo'] = 'tiempo promedio en la actividad por estudiante';
-
-// Cadenas nuevas agregadas para la version 1.0.0 (bloque separado, sin fusionar con la lista
-// ordenada de arriba, segun el reparto de la coordinacion de release entre las ramas de codigo y
-// de texto/docs).
-$string['privacy:metadata:subsystem:coremessage'] = 'Las intervenciones y el resumen semanal se envian a traves del subsistema de mensajeria de Moodle.';

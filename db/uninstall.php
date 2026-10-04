@@ -27,8 +27,6 @@
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Remove state this plugin owns that core's own uninstall process does not clean up.
  *

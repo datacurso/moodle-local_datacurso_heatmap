@@ -22,6 +22,7 @@ namespace local_datacurso_heatmap;
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @coversNothing
  */
 final class version_test extends \advanced_testcase {
     /** version.php declares a stable 1.0.0 release, supported on Moodle 4.5 and 5.1. */

@@ -416,6 +416,7 @@ $string['privacy:metadata:logs:timecreated'] = 'The server receipt time of the e
 $string['privacy:metadata:logs:userid'] = 'The authenticated learner who performed the interaction.';
 $string['privacy:metadata:logs:value'] = 'The click count, the maximum scroll percentage, the estimated active seconds or the number of clicks in a rage-click burst.';
 $string['privacy:metadata:preference:digestweek'] = 'The last week (ISO year and week) a weekly heatmap summary was sent to this user, so it is never sent twice.';
+$string['privacy:metadata:subsystem:coremessage'] = 'Interventions and the weekly digest are both sent through the core messaging subsystem.';
 $string['refresherror'] = 'The refresh could not be requested. Please try again shortly.';
 $string['refreshnow'] = 'Refresh now';
 $string['refreshqueued'] = 'Refresh queued. New data will appear within a few minutes.';
@@ -598,7 +599,3 @@ $string['unitlabel:calendar:date'] = 'active students per hour';
 $string['unitlabel:frustracion'] = 'frustration events per active student';
 $string['unitlabel:scroll'] = 'scroll depth (%)';
 $string['unitlabel:tiempo'] = 'average time on task per student';
-
-// New strings added for the 1.0.0 release (kept in their own block, not merged into the sorted
-// list above, per the release coordination split between the code and docs/text branches).
-$string['privacy:metadata:subsystem:coremessage'] = 'Interventions and the weekly digest are both sent through the core messaging subsystem.';
