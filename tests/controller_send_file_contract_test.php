@@ -104,7 +104,12 @@ final class controller_send_file_contract_test extends \basic_testcase {
     public function test_set_context_comes_before_any_text_formatting_or_rendering(): void {
         $formatting = '/docs::render\s*\(|format_text\s*\(|format_string\s*\(|->header\s*\(|render_from_template\s*\(|->render\s*\(/';
         foreach (self::CONTROLLERS as $file) {
-            $source = $this->source($file);
+            // Comments are blanked out (same length, so offsets stay comparable): only code counts.
+            $source = preg_replace_callback(
+                '~/\*.*?\*/|//[^\n]*~s',
+                fn(array $match): string => str_repeat(' ', strlen($match[0])),
+                $this->source($file)
+            );
             $hascontext = preg_match('/\$PAGE->set_context\s*\(/', $source, $context, PREG_OFFSET_CAPTURE);
             if (!preg_match($formatting, $source, $format, PREG_OFFSET_CAPTURE)) {
                 continue;
