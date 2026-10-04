@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/consent_fixtures.php');
 
 /**
- * Population denominators under the consent gate (D5): one CASE WHEN query, excluded count.
+ * Population denominators under the consent gate: one CASE WHEN query, excluded count.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

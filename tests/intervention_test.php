@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Intervention candidate resolution, server-side revalidation and anti-spam limits (spec P4).
+ * Intervention candidate resolution, server-side revalidation and anti-spam limits.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -57,7 +57,7 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
-     * Test bugfix (B16 gate): every "rejects with the right error" test in this file originally
+     * Test bugfix: every "rejects with the right error" test in this file originally
      * asserted with `expectExceptionMessageMatches('/<errorcode>/')` -- but a {@see moodle_exception}'s
      * `getMessage()` is the RENDERED, localized lang-string sentence (e.g. "That activity cannot be
      * used as an intervention target."), never the raw errorcode identifier, so that regex could
@@ -181,7 +181,7 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
-     * Server-side revalidation (spec P4): a client payload that both drops a still-valid
+     * Server-side revalidation: a client payload that both drops a still-valid
      * candidate and adds a userid who does NOT match the criterion only ever sends to the
      * intersection of "currently valid" and "still selected".
      */
@@ -200,7 +200,7 @@ final class intervention_test extends \advanced_testcase {
         foreach ([$keep, $deselected, $alreadyreached] as $user) {
             $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
         }
-        // Test bugfix (B16 gate): this test's own docblock/intent is that $alreadyreached "does
+        // Test bugfix: this test's own docblock/intent is that $alreadyreached "does
         // not match the criterion at all (never a candidate to begin with)" -- but nothing had
         // ever actually given $alreadyreached a reach signal, so notviewed_userids() correctly
         // (per its own logic) counted them as a REAL notviewed candidate too, and send() rightly
@@ -221,7 +221,7 @@ final class intervention_test extends \advanced_testcase {
         );
 
         $this->assertSame(1, $result['sent']);
-        // Test bugfix (B16 gate): $sink was started BEFORE the enrol_user() calls above, so it
+        // Test bugfix: $sink was started BEFORE the enrol_user() calls above, so it
         // also captures this site's own automatic enrolment/welcome messages (one per student
         // enrolled -- entirely unrelated to this plugin), inflating the raw count. Filtering to
         // this plugin's own component isolates exactly what this test is actually about: how many
@@ -285,7 +285,7 @@ final class intervention_test extends \advanced_testcase {
         );
 
         $this->assertSame(1, $result['sent']);
-        // Test bugfix (B16 gate): same as test_send_revalidates_selection_against_current_state --
+        // Test bugfix: same as test_send_revalidates_selection_against_current_state --
         // $sink also captures this site's own automatic enrolment/welcome messages sent by the
         // enrol_user() calls above (unrelated to this plugin); filter to this plugin's own
         // component to isolate the actual intervention send this test cares about.
@@ -328,7 +328,7 @@ final class intervention_test extends \advanced_testcase {
             $course, $activity->cmid, intervention::CRITERION_NOTVIEWED,
             time() - (2 * DAYSECS), time() + DAYSECS, 0, [$reached->id], 'Subject', 'Body'
         ));
-        // Test bugfix (B16 gate): filter out this site's own automatic enrolment/welcome message
+        // Test bugfix: filter out this site's own automatic enrolment/welcome message
         // (unrelated to this plugin) the same way as the two tests above -- this test's real intent
         // is "this plugin sent no intervention message", not "the sink is empty".
         $ownmessages = array_filter(

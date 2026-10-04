@@ -39,7 +39,7 @@ final class config {
      * Now that {@see \local_datacurso_heatmap\local\state} tables hold durable daily/hourly
      * aggregates, raw logs only need to survive long enough to be merged, so new installs
      * default to a much shorter window. `db/upgrade.php` deliberately does NOT let this new
-     * default silently apply to a site that already had this plugin installed (DD10) — see the
+     * default silently apply to a site that already had this plugin installed — see the
      * upgrade step for details.
      */
     public const DEFAULT_RETENTION_DAYS = 14;

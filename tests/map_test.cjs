@@ -1,4 +1,4 @@
-/* Unit tests for the course-map cell selection module (B7 leftover 1.5/1.6 + B8 metric recolor). */
+/* Unit tests for the course-map cell selection module. */
 'use strict';
 
 const {test} = require('node:test');

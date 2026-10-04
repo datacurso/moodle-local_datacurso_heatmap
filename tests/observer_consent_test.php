@@ -24,7 +24,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/consent_fixtures.php');
 
 /**
- * The tool_policy acceptance observer (D8): queues one deduplicated withdrawal task.
+ * The tool_policy acceptance observer: queues one deduplicated withdrawal task.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

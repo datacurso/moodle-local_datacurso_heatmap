@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap\output;
 
 /**
- * Data-health panel template context (D15 tabs centralization).
+ * Data-health panel template context.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -84,7 +84,7 @@ final class health_panel_test extends \advanced_testcase {
     }
 
     /**
-     * Item d (polish round 2): a task running fine with simply no new events gets the milder
+     * Item d: a task running fine with simply no new events gets the milder
      * informational `nonewevents` notice (never the severe `stalelag` warning, which health.php
      * only sets when the task itself is not executing on schedule).
      */

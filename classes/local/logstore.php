@@ -22,7 +22,7 @@ defined('MOODLE_INTERNAL') || die();
  * Detects whether the standard logstore reader is available, and for how long.
  *
  * The aggregator's "alcance" (views) metric is sourced entirely from
- * `course_module_viewed` events in the standard logstore (D3): this class is the single place
+ * `course_module_viewed` events in the standard logstore: this class is the single place
  * that knows whether that source currently exists and how far back it reaches, so both the
  * aggregator (to skip the logstore stage cleanly) and, later, the report/health panel (to show a
  * partial-data notice) read the same detection logic instead of duplicating it.

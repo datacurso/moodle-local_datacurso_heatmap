@@ -25,7 +25,7 @@ use local_datacurso_heatmap\task\institutional_build_adhoc;
 use local_datacurso_heatmap\task\institutional_build_task;
 
 /**
- * Bounded cron build of the institutional view (institutional-view B1-B5, D2, D4).
+ * Bounded cron build of the institutional view.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -263,7 +263,7 @@ final class institutional_builder_test extends \advanced_testcase {
     }
 
     /**
-     * Skip until the release commit ships the catsnap table (design D8).
+     * Skip until the release commit ships the catsnap table.
      *
      * @return void
      */

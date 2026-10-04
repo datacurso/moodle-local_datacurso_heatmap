@@ -20,7 +20,7 @@ use local_datacurso_heatmap\task\digest_collect_adhoc;
 use local_datacurso_heatmap\task\digest_send_adhoc;
 
 /**
- * Weekly teacher digest (backlog #5): one aggregated notification per teacher per ISO week.
+ * Weekly teacher digest: one aggregated notification per teacher per ISO week.
  *
  * - Collection ({@see self::collect()}) walks the courses whose report was opened within
  *   {@see config::snapshot_keepdays()} (crev.lastviewed), by courseid cursor and under a deadline,

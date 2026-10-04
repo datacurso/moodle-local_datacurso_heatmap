@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Report export (design D5): {@see snapshot::set_serveonly()} must never let a MISSING view be
+ * Report export: {@see snapshot::set_serveonly()} must never let a MISSING view be
  * computed inline, however short the window, and must still queue exactly one adhoc rebuild.
  *
  * @package local_datacurso_heatmap

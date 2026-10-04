@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\local\viewkey;
 
 /**
- * Category rollup of the institutional view (institutional-view D3, R3, R4, R6, R7, R10).
+ * Category rollup of the institutional view.
  *
  * A catsnap row holds ADDITIVE sums over the category's own courses only; a page adds up the
  * rows of the subtree the viewer may see, so a capability prohibit on a subcategory simply drops

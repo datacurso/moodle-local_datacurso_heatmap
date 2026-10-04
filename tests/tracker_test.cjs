@@ -33,7 +33,7 @@ function harness(code = source, amd = false) {
         const key = target + ':' + name;
         listeners.set(key, [...(listeners.get(key) || []), fn]);
     };
-    // Frustration detection (spec P3) only ever looks inside '#region-main'. Its `contains()` is
+    // Frustration detection only ever looks inside '#region-main'. Its `contains()` is
     // exposed on the harness (`h.regionEl.contains`) so a test can simulate a click landing
     // outside the activity content region.
     const regionEl = {contains: () => true};

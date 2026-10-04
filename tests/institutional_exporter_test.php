@@ -109,7 +109,7 @@ final class institutional_exporter_test extends \advanced_testcase {
     /**
      * A real subtree rollup builds a document whose sections are, in order: Resumen,
      * Subcategorías, Cursos, Actividades frías, Política, Filtros -- and whose footerlabel is the
-     * category's own display name (design D7, generic pdf footer).
+     * category's own display name.
      */
     public function test_build_produces_the_six_sections_in_order_with_the_category_footer(): void {
         $manager = $this->getDataGenerator()->create_user();

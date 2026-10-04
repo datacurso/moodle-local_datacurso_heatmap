@@ -233,7 +233,7 @@ final class config_test extends \advanced_testcase {
         $this->assertEqualsCanonicalizing(['click', 'time'], config::track_types());
     }
 
-    /** The closed vocabulary a frustration event's element_kind must belong to (spec P3). */
+    /** The closed vocabulary a frustration event's element_kind must belong to. */
     public function test_valid_element_kinds_is_the_expected_closed_vocabulary(): void {
         $this->assertEqualsCanonicalizing(
             ['link', 'button', 'image', 'media', 'heading', 'text', 'formfield', 'embed', 'other'],

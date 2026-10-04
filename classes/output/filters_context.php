@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot_pending;
 
 /**
- * Per-tab filter-row presentation helpers (report-export design D2): moved VERBATIM from view.php's
+ * Per-tab filter-row presentation helpers: moved VERBATIM from view.php's
  * former global functions, so view.php stays a thin controller and export.php can reuse the same
  * period/summary labels. Each builds one piece of a tab's templates/tabfilters.mustache context.
  *
@@ -326,7 +326,7 @@ final class filters_context {
      *                              the "Mostrando: " prefix itself, added by the `filterssummary`
      *                              language string).
      * @param ?array $cohortctx {options, available, needsupdate}, or null when this tab has no cohort
-     *                          control at all (the calendar tab, spec P2/Cohort filter does not apply).
+     *                          control at all.
      * @param ?array $groupctx {@see self::group_options()} result, or null.
      * @param bool $hasmetric Whether this tab carries the metric selector (map only) -- its own
      *                        `metricoptions`/`currentmetric` are NOT built here: they depend on
@@ -408,7 +408,7 @@ final class filters_context {
             'hasmetric' => $hasmetric,
             'hascomparerange' => $comparectx !== null,
             'hascalnote' => $calnote,
-            // Student-consent change (design D13): null when the switch is off, N=0, or this tab
+            // Student-consent change: null when the switch is off, N=0, or this tab
             // has no access at all; otherwise {text} with either an exact count or "menos de K".
             'privacynote' => $privacynote,
             // Report-export change: the "Descargar" card's own export.php target, one per tab

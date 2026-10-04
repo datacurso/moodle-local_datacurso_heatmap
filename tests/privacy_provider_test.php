@@ -93,10 +93,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * Every personal field is declared to the privacy subsystem, for logs, daily, AND (B13) the
+     * Every personal field is declared to the privacy subsystem, for logs, daily, AND the
      * new interventions/intrecip tables -- `frustkind` is deliberately excluded (no userid, see
      * {@see \local_datacurso_heatmap\privacy\provider}'s own class docblock). This test predates the
-     * B13 registrations and was never run until this batch (B14's own PHPUnit gate), so it still
+     * B13 registrations and was never run until this batch, so it still
      * asserted the pre-B13 count/field lists; updated here to match, not weakened.
      */
     public function test_metadata_declares_all_personal_fields(): void {
@@ -258,7 +258,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * Seed one snapshot row for a course (report-snapshots).
+     * Seed one snapshot row for a course.
      *
      * @param int $courseid Course the row belongs to.
      * @return void
@@ -583,7 +583,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $keptcourse->id]));
     }
 
-    /** Create one intervention row (spec P4, inert until B15), owned by the given sender. */
+    /** Create one intervention row, owned by the given sender. */
     private function create_intervention(int $courseid, int $cmid, int $senderid, int $recipientcount = 3,
             ?int $returnedcount = null, ?int $closedat = null): \stdClass {
         global $DB;
@@ -602,7 +602,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         return $record;
     }
 
-    /** Create one intrecip row (spec P4, inert until B15). */
+    /** Create one intrecip row. */
     private function create_intrecip(int $interventionid, int $userid, ?int $returnedat = null): \stdClass {
         global $DB;
         $record = (object) [
@@ -616,7 +616,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
     /**
      * B13: a course an intervention was SENT in (never received) is discovered for the sender,
-     * and export never leaks a per-recipient list -- only the aggregate counts (design DD12).
+     * and export never leaks a per-recipient list -- only the aggregate counts.
      */
     public function test_intervention_sender_context_and_export(): void {
         $generator = $this->getDataGenerator();
@@ -748,7 +748,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $removed->id]));
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $kept->id]));
-        // The interventions rows themselves are never deleted by an erasure request (DD19).
+        // The interventions rows themselves are never deleted by an erasure request.
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]));
     }
 
@@ -765,7 +765,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $users = new userlist($context, 'local_datacurso_heatmap');
         provider::get_users_in_context($users);
 
-        // B14 fix: assertContains() does a strict in_array() check, and $teacher->id/$student->id
+        // assertContains() does a strict in_array() check, and $teacher->id/$student->id
         // come back from the data generator as numeric STRINGS (Moodle's user table id is not
         // cast to int the way get_users_in_context()'s own SQL-derived ids are -- add_from_sql()'s
         // wrapper query selects `u.id` fresh from {user} via get_records_sql(), whose array KEYS

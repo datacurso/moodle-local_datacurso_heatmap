@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap;
 use local_datacurso_heatmap\local\snapshot_status_endpoint;
 
 /**
- * Unit tests for {@see snapshot_status_endpoint} (Batch 4, design D12/"status endpoint mapping"):
+ * Unit tests for {@see snapshot_status_endpoint}:
  * `validate()`'s own input rules, and every documented exception-to-HTTP-status mapping in
  * `error_response()`. ajax/snapshot_status.php itself cannot be bootstrapped inside PHPUnit
  * (AJAX_SCRIPT, same constraint as {@see snapshot_status_guard_test}), which is exactly why this

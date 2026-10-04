@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap;
 
 /**
- * Source-order guard for ajax/snapshot_status.php (design/Enforcement #11): this AJAX_SCRIPT
+ * Source-order guard for ajax/snapshot_status.php: this AJAX_SCRIPT
  * entry point cannot be bootstrapped inside PHPUnit (same constraint documented in
  * {@see save_batch_guard_test}), so this test inspects the source text directly and asserts the
  * required statement order: `require_sesskey()` BEFORE `availability::require_enabled(...)`, which

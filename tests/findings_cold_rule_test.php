@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap\local;
 
 /**
- * The shared cold-activity rule (institutional-view D5): one pure helper, used by the teacher
+ * The shared cold-activity rule: one pure helper, used by the teacher
  * findings and by the institutional build, so the two can never drift.
  *
  * @package local_datacurso_heatmap

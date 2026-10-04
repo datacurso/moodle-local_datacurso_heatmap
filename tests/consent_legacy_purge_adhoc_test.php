@@ -25,7 +25,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/consent_fixtures.php');
 
 /**
- * The one-time legacy purge (D10): set-based per course, requeues on deadline, done flag.
+ * The one-time legacy purge: set-based per course, requeues on deadline, done flag.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

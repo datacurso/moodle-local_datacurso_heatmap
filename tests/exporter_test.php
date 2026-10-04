@@ -24,7 +24,7 @@ use local_datacurso_heatmap\output\report_page;
 
 /**
  * {@see exporter::build()} shapes each tab with the SAME public report_page builders the page
- * itself uses (design D3): one document per tab, "Filtros" always last (D9).
+ * itself uses: one document per tab, "Filtros" always last.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

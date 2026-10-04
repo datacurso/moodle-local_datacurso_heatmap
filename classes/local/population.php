@@ -20,7 +20,7 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * The trackable population of a course (or one of its groups): enrolled holders of the
- * `track` capability, minus anyone who also holds `viewreport` (DD4/DD5).
+ * `track` capability, minus anyone who also holds `viewreport`.
  *
  * The subtraction is deliberate belt-and-suspenders: the `track` capability's own archetypes
  * only grant it to the student role, so a default site never needs it, but a misconfigured role
@@ -107,7 +107,7 @@ final class population {
      * no one left to track, so "no trackable population" is the correct, safe answer here, not an
      * error.
      *
-     * Consent (D5): while the gate is on, the SAME enrolled query also carries the consent flag via
+     * Consent: while the gate is on, the SAME enrolled query also carries the consent flag via
      * CASE WHEN, so one query yields both the trackable ids and the excluded count, and every
      * denominator, k-anonymity check and cohort built on this population shrinks without being
      * touched. While the gate is off the SQL is exactly the pre-consent one.

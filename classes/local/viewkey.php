@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Snapshot window identity (design/Window identity): a viewkey is either a relative id
+ * Snapshot window identity: a viewkey is either a relative id
  * (`last7`, `last30`, `last90`, `prev7`, `prev30`, `prev90`, `start180`) or a custom
  * `c:YYYYMMDD-YYYYMMDD` range, always resolved against an EXPLICIT {@see \DateTimeZone}, never the
  * ambient user timezone -- this is what makes {@see \local_datacurso_heatmap\local\snapshot_builder}

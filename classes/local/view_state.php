@@ -18,7 +18,7 @@ namespace local_datacurso_heatmap\local;
 
 /**
  * The report's resolved request state: every tab's own period/group/cohort, the compare tab's
- * second range, the map metric and the compare sort (report-export design D1). Immutable, and the
+ * second range, the map metric and the compare sort. Immutable, and the
  * ONE parser shared by view.php and export.php, so an export reproduces exactly the view the
  * teacher is looking at.
  *
@@ -173,7 +173,7 @@ final class view_state {
                 'dateserror' => $datesresolved['error'],
                 'group' => $groupresolved['group'],
                 'grouperror' => $groupresolved['error'],
-                // The calendar tab has no cohort control (spec P2/Cohort filter does not apply).
+                // The calendar tab has no cohort control.
                 'cohort' => $tabname === 'calendar' ? null : $cohort((string) $get($prefix . 'cohort', $legacycohort)),
             ];
         }
@@ -299,7 +299,7 @@ final class view_state {
     }
 
     /**
-     * Resolve the compare-with range (moved verbatim from view.php). Item 2 (polish round 2): a
+     * Resolve the compare-with range (moved verbatim from view.php). Item 2: a
      * teacher who never touched the compare inputs gets the previous period of equal length,
      * never the "choose two ranges" error, which is reserved for a range they actually SUBMITTED.
      * Overlap with the current period is NOT detected here: {@see report::compare()} validates it

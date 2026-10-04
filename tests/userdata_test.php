@@ -25,7 +25,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/consent_fixtures.php');
 
 /**
- * The shared per-user delete helper (D9) and the set-based legacy purge (D10).
+ * The shared per-user delete helper and the set-based legacy purge.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

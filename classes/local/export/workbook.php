@@ -30,7 +30,7 @@ global $CFG;
 require_once($CFG->libdir . '/excellib.class.php');
 
 /**
- * A {@see \MoodleExcelWorkbook} that can {@see self::save()} straight to a file (design D6/D8):
+ * A {@see \MoodleExcelWorkbook} that can {@see self::save()} straight to a file:
  * {@see \MoodleExcelWorkbook::close()} always emits HTTP headers and streams to `php://output`
  * itself, which is untestable and wrong for a writer that must hand a plain file path to
  * `send_file()`. This subclass never calls close() at all -- it drives the SAME protected

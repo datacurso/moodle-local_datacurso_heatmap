@@ -24,7 +24,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/consent_fixtures.php');
 
 /**
- * Snapshot settings hash under the consent gate (D7).
+ * Snapshot settings hash under the consent gate.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

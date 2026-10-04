@@ -20,7 +20,7 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * Grade-based cohorts: "high" and "at risk" buckets of the trackable population, computed over
- * the course's own aggregate grade item (spec P1/Cohorts).
+ * the course's own aggregate grade item.
  *
  * A student with no final grade for the course is excluded from BOTH buckets — this is enforced
  * simply by never selecting them (the underlying SQL filters `finalgrade IS NOT NULL`), not by a
@@ -28,7 +28,7 @@ defined('MOODLE_INTERNAL') || die();
  *
  * Every bucket is subject to k-anonymity ({@see config::min_cohort_size()}): a bucket with fewer
  * contributing students than the configured floor is returned with its `userids` emptied and
- * `suppressed` set, rather than partial/inferred data (spec P1/k-Anonymity Suppression).
+ * `suppressed` set, rather than partial/inferred data.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -89,7 +89,7 @@ final class cohorts {
     }
 
     /**
-     * Cohort selector metadata WITHOUT userids (report-snapshots change): the persisted
+     * Cohort selector metadata WITHOUT userids: the persisted
      * `cohortmeta` snapshot must never carry per-student identity (spec/Privacy), unlike
      * {@see self::compute()}'s own `userids`, which report::matrix() still needs for its per-cohort
      * filtering and is never itself persisted.

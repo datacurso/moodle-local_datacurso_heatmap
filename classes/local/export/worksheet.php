@@ -22,7 +22,7 @@ use PhpOffice\PhpSpreadsheet\Cell\CellAddress;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 /**
- * A {@see \MoodleExcelWorksheet} with freeze panes (design D6): the core wrapper has no such
+ * A {@see \MoodleExcelWorksheet} with freeze panes: the core wrapper has no such
  * method at all, only the underlying PhpOffice\PhpSpreadsheet\Worksheet it already holds as its
  * own PROTECTED `$worksheet` member -- stable across 4.5-5.1 (verified by reading this Moodle
  * checkout's own excellib.class.php), so this subclass reaches it directly rather than

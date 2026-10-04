@@ -30,7 +30,7 @@ use local_datacurso_heatmap\local\snapshot_builder;
  * Customdata: `{courseid, groupid, tz, lang, mode: 'bundle'|'custom', viewkey?}`. `'bundle'` rebuilds
  * the whole groupid=0 standard bundle via {@see snapshot_builder::build_course()}; `'custom'`
  * recomputes and persists exactly ONE full viewkey (any group, standard id or custom range alike).
- * Deliberately does NOT take the aggregate lock (design/New classes): it is a lightweight, per-key
+ * Deliberately does NOT take the aggregate lock: it is a lightweight, per-key
  * rebuild, never a full re-aggregation.
  *
  * @package local_datacurso_heatmap
@@ -68,7 +68,7 @@ class snapshot_build_adhoc extends \core\task\adhoc_task {
         if (!$course) {
             return;
         }
-        // Availability (design/Enforcement #8): a queued build for a course disabled after it was
+        // Availability: a queued build for a course disabled after it was
         // queued simply no-ops; it is never re-queued (there is nothing to retry).
         if (!availability::is_enabled((int) $course->id, (int) $course->category)) {
             return;

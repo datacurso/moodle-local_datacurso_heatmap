@@ -15,7 +15,7 @@
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Poll endpoint for a "Calculando…" tab (report-snapshots change): whether the adhoc build queued
+ * Poll endpoint for a "Calculando…" tab: whether the adhoc build queued
  * by {@see \local_datacurso_heatmap\local\snapshot::fetch()} has finished yet.
  *
  * @package local_datacurso_heatmap

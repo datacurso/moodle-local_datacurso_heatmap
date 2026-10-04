@@ -15,7 +15,7 @@
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Send a follow-up intervention (spec P4): full server-side revalidation against the CURRENT
+ * Send a follow-up intervention: full server-side revalidation against the CURRENT
  * database state happens inside {@see \local_datacurso_heatmap\local\intervention::send()}, never
  * here -- this endpoint only decodes the request and translates the resulting exceptions into
  * response codes, same shape as every other endpoint in this directory.

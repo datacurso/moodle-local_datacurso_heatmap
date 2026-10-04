@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 
 /**
- * The public report_page builders (report-export design D3/Interfaces) are exactly what
+ * The public report_page builders are exactly what
  * {@see report_page::export_for_template()} composes, so the export (Batch 2) shapes data with
  * the SAME code the page renders -- parity by construction.
  *

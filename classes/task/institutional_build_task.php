@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;
 
 /**
- * Nightly build of the institutional view (institutional-view B1, B2), db/tasks.php.
+ * Nightly build of the institutional view, db/tasks.php.
  *
  * Builds only the categories a manager opened recently, under
  * {@see config::institutional_timelimit()} and the shared compute slots; any remainder continues

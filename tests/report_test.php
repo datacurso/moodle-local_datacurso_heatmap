@@ -35,7 +35,7 @@ final class report_test extends \advanced_testcase {
      * otherwise clear it, so a stale entry from an earlier test can leak in here whenever Moodle's
      * PHPUnit id-reset makes two tests' courses share the same numeric id.
      *
-     * Perf P0: {@see report::$matrixcache} is the same kind of process-lifetime static (added so
+     * {@see report::$matrixcache} is the same kind of process-lifetime static (added so
      * matrix() only pays for one MUC-cache round trip per distinct args per request); it needs the
      * same explicit reset for the same reason -- resetAfterTest() rolls back the DB and purges the
      * MUC cache, but never touches a plain PHP static array.
@@ -108,7 +108,7 @@ final class report_test extends \advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        // Course-page row (cmid 0, DD1) already carries the max of the two raw scroll samples
+        // Course-page row already carries the max of the two raw scroll samples
         // (80 and 50) an aggregator merge would have produced; the daily table stores one row per
         // (course, cm, user, day), not one per raw event.
         $this->insert_daily($course->id, $user->id, $activity->cmid, 1, 12, 0);
@@ -147,7 +147,7 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * Pre-upgrade fallback: without the daily table (a live site before B6's lock window), the
+     * Pre-upgrade fallback: without the daily table, the
      * report must still work by reading raw logs directly, uncached, exactly as it did before B4.
      */
     public function test_falls_back_to_raw_logs_without_daily_schema(): void {
@@ -188,7 +188,7 @@ final class report_test extends \advanced_testcase {
         }
     }
 
-    /** A cache hit is reused until the aggregation revision changes (D6). */
+    /** A cache hit is reused until the aggregation revision changes. */
     public function test_cache_invalidates_only_on_aggregation_revision(): void {
         global $DB;
         $this->resetAfterTest();
@@ -273,7 +273,7 @@ final class report_test extends \advanced_testcase {
         $this->assertSame([], $data['modules']);
     }
 
-    /** DD14 matrix: separate groups and a cohort filter compose (spec P1/Combined filtering). */
+    /** DD14 matrix: separate groups and a cohort filter compose. */
     public function test_matrix_group_and_cohort_combined(): void {
         global $DB;
         $this->resetAfterTest();
@@ -307,7 +307,7 @@ final class report_test extends \advanced_testcase {
         $this->assertSame(2, $matrix['metrics'][$activity->cmid]['views']);
     }
 
-    /** Matrix never filters by the viewing teacher's own uservisible (spec P1/Hidden-restricted). */
+    /** Matrix never filters by the viewing teacher's own uservisible. */
     public function test_matrix_includes_hidden_activity_data(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -338,7 +338,7 @@ final class report_test extends \advanced_testcase {
         $this->assertSame([], $matrix['metrics']);
     }
 
-    /** A cm with zero rows in the period never appears in `metrics` (DD21: explicit no-data). */
+    /** A cm with zero rows in the period never appears in `metrics`. */
     public function test_matrix_omits_cm_with_no_rows(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -398,7 +398,7 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * B10 bugfix: {@see report::compute_matrix()}'s query groups by (cmid, userid), so `cmid`
+     * {@see report::compute_matrix()}'s query groups by (cmid, userid), so `cmid`
      * alone is NOT a unique key across the resultset. `$DB->get_records_sql()` keys its return
      * array by the first selected column and silently drops every row but the last one sharing
      * that key (only a debugging() notice, never a fatal) — on any activity with more than one
@@ -586,7 +586,7 @@ final class report_test extends \advanced_testcase {
      *
      * @param int $courseid Course ID.
      * @param int $userid User ID.
-     * @param int $cmid Module ID, or 0 for the course page (DD1).
+     * @param int $cmid Module ID, or 0 for the course page.
      * @param int $clicks Click count.
      * @param int $seconds Summed seconds.
      * @param int $maxscroll Maximum scroll depth percentage.
@@ -619,7 +619,7 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * Insert a daily row carrying only `views` (D3/logstore-merged reach), for matrix() tests.
+     * Insert a daily row carrying only `views`, for matrix() tests.
      *
      * @param int $courseid Course ID.
      * @param int $userid User ID.

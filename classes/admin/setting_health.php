@@ -21,7 +21,7 @@ use local_datacurso_heatmap\output\health_panel;
 
 /**
  * A read-only, lazily-rendered "Data health" panel embedded as a tab of the
- * `local_datacurso_heatmap` admin settings page (D15 tabs centralization).
+ * `local_datacurso_heatmap` admin settings page.
  *
  * `settings.php` is parsed on almost every admin page to build the admin tree and to answer admin
  * search, so anything this class does at construct time, or via {@see self::get_setting()} /

@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap\output;
 
 /**
- * Template context for the data-health panel (D15): raw/daily/hourly counts, aggregation lag,
+ * Template context for the data-health panel: raw/daily/hourly counts, aggregation lag,
  * backfill progress, logstore state, last purge and a retention recommendation.
  *
  * Takes an already-built {@see \local_datacurso_heatmap\local\health::summary()} array rather than
@@ -75,7 +75,7 @@ final class health_panel implements \renderable, \templatable {
             $notices[] = ['message' => get_string(
                 'health:notice:lowerretention', 'local_datacurso_heatmap', $summary['retentionrecommendation'])];
         }
-        // Item d (polish round 2): the aggregation task is running fine, there is simply nothing
+        // Item d: the aggregation task is running fine, there is simply nothing
         // new to merge -- an informational notice, never the severe `stalelag` warning above
         // (which now means the task itself is not executing on schedule).
         if (!empty($summary['rawtsnonewevents'])) {

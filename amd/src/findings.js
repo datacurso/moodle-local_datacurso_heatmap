@@ -27,7 +27,7 @@
  *   'section'`, carrying that finding's own already-rendered text along so the drawer can show
  *   the SPECIFIC finding that was clicked (a section can have more than one finding card).
  * - A card with neither (should not normally happen) is left non-interactive: nothing here ever
- *   navigates to or acts on the course either way (spec P1/Report Never Navigates, reused for P2).
+ *   navigates to or acts on the course either way.
  *
  * A11y fix (tech debt): the card itself is a plain `<li>` (list semantics preserved for assistive
  * tech); the real interactive element is the `<button type="button">` templates/findings.mustache

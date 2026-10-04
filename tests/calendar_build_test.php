@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap\local;
 
 /**
- * UI round 8 (binding decision, replaces UX round 7's two-mode design): {@see calendar::build()}
+ * UI round 8: {@see calendar::build()}
  * always returns one row per REAL calendar date now -- the old weekday-averaged `weekly` fallback
  * is gone. A range longer than {@see calendar::MAX_RANGE_DAYS} is clamped (never thrown), and
  * {@see calendar::daily_trend()} provides the distinct-active-student trend the chart below the

@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\refresh;
 use local_datacurso_heatmap\task\aggregate_now_adhoc;
 
 /**
- * "Actualizar ahora" request handling: capability gate and per-course throttle (D7/DD11).
+ * "Actualizar ahora" request handling: capability gate and per-course throttle.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

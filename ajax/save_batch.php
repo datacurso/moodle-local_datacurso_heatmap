@@ -25,7 +25,7 @@
 define('AJAX_SCRIPT', true);
 
 // Ask Moodle to release the session lock as soon as it can, regardless of whether
-// $CFG->enable_read_only_sessions is enabled site-wide (D5/DD23). This must be defined before
+// $CFG->enable_read_only_sessions is enabled site-wide. This must be defined before
 // config.php is included; the explicit write_close() call below (right after sesskey validation)
 // is what actually releases the lock even on a site where the setting above is off.
 define('READ_ONLY_SESSION', true);

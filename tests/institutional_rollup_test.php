@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\snapshot;
 
 /**
- * Category rollup of the institutional view (institutional-view R3, R4, R6, R7, R10; D3).
+ * Category rollup of the institutional view.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

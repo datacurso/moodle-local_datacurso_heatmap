@@ -63,7 +63,7 @@ if ($hassiteconfig) {
         'local_datacurso_heatmap/tracktypes',
         get_string('setting:tracktypes', 'local_datacurso_heatmap'),
         get_string('setting:tracktypes_desc', 'local_datacurso_heatmap'),
-        // Frustration (spec P3) defaults OFF, unlike the others: it is new, and stays inert until
+        // Frustration defaults OFF, unlike the others: it is new, and stays inert until
         // the element_kind schema exists regardless (config::frustration_schema_ready()) -- an
         // admin should still opt in deliberately once it becomes available.
         ['click' => 1, 'scroll' => 1, 'time' => 1, 'frustration' => 0],
@@ -99,7 +99,7 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
-    // Weekly teacher digest (backlog #5). On by default: see config::digest_enabled().
+    // Weekly teacher digest. On by default: see config::digest_enabled().
     $general->add(new admin_setting_configcheckbox(
         'local_datacurso_heatmap/digestenabled',
         get_string('setting:digestenabled', 'local_datacurso_heatmap'),
@@ -115,7 +115,7 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
-    // Institutional view (backlog #7): the kill switch plus its build budget. On by default; see
+    // Institutional view: the kill switch plus its build budget. On by default; see
     // config::institutional_enabled()/institutional_batch()/institutional_timelimit() for the
     // clamps. The page and category nav node itself are gated on this setting at request time
     // (never here: no DB read may happen at settings.php parse time), so the admin externalpage
@@ -311,7 +311,7 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
-    // Report snapshots (report-snapshots change): plain settings, no upgrade step. The kill switch
+    // Report snapshots: plain settings, no upgrade step. The kill switch
     // defaults ON; config::snapshots_enabled() also treats "never saved" as on, and the whole layer
     // stays inert until its own tables exist (snapshot::available()).
     $retention->add(new admin_setting_configcheckbox(
@@ -375,7 +375,7 @@ if ($hassiteconfig) {
         $settings->add_tab($cohorts);
     }
 
-    // ---- Tab 5: Salud de datos (D15) ----
+    // ---- Tab 5: Salud de datos ----
     // Site-admin only, deliberately not gated by 'local/datacurso_heatmap:viewreport' since it
     // reports plugin-wide operational state, not any one course's data -- consistent with the
     // capability this tab's settings page (and the whole $hassiteconfig block) is already under.
@@ -402,7 +402,7 @@ if ($hassiteconfig) {
 
     $ADMIN->add('localplugins', $settings);
 
-    // Institutional view (backlog #7): a Reports-tree entry point for the site-wide page
+    // Institutional view: a Reports-tree entry point for the site-wide page
     // (categoryid=0). Category-scoped access instead goes through the category's own settings
     // navigation (lib.php's extend_navigation_category_settings). Always registered -- the kill
     // switch is checked by institutional.php itself at request time, never here.

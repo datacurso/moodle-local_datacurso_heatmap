@@ -21,7 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/consent_fixtures.php');
 
 /**
- * Finding — Submitted Without Material (materialskipped, backlog #3).
+ * Finding — Submitted Without Material.
  *
  * Timeline used by every test: the report window is [today - 10 days, today + 1 day), the
  * course's tracking coverage starts at today - 8 days, and a "normal" submission happens at

@@ -74,7 +74,7 @@ class observer {
     }
 
     /**
-     * React to a tool_policy acceptance being created or updated (D8).
+     * React to a tool_policy acceptance being created or updated.
      *
      * tool_policy has no separate decline or revoke event: a first-time decline fires
      * acceptance_created with status 0, a revoke fires acceptance_updated with status 0. Only a

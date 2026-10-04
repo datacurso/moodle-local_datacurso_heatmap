@@ -21,7 +21,7 @@
  * templates/tabfilters.mustache): the "Periodo" preset chips, the "Estudiantes" cohort segmented
  * control and the "Grupo" select all submit THEIR OWN form immediately on change (there is no
  * generic "Apply filters" button on a JS-enabled page). Only the metric switch itself is required
- * to avoid a reload (spec P1); every other control here is a plain GET submit, same as before, the
+ * to avoid a reload; every other control here is a plain GET submit, same as before, the
  * only difference is WHO triggers it (JS on change, instead of a manual button click) and which of
  * the (now possibly several, one per tab) forms it submits.
  *

@@ -1,4 +1,4 @@
-/* Unit tests for the metric-select-to-dchm:metric wiring (spec P1/Metric Selector, B8) and the
+/* Unit tests for the metric-select-to-dchm:metric wiring and the
  * round-4 UX rescope's per-tab auto-submitting filters forms. */
 'use strict';
 

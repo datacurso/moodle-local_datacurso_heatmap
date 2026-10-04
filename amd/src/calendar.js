@@ -14,7 +14,7 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * 7x24 calendar (spec P2, D8): the table itself is fully accessible without JavaScript (a real
+ * 7x24 calendar: the table itself is fully accessible without JavaScript (a real
  * <table>, <th scope="row">/<th scope="col"> headers), so a screen reader announces "day, hour,
  * value" for every cell natively while navigating the table -- no per-cell tabindex or aria-label
  * is needed (round-9 perf/a11y fix: 744 of those on a 31x24 grid made every keyboard user Tab 744

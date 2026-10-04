@@ -15,7 +15,7 @@
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Legacy data-health admin page (D15). The panel itself now lives as the "Salud de datos" tab of
+ * Legacy data-health admin page. The panel itself now lives as the "Salud de datos" tab of
  * the centralized settings page (settings.php), so anyone still holding this URL -- a bookmark,
  * an old link in a doc, `$ADMIN` history -- is sent straight there instead of seeing a 404 or a
  * duplicate copy of the panel.

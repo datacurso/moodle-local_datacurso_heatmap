@@ -422,7 +422,7 @@ final class institutional_exporter {
 
     /**
      * "Filtros": the document's own header lines as a plain label/value list, same pattern as the
-     * course exports' own {@see exporter}'s filtros section (design D9: always last).
+     * course exports' own {@see exporter}'s filtros section.
      *
      * @param array<int, array{label: string, value: string}> $headerlines Header lines.
      * @return section

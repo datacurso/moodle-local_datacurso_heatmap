@@ -15,7 +15,7 @@
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * "Actualizar ahora" endpoint (D7): queues an on-demand incremental aggregation run.
+ * "Actualizar ahora" endpoint: queues an on-demand incremental aggregation run.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

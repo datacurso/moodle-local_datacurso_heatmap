@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local\export;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Renders a neutral {@see document} into a real xlsx file (design D6/D9/D10). One {@see section}
+ * Renders a neutral {@see document} into a real xlsx file. One {@see section}
  * becomes one sheet, in the SAME order {@see exporter::build()} produced them -- the caller
  * (exporter) is the one that decides sheet order/content, this class is purely mechanical layout.
  *
@@ -120,7 +120,7 @@ final class xlsx_writer {
         $lastcol = max(0, count($section->columns) - 1);
 
         // Item 1: EVERY header line here (never just the first 4) -- except on the "Filtros"
-        // sheet, whose own rows ARE that same metadata (design D9); showing this list there too
+        // sheet, whose own rows ARE that same metadata; showing this list there too
         // would duplicate it as both a list AND a table on the same sheet.
         if ($section->key !== 'filtros') {
             foreach ($document->headerlines as $line) {

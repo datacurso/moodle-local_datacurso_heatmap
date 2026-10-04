@@ -206,7 +206,7 @@ final class exporter {
         ];
         $lines[] = ['label' => get_string('export:filter:privacy', 'local_datacurso_heatmap'), 'value' => (string) config::min_cohort_size()];
 
-        // Student-consent change (design D13/prompt): the SAME teacher-facing exclusion note that
+        // Student-consent change: the SAME teacher-facing exclusion note that
         // renders on screen, folded into the Filtros sheet -- null (nothing added) when the switch
         // is off or nobody is excluded, exactly like report_page::privacy_note()'s own callers.
         $consentnote = report_page::privacy_note($course->id, $groupid);
@@ -218,7 +218,7 @@ final class exporter {
     }
 
     /**
-     * Build a "Filtros" section from the document's own header lines (design D9: last sheet).
+     * Build a "Filtros" section from the document's own header lines.
      *
      * @param array<int, array{label: string, value: string}> $headerlines Header lines.
      * @return section
@@ -238,7 +238,7 @@ final class exporter {
     }
 
     /**
-     * MAP tab: report_page::map_context() already fetches through report::matrix() (D3), and
+     * MAP tab: report_page::map_context() already fetches through report::matrix(), and
      * throws {@see snapshot_pending} the same way the page itself would (uncaught here).
      */
     private static function build_map(view_state $state, report_page $reportpage, \renderer_base $output): document {

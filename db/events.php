@@ -18,7 +18,7 @@
  * Core events observed by DataCurso Heatmap.
  *
  * The two `tool_policy` observers below were added by the student-consent change (0.8.0,
- * 2026100200), moved here from the now-removed `db/events.php.pending` at bump time (design D8).
+ * 2026100200), moved here from the now-removed `db/events.php.pending` at bump time.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -32,7 +32,7 @@ $observers = [
         'eventname' => '\\core\\event\\course_deleted',
         'callback' => '\\local_datacurso_heatmap\\observer::course_deleted',
     ],
-    // Consent withdrawal (D8): tool_policy has no decline/revoke event of its own, both show up as
+    // Consent withdrawal: tool_policy has no decline/revoke event of its own, both show up as
     // an acceptance with status 0. Run after commit, the callback only queues an ad-hoc task.
     [
         'eventname' => '\\tool_policy\\event\\acceptance_created',

@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap\task;
 
 /**
- * On-demand aggregation, queued by the "actualizar ahora" control (D7/ajax/refresh.php, B4).
+ * On-demand aggregation, queued by the "actualizar ahora" control.
  *
  * Intentionally NOT registered in db/tasks.php: Moodle only registers scheduled tasks there, and
  * ad-hoc tasks like this one are queued directly via

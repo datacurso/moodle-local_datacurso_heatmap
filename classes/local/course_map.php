@@ -20,9 +20,9 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * Builds the report's own, format-agnostic course map: a tree of sections and course modules
- * derived purely from {@see get_fast_modinfo()} (DD13), never from the course format's own HTML
+ * derived purely from {@see get_fast_modinfo()}, never from the course format's own HTML
  * renderer. This class only produces STRUCTURE (which cms exist, how they nest, whether they are
- * hidden/restricted) — heat metrics are attached separately by the report/matrix layer (B8), so
+ * hidden/restricted) — heat metrics are attached separately by the report/matrix layer, so
  * every `cms` entry below carries a `metrics` key that is always `null` here.
  *
  * Two output modes:
@@ -30,11 +30,11 @@ defined('MOODLE_INTERNAL') || die();
  *   with native delegated subsections ({@see \core_course\section_info::is_delegated()},
  *   `mod_subsection`) all resolve to the same shape — a flat or nested list of sections, because
  *   {@see \core_course\course_modinfo::get_listed_section_info_all()} already strips delegated
- *   sections out of the top level regardless of which course format owns them (DD13). A course
+ *   sections out of the top level regardless of which course format owns them. A course
  *   format's own tabs/tiles/blocks are a rendering choice made later by the report's own
  *   templates over this same data, not something this class needs to know about.
  * - `single`: `format_singleactivity` and `format_social` have no meaningful section list for a
- *   teacher-facing heat report (D13) — every trackable cm in the course is flattened into `cms`
+ *   teacher-facing heat report — every trackable cm in the course is flattened into `cms`
  *   with no section nesting, and `singlecmid` points at the first one found.
  *
  * A course module that itself delegates a section (currently only `mod_subsection`) never
@@ -47,7 +47,7 @@ defined('MOODLE_INTERNAL') || die();
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class course_map {
-    /** @var string[] Course formats with no meaningful section list for this report (D13). */
+    /** @var string[] Course formats with no meaningful section list for this report. */
     private const SINGLE_MODE_FORMATS = ['singleactivity', 'social'];
 
     /**
@@ -131,7 +131,7 @@ final class course_map {
      *
      * `visible` reflects the plain hide/show toggle ({@see \core_course\cm_info::$visible}), not
      * the current viewer's own access: a teacher viewing the map must still see a marker for an
-     * activity that is hidden or restricted from students (spec P1/Hidden-restricted), even though
+     * activity that is hidden or restricted from students, even though
      * `cm_info::$uservisible` would already be true for them personally.
      *
      * @param array $cms Accumulator, passed by reference.

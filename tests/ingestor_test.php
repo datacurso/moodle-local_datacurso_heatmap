@@ -420,7 +420,7 @@ final class ingestor_test extends \advanced_testcase {
     /**
      * Once the schema genuinely exists (a transient, self-cleaning test-only DDL change, never a
      * change to install.xml/upgrade.php), a valid rage-click event is stored with its element_kind
-     * and nothing else identifying (spec P3/No Selector or Text Ever Stored).
+     * and nothing else identifying.
      */
     public function test_rageclick_stored_with_element_kind_once_schema_exists(): void {
         global $DB;
@@ -477,7 +477,7 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
-     * Closed Vocabulary Enforcement (spec P3): an element_kind outside config::VALID_ELEMENT_KINDS
+     * Closed Vocabulary Enforcement: an element_kind outside config::VALID_ELEMENT_KINDS
      * is rejected, even once the schema exists.
      */
     public function test_unknown_element_kind_rejected_once_schema_exists(): void {
@@ -505,7 +505,7 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
-     * No Selector or Text Ever Stored (spec P3): a frustration event without cmid is rejected --
+     * No Selector or Text Ever Stored: a frustration event without cmid is rejected --
      * unlike scroll/time, there is no course-page equivalent for a specific element's frustration.
      */
     public function test_frustration_event_without_cmid_rejected_once_schema_exists(): void {

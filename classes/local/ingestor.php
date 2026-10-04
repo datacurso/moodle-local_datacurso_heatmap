@@ -32,14 +32,14 @@ final class ingestor {
      *
      * Was 60 when the tracker flushed one row every ~20s tick (accumulated time could never
      * exceed one short interval). Now that the tracker accumulates per-activity time client-side
-     * and flushes once per {@see config::flush_interval()} (default 60s, D5/D10), a single row can
+     * and flushes once per {@see config::flush_interval()}, a single row can
      * legitimately represent up to one hour of continuous, uninterrupted activity on one cm — the
      * client itself caps accumulated seconds at this same value before enqueueing a row.
      */
     private const MAX_TIME_VALUE = 3600;
 
     /**
-     * @var int Minimum clicks in a rage-click burst (spec P3: "≥3 clicks... in <1 second").
+     * @var int Minimum clicks in a rage-click burst.
      *
      * The tracker itself only ever sends a 'rageclick' once a burst crosses this threshold; this
      * is the server-side floor on the reported burst size, defense in depth against a modified or
@@ -53,7 +53,7 @@ final class ingestor {
     /**
      * @var array<string,string> Maps a raw `event_type` to the {@see config::VALID_TRACK_TYPES}
      * category an administrator actually toggles. 'rageclick' and 'deadclick' are both raw event
-     * types belonging to the single 'frustration' category (spec P3): there is no admin setting
+     * types belonging to the single 'frustration' category: there is no admin setting
      * to enable one without the other.
      */
     private const EVENT_CATEGORY = [
@@ -115,7 +115,7 @@ final class ingestor {
         $now = time();
         $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();
         $trackedtypes = \local_datacurso_heatmap\local\config::track_types();
-        // The element_kind column (spec P3) does not exist yet on this batch's schema (it lands
+        // The element_kind column does not exist yet on this batch's schema (it lands
         // with the B13/B14 bump) -- gate whether we even attempt to set that property on the
         // record, so a frustration event never fails a live insert against a column that is not
         // there. See config::frustration_schema_ready().
@@ -231,7 +231,7 @@ final class ingestor {
             throw new \invalid_parameter_exception('Invalid heatmap activity.');
         }
 
-        // Closed Vocabulary Enforcement (spec P3): only for frustration events, and only this
+        // Closed Vocabulary Enforcement: only for frustration events, and only this
         // coarse category -- never a selector, DOM path or text content -- is ever accepted.
         $elementkind = null;
         if ($isfrustration) {

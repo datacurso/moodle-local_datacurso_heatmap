@@ -203,7 +203,7 @@ final class observer_test extends \advanced_testcase {
     }
 
     /**
-     * Seed one snapshot row for a course (report-snapshots).
+     * Seed one snapshot row for a course.
      *
      * @param int $courseid Course the row belongs to.
      * @return void

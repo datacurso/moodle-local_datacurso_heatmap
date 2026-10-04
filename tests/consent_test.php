@@ -55,7 +55,7 @@ final class consent_test extends \advanced_testcase {
     }
 
     /**
-     * Truth table (D1): required tracks only status 1; objection tracks all but status 0.
+     * Truth table: required tracks only status 1; objection tracks all but status 0.
      *
      * @dataProvider evaluate_provider
      * @param string $mode Mode.
@@ -120,7 +120,7 @@ final class consent_test extends \advanced_testcase {
     }
 
     /**
-     * Parity (D1/D2): is_consented() and sql_filter() agree for every user state in both modes.
+     * Parity: is_consented() and sql_filter() agree for every user state in both modes.
      *
      * @dataProvider mode_provider
      * @param string $mode Mode.
@@ -247,7 +247,7 @@ final class consent_test extends \advanced_testcase {
     }
 
     /**
-     * Memo (D4): one query per user, flushed when the config key changes and by reset_cache().
+     * Memo: one query per user, flushed when the config key changes and by reset_cache().
      *
      * @return void
      */
@@ -279,7 +279,7 @@ final class consent_test extends \advanced_testcase {
         \tool_policy\api::decline_policies($version->get('id'), (int) $user->id);
         $this->assertSame(0, consent::status((int) $user->id));
 
-        // The key-based flush (D4) still works independently on top of that: changing the mode
+        // The key-based flush still works independently on top of that: changing the mode
         // keeps returning the correct (already-fresh) value.
         set_config('consentmode', 'objection', 'local_datacurso_heatmap');
         $this->assertSame(0, consent::status((int) $user->id));

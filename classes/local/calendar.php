@@ -19,13 +19,13 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * 7x24 activity calendar (spec P2/7x24 Calendar, D8): reads only from
- * `local_datacurso_heatmap_hourly`, which never carries userids (D8) — this class deals purely in
+ * 7x24 activity calendar: reads only from
+ * `local_datacurso_heatmap_hourly`, which never carries userids — this class deals purely in
  * distinct-active-user counts already aggregated per (course, group, closed hour) by
  * {@see aggregator::stage_hourly()}. The cohort filter deliberately never applies here (spec
  * P2/Cohort filter does not apply): hourly has no per-user grain to filter by cohort with.
  *
- * UI round 8 (binding decision, replaces UX round 7's two-mode design): the weekday-AVERAGED
+ * UI round 8: the weekday-AVERAGED
  * `weekly` fallback mode is gone entirely -- {@see self::build()} now always returns one row per
  * REAL calendar date (`mode` is always `date`), because the caller ({@see \local_datacurso_heatmap\local\report}
  * date_filters()/view.php) enforces {@see \local_datacurso_heatmap\local\report::MAX_CALENDAR_RANGE_DAYS}
@@ -97,7 +97,7 @@ final class calendar {
             $rows[] = (object) ['hourstart' => (int) $hourstart, 'activeusers' => (int) $activeusers];
         }
         $timezone = \core_date::get_user_timezone_object();
-        // Report-snapshots (design/Calendar payload): the grid itself is rendered HERE, at view time,
+        // Report-snapshots: the grid itself is rendered HERE, at view time,
         // with the viewer's own timezone and the LIVE aggregation watermark, so a persisted payload
         // never freezes "no data" cells that have since been aggregated.
         $coveredto = (int) state::get('wm_hour', 0);
@@ -204,7 +204,7 @@ final class calendar {
     /**
      * Distinct active-student daily trend (UI round 8): one point per REAL calendar day in
      * [$start, $end), counting DISTINCT trackable user ids active that day from
-     * {@see \local_datacurso_heatmap_daily} (D3/D6 aggregate, never raw logs). Group scoping reuses
+     * {@see \local_datacurso_heatmap_daily}. Group scoping reuses
      * the exact same access rules as everywhere else in this report -- {@see population
      * ::trackable_userids()} already resolves "who counts" for this (course, group) pair, and this
      * method intersects it against the daily rows in PHP, rather than re-deriving a group filter in
@@ -309,7 +309,7 @@ final class calendar {
     }
 
     /**
-     * Build one row per REAL calendar date in [$start, $end) (UX round 7 `date` mode): every cell
+     * Build one row per REAL calendar date in [$start, $end): every cell
      * is the EXACT `activeusers` recorded for that date+hour (never averaged), so a teacher looking
      * at "the last 7 days" sees those 7 actual dates, in order, each with its own real numbers.
      *

@@ -22,7 +22,7 @@ use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\userdata;
 
 /**
- * One-time purge of data collected before the consent gate was turned on (D10), queued only by
+ * One-time purge of data collected before the consent gate was turned on, queued only by
  * the admin's explicit "delete" choice on the Privacidad tab.
  *
  * Set-based per COURSE, never per user: one DELETE per table and course removes every row whose

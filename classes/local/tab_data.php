@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap\local;
 
 /**
- * Loads ONE tab's raw data from a {@see view_state} (report-export design D3/D4): the single
+ * Loads ONE tab's raw data from a {@see view_state}: the single
  * loader view.php and export.php share, moved verbatim out of view.php. The map tab's own matrix
  * stays fetched inside {@see \local_datacurso_heatmap\output\report_page::map_context()}, so
  * load('map') carries no raw data.
@@ -92,7 +92,7 @@ final class tab_data {
     }
 
     /**
-     * Before/after comparison (spec P2, DD9) of the compare tab's own period against its second
+     * Before/after comparison of the compare tab's own period against its second
      * range. Invalid or overlapping ranges surface as a plain error message, never as a query:
      * report::compare() validates before touching the aggregate tables.
      *
@@ -140,8 +140,8 @@ final class tab_data {
     }
 
     /**
-     * Deterministic findings (spec P2, DD15) for the findings tab's own period/group, narrowed to
-     * its cohort, plus (design D4) the before/after TREND findings, which need two ranges and so
+     * Deterministic findings for the findings tab's own period/group, narrowed to
+     * its cohort, plus the before/after TREND findings, which need two ranges and so
      * are driven by the COMPARE tab's own period/group/cohort and second range. Both render in the
      * Findings tab, so both report their pending state here.
      *

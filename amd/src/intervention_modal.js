@@ -14,10 +14,10 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Intervention "send a follow-up message" dialog (spec P4/Visible, Deselectable Recipient List):
+ * Intervention "send a follow-up message" dialog:
  * opens on a `dchm:intervene` event dispatched by local_datacurso_heatmap/detail_panel, fetches the
  * CURRENT recipient list from ajax/get_recipients.php (identities are resolved server-side ONLY in
- * that request, spec P4), lets the teacher deselect students and edit the prefilled plain-text
+ * that request), lets the teacher deselect students and edit the prefilled plain-text
  * subject/body, then posts to ajax/send_intervention.php, which fully revalidates before sending.
  *
  * A hand-built dialog with its own focus trap, the same pattern

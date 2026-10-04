@@ -341,7 +341,7 @@ final class legacy_adoption {
     }
 
     /**
-     * Apply the 2026092600 retention-related config defaults (design DD10), against the migrated config.
+     * Apply the 2026092600 retention-related config defaults, against the migrated config.
      *
      * A legacy install without a version row ($oldversion === 0) is not pinned to the old
      * retention default. Any other legacy install that never stored retentiondays gets the OLD

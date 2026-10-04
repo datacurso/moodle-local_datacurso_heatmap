@@ -15,7 +15,7 @@
 
 /**
  * Course-map cell selection and client-side metric switching. No control here ever navigates to
- * or acts on the course (spec P1/Report Never Navigates): a cell only ever dispatches a
+ * or acts on the course: a cell only ever dispatches a
  * `dchm:select` event with its own cmid.
  *
  * @module     local_datacurso_heatmap/map
@@ -150,7 +150,7 @@ export const init = () => {
     };
 
     /**
-     * Item 3 (UX round 7, fixed colour scale): switching metric changes what a bucket MEANS (a
+     * Item 3: switching metric changes what a bucket MEANS (a
      * bucket 5 for "tiempo" is "> 60 min", for "alcance" it is "80-100%"), so the sidebar's own
      * course-map legend must update its visible swatch labels on the same client-side switch that
      * already recolors the map -- never just the unit caption, which was the only thing this used

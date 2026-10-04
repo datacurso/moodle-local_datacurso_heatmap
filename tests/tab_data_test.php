@@ -18,7 +18,7 @@ namespace local_datacurso_heatmap\local;
 
 /**
  * {@see tab_data::load()}: the ONE loader both view.php and export.php use for the calendar,
- * compare and findings tabs (report-export design D3/D4). The map tab's data stays inside
+ * compare and findings tabs. The map tab's data stays inside
  * report_page::map_context(), so load('map') returns no raw data.
  *
  * @package local_datacurso_heatmap

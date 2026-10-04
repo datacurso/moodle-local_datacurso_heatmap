@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 
 /**
- * Report page export tests (B11 live-smoke-test fixes): finding/trend card activity names,
+ * Report page export tests: finding/trend card activity names,
  * the "average time per student" tiempo metric, and hiding untrackable-empty sections.
  *
  * @package local_datacurso_heatmap
@@ -80,7 +80,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: two findings of the same type with similar values were visually
+     * two findings of the same type with similar values were visually
      * indistinguishable cards -- nothing in the exported context named which activity either one
      * was about. Every finding/trend card with a `cmid` must now carry its own resolved name.
      */
@@ -169,7 +169,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: the causes DATA contract the template renders from. `hascauses` must be true and
+     * the causes DATA contract the template renders from. `hascauses` must be true and
      * `causes` must be a non-empty list of resolved, localized strings (never empty, never the raw
      * cause ids) whenever the underlying finding carries `suggestedcauses`.
      */
@@ -196,9 +196,9 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: `tiempo` previously displayed the raw class-wide TOTAL seconds (which grows with
+     * `tiempo` previously displayed the raw class-wide TOTAL seconds (which grows with
      * class size and is not meaningful on its own), instead of the average per contributing
-     * student (spec #913/design #915). 6 students, 2 of them touching the same activity for 40s
+     * student. 6 students, 2 of them touching the same activity for 40s
      * and 60s: the total is 100s, but the average per student (reach=2) is 50s.
      */
     public function test_tiempo_metric_shows_average_seconds_per_student_not_the_total(): void {
@@ -244,7 +244,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: an empty section (or one holding only non-trackable cms, e.g. a label with no
+     * an empty section (or one holding only non-trackable cms, e.g. a label with no
      * view page) rendered as a visually empty block with no signal for the teacher. It must be
      * hidden entirely; a section with a real trackable activity must still appear.
      */

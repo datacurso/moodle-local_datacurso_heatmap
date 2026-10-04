@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap;
 
 /**
- * Observer registration for the consent events (D8), valid before AND after the bump window.
+ * Observer registration for the consent events, valid before AND after the bump window.
  *
  * Before the bump the two tool_policy observers live only in db/events.php.pending; the bump moves
  * that file over db/events.php. Exactly one of the two may hold them at any time.

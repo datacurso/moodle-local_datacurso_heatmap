@@ -23,7 +23,7 @@ use local_datacurso_heatmap\local\snapshot;
 
 /**
  * {@see request::handle()} mirrors the page's own security exactly (spec: "Security matches the
- * page exactly") and never computes inline on a download (design D5/serve-only).
+ * page exactly") and never computes inline on a download.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

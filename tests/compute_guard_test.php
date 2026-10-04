@@ -135,7 +135,7 @@ final class compute_guard_test extends \advanced_testcase {
     /**
      * Same guarantee as {@see self::test_locks_released_on_exception()}, verified DIRECTLY on the
      * global slot pool rather than indirectly through a second run() -- this is the exact mechanism
-     * an aborted browser tab relies on (design/fix-pending-inline): the client going away mid-compute
+     * an aborted browser tab relies on: the client going away mid-compute
      * never leaves a slot permanently stuck, because run()'s finally always releases it, whether $fn
      * returns normally, throws, or (as PHP does not interrupt a running script just because the
      * client disconnected, absent an explicit connection_aborted() check) simply keeps running to

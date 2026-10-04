@@ -177,7 +177,7 @@ export const init = config => {
         queue.push(record);
     };
 
-    // Frustration capture (spec P3) is gated end-to-end by the server: config::track_types()
+    // Frustration capture is gated end-to-end by the server: config::track_types()
     // only ever includes 'frustration' in config.types once the element_kind column actually
     // exists (config::frustration_schema_ready()) AND an admin enabled it. Nothing below runs at
     // all otherwise -- no listeners, no per-click bookkeeping -- so this is a strict no-op on any
@@ -214,7 +214,7 @@ export const init = config => {
             return;
         }
         // Below the rage threshold, a click on a non-interactive element is -- by the very
-        // definition of "non-interactive" used here -- one with no visible effect (spec P3).
+        // definition of "non-interactive" used here -- one with no visible effect.
         enqueue('deadclick', currentcm, 1, classifyElementKind(target));
     };
 

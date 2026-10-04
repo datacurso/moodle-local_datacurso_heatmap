@@ -34,7 +34,7 @@ final class snapshot_builder {
     /** @var string Lock factory resource, shared with {@see compute_guard}'s own `snapk_`/slot locks. */
     private const LOCK_RESOURCE = 'local_datacurso_heatmap';
 
-    /** @var string[] Matrix viewkeys built for every course (design/New classes: build_course). */
+    /** @var string[] Matrix viewkeys built for every course. */
     private const MATRIX_KEYS = ['start180', 'last30', 'last7', 'prev30'];
 
     /** @var string[] Findings viewkeys built for every course. */
@@ -253,7 +253,7 @@ final class snapshot_builder {
     }
 
     /**
-     * Bounded cron prebuild stage (design/New classes: run_stage), called from
+     * Bounded cron prebuild stage, called from
      * {@see aggregator::run()}. Candidates are courses viewed within
      * {@see config::snapshot_keepdays()} that are either dirty or not built yet today, most-dirty
      * and most-recently-viewed first. Grade fingerprints are synced for those SAME candidates
@@ -282,7 +282,7 @@ final class snapshot_builder {
         }
 
         $courseids = array_map(fn($row) => (int) $row->courseid, array_values($candidates));
-        // Availability (design/Enforcement #7): a course disabled after it was last viewed must
+        // Availability: a course disabled after it was last viewed must
         // never be prebuilt, even though it is still a `crev` candidate.
         $courseids = availability::filter_courseids($courseids);
         if (!$courseids) {
@@ -316,7 +316,7 @@ final class snapshot_builder {
 
     /**
      * Purge custom-range rows older than {@see self::CUSTOM_ROW_MAX_AGE_DAYS}, and every teacher-view
-     * row of a course not viewed for 2x {@see config::snapshot_keepdays()} (design/Prebuild gate).
+     * row of a course not viewed for 2x {@see config::snapshot_keepdays()}.
      *
      * The institutional `inst:*` rows are left alone: they are built for courses no teacher opens
      * and are purged by {@see \local_datacurso_heatmap\local\institutional\builder} itself

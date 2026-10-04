@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local\export;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * {@see pdf_writer} produces a real PDF file via {@see \pdf} (TCPDF) primitives (design D7):
+ * {@see pdf_writer} produces a real PDF file via {@see \pdf} (TCPDF) primitives:
  * `%PDF` header, the 31x24 calendar grid fitting on page 1, and every level shown as TEXT
  * alongside its own colour (never colour-only). Compression is off (design's own testing
  * strategy), so a level's own label is a plain, greppable string in the file.

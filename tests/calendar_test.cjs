@@ -1,4 +1,4 @@
-/* Unit tests for the 7x24 calendar's hover status line (spec P2, D8, B10; round-9 perf/a11y fix). */
+/* Unit tests for the 7x24 calendar's hover status line. */
 'use strict';
 
 const {test} = require('node:test');

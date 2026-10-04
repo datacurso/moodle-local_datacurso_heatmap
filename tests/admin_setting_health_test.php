@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\admin;
 use local_datacurso_heatmap\local\state;
 
 /**
- * The lazily-rendered "Data health" admin_setting (D15 tabs centralization).
+ * The lazily-rendered "Data health" admin_setting.
  *
  * The whole point of {@see setting_health} is that settings.php (parsed on almost every admin
  * page, to build the tree and to answer admin search) never pays for
@@ -39,7 +39,7 @@ use local_datacurso_heatmap\local\state;
  */
 final class admin_setting_health_test extends \advanced_testcase {
     /**
-     * B14 fix: {@see setting_health} extends `\admin_setting`, which is only defined once
+     * {@see setting_health} extends `\admin_setting`, which is only defined once
      * lib/adminlib.php is included -- unlike most core libs, it is NOT loaded by Moodle's normal
      * PHPUnit bootstrap. Without this, PHP's autoloader fails to declare
      * `local_datacurso_heatmap\admin\setting_health` at all (its parent class is missing at

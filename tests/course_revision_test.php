@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Per-course revision and dirty-tracking (design/New classes: course_revision).
+ * Per-course revision and dirty-tracking.
  *
  * Runs only once the 2026092900 savepoint has created `local_datacurso_heatmap_crev` (Phase B/C of
  * this change); every production method degrades to a safe no-op before that, exercised instead by

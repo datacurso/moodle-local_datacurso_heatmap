@@ -21,7 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/digest_fixtures.php');
 
 /**
- * Weekly digest (backlog #5): week key, ranking, message shape, recipients and bounded collection.
+ * Weekly digest: week key, ranking, message shape, recipients and bounded collection.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap;
 
 /**
- * Source-order guard for the read-only-session endpoint (D5/DD23).
+ * Source-order guard for the read-only-session endpoint.
  *
  * ajax/save_batch.php cannot be bootstrapped inside PHPUnit (it is an AJAX_SCRIPT entry point that
  * calls exit()/http_response_code() before Moodle is even loaded on some code paths), so this test

@@ -103,7 +103,7 @@ final class pdf_writer {
     }
 
     /**
-     * The footer's own identifying label (design D7): $document's own {@see document::$footerlabel}
+     * The footer's own identifying label: $document's own {@see document::$footerlabel}
      * wins outright; a course export leaves it '' (the default) and falls back to the SAME course
      * header line the footer always showed before this change (regression: byte-identical footer
      * for every existing course export). The institutional exporter always sets $footerlabel

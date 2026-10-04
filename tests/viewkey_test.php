@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Snapshot window identity (design/Window identity).
+ * Snapshot window identity.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

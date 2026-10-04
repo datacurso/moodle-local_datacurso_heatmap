@@ -46,7 +46,7 @@ class renderer extends \plugin_renderer_base {
     }
 
     /**
-     * Render the data-health panel (D15), used both by the standalone health.php redirect target
+     * Render the data-health panel, used both by the standalone health.php redirect target
      * and by the "Salud de datos" admin settings tab ({@see \local_datacurso_heatmap\admin\setting_health}).
      *
      * @param health_panel $panel Renderable.

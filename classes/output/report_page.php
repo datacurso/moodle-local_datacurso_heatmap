@@ -881,7 +881,7 @@ final class report_page implements \renderable, \templatable {
      * calendar class itself, which stays pure data), so the same raw grid could back a future
      * non-HTML consumer unchanged.
      *
-     * UI round 8 (binding decision, replaces UX round 7's two-mode design): the old `weekly`
+     * UI round 8: the old `weekly`
      * weekday-averaged fallback is GONE -- every row is now a REAL calendar date, always (`mode` is
      * always `date`, {@see \local_datacurso_heatmap\local\calendar::build()}'s own docblock), so this
      * method no longer branches on it at all.
@@ -1580,7 +1580,7 @@ final class report_page implements \renderable, \templatable {
      * (coordinator finding #2: raw seconds/counts read as unlabelled numbers).
      *
      * `tiempo` uses core {@see format_time()} (already localized in en/es core language packs,
-     * e.g. "9 mins, 46 secs") on the AVERAGE per contributing student (spec #913/design #915),
+     * e.g. "9 mins, 46 secs") on the AVERAGE per contributing student,
      * never the raw class-wide total: `row['seconds']` from {@see report::fold_matrix_rows()} is
      * a SUM across every student who touched the cm, which grows with class size and is not
      * meaningful to a teacher on its own (the same "raw total is unlabelled/misleading without

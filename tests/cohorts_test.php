@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Grade-based high/at-risk cohorts (spec P1/Cohorts).
+ * Grade-based high/at-risk cohorts.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

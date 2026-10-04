@@ -15,14 +15,14 @@
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Teacher heatmap report: own course map (no iframe, DD7/DD13/B8), filters, cohort/group
+ * Teacher heatmap report: own course map, filters, cohort/group
  * selectors, and the DataCurso IA extension point.
  *
  * Round-4 UX rescope (binding): every tab (Mapa, Calendario 7x24, Antes/después, Hallazgos) owns
  * its OWN period/cohort/group filters under its own GET param prefix (map/cal/cmp/fnd); the old
  * unprefixed from/to/groupid/cohort/metric params still work as the default for every tab.
  *
- * Report-export change (design D1-D3): this is a thin controller. All request parsing lives in
+ * Report-export change: this is a thin controller. All request parsing lives in
  * {@see \local_datacurso_heatmap\local\view_state} and all tab loading in
  * {@see \local_datacurso_heatmap\local\tab_data}, the SAME code export.php uses, so a download
  * always reproduces the view on screen. A separate-groups teacher without any group fetches
@@ -208,7 +208,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     $filters[$tabname]['noaccess'] = $noaccess;
 }
 
-// Freshness + partial-data notices (D15/DD7): this lastrun-based text is only the FALLBACK --
+// Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
 // report_page replaces it with "Datos de hace X" from the oldest snapshot actually served.
 $lastrun = $schemaready ? state::get('lastrun', 0) : 0;
 $logstoreenabled = logstore::is_enabled();

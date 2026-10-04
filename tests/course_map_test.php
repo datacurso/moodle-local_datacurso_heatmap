@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * The report's own course map: format-agnostic tree from modinfo (spec P1/Course Map).
+ * The report's own course map: format-agnostic tree from modinfo.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -28,7 +28,7 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class course_map_test extends \advanced_testcase {
     /**
-     * Clear per-request statics shared across tests (report-snapshots memo, population cache).
+     * Clear per-request statics shared across tests.
      */
     protected function setUp(): void {
         parent::setUp();
@@ -69,7 +69,7 @@ final class course_map_test extends \advanced_testcase {
         $this->assertTrue($map['cms'][$page->cmid]['trackable']);
     }
 
-    /** A course in format_weeks resolves to the same flat-section shape as topics (DD13). */
+    /** A course in format_weeks resolves to the same flat-section shape as topics. */
     public function test_weeks_format_flat_sections(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['format' => 'weeks', 'numsections' => 1]);
@@ -82,7 +82,7 @@ final class course_map_test extends \advanced_testcase {
     }
 
     /** format_onetopic's tabbed presentation is a rendering choice; the underlying map is the
-     * same flat-section shape (DD13) — the report's own template decides how to draw tabs. */
+     * same flat-section shape — the report's own template decides how to draw tabs. */
     public function test_onetopic_format_flat_sections(): void {
         $this->skip_unless_format_installed('onetopic');
         $this->resetAfterTest();
@@ -95,7 +95,7 @@ final class course_map_test extends \advanced_testcase {
         $this->assertSame([['type' => 'cm', 'cmid' => (int) $forum->cmid]], $map['sections'][1]['children']);
     }
 
-    /** format_tiles's own tile UI is a rendering choice over the same flat-section map (DD13). */
+    /** format_tiles's own tile UI is a rendering choice over the same flat-section map. */
     public function test_tiles_format_flat_sections(): void {
         $this->skip_unless_format_installed('tiles');
         $this->resetAfterTest();
@@ -108,7 +108,7 @@ final class course_map_test extends \advanced_testcase {
         $this->assertSame([['type' => 'cm', 'cmid' => (int) $book->cmid]], $map['sections'][1]['children']);
     }
 
-    /** A native delegated subsection (mod_subsection) nests under its parent section (DD13). */
+    /** A native delegated subsection (mod_subsection) nests under its parent section. */
     public function test_native_delegated_subsection_nests(): void {
         $this->resetAfterTest();
         // Moodle 4.5 installs mod_subsection disabled (5.0+ enables it); a disabled module's cms are
@@ -134,7 +134,7 @@ final class course_map_test extends \advanced_testcase {
         $this->assertArrayHasKey($nestedpage->cmid, $map['cms']);
     }
 
-    /** format_singleactivity shows the single-activity view with no section list (D13). */
+    /** format_singleactivity shows the single-activity view with no section list. */
     public function test_singleactivity_format_single_mode(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['format' => 'singleactivity']);
@@ -148,7 +148,7 @@ final class course_map_test extends \advanced_testcase {
         $this->assertArrayHasKey($forum->cmid, $map['cms']);
     }
 
-    /** format_social shows its single-activity-equivalent view without erroring (D13). */
+    /** format_social shows its single-activity-equivalent view without erroring. */
     public function test_social_format_single_mode(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['format' => 'social']);

@@ -18,7 +18,7 @@ namespace local_datacurso_heatmap\local;
 
 /**
  * Golden/parity tests for {@see view_state}: every case pins the behaviour view.php had BEFORE
- * its request parsing moved into view_state (report-export change, design D1/D2), so the move is
+ * its request parsing moved into view_state, so the move is
  * provably behaviour-preserving. The oracle for every date is {@see report::date_filters()} /
  * {@see report::default_compare_range()} themselves, exactly as view.php called them.
  *

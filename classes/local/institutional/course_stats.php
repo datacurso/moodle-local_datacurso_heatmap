@@ -24,7 +24,7 @@ use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\viewkey;
 
 /**
- * Per-course numbers of the institutional view (institutional-view D2, R2-R5, R11).
+ * Per-course numbers of the institutional view.
  *
  * One daily-table scan covers prev30 and last30 and is folded into both windows in PHP, through
  * the trackable population as a hash set (never a userid IN list). Each window gets exactly one

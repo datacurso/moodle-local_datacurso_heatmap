@@ -23,7 +23,7 @@ use local_datacurso_heatmap\local\state;
 /**
  * Delete interaction events and daily/hourly aggregates after their automatic retention periods.
  *
- * Two-tier retention (D4/DD10): raw events are purged only once BOTH the aggregator's raw
+ * Two-tier retention: raw events are purged only once BOTH the aggregator's raw
  * watermark (`wm_rawid`) and its hourly watermark (`wm_hour`) confirm a row has already been
  * merged, so a row that has not yet reached `_daily` or `_hourly` is never deleted purely because
  * it is old by clock time. Daily/hourly aggregates are purged separately, by
@@ -80,7 +80,7 @@ class purge_logs extends \core\task\scheduled_task {
             $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
             $dailydeleted = $this->purge_table_before('local_datacurso_heatmap_daily', 'day', $aggcutoff);
             $deleted += $dailydeleted;
-            // Report-snapshots (design/Kill switch / Privacy / Deletion): findings' prior window
+            // Report-snapshots: findings' prior window
             // reaches 360 days back, so with a shorter aggregate retention, deleting daily rows
             // changes persisted snapshot content for every course -- invalidate them all at once.
             if ($dailydeleted > 0 && config::aggretentiondays() < self::SNAPSHOT_SAFE_RETENTION_DAYS) {
@@ -104,9 +104,9 @@ class purge_logs extends \core\task\scheduled_task {
 
     /**
      * Purge strictly older raw records, gated by the aggregator's watermarks so nothing
-     * unaggregated is ever deleted (D4's "purge never outruns the aggregator").
+     * unaggregated is ever deleted.
      *
-     * On a site where the watermark schema does not exist yet (pre-B1-lock-window), falls back to
+     * On a site where the watermark schema does not exist yet, falls back to
      * the original unconditional time-based purge, unchanged from before this batch, so tonight's
      * cron keeps working exactly as it did.
      *

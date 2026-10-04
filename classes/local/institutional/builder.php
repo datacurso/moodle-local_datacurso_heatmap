@@ -28,7 +28,7 @@ use local_datacurso_heatmap\local\viewkey;
 use local_datacurso_heatmap\task\institutional_build_adhoc;
 
 /**
- * Bounded cron build of the institutional view (institutional-view B1-B5, D2, D4).
+ * Bounded cron build of the institutional view.
  *
  * The nightly run builds only the subtrees of categories a manager opened within
  * {@see config::snapshot_keepdays()} (or every category once the site page was opened). Courses
@@ -105,7 +105,7 @@ final class builder {
     }
 
     /**
-     * The build timezone: always the server one, never the cron user's (D2).
+     * The build timezone: always the server one, never the cron user's.
      *
      * @return \DateTimeZone
      */
@@ -266,7 +266,7 @@ final class builder {
     }
 
     /**
-     * Categories in the nightly gate (D4): viewed, or under a viewed category, since $since.
+     * Categories in the nightly gate: viewed, or under a viewed category, since $since.
      *
      * @param int $since Unix time.
      * @param array<int,string> $paths Category id => path.
@@ -406,7 +406,7 @@ final class builder {
     }
 
     /**
-     * Drop the catsnap rows of deleted categories (B5) and, for categories out of the gate for
+     * Drop the catsnap rows of deleted categories and, for categories out of the gate for
      * 2x keepdays, their catsnap row and their own courses' inst rows.
      *
      * @return void
