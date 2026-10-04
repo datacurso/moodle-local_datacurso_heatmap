@@ -19,48 +19,48 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Deterministic finding rules (spec P2): every rule is plain SQL/PHP over
+ * Deterministic finding rules: every rule is plain SQL/PHP over
  * {@see \local_datacurso_heatmap\local\report}'s aggregate queries — never raw logs or the
  * logstore live — and every rule is self-contained: the AI layer ({@see
  * \local_datacurso_heatmap\ai\datacurso_provider}) only narrates/prioritizes these structs, it is
- * never required for a finding to exist (spec P2/Panel Functions Without AI).
+ * never required for a finding to exist.
  *
  * Every rule is gated by k-anonymity ({@see config::min_cohort_size()}, default 5): a
  * cm/cohort/section with fewer contributing students than the floor is silently skipped rather
- * than partially reported. Wording is deliberately non-accusatory (spec P2/Non-Accusatory
- * Wording): every finding string names measurable facts (percentages, counts) and never blames a
- * named student or the teacher; `suggestedcauses` are possible-cause hints, not a verdict.
+ * than partially reported. Wording is deliberately non-accusatory: every finding string names
+ * measurable facts (percentages, counts) and never blames a named student or the teacher;
+ * `suggestedcauses` are possible-cause hints, not a verdict.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class findings {
-    /** @var string Cold-activity rule id (spec P2/Finding — Cold Activity). */
+    /** @var string Cold-activity rule id. */
     public const TYPE_COLD_ACTIVITY = 'coldactivity';
 
-    /** @var string Section-drop rule id (spec P2/Finding — Scope Drop by Section). */
+    /** @var string Section-drop rule id. */
     public const TYPE_SECTION_DROP = 'sectiondrop';
 
-    /** @var string Cohort-gap rule id (spec P2/Finding — Cohort Gap in Time-on-Task). */
+    /** @var string Cohort-gap rule id. */
     public const TYPE_COHORT_GAP = 'cohortgap';
 
-    /** @var string Low-scroll rule id (spec P2/Finding — Low Scroll Depth). */
+    /** @var string Low-scroll rule id. */
     public const TYPE_SHALLOW_READ = 'shallowread';
 
-    /** @var string High-frustration rule id (spec P2/Finding — High Frustration, P3 data). */
+    /** @var string High-frustration rule id. */
     public const TYPE_HIGH_FRUSTRATION = 'highfrustration';
 
-    /** @var string Before/after trend rule id (spec P2/Finding — Before/After Trend). */
+    /** @var string Before/after trend rule id. */
     public const TYPE_TREND = 'trend';
 
-    /** @var string Submitted-without-material rule id (backlog #3). */
+    /** @var string Submitted-without-material rule id. */
     public const TYPE_MATERIAL_SKIPPED = 'materialskipped';
 
     /**
      * @var int Rule catalogue version, bumped whenever a threshold or formula changes.
      *
-     * Public (report-snapshots change): part of {@see snapshot}'s `settingshash`, so any future
+     * Public: part of {@see snapshot}'s `settingshash`, so any future
      * rule/threshold change here automatically invalidates every persisted findings snapshot.
      * 2: adds {@see self::TYPE_MATERIAL_SKIPPED}; v1 rows are served stale while they rebuild.
      */
@@ -103,7 +103,7 @@ final class findings {
      * Compute every within-period finding for a course (cold activity, section drop against the
      * automatic prior comparable period, cohort gap, low scroll depth, high frustration).
      * Before/after trend findings against a teacher-chosen second range are computed separately
-     * by {@see self::trend()} (spec P2/Before/After Comparison is a distinct, opt-in UI feature).
+     * by {@see self::trend()}, a distinct, opt-in UI feature.
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -116,16 +116,16 @@ final class findings {
 
         report::require_group_scope($course, $groupid);
 
-        // report-snapshots change: once the snapshot layer is available, it replaces this method's
-        // own MUC caching entirely -- {@see snapshot::fetch()} serves a persisted row without ever
-        // touching $compute again. Before that (pre-bump on the live site, or the kill switch off),
-        // this is the SAME MUC-cached path as before this change.
+        // Once the snapshot layer is available, it replaces this method's own MUC caching entirely
+        // -- {@see snapshot::fetch()} serves a persisted row without ever touching $compute again.
+        // Before that (pre-bump on the live site, or the kill switch off), this is the SAME
+        // MUC-cached path as before the snapshot layer existed.
         if (snapshot::available() || snapshot::building()) {
             return snapshot::fetch('findings', $course, $start, $end, $groupid,
                 fn() => self::compute_uncached($course, $start, $end, $groupid));
         }
 
-        // Perf P0: {@see self::low_scroll()} previously bypassed every cache (it queries the daily
+        // {@see self::low_scroll()} previously bypassed every cache (it queries the daily
         // table directly, not via {@see report::matrix()}), so it re-ran its full per-(cmid,
         // userid) scan on every single page render. Wrapping the whole computed list -- not just
         // low_scroll() -- in the same MUC 'reportdata' cache {@see report::matrix()} already uses,
@@ -355,8 +355,8 @@ final class findings {
                 self::severity($highavg - $riskavg, $highavg * self::COHORT_GAP_RATIO),
                 ['cohortgap', 'readingdifficulty'],
                 get_string('finding:cohortgap', 'local_datacurso_heatmap', (object) [
-                    // B14 fix: format_time() returns "now" for 0 seconds (an elapsed-since-instant
-                    // reading, not a duration), which misread as "…versus now for at-risk
+                    // format_time() returns "now" for 0 seconds (an elapsed-since-instant reading,
+                    // not a duration), which would misread as "…versus now for at-risk
                     // students" whenever a cohort's average rounded to zero -- a normal, real data
                     // point here, not the current moment. report::format_duration() is this
                     // plugin's own duration formatter and returns an explicit zero-duration string
@@ -400,8 +400,8 @@ final class findings {
             return [];
         }
 
-        // Perf P0: deliberately NO `userid IN (...)` (previously hundreds of ids) -- same reasoning
-        // as {@see report::compute_matrix()}: MariaDB could pick the single-column userid
+        // Deliberately NO `userid IN (...)` (previously hundreds of ids) -- same reasoning as
+        // {@see report::compute_matrix()}: MariaDB could pick the single-column userid
         // FK-support index over (courseid, day, cmid, userid) with a large IN-list, regardless of
         // its apparent selectivity. `cmid IN (...)` stays: targets is the small list of
         // page/book activities in the course (dozens at most, never "hundreds of ids"), so it is
@@ -431,7 +431,7 @@ final class findings {
             }
             $maxscroll = (float) $row->maxscroll;
             if ($maxscroll <= 0.0) {
-                // B11 fix: amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
+                // amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
                 // `peakdepth > sentdepth` (sentdepth starts at 0), so the tracker can NEVER send a
                 // genuine scroll depth of 0 -- a stored maxscroll of exactly 0 here is always
                 // merge_daily()'s own "no scroll event this day" SQL default (MAX(CASE WHEN
@@ -475,18 +475,16 @@ final class findings {
     /**
      * Finding — High Frustration: fires when average rage+dead-click events per active student on
      * a cm reaches {@see self::HIGH_FRUSTRATION_AVG}, with at least {@see config::min_cohort_size()}
-     * contributing students. Dormant until P3 lands the client-side capture (rageclicks/deadclicks
-     * are 0 in every daily row until then), by design (spec P2/Finding — High Frustration is
-     * specified now so the rule and its wording exist ahead of P3, not so it fires early).
+     * contributing students. Dormant while frustration capture is off or its schema is missing
+     * (rageclicks/deadclicks are 0 in every daily row then), so it never fires early.
      *
-     * B14 fix: the denominator is `metrics[cmid]['frustrationreach']`
+     * The denominator is `metrics[cmid]['frustrationreach']`
      * ({@see report::fold_matrix_rows()}), NOT the general `reach` (views/seconds/clicks only) used
      * by every other rule in this class — a student whose only signal on this cm is a rage/dead
-     * click never had a view/second/click counted, so the old code (dividing by `reach`) silently
-     * excluded them from the population entirely, understating "contributing students" and
-     * skewing the average up. `frustrationreach` counts a student who contributed ANY signal,
-     * including frustration alone, per spec P2's own wording ("per active student" /
-     * "contributing students").
+     * click never had a view/second/click counted, so dividing by `reach` would silently exclude
+     * them from the population entirely, understating "contributing students" and skewing the
+     * average up. `frustrationreach` counts a student who contributed ANY signal, including
+     * frustration alone ("per active student" / "contributing students").
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -524,7 +522,7 @@ final class findings {
     }
 
     /**
-     * Finding — Submitted Without Material (backlog #3): an assign/quiz flagged when at least
+     * Finding — Submitted Without Material: an assign/quiz flagged when at least
      * {@see self::MATERIAL_SKIPPED_PCT}% of its qualifying submitters had no view of any eligible
      * material that precedes it in its section, up to the UTC day of their FIRST submission.
      *
@@ -856,11 +854,11 @@ final class findings {
     }
 
     /**
-     * Finding — Before/After Trend (spec P2): fires when reach share or average time-on-task
+     * Finding — Before/After Trend: fires when reach share or average time-on-task
      * changes {@see self::TREND_PP} percentage points or more between two teacher-chosen,
-     * already-validated ranges (validation is the caller's responsibility, spec P2/Before-After
-     * Comparison — Invalid or Overlapping Ranges — {@see report::date_filters()}-style checks
-     * belong to the endpoint/UI layer, not this deterministic rule).
+     * already-validated ranges (validation is the caller's responsibility:
+     * {@see report::date_filters()}-style checks belong to the endpoint/UI layer, not this
+     * deterministic rule).
      *
      * @param \stdClass $course Course record.
      * @param array{start:int,end:int} $rangea Earlier range.
@@ -988,7 +986,7 @@ final class findings {
     }
 
     /**
-     * Build one finding struct (design/Hallazgos).
+     * Build one finding struct.
      *
      * @param string $type Rule id, one of the self::TYPE_* constants.
      * @param ?int $cmid Course module id, or null for a section/course-wide finding.

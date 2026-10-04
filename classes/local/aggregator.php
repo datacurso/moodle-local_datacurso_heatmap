@@ -27,14 +27,13 @@ defined('MOODLE_INTERNAL') || die();
  * never re-processed. Every merge and its watermark advance happen inside the same delegated
  * transaction, which is what makes that guarantee hold even if a run is interrupted.
  *
- * B2 implemented the raw-log and logstore stages. B3 added the hourly stage
- * ({@see self::stage_hourly()}), which feeds the 7x24 calendar (P2) without ever storing
- * per-user rows (D8): only distinct trackable-active-user counts and summed seconds, per
- * (course, group, closed hour). B13 (P3) folds rageclicks/deadclicks into the same raw-log merge
- * and adds a course-wide, per-element-kind breakdown into `local_datacurso_heatmap_frustkind`
- * ({@see self::merge_frustkind()}), gated by {@see config::frustration_schema_ready()} so it stays
- * a clean no-op until the B14 lock window actually migrates this database. Interventions
- * follow-up (`close_interventions()`) is added in P4.
+ * The raw-log and logstore stages feed {@see self::stage_hourly()}, which folds into the 7x24
+ * calendar without ever storing per-user rows: only distinct trackable-active-user counts and
+ * summed seconds, per (course, group, closed hour). Rageclicks/deadclicks fold into the same
+ * raw-log merge and add a course-wide, per-element-kind breakdown into
+ * `local_datacurso_heatmap_frustkind` ({@see self::merge_frustkind()}), gated by
+ * {@see config::frustration_schema_ready()} so it stays a clean no-op until a site is upgraded to
+ * the schema that adds it. Intervention follow-up (`close_interventions()`) is a separate stage.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -53,7 +52,7 @@ final class aggregator {
     /** @var int Maximum number of closed hours merged by {@see self::stage_hourly()} in one run. */
     private const HOURLY_MAX_PER_RUN = 168;
 
-    /** @var int Follow-up window length, in seconds, before an open intervention closes (spec P4). */
+    /** @var int Follow-up window length, in seconds, before an open intervention closes. */
     private const INTERVENTION_FOLLOWUP_SECONDS = 7 * DAYSECS;
 
     /**
@@ -71,8 +70,8 @@ final class aggregator {
     public static function run(int $deadline): bool {
         global $DB;
 
-        // Pre-upgrade site (B1's lock window has not landed yet on this environment): the
-        // state/daily/hourly schema does not exist. No-op cleanly instead of fataling cron — see
+        // Pre-upgrade site: the state/daily/hourly schema does not exist yet. No-op cleanly
+        // instead of fataling cron — see
         // the matching guard in \local_datacurso_heatmap\task\purge_logs::purge_before().
         if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
             return false;
@@ -91,7 +90,7 @@ final class aggregator {
             $start = time();
             $safe = $start - self::SAFETY_MARGIN_SECONDS;
             // Report-snapshots: keep part of the budget for the snapshot prebuild stage below
-            // (design/Data Flow: reserve = min(30s, 25% of the budget)), only when it will run.
+            // (reserve = min(30s, 25% of the budget)), only when it will run.
             $snapshots = snapshot::available();
             $reserve = $snapshots ? max(0, min(30, intdiv(max(0, $deadline - $start), 4))) : 0;
             $mergedeadline = $deadline - $reserve;
@@ -137,14 +136,14 @@ final class aggregator {
     }
 
     /**
-     * Merge closed hours (D8/DD3) into `local_datacurso_heatmap_hourly`, one bounded pass per run.
+     * Merge closed hours into `local_datacurso_heatmap_hourly`, one bounded pass per run.
      *
      * An hour is "closed" once its end is at or before the same safety margin used by the raw and
      * logstore stages (`hourstart + 3600 <= $safe`): this keeps the three stages consistent about
      * how far "now" is trusted. Unlike stage_raw()/stage_log(), the watermark here (`wm_hour`) is
-     * time-based, not id-based (DD3): `activeusers` is a COUNT DISTINCT, which is not additive
-     * across batches the way summed counters are, so each closed hour must be computed whole, in
-     * one pass, exactly once.
+     * time-based, not id-based: `activeusers` is a COUNT DISTINCT, which is not additive across
+     * batches the way summed counters are, so each closed hour must be computed whole, in one
+     * pass, exactly once.
      *
      * @param int $safe Hours ending at or before this instant are eligible.
      * @param int $deadline Unix timestamp; stop starting new hours at or after this.
@@ -159,8 +158,8 @@ final class aggregator {
         if ($hour === 0) {
             // No prior watermark (schema created outside db/upgrade.php's seeding, e.g. straight
             // from install.xml in a test): start from the current closed-hour boundary rather
-            // than backfilling from the epoch — hourly is a going-forward calendar feed (D8), not
-            // a fully backfilled table like daily.
+            // than backfilling from the epoch — hourly is a going-forward calendar feed, not a
+            // fully backfilled table like daily.
             $hour = $safe - ($safe % HOURSECS);
         }
 
@@ -183,19 +182,19 @@ final class aggregator {
     }
 
     /**
-     * One-time correction for a live-site seeding bug (B10): `db/upgrade.php`'s original B1
-     * install seeded `wm_hour` to the CURRENT closed hour, on the theory that hourly is a
-     * "going-forward calendar feed, not a fully backfilled table like daily" (see the comment
-     * just above in {@see self::stage_hourly()}). That reasoning only holds for a brand-new
-     * install with no raw history yet — on a site that already had weeks of raw logs sitting in
+     * One-time correction for a live-site seeding bug: the original upgrade step seeded `wm_hour`
+     * to the CURRENT closed hour, on the theory that hourly is a "going-forward calendar feed, not
+     * a fully backfilled table like daily" (see the comment just above in
+     * {@see self::stage_hourly()}). That reasoning only holds for a brand-new install with no raw
+     * history yet — on a site that already had weeks of raw logs sitting in
      * `local_datacurso_heatmap_logs` at upgrade time, it silently orphaned that entire history from
      * the hourly table forever (confirmed live: daily had 2610 rows, hourly had 0), which starves
-     * the 7x24 calendar (P2) of everything older than the upgrade moment.
+     * the 7x24 calendar of everything older than the upgrade moment.
      *
-     * Fixing this in a new upgrade step is explicitly out of bounds (no version bump for this
-     * batch, and the buggy step already ran on the live site), so the correction lives here
-     * instead, gated by a one-time `hourly_backfill_seeded` flag in {@see state}: the first time
-     * this stage ever runs after this fix ships, and only then, it rewinds `wm_hour` back to the
+     * Fixing this with a new upgrade step was not an option (the buggy step already ran on the
+     * live site), so the correction lives here instead, gated by a one-time
+     * `hourly_backfill_seeded` flag in {@see state}: the first time this stage ever runs after this
+     * fix ships, and only then, it rewinds `wm_hour` back to the
      * floored hour of the oldest still-in-retention raw log row (never further back than the
      * current raw retention window, since anything older is due for purge regardless). From then
      * on {@see self::stage_hourly()}'s existing per-run cap ({@see self::HOURLY_MAX_PER_RUN})
@@ -261,9 +260,9 @@ final class aggregator {
         $rawrecordset->close();
 
         if (logstore::is_enabled()) {
-            // Availability (design/Enforcement #5): same rule as stage_log(), only the logstore
-            // half of this hour's activity is filtered -- $rawsql above (this plugin's own raw
-            // interaction rows) is untouched.
+            // Availability: same rule as stage_log(), only the logstore half of this hour's
+            // activity is filtered -- $rawsql above (this plugin's own raw interaction rows) is
+            // untouched.
             [$avsql, $avparams] = availability::sql_filter('courseid', 'dchmavh');
             $viewsql = "SELECT courseid, userid
                           FROM {logstore_standard_log}
@@ -310,8 +309,8 @@ final class aggregator {
     private static function merge_hour_course(int $courseid, int $hourstart, array $userseconds): void {
         global $DB;
 
-        // B10: a courseid from raw/logstore history can outlive the course itself (deletion never
-        // retroactively cleans old rows, and the B10 hourly-backfill fix means this stage now
+        // A courseid from raw/logstore history can outlive the course itself (deletion never
+        // retroactively cleans old rows, and the hourly-backfill fix above means this stage now
         // reaches years-old rows). {@see population::trackable_userids()} already tolerates this
         // for its own context_course::instance() call, but `groups_get_all_groups()` below makes
         // its OWN context_course::instance() call internally (via core_group\visibility) and is
@@ -340,8 +339,8 @@ final class aggregator {
     }
 
     /**
-     * Distinct course ids of a batch of merge deltas (report-snapshots: exactly the courses whose
-     * data this batch changes, so another course's snapshots stay fresh).
+     * Distinct course ids of a batch of merge deltas: exactly the courses whose data this batch
+     * changes, so another course's snapshots stay fresh.
      *
      * @param \stdClass[] $deltas Rows carrying a `courseid`.
      * @return int[]
@@ -356,8 +355,8 @@ final class aggregator {
 
     /**
      * Insert one hourly row from an already course/group-filtered active-user map, or write
-     * nothing at all when there is no trackable activity (an absent row means "no data", D-scale,
-     * never a false zero).
+     * nothing at all when there is no trackable activity (an absent row means "no data", never a
+     * false zero).
      *
      * @param int $courseid Course ID.
      * @param int $groupid Group ID, 0 for the whole course.
@@ -380,15 +379,15 @@ final class aggregator {
     }
 
     /**
-     * Intervention follow-up (spec P4, DD20): mark returns for still-open recipients, then close
-     * (write `returnedcount`, purge `intrecip`) every intervention whose 7-day window has fully
-     * elapsed against the data actually ingested so far -- never against the wall clock alone, so
-     * a window is never closed before its own follow-up activity has actually been processed (see
+     * Intervention follow-up: mark returns for still-open recipients, then close (write
+     * `returnedcount`, purge `intrecip`) every intervention whose 7-day window has fully elapsed
+     * against the data actually ingested so far -- never against the wall clock alone, so a window
+     * is never closed before its own follow-up activity has actually been processed (see
      * {@see self::mark_returns()} and {@see self::close_expired_interventions()}).
      *
-     * A clean no-op before the B14 lock window creates `local_datacurso_heatmap_interventions`/
-     * `local_datacurso_heatmap_intrecip` on this database, same `table_exists()`-guard convention as
-     * every other P3/P4 addition to this class.
+     * A clean no-op on a site not yet upgraded to create `local_datacurso_heatmap_interventions`/
+     * `local_datacurso_heatmap_intrecip`, same `table_exists()`-guard convention as every other
+     * addition to this class.
      *
      * @param int $safe Same safety-margin instant every other stage in this run uses.
      * @return void
@@ -403,8 +402,8 @@ final class aggregator {
     }
 
     /**
-     * Mark `returnedat` for every still-open recipient (spec P4/7-Day Follow-up Window: "Return
-     * detected during window") who has ANY interaction (this plugin's own raw log, or, when
+     * Mark `returnedat` for every still-open recipient who has ANY interaction (this plugin's own
+     * raw log, or, when
      * enabled, a genuine `course_module_viewed` logstore row) in that recipient's own course, after
      * the intervention's own `timecreated`, up to the same safety margin the rest of this run uses.
      *
@@ -460,12 +459,12 @@ final class aggregator {
 
     /**
      * Close every intervention whose 7-day follow-up window has fully elapsed AGAINST INGESTED
-     * DATA, not the wall clock (DD20): both raw and (when enabled) logstore watermarks must have
-     * already reached `timecreated + 7 days`, so a return that happened inside the window but has
-     * not been merged yet is never missed. Writes the final `returnedcount` and purges every
-     * `intrecip` row for that intervention (spec P4/7-Day Follow-up Window and List Purge), one
-     * intervention per delegated transaction -- symmetrical with every other per-key merge in this
-     * class, and small in volume (interventions are, by nature, an infrequent teacher action).
+     * DATA, not the wall clock: both raw and (when enabled) logstore watermarks must have already
+     * reached `timecreated + 7 days`, so a return that happened inside the window but has not been
+     * merged yet is never missed. Writes the final `returnedcount` and purges every `intrecip` row
+     * for that intervention, one intervention per delegated transaction -- symmetrical with every
+     * other per-key merge in this class, and small in volume (interventions are, by nature, an
+     * infrequent teacher action).
      *
      * @param int $safe Same safety-margin instant every other stage in this run uses (used only as
      *      the fallback closedat/ingested-watermark ceiling when logstore is disabled).
@@ -570,13 +569,12 @@ final class aggregator {
         }
         $recordset->close();
 
-        // Per-element-kind breakdown (spec P3/D9, frustkind table): a separate GROUP BY over the
-        // SAME [watermark, upper] window so both tables stay consistent with a single watermark.
+        // Per-element-kind breakdown into the frustkind table: a separate GROUP BY over the SAME
+        // [watermark, upper] window so both tables stay consistent with a single watermark.
         // Guarded by frustration_schema_ready(): the `element_kind` column this query selects does
-        // not exist before the B14 upgrade actually runs on this database (see config's own
-        // schema-ready check), and no rageclick/deadclick row can exist in this table before then
-        // either (the ingestor never persists one), so this is skipped, not merely empty, on a
-        // pre-upgrade site.
+        // not exist on a site not yet upgraded to add it (see config's own schema-ready check),
+        // and no rageclick/deadclick row can exist in this table before then either (the ingestor
+        // never persists one), so this is skipped, not merely empty, on a pre-upgrade site.
         $frustkinddeltas = [];
         if (config::frustration_schema_ready()) {
             [$fsql, $fparams] = consent::sql_filter('l.userid', 'dchmcsf');
@@ -614,7 +612,7 @@ final class aggregator {
 
     /**
      * Merge one bounded batch of not-yet-processed `course_module_viewed` logstore events into
-     * daily aggregates as "views" (D3/D9's "alcance" metric).
+     * daily aggregates as "views" (the "alcance" metric).
      *
      * The watermark advances on the same "furthest safe id in this batch window" basis as
      * {@see self::stage_raw()}, independent of whether individual rows match the content filters
@@ -652,8 +650,8 @@ final class aggregator {
         }
         $upper = (int) max(array_keys($rows));
 
-        // Availability (design/Enforcement #4): the watermark's own boundary query above is NEVER
-        // filtered -- only the delta rows actually merged below are. Excluded events are therefore
+        // Availability: the watermark's own boundary query above is NEVER filtered -- only the
+        // delta rows actually merged below are. Excluded events are therefore
         // permanently skipped past the watermark, not merely deferred.
         [$avsql, $avparams] = availability::sql_filter('l.courseid', 'dchmavl');
         [$csql, $cparams] = consent::sql_filter('l.userid', 'dchmcsl');
@@ -760,9 +758,9 @@ final class aggregator {
     }
 
     /**
-     * Apply per-(course, cm, day, elementkind) rage/dead-click deltas onto the frustkind table
-     * (spec P3/D9), deliberately without userid (design DD9): only a course-wide breakdown by
-     * closed-vocabulary element kind, never per-student.
+     * Apply per-(course, cm, day, elementkind) rage/dead-click deltas onto the frustkind table,
+     * deliberately without userid: only a course-wide breakdown by closed-vocabulary element kind,
+     * never per-student.
      *
      * Same select-then-update-or-insert shape as {@see self::merge_daily()}, for the same reason:
      * cross-DB, no portable upsert primitive, and the batch is already bounded.
