@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Aggregation health, for the `moodle/site:config` admin page (D15).
+ * Aggregation health, for the `moodle/site:config` admin page.
  *
  * Returns plain, pre-digested data (never rendered strings), so it stays unit-testable without a
  * string manager assumption: {@see \local_datacurso_heatmap\local\health::summary()}'s `warnings`
@@ -40,7 +40,7 @@ final class health {
 
     /**
      * @var int The aggregation task's own configured interval in seconds (db/tasks.php:
-     *      'minute' => '*\/15'). Used only to decide task health (item d, polish round 2); the
+     *      'minute' => '*\/15'). Used only to decide task health; the
      *      panel never re-derives this from the cron fields themselves.
      */
     private const AGGREGATE_TASK_INTERVAL_SECONDS = 15 * MINSECS;
@@ -99,7 +99,7 @@ final class health {
         $recommendedretentiondays = config::DEFAULT_RETENTION_DAYS;
         $retentionrecommendation = $retentiondays > $recommendedretentiondays ? (string) $recommendedretentiondays : null;
 
-        // Item d (polish round 2): the old rule fired the SEVERE "task not running" warning purely
+        // The old rule fired the SEVERE "task not running" warning purely
         // from $rawlag (time since the last confirmed MERGE) -- which also goes stale simply
         // because no new raw events arrived, even while cron faithfully runs the aggregation task
         // every 15 minutes (nothing new to merge is not the same as "the task is broken"). This
@@ -136,7 +136,7 @@ final class health {
             'retentiondays' => $retentiondays,
             'aggretentiondays' => $aggretentiondays,
             'retentionrecommendation' => $retentionrecommendation,
-            // Item d: only meaningful (non-null) when the task itself is healthy but there is
+            // Only meaningful (non-null) when the task itself is healthy but there is
             // simply nothing new to report -- health_panel.php turns this into the "Sin eventos
             // nuevos desde {fecha}" informational notice, never a warning.
             'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && $rawlag !== null && $rawlag > self::STALE_LAG_SECONDS)

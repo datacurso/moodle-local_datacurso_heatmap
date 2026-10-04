@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -24,7 +24,7 @@ defined('MOODLE_INTERNAL') || die();
  * Every method is guarded by `table_exists('local_datacurso_heatmap_crev')`, since this schema lands
  * only with the 2026092900 upgrade savepoint: the tree is bind-mounted live before that bump, so
  * on a not-yet-upgraded site every method here is a clean no-op / safe default, exactly matching
- * this plugin's every other "new table added this batch" convention (see e.g.
+ * this plugin's every other "new table" convention (see e.g.
  * {@see \local_datacurso_heatmap\local\aggregator::run()}'s own `wm_rawid` guard).
  *
  * `datarev` is bumped ({@see self::bump()}) whenever a merge actually changes this course's data
@@ -106,7 +106,7 @@ final class course_revision {
     /**
      * Bump one or more courses' data revision: insert a fresh row at datarev=1, or increment an
      * existing row's datarev, and mark it dirty either way. Called INSIDE the same transaction the
-     * caller already uses to merge aggregate deltas for these courses (design/New classes).
+     * caller already uses to merge aggregate deltas for these courses.
      *
      * @param int[] $courseids Courses whose data actually changed.
      * @return void
@@ -185,12 +185,48 @@ final class course_revision {
         if ($existing) {
             $DB->set_field(self::TABLE, 'dirty', 1, ['id' => $existing->id]);
         } else {
-            $DB->insert_record(self::TABLE, (object) [
+            self::insert_or_recover($courseid, (object) [
                 'courseid' => $courseid, 'datarev' => 0, 'dirty' => 1,
                 'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
-            ]);
+            ], 'dirty', 1);
         }
         unset(self::$cache[$courseid]);
+    }
+
+    /**
+     * Insert a fresh revision row, recovering from a concurrent insert on the unique `courseid` key
+     * instead of letting {@see \dml_write_exception} bubble up: {@see self::touch_viewed()} and
+     * {@see self::mark_dirty()} both do a plain select-then-insert with no locking, so two requests
+     * for a course with no row yet can both decide "insert a new one" and race each other. Whichever
+     * insert loses the race falls back to updating the row the winner just created.
+     *
+     * @param int $courseid Course ID.
+     * @param \stdClass $insertdata Full row to attempt inserting.
+     * @param string $field Column to set on the winner's row if this insert lost the race.
+     * @param int $value Value to set that column to.
+     * @return void
+     */
+    private static function insert_or_recover(int $courseid, \stdClass $insertdata, string $field, int $value): void {
+        global $DB;
+        if ($DB->is_transaction_started()) {
+            // Inside a transaction a failed insert would abort it on Postgres, so never rely on
+            // catching one: check, then write.
+            $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id');
+            if ($existing) {
+                $DB->set_field(self::TABLE, $field, $value, ['id' => $existing->id]);
+            } else {
+                $DB->insert_record(self::TABLE, $insertdata);
+            }
+            return;
+        }
+        try {
+            $DB->insert_record(self::TABLE, $insertdata);
+        } catch (\dml_write_exception $exception) {
+            $winner = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id');
+            if ($winner) {
+                $DB->set_field(self::TABLE, $field, $value, ['id' => $winner->id]);
+            }
+        }
     }
 
     /**
@@ -214,10 +250,10 @@ final class course_revision {
             }
             $DB->set_field(self::TABLE, 'lastviewed', $now, ['id' => $existing->id]);
         } else {
-            $DB->insert_record(self::TABLE, (object) [
+            self::insert_or_recover($courseid, (object) [
                 'courseid' => $courseid, 'datarev' => 0, 'dirty' => 1,
                 'gradefp' => '', 'lastviewed' => $now, 'lastbuilt' => 0, 'timemodified' => $now,
-            ]);
+            ], 'lastviewed', $now);
         }
         unset(self::$cache[$courseid]);
     }
@@ -247,14 +283,14 @@ final class course_revision {
     }
 
     /**
-     * Recompute and store each course's grade fingerprint, bumping (design/Grade dirtiness) any
-     * course whose fingerprint changed since it was last stored -- a course grade change (or a
-     * gradebook recalculation) invalidates cohort-derived snapshot content even when no new
-     * click/view/time event was ever recorded.
+     * Recompute and store each course's grade fingerprint, bumping any course whose fingerprint
+     * changed since it was last stored -- a course grade change (or a gradebook recalculation)
+     * invalidates cohort-derived snapshot content even when no new click/view/time event was ever
+     * recorded.
      *
      * The fingerprint is `sha1(gi.timemodified, gi.needsupdate, MAX(gg.timemodified), COUNT(gg.id))`
      * over the course's own aggregate grade item, deliberately NOT a global `gg.timemodified > wm`
-     * scan (design/Grade dirtiness: `grade_grades` has no index that would make that cheap).
+     * scan (`grade_grades` has no index that would make that cheap).
      *
      * @param int[] $courseids Candidate courses to check (never all courses site-wide).
      * @return void

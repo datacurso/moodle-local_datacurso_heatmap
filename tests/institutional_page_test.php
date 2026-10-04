@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -270,7 +270,7 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * Cap matrix (R1): a manager holding the capability in the category context is allowed, an
      * editingteacher assigned the same context is not. Skipped before release: the capability
-     * lands in db/access.php only with the 0.10.0 commit (D8), so has_capability() would otherwise
+     * lands in db/access.php only with the 0.10.0 commit, so has_capability() would otherwise
      * always be false regardless of role.
      */
     public function test_capability_matrix_manager_allowed_teacher_denied(): void {

@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\output;
 
@@ -25,11 +25,11 @@ use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
 
 /**
- * Assembles the B8 report page: the report's own course map (no iframe, DD7/DD13) with heat
- * values attached per metric, plus the cohort selector state. All narrowing (group, cohort) is a
- * page reload via GET (spec only requires the METRIC switch to avoid a reload); the JSON data
- * island therefore only ever needs to carry every metric's values for the CURRENT group/cohort
- * selection, never every combination at once.
+ * Assembles the report page: the report's own course map (no iframe) with heat values attached
+ * per metric, plus the cohort selector state. All narrowing (group, cohort) is a page reload via
+ * GET (only the METRIC switch needs to avoid a reload); the JSON data island therefore only ever
+ * needs to carry every metric's values for the CURRENT group/cohort selection, never every
+ * combination at once.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -41,7 +41,7 @@ final class report_page implements \renderable, \templatable {
 
     /**
      * @var int Number of discrete colour-scale buckets, SHARED by the course map and the 7x24
-     * calendar (unification round: "agrega el mismo esquema de colores para course map" -- both
+     * calendar (both
      * visualizations now render through the SAME 6-step dark-green -> deep-orange palette,
      * {@see self::HEAT_TOKENS} in styles.css, `--dchm-heat-1..6`). Deliberately a single constant
      * now (the map used to clamp at 5 buckets, ColorBrewer YlOrRd, with the calendar alone at 6 --
@@ -52,8 +52,8 @@ final class report_page implements \renderable, \templatable {
     private const LEVEL_BUCKETS = 6;
 
     /**
-     * @var array<string, float[]> UX round 7 (binding user decision #3: "same colour = same
-     * meaning regardless of the dates"), extended by the unification round to zero-anchor bucket 1:
+     * @var array<string, float[]> Same colour = same
+     * meaning regardless of the dates, with a zero-anchored bucket 1:
      * FIXED, absolute ascending bounds separating buckets 2-6 (bucket 1 is the singleton "exactly
      * zero" case, handled directly in {@see self::metric_fixed_bucket()} before this table is ever
      * consulted -- it holds no bound of its own), one list per metric, in that metric's own natural
@@ -114,9 +114,9 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Build the template context, including the `dchm-data` JSON island payload (DD7).
+     * Build the template context, including the `dchm-data` JSON island payload.
      *
-     * Report-export change (design D3): the composition of the public builders below
+     * Report-export: the composition of the public builders below
      * ({@see self::map_context()}, {@see self::findings_context()}, {@see self::calendar_context()},
      * {@see self::compare_context()}, {@see self::freshness()}), so export.php shapes each tab
      * with exactly the code the page renders.
@@ -135,8 +135,8 @@ final class report_page implements \renderable, \templatable {
             $this->extra['rawtrendfindings'] ?? [],
             get_fast_modinfo($this->course)
         );
-        // Round-4 UX rescope (binding): the calendar tab owns its own filters row
-        // (view.php's `calfilters`), independent of every other tab -- nested INSIDE this
+        // The calendar tab owns its own filters row (view.php's `calfilters`), independent of
+        // every other tab -- nested INSIDE this
         // template's own `calendar` sub-object (never at this method's own top level) for the
         // exact same reason `legendunit`/`legendswatches` already are, per this class's own
         // {@see self::export_calendar()} docblock and calendar.mustache's own note: this whole
@@ -177,7 +177,7 @@ final class report_page implements \renderable, \templatable {
 
     /**
      * The course-map tab's own context: the map tree with heat values per metric, the legend,
-     * the metric/cohort selectors and the `dchm-data` JSON island (DD7), plus the map's own
+     * the metric/cohort selectors and the `dchm-data` JSON island, plus the map's own
      * "Calculando…" (`mappending`) and no-access (`mapnoaccess`) states and its filters row with
      * `exportdisabled` set while either applies.
      *
@@ -193,9 +193,9 @@ final class report_page implements \renderable, \templatable {
         $start = $this->extra['start'];
         $end = $this->extra['end'];
 
-        // DD14: one matrix query already carries every metric's columns per cmid, so a single
-        // call (itself cached by report::matrix()) is enough for every offered metric, not one
-        // call per metric name.
+        // One matrix query already carries every metric's columns per cmid, so a single call
+        // (itself cached by report::matrix()) is enough for every offered metric, not one call per
+        // metric name.
 
         // Report snapshots: the map tab's own "Calculando…" state. When its snapshot is missing and
         // cannot be computed inline, report::matrix() throws snapshot_pending (an adhoc build is
@@ -243,8 +243,8 @@ final class report_page implements \renderable, \templatable {
             $this->metric = self::CORE_METRICS[0];
         }
 
-        // Detail-panel extras (spec P4/Detail Panel content, item 4): a "Notas altas vs En riesgo"
-        // comparison needs BOTH grade cohorts' own matrices regardless of which cohort filter is
+        // Detail-panel extras: a "Notas altas vs En riesgo" comparison needs BOTH grade cohorts'
+        // own matrices regardless of which cohort filter is
         // currently selected, so this always asks for 'high' and 'risk' directly (never derives
         // them from $this->cohort). report::matrix() already re-derives cohorts::compute() and
         // caches its result, so this costs at most two extra (cached) queries per page view, and
@@ -263,16 +263,16 @@ final class report_page implements \renderable, \templatable {
                 $riskmatrix = $emptymatrix;
             }
         }
-        // Polish round 2 / item 4 root-cause fix: this used to read `!$highmatrix['suppressed'] &&
-        // !$riskmatrix['suppressed']`, but matrix() returns its own zero-valued, suppressed=FALSE
-        // `$empty` shape both when a cohort is genuinely disabled (no course grade item at all,
-        // {@see cohorts::compute()}'s own 'available' false) AND when there is simply no trackable
-        // population -- neither case means "available", it just happens to share the same
-        // suppressed=false shape as a real, unsuppressed 0-population result. Asking
-        // {@see cohorts::compute()} directly for 'available' plus each bucket's own 'suppressed'
-        // flag is the actual, non-conflated signal spec item 4 wants: available means "there IS a
-        // usable course grade item AND both grade cohorts individually clear k-anonymity", exactly
-        // matching {@see \local_datacurso_heatmap\output\report_page_test}'s own
+        // Reading `!$highmatrix['suppressed'] && !$riskmatrix['suppressed']` would be wrong here:
+        // matrix() returns its own zero-valued, suppressed=FALSE `$empty` shape both when a cohort
+        // is genuinely disabled (no course grade item at all, {@see cohorts::compute()}'s own
+        // 'available' false) AND when there is simply no trackable population -- neither case
+        // means "available", it just happens to share the same suppressed=false shape as a real,
+        // unsuppressed 0-population result. Asking {@see cohorts::compute()} directly for
+        // 'available' plus each bucket's own 'suppressed' flag is the actual, non-conflated
+        // signal: available means "there IS a usable course grade item AND both grade cohorts
+        // individually clear k-anonymity", exactly matching
+        // {@see \local_datacurso_heatmap\output\report_page_test}'s own
         // "no course grade item -> hascohorthiddentext" expectation.
         $cohortbuckets = $mapnoaccess
             ? ['available' => false, 'needsupdate' => false,
@@ -291,13 +291,13 @@ final class report_page implements \renderable, \templatable {
 
         // Related findings per cm (raw structs, not yet localized-and-shaped by
         // {@see self::export_findings()} below -- `text` is already plain, localized output either
-        // way, spec P2/Non-Accusatory Wording).
-        // Intervention extras (spec P4): computed once per page view, never per-cm, so N cms cost
-        // exactly one extra capability check and one extra (table_exists-guarded) query, not N of
-        // each. `canintervene` gates the button only; `history_for_course()` is aggregate-only
-        // (recipientcount/returnedcount, spec P4/Aggregate-Only Reporting) and is shown alongside
-        // it rather than to every viewreport holder, the same conservative "only the people who can
-        // act on it see it" choice this report already makes for the refresh control (D7).
+        // way).
+        // Intervention extras: computed once per page view, never per-cm, so N cms cost exactly
+        // one extra capability check and one extra (table_exists-guarded) query, not N of each.
+        // `canintervene` gates the button only; `history_for_course()` is aggregate-only
+        // (recipientcount/returnedcount) and is shown alongside it rather than to every viewreport
+        // holder, the same conservative "only the people who can act on it see it" choice this
+        // report already makes for the refresh control.
         $canintervene = has_capability(
             'local/datacurso_heatmap:intervene', \context_course::instance($this->course->id)
         );
@@ -321,8 +321,8 @@ final class report_page implements \renderable, \templatable {
                 $exported = $this->export_cm($cm, $cmid, $matrix['metrics'], $metricoptions, $population);
                 // Mustache cannot index `metrics` by the dynamic `$this->metric` key, so the
                 // server-rendered (no-JS / first-paint) markup also gets a flattened "current"
-                // triple; map.js overwrites these on a client-side metric switch (spec P1/Metric
-                // Selector) using the full per-metric data already in the JSON island below.
+                // triple; map.js overwrites these on a client-side metric switch using the full
+                // per-metric data already in the JSON island below.
                 $bymetric = $exported['metrics'];
                 $current = $bymetric[$this->metric];
                 $exported['currentvalue'] = $current['display'];
@@ -343,9 +343,9 @@ final class report_page implements \renderable, \templatable {
                     $cohortcompareavailable,
                     $comparerows[$cmid] ?? null,
                     $findingsbycmid[$cmid] ?? [],
-                    // Intervention fields only ever apply to a real activity (spec P4 scope, B15):
-                    // never the course page or a section-level rollup, see export_detail()'s own
-                    // docblock for why $allowintervene gates this.
+                    // Intervention fields only ever apply to a real activity: never the course page
+                    // or a section-level rollup, see export_detail()'s own docblock for why
+                    // $allowintervene gates this.
                     $canintervene,
                     $interventionhistorybycmid[$cmid] ?? []
                 );
@@ -354,8 +354,8 @@ final class report_page implements \renderable, \templatable {
         }
 
         // The course page itself (cmid 0) is not part of course_map's cms tree (it has no view
-        // page/name of its own) but can carry its own aggregate (D1/DD1). Item 3 (finding-card
-        // consistency): a course-page finding needs a detail panel of its own, "Página del curso",
+        // page/name of its own) but can carry its own aggregate. A course-page finding needs a
+        // detail panel of its own, "Página del curso",
         // and this is the SAME shape {@see self::export_detail()} already builds for a real cm --
         // amd/src/detail_panel.js reuses its own, single `open()` renderer for both, keyed off the
         // `type: 'coursepage'` the `dchm:select` event now carries (never a real map cell, since
@@ -370,16 +370,16 @@ final class report_page implements \renderable, \templatable {
             $cohortcompareavailable,
             $comparerows[0] ?? null,
             $findingsbycmid[0] ?? [],
-            // The course page (cmid 0) is not a valid intervention target this batch
+            // The course page (cmid 0) is not a valid intervention target
             // ({@see \local_datacurso_heatmap\local\intervention::candidates()} requires a real cm).
             false,
             []
         );
 
-        // B11 fix: an empty section (or one holding only non-trackable cms, e.g. labels, which
-        // have no view page and so can never carry heat data -- course_map::add_cm()'s own
-        // 'trackable' flag already says so) carries no heat signal at all and is hidden entirely,
-        // rather than rendering an empty-looking block.
+        // An empty section (or one holding only non-trackable cms, e.g. labels, which have no view
+        // page and so can never carry heat data -- course_map::add_cm()'s own 'trackable' flag
+        // already says so) carries no heat signal at all and is hidden entirely, rather than
+        // rendering an empty-looking block.
         $trackablesections = self::filter_untrackable_sections($map['sections'], $map['cms']);
         $exportedsections = $hidemap ? [] : $this->export_sections($trackablesections, $cms);
         $singlecm = (!$hidemap && $map['singlecmid'] !== null) ? ($cms[$map['singlecmid']] ?? null) : null;
@@ -428,6 +428,11 @@ final class report_page implements \renderable, \templatable {
             'cohortneedsupdate' => $cohortsdata['needsupdate'],
             'suppressedmessage' => get_string('suppressedcohort', 'local_datacurso_heatmap', config::min_cohort_size()),
             'legendunit' => get_string('unitlabel:' . $this->metric, 'local_datacurso_heatmap'),
+            // This value is rendered straight into an inline <script> block by the mustache
+            // template (never HTML-escaped the way a normal Mustache {{ }} variable would be), so
+            // it must be safe to sit inside `<script>...</script>` on its own: JSON_HEX_TAG/AMP stop
+            // a stray `</script>` or `&` in any string field (activity name, label) from breaking
+            // out of the script context, same convention as setting_availability_summary.php.
             'datajson' => json_encode([
                 'mode' => $map['mode'],
                 'sections' => $exportedsections,
@@ -446,7 +451,7 @@ final class report_page implements \renderable, \templatable {
                     fn($name) => get_string('unitlabel:' . $name, 'local_datacurso_heatmap'),
                     $metricoptions
                 )),
-                // UX round 7 (item 3): the fixed swatch labels for EVERY offered metric, keyed by
+                // The fixed swatch labels for EVERY offered metric, keyed by
                 // metric name, so amd/src/map.js can update the sidebar legend's own visible
                 // numeric labels on a client-side metric switch (spec: "same colour = same
                 // meaning" -- switching metric changes what a bucket MEANS, so the legend's own
@@ -456,7 +461,7 @@ final class report_page implements \renderable, \templatable {
                     fn($name) => array_column(self::legend_swatches($name), 'rangelabel'),
                     $metricoptions
                 )),
-                // Item 3 (detail-panel redesign): localized labels amd/src/detail_panel.js needs
+                // Localized labels amd/src/detail_panel.js needs
                 // to build the metric-card grid and cohort bars client-side, without embedding raw
                 // string ids into the JS module itself. `reachsub` carries literal `{reach}`/
                 // `{population}` placeholders the JS replaces itself (this island already goes
@@ -476,22 +481,22 @@ final class report_page implements \renderable, \templatable {
                     'cohortreachlabel' => get_string('detail:cohortreachlabel', 'local_datacurso_heatmap'),
                     'cohorthigh' => get_string('cohort:high', 'local_datacurso_heatmap'),
                     'cohortrisk' => get_string('cohort:risk', 'local_datacurso_heatmap'),
-                    // Item 3: the "N activities not yet visited" callout a SECTION's own detail
+                    // The "N activities not yet visited" callout a SECTION's own detail
                     // view shows (amd/src/detail_panel.js's `openSection()`), parallel to the
                     // per-cm `notyettext`/`hasnotyettext` pair above but counted across a whole
                     // section's activities instead of one activity's own population.
                     'sectionnotyet' => get_string('detail:sectionnotyet', 'local_datacurso_heatmap', '{count}'),
                     'sectionactivitiesheading' => get_string('detail:sectionactivitiesheading', 'local_datacurso_heatmap'),
                 ],
-                // Item 3 (finding-card consistency): the course page's own detail-panel payload,
-                // same shape {@see self::export_detail()} builds for a real cm -- null when the
-                // whole map is suppressed, same as `cms` above being empty in that case.
+                // The course page's own detail-panel payload, same shape
+                // {@see self::export_detail()} builds for a real cm -- null when the whole map is
+                // suppressed, same as `cms` above being empty in that case.
                 'coursepage' => $hidemap ? null : [
                     'name' => get_string('coursepage', 'local_datacurso_heatmap'),
                     'detail' => $coursepagedetail,
                 ],
-                // Request context for the intervention modal (spec P4): the map tab's OWN
-                // group/date selection -- view.php's own `$template['from']`/`['to']` ARE the map
+                // Request context for the intervention modal: the map tab's OWN group/date
+                // selection -- view.php's own `$template['from']`/`['to']` ARE the map
                 // tab's resolved dates (its own comment: "the sidebar's own AI-analysis mini-form
                 // still posts the MAP tab's own from/to/groupid"); `mapfrom`/`mapto` are a
                 // DIFFERENT, per-tab-filter-form concept nested inside `$mapfilters`, not a
@@ -533,11 +538,15 @@ final class report_page implements \renderable, \templatable {
                     ),
                     'nointerventionrecipients' => get_string('intervention:errornorecipients', 'local_datacurso_heatmap'),
                 ] : [],
-                // Deliberately WITHOUT JSON_UNESCAPED_SLASHES: this island is embedded inside a
-                // literal <script> tag (DD7), and an unescaped "</script>" inside a teacher-chosen
-                // activity/section name would terminate the tag early regardless of its `type`
-                // attribute. The default escaped "\/" keeps the payload script-tag-safe.
-            ], JSON_UNESCAPED_UNICODE),
+                // This island is embedded inside a literal <script> tag: JSON_HEX_TAG/JSON_HEX_AMP
+                // stop a teacher-chosen activity/section name containing "</script>" or "&" from
+                // breaking out of the script context, regardless of its `type` attribute.
+                // JSON_HEX_APOS/JSON_HEX_QUOT are added too (harmless for a JSON consumer: quotes
+                // inside a string value are already escaped either way) for defence in depth against
+                // any future non-JSON.parse consumer of this payload. Deliberately still WITHOUT
+                // JSON_UNESCAPED_SLASHES: the default escaped "\/" is extra, redundant protection
+                // for the same "</script>" case.
+            ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
         ];
 
         $context['mapnoaccess'] = $mapnoaccess;
@@ -552,8 +561,7 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The Findings tab's own cards (report-export design D3: public so export.php shapes findings
-     * with the same code).
+     * The Findings tab's own cards (public so export.php shapes findings with the same code).
      *
      * @param array $rawfindings {@see \local_datacurso_heatmap\local\findings::compute()} structs
      *                           (already cohort-filtered by the loader).
@@ -564,23 +572,22 @@ final class report_page implements \renderable, \templatable {
      */
     public function findings_context(array $rawfindings, array $rawtrendfindings, \course_modinfo $modinfo): array {
         $context = [];
-        // B11 fix: without a resolved activity/section name, two findings of the same type and
-        // similar values (e.g. two cold activities) were visually indistinguishable cards -- the
-        // only thing that told them apart was the invisible `data-cmid` attribute. Resolved here
+        // Without a resolved activity/section name, two findings of the same type and similar
+        // values (e.g. two cold activities) would be visually indistinguishable cards -- the only
+        // thing that would tell them apart is the invisible `data-cmid` attribute. Resolved here
         // (never baked into the {@see \local_datacurso_heatmap\local\findings} struct itself),
-        // mirroring how {@see self::export_compare()} already resolves cm names from modinfo.
-        // Tech debt fix: a section-drop finding now carries its own `sectionid`
-        // ({@see \local_datacurso_heatmap\local\findings::build()}), so the fragile regex-over-
-        // localized-text resolution this method used to need (matching `text`'s leading quoted
-        // section name back to $exportedsections) is gone -- {@see self::export_findings()} reads
-        // the id straight off the struct.
+        // mirroring how {@see self::export_compare()} already resolves cm names from modinfo. A
+        // section-drop finding carries its own `sectionid`
+        // ({@see \local_datacurso_heatmap\local\findings::build()}), so
+        // {@see self::export_findings()} reads the id straight off the struct rather than needing
+        // a fragile regex over localized text.
         $context['findings'] = $this->export_findings($rawfindings, $modinfo);
         $context['hasfindings'] = (bool) $context['findings'];
         $context['findingscount'] = count($context['findings']);
         $context['trendfindings'] = $this->export_findings($rawtrendfindings, $modinfo);
         $context['hastrendfindings'] = (bool) $context['trendfindings'];
-        // Round-5 UX rescope (binding, de-crowd the Findings tab): cards grouped by severity into
-        // three named sections plus a fourth for the before/after trend cards, each rendered with
+        // Cards grouped by severity into three named sections plus a fourth for the before/after
+        // trend cards, each rendered with
         // the SAME card markup (templates/findings.mustache now has one loop, not two near-
         // duplicate `<ul>` blocks). A group with zero cards is simply never added here (never
         // rendered-but-empty in the template): findings.mustache's own `hasfindingsgroups` mirrors
@@ -616,7 +623,7 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The calendar tab's own 7x24 context (report-export design D3), without the page-only
+     * The calendar tab's own 7x24 context, without the page-only
      * `filters`/`pending`/`noaccess` keys {@see self::export_for_template()} adds on top.
      *
      * @param ?array $raw {@see \local_datacurso_heatmap\local\calendar::build()} result, or null.
@@ -629,7 +636,7 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The compare tab's own before/after context (report-export design D3).
+     * The compare tab's own before/after context.
      *
      * @param ?array $raw {@see \local_datacurso_heatmap\local\report::compare()} result, or null.
      * @return ?array
@@ -639,7 +646,7 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Freshness label from the snapshots served so far this request (report-export design D3).
+     * Freshness label from the snapshots served so far this request.
      *
      * @return array Either empty or {freshnesstext: string, freshnessstale: bool}.
      */
@@ -648,10 +655,10 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The teacher-facing consent-exclusion indicator (student-consent design D13): "N estudiantes
-     * no incluidos (privacidad)", or "menos de K" instead of an exact count when the excluded
-     * count is small enough that naming it, alongside the visible population, could let a teacher
-     * infer who specifically is excluded (spec: "Teacher indicator shows count only").
+     * The teacher-facing consent-exclusion indicator: "N estudiantes no incluidos (privacidad)", or
+     * "menos de K" instead of an exact count when the excluded count is small enough that naming
+     * it, alongside the visible population, could let a teacher infer who specifically is
+     * excluded.
      *
      * Null (nothing rendered) when the consent switch is off, or when nobody is excluded -- the
      * caller ({@see \local_datacurso_heatmap\output\filters_context::tabfilters()}, via view.php)
@@ -745,12 +752,12 @@ final class report_page implements \renderable, \templatable {
     /**
      * Turn deterministic finding structs ({@see \local_datacurso_heatmap\local\findings::build()})
      * into template-ready cards: the possible-cause ids are resolved to localized, non-accusatory
-     * hint text here (spec P2/Non-Accusatory Wording), never baked into the struct itself, so a
-     * future caller (e.g. the AI narrator) can still work with the raw ids. The activity name is
-     * resolved the same way (B11 fix): a per-cm finding with no name shown was indistinguishable
-     * from any other finding of the same type, so every card that carries a `cmid` also carries
-     * the cm's own formatted name here, resolved from modinfo (never stored on the raw struct,
-     * mirroring {@see self::export_compare()}'s own cm-name resolution).
+     * hint text here, never baked into the struct itself, so a future caller (e.g. the AI narrator)
+     * can still work with the raw ids. The activity name is resolved the same way: a per-cm finding
+     * with no name shown would be indistinguishable from any other finding of the same type, so
+     * every card that carries a `cmid` also carries the cm's own formatted name here, resolved from
+     * modinfo (never stored on the raw struct, mirroring {@see self::export_compare()}'s own
+     * cm-name resolution).
      *
      * @param array $rawfindings Finding structs.
      * @param \course_modinfo $modinfo This course's modinfo, for resolving `cmid` to a name.
@@ -759,20 +766,19 @@ final class report_page implements \renderable, \templatable {
     private function export_findings(array $rawfindings, \course_modinfo $modinfo): array {
         return array_map(function (array $finding) use ($modinfo): array {
             $cmid = $finding['cmid'];
-            // Tech debt fix: a section-level finding (e.g. TYPE_SECTION_DROP) now carries its own
-            // `sectionid` (see {@see \local_datacurso_heatmap\local\findings::build()}), and its
-            // `cmid` is 0 by that same struct's convention ("not tied to a single activity") --
-            // NOT the course-page sentinel cmid 0 means for every other finding type. A non-null
-            // sectionid is therefore checked FIRST, before cmid is ever read as "course page".
+            // A section-level finding (e.g. TYPE_SECTION_DROP) carries its own `sectionid` (see
+            // {@see \local_datacurso_heatmap\local\findings::build()}), and its `cmid` is 0 by that
+            // same struct's convention ("not tied to a single activity") -- NOT the course-page
+            // sentinel cmid 0 means for every other finding type. A non-null sectionid is therefore
+            // checked FIRST, before cmid is ever read as "course page".
             $sectionid = $finding['sectionid'] ?? null;
 
-            // Orchestrator polish item b: cmid 0 is the course page itself (D1/DD1) for every
-            // finding type EXCEPT a section-level one (see above) -- that is the only remaining
-            // "no cm to resolve a name from" case, alongside a genuinely null cmid (a course-wide
-            // finding with no section id either). Without this branch, a trend finding about the
-            // course page fell through to isset($modinfo->cms[0]) (always false, cmid 0 is never a
-            // real course module) and silently rendered with no name at all, same B11 problem this
-            // method's own docblock already fixed for two indistinguishable per-cm cards.
+            // cmid 0 is the course page itself for every finding type EXCEPT a section-level one
+            // (see above) -- that is the only remaining "no cm to resolve a name from" case,
+            // alongside a genuinely null cmid (a course-wide finding with no section id either).
+            // Without this branch, a trend finding about the course page would fall through to
+            // isset($modinfo->cms[0]) (always false, cmid 0 is never a real course module) and
+            // silently render with no name at all.
             if ($sectionid !== null) {
                 $name = null;
             } else if ($cmid === null) {
@@ -812,7 +818,7 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Render the calendar's daily-trend line chart (UI round 8) via Moodle's own chart API
+     * Render the calendar's daily-trend line chart via Moodle's own chart API
      * (`\core\chart_line` + `\core\chart_series`, rendered through `$output->render($chart)`):
      * Moodle ships Chart.js through its OWN AMD modules (`core/chart_output_chartjs`), so this
      * plugin's own AMD builds need no new dependency at all -- {@see \local_datacurso_heatmap\local
@@ -823,7 +829,7 @@ final class report_page implements \renderable, \templatable {
      * and `set_smooth()` exist on the series, confirmed by reading `public/lib/classes/chart_*.php`
      * in the running container rather than assumed): a smooth line, no area fill under it.
      *
-     * UX feedback round (binding): the area fill made the chart read as a thick, solid block
+     * The area fill made the chart read as a thick, solid block
      * rather than a legible line, so `set_fill(false)` replaces the earlier `set_fill('origin')`.
      * `chart_series`/`chart_line` (`public/lib/classes/chart_series.php`, `chart_line.php` in this
      * Moodle 5.1 checkout) expose exactly `set_color()`, `set_colors()`, `set_smooth()`,
@@ -854,7 +860,7 @@ final class report_page implements \renderable, \templatable {
 
         $series = new \core\chart_series(get_string('calendar:trendserieslabel', 'local_datacurso_heatmap'), $values);
         $series->set_smooth(true);
-        // UX feedback round (binding): no area fill -- it read as a thick, solid block rather than
+        // No area fill -- it read as a thick, solid block rather than
         // a legible line. `false` (Chart.js `fill: false`, passed through verbatim by
         // core/chart_output_chartjs) draws a plain line with no area underneath it.
         $series->set_fill(false);
@@ -875,7 +881,7 @@ final class report_page implements \renderable, \templatable {
      * calendar class itself, which stays pure data), so the same raw grid could back a future
      * non-HTML consumer unchanged.
      *
-     * UI round 8 (binding decision, replaces UX round 7's two-mode design): the old `weekly`
+     * The old `weekly`
      * weekday-averaged fallback is GONE -- every row is now a REAL calendar date, always (`mode` is
      * always `date`, {@see \local_datacurso_heatmap\local\calendar::build()}'s own docblock), so this
      * method no longer branches on it at all.
@@ -890,7 +896,7 @@ final class report_page implements \renderable, \templatable {
      * @return array{available: bool, suppressed: bool, isdatemode: bool, rows: array, hours: array,
      *               timezone: string, population: int, hastrend: bool, trendchart: string}
      *              Note: the caller ({@see self::export_for_template()}) always adds its own
-     *              `filters` key (round-4 UX rescope: the calendar tab's own filters row) on top
+     *              `filters` key on top
      *              of whatever this method returns; it is never built in here.
      */
     private function export_calendar(?array $raw, ?array $trend, string $trendchart): array {
@@ -902,6 +908,9 @@ final class report_page implements \renderable, \templatable {
         }
         if ($raw['suppressed']) {
             return ['available' => true, 'suppressed' => true, 'isdatemode' => false, 'rows' => [],
+                'suppressedmessage' => get_string(
+                    'calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size()
+                ),
                 'hours' => [], 'timezone' => '', 'population' => $raw['population'],
                 'populationsingular' => $raw['population'] === 1,
                 'hastrend' => false, 'trendchart' => ''];
@@ -916,42 +925,7 @@ final class report_page implements \renderable, \templatable {
         // Both are hoisted here into a per-request lookup, fetched at most once per distinct key
         // (never cached across requests/languages: plain local variables, request-scoped).
         $nodatalabel = get_string('nodata', 'local_datacurso_heatmap');
-        // All 7 weekday labels up front (no per-row branch: keeps export_calendar() under the
-        // NPath threshold while still costing at most 7 get_string() calls per render).
-        $dayshortlabels = array_map(
-            fn(int $d): string => get_string('dayshort:' . $d, 'local_datacurso_heatmap'),
-            range(0, 6)
-        );
-
-        $rows = [];
-        foreach ($raw['grid'] as $row) {
-            // A real date's own short label ("Lun 21 sep"): weekday name + day-of-month +
-            // localized abbreviated month, built from the date string calendar.php already
-            // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
-            // which would need the timezone threaded through here again).
-            $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($raw['timezone']));
-            $dow = (int) $row['dow'];
-            $daylabel = get_string('calendar:datelabel', 'local_datacurso_heatmap', (object) [
-                'weekday' => $dayshortlabels[$dow],
-                'day' => (int) $moment->format('j'),
-                'month' => userdate($moment->getTimestamp(), '%b'),
-            ]);
-            // Round-9 perf/a11y fix: no more per-cell accessible label built here -- 744 of them
-            // doubled this template's markup weight for nothing a real <table>'s own <th scope>
-            // headers don't already give a screen reader for free. amd/src/calendar.js now builds
-            // its own hover status text client-side from those same headers plus the cell's own
-            // text, via a format string exported once on the table (see calendar.mustache).
-            $cells = array_map(function (array $cell) use ($population, $nodatalabel): array {
-                $display = $cell['nodata'] ? $nodatalabel : (string) $cell['count'];
-                return [
-                    'hour' => $cell['hour'],
-                    'nodata' => $cell['nodata'],
-                    'bucket' => $cell['nodata'] ? 0 : self::calendar_bucket_for_count($cell['count'], $population),
-                    'display' => $display,
-                ];
-            }, $row['cells']);
-            $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
-        }
+        $rows = $this->calendar_rows($raw['grid'], $raw['timezone'], $population, $nodatalabel);
 
         $hours = [];
         for ($hour = 0; $hour < 24; $hour++) {
@@ -972,12 +946,12 @@ final class report_page implements \renderable, \templatable {
             // it up here) instead of that template calling {{#str}}nodata, local_datacurso_heatmap{{/str}}
             // itself once per empty cell (up to 168 separate get_string() calls for one grid).
             'nodatalabel' => $nodatalabel,
-            // Item 3 (fixed colour scale): the calendar's own legend is bucketed against the
+            // The calendar's own legend is bucketed against the
             // course's trackable POPULATION (fixed regardless of which dates are selected), never
             // the generic per-metric scale {@see self::legend_swatches()} builds for the course map
             // -- {@see self::calendar_legend_swatches()} is this sub-object's own, separate source.
             'legendswatches' => self::calendar_legend_swatches($population),
-            // Item 2 (round-3 UX redesign): the calendar toolbar reuses the SAME legend partial as
+            // The calendar toolbar reuses the SAME legend partial as
             // the course map toolbar (templates/legend.mustache), which reads a generic
             // `legendunit` key -- this is the calendar's own short unit phrase, parallel to the map
             // toolbar's per-metric `unitlabel:<metric>` strings.
@@ -985,7 +959,7 @@ final class report_page implements \renderable, \templatable {
             'timezone' => $raw['timezone'],
             'population' => $population,
             'populationsingular' => $population === 1,
-            // UI round 8: the daily-trend line/area chart rendered BELOW the grid, same panel.
+            // The daily-trend line/area chart rendered BELOW the grid, same panel.
             // Pre-rendered server-side HTML (never built here, see this method's own docblock for
             // why) -- suppressed exactly like the grid itself (k-anonymity), never merely empty.
             'hastrend' => $hastrend,
@@ -994,12 +968,62 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * The calendar grid's template rows: one per real calendar date, each with its localized short
+     * day label and its 24 bucketed cells.
+     *
+     * @param array $grid Raw grid rows from {@see \local_datacurso_heatmap\local\calendar::build()}.
+     * @param string $timezone The teacher's timezone the dates were resolved in.
+     * @param int $population Trackable population, the bucketing denominator.
+     * @param string $nodatalabel The localized "no data" cell text.
+     * @return array Template rows.
+     */
+    private function calendar_rows(array $grid, string $timezone, int $population, string $nodatalabel): array {
+        // All 7 weekday labels up front (no per-row branch: keeps the complexity low while still
+        // costing at most 7 get_string() calls per render).
+        $dayshortlabels = array_map(
+            fn(int $d): string => get_string('dayshort:' . $d, 'local_datacurso_heatmap'),
+            range(0, 6)
+        );
+
+        $rows = [];
+        foreach ($grid as $row) {
+            // A real date's own short label ("Lun 21 sep"): weekday name + day-of-month +
+            // localized abbreviated month, built from the date string calendar.php already
+            // resolved in the teacher's own timezone (never re-derived from a bare timestamp,
+            // which would need the timezone threaded through here again).
+            $moment = \DateTimeImmutable::createFromFormat('!Y-m-d', $row['date'], new \DateTimeZone($timezone));
+            $dow = (int) $row['dow'];
+            $daylabel = get_string('calendar:datelabel', 'local_datacurso_heatmap', (object) [
+                'weekday' => $dayshortlabels[$dow],
+                'day' => (int) $moment->format('j'),
+                'month' => userdate($moment->getTimestamp(), '%b'),
+            ]);
+            // No more per-cell accessible label built here -- 744 of them
+            // doubled this template's markup weight for nothing a real <table>'s own <th scope>
+            // headers don't already give a screen reader for free. amd/src/calendar.js now builds
+            // its own hover status text client-side from those same headers plus the cell's own
+            // text, via a format string exported once on the table (see calendar.mustache).
+            $cells = array_map(function (array $cell) use ($population, $nodatalabel): array {
+                $display = $cell['nodata'] ? $nodatalabel : (string) $cell['count'];
+                return [
+                    'hour' => $cell['hour'],
+                    'nodata' => $cell['nodata'],
+                    'bucket' => $cell['nodata'] ? 0 : self::calendar_bucket_for_count($cell['count'], $population),
+                    'display' => $display,
+                ];
+            }, $row['cells']);
+            $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
+        }
+        return $rows;
+    }
+
+    /**
      * Turn {@see \local_datacurso_heatmap\local\report::compare()}'s raw before/after result into
      * template-ready rows, one per cm with any data on either side, resolving cm names from
      * modinfo (never stored on the raw struct, which stays cmid-keyed), plus a small KPI summary
-     * (round-5 UX rescope) the compare tab's KPI strip renders above the table.
+     * the compare tab's KPI strip renders above the table.
      *
-     * Design decision (documented per the round-5 brief): a cm's SECTION is exposed as its own
+     * Design decision: a cm's SECTION is exposed as its own
      * plain `sectionname` COLUMN rather than grouping rows under section header rows. A column
      * keeps every row a uniform, independently sortable unit -- amd/src/compare.js's client-side
      * sort-by-delta only ever has to reorder a flat list of `<tr>` elements, never worry about
@@ -1092,6 +1116,9 @@ final class report_page implements \renderable, \templatable {
 
         return [
             'suppressed' => $suppressed,
+            'suppressedmessage' => $suppressed
+                ? get_string('compare:suppressed', 'local_datacurso_heatmap', config::min_cohort_size())
+                : '',
             'rows' => $rows,
             'hasrows' => (bool) $rows,
             'beforepopulation' => $beforepopulation,
@@ -1109,10 +1136,10 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Drop a section (or nested subsection) that has no trackable activity anywhere inside it
-     * (B11 fix): a section that is genuinely empty, or holds only cms with no view page (e.g.
-     * labels, {@see course_map::add_cm()}'s own 'trackable' flag), can never carry heat data and
-     * previously rendered as a visually empty block with no signal for the teacher. Runs over
+     * Drop a section (or nested subsection) that has no trackable activity anywhere inside it: a
+     * section that is genuinely empty, or holds only cms with no view page (e.g. labels,
+     * {@see course_map::add_cm()}'s own 'trackable' flag), can never carry heat data and would
+     * otherwise render as a visually empty block with no signal for the teacher. Runs over
      * course_map::build()'s own raw section tree, BEFORE {@see self::export_sections()} shapes it
      * for the template, since 'trackable' is already a structural fact course_map.php establishes
      * for every cm, not something this export layer needs to recompute.
@@ -1180,7 +1207,7 @@ final class report_page implements \renderable, \templatable {
     /**
      * Build one cm's template + JSON-island entry: identity fields plus, per offered metric, a
      * `{value, level, nodata}` triple. `nodata` is true only when the cm has no rows at all for
-     * that metric's underlying matrix (never merely a recorded zero, DD21).
+     * that metric's underlying matrix (never merely a recorded zero).
      *
      * @param array $cm Course-map cm entry (name, modname, iconurl, visible, restricted, trackable).
      * @param int $cmid Course module id.
@@ -1188,7 +1215,7 @@ final class report_page implements \renderable, \templatable {
      * @param string[] $metricoptions Offered metric names.
      * @param int $population Trackable (and, if a cohort is selected, cohort-filtered) population
      *                        size, used to express "alcance" as a share of students rather than a
-     *                        raw logstore-view count (coordinator finding #2).
+     *                        raw logstore-view count.
      * @return array Cm entry merged with a `metrics` map keyed by metric name.
      */
     private function export_cm(array $cm, int $cmid, array $matrixrows, array $metricoptions, int $population): array {
@@ -1216,7 +1243,7 @@ final class report_page implements \renderable, \templatable {
     /**
      * Quantize one metric's raw value into one of {@see self::LEVEL_BUCKETS} discrete colour-scale
      * buckets, using that metric's own FIXED, absolute thresholds ({@see self::METRIC_THRESHOLDS},
-     * UX round 7 binding decision #3, extended by the unification round to zero-anchor bucket 1
+     * zero-anchored at bucket 1
      * -- see that constant's own docblock for the exact half-open convention) -- never relative to
      * the current date range's own observed maximum (the behaviour this replaces): the same raw
      * value always lands in the same bucket regardless of which dates are selected or how many
@@ -1248,8 +1275,8 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 6 legend swatches for ONE metric (item 3; unification round: grew from 5 to 6, bucket 1
-     * now a dedicated "exact zero" swatch, mirroring the calendar's own zero-anchored bucket 1),
+     * The 6 legend swatches for ONE metric (6 buckets, bucket 1
+     * a dedicated "exact zero" swatch, mirroring the calendar's own zero-anchored bucket 1),
      * one per colour-scale bucket, each carrying its own FIXED, localized, unit-labelled range
      * (e.g. "0%", "1–20%", "20–40%", "5–15 min", "1–2") straight from {@see self::METRIC_THRESHOLDS}
      * -- never a generic 0-100 range shared by every metric (the behaviour this replaces):
@@ -1275,12 +1302,12 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 6 legend swatches for the 7x24 CALENDAR (item 3; UI round 8: grew from 5 to 6 buckets):
+     * The 6 legend swatches for the 7x24 CALENDAR (grew from 5 to 6 buckets):
      * FIXED per course (bounds derive only from the course's own trackable population, never from
      * which dates are selected), so the same colour always means the same share of the class
      * regardless of the chosen range. Bucket 1 is a genuine recorded zero (never confused with "no
      * data at all", which the calendar already renders as its own distinct "sin datos" pattern);
-     * buckets 2-6 are the population shares UI round 8 calls for (≤5%/≤10%/≤25%/≤50%/>50%), shown
+     * buckets 2-6 are the population shares (≤5%/≤10%/≤25%/≤50%/>50%), shown
      * here as the resulting ABSOLUTE headcounts (spec: "the legend shows the resulting absolute
      * numbers").
      *
@@ -1307,8 +1334,8 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 4 ascending headcount bounds separating the calendar's 5 non-zero buckets (item 3; UI
-     * round 8: one more threshold than before, 5%/10%/25%/50% instead of 10%/25%/50%): each rounded
+     * The 4 ascending headcount bounds separating the calendar's 5 non-zero buckets (5%/10%/25%/50%):
+     * each rounded
      * UP to the nearest whole student (a fractional threshold, e.g. "10% of 12 students" = 1.2,
      * must still mean "1 student already crosses into the next bucket", never silently round down
      * to 1.0 and require 2). Clamped non-decreasing so a very small population (where two
@@ -1328,14 +1355,14 @@ final class report_page implements \renderable, \templatable {
 
     /**
      * Bucket one calendar cell's real headcount against {@see self::calendar_population_bounds()}
-     * (item 3; UI round 8: 5 bounds separating {@see self::LEVEL_BUCKETS} 6 buckets, the SAME
-     * bucket count the course map now shares, unification round): a genuine zero is always bucket 1
+     * (5 bounds separating {@see self::LEVEL_BUCKETS} 6 buckets, the SAME
+     * bucket count the course map shares): a genuine zero is always bucket 1
      * (distinct from "no data at all", handled entirely by the caller's own `nodata` flag before
      * this is ever called) -- exactly the same zero-anchoring convention
      * {@see self::metric_fixed_bucket()} now uses for the map.
      *
      * @param int $count Active-student headcount for this cell (an exact count, `date` mode is the
-     *                   only mode left, UI round 8).
+     *                   only mode left).
      * @param int $population Trackable population.
      * @return int Bucket, 1-6.
      */
@@ -1373,11 +1400,11 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Build one cm's detail-panel payload (spec item 4): extended, plain-language, k-anonymity-safe
-     * facts already resolved server-side (never baked into the raw matrix/finding structs
-     * themselves), so amd/src/detail_panel.js only ever has to render pre-formatted strings from
-     * data already in the page's own JSON island -- no extra request, and nothing here ever links
-     * to or acts on the course (spec P1/Report Never Navigates). Every optional field is `null`
+     * Build one cm's detail-panel payload: extended, plain-language, k-anonymity-safe facts
+     * already resolved server-side (never baked into the raw matrix/finding structs themselves),
+     * so amd/src/detail_panel.js only ever has to render pre-formatted strings from data already
+     * in the page's own JSON island -- no extra request, and nothing here ever links to or acts on
+     * the course. Every optional field is `null`
      * (or an empty array) when its condition is not met, and detail_panel.js is expected to skip a
      * null field entirely rather than render an empty line.
      *
@@ -1393,12 +1420,12 @@ final class report_page implements \renderable, \templatable {
      * @param ?array $comparerow This cm's {@see report::compare()} `rows[cmid]` entry, or null
      *                           when no before/after comparison was requested (or it is suppressed).
      * @param string[] $relatedfindings Already-localized finding texts naming this cm.
-     * @param bool $allowintervene Whether the "Enviar mensaje" action may show for this cm at all
-     *      (spec P4, B15): false for the course page/section rollups (never a valid intervention
-     *      target) or when the viewing user lacks `local/datacurso_heatmap:intervene`, regardless of
-     *      whether $notyet turns out to be > 0.
+     * @param bool $allowintervene Whether the "Enviar mensaje" action may show for this cm at all:
+     *      false for the course page/section rollups (never a valid intervention target) or when
+     *      the viewing user lacks `local/datacurso_heatmap:intervene`, regardless of whether
+     *      $notyet turns out to be > 0.
      * @param array{recipientcount:int,returnedcount:int,closedat:int}[] $history Past CLOSED
-     *      interventions for this cm, most recent first (spec P4/Aggregate-Only Reporting).
+     *      interventions for this cm, most recent first (aggregate-only reporting).
      * @return array Detail-panel payload; see method body for keys.
      */
     private function export_detail(
@@ -1420,7 +1447,7 @@ final class report_page implements \renderable, \templatable {
             'pct' => $pct, 'reach' => $reach, 'population' => $population,
         ]);
 
-        // Round-2 bugfix (item 2 in the coordinator's feedback): the metric-card grid's headline
+        // The metric-card grid's headline
         // value must be JUST the formatted duration ("23 mins 2 secs"), never the full sentence
         // ("Average active time per student who opened it: 23 mins 2 secs.") -- that full sentence
         // stays available as `avgtimetext` for other consumers, but the card reads `avgtimeduration`
@@ -1438,8 +1465,8 @@ final class report_page implements \renderable, \templatable {
         $notyet = max(0, $population - $reach);
         $notyettext = $notyet > 0 ? get_string('detail:notyet', 'local_datacurso_heatmap', $notyet) : null;
 
-        // Intervention action (spec P4, B15 scope: only the "has not opened this activity yet"
-        // criterion, the one explicitly requested action already anchored to this exact callout).
+        // Intervention action: only the "has not opened this activity yet" criterion is
+        // implemented so far, already anchored to this exact callout.
         $showintervene = $allowintervene && $notyet > 0;
         $intervenetext = $showintervene
             ? get_string('intervention:sendbutton', 'local_datacurso_heatmap', $notyet)
@@ -1466,15 +1493,14 @@ final class report_page implements \renderable, \templatable {
             }
         }
 
-        // Item 3/root-cause fix (polish round 2): a cm this specific grade cohort never touched
-        // (no row in {@see report::matrix()}'s per-cmid `metrics`) is a real, meaningful data point
-        // -- "0% of that cohort opened it" -- NOT the same thing as the comparison itself being
-        // unavailable (which is only true when $cohortcompareavailable is false, i.e. no usable
-        // course grade item or one of the two cohorts as a WHOLE is under the k-anonymity floor).
-        // The previous code required BOTH rows to be non-null before showing anything, which
-        // silently hid the entire "Notas altas vs. En riesgo" section for any activity most of one
-        // cohort had not opened yet -- exactly the course-15 symptom this fix addresses. A missing
-        // row is therefore treated as a zero-reach/zero-seconds row here, never as "no comparison".
+        // A cm this specific grade cohort never touched (no row in {@see report::matrix()}'s
+        // per-cmid `metrics`) is a real, meaningful data point -- "0% of that cohort opened it" --
+        // NOT the same thing as the comparison itself being unavailable (which is only true when
+        // $cohortcompareavailable is false, i.e. no usable course grade item or one of the two
+        // cohorts as a WHOLE is under the k-anonymity floor). Requiring BOTH rows to be non-null
+        // before showing anything would silently hide the entire "Notas altas vs. En riesgo"
+        // section for any activity most of one cohort had not opened yet. A missing row is
+        // therefore treated as a zero-reach/zero-seconds row here, never as "no comparison".
         $cohorttext = null;
         $cohorthiddentext = null;
         $highreachpct = null;
@@ -1510,10 +1536,10 @@ final class report_page implements \renderable, \templatable {
             }
         }
 
-        // Round-2 bugfix (coordinator item 2): "reach > 0" is NOT a valid "has scroll data" signal --
-        // an activity can be opened by everyone and still carry zero real scroll samples (a quiz
-        // page, or any view too short to cross the tracker's depth>0 threshold). Per the same B11
-        // reasoning already applied in {@see \local_datacurso_heatmap\local\findings::shallow_read()}:
+        // "reach > 0" is NOT a valid "has scroll data" signal -- an activity can be opened by
+        // everyone and still carry zero real scroll samples (a quiz page, or any view too short to
+        // cross the tracker's depth>0 threshold). Per the same reasoning already applied in
+        // {@see \local_datacurso_heatmap\local\findings::shallow_read()}:
         // amd/src/tracker.js's sample() only ever enqueues a 'scroll' event once peakdepth > 0, so
         // the tracker can NEVER report a genuine depth of exactly 0 -- a stored aggregate of exactly
         // 0.0 here is always merge_daily()'s SQL default for "no scroll event at all", never a real
@@ -1526,8 +1552,8 @@ final class report_page implements \renderable, \templatable {
             'reachtext' => $reachtext,
             'avgtimetext' => $avgtimetext,
             'hasavgtimetext' => $avgtimetext !== null,
-            // Round-2 bugfix (item 2): the metric card's headline value -- duration only, no
-            // sentence. Same nullability as avgtimetext/hasavgtimetext above.
+            // The metric card's headline value -- duration only, no sentence. Same nullability as
+            // avgtimetext/hasavgtimetext above.
             'avgtimeduration' => $avgtimeduration,
             'notyettext' => $notyettext,
             'hasnotyettext' => $notyettext !== null,
@@ -1542,9 +1568,9 @@ final class report_page implements \renderable, \templatable {
             'findings' => array_values($relatedfindings),
             'hasfindings' => (bool) $relatedfindings,
 
-            // New structured fields (item 3 detail-panel redesign): pre-digested numbers/flags for
-            // the metric-card grid, cohort bars and trend arrow amd/src/detail_panel.js now builds,
-            // alongside (never instead of) the plain-text fields above.
+            // Structured fields: pre-digested numbers/flags for the metric-card grid, cohort bars
+            // and trend arrow amd/src/detail_panel.js builds, alongside (never instead of) the
+            // plain-text fields above.
             'reachpct' => $pct,
             'reachcount' => $reach,
             'reachpopulation' => $population,
@@ -1561,7 +1587,7 @@ final class report_page implements \renderable, \templatable {
             'trenddeltapp' => $trenddeltapp,
             'trendpositive' => $trenddeltapp !== null ? $trenddeltapp >= 0 : null,
 
-            // Intervention action + history (spec P4).
+            // Intervention action + history.
             'showintervene' => $showintervene,
             'intervenetext' => $intervenetext,
             'intervenecriterion' => intervention::CRITERION_NOTVIEWED,
@@ -1572,10 +1598,10 @@ final class report_page implements \renderable, \templatable {
 
     /**
      * Read the raw display value for one metric out of one matrix row, formatted with its unit
-     * (coordinator finding #2: raw seconds/counts read as unlabelled numbers).
+     * (raw seconds/counts read as unlabelled numbers).
      *
      * `tiempo` uses core {@see format_time()} (already localized in en/es core language packs,
-     * e.g. "9 mins, 46 secs") on the AVERAGE per contributing student (spec #913/design #915),
+     * e.g. "9 mins, 46 secs") on the AVERAGE per contributing student,
      * never the raw class-wide total: `row['seconds']` from {@see report::fold_matrix_rows()} is
      * a SUM across every student who touched the cm, which grows with class size and is not
      * meaningful to a teacher on its own (the same "raw total is unlabelled/misleading without
@@ -1584,8 +1610,8 @@ final class report_page implements \renderable, \templatable {
      * average the matrix query itself already carries. `alcance` is expressed as a share of
      * the trackable population — `reach` over `$population` — since a raw logstore-view total is
      * not meaningful to a teacher without knowing the class size; its underlying DATA SOURCE is
-     * still the logstore-derived `views`/`reach` signal only (DD21 is about the data source, not
-     * the display), so this is a formatting change, not a schema/architecture one.
+     * still the logstore-derived `views`/`reach` signal only -- this is a formatting change, not a
+     * schema/architecture one.
      *
      * @param string $metricname Metric name.
      * @param array $row One {@see report::matrix()} `metrics[cmid]` row.
@@ -1598,7 +1624,7 @@ final class report_page implements \renderable, \templatable {
             case 'tiempo':
                 $reach = (int) ($row['reach'] ?? 0);
                 $value = $reach > 0 ? (float) $row['seconds'] / $reach : 0.0;
-                // Round-2 bugfix (item 3): report::format_duration(), never raw format_time(), so a
+                // report::format_duration(), never raw format_time(), so a
                 // genuine zero average (no reach at all, or every contributing student's time
                 // rounds to 0s) never displays as core's "now" -- exactly the
                 // "...versus now for at-risk students" bug this call site produced for the cohort
@@ -1608,7 +1634,7 @@ final class report_page implements \renderable, \templatable {
                 $value = (float) $row['scroll'];
                 return [$value, format_float($value, 0) . '%'];
             case 'frustracion':
-                // UX round 7 fix (item 3, fixed thresholds need a fixed UNIT): `row['frustration']`
+                // Fixed thresholds need a fixed UNIT: `row['frustration']`
                 // is a raw SUM of rage/dead-clicks across every student who touched this cm
                 // ({@see \local_datacurso_heatmap\local\report::fold_matrix_rows()}), which grows
                 // with class size and was never comparable across cms/courses -- exactly the same
@@ -1640,7 +1666,7 @@ final class report_page implements \renderable, \templatable {
     /**
      * Express one metric's raw value as a rough 0-100 position (informational only -- no colour in
      * this report is ever driven by this any more, {@see self::metric_fixed_bucket()} is the single
-     * source of truth for that since UX round 7). `scroll`/`alcance` are already percentages, so
+     * source of truth for that). `scroll`/`alcance` are already percentages, so
      * they are clamped as-is; `tiempo`/`frustracion` are positioned against their OWN fixed top
      * bound ({@see self::METRIC_THRESHOLDS}'s last entry) rather than the current range's observed
      * maximum (the range-relative behaviour this round replaces), so this stays consistent with

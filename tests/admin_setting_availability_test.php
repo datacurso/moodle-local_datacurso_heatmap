@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\config;
 /**
  * Tests for {@see setting_availability} (design: Course/category availability).
  *
- * B14-style convention (see {@see \local_datacurso_heatmap\admin\admin_setting_health_test}):
+ * Convention (see {@see \local_datacurso_heatmap\admin\admin_setting_health_test}):
  * `\admin_setting` is only defined once `lib/adminlib.php` is included, which is NOT part of
  * Moodle's normal PHPUnit bootstrap.
  *

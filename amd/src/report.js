@@ -14,12 +14,12 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Report bootstrap: wires the "actualizar ahora" refresh control (D7/DD11) and the per-tab
- * snapshot "Calculando…" poll (initPending, report-snapshots change). The course map itself
+ * Report bootstrap: wires the "actualizar ahora" refresh control and the per-tab
+ * snapshot "Calculando…" poll. The course map itself
  * (selection, keyboard navigation, metric recolor) lives in local_datacurso_heatmap/map, filters in
  * local_datacurso_heatmap/filters and the detail panel in local_datacurso_heatmap/detail_panel — each
  * a small, independent module wired through DOM custom events, not RequireJS dependencies between
- * them (B8: no more course iframe/ResizeObserver/CSP-probe code lives here at all).
+ * them.
  *
  * @module     local_datacurso_heatmap/report
  * @copyright  2026 DataCurso
@@ -85,7 +85,10 @@ export const init = config => {
     });
 };
 
-/** @var {number} Backoff multiplier cap on a transient failure: interval*1, *2, *4, then held (5→10→20s at the default 5s interval). */
+/**
+ * @var {number} Backoff multiplier cap on a transient failure: interval*1, *2, *4, then held
+ * (5→10→20s at the default 5s interval).
+ */
 const MAX_BACKOFF_MULTIPLIER = 4;
 
 /** @var {number} Default cap on CONSECUTIVE transient failures before giving up, independent of maxtries. */
@@ -101,7 +104,7 @@ const DEFAULT_MAX_FAILURES = 6;
 const isTransientStatus = status => typeof status === 'number' && status >= 500;
 
 /**
- * Poll every "Calculando…" tab block (report-snapshots change, fix/pending-inline) until its
+ * Poll every "Calculando…" tab block until its
  * snapshot is ready, then reload the page so the tab renders the freshly built data. Each block
  * (`[data-region="snapshot-pending"]`, templates/snapshot_pending.mustache) carries its own
  * group, the page-render timestamp and the full viewkeys it waits for, since every tab has its own

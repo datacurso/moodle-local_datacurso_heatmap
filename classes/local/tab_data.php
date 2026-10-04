@@ -8,16 +8,16 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 /**
- * Loads ONE tab's raw data from a {@see view_state} (report-export design D3/D4): the single
+ * Loads ONE tab's raw data from a {@see view_state}: the single
  * loader view.php and export.php share, moved verbatim out of view.php. The map tab's own matrix
  * stays fetched inside {@see \local_datacurso_heatmap\output\report_page::map_context()}, so
  * load('map') carries no raw data.
@@ -59,7 +59,7 @@ final class tab_data {
     }
 
     /**
-     * Calendar grid plus (UI round 8) its distinct-active-student daily trend, same range/group.
+     * Calendar grid plus its distinct-active-student daily trend, same range/group.
      *
      * @param view_state $state State.
      * @param array $resolved {@see view_state::tab()} for the calendar.
@@ -92,7 +92,7 @@ final class tab_data {
     }
 
     /**
-     * Before/after comparison (spec P2, DD9) of the compare tab's own period against its second
+     * Before/after comparison of the compare tab's own period against its second
      * range. Invalid or overlapping ranges surface as a plain error message, never as a query:
      * report::compare() validates before touching the aggregate tables.
      *
@@ -140,8 +140,8 @@ final class tab_data {
     }
 
     /**
-     * Deterministic findings (spec P2, DD15) for the findings tab's own period/group, narrowed to
-     * its cohort, plus (design D4) the before/after TREND findings, which need two ranges and so
+     * Deterministic findings for the findings tab's own period/group, narrowed to
+     * its cohort, plus the before/after TREND findings, which need two ranges and so
      * are driven by the COMPARE tab's own period/group/cohort and second range. Both render in the
      * Findings tab, so both report their pending state here.
      *
@@ -221,8 +221,8 @@ final class tab_data {
     }
 
     /**
-     * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context (report-snapshots
-     * change): templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
+     * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context:
+     * templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
      * initPending() polls ajax/snapshot_status.php with exactly those values. A tab can hit more than
      * one pending view (e.g. the calendar grid AND its daily trend), so keys are merged, never replaced.
      *

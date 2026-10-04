@@ -1,6 +1,6 @@
-/* Unit tests for the per-activity detail panel (spec P1/Detail Panel, item 4: richer content in
-   an accessible overlay drawer -- focus trap, return-focus-on-close, backdrop click closes; item 4
-   polish round 2: metric-card grid, notyet callout, cohort bars, trend arrow). */
+/* Unit tests for the per-activity detail panel (richer content in
+   an accessible overlay drawer -- focus trap, return-focus-on-close, backdrop click closes;
+   metric-card grid, notyet callout, cohort bars, trend arrow). */
 'use strict';
 
 const {test} = require('node:test');
@@ -80,7 +80,7 @@ function fixture() {
                 cohorthigh: 'Notas altas', cohortrisk: 'En riesgo',
                 sectionnotyet: '{count} actividades sin visitas todavía.',
             },
-            // Item 3 (finding-card consistency): the exact same tree
+            // The exact same tree
             // {@see \local_datacurso_heatmap\output\report_page::export_sections()} builds, plus the
             // course page's own detail payload -- both read by amd/src/detail_panel.js's
             // `openSection()`/`openCoursePage()`.
@@ -235,10 +235,14 @@ const loadAmd = document => {
     vm.runInNewContext(runtime, {
         document,
         CustomEvent: CustomEventStub,
+        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
+        // and mutates it, rather than returning it.
         define(name, dependencies, factory) {
             assert.equal(name, 'local_datacurso_heatmap/detail_panel');
-            assert.equal(dependencies.length, 0);
-            exports = factory();
+            assert.equal(dependencies.length, 1);
+            assert.equal(dependencies[0], 'exports');
+            const exportsobj = {};
+            exports = factory(exportsobj) || exportsobj;
         },
     }, {filename: 'detail_panel.min.js'});
     return exports;
@@ -333,7 +337,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(callout.hidden, true);
     });
 
-    test(`${implementation}: the intervene button renders only when the server allows it (spec P4)`, () => {
+    test(`${implementation}: the intervene button renders only when the server allows it`, () => {
         const {root, intervenesection, intervenebutton} = run();
         root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
             showintervene: true, intervenetext: 'Send a message to the 8 students who have not opened this activity yet',
@@ -495,7 +499,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     /*
-     * Round-2 a11y follow-up (coordinator): while the intervention "send a message" dialog
+     * While the intervention "send a message" dialog
      * (amd/src/intervention_modal.js) is open above this drawer, the drawer's own Escape (closes
      * the drawer) and Tab (focus trap) handling must be suspended entirely -- a keystroke while
      * that nested dialog is open is meant for IT, not this drawer, and this drawer's own trap must

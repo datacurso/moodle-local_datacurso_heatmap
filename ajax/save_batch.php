@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Same-origin POST endpoint for batched student telemetry and sendBeacon.
@@ -17,7 +25,7 @@
 define('AJAX_SCRIPT', true);
 
 // Ask Moodle to release the session lock as soon as it can, regardless of whether
-// $CFG->enable_read_only_sessions is enabled site-wide (D5/DD23). This must be defined before
+// $CFG->enable_read_only_sessions is enabled site-wide. This must be defined before
 // config.php is included; the explicit write_close() call below (right after sesskey validation)
 // is what actually releases the lock even on a site where the setting above is off.
 define('READ_ONLY_SESSION', true);

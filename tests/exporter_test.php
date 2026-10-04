@@ -7,12 +7,12 @@
 // (at your option) any later version.
 //
 // Moodle is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY with the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -24,7 +24,7 @@ use local_datacurso_heatmap\output\report_page;
 
 /**
  * {@see exporter::build()} shapes each tab with the SAME public report_page builders the page
- * itself uses (design D3): one document per tab, "Filtros" always last (D9).
+ * itself uses: one document per tab, "Filtros" always last.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

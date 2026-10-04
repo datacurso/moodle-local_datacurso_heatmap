@@ -8,21 +8,21 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Intervention recipient preview (spec P4/Visible, Deselectable Recipient List): resolves student
+ * Intervention recipient preview: resolves student
  * IDENTITIES (name only) for a criterion, so the teacher can review/deselect them before sending.
  * This is the ONLY path in the whole plugin that ever resolves an aggregate criterion back to
  * individual names -- gated by `local/datacurso_heatmap:intervene`, never reachable from the
- * aggregate report data itself (spec P4/Capability Required to Intervene).
+ * aggregate report data itself.
  *
- * A plain ajax/*.php endpoint, not a db/services.php external function (project rule this batch:
- * a new external function requires a version bump; an ajax endpoint does not).
+ * A plain ajax/*.php endpoint, not a db/services.php external function (a new external function requires a
+ * version bump; an ajax endpoint does not).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

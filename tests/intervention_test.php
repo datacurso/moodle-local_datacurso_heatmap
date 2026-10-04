@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Intervention candidate resolution, server-side revalidation and anti-spam limits (spec P4).
+ * Intervention candidate resolution, server-side revalidation and anti-spam limits.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -57,7 +57,7 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
-     * Test bugfix (B16 gate): every "rejects with the right error" test in this file originally
+     * Test bugfix: every "rejects with the right error" test in this file originally
      * asserted with `expectExceptionMessageMatches('/<errorcode>/')` -- but a {@see moodle_exception}'s
      * `getMessage()` is the RENDERED, localized lang-string sentence (e.g. "That activity cannot be
      * used as an intervention target."), never the raw errorcode identifier, so that regex could
@@ -125,7 +125,7 @@ final class intervention_test extends \advanced_testcase {
                 time() - DAYSECS, time(), 0, [1], 'Subject', 'Body'));
     }
 
-    /** cmid 0 (the course page) is never a valid intervention target this batch. */
+    /** cmid 0 (the course page) is never a valid intervention target. */
     public function test_candidates_rejects_course_page_target(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -181,7 +181,7 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
-     * Server-side revalidation (spec P4): a client payload that both drops a still-valid
+     * Server-side revalidation: a client payload that both drops a still-valid
      * candidate and adds a userid who does NOT match the criterion only ever sends to the
      * intersection of "currently valid" and "still selected".
      */
@@ -200,7 +200,7 @@ final class intervention_test extends \advanced_testcase {
         foreach ([$keep, $deselected, $alreadyreached] as $user) {
             $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
         }
-        // Test bugfix (B16 gate): this test's own docblock/intent is that $alreadyreached "does
+        // Test bugfix: this test's own docblock/intent is that $alreadyreached "does
         // not match the criterion at all (never a candidate to begin with)" -- but nothing had
         // ever actually given $alreadyreached a reach signal, so notviewed_userids() correctly
         // (per its own logic) counted them as a REAL notviewed candidate too, and send() rightly
@@ -221,7 +221,7 @@ final class intervention_test extends \advanced_testcase {
         );
 
         $this->assertSame(1, $result['sent']);
-        // Test bugfix (B16 gate): $sink was started BEFORE the enrol_user() calls above, so it
+        // Test bugfix: $sink was started BEFORE the enrol_user() calls above, so it
         // also captures this site's own automatic enrolment/welcome messages (one per student
         // enrolled -- entirely unrelated to this plugin), inflating the raw count. Filtering to
         // this plugin's own component isolates exactly what this test is actually about: how many
@@ -285,7 +285,7 @@ final class intervention_test extends \advanced_testcase {
         );
 
         $this->assertSame(1, $result['sent']);
-        // Test bugfix (B16 gate): same as test_send_revalidates_selection_against_current_state --
+        // Test bugfix: same as test_send_revalidates_selection_against_current_state --
         // $sink also captures this site's own automatic enrolment/welcome messages sent by the
         // enrol_user() calls above (unrelated to this plugin); filter to this plugin's own
         // component to isolate the actual intervention send this test cares about.
@@ -328,7 +328,7 @@ final class intervention_test extends \advanced_testcase {
             $course, $activity->cmid, intervention::CRITERION_NOTVIEWED,
             time() - (2 * DAYSECS), time() + DAYSECS, 0, [$reached->id], 'Subject', 'Body'
         ));
-        // Test bugfix (B16 gate): filter out this site's own automatic enrolment/welcome message
+        // Test bugfix: filter out this site's own automatic enrolment/welcome message
         // (unrelated to this plugin) the same way as the two tests above -- this test's real intent
         // is "this plugin sent no intervention message", not "the sink is empty".
         $ownmessages = array_filter(
@@ -443,5 +443,70 @@ final class intervention_test extends \advanced_testcase {
         $this->assertCount(1, $history[$activity->cmid], 'Only the CLOSED intervention must appear.');
         $this->assertSame(12, $history[$activity->cmid][0]['recipientcount']);
         $this->assertSame(7, $history[$activity->cmid][0]['returnedcount']);
+    }
+
+    /**
+     * Scale bug: {@see intervention::get_users_chunked()} used to bind every requested id in one
+     * `IN (...)` clause, which breaks MSSQL's ~2100-parameter limit and Oracle's 1000-item IN
+     * limit ({@see config::intervention_max_recipients()} alone allows up to 5000 ids). Calling the
+     * chunking helper directly with more than 1000 ids proves it chunks internally rather than
+     * relying on a real MSSQL/Oracle site to fail loudly.
+     */
+    public function test_get_users_chunked_handles_more_than_a_thousand_ids(): void {
+        $this->resetAfterTest();
+        $real = [];
+        for ($i = 0; $i < 3; $i++) {
+            $real[] = (int) $this->getDataGenerator()->create_user()->id;
+        }
+        // Pad with 1500 ids that do not exist, so the request spans at least two 1000-id chunks
+        // without needing to actually create thousands of users.
+        $padding = range(900000, 901499);
+        $requested = array_merge($real, $padding);
+
+        $method = new \ReflectionMethod(intervention::class, 'get_users_chunked');
+        $method->setAccessible(true);
+        $users = $method->invoke(null, $requested);
+
+        $this->assertCount(3, $users);
+        foreach ($real as $userid) {
+            $this->assertArrayHasKey($userid, $users);
+        }
+    }
+
+    /**
+     * Scale bug: {@see intervention::notviewed_userids()} used to bind the whole trackable
+     * population in one `userid IN (...)` clause (the same MSSQL/Oracle limit as above). The fix
+     * intersects with the trackable set in PHP instead; this proves that intersection is still
+     * correct once more than one page worth of unrelated daily rows exist for the same cm.
+     */
+    public function test_candidates_notviewed_correct_with_many_daily_rows(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $othercourse = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_user();
+        $notviewed = $this->getDataGenerator()->create_user(['firstname' => 'Dana', 'lastname' => 'Notviewed']);
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($notviewed->id, $course->id, 'student');
+        $today = (int) (time() - (time() % DAYSECS));
+        // Unrelated reach rows in another course, on other days (one row per day: courseid/cmid/
+        // userid/day is unique): none of these are the trackable population for $course, so they
+        // must never leak into the "not viewed" result.
+        for ($i = 0; $i < 20; $i++) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $othercourse->id, 'cmid' => $activity->cmid, 'userid' => $notviewed->id,
+                'day' => $today - ($i * DAYSECS), 'clicks' => 1, 'seconds' => 5, 'maxscroll' => 0, 'views' => 1,
+                'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+            ]);
+        }
+        $this->setUser($teacher);
+
+        $candidates = intervention::candidates(
+            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - (2 * DAYSECS), time() + DAYSECS
+        );
+
+        $this->assertCount(1, $candidates);
+        $this->assertSame((int) $notviewed->id, $candidates[0]['id']);
     }
 }

@@ -8,14 +8,14 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Legacy data-health admin page (D15). The panel itself now lives as the "Salud de datos" tab of
+ * Legacy data-health admin page. The panel itself now lives as the "Salud de datos" tab of
  * the centralized settings page (settings.php), so anyone still holding this URL -- a bookmark,
  * an old link in a doc, `$ADMIN` history -- is sent straight there instead of seeing a 404 or a
  * duplicate copy of the panel.

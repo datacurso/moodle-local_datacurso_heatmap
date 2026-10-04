@@ -10,16 +10,17 @@ const plugin = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(plugin, 'amd/src/tracker.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(plugin, 'amd/build/tracker.min.js'), 'utf8');
 
-test('source and authored AMD distribution share the same implementation', () => {
-    const sourcebody = source.slice(source.indexOf('let initialized')).replace('export const init', 'const init').trim();
-    // tools/gen_amd_build.cjs wraps the file starting at the top-level "export " line, inserting
-    // `define(...)` + `'use strict';` right there -- everything before and after that insertion
-    // point is otherwise untouched, line for line.
-    const runtimebody = runtime
-        .slice(runtime.indexOf('let initialized'), runtime.lastIndexOf('\nreturn {init};'))
-        .replace(/define\('local_datacurso_heatmap\/tracker', \[\], function\(\) \{\n'use strict';\n/, '')
-        .trim();
-    assert.equal(runtimebody, sourcebody);
+test('amd/build is a real grunt/rollup AMD build of amd/src, not a hand-generated stand-in', () => {
+    // amd/build is now produced by Moodle's own `grunt amd` (rollup + terser), so it is genuinely
+    // minified and no longer a byte-for-byte, line-for-line wrap of the source the way the old
+    // hand-written tools/gen_amd_build.cjs produced -- there is nothing left here to usefully
+    // compare source and runtime line by line. The exhaustive `distribution:` behavioural tests
+    // below (running the actual built file through this same harness) are the real regression net
+    // that the build still behaves identically to the source; this test only checks the build
+    // artifact's own shape.
+    assert.match(runtime, /^define\("local_datacurso_heatmap\/tracker",\["exports"\]/);
+    assert.ok(runtime.length < source.length, 'a real minified build must be smaller than its source');
+    assert.match(runtime, /sourceMappingURL=tracker\.min\.js\.map/);
 });
 
 function harness(code = source, amd = false) {
@@ -32,7 +33,7 @@ function harness(code = source, amd = false) {
         const key = target + ':' + name;
         listeners.set(key, [...(listeners.get(key) || []), fn]);
     };
-    // Frustration detection (spec P3) only ever looks inside '#region-main'. Its `contains()` is
+    // Frustration detection only ever looks inside '#region-main'. Its `contains()` is
     // exposed on the harness (`h.regionEl.contains`) so a test can simulate a click landing
     // outside the activity content region.
     const regionEl = {contains: () => true};
@@ -64,7 +65,14 @@ function harness(code = source, amd = false) {
         console,
     };
     if (amd) {
-        context.define = (name, dependencies, factory) => {context.module = factory();};
+        // Grunt's real AMD build (rollup, exports-interop) calls the factory with an `exports`
+        // object as its first argument and mutates it, rather than returning the exports object
+        // the way the module's own source-level `export` statements might suggest --
+        // `define("local_datacurso_heatmap/tracker", ["exports"], function(_exports) {...})`.
+        context.define = (name, dependencies, factory) => {
+            const exportsobj = {};
+            context.module = factory(exportsobj) || exportsobj;
+        };
     }
     vm.createContext(context);
     vm.runInContext(amd ? code : code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
@@ -73,9 +81,9 @@ function harness(code = source, amd = false) {
         ...overrides,
     });
     const event = (target, name, value = {}) => (listeners.get(target + ':' + name) || []).forEach(fn => fn(value));
-    // D10: the tracker only runs on one activity's own page now (server-injected cmid), so a
+    // The tracker only runs on one activity's own page now (server-injected cmid), so a
     // click is always attributed to that page's cmid. An optional fake `target` element (see
-    // `fakeElement()` below) exercises the P3 rage/dead-click detection; existing calls with no
+    // `fakeElement()` below) exercises the rage/dead-click detection; existing calls with no
     // target are unaffected (`handleFrustrationClick` no-ops on an undefined target).
     const click = target => event('document', 'click', {target});
     const tick = async milliseconds => {
@@ -290,7 +298,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.requests.length, 1);
     });
 
-    // --- Spec P3: frustration capture (rage/dead clicks) --------------------------------------
+    // --- Frustration capture (rage/dead clicks) --------------------------------------
 
     test(name + ': frustration capture is a strict no-op unless the server enabled the "frustration" type', async () => {
         const h = harness(code, amd);

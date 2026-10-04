@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Round-2 coordinator feedback, item 3: core format_time(0) returns the localized word for "just
+ * Core format_time(0) returns the localized word for "just
  * now" ("now" / "ahora"), which is the wrong reading everywhere this plugin formats a genuine
  * zero-length DURATION (as opposed to an elapsed-since-an-instant lag). report::format_duration()
  * must never produce that word for a duration.

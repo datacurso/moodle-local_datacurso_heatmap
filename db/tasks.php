@@ -35,7 +35,7 @@ $tasks = [
         'dayofweek' => '*',
     ],
     [
-        // Re-added now that classes/task/aggregate_task.php exists (B2). It was removed after B1
+        // Re-added now that classes/task/aggregate_task.php exists. It was temporarily removed
         // because it referenced a class that did not exist yet, which would have broken any
         // PHPUnit init on the shared site that instantiates every scheduled task class.
         'classname' => '\\local_datacurso_heatmap\\task\\aggregate_task',
@@ -47,7 +47,7 @@ $tasks = [
         'dayofweek' => '*',
     ],
     [
-        // Weekly teacher digest (backlog #5): Monday morning, site timezone. It only collects and
+        // Weekly teacher digest: Monday morning, site timezone. It only collects and
         // queues one deduped send per teacher; the actual work is bounded by digesttimelimit.
         'classname' => '\\local_datacurso_heatmap\\task\\weekly_digest_task',
         'blocking' => 0,
@@ -58,7 +58,7 @@ $tasks = [
         'dayofweek' => '1',
     ],
     [
-        // Institutional view (backlog #7): nightly rebuild of the categories a manager opened
+        // Institutional view: nightly rebuild of the categories a manager opened
         // recently. Bounded by institutionaltimelimit and the shared compute slots; any remainder
         // continues through a deduped institutional_build_adhoc.
         'classname' => '\\local_datacurso_heatmap\\task\\institutional_build_task',

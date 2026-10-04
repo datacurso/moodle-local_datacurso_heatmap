@@ -14,7 +14,7 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Per-activity detail panel (spec P1/Detail Panel; item 4, polish round 2: full UI/UX redesign):
+ * Per-activity detail panel:
  * opens on a `dchm:select` event dispatched by local_datacurso_heatmap/map, renders a "Resumen"
  * metric-card grid (reach, average time, scroll depth, frustration), an optional highlighted
  * "N students have not opened this yet" callout, an optional "Notas altas vs. En riesgo" cohort
@@ -170,7 +170,7 @@ export const init = () => {
 
     let trigger = null;
     let currentcm = null;
-    // Round-2 bugfix (coordinator a11y follow-up): while the intervention "send a message" dialog
+    // While the intervention "send a message" dialog
     // (amd/src/intervention_modal.js) is open over this drawer, this drawer's OWN Escape (closes
     // the drawer) and Tab (focus trap) handling must be suspended -- otherwise a keystroke meant
     // for the nested dialog could also be acted on here, and this drawer's trap could steal focus
@@ -264,7 +264,7 @@ export const init = () => {
             ));
             cards.appendChild(buildCard(
                 strings.avgtimelabel || 'Average time',
-                // Round-2 bugfix (item 2): the card's headline value is the formatted DURATION
+                // The card's headline value is the formatted DURATION
                 // only ("23 mins 2 secs"), never the full sentence -- `avgtimetext` (the sentence)
                 // is a different, separate field, not used here.
                 detail.hasavgtimetext ? detail.avgtimeduration : nodatalabel,
@@ -294,7 +294,7 @@ export const init = () => {
             hideSection(callout, null);
         }
 
-        // Intervention action (spec P4, B15): "Enviar mensaje a los N estudiantes que aún no
+        // Intervention action: "Enviar mensaje a los N estudiantes que aún no
         // abren esta actividad" -- only ever shown for a real activity the viewer may intervene
         // on (`detail.showintervene`, resolved server-side, never inferred here from notyetcount
         // alone, since capability is not something this module can check on its own).
@@ -461,7 +461,7 @@ export const init = () => {
         }
 
         // A section as a whole has no single cohort-compare, before/after trend, or intervention
-        // target of its own (spec P4 scope, B15: a real activity only) -- always hidden here.
+        // target of its own -- always hidden here.
         hideSection(cohortsection, cohortbody);
         hideSection(trendsection, trendbody);
         if (intervenebutton) {

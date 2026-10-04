@@ -34,7 +34,7 @@ class observer {
      * The daily/hourly/frustkind/interventions cascade is guarded by `table_exists()`: this
      * observer is registered and fires on the live, shared site before the P0/P3 aggregation
      * schema exists there (HARD RULES — course deletion must not fatal on a pre-upgrade site).
-     * Raw logs deletion is unconditional and unchanged from before this batch.
+     * Raw logs deletion is unconditional and unchanged.
      *
      * `local_datacurso_heatmap_intrecip` has no courseid of its own (design), so its rows are
      * deleted via the interventions they belong to, in the same pass as the interventions
@@ -74,7 +74,7 @@ class observer {
     }
 
     /**
-     * React to a tool_policy acceptance being created or updated (D8).
+     * React to a tool_policy acceptance being created or updated.
      *
      * tool_policy has no separate decline or revoke event: a first-time decline fires
      * acceptance_created with status 0, a revoke fires acceptance_updated with status 0. Only a

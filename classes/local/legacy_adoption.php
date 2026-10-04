@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -341,7 +341,7 @@ final class legacy_adoption {
     }
 
     /**
-     * Apply the 2026092600 retention-related config defaults (design DD10), against the migrated config.
+     * Apply the 2026092600 retention-related config defaults, against the migrated config.
      *
      * A legacy install without a version row ($oldversion === 0) is not pinned to the old
      * retention default. Any other legacy install that never stored retentiondays gets the OLD

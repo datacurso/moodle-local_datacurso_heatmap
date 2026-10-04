@@ -8,25 +8,25 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * "Actualizar ahora" (D7/DD11): queues the same global incremental aggregation the scheduled task
+ * "Actualizar ahora": queues the same global incremental aggregation the scheduled task
  * runs, throttled to once per {@see self::THROTTLE_SECONDS} per course.
  *
  * The throttle is intentionally per-course even though the queued aggregation itself is always
- * global (D7: a course-scoped merge would be unsafe against a single shared watermark). Backed by
+ * global. Backed by
  * the `refreshthrottle` MUC application cache (db/caches.php, ttl 300 matching
  * {@see self::THROTTLE_SECONDS}): if the cache entry is evicted early, the worst case is one extra
- * refresh being allowed through, never a false throttle (DD11).
+ * refresh being allowed through, never a false throttle.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

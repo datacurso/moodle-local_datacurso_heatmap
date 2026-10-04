@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -167,7 +167,7 @@ final class legacy_adoption_test extends \advanced_testcase {
 
         $this->assertSame(4, $DB->count_records(self::CURRENT . '_logs'));
         $this->assertTrue($dbman->field_exists(self::CURRENT . '_logs', 'element_kind'));
-        // Watermarks seeded by the replayed B1 helper.
+        // Watermarks seeded by the replayed seeding helper.
         $this->assertTrue($DB->record_exists(self::CURRENT . '_state', ['name' => 'wm_rawid']));
         $this->assertSame(11, $DB->count_records(self::CURRENT . '_state'));
         // Retention defaults evaluated against the MIGRATED legacy config.

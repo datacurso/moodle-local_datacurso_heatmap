@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -22,7 +22,7 @@ use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\report_page;
 
 /**
- * Item D (coordinator round-2 visual review): the Findings export used to show the raw internal
+ * The Findings export used to show the raw internal
  * codes ("info", "coldactivity") in the Severidad/Tipo columns -- never user-facing text anywhere
  * else in this plugin -- and a "Causas" cell starting with a lowercase letter (a stray mid-sentence
  * fragment once it is its own standalone cell, unlike the page's own "Possible causes:" lead-in).

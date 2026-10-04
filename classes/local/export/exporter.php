@@ -7,12 +7,12 @@
 // (at your option) any later version.
 //
 // Moodle is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY with the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -28,7 +28,7 @@ use local_datacurso_heatmap\output\report_page;
 /**
  * Turns the SAME state/data/shaping the page already uses into a neutral {@see document} (design:
  * "one parser, one loader, one shaper"). Reads {@see tab_data::load()} itself for calendar/compare/
- * findings (map stays inside {@see report_page::map_context()}, D3) and feeds the raw result into
+ * findings (map stays inside {@see report_page::map_context()}) and feeds the raw result into
  * $reportpage's own public context method -- the exact SAME shaping the page's own template uses,
  * so a heat bucket/sort order/suppression rule can never drift between screen and file.
  *
@@ -66,7 +66,7 @@ final class exporter {
     }
 
     /**
-     * Round-3 item 1(b): the SAME raw metric value the page already computes, rescaled into
+     * The SAME raw metric value the page already computes, rescaled into
      * whatever unit Excel's own number format for that metric expects -- a percentage format
      * ('0%') multiplies the stored number by 100 for DISPLAY, so the cell itself must hold a
      * 0.0-1.0 FRACTION, never the already-0-100 percentage the page/PDF display text uses; a
@@ -87,7 +87,7 @@ final class exporter {
     }
 
     /**
-     * Round-3 item 1(b): the Excel number format code matching {@see self::metric_excel_value()}'s
+     * The Excel number format code matching {@see self::metric_excel_value()}'s
      * own rescaling for that metric -- null leaves the writer's default (General) format, used for
      * a metric with no more specific unit (frustracion is already a small decimal average, one
      * decimal place is enough to read without a special format).
@@ -206,7 +206,7 @@ final class exporter {
         ];
         $lines[] = ['label' => get_string('export:filter:privacy', 'local_datacurso_heatmap'), 'value' => (string) config::min_cohort_size()];
 
-        // Student-consent change (design D13/prompt): the SAME teacher-facing exclusion note that
+        // Student-consent change: the SAME teacher-facing exclusion note that
         // renders on screen, folded into the Filtros sheet -- null (nothing added) when the switch
         // is off or nobody is excluded, exactly like report_page::privacy_note()'s own callers.
         $consentnote = report_page::privacy_note($course->id, $groupid);
@@ -218,7 +218,7 @@ final class exporter {
     }
 
     /**
-     * Build a "Filtros" section from the document's own header lines (design D9: last sheet).
+     * Build a "Filtros" section from the document's own header lines.
      *
      * @param array<int, array{label: string, value: string}> $headerlines Header lines.
      * @return section
@@ -238,7 +238,7 @@ final class exporter {
     }
 
     /**
-     * MAP tab: report_page::map_context() already fetches through report::matrix() (D3), and
+     * MAP tab: report_page::map_context() already fetches through report::matrix(), and
      * throws {@see snapshot_pending} the same way the page itself would (uncaught here).
      */
     private static function build_map(view_state $state, report_page $reportpage, \renderer_base $output): document {
@@ -260,13 +260,13 @@ final class exporter {
         $ordered = array_values(array_unique(array_merge([$current], $metricoptions)));
 
         $columns = [
-            // Round-3 item 3: Sección ~25, Actividad ~40 (was 26/32).
+            // Sección ~25, Actividad ~40 (was 26/32).
             ['label' => get_string('export:col:section', 'local_datacurso_heatmap'), 'width' => 25.0, 'weight' => 2.0],
             ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 3.0],
         ];
         foreach ($ordered as $metricname) {
             $label = get_string('metric:' . $metricname, 'local_datacurso_heatmap');
-            // Item B: the SELECTED metric is the only coloured column (its own column is already
+            // The SELECTED metric is the only coloured column (its own column is already
             // FIRST after Actividad, {@see self::$ordered}'s own array_merge([$current], ...)) --
             // marking its header too, in words, never colour alone, means a teacher who prints the
             // page in grayscale (or a screen reader) still knows which column the single legend
@@ -363,7 +363,7 @@ final class exporter {
         foreach ($metricnames as $metricname) {
             $entry = $bymetric[$metricname] ?? null;
             if ($entry === null || !empty($entry['nodata'])) {
-                // Item 3 (coordinator visual review): the full localized "Sin datos" string
+                // The full localized "Sin datos" string
                 // truncates to an unreadable "No"/"Sin" inside a narrow heat cell -- a compact
                 // "—" carries the SAME meaning (nodata=true keeps the distinct grey fill), with the
                 // full word spelled out once in the legend instead ({@see self::legend_with_nodata()}).
@@ -372,7 +372,7 @@ final class exporter {
             }
             $display = (string) ($entry['display'] ?? $entry['value'] ?? '');
             $value = (float) ($entry['value'] ?? 0);
-            // Round-3 item 1(b): the number Excel actually stores/formats, never the raw 0-100 (or
+            // The number Excel actually stores/formats, never the raw 0-100 (or
             // seconds) value the display TEXT and heat-bucket maths already use unchanged.
             $excelvalue = self::metric_excel_value($metricname, $value);
             $numformat = self::metric_numformat($metricname);
@@ -380,7 +380,7 @@ final class exporter {
                 $level = (int) ($entry['levelbucket'] ?? $entry['level'] ?? 1);
                 $row[] = cell::heat($display, $excelvalue, $level, $numformat);
             } else {
-                // Item B: every metric column USED to get a heat fill, but the single legend only
+                // Every metric column USED to get a heat fill, but the single legend only
                 // ever describes the SELECTED metric's own colour scale -- a scroll-depth "80%"
                 // painted the same deep orange as a reach "80%" reads as "this is bad" when it is
                 // really just a raw number nobody asked to have coloured. Real value, no fill.
@@ -391,7 +391,7 @@ final class exporter {
     }
 
     /**
-     * CALENDAR tab: {@see tab_data::load()} supplies the raw grid/trend (D3: calendar IS handled
+     * CALENDAR tab: {@see tab_data::load()} supplies the raw grid/trend (calendar IS handled
      * by tab_data), fed into report_page::calendar_context() for the SAME shaping the page uses;
      * the Tendencia sheet is built directly from the raw trend days (never from a rendered chart).
      */
@@ -415,7 +415,7 @@ final class exporter {
         $emptytext = null;
         if ($noaccess || !empty($ctx['suppressed']) || empty($ctx['available'])) {
             $emptytext = !empty($ctx['suppressed'])
-                ? get_string('calendar:suppressed', 'local_datacurso_heatmap')
+                ? get_string('calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size())
                 : get_string('calendar:unavailable', 'local_datacurso_heatmap');
         } else {
             foreach (($ctx['rows'] ?? []) as $daterow) {
@@ -469,7 +469,7 @@ final class exporter {
         if (!empty($rawtrend['suppressed'])) {
             return new section(
                 'trend', get_string('export:sheet:trend', 'local_datacurso_heatmap'), $columns, [],
-                1, null, get_string('calendar:suppressed', 'local_datacurso_heatmap')
+                1, null, get_string('calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size())
             );
         }
         $rows = array_map(
@@ -496,7 +496,7 @@ final class exporter {
         $ctx = $rawcompare !== null ? $reportpage->compare_context($rawcompare) : null;
 
         $columns = [
-            // Round-3 item 3: Sección ~25, Actividad ~40; reach columns are a metric like the map's
+            // Sección ~25, Actividad ~40; reach columns are a metric like the map's
             // own, so the same ~14 width.
             ['label' => get_string('export:col:section', 'local_datacurso_heatmap'), 'width' => 25.0, 'weight' => 2.0],
             ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 2.6],
@@ -533,7 +533,7 @@ final class exporter {
                 $rawrow = $rawrowsbycmid[$cmid] ?? null;
                 $beforereach = $reachpct((int) ($rawrow['before']['reach'] ?? 0), $beforepopulation);
                 $afterreach = $reachpct((int) ($rawrow['after']['reach'] ?? 0), $afterpopulation);
-                // Round-3 item 1(b): reach as a REAL Excel percentage (0.0-1.0 stored, '0%'
+                // Reach as a REAL Excel percentage (0.0-1.0 stored, '0%'
                 // formatted) and time as a REAL Excel duration (raw seconds / 86400, '[h]:mm:ss'
                 // formatted) -- the display TEXT stays the same human string either way.
                 $beforeseconds = (float) ($rawrow['before']['seconds'] ?? 0);
@@ -659,7 +659,7 @@ final class exporter {
     }
 
     /**
-     * FINDINGS tab: raw findings + trend from {@see tab_data::load()} (D4: the before/after
+     * FINDINGS tab: raw findings + trend from {@see tab_data::load()} (the before/after
      * trend's own pending state surfaces HERE, since its cards render on this tab), shaped by
      * report_page::findings_context() into the SAME severity-grouped order the page shows.
      */
@@ -676,7 +676,7 @@ final class exporter {
         $columns = [
             ['label' => get_string('export:col:severity', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.2],
             ['label' => get_string('export:col:type', 'local_datacurso_heatmap'), 'width' => 18.0, 'weight' => 1.4],
-            // Round-3 item 3: Actividad ~40 (was 28); Hallazgo ~60 WITH wrap (was 50, no wrap --
+            // Actividad ~40 (was 28); Hallazgo ~60 WITH wrap (was 50, no wrap --
             // a 60-char-wide column of unwrapped prose just runs off the edge of the sheet).
             ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 2.2],
             ['label' => get_string('export:col:finding', 'local_datacurso_heatmap'), 'width' => 60.0, 'weight' => 3.5, 'wrap' => true],
@@ -696,7 +696,7 @@ final class exporter {
                 ];
                 foreach (($group['findings'] ?? []) as $finding) {
                     $rows[] = [
-                        // Item D: the page's own localized labels (finding:severity:*, the same
+                        // The page's own localized labels (finding:severity:*, the same
                         // strings templates/findings.mustache's ishigh/iswarn/isinfo select; and a
                         // new finding:type:* set, since the page itself never shows `type` as
                         // user-facing text at all, only as a machine `data-type` attribute) --
@@ -710,7 +710,7 @@ final class exporter {
                 }
             }
             if (!$rows) {
-                // Item 7: the page's own empty state (`finding:empty`, {@see templates/findings.mustache}),
+                // The page's own empty state (`finding:empty`, {@see templates/findings.mustache}),
                 // never the generic "nodata" (which is the map/calendar tab's own wording).
                 $emptytext = get_string('finding:empty', 'local_datacurso_heatmap');
             }

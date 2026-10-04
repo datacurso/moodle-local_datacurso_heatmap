@@ -8,16 +8,16 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
 /**
- * Structural contract for the thin view.php (report-export design D1/D2): every filter param is
+ * Structural contract for the thin view.php: every filter param is
  * parsed by {@see \local_datacurso_heatmap\local\view_state} (shared with export.php), so view.php
  * itself may only read `courseid` and `analysis`, and none of its old global helper functions
  * may survive (they moved verbatim to view_state / output\filters_context).

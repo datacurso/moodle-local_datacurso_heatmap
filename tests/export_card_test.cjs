@@ -1,5 +1,4 @@
-/* Structural tests for the "Descargar" export card (moved-to-infobar change: binding user feedback
-   "movamos las opciones de descargar a la columna del lado derecho debajo de actualizar datos").
+/* Structural tests for the "Descargar" export card (the download options live in the right-hand column below the refresh control).
    The card's own markup now lives in templates/exportcard.mustache, ONE partial reused once per tab
    (map/calendar/compare/findings) from templates/infobar.mustache, in the right column, directly
    below the status card ("Actualizar ahora") and above the legend. templates/tabfilters.mustache

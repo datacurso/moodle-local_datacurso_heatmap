@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
@@ -21,7 +21,7 @@ use local_datacurso_heatmap\output\health_panel;
 
 /**
  * A read-only, lazily-rendered "Data health" panel embedded as a tab of the
- * `local_datacurso_heatmap` admin settings page (D15 tabs centralization).
+ * `local_datacurso_heatmap` admin settings page.
  *
  * `settings.php` is parsed on almost every admin page to build the admin tree and to answer admin
  * search, so anything this class does at construct time, or via {@see self::get_setting()} /

@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\output\institutional_page;
 
 /**
- * Institutional view policy guard (institutional-view R4, R8, design "no distinct-person figure"):
+ * Institutional view policy guard:
  * nothing under classes/local/institutional, institutional.php, institutional_page.php or the
  * institutional templates may ever read teacher identity, and no rendered page may print one.
  *
@@ -47,7 +47,7 @@ final class no_teacher_ranking_test extends \advanced_testcase {
     }
 
     /**
-     * Scenario (design testing section): an rg-equivalent scan over every institutional source and
+     * Scenario: an rg-equivalent scan over every institutional source and
      * template must find none of the forbidden teacher-identity patterns.
      */
     public function test_no_forbidden_pattern_in_institutional_sources(): void {

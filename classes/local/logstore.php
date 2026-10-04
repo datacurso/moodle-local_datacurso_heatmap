@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -22,7 +22,7 @@ defined('MOODLE_INTERNAL') || die();
  * Detects whether the standard logstore reader is available, and for how long.
  *
  * The aggregator's "alcance" (views) metric is sourced entirely from
- * `course_module_viewed` events in the standard logstore (D3): this class is the single place
+ * `course_module_viewed` events in the standard logstore: this class is the single place
  * that knows whether that source currently exists and how far back it reaches, so both the
  * aggregator (to skip the logstore stage cleanly) and, later, the report/health panel (to show a
  * partial-data notice) read the same detection logic instead of duplicating it.

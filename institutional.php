@@ -8,15 +8,15 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Institutional view: per-category rollup of course status and reach (backlog #7, institutional-view
- * R1-R11). A thin controller: capability and the kill switch gate access, everything else (the
+ * Institutional view: per-category rollup of course status and reach.
+ * A thin controller: capability and the kill switch gate access, everything else (the
  * subtree rollup, the paginated own-course list, the pending state) is built by
  * {@see \local_datacurso_heatmap\output\institutional_page}. The page never computes; with no
  * catsnap row yet it queues one deduped adhoc build and shows the pending notice (R9).

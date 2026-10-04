@@ -1,5 +1,5 @@
 /*
- * Spike evidence check (task 3.1, Batch B12). These fixtures are NOT parsed as a DOM (this
+ * Spike evidence check. These fixtures are NOT parsed as a DOM (this
  * plugin's Node tests deliberately avoid a jsdom dependency); this test only pins down, as plain
  * substrings, the structural facts the spike found and that tracker.js's rage/dead-click
  * detection depends on: activity content always renders inside '#region-main', wrapped in a

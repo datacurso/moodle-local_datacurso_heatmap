@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -30,7 +30,7 @@ global $CFG;
 require_once($CFG->libdir . '/excellib.class.php');
 
 /**
- * A {@see \MoodleExcelWorkbook} that can {@see self::save()} straight to a file (design D6/D8):
+ * A {@see \MoodleExcelWorkbook} that can {@see self::save()} straight to a file:
  * {@see \MoodleExcelWorkbook::close()} always emits HTTP headers and streams to `php://output`
  * itself, which is untestable and wrong for a writer that must hand a plain file path to
  * `send_file()`. This subclass never calls close() at all -- it drives the SAME protected
@@ -53,7 +53,7 @@ final class workbook extends \MoodleExcelWorkbook {
     }
 
     /**
-     * Round-3 item 4: set the workbook's own Title/Subject document properties, so a viewer shows
+     * Set the workbook's own Title/Subject document properties, so a viewer shows
      * something meaningful instead of "Untitled Spreadsheet". {@see \MoodleExcelWorkbook} exposes
      * no such method itself; {@see self::$objspreadsheet} (protected, inherited) is the SAME
      * PhpOffice\PhpSpreadsheet\Spreadsheet {@see self::add_worksheet()} already reaches directly.

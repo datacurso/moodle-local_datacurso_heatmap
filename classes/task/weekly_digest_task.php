@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\task;
 
@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\digest;
 use local_datacurso_heatmap\local\state;
 
 /**
- * Weekly teacher digest (backlog #5), Monday morning in the site timezone (db/tasks.php).
+ * Weekly teacher digest, Monday morning in the site timezone (db/tasks.php).
  *
  * Does nothing when the `digestenabled` setting is off, when an administrator disabled the
  * `weeklydigest` provider in core, or when this ISO week was already collected. Otherwise it

@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\task;
 
@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;
 
 /**
- * Nightly build of the institutional view (institutional-view B1, B2), db/tasks.php.
+ * Nightly build of the institutional view, db/tasks.php.
  *
  * Builds only the categories a manager opened recently, under
  * {@see config::institutional_timelimit()} and the shared compute slots; any remainder continues

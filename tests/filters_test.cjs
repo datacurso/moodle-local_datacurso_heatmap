@@ -1,5 +1,5 @@
-/* Unit tests for the metric-select-to-dchm:metric wiring (spec P1/Metric Selector, B8) and the
- * round-4 UX rescope's per-tab auto-submitting filters forms. */
+/* Unit tests for the metric-select-to-dchm:metric wiring and the
+ * per-tab auto-submitting filters forms. */
 'use strict';
 
 const {test} = require('node:test');
@@ -51,8 +51,8 @@ function fixture(islandtext) {
 }
 
 /**
- * Fixture for the round-4 per-tab filters form auto-submit wiring (period chips, cohort, group),
- * one form per tab (round-4 UX rescope replaces the round-3 single shared sidebar form).
+ * Fixture for the per-tab filters form auto-submit wiring (period chips, cohort, group),
+ * one form per tab.
  */
 function tabFormFixture() {
     const requestSubmitCalls = [];
@@ -70,7 +70,7 @@ function tabFormFixture() {
         };
     }
 
-    // UX round 7 rescope: the "Periodo" card's own preset chips became plain LINKS (the two date
+    // The "Periodo" card's own preset chips became plain LINKS (the two date
     // inputs are now always visible and ARE the period, so there is no more "custom" radio option
     // to reveal -- see amd/src/filters.js's own wirePresetLinks()).
     const periodLinks = [
@@ -79,7 +79,7 @@ function tabFormFixture() {
     const cohortRadio = makeControl('high');
     const groupSelect = makeControl('3');
 
-    // Round-5 UX rescope: the compare tab's own second "Comparar con" chip group -- same
+    // The compare tab's own second "Comparar con" chip group -- same
     // interaction as the period chips, but its own `data-region` names so it can coexist with the
     // period group in the SAME form (see amd/src/filters.js's `wirePresetGroup()`).
     const compareFromInput = {value: ''};
@@ -162,10 +162,14 @@ const loadAmd = document => {
         CustomEvent: class {
             constructor(type, init) { this.type = type; this.detail = init && init.detail; }
         },
+        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
+        // and mutates it, rather than returning it.
         define(name, dependencies, factory) {
             assert.equal(name, 'local_datacurso_heatmap/filters');
-            assert.equal(dependencies.length, 0);
-            exports = factory();
+            assert.equal(dependencies.length, 1);
+            assert.equal(dependencies[0], 'exports');
+            const exportsobj = {};
+            exports = factory(exportsobj) || exportsobj;
         },
     }, {filename: 'filters.min.js'});
     return exports;
@@ -239,8 +243,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.doesNotThrow(() => exportsobj.init());
     });
 
-    test(`${implementation}: changing the metric updates the legend unit text from the JSON island ` +
-        '(coordinator finding #2)', () => {
+    test(`${implementation}: changing the metric updates the legend unit text from the JSON island `, () => {
         const {select, selectListeners, unitnode} = run();
         select.value = 'tiempo';
         selectListeners.change.forEach(fn => fn());
@@ -248,7 +251,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     test(`${implementation}: changing the metric also syncs the map form's own hidden metric input ` +
-        '(round-4 UX rescope: keeps the metric on a later auto-submit of another map control)', () => {
+        '(keeps the metric on a later auto-submit of another map control)', () => {
         const {select, selectListeners, metrichidden} = run();
         select.value = 'tiempo';
         selectListeners.change.forEach(fn => fn());
@@ -280,7 +283,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
 }
 
 /**
- * Round-4 UX rescope: every tab's own auto-submitting filters form (no more generic "Apply
+ * Every tab's own auto-submitting filters form (no more generic "Apply
  * filters" button, see templates/tabfilters.mustache) -- "Periodo" preset chips, "Estudiantes"
  * cohort segmented control, "Grupo" select, all scoped to THAT tab's own form.
  */
@@ -296,7 +299,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     };
 
     test(`${implementation}: clicking a period preset link fills from/to and submits that tab's own form, ` +
-        'without navigating (UX round 7: the dates are always visible now, no more custom radio)', () => {
+        'without navigating (the dates are always visible now, no more custom radio)', () => {
         const fx = tabFormFixture();
         loadTabForm(fx).init();
         let prevented = false;
@@ -308,7 +311,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     test(`${implementation}: selecting the "Período anterior" compare-with preset fills the ` +
-        "compare from/to inputs and submits that tab's own form (round-5 UX rescope)", () => {
+        "compare from/to inputs and submits that tab's own form", () => {
         const fx = tabFormFixture();
         loadTabForm(fx).init();
         fx.comparePresetRadios[0].fire('change');

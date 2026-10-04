@@ -17,14 +17,10 @@
 {{!
     @template local_datacurso_heatmap/institutional_sidebar
 
-    The institutional view's right-hand column: the freshness card, the download (Excel/PDF) card
-    directly below it, then the status legend -- in that order, always rendered regardless of
-    disabled/pending/fewdata/normal state (design: the layout itself never shifts). The download
-    buttons are OUTSIDE the hidden export form (rendered once at the top of institutional.mustache,
-    identified by the exportformid value below, carrying only categoryid/status/page): each button
-    binds to it purely through the HTML form/formaction attributes, since the left column's status
-    filter is a set of plain links, not a form the buttons could sit inside. There is no manual
-    refresh action here (R9: the page never computes), only the read-only freshness text.
+    Right-hand column of the institutional view: data freshness, the Excel and PDF download
+    buttons and the status legend. The buttons submit a hidden form, rendered at the top of the
+    institutional template, through the HTML form attribute. There is no manual refresh on this
+    page.
 
     Example context (json):
     {

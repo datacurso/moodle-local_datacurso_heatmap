@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
@@ -73,7 +73,8 @@ final class setting_consent_status extends \admin_setting {
      * @param mixed $data Ignored (this setting has no stored value).
      * @param string $query Ignored.
      * @return string The rendered `<div class="form-item">`.
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por admin_setting::output_html() ($data y $query no se usan).
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by
+     *      admin_setting::output_html(); this setting has no stored value to use.
      */
     public function output_html($data, $query = '') {
         global $CFG, $OUTPUT;

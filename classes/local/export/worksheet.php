@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -22,7 +22,7 @@ use PhpOffice\PhpSpreadsheet\Cell\CellAddress;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 /**
- * A {@see \MoodleExcelWorksheet} with freeze panes (design D6): the core wrapper has no such
+ * A {@see \MoodleExcelWorksheet} with freeze panes: the core wrapper has no such
  * method at all, only the underlying PhpOffice\PhpSpreadsheet\Worksheet it already holds as its
  * own PROTECTED `$worksheet` member -- stable across 4.5-5.1 (verified by reading this Moodle
  * checkout's own excellib.class.php), so this subclass reaches it directly rather than
@@ -66,7 +66,7 @@ final class worksheet extends \MoodleExcelWorksheet {
     }
 
     /**
-     * Round-3 item 1(b): apply an arbitrary Excel number format CODE (e.g. '0%', '[h]:mm:ss') to
+     * Apply an arbitrary Excel number format CODE (e.g. '0%', '[h]:mm:ss') to
      * one cell -- {@see \MoodleExcelFormat::set_num_format()} only recognises a small fixed preset
      * list (by numeric index OR one of its own exact preset strings, see its own source), so
      * neither a plain percentage nor a duration format can reach the underlying cell through it.
@@ -86,8 +86,7 @@ final class worksheet extends \MoodleExcelWorksheet {
     }
 
     /**
-     * Merge one row's cells from column 0 to $lastcol into a single cell, WITHOUT wrapping (round-3
-     * item 2): the header/legend-caption lines used to sit alone in narrow column A, wrapping onto
+     * Merge one row's cells from column 0 to $lastcol into a single cell, WITHOUT wrapping: the header/legend-caption lines used to sit alone in narrow column A, wrapping onto
      * several lines and making every row absurdly tall. Merging lets the same text occupy the
      * table's own full width on one line instead.
      *

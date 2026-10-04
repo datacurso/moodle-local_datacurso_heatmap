@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\output;
 
@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 
 /**
- * Round-5 UX rescope tests: the Before/After tab's new "Sección" column + KPI strip
+ * Tests for the Before/After tab's new "Sección" column + KPI strip
  * ({@see report_page::export_compare()}), and the Findings tab's new severity/trend grouping
  * ({@see report_page::export_for_template()}'s `findingsgroups`).
  *
@@ -31,7 +31,7 @@ use local_datacurso_heatmap\local\report;
  */
 final class ui5_compare_export_test extends \advanced_testcase {
     /**
-     * Bugfix: {@see report::$matrixcache} (perf P0, UI round 8) is a process-lifetime static, same
+     * Bugfix: {@see report::$matrixcache} is a process-lifetime static, same
      * kind as {@see population::$cache} above -- already reset in report_test::setUp() and
      * findings_test::setUp(), but missed here even though {@see report_page::export_compare()}
      * (this file's own subject) calls {@see report::matrix()} internally. Moodle's
@@ -177,7 +177,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
     }
 
     /**
-     * Round-5 de-crowd fix: findings are grouped by severity into named sections, a group with
+     * Findings are grouped by severity into named sections, a group with
      * zero cards is never present at all (never a heading over an empty list), and the trend
      * findings become their own fourth group.
      */

@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Data-health summary: lag, backfill progress, logstore status, retention recommendation (D15).
+ * Data-health summary: lag, backfill progress, logstore status, retention recommendation.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -28,7 +28,7 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class health_test extends \advanced_testcase {
     /**
-     * Item d (polish round 2): mark core's own task_scheduled record for the aggregation task as
+     * Mark core's own task_scheduled record for the aggregation task as
      * having last run at a given time (and, optionally, disabled), so {@see health::summary()}'s
      * task-based `stalelag` check has something other than "never ran" to read. A fresh PHPUnit
      * install ships this row with `lastruntime = 0`, which {@see health::summary()} now correctly
@@ -75,7 +75,7 @@ final class health_test extends \advanced_testcase {
     }
 
     /**
-     * Item d root fix: the task ran on schedule 5 minutes ago, but no new raw events have arrived
+     * The task ran on schedule 5 minutes ago, but no new raw events have arrived
      * in a long while (a quiet course, not a broken cron). This must NOT produce the severe
      * `stalelag` warning -- only the milder `rawtsnonewevents` signal health_panel.php turns into
      * an informational notice.
@@ -138,7 +138,7 @@ final class health_test extends \advanced_testcase {
         $this->assertLessThan(100, $summary['backfillpercent']);
     }
 
-    /** A site still on the old 90-day default is told to lower it to the new default (DD10). */
+    /** A site still on the old 90-day default is told to lower it to the new default. */
     public function test_retention_recommendation_shown_when_above_new_default(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 90, 'local_datacurso_heatmap');
@@ -159,7 +159,7 @@ final class health_test extends \advanced_testcase {
         $this->assertNull($summary['retentionrecommendation']);
     }
 
-    /** With the schema absent (pre-B1-lock-window site), summary() degrades gracefully. */
+    /** With the schema absent, summary() degrades gracefully. */
     public function test_summary_degrades_gracefully_without_schema(): void {
         global $DB;
         $this->resetAfterTest();

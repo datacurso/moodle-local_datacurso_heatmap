@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -34,11 +34,11 @@ final class aggregator_test extends \advanced_testcase {
 
     /** Insert raw interaction log rows with controlled timestamps and event type. */
     /**
-     * B14 fix: `eventid` used to be `$index + 1` local to THIS call's own `$timestamps` array, so
+     * `eventid` used to be `$index + 1` local to THIS call's own `$timestamps` array, so
      * two calls for the same user (e.g. one rageclick batch then one deadclick batch, or the same
      * user appearing in a later call) produced the exact same eventid values and collided on the
-     * table's (userid, eventid) unique index -- a real, previously-undetected bug, since B12/B13's
-     * frustration tests were written but never actually run (per this batch's own gate). A
+     * table's (userid, eventid) unique index -- a real, previously-undetected bug, since the
+     * frustration tests had never actually been run. A
      * class-static counter, incrementing across every record from every call in the whole test
      * run, guarantees uniqueness; nothing in this file depends on the literal eventid value.
      */
@@ -429,7 +429,7 @@ final class aggregator_test extends \advanced_testcase {
             'The still-open next hour must not have been processed yet.');
     }
 
-    /** A teacher's activity is excluded from the hourly active-user count (DD4/DD5). */
+    /** A teacher's activity is excluded from the hourly active-user count. */
     public function test_hourly_excludes_viewreport_holders(): void {
         global $DB;
         $this->resetAfterTest();
@@ -479,7 +479,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * B10 bugfix: a raw log row can reference a courseid whose course has since been deleted (raw
+     * a raw log row can reference a courseid whose course has since been deleted (raw
      * telemetry, and especially logstore rows this plugin does not own, are never retroactively
      * cleaned up when a course is deleted — see {@see population::compute()}'s own docblock). Before
      * the fix, merging that hour threw `dml_missing_record_exception` from either
@@ -517,7 +517,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * B10 bugfix: `db/upgrade.php`'s original B1 seeding set `wm_hour` to the CURRENT closed hour
+     * The original upgrade seeding set `wm_hour` to the CURRENT closed hour
      * even on a site that already had raw history sitting in the logs table, which silently
      * orphaned all of that history from `local_datacurso_heatmap_hourly` forever (confirmed live:
      * daily had 2610 rows, hourly had 0). The one-time correction in
@@ -581,7 +581,7 @@ final class aggregator_test extends \advanced_testcase {
             'A second run must not re-seed the watermark once the one-time flag is set.');
     }
 
-    /** With the state schema absent (pre-B1-lock-window site), run() no-ops instead of fataling. */
+    /** With the state schema absent, run() no-ops instead of fataling. */
     public function test_run_noops_gracefully_without_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -619,8 +619,8 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * B13: rageclick/deadclick raw events merge into `local_datacurso_heatmap_daily`'s
-     * rageclicks/deadclicks columns (which have existed, always zero, since B1), same idempotency
+     * Rageclick/deadclick raw events merge into `local_datacurso_heatmap_daily`'s
+     * rageclicks/deadclicks columns, same idempotency
      * guarantees as every other counter merged by {@see aggregator::stage_raw()}.
      */
     public function test_frustration_events_merge_into_daily_counters(): void {
@@ -649,7 +649,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * B13/D9: the same batch also breaks rage/dead events down by closed-vocabulary element kind
+     * The same batch also breaks rage/dead events down by closed-vocabulary element kind
      * into `local_datacurso_heatmap_frustkind`, deliberately without userid, summed across every
      * contributing student for that (course, cm, day, element kind).
      */
@@ -662,7 +662,7 @@ final class aggregator_test extends \advanced_testcase {
         $usertwo = $this->getDataGenerator()->create_user();
         $old = time() - self::SAFETY_MARGIN - 100;
         // Two students both rage-clicking a 'text' element: the frustkind row sums across both,
-        // with no per-student breakdown (design DD9).
+        // with no per-student breakdown.
         $this->create_raw_logs($course, $userone, [$old, $old, $old], 'rageclick', $cm->cmid, 5.0, 'text');
         $this->create_raw_logs($course, $usertwo, [$old, $old, $old], 'rageclick', $cm->cmid, 4.0, 'text');
         // A different element kind on the same cm stays in its own row.
@@ -690,10 +690,10 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * Pre-B14 site: `element_kind` does not exist yet ({@see config::frustration_schema_ready()}
+     * Pre-upgrade site: `element_kind` does not exist yet ({@see config::frustration_schema_ready()}
      * is false). The frustkind merge must stay a clean no-op (no query against a missing column),
      * while the rest of stage_raw (clicks/seconds/maxscroll, and the daily table itself, which
-     * already carries rageclicks/deadclicks since B1) keeps working exactly as before.
+     * already carries rageclicks/deadclicks already) keeps working exactly as before.
      */
     public function test_frustkind_merge_noops_without_element_kind_column(): void {
         global $DB;
@@ -730,7 +730,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * Spec P4/DD20: a still-open recipient with genuine post-intervention activity gets
+     * A still-open recipient with genuine post-intervention activity gets
      * `returnedat` marked, but the intervention itself only closes once BOTH 7 days have elapsed
      * AND that activity has actually been ingested (never the wall clock alone) -- a single raw
      * event, safely inside the safety margin, both IS the return and pushes `wm_rawts` far enough
@@ -892,12 +892,12 @@ final class aggregator_test extends \advanced_testcase {
         aggregator::run(time() + 5);
 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_hourly', ['courseid' => $disabled->id]));
-        // The hourly watermark still advances (design/Enforcement #5): the closed hour was processed,
+        // The hourly watermark still advances: the closed hour was processed,
         // its disabled-course activity just contributed nothing.
         $this->assertGreaterThan($hourstart, state::get('wm_hour', 0));
     }
 
-    /** Availability: raw rows for a disabled course are still merged by stage_raw (design/stage_raw NOT filtered). */
+    /** Availability: raw rows for a disabled course are still merged by stage_raw. */
     public function test_disabled_course_raw_rows_still_merged(): void {
         global $DB;
         $this->resetAfterTest();

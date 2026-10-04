@@ -1,4 +1,4 @@
-/* Findings tab spacing (Round-6 binding UX feedback): every group heading needs >=1.5rem of real
+/* Findings tab spacing: every group heading needs >=1.5rem of real
    top margin from the END of the previous group, >=0.75rem of margin-bottom down to its own first
    card, a subtle separator or a hierarchical font size, a consistent gap between sibling cards, and
    comfortable (>=1rem) card padding -- MEASURED, not eyeballed.
@@ -163,7 +163,7 @@ test('a subtle separator (border) OR a hierarchical font size sets the heading a
 test('cards keep a consistent gap between siblings, including inside the trend group', () => {
     // The trend group renders through the exact same `.local-datacurso-heatmap-findings-list` /
     // `.local-datacurso-heatmap-finding` markup as every severity group (templates/findings.mustache's
-    // single shared `findingsgroups` loop -- see the Round-5 template comment), so one shared CSS
+    // single shared `findingsgroups` loop -- see the template comment), so one shared CSS
     // rule already guarantees consistency; this test pins its numeric value so a future edit can't
     // silently shrink it back to "cramped".
     const listBlock = ruleBlock('.local-datacurso-heatmap-findings-list');

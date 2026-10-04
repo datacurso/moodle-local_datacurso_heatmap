@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -27,9 +27,9 @@ defined('MOODLE_INTERNAL') || die();
  * built from the SAME truth table (see {@see self::evaluate()}), so both stay consistent by
  * construction rather than by convention.
  *
- * An empty id list always normalizes its own mode to 'all' (design/Empty lists: defensive
- * fail-open), so a course/category card left in 'hide' or 'only' with nothing selected never
- * silently disables everything -- the admin-setting validator ({@see \local_datacurso_heatmap\admin\setting_availability})
+ * An empty id list always normalizes its own mode to 'all' (defensive fail-open), so a
+ * course/category card left in 'hide' or 'only' with nothing selected never silently disables
+ * everything -- the admin-setting validator ({@see \local_datacurso_heatmap\admin\setting_availability})
  * additionally refuses to ever save 'only' with an empty list in the first place.
  *
  * @package local_datacurso_heatmap
@@ -72,8 +72,8 @@ final class availability {
         $kmode = config::availability_mode('category');
         $kids = config::availability_ids('category');
 
-        // Defensive fail-open (design/Empty lists): an empty list always behaves as 'all',
-        // regardless of what mode is stored.
+        // Defensive fail-open: an empty list always behaves as 'all', regardless of what mode is
+        // stored.
         if (!$cids) {
             $cmode = 'all';
         }
@@ -106,8 +106,7 @@ final class availability {
     /**
      * Pure truth-table evaluation shared by {@see self::is_enabled()} and {@see self::sql_filter()}.
      *
-     * Course rule takes precedence over the category rule whenever the course is explicitly listed
-     * (design/Precedence).
+     * Course rule takes precedence over the category rule whenever the course is explicitly listed.
      *
      * @param bool $inc Whether the course id is in the course card's id list.
      * @param bool $ink Whether the course's category path intersects the category card's id list.
@@ -231,18 +230,23 @@ final class availability {
         }
 
         global $DB;
-        [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'fcid');
         [$avsql, $avparams] = self::sql_filter('id');
-        $sql = "SELECT id FROM {course} WHERE id $insql AND $avsql";
-        $result = $DB->get_fieldset_sql($sql, $inparams + $avparams);
-        return array_map('intval', $result);
+        // Bound each IN clause so a large candidate list never approaches MSSQL's ~2100-parameter
+        // limit or Oracle's 1000-item IN limit.
+        $out = [];
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'fcid');
+            $sql = "SELECT id FROM {course} WHERE id $insql AND $avsql";
+            $out = array_merge($out, $DB->get_fieldset_sql($sql, $inparams + $avparams));
+        }
+        return array_map('intval', $out);
     }
 
     /**
-     * Ordered, localizable summary lines describing the current rules (design/Summary strings): the
-     * PHP-rendered initial summary. The paired JS `describe()` (amd/src/availability_setting.js) MUST
-     * produce identical text for the same state (spec/Live summary parity) -- both are checked against
-     * the same `tests/fixtures/availability_summary_cases.json` fixture.
+     * Ordered, localizable summary lines describing the current rules: the PHP-rendered initial
+     * summary. The paired JS `describe()` (amd/src/availability_setting.js) MUST produce identical
+     * text for the same state -- both are checked against the same
+     * `tests/fixtures/availability_summary_cases.json` fixture.
      *
      * @param ?array{cmode:string,cids:int[],kmode:string,kids:int[]} $rules Rules to describe, or the
      *      current effective ones when omitted.
@@ -322,9 +326,9 @@ final class availability {
     }
 
     /**
-     * Build the "course is under one of these categories, recursively" SQL fragment (design/Category
-     * subtree SQL): one LIKE per selected category id against `cc.path`, so the parameter count stays
-     * bounded by the number of SELECTED categories, never by subtree size.
+     * Build the "course is under one of these categories, recursively" SQL fragment: one LIKE per
+     * selected category id against `cc.path`, so the parameter count stays bounded by the number of
+     * SELECTED categories, never by subtree size.
      *
      * @param string $field Fully-qualified courseid column.
      * @param int[] $kids Selected category ids.

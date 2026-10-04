@@ -15,7 +15,7 @@
 
 /**
  * Course-map cell selection and client-side metric switching. No control here ever navigates to
- * or acts on the course (spec P1/Report Never Navigates): a cell only ever dispatches a
+ * or acts on the course: a cell only ever dispatches a
  * `dchm:select` event with its own cmid.
  *
  * @module     local_datacurso_heatmap/map
@@ -43,11 +43,9 @@ const readIsland = root => {
 
 /**
  * Initialise the course map: roving-tabindex keyboard navigation, aria-pressed selection state,
- * and metric recolor on a `dchm:metric` custom event (spec P1/Metric Selector, Detail Panel).
- *
- * @param {Object} config Unused; reserved for future server-provided options.
+ * and metric recolor on a `dchm:metric` custom event.
  */
-export const init = config => {
+export const init = () => {
     const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.mapInitialised) {
         return;
@@ -83,7 +81,7 @@ export const init = config => {
         cells.forEach(cell => cell.setAttribute('aria-pressed', 'false'));
         cells[index].setAttribute('aria-pressed', 'true');
         const cmid = cells[index].dataset.cmid;
-        // Item 3 (finding-card consistency): `type: 'cm'` lets amd/src/detail_panel.js's single
+        // `type: 'cm'` lets amd/src/detail_panel.js's single
         // `dchm:select` handler branch between an activity, a section and the course page, without
         // guessing from whichever fields happen to be present in `detail`.
         root.dispatchEvent(new CustomEvent('dchm:select', {detail: {type: 'cm', cmid, cm: cms.get(cmid) || null}}));
@@ -131,7 +129,7 @@ export const init = config => {
             if (!metricdata) {
                 return;
             }
-            // Item 3: the discrete YlOrRd bucket is resolved server-side (report_page.php's
+            // The discrete YlOrRd bucket is resolved server-side (report_page.php's
             // metric_level_bucket(), one source of truth shared with the initial server-rendered
             // markup and the 7x24 calendar) -- this only ever copies it onto data-bucket, never
             // re-derives the 0-100 -> 1-5 mapping itself.
@@ -152,7 +150,7 @@ export const init = config => {
     };
 
     /**
-     * Item 3 (UX round 7, fixed colour scale): switching metric changes what a bucket MEANS (a
+     * Switching metric changes what a bucket MEANS (a
      * bucket 5 for "tiempo" is "> 60 min", for "alcance" it is "80-100%"), so the sidebar's own
      * course-map legend must update its visible swatch labels on the same client-side switch that
      * already recolors the map -- never just the unit caption, which was the only thing this used

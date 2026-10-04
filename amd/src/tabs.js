@@ -14,7 +14,7 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Item 1: the report's main area as an accessible WAI-ARIA tablist (Mapa del curso, Calendario
+ * The report's main area as an accessible WAI-ARIA tablist (Mapa del curso, Calendario
  * 7x24, Antes/después, Hallazgos). Every panel is already server-rendered (templates/report.
  * mustache): this module only ever toggles which one is shown, moves the roving tabindex, and
  * handles arrow-key/Home/End navigation, exactly per the WAI-ARIA Authoring Practices tabs
@@ -62,7 +62,7 @@ export const init = () => {
         });
         // Lets CSS show tab-specific sidebar content (the map legend) only for the active tab.
         root.dataset.activeTab = tab.dataset.tab;
-        // UI round 8: the calendar tab's own daily-trend chart is Moodle core's own Chart.js
+        // The calendar tab's own daily-trend chart is Moodle core's own Chart.js
         // (core/chart_output_chartjs), built server-side while its panel may still be `hidden`
         // (this tab was not the active one on first paint) -- Chart.js sizes its canvas off the
         // container's rendered dimensions at BUILD time, so a chart built while hidden renders at
@@ -126,13 +126,13 @@ export const init = () => {
     const initial = (requested && byName(requested)) || tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0];
     select(initial, false);
 
-    // Round-4 UX rescope (binding): each tab now owns its own filters form
+    // Each tab now owns its own filters form
     // (`[data-region="tab-filters-form"]`, templates/tabfilters.mustache), and each one carries a
     // `data-tab-target` naming WHICH tab it belongs to (map/calendar/compare/findings) -- appending
-    // THAT tab's own hash to its action before the plain GET submit fires (spec P1: only the
+    // THAT tab's own hash to its action before the plain GET submit fires (only the
     // metric switch itself avoids a reload) is what makes "vuelve a su propia pestaña" true: a
     // tab's own filters form always reopens on ITS OWN tab, regardless of whichever tab happened
-    // to be open when it was submitted (unlike the round-3 design, this deliberately does NOT read
+    // to be open when it was submitted (this deliberately does NOT read
     // the CURRENT location.hash -- a teacher submitting the calendar tab's filters while looking at
     // the findings tab still expects to land back on the calendar).
     root.querySelectorAll('form[data-region="tab-filters-form"]').forEach(form => {

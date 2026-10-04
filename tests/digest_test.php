@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -21,7 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/digest_fixtures.php');
 
 /**
- * Weekly digest (backlog #5): week key, ranking, message shape, recipients and bounded collection.
+ * Weekly digest: week key, ranking, message shape, recipients and bounded collection.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

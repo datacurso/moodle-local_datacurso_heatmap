@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\refresh;
 use local_datacurso_heatmap\task\aggregate_now_adhoc;
 
 /**
- * "Actualizar ahora" request handling: capability gate and per-course throttle (D7/DD11).
+ * "Actualizar ahora" request handling: capability gate and per-course throttle.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\output;
 
@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot_pending;
 
 /**
- * Per-tab filter-row presentation helpers (report-export design D2): moved VERBATIM from view.php's
+ * Per-tab filter-row presentation helpers: moved VERBATIM from view.php's
  * former global functions, so view.php stays a thin controller and export.php can reuse the same
  * period/summary labels. Each builds one piece of a tab's templates/tabfilters.mustache context.
  *
@@ -31,8 +31,8 @@ use local_datacurso_heatmap\local\snapshot_pending;
  */
 final class filters_context {
     /**
-     * Build one tab's own date-range href for one of the fixed period-preset LINKS (UX round 7,
-     * binding decision #1: replaces the old preset radio chips with plain links that fill both date
+     * Build one tab's own date-range href for one of the fixed period-preset LINKS
+     * (replaces the old preset radio chips with plain links that fill both date
      * inputs and submit via JS, or -- with JS disabled -- just navigate straight to this href, which
      * already carries the same dates): every OTHER tab's own currently-resolved params, plus THIS tab's
      * own from/to overridden to the preset's own dates, so following the link (or a screen reader/
@@ -60,9 +60,7 @@ final class filters_context {
     }
 
     /**
-     * Build one tab's own "Periodo" card context (UX round 7 rescope, binding user feedback: "if I
-     * choose the last 7 days I expect to see those 7 days up to today, but it shows the same grid with
-     * other colours ... dates are for showing the heatmap between given dates"): the period is now an
+     * Build one tab's own "Periodo" card context: the period is an
      * always-visible, always-editable date range (never a hidden "custom" reveal gated behind a preset
      * chip), plus a handful of small preset LINKS ("Últimos 7 días · Últimos 30 días · Todo el curso")
      * that just fill both date inputs and submit -- there is no separate "which preset is active" radio
@@ -99,7 +97,7 @@ final class filters_context {
                 'last' => $index === count($presetkeys) - 1,
             ];
         }
-        // Exact-dates summary (binding: "the Mostrando card must state the exact dates"), e.g.
+        // Exact-dates summary, e.g.
         // "Del 21 sep al 27 sep" -- day + localized abbreviated month, never a preset's own name (a
         // teacher may have arrived at these exact dates via a preset OR a hand-typed custom range;
         // either way, this reads the same).
@@ -130,7 +128,7 @@ final class filters_context {
                 $rangelabel = get_string('period:lastmaxdays', 'local_datacurso_heatmap', $a);
             }
         }
-        // UI round 8 (binding decision, "never throw"): a request past this tab's own max span was
+        // A request past this tab's own max span was
         // clamped (never rejected) by {@see report::date_filters()} -- surfaced here as a visible
         // notice in the "Mostrando" card, naming the actual span shown, rather than silently serving a
         // shorter range than the teacher asked for.
@@ -149,8 +147,7 @@ final class filters_context {
     }
 
     /**
-     * Client-side `min`/`max` attributes for one tab's own Desde/Hasta date inputs (UI round 8: "client-
-     * side date inputs also get min/max attributes"): `to` cannot be in the future, and `from` cannot
+     * Client-side `min`/`max` attributes for one tab's own Desde/Hasta date inputs: `to` cannot be in the future, and `from` cannot
      * be earlier than $maxdays-1 days before the CURRENTLY resolved `to` value nor later than it -- a
      * light client-side nudge alongside the authoritative SERVER-side clamp in
      * {@see report::date_filters()} (which still applies regardless of whether the browser enforces
@@ -227,10 +224,10 @@ final class filters_context {
     }
 
     /**
-     * Build the compare tab's own "Comparar con" preset chip list (round-5 UX rescope): "Período
+     * Build the compare tab's own "Comparar con" preset chip list: "Período
      * anterior" ({@see report::default_compare_range()}, the same default the page already falls back
-     * to when nothing was submitted) and "Personalizado". The "same period last month" preset the
-     * coordinator's brief allowed as optional-if-simple was skipped -- month lengths vary (28-31 days),
+     * to when nothing was submitted) and "Personalizado". A "same period last month" preset was
+     * deliberately skipped -- month lengths vary (28-31 days),
      * so "the same calendar days last month" is not a trivial date-math shift of the current range the
      * way the previous-equal-length period already computed by {@see report::default_compare_range()}
      * is, and getting that subtly wrong (e.g. Jan 31 - 1 month) is worse than not offering it.
@@ -268,8 +265,8 @@ final class filters_context {
 
     /**
      * Every OTHER tab's own currently-resolved params, as hidden `<input>` fields for one tab's own
-     * filters form (round-4 UX rescope: "cada formulario conserva los parámetros de las OTRAS
-     * pestañas"), so submitting one tab's filters never resets any other tab's own state.
+     * filters form (each form keeps the params of the OTHER
+     * tabs), so submitting one tab's filters never resets any other tab's own state.
      *
      * @param array $allparams Every tab's own currently-resolved param name => value.
      * @param array $tabownkeys Prefix => list of param names that prefix itself owns.
@@ -290,7 +287,7 @@ final class filters_context {
     /**
      * Build one tab's own "Restablecer" URL: every OTHER tab's own currently-resolved params, plus
      * this tab's own hash, so resetting one tab's filters never touches any other tab and always
-     * reopens on the SAME tab (round-4 UX rescope: "restablece solo esa pestaña").
+     * reopens on the SAME tab.
      *
      * @param int $courseid Course id.
      * @param array $allparams Every tab's own currently-resolved param name => value.
@@ -326,7 +323,7 @@ final class filters_context {
      *                              the "Mostrando: " prefix itself, added by the `filterssummary`
      *                              language string).
      * @param ?array $cohortctx {options, available, needsupdate}, or null when this tab has no cohort
-     *                          control at all (the calendar tab, spec P2/Cohort filter does not apply).
+     *                          control at all.
      * @param ?array $groupctx {@see self::group_options()} result, or null.
      * @param bool $hasmetric Whether this tab carries the metric selector (map only) -- its own
      *                        `metricoptions`/`currentmetric` are NOT built here: they depend on
@@ -338,7 +335,7 @@ final class filters_context {
      *                        the only place either key is ever read.
      * @param ?array $comparectx {from, to, error, presets, iscustomactive, summary} (the last three
      *                           from {@see self::comparerange_context()} plus the
-     *                           "Comparando X con Y" sentence, round-5 UX rescope), or null when this
+     *                           "Comparando X con Y" sentence), or null when this
      *                           tab has no second, "compare with" range at all (every tab except
      *                           compare).
      * @param bool $calnote Whether to show the "cohort does not apply" privacy note (calendar only).
@@ -408,7 +405,7 @@ final class filters_context {
             'hasmetric' => $hasmetric,
             'hascomparerange' => $comparectx !== null,
             'hascalnote' => $calnote,
-            // Student-consent change (design D13): null when the switch is off, N=0, or this tab
+            // Student-consent change: null when the switch is off, N=0, or this tab
             // has no access at all; otherwise {text} with either an exact count or "menos de K".
             'privacynote' => $privacynote,
             // Report-export change: the "Descargar" card's own export.php target, one per tab
@@ -446,8 +443,8 @@ final class filters_context {
     }
 
     /**
-     * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context (report-snapshots
-     * change): templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
+     * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context:
+     * templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
      * initPending() polls ajax/snapshot_status.php with exactly those values. A tab can hit more than
      * one pending view (e.g. the calendar grid AND its daily trend), so keys are merged, never replaced.
      *

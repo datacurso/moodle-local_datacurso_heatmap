@@ -22,13 +22,13 @@
  */
 
 let initialized = false;
-const INTERVAL = 60000; // Fallback when the server does not send config.interval (D5: 60s default).
+const INTERVAL = 60000; // Fallback when the server does not send config.interval (60s default).
 const IDLE = 30000; // Fallback when the server does not send config.idle.
 const MAX_QUEUE = 300;
 const MAX_BATCH = 100;
-const MAX_SECONDS = 3600; // A flush's accumulated 'time' value is capped at one hour (D5).
-const FRUSTRATION_WINDOW = 1000; // Rage-click burst window: "<1 second" (spec P3).
-const RAGE_MIN_CLICKS = 3; // Rage-click detection threshold (spec P3).
+const MAX_SECONDS = 3600; // A flush's accumulated 'time' value is capped at one hour.
+const FRUSTRATION_WINDOW = 1000; // Rage-click burst window: "<1 second".
+const RAGE_MIN_CLICKS = 3; // Rage-click detection threshold.
 const RAGE_MAX_CLICKS = 50; // Sanity ceiling on a reported burst; the server enforces the same bound.
 
 /**
@@ -61,8 +61,7 @@ export const init = config => {
     const CATEGORY = {click: 'click', scroll: 'scroll', time: 'time', rageclick: 'frustration', deadclick: 'frustration'};
 
     // Closed, deliberately coarse vocabulary (config::VALID_ELEMENT_KINDS on the server) -- never
-    // a CSS selector, DOM path or element text ever leaves the browser (spec P3/No Selector or
-    // Text Ever Stored). Order matters: the first matching kind wins.
+    // a CSS selector, DOM path or element text ever leaves the browser. Order matters: the first matching kind wins.
     const KIND_SELECTORS = [
         ['heading', 'h1,h2,h3,h4,h5,h6,[role="heading"]'],
         ['image', 'img,svg,picture,[role="img"]'],
@@ -151,8 +150,11 @@ export const init = config => {
     // UUIDs are stable across retries. The server deduplicates (userid, eventid).
     const uuid = () => {
         const bytes = crypto.getRandomValues(new Uint8Array(16));
+        // Standard RFC 4122 v4 UUID bit-twiddling: set the version (0100) and variant (10) bits.
+        /* eslint-disable no-bitwise */
         bytes[6] = (bytes[6] & 15) | 64;
         bytes[8] = (bytes[8] & 63) | 128;
+        /* eslint-enable no-bitwise */
         const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
         return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
     };
@@ -174,11 +176,11 @@ export const init = config => {
         queue.push(record);
     };
 
-    // Frustration capture (spec P3) is gated end-to-end by the server: config::track_types()
+    // Frustration capture is gated end-to-end by the server: config::track_types()
     // only ever includes 'frustration' in config.types once the element_kind column actually
     // exists (config::frustration_schema_ready()) AND an admin enabled it. Nothing below runs at
     // all otherwise -- no listeners, no per-click bookkeeping -- so this is a strict no-op on any
-    // site that has not reached the B14 schema bump yet.
+    // site that has not yet been upgraded to the frustration schema.
     const frustrationEnabled = types.has('frustration');
     const region = frustrationEnabled && typeof document.querySelector === 'function' ?
         document.querySelector('#region-main') : null;
@@ -211,7 +213,7 @@ export const init = config => {
             return;
         }
         // Below the rage threshold, a click on a non-interactive element is -- by the very
-        // definition of "non-interactive" used here -- one with no visible effect (spec P3).
+        // definition of "non-interactive" used here -- one with no visible effect.
         enqueue('deadclick', currentcm, 1, classifyElementKind(target));
     };
 
@@ -312,7 +314,7 @@ export const init = config => {
         }
     };
 
-    // D10: the tracker only runs on a single activity's own page now (server-injected cmid), not
+    // The tracker only runs on a single activity's own page now (server-injected cmid), not
     // on a course overview listing several modules, so a click is always attributed to the
     // current activity directly. There is no longer a ".activity[id^=module-]" element lookup to
     // resolve which OTHER module on the page was clicked.

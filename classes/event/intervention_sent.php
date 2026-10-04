@@ -8,23 +8,22 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\event;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Fired once a teacher/manager sends a follow-up intervention (spec P4), strictly AFTER the
- * intervention/intrecip rows are committed and outside any DB transaction (spec P4/Message Send
- * and Event Outside Transaction) -- see {@see \local_datacurso_heatmap\local\intervention::send()}.
+ * Fired once a teacher/manager sends a follow-up intervention, strictly AFTER the
+ * intervention/intrecip rows are committed and outside any DB transaction -- see {@see \local_datacurso_heatmap\local\intervention::send()}.
  *
  * Carries no recipient identities at all: `other.recipientcount` is the only headcount, matching
- * every other aggregate-only surface this plugin exposes (spec P4/Aggregate-Only Reporting).
+ * every other aggregate-only surface this plugin exposes.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -64,7 +63,7 @@ final class intervention_sent extends \core\event\base {
 
     /**
      * URL this event links to from the site logs (never surfaced by this plugin's own UI, which
-     * never navigates into the course, spec P4 -- this is core's own log-report convention only).
+     * never navigates into the course -- this is core's own log-report convention only).
      *
      * @return \moodle_url
      */

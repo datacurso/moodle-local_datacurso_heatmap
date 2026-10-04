@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -20,7 +20,7 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * The trackable population of a course (or one of its groups): enrolled holders of the
- * `track` capability, minus anyone who also holds `viewreport` (DD4/DD5).
+ * `track` capability, minus anyone who also holds `viewreport`.
  *
  * The subtraction is deliberate belt-and-suspenders: the `track` capability's own archetypes
  * only grant it to the student role, so a default site never needs it, but a misconfigured role
@@ -95,9 +95,9 @@ final class population {
     /**
      * Compute the trackable population for one (courseid, groupid) pair.
      *
-     * B10: a courseid can legitimately reach here for a course that no longer exists — raw
+     * A courseid can legitimately reach here for a course that no longer exists — raw
      * interaction/logstore rows are never retroactively cleaned up when a course is deleted (this
-     * plugin's own {@see \local_datacurso_heatmap\observer} only reacts going forward), and the B10
+     * plugin's own {@see \local_datacurso_heatmap\observer} only reacts going forward), and the
      * hourly-backfill fix ({@see \local_datacurso_heatmap\local\aggregator::seed_hourly_backfill_once()})
      * means the hourly stage can now reach years-old rows that predate a course deletion. Without
      * this guard, {@see \context_course::instance()} throws `dml_missing_record_exception` for
@@ -107,7 +107,7 @@ final class population {
      * no one left to track, so "no trackable population" is the correct, safe answer here, not an
      * error.
      *
-     * Consent (D5): while the gate is on, the SAME enrolled query also carries the consent flag via
+     * Consent: while the gate is on, the SAME enrolled query also carries the consent flag via
      * CASE WHEN, so one query yields both the trackable ids and the excluded count, and every
      * denominator, k-anonymity check and cohort built on this population shrinks without being
      * touched. While the gate is off the SQL is exactly the pre-consent one.

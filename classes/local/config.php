@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -39,7 +39,7 @@ final class config {
      * Now that {@see \local_datacurso_heatmap\local\state} tables hold durable daily/hourly
      * aggregates, raw logs only need to survive long enough to be merged, so new installs
      * default to a much shorter window. `db/upgrade.php` deliberately does NOT let this new
-     * default silently apply to a site that already had this plugin installed (DD10) — see the
+     * default silently apply to a site that already had this plugin installed — see the
      * upgrade step for details.
      */
     public const DEFAULT_RETENTION_DAYS = 14;
@@ -62,9 +62,9 @@ final class config {
     /**
      * @var int Default number of raw/logstore ids the aggregation task merges per batch.
      *
-     * Perf P0 (2026092800): was 20000. Raised alongside {@see self::DEFAULT_AGGREGATE_TIMELIMIT} so
-     * a large backlog (e.g. a first-time backfill on a site with weeks of unmerged raw logs, or the
-     * perf-benchmark's ~5M-row seed) clears in far fewer scheduled-task/cron runs. This alone does
+     * Was 20000. Raised alongside {@see self::DEFAULT_AGGREGATE_TIMELIMIT} so a large amount of
+     * unmerged work (e.g. a first-time backfill on a site with weeks of unmerged raw logs, or a
+     * multi-million-row seed) clears in far fewer scheduled-task/cron runs. This alone does
      * not change the per-row cost of {@see \local_datacurso_heatmap\local\aggregator::merge_daily()}'s
      * select-then-update-or-insert loop (still one to two round trips per distinct
      * (courseid, cmid, userid, day) key in the batch, since Moodle's DML layer has no portable
@@ -83,7 +83,7 @@ final class config {
     /**
      * @var int Default wall-clock time budget, in seconds, for one aggregation task run.
      *
-     * Perf P0 (2026092800): was 60. {@see \local_datacurso_heatmap\local\aggregator::run()} only
+     * Was 60. {@see \local_datacurso_heatmap\local\aggregator::run()} only
      * checks this deadline BETWEEN whole batches (a single {@see aggregator::stage_raw()}/
      * {@see aggregator::stage_log()} batch is never interrupted mid-merge), so at the old 60-second
      * default a bigger {@see self::DEFAULT_AGGREGATE_BATCH} could routinely overrun its own budget
@@ -104,7 +104,7 @@ final class config {
     /**
      * @var int Default client flush interval in seconds.
      *
-     * Was 20 before the tracker started accumulating time per activity client-side (D5/D10); one
+     * Was 20 before the tracker started accumulating time per activity client-side; one
      * 'time' row per activity per flush no longer needs a short interval to bound row growth, so
      * new installs default to a longer one. As with retention above, `db/upgrade.php` only moves
      * an already-installed site's stored value forward, it does not rely on this constant to
@@ -139,7 +139,7 @@ final class config {
     /**
      * @var string[] Event types the ingestor and tracker are allowed to record.
      *
-     * 'frustration' (spec P3) is a category, not a single event_type value: it covers both
+     * 'frustration' is a category, not a single event_type value: it covers both
      * 'rageclick' and 'deadclick' raw events (see {@see \local_datacurso_heatmap\local\ingestor}).
      * {@see self::track_types()} additionally gates it behind {@see self::frustration_schema_ready()}
      * regardless of what is stored, so this constant alone never determines whether frustration
@@ -149,11 +149,10 @@ final class config {
 
     /**
      * @var string[] Closed vocabulary of coarse DOM element categories a frustration event may
-     * report (spec P3/Closed Vocabulary Enforcement; design Apéndice técnico P3).
+     * report.
      *
      * Deliberately coarse and never derived 1:1 from a CSS selector, DOM path or element text --
-     * only this category plus the cmid ever leaves the browser or gets persisted (spec P3/No
-     * Selector or Text Ever Stored).
+     * only this category plus the cmid ever leaves the browser or gets persisted.
      */
     public const VALID_ELEMENT_KINDS = [
         'link', 'button', 'image', 'media', 'heading', 'text', 'formfield', 'embed', 'other',
@@ -181,10 +180,10 @@ final class config {
     private const MAX_COHORT_SIZE = 1000;
 
     /**
-     * @var int Default maximum number of recipients a single intervention send may target (spec
-     * P4/Anti-Spam Limit). Kept as a plain get_config()-backed getter (no settings.php UI wired
-     * this batch, B15 -- adding one later is a pure additive settings.php change, never a schema
-     * one) so a site can still override it via CLI/DB without a version bump.
+     * @var int Default maximum number of recipients a single intervention send may target. Kept
+     * as a plain get_config()-backed getter (no settings.php UI wired yet -- adding one later is a
+     * pure additive settings.php change, never a schema one) so a site can still override it via
+     * CLI/DB without a version bump.
      */
     public const DEFAULT_INTERVENTION_MAX_RECIPIENTS = 200;
 
@@ -196,7 +195,7 @@ final class config {
 
     /**
      * @var int Default cooldown, in seconds, before the SAME (course, cmid, criterion) triple can
-     * be sent again (spec P4/Anti-Spam Limit "repeated sends throttled"). One day is long enough
+     * be sent again. One day is long enough
      * to stop an accidental double-click/double-submit storm and a same-morning repeat send,
      * without blocking a teacher who genuinely wants to follow up again a few days later.
      */
@@ -210,8 +209,7 @@ final class config {
 
     /**
      * @var int Default maximum number of interventions one teacher may send in one course per
-     * calendar day, across every criterion/activity (spec P4/Anti-Spam Limit "max sends per
-     * teacher/course/day").
+     * calendar day, across every criterion/activity.
      */
     public const DEFAULT_INTERVENTION_MAX_PER_DAY = 10;
 
@@ -331,8 +329,8 @@ final class config {
      * checkbox selected means no type is enabled, which is not the same as unset.
      *
      * 'frustration' is additionally suppressed whenever {@see self::frustration_schema_ready()}
-     * is false, no matter what is stored -- the schema this batch (P3/B12) does not add yet
-     * (element_kind lands with the B13/B14 schema bump). This makes the client tracker and the
+     * is false, no matter what is stored, on a site not yet upgraded to the schema that adds the
+     * `element_kind` column. This makes the client tracker and the
      * ingestor turn frustration capture on automatically, and only, once that column actually
      * exists on THIS database, without any further code change or redeploy (see
      * {@see self::frustration_schema_ready()}).
@@ -358,13 +356,10 @@ final class config {
      * Whether the database schema needed to store frustration events exists on this site yet.
      *
      * `local_datacurso_heatmap_logs.element_kind` (and the `local_datacurso_heatmap_frustkind` table)
-     * land with the P3 schema bump (design DD8; tasks B13 writes the upgrade step, B14 actually
-     * runs it inside a qa-lock window). This batch (B12) intentionally ships none of that schema
-     * (hard rule: no install.xml/upgrade.php changes here). Checking the live schema directly --
-     * instead of a plugin version constant or a settings flag -- means capture turns itself on the
-     * moment a future upgrade actually runs against this exact database, with no separate code
-     * change, and can never turn on while the column is merely coded but not yet migrated (the gap
-     * between B13 landing and B14 actually bumping/upgrading live).
+     * land together with a schema bump. Checking the live schema directly -- instead of a plugin
+     * version constant or a settings flag -- means capture turns itself on the moment a future
+     * upgrade actually runs against this exact database, with no separate code change, and can
+     * never turn on while the column is merely coded but not yet migrated.
      *
      * @return bool True once `element_kind` exists on the raw logs table.
      */
@@ -411,8 +406,8 @@ final class config {
     }
 
     /**
-     * Percentage of the course grade range at or above which a student falls in the "high" cohort
-     * (spec P1/Cohorts). A student's percentage below this and at/above {@see self::cohort_risk_pct()}
+     * Percentage of the course grade range at or above which a student falls in the "high" cohort.
+     * A student's percentage below this and at/above {@see self::cohort_risk_pct()}
      * falls in neither bucket (a "mid" band, never shown as its own cohort).
      *
      * @return int Clamped percentage (0-100).
@@ -424,7 +419,7 @@ final class config {
 
     /**
      * Percentage of the course grade range strictly below which a student falls in the "at risk"
-     * cohort (spec P1/Cohorts).
+     * cohort.
      *
      * @return int Clamped percentage (0-100).
      */
@@ -435,7 +430,7 @@ final class config {
 
     /**
      * Minimum number of contributing students a cohort or group must have before it is shown
-     * (k-anonymity floor, spec P1/k-Anonymity Suppression).
+     * (k-anonymity floor).
      *
      * @return int Clamped minimum size.
      */
@@ -445,7 +440,7 @@ final class config {
     }
 
     /**
-     * Maximum number of recipients one intervention send may target (spec P4/Anti-Spam Limit).
+     * Maximum number of recipients one intervention send may target.
      *
      * @return int Clamped recipient cap.
      */
@@ -455,8 +450,7 @@ final class config {
     }
 
     /**
-     * Cooldown, in seconds, before the same (course, cmid, criterion) triple may be sent again
-     * (spec P4/Anti-Spam Limit).
+     * Cooldown, in seconds, before the same (course, cmid, criterion) triple may be sent again.
      *
      * @return int Clamped cooldown in seconds.
      */
@@ -467,7 +461,7 @@ final class config {
 
     /**
      * Maximum number of interventions one teacher may send in one course per calendar day, across
-     * every criterion/activity (spec P4/Anti-Spam Limit).
+     * every criterion/activity.
      *
      * @return int Clamped daily send cap.
      */
@@ -477,10 +471,10 @@ final class config {
     }
 
     /**
-     * Whether the report-snapshot layer (savepoint 2026092900) is enabled.
+     * Whether the report-snapshot layer is enabled.
      *
-     * Kill switch (design/Kill switch): when this is off (or the schema is not present yet on this
-     * site), every read path falls back to the pre-snapshot MUC+compute behaviour, unchanged.
+     * Kill switch: when this is off (or the schema is not present yet on this site), every read
+     * path falls back to the pre-snapshot MUC+compute behaviour, unchanged.
      *
      * @return bool True unless an administrator has explicitly disabled it.
      */
@@ -503,9 +497,9 @@ final class config {
     }
 
     /**
-     * Number of days a course's snapshot rows are kept prebuilt after it was last viewed
-     * (design/Prebuild gate): {@see \local_datacurso_heatmap\local\snapshot_builder::run_stage()} only
-     * ever prebuilds courses viewed within this window.
+     * Number of days a course's snapshot rows are kept prebuilt after it was last viewed:
+     * {@see \local_datacurso_heatmap\local\snapshot_builder::run_stage()} only ever prebuilds
+     * courses viewed within this window.
      *
      * @return int Clamped keepdays.
      */
@@ -515,7 +509,7 @@ final class config {
     }
 
     /**
-     * Whether the weekly teacher digest runs at all (backlog #5). On by default: it only reaches
+     * Whether the weekly teacher digest runs at all. On by default: it only reaches
      * teachers of courses whose report was opened recently, at most once a week, never on an
      * empty week, and each teacher can still opt out through core notification preferences.
      * Turning it off also stops the collection work, which core's provider switch does not.
@@ -545,7 +539,7 @@ final class config {
     }
 
     /**
-     * Whether the institutional view (backlog #7) is on: its page, navigation node and build tasks.
+     * Whether the institutional view is on: its page, navigation node and build tasks.
      * On by default; turning it off makes all three inert (kill switch).
      *
      * @return bool
@@ -650,7 +644,7 @@ final class config {
     }
 
     /**
-     * Effective availability mode for a course or category card (design/`config.php`).
+     * Effective availability mode for a course or category card.
      *
      * @param string $kind 'course' or 'category'.
      * @return string One of {@see \local_datacurso_heatmap\local\availability::MODES}, defaulting to

@@ -5,9 +5,17 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Poll endpoint for a "Calculando…" tab (report-snapshots change): whether the adhoc build queued
+ * Poll endpoint for a "Calculando…" tab: whether the adhoc build queued
  * by {@see \local_datacurso_heatmap\local\snapshot::fetch()} has finished yet.
  *
  * @package local_datacurso_heatmap
@@ -46,7 +54,7 @@ try {
     \core\session\manager::write_close();
     \local_datacurso_heatmap\local\availability::require_enabled($courseid, (int) $course->category);
 
-    // Design D12: input validation moved to a plain, unit-testable class -- runs after
+    // Input validation moved to a plain, unit-testable class -- runs after
     // auth/sesskey/availability, on the raw request values (never the resolved group filter).
     \local_datacurso_heatmap\local\snapshot_status_endpoint::validate(array_values($keys), $since, $groupidparam);
 

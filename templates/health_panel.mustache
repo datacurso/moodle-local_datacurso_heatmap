@@ -17,10 +17,9 @@
 {{!
     @template local_datacurso_heatmap/health_panel
 
-    Data-health panel (D15), embedded as the "Salud de datos" tab of the admin settings page. Only
-    rendered when this specific admin_setting is actually output -- see
-    local_datacurso_heatmap\admin\setting_health::output_html(). Theme-neutral: no colour is load
-    bearing, everything reads fine in a plain table with headers under any admin theme.
+    Data health panel, shown in the Data health tab of the plugin settings. It lists warnings,
+    notices and a table of operational figures such as row counts, the last aggregation run and
+    backfill progress.
 
     Example context (json):
     {

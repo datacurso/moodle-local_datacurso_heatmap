@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Plugin version metadata.
@@ -24,7 +24,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_datacurso_heatmap';
-$plugin->version = 2026100401;
+$plugin->version = 2026100500;
 $plugin->requires = 2024100700; // Moodle 4.5.
-$plugin->maturity = MATURITY_BETA;
-$plugin->release = '0.10.1';
+$plugin->supported = [405, 501];
+$plugin->maturity = MATURITY_STABLE;
+$plugin->release = '1.0.0';

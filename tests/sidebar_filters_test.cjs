@@ -1,6 +1,5 @@
 /*
- * Round-6 UX rescope (binding user feedback: "move all that [the filters] to the LEFT column ...
- * create several separate blocks"). These are plain source-text assertions (this plugin's Node
+ * Filters live in the LEFT column, as several separate blocks. These are plain source-text assertions (this plugin's Node
  * tests deliberately avoid a jsdom/mustache-engine dependency, see tests/mustache_comments_test.cjs
  * for the precedent), pinning down:
  *  - every tab's own filters form now renders from templates/sidebar.mustache, wrapped in its own

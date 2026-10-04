@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -23,7 +23,7 @@ defined('MOODLE_INTERNAL') || die();
  * (design: snapshot_builder.php).
  *
  * {@see self::build_course()} always builds the DEFAULT variant only (groupid=0, cohort=all):
- * design/Group and cohort variants says any other group/cohort combination is built lazily on
+ * any other group/cohort combination is built lazily on
  * first request through {@see compute_guard}, never by cron.
  *
  * @package local_datacurso_heatmap
@@ -34,7 +34,7 @@ final class snapshot_builder {
     /** @var string Lock factory resource, shared with {@see compute_guard}'s own `snapk_`/slot locks. */
     private const LOCK_RESOURCE = 'local_datacurso_heatmap';
 
-    /** @var string[] Matrix viewkeys built for every course (design/New classes: build_course). */
+    /** @var string[] Matrix viewkeys built for every course. */
     private const MATRIX_KEYS = ['start180', 'last30', 'last7', 'prev30'];
 
     /** @var string[] Findings viewkeys built for every course. */
@@ -223,8 +223,8 @@ final class snapshot_builder {
     }
 
     /**
-     * Persist one bundle key, refusing anything absurdly large rather than fatal (design/Schemas:
-     * "The builder refuses to persist anything over 1 MB").
+     * Persist one bundle key, refusing anything absurdly large rather than fatal (the builder never persists
+     * anything over 1 MB).
      *
      * @param int $courseid Course ID.
      * @param int $groupid Group ID.
@@ -253,7 +253,7 @@ final class snapshot_builder {
     }
 
     /**
-     * Bounded cron prebuild stage (design/New classes: run_stage), called from
+     * Bounded cron prebuild stage, called from
      * {@see aggregator::run()}. Candidates are courses viewed within
      * {@see config::snapshot_keepdays()} that are either dirty or not built yet today, most-dirty
      * and most-recently-viewed first. Grade fingerprints are synced for those SAME candidates
@@ -282,7 +282,7 @@ final class snapshot_builder {
         }
 
         $courseids = array_map(fn($row) => (int) $row->courseid, array_values($candidates));
-        // Availability (design/Enforcement #7): a course disabled after it was last viewed must
+        // Availability: a course disabled after it was last viewed must
         // never be prebuilt, even though it is still a `crev` candidate.
         $courseids = availability::filter_courseids($courseids);
         if (!$courseids) {
@@ -316,11 +316,10 @@ final class snapshot_builder {
 
     /**
      * Purge custom-range rows older than {@see self::CUSTOM_ROW_MAX_AGE_DAYS}, and every teacher-view
-     * row of a course not viewed for 2x {@see config::snapshot_keepdays()} (design/Prebuild gate).
+     * row of a course not viewed for 2x {@see config::snapshot_keepdays()}.
      *
      * The institutional `inst:*` rows are left alone: they are built for courses no teacher opens
-     * and are purged by {@see \local_datacurso_heatmap\local\institutional\builder} itself
-     * (institutional-view D6).
+     * and are purged by {@see \local_datacurso_heatmap\local\institutional\builder} itself.
      *
      * @return void
      */

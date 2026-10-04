@@ -2,9 +2,8 @@
 // GPL v3 or later. Copyright 2026 DataCurso.
 
 /**
- * Report bootstrap regression tests (B8 rewrite: the iframe/course-preview logic is gone; this
- * module wires the "actualizar ahora" refresh control, D7/DD11, and -- report-snapshots change --
- * the per-tab "Calculando…" poll against ajax/snapshot_status.php via initPending()).
+ * Report bootstrap regression tests (the iframe/course-preview logic is gone; this
+ * module wires the "actualizar ahora" refresh control and the per-tab "Calculando…" poll against ajax/snapshot_status.php via initPending()).
  * Run: node --test public/local/datacurso_heatmap/tests/report_js_test.cjs
  */
 'use strict';
@@ -56,10 +55,14 @@ const loadModule = (amd, globals) => {
     const context = {URLSearchParams, console, ...globals};
     if (amd) {
         let exports;
+        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
+        // and mutates it, rather than returning it.
         context.define = (name, dependencies, factory) => {
             assert.equal(name, 'local_datacurso_heatmap/report');
-            assert.equal(dependencies.length, 0);
-            exports = factory();
+            assert.equal(dependencies.length, 1);
+            assert.equal(dependencies[0], 'exports');
+            const exportsobj = {};
+            exports = factory(exportsobj) || exportsobj;
         };
         vm.runInNewContext(runtime, context, {filename: 'report.min.js'});
         return exports;
@@ -174,7 +177,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(listeners.click.length, 1, 'listener bound exactly once despite two init() calls');
     });
 
-    // ---- report-snapshots: initPending() ----
+    // ---- snapshots: initPending() ----
 
     const loadPending = (fx, fetchimpl) => loadModule(amd, {
         document: fx.document, window: fx.window, setTimeout: fx.setTimeout,

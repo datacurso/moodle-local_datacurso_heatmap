@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
@@ -21,8 +21,7 @@ use local_datacurso_heatmap\local\config;
 /**
  * Wires an arbitrary validator into a plain {@see \admin_setting_configtext}, since core's own
  * class has no `set_validate_function()` (unlike admin_setting_configselect/configduration).
- * Used to finally connect {@see config::validate_aggretentiondays()} -- documented since the D15
- * batch that added it, but never actually called from any admin_setting until this class existed.
+ * Used to finally connect {@see config::validate_aggretentiondays()} -- documented from the start, but never actually called from any admin_setting until this class existed.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -31,7 +30,7 @@ use local_datacurso_heatmap\local\config;
  */
 final class setting_configtext_validated_test extends \advanced_testcase {
     /**
-     * B14 fix: `\admin_setting_configtext` (the parent this file's own SUT class extends) is only
+     * `\admin_setting_configtext` (the parent this file's own SUT class extends) is only
      * defined once lib/adminlib.php is included -- unlike most core libs, it is NOT loaded by
      * Moodle's normal PHPUnit bootstrap. Without this, PHP's autoloader fails to declare
      * `local_datacurso_heatmap\admin\setting_configtext_validated` at all (its parent class is
@@ -48,11 +47,10 @@ final class setting_configtext_validated_test extends \advanced_testcase {
     /**
      * A value the validator rejects is never written to config; the setting reports the error.
      *
-     * B14 fix: `aggretentiondays` is a real, registered admin_setting (settings.php), so a fresh
+     * `aggretentiondays` is a real, registered admin_setting (settings.php), so a fresh
      * site already has `admin_apply_default_settings()`'s own default (365,
      * {@see config::DEFAULT_AGGREGATE_RETENTION_DAYS}) written to config from install -- this test
-     * predates that registration ever actually running through PHPUnit (per this batch's own
-     * gate) and assumed "never written to config" meant `get_config()` returns false/unset. The
+     * predates that registration ever actually running through PHPUnit and assumed "never written to config" meant `get_config()` returns false/unset. The
      * correct assertion is that a rejected write leaves the value exactly where it already was
      * (the real default), never advancing to the rejected one.
      */

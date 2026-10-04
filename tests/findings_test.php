@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Deterministic finding rule tests (spec P2).
+ * Deterministic finding rule tests.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -41,7 +41,7 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
-     * B10 bugfix: {@see findings::low_scroll()} ran its own per-(cmid, userid) query directly
+     * {@see findings::low_scroll()} ran its own per-(cmid, userid) query directly
      * against the daily table, with the exact same `get_records_sql()`-keyed-by-first-column bug
      * as {@see report::compute_matrix()} (`cmid` is not unique across a resultset grouped by cmid
      * AND userid). On any reading activity (mod_page/mod_book) with more than one trackable
@@ -108,7 +108,7 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: {@see amd/src/tracker.js}'s sample() only ever enqueues a 'scroll' event when
+     * {@see amd/src/tracker.js}'s sample() only ever enqueues a 'scroll' event when
      * `peakdepth > sentdepth` (which starts at 0), so a stored `maxscroll` of exactly 0 can NEVER
      * be a genuine recorded scroll depth -- it is always merge_daily()'s own "no scroll event this
      * day" SQL default. Before the fix, {@see findings::low_scroll()} treated that default as a
@@ -210,13 +210,13 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
-     * B14 fix: {@see findings::cohort_gap()} used to format `riskavg`/`highavg` with the bare core
+     * {@see findings::cohort_gap()} used to format `riskavg`/`highavg` with the bare core
      * `format_time()`, which returns the string "now" for a duration of 0 seconds (it is meant for
      * an elapsed-since-an-instant lag, not a genuine zero-length duration) -- so a cohort whose
      * average time-on-task genuinely rounds to zero produced nonsensical wording like "…versus now
      * for at-risk students". This seeds a real cohort gap (5 high-grade students averaging 300s, 5
      * at-risk students averaging exactly 0s -- present via a click so they still count toward
-     * reach, per the same reach/frustrationreach distinction fixed elsewhere in this batch) and
+     * reach, per the same reach/frustrationreach distinction fixed elsewhere) and
      * asserts the rendered message uses `local_datacurso_heatmap\local\report::format_duration()`'s
      * explicit zero-duration string, never the word "now".
      */
@@ -387,10 +387,10 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
-     * B13: the High Frustration rule (spec P2) has existed, dormant, since B10 -- it reads
+     * The High Frustration rule has existed, dormant -- it reads
      * `metrics[cmid]['frustration']`, which folds `daily.rageclicks + daily.deadclicks`
      * ({@see report::fold_matrix_rows()}), but those two columns were always merged as a hardcoded
-     * 0 by {@see aggregator::merge_daily()} before this batch, so the rule could never fire on
+     * 0 by {@see aggregator::merge_daily()}, so the rule could never fire on
      * real data. This end-to-end test seeds RAW rageclick events (not the daily table directly,
      * unlike {@see self::insert_daily_scroll()}) and runs the real aggregator, proving the whole
      * chain now works: raw log -> aggregator::stage_raw() -> daily.rageclicks -> this finding.
@@ -428,13 +428,13 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
-     * B14 fix for a known B13 defect (engram sdd/teacher-insights/apply-progress, B13 4.10 notes):
+     * Regression:
      * {@see report::fold_matrix_rows()}'s `reach` counter only counts views/seconds/clicks, never
      * rage/dead-click alone, so a student whose ONLY signal on an activity is frustration was
      * silently dropped from the denominator — understating "contributing students" and skewing
      * the average up. Six students rage-click 3 times each here (18 total events); five of them
      * also register one ordinary click, but the sixth does NOT. The correct "contributing
-     * students" count is 6 (spec P2/Finding — High Frustration: "per active student" /
+     * students" count is 6 ( — High Frustration: "per active student" /
      * "contributing students" — a frustration-only student still contributed), giving an average
      * of exactly 18/6 = 3.0. The pre-fix code divided by the old `reach` (only the 5 clicking
      * students), giving 18/5 = 3.6 instead — both cross HIGH_FRUSTRATION_AVG's threshold, so this

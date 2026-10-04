@@ -1,0 +1,62 @@
+# Changelog
+
+## 1.0.0
+
+First stable release. Supports Moodle 4.5 to 5.1.
+
+- Maturity is now stable, and version.php declares the supported range 4.5 to 5.1.
+- Privacy: a data export now includes every open follow-up message a student received. Before, only one came back when a student had several.
+- Privacy: the metadata declares that follow-up messages and the weekly summary go through core_message.
+- Uninstalling removes the weekly summary user preference, which core does not clean up.
+- Queries that took a whole population or recipient list in one IN clause now work in chunks, so large courses stay within database parameter limits.
+- Two requests creating the same course revision row at the same time no longer end in an error. The second one updates the row instead.
+- The data passed to the report page script is escaped, so an activity or section name cannot break out of it.
+- The calendar and comparison notices for small groups show the configured minimum instead of a fixed 5.
+- amd/build is now produced by Moodle's grunt task, minified and with real source maps.
+- Full GPL headers in every file and other code style fixes.
+- New README in English and Spanish.
+- Rewrote the model consent notice and the DPIA template. The DPIA now lists every collected signal (clicks, scroll depth, active time, rage and dead clicks) and covers follow-up messages and the weekly summary sent through Moodle messaging.
+- The AI analysis card now says that the analysis is not available on the site yet, instead of asking teachers to implement a provider.
+- The retention task is now called "Delete expired heatmap data". The old name mentioned a fixed 90 days.
+- Wording fixes in the English and Spanish strings. Removed strings that were no longer used.
+- Fixed the example context of the institutional template, which closed its comment early in the template library.
+
+## 0.10.1
+
+- Snapshots: a view that is still missing when the page polls for it is now built during the poll, so the report no longer waits on cron.
+- Snapshots: the session lock is released before polling, and a Retry button appears if polling gives up.
+- Institutional view: fixed a renderer TypeError and missing `filelib.php` requires in the export pages.
+- Institutional view: per-course suppression now uses the current minimum cohort size, even if it was raised after the nightly build.
+
+## 0.10.0
+
+- New institutional view per category and for the whole site: participation, mean reach, courses without activity, cold activities, 30-day trend, subcategories and a course list filtered by status.
+- Institutional export to Excel and PDF.
+- Nightly institutional build with a time budget, continued by ad hoc tasks.
+- New capability `local/datacurso_heatmap:viewinstitutional`, given to managers.
+- The download card moved to the right-hand column of the report, under the refresh button.
+- Snapshot cleanup no longer removes institutional rows.
+
+## 0.9.0
+
+- Weekly summary for teachers with the top findings of the courses whose report they opened recently. It can be turned off site-wide or per user.
+- New finding: students who submitted an activity without viewing the material before it in its section.
+- AJAX endpoints run their POST-only check after Moodle is loaded.
+- Calendar weekday labels are computed once per page.
+- Code style and static analysis fixes.
+
+## 0.8.0
+
+- Optional consent based on a `tool_policy` policy, with two modes: requires authorization, or notice and objection.
+- Withdrawing consent deletes the student's data, or only stops tracking if the site keeps it.
+- One-time decision on data collected before consent was turned on, with a background purge.
+- New Privacy settings tab, a privacy note for teachers in the report, and a page with a model consent notice and a DPIA template in English and Spanish.
+
+## 0.7.0
+
+- The component is now `local_datacurso_heatmap` (it was `local_datcursoheatmap`). A new install adopts the data, settings, permissions and tasks of the old one.
+- Excel and PDF downloads of each report tab, matching the filters on screen.
+- The report keeps one view state per tab and respects separate groups in downloads.
+- Excel exports use real number formats. PDF headers wrap correctly and finding labels are translated.
+- The report follows the theme's colour mode instead of the operating system's, and activity icons stay readable on every heat level.
+- Singular and plural forms in freshness labels and counts.

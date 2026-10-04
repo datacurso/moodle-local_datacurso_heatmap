@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -391,5 +391,43 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(3, $result['population']);
         $this->assertSame(1, snapshot::computecount());
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'), 'the builder itself decides what to persist');
+    }
+
+    /**
+     * persist() must work inside a caller's open transaction (an observer, a transaction-wrapped
+     * task, or PHPUnit itself on Postgres): there it writes check-then-insert/update and never
+     * relies on catching a failed insert, which would abort the enclosing transaction on Postgres.
+     * Writing the same key twice inside one transaction must update in place, not fail.
+     */
+    public function test_persist_works_inside_a_transaction(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $window = $this->last30_window($course);
+
+        $transaction = $DB->start_delegated_transaction();
+        $this->assertTrue($DB->is_transaction_started());
+        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
+            ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 1, 0, 'x',
+            ['population' => 2, 'suppressed' => false, 'metrics' => []]);
+        $transaction->allow_commit();
+
+        $rows = $DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]);
+        $this->assertCount(1, $rows);
+        $this->assertSame(1, (int) reset($rows)->datarev, 'the second write updated the row in place');
+    }
+
+    /** persist() still works normally outside any transaction (every real call site's shape). */
+    public function test_persist_works_outside_a_transaction(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $window = $this->last30_window($course);
+
+        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
+            ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 }

@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -25,17 +25,16 @@ namespace local_datacurso_heatmap\local;
  */
 final class report {
     /**
-     * @var int UI round 8: max span (inclusive days) for the calendar + daily-trend chart, per
-     * binding decision. The weekly-averaged fallback mode is gone ({@see \local_datacurso_heatmap\local\calendar}),
+     * @var int Max span (inclusive days) for the calendar + daily-trend chart. The weekly-averaged fallback mode is gone ({@see \local_datacurso_heatmap\local\calendar}),
      * so this is now a hard ceiling enforced by clamping (never throwing, see {@see self::date_filters()}),
      * not merely the point where the view used to switch rendering mode.
      */
     public const MAX_CALENDAR_RANGE_DAYS = 31;
 
-    /** @var int UI round 8: max span (inclusive days) for the course map and findings tabs. */
+    /** @var int Max span (inclusive days) for the course map and findings tabs. */
     public const MAX_STANDARD_RANGE_DAYS = 180;
 
-    /** @var int UI round 8: max span (inclusive days) per PERIOD for the before/after comparison. */
+    /** @var int Max span (inclusive days) per PERIOD for the before/after comparison. */
     public const MAX_COMPARE_RANGE_DAYS = 90;
 
     /**
@@ -84,8 +83,7 @@ final class report {
     }
 
     /**
-     * Format a duration in seconds as a short human string, handling zero explicitly (round-2
-     * follow-up bugfix): core {@see format_time()} returns the localized word for "just now" (en:
+     * Format a duration in seconds as a short human string, handling zero explicitly: core {@see format_time()} returns the localized word for "just now" (en:
      * "now", es: "ahora") for 0 seconds, which reads as a timestamp ("this just happened"), not as
      * a genuine zero-length DURATION -- exactly the wrong meaning everywhere this plugin displays
      * an average/total ACTIVE TIME (course map cells, before/after compare, detail-panel cards,
@@ -110,7 +108,7 @@ final class report {
     /**
      * Validate date-only inputs in the current user's timezone.
      *
-     * UI round 8 (binding decision, replaces the old "throw past 365 days" behaviour): a range
+     * A range
      * longer than $maxdays is never rejected -- it is CLAMPED to the last $maxdays days ending at
      * the requested "to" date, and the result says so via `clamped`/`requestedfrom`, so the caller
      * (view.php) can show a visible "Mostrando los últimos N días del rango elegido" notice instead
@@ -166,9 +164,9 @@ final class report {
     }
 
     /**
-     * The previous period of equal length immediately before the given range (item 2, polish round
-     * 2): used so the Before/After comparison tab has a sensible default the very first time it is
-     * opened, instead of showing only the "choose two ranges" validation error. Builds on
+     * The previous period of equal length immediately before the given range: used so the
+     * Before/After comparison tab has a sensible default the very first time it is opened, instead
+     * of showing only the "choose two ranges" validation error. Builds on
      * {@see self::date_filters()} for the actual timestamp/validation logic, so the default range
      * is guaranteed to be a valid, well-formed, non-overlapping range by construction (it ends the
      * day before the current range starts) -- never something that could itself trip
@@ -176,8 +174,7 @@ final class report {
      *
      * @param string $from Current range's inclusive "from" date (already normalized ISO date).
      * @param string $to Current range's inclusive "to" date (already normalized ISO date).
-     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep (UI round
-     *                      8: {@see self::MAX_COMPARE_RANGE_DAYS} per period); a current range
+     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep ({@see self::MAX_COMPARE_RANGE_DAYS} per period); a current range
      *                      longer than this (already clamped upstream in the ordinary flow, but
      *                      defended here too) clamps the compare-with period to the same ceiling.
      * @return array Same shape as {@see self::date_filters()}: normalized dates and half-open
@@ -194,8 +191,7 @@ final class report {
     }
 
     /**
-     * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar (round-3 UX
-     * redesign, item 1): "Últimos 7/30/90 días" plus "Todo el curso" (the course's own start date
+     * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar: "Últimos 7/30/90 días" plus "Todo el curso" (the course's own start date
      * through today), each already run through {@see self::date_filters()} so every preset is
      * guaranteed well-formed and within the 366-day span that method enforces. The caller (view.php)
      * marks a preset "active" by comparing its own `from`/`to` against the CURRENT request's
@@ -203,7 +199,7 @@ final class report {
      * preset's own computed dates are exactly what the request already carries once a chip is
      * selected and the form auto-submits (spec item 1: "the server needs no new API").
      *
-     * "Todo el curso" is capped to the last $maxdays days (UI round 8: the same span {@see
+     * "Todo el curso" is capped to the last $maxdays days (the same span {@see
      * self::date_filters()} itself allows for this tab) when the course is older than that: the
      * `capped` flag on that one preset lets the template explain the cap to the teacher, rather
      * than silently truncating history.
@@ -211,7 +207,7 @@ final class report {
      * @param \stdClass $course Course record (only `startdate` is read).
      * @param int $maxdays Longest span (inclusive days) any preset here may keep -- one of
      *                      {@see self::MAX_CALENDAR_RANGE_DAYS}/{@see self::MAX_STANDARD_RANGE_DAYS}/
-     *                      {@see self::MAX_COMPARE_RANGE_DAYS}, per calling tab (UI round 8).
+     *                      {@see self::MAX_COMPARE_RANGE_DAYS}, per calling tab.
      * @return array{'7': array, '30': array, '90': array, 'all': array} Each entry is a
      *              {@see self::date_filters()} result, and the 'all' entry additionally carries a
      *              boolean `capped` key.
@@ -325,18 +321,18 @@ final class report {
      * Fetch aggregate values only, never identities or arbitrary stored selectors.
      *
      * Reads exclusively from {@see \local_datacurso_heatmap_daily} (never raw events or the
-     * logstore, D3/D6) restricted to the trackable population (never a viewreport holder's own
-     * course-module views, DD4/DD5), and caches the result keyed by every input that can change
-     * it plus the aggregation revision (D6): a cache hit therefore never needs to be invalidated
-     * explicitly, it simply stops matching once new data has been merged.
+     * logstore) restricted to the trackable population (never a viewreport holder's own
+     * course-module views), and caches the result keyed by every input that can change it plus the
+     * aggregation revision: a cache hit therefore never needs to be invalidated explicitly, it
+     * simply stops matching once new data has been merged.
      *
-     * Pre-upgrade fallback: on a live site where B1's lock window has not landed yet, the daily
-     * table (and the `state` row backing `aggrevision`) do not exist. Rather than fatal, this
-     * falls back to the original raw-log query this method used before B4, uncached — see
+     * Pre-upgrade fallback: on a live site not yet upgraded to the daily-aggregate schema, the
+     * daily table (and the `state` row backing `aggrevision`) do not exist. Rather than fatal, this
+     * falls back to the original raw-log query, uncached — see
      * {@see self::compute_data_from_raw_logs()}. The matching guard lives in
      * {@see \local_datacurso_heatmap\local\aggregator::run()} and
      * {@see \local_datacurso_heatmap\task\purge_logs}: none of the three assume the new schema
-     * exists before B6's lock window bumps the plugin version.
+     * exists before the site is upgraded.
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -397,28 +393,28 @@ final class report {
         }
         $trackableset = array_flip($trackable);
 
-        // Perf P0: deliberately NO `userid IN (...)` here (previously hundreds of ids) -- with a
-        // handful of course/day-range predicates and hundreds of literal userids in the IN-list,
-        // MariaDB's optimizer sometimes preferred the single-column `userid` FK-support index over
-        // the (courseid, day) / (courseid, day, cmid, userid) index, turning a sub-second query into
-        // a 20+ second one (see the perf-benchmark memory, topic heatmap/perf-benchmark). Filtering
-        // by courseid + day range only keeps the WHERE clause cheap and index-friendly regardless of
-        // population size, and the trackable-population intersection happens here in PHP instead,
-        // against a hash set built once above -- exactly the same population::trackable_userids()
-        // population this query filtered in SQL before, just applied after the fact.
+        // Deliberately NO `userid IN (...)` here (previously hundreds of ids) -- with a handful of
+        // course/day-range predicates and hundreds of literal userids in the IN-list, MariaDB's
+        // optimizer sometimes preferred the single-column `userid` FK-support index over the
+        // (courseid, day) / (courseid, day, cmid, userid) index, turning a sub-second query into a
+        // 20+ second one. Filtering by courseid + day range only keeps the WHERE clause cheap and
+        // index-friendly regardless of population size, and the trackable-population intersection
+        // happens here in PHP instead, against a hash set built once above -- exactly the same
+        // population::trackable_userids() population this query filtered in SQL before, just
+        // applied after the fact.
         //
         // GROUP BY cmid, userid (rather than cmid alone) is required to make that PHP-side filter
         // possible: a per-cmid-only SQL aggregate would already have summed in every course
         // enrolment's activity, including a viewreport holder's own course-module views this method
-        // must never surface (DD4/DD5), before this method ever saw a userid to filter on.
+        // must never surface, before this method ever saw a userid to filter on.
         $params = [
             'courseid' => $course->id,
             'end' => $end,
-            // A daily row's `day` is a UTC-midnight boundary (D1/DD13); a row overlaps the requested
-            // window whenever its [day, day+DAYSECS) range intersects [start, end). Comparing
-            // against start - DAYSECS instead of start alone is deliberately generous by up to one
-            // day at the early edge, which DD13 accepts as the cost of storing UTC days against a
-            // caller-timezone range, rather than risk silently dropping a day that does overlap.
+            // A daily row's `day` is a UTC-midnight boundary; a row overlaps the requested window
+            // whenever its [day, day+DAYSECS) range intersects [start, end). Comparing against
+            // start - DAYSECS instead of start alone is deliberately generous by up to one day at
+            // the early edge, accepted as the cost of storing UTC days against a caller-timezone
+            // range, rather than risk silently dropping a day that does overlap.
             'periodstart' => $start - DAYSECS,
         ];
         $sql = "SELECT cmid, userid,
@@ -467,11 +463,12 @@ final class report {
 
     /**
      * Pre-upgrade fallback: aggregate directly from raw interaction logs, exactly as this method
-     * did before B4's migration to the daily table. Never cached (there is no `aggrevision` to key
+     * did before the migration to the daily table. Never cached (there is no `aggrevision` to key
      * on without the `state` table), and never restricted to the trackable population by
      * {@see population::trackable_userids()} (that class's own SQL does not depend on this
-     * plugin's schema, so it would work, but keeping this path byte-for-byte the pre-B4 behavior
-     * avoids introducing an untested combination on a live, not-yet-upgraded site).
+     * plugin's schema, so it would work, but keeping this path byte-for-byte the original
+     * pre-migration behavior avoids introducing an untested combination on a live,
+     * not-yet-upgraded site).
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -532,17 +529,17 @@ final class report {
     }
 
     /**
-     * Single cm-by-user matrix query (DD14) backing the P1 map/cohort UI (B8): a separate,
-     * DD14-shaped entry point from {@see self::get_data()} (P0's own, differently-shaped output
-     * kept unchanged for backwards compatibility with any earlier call site). Group and cohort
-     * filters compose (spec P1/Combined Group + Cohort Filtering): the cohort bucket is itself
-     * already computed over the group-filtered population ({@see cohorts::compute()}), and the
-     * matrix query further intersects the two id sets before ever touching the daily table.
+     * Single cm-by-user matrix query backing the map/cohort UI: a separate entry point from
+     * {@see self::get_data()} (whose differently-shaped output is kept unchanged for backwards
+     * compatibility with any earlier call site). Group and cohort filters compose: the cohort
+     * bucket is itself already computed over the group-filtered population
+     * ({@see cohorts::compute()}), and the matrix query further intersects the two id sets before
+     * ever touching the daily table.
      *
      * Userids are used only to build the trackable-population id list passed into SQL; they never
-     * appear in the returned array (DD14). k-anonymity ({@see config::min_cohort_size()}) is
-     * enforced on the final, filtered population size: a suppressed result carries the true count
-     * (for an honest "fewer than N" message) but an empty `metrics` array.
+     * appear in the returned array. k-anonymity ({@see config::min_cohort_size()}) is enforced on
+     * the final, filtered population size: a suppressed result carries the true count (for an
+     * honest "fewer than N" message) but an empty `metrics` array.
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -560,11 +557,11 @@ final class report {
         }
         self::require_group_scope($course, $groupid);
 
-        // report-snapshots change (design/New classes): on a live site before the snapshot schema
-        // exists, or with the kill switch off, this must behave EXACTLY as before that change --
+        // On a live site before the snapshot schema exists, or with the kill switch off, this must
+        // behave EXACTLY as before the snapshot layer existed --
         // {@see self::matrix_legacy_percohort()} is this method's untouched pre-snapshot body.
         // Once the snapshot layer is available, route through it with a ONE-scan {all,high,risk}
-        // bundle (design/Architecture Decisions: "Cohort dimension") instead of a per-cohort query.
+        // bundle instead of a per-cohort query.
         if (!snapshot::available() && !snapshot::building()) {
             return self::matrix_legacy_percohort($course, $start, $end, $groupid, $cohort);
         }
@@ -574,8 +571,8 @@ final class report {
     }
 
     /**
-     * report-snapshots change: the whole `{all, high, risk}` matrix bundle for one window, exactly
-     * what a `matrix:*` snapshot row stores. {@see snapshot_builder} and
+     * The whole `{all, high, risk}` matrix bundle for one window, exactly what a `matrix:*`
+     * snapshot row stores. {@see snapshot_builder} and
      * {@see \local_datacurso_heatmap\task\snapshot_build_adhoc} persist THIS (never
      * {@see self::matrix()}'s single-cohort slice), so every later cohort read hits the same row.
      *
@@ -596,8 +593,8 @@ final class report {
 
     /**
      * Pre-snapshot body of {@see self::matrix()}: one MUC-cached query per (course, range, group,
-     * cohort). Kept byte-for-byte so a live site without the report-snapshots schema (or with
-     * `snapshotsenabled=0`) is unaffected by this change.
+     * cohort). Kept byte-for-byte so a live site without the snapshot schema (or with
+     * `snapshotsenabled=0`) behaves exactly as before the snapshot layer existed.
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -634,7 +631,7 @@ final class report {
         $cachekey = sha1(json_encode([
             'matrix', $course->id, $start, $end, $groupid, $cohort, state::get('aggrevision', 0),
         ]));
-        // Perf P0: check the per-request static cache before ever touching the MUC 'reportdata'
+        // Check the per-request static cache before ever touching the MUC 'reportdata'
         // cache backend -- matrix() is called several times per page render (course map,
         // before/after compare, prior-period findings, cohort findings) with identical arguments,
         // and even a warm MUC hit still costs a backend round trip (APCu/Redis) that this avoids
@@ -657,13 +654,13 @@ final class report {
     }
 
     /**
-     * Aggregate daily rows, grouped by (cmid, userid), into the DD14 matrix output shape.
+     * Aggregate daily rows, grouped by (cmid, userid), into the matrix output shape.
      *
      * Deliberately does NOT filter by {@see \core_course\cm_info::$uservisible}: unlike
      * {@see self::get_data()} (built for an in-DOM overlay of the viewing teacher's own rendered
      * course), the map built from this data is the report's own structure
      * ({@see \local_datacurso_heatmap\local\course_map}), so a hidden/restricted activity's data
-     * must still reach the teacher (spec P1/Hidden-restricted activities remain visible).
+     * must still reach the teacher.
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -694,8 +691,8 @@ final class report {
             return ['population' => count($trackable), 'suppressed' => true, 'metrics' => []];
         }
 
-        // Perf P0: deliberately NO `userid IN (...)` (previously hundreds of ids) -- see the
-        // matching comment in {@see self::compute_data()} for why: MariaDB could pick the
+        // Deliberately NO `userid IN (...)` (previously hundreds of ids) -- see the matching
+        // comment in {@see self::compute_data()} for why: MariaDB could pick the
         // single-column userid FK-support index over (courseid, day, cmid, userid), turning this
         // into a 20+ second query regardless of how selective the IN-list looked on paper. Filter
         // by courseid + day range only, and intersect with the trackable/cohort population as a PHP
@@ -715,13 +712,13 @@ final class report {
                   FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
-        // B10 bugfix: get_records_sql() keys its return array by the first selected column, which
-        // must be unique across the whole resultset or Moodle silently drops every row but the
-        // last one sharing that key (with only a debugging() warning, never a fatal) -- `cmid` is
-        // NOT unique here (this query groups by cmid AND userid), so on any course with more than
-        // one trackable user per cm this silently discarded every user's row but one per cm,
-        // corrupting reach/seconds/views for every metric derived from this matrix (including the
-        // new B10 findings). get_recordset_sql() has no such uniqueness requirement.
+        // get_records_sql() keys its return array by the first selected column, which must be
+        // unique across the whole resultset or Moodle silently drops every row but the last one
+        // sharing that key (with only a debugging() warning, never a fatal) -- `cmid` is NOT
+        // unique here (this query groups by cmid AND userid), so on any course with more than one
+        // trackable user per cm this would silently discard every user's row but one per cm,
+        // corrupting reach/seconds/views for every metric derived from this matrix.
+        // get_recordset_sql() has no such uniqueness requirement.
         $recordset = $DB->get_recordset_sql($sql, $params);
 
         $modinfo = get_fast_modinfo($course);
@@ -767,29 +764,35 @@ final class report {
             return ['population' => count($trackable), 'suppressed' => true, 'metrics' => []];
         }
 
-        [$insql, $inparams] = $DB->get_in_or_equal($trackable, SQL_PARAMS_NAMED, 'user');
-        $params = array_merge($inparams, ['courseid' => $course->id, 'starttime' => $start, 'endtime' => $end]);
-        $sql = "SELECT COALESCE(l.cmid, 0) AS cmid, l.userid,
-                       SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
-                       SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
-                       MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
-                       0 AS views, 0 AS rageclicks, 0 AS deadclicks
-                  FROM {local_datacurso_heatmap_logs} l
-                 WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
-                       AND l.userid $insql
-              GROUP BY COALESCE(l.cmid, 0), l.userid";
-        // Same get_records_sql()-key-collision bugfix as compute_matrix() above: cmid is not
-        // unique across this (cmid, userid) grain either.
-        $recordset = $DB->get_recordset_sql($sql, $params);
-
         $modinfo = get_fast_modinfo($course);
-        // Raw-logs fallback query above already restricts to `userid $insql` in SQL (this pre-
+        // Raw-logs fallback query below already restricts to `userid $insql` in SQL (this pre-
         // upgrade path is never the perf-P0 target -- it only runs on a site whose daily table does
         // not exist yet), so every row here is already trackable; pass the full set through as a
         // no-op filter rather than duplicating two code paths for fold_matrix_rows().
         $trackableset = array_flip($trackable);
-        $metrics = self::fold_matrix_rows($recordset, $modinfo, false, $trackableset);
-        $recordset->close();
+
+        // Bound each IN clause (MSSQL's ~2100-parameter limit, Oracle's 1000-item IN limit): a
+        // user only ever falls in one chunk, so folding each chunk's result into the same
+        // accumulator is equivalent to one unbounded query.
+        $metrics = [];
+        foreach (array_chunk($trackable, 1000) as $chunk) {
+            [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'user');
+            $params = array_merge($inparams, ['courseid' => $course->id, 'starttime' => $start, 'endtime' => $end]);
+            $sql = "SELECT COALESCE(l.cmid, 0) AS cmid, l.userid,
+                           SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
+                           SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
+                           MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
+                           0 AS views, 0 AS rageclicks, 0 AS deadclicks
+                      FROM {local_datacurso_heatmap_logs} l
+                     WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
+                           AND l.userid $insql
+                  GROUP BY COALESCE(l.cmid, 0), l.userid";
+            // Same get_records_sql()-key-collision bugfix as compute_matrix() above: cmid is not
+            // unique across this (cmid, userid) grain either.
+            $recordset = $DB->get_recordset_sql($sql, $params);
+            $metrics = self::fold_matrix_rows($recordset, $modinfo, false, $trackableset, $metrics);
+            $recordset->close();
+        }
         return ['population' => count($trackable), 'suppressed' => false, 'metrics' => $metrics];
     }
 
@@ -803,15 +806,18 @@ final class report {
      * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
      * @param bool $hasfrustration Whether rageclicks/deadclicks columns carry real data.
      * @param array<int,int> $trackableset Trackable/cohort userids as a hash set (array_flip'd).
+     * @param array $seed Existing per-cmid metrics to accumulate into, for callers folding several
+     *      chunked recordsets (a disjoint userid chunk each) into one combined result.
      * @return array Per-cmid metrics: views, seconds, scroll, clicks, frustration, reach.
      */
     private static function fold_matrix_rows(
         iterable $records,
         \course_modinfo $modinfo,
         bool $hasfrustration,
-        array $trackableset
+        array $trackableset,
+        array $seed = []
     ): array {
-        $byrow = [];
+        $byrow = $seed;
         foreach ($records as $record) {
             if (!isset($trackableset[(int) $record->userid])) {
                 continue;
@@ -836,14 +842,12 @@ final class report {
             if ($views > 0 || $seconds > 0 || $clicks > 0) {
                 $byrow[$cmid]['reach']++;
             }
-            // B14 fix (known B13 defect): `reach` above (views/seconds/clicks only) is the
-            // engagement-reach denominator used by lowreach/cohortgap/dropoff/regression — it must
-            // stay that way, since a student who ONLY rage/dead-clicks never had "time on task" to
-            // average. The High Frustration finding, though, needs its own denominator: a student
-            // whose only signal on this activity is frustration must still count as "contributing"
-            // (spec P2/Finding — High Frustration says "per active student" / "contributing
-            // students", not "per reach"). Tracked separately so the other rules' semantics don't
-            // shift.
+            // `reach` above (views/seconds/clicks only) is the engagement-reach denominator used by
+            // lowreach/cohortgap/dropoff/regression — it must stay that way, since a student who
+            // ONLY rage/dead-clicks never had "time on task" to average. The High Frustration
+            // finding, though, needs its own denominator: a student whose only signal on this
+            // activity is frustration must still count as "contributing", not "per reach". Tracked
+            // separately so the other rules' semantics don't shift.
             if ($views > 0 || $seconds > 0 || $clicks > 0 || $frustration > 0) {
                 $byrow[$cmid]['frustrationreach']++;
             }
@@ -852,9 +856,9 @@ final class report {
     }
 
     /**
-     * report-snapshots change: the snapshot-routed body of {@see self::matrix()}. ONE daily-table
-     * scan folds into all three cohort variants at once (design/Architecture Decisions: "Cohort
-     * dimension"), instead of {@see self::matrix_legacy_percohort()}'s one query per cohort.
+     * The snapshot-routed body of {@see self::matrix()}. ONE daily-table scan folds into all three
+     * cohort variants at once, instead of {@see self::matrix_legacy_percohort()}'s one query per
+     * cohort.
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -967,20 +971,27 @@ final class report {
         if (!$userids) {
             return array_fill_keys(array_keys($sets), []);
         }
-        [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'user');
-        $params = array_merge($inparams, ['courseid' => $course->id, 'starttime' => $start, 'endtime' => $end]);
-        $sql = "SELECT COALESCE(l.cmid, 0) AS cmid, l.userid,
-                       SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
-                       SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
-                       MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
-                       0 AS views, 0 AS rageclicks, 0 AS deadclicks
-                  FROM {local_datacurso_heatmap_logs} l
-                 WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
-                       AND l.userid $insql
-              GROUP BY COALESCE(l.cmid, 0), l.userid";
-        $recordset = $DB->get_recordset_sql($sql, $params);
-        $result = self::fold_matrix_rows_multi($recordset, get_fast_modinfo($course), false, $sets);
-        $recordset->close();
+        $modinfo = get_fast_modinfo($course);
+        // Bound each IN clause (MSSQL's ~2100-parameter limit, Oracle's 1000-item IN limit): a
+        // user only ever falls in one chunk, so folding each chunk's result into the same
+        // accumulator is equivalent to one unbounded query.
+        $result = array_fill_keys(array_keys($sets), []);
+        foreach (array_chunk($userids, 1000) as $chunk) {
+            [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'user');
+            $params = array_merge($inparams, ['courseid' => $course->id, 'starttime' => $start, 'endtime' => $end]);
+            $sql = "SELECT COALESCE(l.cmid, 0) AS cmid, l.userid,
+                           SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
+                           SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
+                           MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
+                           0 AS views, 0 AS rageclicks, 0 AS deadclicks
+                      FROM {local_datacurso_heatmap_logs} l
+                     WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
+                           AND l.userid $insql
+                  GROUP BY COALESCE(l.cmid, 0), l.userid";
+            $recordset = $DB->get_recordset_sql($sql, $params);
+            $result = self::fold_matrix_rows_multi($recordset, $modinfo, false, $sets, $result);
+            $recordset->close();
+        }
         return $result;
     }
 
@@ -992,40 +1003,30 @@ final class report {
      * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
      * @param bool $hasfrustration Whether rageclicks/deadclicks columns carry real data.
      * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
+     * @param array<string,array> $seed Existing per-set, per-cmid metrics to accumulate into, for
+     *      callers folding several chunked recordsets (a disjoint userid chunk each) into one result.
      * @return array<string,array> Set name => per-cmid metrics, same shape as {@see self::fold_matrix_rows()}.
      */
-    private static function fold_matrix_rows_multi(iterable $records, \course_modinfo $modinfo, bool $hasfrustration, array $sets): array {
-        $result = array_fill_keys(array_keys($sets), []);
+    private static function fold_matrix_rows_multi(
+        iterable $records,
+        \course_modinfo $modinfo,
+        bool $hasfrustration,
+        array $sets,
+        array $seed = []
+    ): array {
+        $result = $seed ?: array_fill_keys(array_keys($sets), []);
         foreach ($records as $record) {
             $cmid = (int) $record->cmid;
             if ($cmid && !isset($modinfo->cms[$cmid])) {
                 continue;
             }
             $userid = (int) $record->userid;
-            $views = (int) $record->views;
-            $seconds = (float) $record->seconds;
-            $clicks = (int) $record->clicks;
             $frustration = $hasfrustration ? ((int) $record->rageclicks + (int) $record->deadclicks) : 0;
-            $scroll = (float) $record->maxscroll;
-            $hasactivity = $views > 0 || $seconds > 0 || $clicks > 0;
             foreach ($sets as $name => $set) {
-                if (!isset($set[$userid])) {
-                    continue;
-                }
-                if (!isset($result[$name][$cmid])) {
-                    $result[$name][$cmid] = ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'clicks' => 0,
-                        'frustration' => 0, 'reach' => 0, 'frustrationreach' => 0];
-                }
-                $result[$name][$cmid]['views'] += $views;
-                $result[$name][$cmid]['seconds'] += $seconds;
-                $result[$name][$cmid]['scroll'] = max($result[$name][$cmid]['scroll'], $scroll);
-                $result[$name][$cmid]['clicks'] += $clicks;
-                $result[$name][$cmid]['frustration'] += $frustration;
-                if ($hasactivity) {
-                    $result[$name][$cmid]['reach']++;
-                }
-                if ($hasactivity || $frustration > 0) {
-                    $result[$name][$cmid]['frustrationreach']++;
+                if (isset($set[$userid])) {
+                    $result[$name][$cmid] = self::add_record_to_metrics(
+                        $result[$name][$cmid] ?? self::empty_metrics(), $record, $frustration
+                    );
                 }
             }
         }
@@ -1033,11 +1034,44 @@ final class report {
     }
 
     /**
-     * Validate a before/after comparison's two ranges (spec P2/Before-After Comparison — Invalid
-     * or Overlapping Ranges): each range must itself be non-empty (end after start), and the two
-     * ranges (treated as half-open [start, end) intervals, consistent with every other range in
-     * this class) must not overlap. Called before any aggregation query runs, per the spec's own
-     * wording ("no query runs").
+     * A zeroed per-cmid metrics entry, the shape {@see self::fold_matrix_rows_multi()} accumulates into.
+     *
+     * @return array{views: int, seconds: float, scroll: float, clicks: int, frustration: int,
+     *      reach: int, frustrationreach: int}
+     */
+    private static function empty_metrics(): array {
+        return ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'clicks' => 0,
+            'frustration' => 0, 'reach' => 0, 'frustrationreach' => 0];
+    }
+
+    /**
+     * Add one (cmid, userid) grain record to a per-cmid metrics entry.
+     *
+     * @param array $entry Entry from {@see self::empty_metrics()} or a previous call.
+     * @param \stdClass $record Row with views, seconds, clicks and maxscroll.
+     * @param int $frustration Rage plus dead clicks of this record (0 when not captured).
+     * @return array The updated entry.
+     */
+    private static function add_record_to_metrics(array $entry, \stdClass $record, int $frustration): array {
+        $views = (int) $record->views;
+        $seconds = (float) $record->seconds;
+        $clicks = (int) $record->clicks;
+        $hasactivity = $views > 0 || $seconds > 0 || $clicks > 0;
+        $entry['views'] += $views;
+        $entry['seconds'] += $seconds;
+        $entry['scroll'] = max($entry['scroll'], (float) $record->maxscroll);
+        $entry['clicks'] += $clicks;
+        $entry['frustration'] += $frustration;
+        $entry['reach'] += $hasactivity ? 1 : 0;
+        $entry['frustrationreach'] += ($hasactivity || $frustration > 0) ? 1 : 0;
+        return $entry;
+    }
+
+    /**
+     * Validate a before/after comparison's two ranges: each range must itself be non-empty (end
+     * after start), and the two ranges (treated as half-open [start, end) intervals, consistent
+     * with every other range in this class) must not overlap. Called before any aggregation query
+     * runs.
      *
      * @param array{start:int,end:int} $rangea First range.
      * @param array{start:int,end:int} $rangeb Second range.
@@ -1055,7 +1089,7 @@ final class report {
     }
 
     /**
-     * Before/after comparison (spec P2, DD9): two independently cached {@see self::matrix()} calls
+     * Before/after comparison: two independently cached {@see self::matrix()} calls
      * side by side, folded into a per-cm delta (absolute views/seconds and percentage-point reach
      * share) so the UI never has to re-derive it. Each range's own k-anonymity suppression
      * ({@see self::matrix()}) is preserved as-is on `before`/`after`; a cmid present in only one

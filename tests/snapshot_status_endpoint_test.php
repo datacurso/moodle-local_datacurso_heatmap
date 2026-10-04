@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
 use local_datacurso_heatmap\local\snapshot_status_endpoint;
 
 /**
- * Unit tests for {@see snapshot_status_endpoint} (Batch 4, design D12/"status endpoint mapping"):
+ * Unit tests for {@see snapshot_status_endpoint}:
  * `validate()`'s own input rules, and every documented exception-to-HTTP-status mapping in
  * `error_response()`. ajax/snapshot_status.php itself cannot be bootstrapped inside PHPUnit
  * (AJAX_SCRIPT, same constraint as {@see snapshot_status_guard_test}), which is exactly why this

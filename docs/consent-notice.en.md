@@ -1,59 +1,76 @@
-This document is a general-purpose template and does NOT constitute legal advice. It must be reviewed and adapted by the institution's legal department or data protection officer before use.
+This is a general template, not legal advice. Your institution's legal team or data protection officer must review and adapt it before it is published.
 
-# Data Processing Notice — Course Interaction Tracking
+# Data processing notice: course interaction tracking
 
-## What is recorded?
+## What is recorded
 
-When this mechanism is active on a course, the system records your interactions with course elements (clicks and scroll depth) grouped into general element categories — for example: resource, assignment, forum, quiz, video, link, and other predefined categories.
+When this tracking is active in a course, the system records how you use the course activities. It only runs on an activity's own page, such as a page, a quiz or a forum, and it records:
 
-- **Mouse coordinates or exact on-screen position are never recorded.**
-- **Keystrokes or text content are never recorded** — there is no keylogging and no capture of what you type.
-- **Nothing is stored on your device**: the system does not use cookies or browser local storage (localStorage) for this tracking; data is sent directly to the course server.
+- how many times you click on the page;
+- how far down the page you scroll, as a percentage;
+- how long the page is open, visible and in use (time stops counting after 30 seconds without activity);
+- if the institution enables it, clicks on things that do not respond, such as plain text or a disabled button. For these, only a general element category is kept, for example "text", "image" or "button".
 
-## Why is it collected?
+The system also uses the activity views that Moodle already records in its standard log.
 
-The information collected is used exclusively to:
+What is never recorded:
 
-- Improve course design and organization (which elements are used, which cause confusion or drop-off).
-- Help teachers identify students who may need additional support, so the teacher can decide whether to reach out — the system does not make any automated decision about your grading or about any disciplinary or academic measure; any message or outreach is initiated and sent by a person (the teacher), never by an automated process.
+- mouse coordinates or the position of anything on the screen;
+- keystrokes, or anything you type;
+- the content of the page.
 
-## Who sees this information?
+Nothing is stored on your device. The tracking uses no cookies and no browser storage. The data goes straight to the institution's Moodle server.
 
-- Course teachers see **aggregated data only** (for example, "40% of students did not open this resource"), never your individual activity.
-- As an additional safeguard, no aggregate figure is shown if the group of students involved is smaller than 5 people ("group anonymity" or *k-anonymity*); in that case the system shows "fewer than 5 students" instead of an exact count.
-- There is no ranking or individual comparison of teachers or of students against one another.
+## Why it is collected
 
-## How long is it kept?
+The information is used to:
 
-- Individual (raw) logs are kept for **14 days** by default, after which they are automatically deleted.
-- Aggregated data (already anonymized at group level) is kept for **365 days** by default.
-- Both periods are configurable by the institution; check with your Moodle administrator for the values currently in effect on your site.
+- improve how the course is designed and organised, for example which activities are used and where students get stuck or drop off;
+- help teachers notice students who may need support, so the teacher can decide whether to contact them.
+
+The system takes no automatic decisions about you. It does not grade you and it does not trigger any academic or disciplinary measure. Any message you receive because of this data is written and sent by a teacher.
+
+## Who sees it
+
+- Teachers see figures about the whole class or a group, for example "40% of students have not opened this resource". They do not see your clicks, scrolling or time.
+- The one exception: a teacher who wants to send a follow-up message sees the names of the students who have not opened a given activity yet.
+- No figure is shown for a group smaller than 5 students (or the minimum your institution configured). In that case the screen shows "fewer than 5 students" instead of a number.
+- Teachers who can see the report may receive a weekly summary with the same kind of group figures, never with student names.
+- The system does not rank or compare students, or teachers, against each other.
+
+## How long it is kept
+
+- The detailed records are kept for 14 days and then deleted automatically.
+- Daily and hourly summaries are kept for 365 days.
+- Follow-up messages keep the list of recipients for 7 days, to see who came back to the activity. After that only the number of recipients is kept.
+- Your institution can change these periods. Ask your Moodle administrator for the values used on your site.
 
 ## Your rights
 
-You may, at any time:
+At any time you can:
 
-- **Request access to or export** of the personal data the system holds about you, via the "Data requests" page under your Moodle Preferences.
-- **Request deletion** of that data, through the same page.
-- **Object to or withdraw your consent** (depending on the mode in effect at your institution, see below), from your Moodle account's "Policies and agreements" page.
-- Contact: **[name/email of the institution's data controller or data protection officer — fill in]**.
+- ask for a copy of the data the system holds about you, from the "Data requests" page in your Moodle preferences;
+- ask for that data to be deleted, from the same page;
+- object to the tracking or withdraw your consent, depending on the mode your institution uses (see below), from the "Policies and agreements" page of your account.
+
+Contact: [name and email of the institution's data controller or data protection officer. Fill in.]
 
 ## Processing modes
 
-The institution may operate this mechanism under one of two modes. Check with your administrator which one applies:
+The institution uses one of these two modes. Your administrator can tell you which one applies.
 
 ### "Requires authorization" mode
 
-Tracking is **only activated** for those who have expressly accepted this policy through Moodle's policy acceptance screen. If you have not accepted, or if you withdraw your acceptance, your interactions are not recorded (or recording stops, and any existing data is deleted, unless the institution states otherwise).
+You are only tracked after you accept this policy on Moodle's policy page. If you have not accepted it, nothing is recorded. If you withdraw your acceptance, recording stops and the data already collected about you is deleted, unless the institution tells you otherwise.
 
 ### "Notice + objection" mode
 
-Tracking is activated by default for all students in the course, who are informed through this notice and a link to the relevant policy. You may **object at any time** from Moodle's policies page; doing so stops recording of your activity and, depending on the institution's configuration, deletes the data already collected.
+All students in the course are tracked by default, and this notice and the link to the policy inform you about it. You can object at any time on Moodle's policy page. Recording then stops, and depending on the institution's settings, the data already collected about you is deleted.
 
 ## Minors
 
-When the student is a minor and institutional policy requires it, acceptance of or objection to this policy is carried out by their legal representative (parent or guardian) through Moodle's standard "accept on behalf of" mechanism, not through a separate process specific to this plugin.
+If you are a minor and the institution requires it, your parent or legal guardian accepts or objects on your behalf, using Moodle's standard option to accept a policy on behalf of another user.
 
 ---
 
-*Template generated for local_datacurso_heatmap. Fill in the marked fields and adapt the language to the regulations applicable in your jurisdiction before publishing.*
+Template provided with local_datacurso_heatmap. Fill in the marked fields and adapt the wording to the law that applies to you before publishing it.

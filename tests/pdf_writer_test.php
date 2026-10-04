@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * {@see pdf_writer} produces a real PDF file via {@see \pdf} (TCPDF) primitives (design D7):
+ * {@see pdf_writer} produces a real PDF file via {@see \pdf} (TCPDF) primitives:
  * `%PDF` header, the 31x24 calendar grid fitting on page 1, and every level shown as TEXT
  * alongside its own colour (never colour-only). Compression is off (design's own testing
  * strategy), so a level's own label is a plain, greppable string in the file.
@@ -166,7 +166,7 @@ final class pdf_writer_test extends \basic_testcase {
     }
 
     public function test_wrapped_column_header_label_grows_the_header_row_height(): void {
-        // Item A (coordinator round-2 visual review): a long column label used to draw over the
+        // A long column label used to draw over the
         // first data row because the header row height was a FIXED constant, ignoring how many
         // lines the label itself actually wrapped onto. Exercises the private
         // column_header_height() directly (a black-box PDF-byte proxy for "taller" turned out to
@@ -210,7 +210,7 @@ final class pdf_writer_test extends \basic_testcase {
     }
 
     public function test_compare_kpi_and_table_share_one_pdf_page(): void {
-        // Item C (coordinator round-2 visual review): the compare tab's KPI mini-section used to
+        // The compare tab's KPI mini-section used to
         // take a WHOLE page to itself, with the actual table only starting on page 2. A small KPI
         // block plus a small table must now share page 1.
         $kpisection = new section('comparekpi', 'Resumen', [
@@ -232,7 +232,7 @@ final class pdf_writer_test extends \basic_testcase {
     }
 
     /**
-     * Generic footer (design D7, spec "export (MODIFIED) / Generic pdf footer"), scenario "course
+     * Generic footer, scenario "course
      * regression": a course export never sets {@see document::$footerlabel} (default ''), so the
      * footer MUST still fall back to the SAME `export:filter:course` header line it always used --
      * byte-identical behaviour to before this change, for every existing course export

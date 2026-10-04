@@ -14,14 +14,13 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Wires the map tab's metric selector to a client-side recolor (spec P1/Metric Selector:
- * switching metric recolors the map "without a page reload"), plus every tab's OWN auto-submitting
- * filter controls (round-4 UX rescope, binding: replaces the round-3 single shared sidebar
- * filters form with one independent filters row per tab, `[data-region="tab-filters-form"]` --
+ * Wires the map tab's metric selector to a client-side recolor (switching metric
+ * recolors the map "without a page reload"), plus every tab's OWN auto-submitting
+ * filter controls (one independent filters row per tab, `[data-region="tab-filters-form"]` --
  * templates/tabfilters.mustache): the "Periodo" preset chips, the "Estudiantes" cohort segmented
  * control and the "Grupo" select all submit THEIR OWN form immediately on change (there is no
  * generic "Apply filters" button on a JS-enabled page). Only the metric switch itself is required
- * to avoid a reload (spec P1); every other control here is a plain GET submit, same as before, the
+ * to avoid a reload; every other control here is a plain GET submit, same as before, the
  * only difference is WHO triggers it (JS on change, instead of a manual button click) and which of
  * the (now possibly several, one per tab) forms it submits.
  *
@@ -91,7 +90,7 @@ const initMetricSelect = root => {
 };
 
 /**
- * Wire ONE preset-chip radio group (round-5 UX rescope: the compare tab's own second "Comparar
+ * Wire ONE preset-chip radio group (the compare tab's own second "Comparar
  * con" chip row -- "Período anterior"/"Personalizado"). Picking the fixed preset fills the (now
  * hidden) from/to inputs from that chip's own `data-from`/`data-to` and submits immediately;
  * picking the group's own "custom" value only reveals the custom date-range fields, never auto-
@@ -137,7 +136,7 @@ const wirePresetGroup = (form, regions, submit) => {
 };
 
 /**
- * Wire the "Periodo" card's own preset LINKS (UX round 7 rescope, binding: replaces the old
+ * Wire the "Periodo" card's own preset LINKS (replaces the old
  * "Periodo" preset radio chips -- the two date inputs are now always visible and ARE the period,
  * so there is no more "custom" option to reveal). Each link already carries a real href (a no-JS
  * click just navigates there, view.php's own local_datacurso_heatmap_view_preset_url()); with JS,
@@ -272,12 +271,12 @@ const wireExportGuard = form => {
 };
 
 /**
- * Wire one tab's own filters form: the "Periodo" preset links ({@see wirePresetLinks}), round-5's
- * own "Comparar con" chips (compare tab only, {@see wirePresetGroup}), every other auto-
+ * Wire one tab's own filters form: the "Periodo" preset links ({@see wirePresetLinks}), the
+ * "Comparar con" chips (compare tab only, {@see wirePresetGroup}), every other auto-
  * submitting control in the SAME form -- the "Estudiantes" cohort segmented control and the
  * "Grupo" select, both a plain "submit on change" -- plus the "Descargar" card's own submit guard
  * ({@see wireExportGuard}). Every control here is scoped to THIS form (never the whole page),
- * since round-4 renders up to four of these forms at once, one per tab.
+ * since the report renders up to four of these forms at once, one per tab.
  *
  * @param {Element} form One tab's own `[data-region="tab-filters-form"]` element.
  */

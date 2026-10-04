@@ -93,16 +93,16 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * Every personal field is declared to the privacy subsystem, for logs, daily, AND (B13) the
+     * Every personal field is declared to the privacy subsystem, for logs, daily, AND the
      * new interventions/intrecip tables -- `frustkind` is deliberately excluded (no userid, see
      * {@see \local_datacurso_heatmap\privacy\provider}'s own class docblock). This test predates the
-     * B13 registrations and was never run until this batch (B14's own PHPUnit gate), so it still
-     * asserted the pre-B13 count/field lists; updated here to match, not weakened.
+     * interventions registrations and was never run, so it still
+     * asserted the older count/field lists; updated here to match, not weakened.
      */
     public function test_metadata_declares_all_personal_fields(): void {
         $collection = provider::get_metadata(new collection('local_datacurso_heatmap'));
         $items = $collection->get_collection();
-        $this->assertCount(5, $items);
+        $this->assertCount(6, $items);
         $bytable = [];
         foreach ($items as $item) {
             $bytable[$item->get_name()] = $item;
@@ -111,6 +111,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertArrayNotHasKey('local_datacurso_heatmap_catsnap', $bytable);
         $preference = $bytable['local_datacurso_heatmap_digestweek'];
         $this->assertInstanceOf(\core_privacy\local\metadata\types\user_preference::class, $preference);
+        // Interventions and the weekly digest are both sent through core_message's message_send().
+        $this->assertInstanceOf(\core_privacy\local\metadata\types\subsystem_link::class, $bytable['core_message']);
         $this->assertEqualsCanonicalizing(
             [
                 'local_datacurso_heatmap_logs',
@@ -118,6 +120,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
                 'local_datacurso_heatmap_interventions',
                 'local_datacurso_heatmap_intrecip',
                 'local_datacurso_heatmap_digestweek',
+                'core_message',
             ],
             array_keys($bytable)
         );
@@ -255,7 +258,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * Seed one snapshot row for a course (report-snapshots).
+     * Seed one snapshot row for a course.
      *
      * @param int $courseid Course the row belongs to.
      * @return void
@@ -580,7 +583,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $keptcourse->id]));
     }
 
-    /** Create one intervention row (spec P4, inert until B15), owned by the given sender. */
+    /** Create one intervention row, owned by the given sender. */
     private function create_intervention(int $courseid, int $cmid, int $senderid, int $recipientcount = 3,
             ?int $returnedcount = null, ?int $closedat = null): \stdClass {
         global $DB;
@@ -599,7 +602,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         return $record;
     }
 
-    /** Create one intrecip row (spec P4, inert until B15). */
+    /** Create one intrecip row. */
     private function create_intrecip(int $interventionid, int $userid, ?int $returnedat = null): \stdClass {
         global $DB;
         $record = (object) [
@@ -612,8 +615,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * B13: a course an intervention was SENT in (never received) is discovered for the sender,
-     * and export never leaks a per-recipient list -- only the aggregate counts (design DD12).
+     * A course an intervention was SENT in (never received) is discovered for the sender,
+     * and export never leaks a per-recipient list -- only the aggregate counts.
      */
     public function test_intervention_sender_context_and_export(): void {
         $generator = $this->getDataGenerator();
@@ -636,7 +639,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * B13: a student who RECEIVED an intervention (intrecip row still open) is discovered and
+     * A student who RECEIVED an intervention (intrecip row still open) is discovered and
      * exported for their own request, distinctly from the sender's export path above.
      */
     public function test_intervention_recipient_context_and_export(): void {
@@ -660,7 +663,31 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * B13/design DD19: a sender's own privacy deletion anonymizes `senderid` to 0 and keeps the
+     * export_intrecip() must not collapse rows when several open recipients share the
+     * same (null) returnedat. The query used to key get_records_sql() on ir.returnedat, so every
+     * still-open row for a user overwrote the previous one in the result array.
+     */
+    public function test_export_intrecip_keeps_every_row_when_returnedat_repeats(): void {
+        $generator = $this->getDataGenerator();
+        $teacher = $generator->create_user();
+        $student = $generator->create_user();
+        $course = $generator->create_course();
+        $context = \context_course::instance($course->id);
+        $first = $this->create_intervention($course->id, 1, $teacher->id);
+        $second = $this->create_intervention($course->id, 2, $teacher->id);
+        $this->create_intrecip($first->id, $student->id);
+        $this->create_intrecip($second->id, $student->id);
+
+        provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
+
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context($context);
+        $data = $writer->get_data([get_string('privacy:export:intrecip', 'local_datacurso_heatmap')]);
+        $this->assertCount(2, $data->received);
+    }
+
+    /**
+     * A sender's own privacy deletion anonymizes `senderid` to 0 and keeps the
      * row (the N/M aggregate counts are not personal), while a recipient's deletion removes their
      * `intrecip` row outright.
      */
@@ -721,7 +748,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $removed->id]));
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $kept->id]));
-        // The interventions rows themselves are never deleted by an erasure request (DD19).
+        // The interventions rows themselves are never deleted by an erasure request.
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]));
     }
 
@@ -738,7 +765,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $users = new userlist($context, 'local_datacurso_heatmap');
         provider::get_users_in_context($users);
 
-        // B14 fix: assertContains() does a strict in_array() check, and $teacher->id/$student->id
+        // assertContains() does a strict in_array() check, and $teacher->id/$student->id
         // come back from the data generator as numeric STRINGS (Moodle's user table id is not
         // cast to int the way get_users_in_context()'s own SQL-derived ids are -- add_from_sql()'s
         // wrapper query selects `u.id` fresh from {user} via get_records_sql(), whose array KEYS
@@ -752,7 +779,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * On a pre-B14 site (interventions/intrecip tables do not exist yet), every provider entry
+     * On a pre-upgrade site (interventions/intrecip tables do not exist yet), every provider entry
      * point still works using only logs/daily, instead of fataling.
      */
     public function test_provider_noops_gracefully_without_intervention_schema(): void {

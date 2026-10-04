@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -118,7 +118,7 @@ final class consent {
     }
 
     /**
-     * Pure truth table (D1): required tracks only an explicit acceptance; objection tracks everyone
+     * Pure truth table: required tracks only an explicit acceptance; objection tracks everyone
      * except an explicit decline. Null covers both "never answered" and "source unavailable".
      *
      * @param string $mode One of {@see self::MODES}.
@@ -255,7 +255,7 @@ final class consent {
     }
 
     /**
-     * Snapshot fingerprint (D7): empty while off, so the settings hash stays byte-identical.
+     * Snapshot fingerprint: empty while off, so the settings hash stays byte-identical.
      *
      * @return string
      */

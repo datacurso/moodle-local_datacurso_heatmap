@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -37,7 +37,7 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(600, config::rate_limit());
         $this->assertEqualsCanonicalizing(['click', 'scroll', 'time'], config::track_types());
         $this->assertSame(365, config::aggretentiondays());
-        // Perf P0 (2026092800): defaults raised from 20000/60 -- see the docblocks on
+        // Defaults raised from 20000/60 -- see the docblocks on
         // config::DEFAULT_AGGREGATE_BATCH / DEFAULT_AGGREGATE_TIMELIMIT for why.
         $this->assertSame(50000, config::aggregate_batch());
         $this->assertSame(120, config::aggregate_timelimit());
@@ -233,7 +233,7 @@ final class config_test extends \advanced_testcase {
         $this->assertEqualsCanonicalizing(['click', 'time'], config::track_types());
     }
 
-    /** The closed vocabulary a frustration event's element_kind must belong to (spec P3). */
+    /** The closed vocabulary a frustration event's element_kind must belong to. */
     public function test_valid_element_kinds_is_the_expected_closed_vocabulary(): void {
         $this->assertEqualsCanonicalizing(
             ['link', 'button', 'image', 'media', 'heading', 'text', 'formfield', 'embed', 'other'],
@@ -242,10 +242,10 @@ final class config_test extends \advanced_testcase {
     }
 
     /**
-     * B14: as of this batch's own install.xml (20260927), a FRESH PHPUnit site already carries
+     * A FRESH PHPUnit site already carries
      * `element_kind` from install -- there is no longer a fresh-install state where the column is
      * absent. The gate this test protects only still matters for an EXISTING site that has not
-     * yet run the B14 upgrade step, so the "not ready" state has to be produced here the same way
+     * yet been upgraded, so the "not ready" state has to be produced here the same way
      * {@see \local_datacurso_heatmap\local\aggregator_test} already does for its own schema-absent
      * tests: drop the column for the duration of the test, restore it in `finally` (DDL commits
      * implicitly on MySQL/MariaDB, so `resetAfterTest()`'s rollback would not undo a bare drop).
@@ -267,7 +267,7 @@ final class config_test extends \advanced_testcase {
     /**
      * Even an administrator explicitly enabling 'frustration' cannot make track_types() return it
      * while the schema is not there -- the gate is unconditional, not merely a suggested default.
-     * B14: same schema-absent simulation as the test above (see its docblock).
+     * Same schema-absent simulation as the test above (see its docblock).
      */
     public function test_track_types_excludes_frustration_until_schema_ready(): void {
         global $DB;
@@ -296,8 +296,8 @@ final class config_test extends \advanced_testcase {
 
     /**
      * Once the schema genuinely exists, track_types() must include 'frustration' again when
-     * configured, with no code change or redeploy needed. B14: a fresh PHPUnit site already has
-     * `element_kind` from install.xml (20260927), so the column needs no transient add here --
+     * configured, with no code change or redeploy needed. A fresh PHPUnit site already has
+     * `element_kind` from install.xml, so the column needs no transient add here --
      * unlike the pair above, which have to DROP it to reach the "not ready" state, this test's own
      * baseline already IS "schema exists" on the current install.xml. A `field_exists()` guard
      * keeps this test correct even if a later batch changes that baseline back (e.g. a

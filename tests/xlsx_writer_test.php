@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -114,7 +114,7 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_heat_cell_numformat_is_applied_after_write_number(): void {
-        // Round-3 item 1(b): write_number() itself sets FORMAT_GENERAL -- the real '0%' format
+        // write_number() itself sets FORMAT_GENERAL -- the real '0%' format
         // must still win, applied AFTER it via worksheet::set_number_format().
         $path = $this->temp_path();
         xlsx_writer::write($this->build_document(), $path);
@@ -166,7 +166,7 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_legend_renders_before_the_table_with_caption_and_nodata_swatch(): void {
-        // Item 4 (coordinator visual review): the legend is a compact row ABOVE the table (never a
+        // The legend is a compact row ABOVE the table (never a
         // vertical list below it that could spill onto its own page), with a unit caption and the
         // nodata swatch using the SAME grey as a real nodata cell.
         $path = $this->temp_path();
@@ -192,7 +192,7 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_header_lines_are_merged_across_the_full_width_without_wrap(): void {
-        // Round-3 item 2: each "Curso: Demo"-style line used to sit alone in narrow column A,
+        // Each "Curso: Demo"-style line used to sit alone in narrow column A,
         // wrapping onto several lines -- it must now be ONE merged, non-wrapped cell spanning the
         // table's own full width (3 columns here).
         $path = $this->temp_path();
@@ -213,7 +213,7 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_column_wrap_flag_enables_word_wrap_on_data_cells(): void {
-        // Round-3 item 3: a column def's own `wrap` flag (Hallazgo, ~60 chars wide) must make its
+        // A column def's own `wrap` flag (Hallazgo, ~60 chars wide) must make its
         // DATA cells wrap, not just the empty column default -- verified on a real written cell,
         // never assumed from the column-level style alone.
         $columns = [
@@ -233,7 +233,7 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_workbook_properties_are_set(): void {
-        // Round-3 item 4: real Title/Subject document properties instead of "Untitled Spreadsheet".
+        // Real Title/Subject document properties instead of "Untitled Spreadsheet".
         $path = $this->temp_path();
         xlsx_writer::write($this->build_document(), $path);
         $reloaded = IOFactory::load($path);

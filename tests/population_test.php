@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Trackable population: enrolled `track` holders minus `viewreport` holders (DD4/DD5), memoized.
+ * Trackable population: enrolled `track` holders minus `viewreport` holders, memoized.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -58,7 +58,7 @@ final class population_test extends \advanced_testcase {
 
     /**
      * A teacher/manager is excluded even if a misconfigured role grants them `track` directly:
-     * holding `viewreport` always disqualifies someone from the trackable population (DD4).
+     * holding `viewreport` always disqualifies someone from the trackable population.
      */
     public function test_trackable_userids_excludes_viewreport_holder_even_if_track_granted(): void {
         global $DB;
@@ -115,8 +115,8 @@ final class population_test extends \advanced_testcase {
     }
 
     /**
-     * B10 bugfix: raw/logstore telemetry can outlive the course it references (deletion never
-     * retroactively cleans up a logstore row this plugin does not own, and the B10 hourly-backfill
+     * raw/logstore telemetry can outlive the course it references (deletion never
+     * retroactively cleans up a logstore row this plugin does not own, and the hourly-backfill
      * fix means the hourly stage can now reach years-old rows predating a course deletion). Before
      * the fix, {@see \context_course::instance()} threw `dml_missing_record_exception` for that
      * phantom courseid, which population::compute() left uncaught. A deleted course has no one

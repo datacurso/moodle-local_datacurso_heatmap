@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -44,7 +44,7 @@ final class admin_setting_consent_test extends \advanced_testcase {
 
     /**
      * `\admin_setting`/`\admin_setting_configselect` only exist once `lib/adminlib.php` is
-     * included, which is NOT part of Moodle's normal PHPUnit bootstrap (same B14-style convention
+     * included, which is NOT part of Moodle's normal PHPUnit bootstrap (same convention
      * as {@see \local_datacurso_heatmap\admin\admin_setting_availability_test}).
      */
     public static function setUpBeforeClass(): void {

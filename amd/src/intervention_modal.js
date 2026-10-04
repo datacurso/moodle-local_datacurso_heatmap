@@ -14,17 +14,15 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Intervention "send a follow-up message" dialog (spec P4/Visible, Deselectable Recipient List):
+ * Intervention "send a follow-up message" dialog:
  * opens on a `dchm:intervene` event dispatched by local_datacurso_heatmap/detail_panel, fetches the
  * CURRENT recipient list from ajax/get_recipients.php (identities are resolved server-side ONLY in
- * that request, spec P4), lets the teacher deselect students and edit the prefilled plain-text
+ * that request), lets the teacher deselect students and edit the prefilled plain-text
  * subject/body, then posts to ajax/send_intervention.php, which fully revalidates before sending.
  *
  * A hand-built dialog with its own focus trap, the same pattern
- * local_datacurso_heatmap/detail_panel already uses -- this plugin's own AMD build tool
- * (tools/gen_amd_build.cjs) only ever emits `define(name, [], function() {...})` with a hard-coded
- * empty dependency list (no bundler resolves `import` from another AMD module), so this module
- * cannot depend on core/modal_save_cancel; it is intentionally self-contained instead.
+ * local_datacurso_heatmap/detail_panel already uses -- this module does not depend on
+ * core/modal_save_cancel; it is intentionally self-contained instead.
  *
  * @module     local_datacurso_heatmap/intervention_modal
  * @copyright  2026 DataCurso
@@ -144,7 +142,7 @@ export const init = () => {
         setBackgroundScrollLocked(false);
         current = null;
 
-        // Round-2 bugfix (coordinator a11y follow-up): tell the detail drawer behind this dialog
+        // Tell the detail drawer behind this dialog
         // (amd/src/detail_panel.js, listening for this on the same shared root, same decoupled
         // convention as `dchm:intervene`/`dchm:select`) that it can resume its OWN Escape/Tab
         // handling now -- synchronously, BEFORE the focus restore below. The drawer's own trap
@@ -159,8 +157,8 @@ export const init = () => {
             // from whatever control inside it was focused, and the browser's own focus-fixup for
             // that (moving focus to <body> or elsewhere) runs asynchronously, not within this
             // handler -- restoring focus to the opener synchronously here could still lose that
-            // race once the drawer's trap resumed, which is exactly the bug the coordinator's
-            // visual verification caught (focus landing back on the drawer's own close icon
+            // race once the drawer's trap resumed, which is exactly the bug a visual
+            // check caught (focus landing back on the drawer's own close icon
             // instead of on the "Send a message" button that opened this dialog). Running the
             // restore after guarantees it always wins.
             nextFrame(() => opener.focus());
@@ -168,7 +166,7 @@ export const init = () => {
     };
 
     /**
-     * Build one recipient's checkbox row (spec P4: visible by name, individually deselectable,
+     * Build one recipient's checkbox row (visible by name, individually deselectable,
      * checked by default).
      *
      * @param {Object} recipient {id, fullname}.

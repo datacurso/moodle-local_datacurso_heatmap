@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -109,7 +109,7 @@ final class institutional_exporter_test extends \advanced_testcase {
     /**
      * A real subtree rollup builds a document whose sections are, in order: Resumen,
      * Subcategorías, Cursos, Actividades frías, Política, Filtros -- and whose footerlabel is the
-     * category's own display name (design D7, generic pdf footer).
+     * category's own display name.
      */
     public function test_build_produces_the_six_sections_in_order_with_the_category_footer(): void {
         $manager = $this->getDataGenerator()->create_user();
@@ -239,7 +239,7 @@ final class institutional_exporter_test extends \advanced_testcase {
 
     /**
      * Categoryid 0 (the whole site) resolves to a generic site-wide label, never an empty string
-     * (design D7: the generic pdf footer must always have a real label to fall back on).
+     * (the generic pdf footer must always have a real label to fall back on).
      */
     public function test_site_wide_export_uses_a_generic_footer_label(): void {
         $this->setAdminUser();
@@ -283,7 +283,7 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
-     * Assign the manager archetype role (which carries viewinstitutional, db/access.php.pending)
+     * Assign the manager archetype role (which carries viewinstitutional)
      * to $user at $categoryid's context.
      *
      * @param \stdClass $user User record.

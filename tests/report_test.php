@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -35,7 +35,7 @@ final class report_test extends \advanced_testcase {
      * otherwise clear it, so a stale entry from an earlier test can leak in here whenever Moodle's
      * PHPUnit id-reset makes two tests' courses share the same numeric id.
      *
-     * Perf P0: {@see report::$matrixcache} is the same kind of process-lifetime static (added so
+     * {@see report::$matrixcache} is the same kind of process-lifetime static (added so
      * matrix() only pays for one MUC-cache round trip per distinct args per request); it needs the
      * same explicit reset for the same reason -- resetAfterTest() rolls back the DB and purges the
      * MUC cache, but never touches a plain PHP static array.
@@ -57,7 +57,7 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * UI round 8 (binding decision, "never throw"): a range longer than $maxdays is CLAMPED to end
+     * A range longer than $maxdays is CLAMPED to end
      * at the requested "to" date, never rejected with an exception -- the old "reject windows over
      * 365 days" behaviour this replaces.
      */
@@ -108,7 +108,7 @@ final class report_test extends \advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        // Course-page row (cmid 0, DD1) already carries the max of the two raw scroll samples
+        // Course-page row already carries the max of the two raw scroll samples
         // (80 and 50) an aggregator merge would have produced; the daily table stores one row per
         // (course, cm, user, day), not one per raw event.
         $this->insert_daily($course->id, $user->id, $activity->cmid, 1, 12, 0);
@@ -147,8 +147,8 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * Pre-upgrade fallback: without the daily table (a live site before B6's lock window), the
-     * report must still work by reading raw logs directly, uncached, exactly as it did before B4.
+     * Pre-upgrade fallback: without the daily table, the
+     * report must still work by reading raw logs directly, uncached, exactly as it did before the daily table existed.
      */
     public function test_falls_back_to_raw_logs_without_daily_schema(): void {
         global $DB;
@@ -166,7 +166,7 @@ final class report_test extends \advanced_testcase {
         try {
             // Population.php's own SQL does not touch this plugin's schema, so an unenrolled
             // user's raw events are still counted here: the fallback path never filters by
-            // population, matching this method's pre-B4 behaviour exactly (see the docblock).
+            // population, matching this method's pre-aggregation behaviour exactly (see the docblock).
             $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id,
                 'userid' => $user->id,
@@ -188,7 +188,7 @@ final class report_test extends \advanced_testcase {
         }
     }
 
-    /** A cache hit is reused until the aggregation revision changes (D6). */
+    /** A cache hit is reused until the aggregation revision changes. */
     public function test_cache_invalidates_only_on_aggregation_revision(): void {
         global $DB;
         $this->resetAfterTest();
@@ -273,7 +273,7 @@ final class report_test extends \advanced_testcase {
         $this->assertSame([], $data['modules']);
     }
 
-    /** DD14 matrix: separate groups and a cohort filter compose (spec P1/Combined filtering). */
+    /** Matrix: separate groups and a cohort filter compose. */
     public function test_matrix_group_and_cohort_combined(): void {
         global $DB;
         $this->resetAfterTest();
@@ -307,7 +307,7 @@ final class report_test extends \advanced_testcase {
         $this->assertSame(2, $matrix['metrics'][$activity->cmid]['views']);
     }
 
-    /** Matrix never filters by the viewing teacher's own uservisible (spec P1/Hidden-restricted). */
+    /** Matrix never filters by the viewing teacher's own uservisible. */
     public function test_matrix_includes_hidden_activity_data(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -338,7 +338,7 @@ final class report_test extends \advanced_testcase {
         $this->assertSame([], $matrix['metrics']);
     }
 
-    /** A cm with zero rows in the period never appears in `metrics` (DD21: explicit no-data). */
+    /** A cm with zero rows in the period never appears in `metrics`. */
     public function test_matrix_omits_cm_with_no_rows(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -364,7 +364,7 @@ final class report_test extends \advanced_testcase {
         report::matrix($course, time() - 60, time() + 60, 0, 'bogus');
     }
 
-    /** matrix() also falls back to raw logs pre-B6, matching get_data()'s own fallback pattern. */
+    /** matrix() also falls back to raw logs before the daily table exists, matching get_data()'s own fallback pattern. */
     public function test_matrix_falls_back_to_raw_logs_without_daily_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -398,7 +398,7 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * B10 bugfix: {@see report::compute_matrix()}'s query groups by (cmid, userid), so `cmid`
+     * {@see report::compute_matrix()}'s query groups by (cmid, userid), so `cmid`
      * alone is NOT a unique key across the resultset. `$DB->get_records_sql()` keys its return
      * array by the first selected column and silently drops every row but the last one sharing
      * that key (only a debugging() notice, never a fatal) — on any activity with more than one
@@ -433,9 +433,9 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * Same B10 collapse-bug shape as
+     * Same collapse-bug shape as
      * {@see self::test_matrix_daily_path_keeps_every_student_on_same_activity()}, through the
-     * pre-B6 raw-log fallback path ({@see report::compute_matrix_from_raw_logs()}), which had the
+     * raw-log fallback path ({@see report::compute_matrix_from_raw_logs()}), which had the
      * identical `get_records_sql()`-keyed-by-cmid bug over its own (cmid, userid) grouped query.
      */
     public function test_matrix_raw_log_fallback_keeps_every_student_on_same_activity(): void {
@@ -488,12 +488,105 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
+     * Scale bug: {@see report::compute_matrix_from_raw_logs()} used to bind the whole trackable
+     * population in one `userid IN (...)` clause, breaking MSSQL's ~2100-parameter limit and
+     * Oracle's 1000-item IN limit on a large course. Enrolling more than 1000 trackable students
+     * (only a few of whom have any logged activity) proves the now-chunked query still folds
+     * every chunk's contribution into the same accumulator instead of losing the later chunks.
+     */
+    public function test_matrix_raw_log_fallback_chunks_more_than_a_thousand_trackable_users(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
+
+        $dbman = $DB->get_manager();
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_daily'));
+        try {
+            // Enrol students across three groups of ~350 so trackable population exceeds 1000 and
+            // spans multiple 1000-id chunks, but give only the LAST student in the list activity
+            // (the chunk most likely to be silently dropped by an off-by-one chunking bug).
+            $last = null;
+            for ($i = 0; $i < 1001; $i++) {
+                $student = $this->getDataGenerator()->create_user();
+                $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+                $last = $student;
+            }
+            $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+                'courseid' => $course->id,
+                'userid' => $last->id,
+                'cmid' => $activity->cmid,
+                'event_type' => 'click',
+                'element_selector' => '#module-' . $activity->cmid,
+                'value' => 1,
+                'timecreated' => time(),
+                'eventid' => sprintf('00000000-0000-4000-8000-%012d', 1),
+            ]);
+
+            $matrix = report::matrix($course, time() - 60, time() + 60);
+
+            $this->assertFalse($matrix['suppressed']);
+            $this->assertSame(1001, $matrix['population']);
+            $this->assertSame(1, $matrix['metrics'][$activity->cmid]['clicks'],
+                'The last-created student\'s click must survive, regardless of which 1000-id chunk they fall in.');
+        } finally {
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
+        }
+    }
+
+    /**
+     * Scale bug: {@see report::compute_matrix_multi_from_raw_logs()} used to bind the union of
+     * every active cohort's userids in one `userid IN (...)` clause, same MSSQL/Oracle parameter
+     * limits as the single-cohort raw-log path above. Exercised through {@see report::matrix_bundle()}
+     * (its only caller) with more than 1000 trackable students.
+     */
+    public function test_matrix_bundle_raw_log_fallback_chunks_more_than_a_thousand_trackable_users(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
+
+        $dbman = $DB->get_manager();
+        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_daily'));
+        try {
+            $last = null;
+            for ($i = 0; $i < 1001; $i++) {
+                $student = $this->getDataGenerator()->create_user();
+                $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+                $last = $student;
+            }
+            $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+                'courseid' => $course->id,
+                'userid' => $last->id,
+                'cmid' => $activity->cmid,
+                'event_type' => 'click',
+                'element_selector' => '#module-' . $activity->cmid,
+                'value' => 1,
+                'timecreated' => time(),
+                'eventid' => sprintf('00000000-0000-4000-8000-%012d', 2),
+            ]);
+
+            $bundle = report::matrix_bundle($course, time() - 60, time() + 60);
+
+            $this->assertSame(1001, $bundle['all']['population']);
+            $this->assertSame(1, $bundle['all']['metrics'][$activity->cmid]['clicks'],
+                'The last-created student\'s click must survive the chunked union query.');
+        } finally {
+            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
+        }
+    }
+
+    /**
      * Insert a pre-aggregated daily row, as {@see \local_datacurso_heatmap\local\aggregator} would
      * have merged it, for the report tests.
      *
      * @param int $courseid Course ID.
      * @param int $userid User ID.
-     * @param int $cmid Module ID, or 0 for the course page (DD1).
+     * @param int $cmid Module ID, or 0 for the course page.
      * @param int $clicks Click count.
      * @param int $seconds Summed seconds.
      * @param int $maxscroll Maximum scroll depth percentage.
@@ -526,7 +619,7 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * Insert a daily row carrying only `views` (D3/logstore-merged reach), for matrix() tests.
+     * Insert a daily row carrying only `views`, for matrix() tests.
      *
      * @param int $courseid Course ID.
      * @param int $userid User ID.

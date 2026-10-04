@@ -12,12 +12,12 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 /**
- * The one place that erases personal heatmap data (D9), shared by the Privacy API provider, the
+ * The one place that erases personal heatmap data, shared by the Privacy API provider, the
  * consent-withdrawal task and the legacy purge, so the three can never drift apart.
  *
  * Personal data lives in the raw logs, the daily aggregates, the intervention sender id
@@ -94,7 +94,7 @@ final class userdata {
                 $DB->delete_records_select(self::DAILY_TABLE, "courseid = :courseid AND userid {$insql}", $params);
             }
             if ($interventionsexist) {
-                // Sender identity is personal data (DD19): anonymise, never delete the row itself.
+                // Sender identity is personal data: anonymise, never delete the row itself.
                 $DB->execute("UPDATE {" . self::INTERVENTIONS_TABLE . "}
                                  SET senderid = 0
                                WHERE courseid = :courseid AND senderid {$insql}", $params);
@@ -148,7 +148,7 @@ final class userdata {
     }
 
     /**
-     * Legacy purge of one course (D10): erase, set-based, every row whose user the consent filter
+     * Legacy purge of one course: erase, set-based, every row whose user the consent filter
      * rejects. A no-op while the gate is off (the filter is then 1=1).
      *
      * @param int $courseid Course id.

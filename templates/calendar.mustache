@@ -17,32 +17,14 @@
 {{!
     @template local_datacurso_heatmap/calendar
 
-    7x24 activity calendar (spec P2, D8): a real HTML <table> with <th scope> headers, so screen
-    readers announce "day, hour" for every cell without any extra markup (spec Cross-Cutting/
-    Accessibility) -- there is deliberately no canvas/SVG heatmap here. Colour is never the only
-    signal (spec Cross-Cutting/Color is never the only signal): every cell also prints its numeric
-    average, or an explicit "no data" marker.
+    Activity calendar by date and hour. A table with one row per date and one column per hour.
+    Each cell shows the number of active students and a colour level, and cells without data say
+    so. A daily trend chart for the same range sits below the grid. Both are hidden when fewer
+    students than the minimum cohort size contributed.
 
-    Round-6 UX rescope (binding): this tab's own filters (`filters`, prefix "cal" --
-    templates/tabfilters.mustache) no longer render HERE -- they moved into the left sidebar
-    (templates/sidebar.mustache's own conditional include of that same partial, unwrapped from
-    this template's own `calendar` sub-object first, since `filters` is nested one level under
-    `calendar` here, unlike `mapfilters`/`cmpfilters`/`fndfilters` which sit at report.mustache's
-    own root -- report_page.php's own export_calendar() docblock explains why). It has no cohort
-    control at all (spec P2/Cohort filter does not apply -- hourly aggregates carry no per-user
-    grain to filter by cohort with, {@see \local_datacurso_heatmap\local\calendar}'s own docblock), so
-    `filters.hascalnote` is always true, printing a one-line privacy note inside the sidebar's own
-    "Periodo" card instead.
-
-    UI round 8 (binding decision, replaces UX round 7's two-mode header): the old weekday-averaged
-    `weekly` mode is gone entirely -- every row is now a REAL calendar date, always, so this
-    template no longer branches on `isdatemode` for the header at all. The visible title/subtitle
-    now match the reference design verbatim: "Concurrencia por día y hora" / "Estudiantes activos
-    en cada hora del día (más cálido = más actividad)" (`calendar:title`/`calendar:subtitle2`).
-    Below the grid, in the SAME panel, a daily-trend line/area chart (`trendchart`, pre-rendered
-    server-side HTML from `\core\chart_line` via report_page.php's own build_calendar_trend_chart())
-    shows distinct active students per day over the same range -- suppressed (`hastrend` false)
-    exactly like the grid itself under k-anonymity.
+    The filters for this tab are rendered in the sidebar. The calendar has no cohort filter
+    because the hourly data carries no per-student detail, so the sidebar shows a short note
+    instead.
 
     Example context (json):
     {
@@ -65,8 +47,7 @@
     }
 }}
 <section class="local-datacurso-heatmap-calendar" data-region="calendar" aria-labelledby="datacurso-heatmap-calendar-heading">
-    {{! Item 3 (consistency across tabs): title + one-line description, matching the pattern the
-        other 3 tabs (map, compare, findings) now share. }}
+    {{! Title and one-line description, the same pattern as the other tabs. }}
     <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
         <h3 id="datacurso-heatmap-calendar-heading" class="h5">{{#str}}calendar:heading, local_datacurso_heatmap{{/str}}</h3>
         <p class="small text-muted">{{#str}}tab:calendar:desc, local_datacurso_heatmap{{/str}}</p>
@@ -79,13 +60,11 @@
     {{/pending}}
     {{#available}}
         {{#suppressed}}
-            <p class="alert alert-info" role="status">{{#str}}calendar:suppressed, local_datacurso_heatmap{{/str}}</p>
+            <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
         {{/suppressed}}
         {{^suppressed}}
-            {{! UX round 7 (item 2): a VISIBLE mode-dependent title + subtitle, since the calendar
-                is exactly the part of the report the user found confusing -- unlike the sr-only
-                tabheader above (kept purely for the accessible name, same pattern every tab uses),
-                this one is meant to be seen. }}
+            {{! Visible title and subtitle for the calendar. The tab header above is for screen
+                readers only. }}
             <div class="local-datacurso-heatmap-calendar-modeheader" data-region="calendar-modeheader">
                 <p class="local-datacurso-heatmap-calendar-modetitle h6" data-region="calendar-modetitle">
                     {{#str}}calendar:title, local_datacurso_heatmap{{/str}}
@@ -99,25 +78,15 @@
                     </p>
                 {{/filters}}
             </div>
-            {{! Round-3 UX redesign, item 2: hovering a cell used to grow this line from zero height
-                (empty text) to one line of text, visibly shifting the whole calendar down --
-                exactly the "hovering shifts the layout" complaint. amd/src/calendar.js only ever
-                sets this line's textContent (never inserts/removes elements, see that module's own
-                docblock), so the fix is a fixed min-height reserved in styles.css
-                (.local-datacurso-heatmap-calendar-status) sized for 2 lines of text: the line is
-                always exactly that tall, whether empty or holding the longest status text, so no
-                hover interaction ever changes the calendar's layout. Round-9: keyboard users no
-                longer focus individual cells at all (see the table's own comment below), so this
-                status line is now a mouse-hover-only affordance, never wired to focus/blur. }}
+            {{! Hover status line. styles.css gives it a fixed minimum height of two lines, so
+                hovering a cell never shifts the layout. amd/src/calendar.js only changes its text,
+                on mouse hover. }}
             <p class="small text-muted local-datacurso-heatmap-calendar-status" data-region="calendar-status" aria-live="polite"></p>
             <div class="local-datacurso-heatmap-calendar-scroll" data-region="calendar-scroll">
-                {{! Round-9 perf/a11y fix: no per-cell tabindex/aria-label any more (744 cells made
-                    every keyboard user Tab 744 times, and doubled markup weight). Screen readers
-                    navigate a real <table> via its <th scope="row">/<th scope="col"> headers
-                    natively ("date, hour, value"), so keyboard users rely on that instead. The
-                    hover/focus status line (amd/src/calendar.js) now builds its text from those
-                    same headers plus the cell's own text, using data-status-format/data-nodata-text
-                    exported ONCE here rather than a label baked into every cell. }}
+                {{! Cells have no tabindex or aria-label. Screen readers navigate the table through
+                    its row and column headers. amd/src/calendar.js builds the hover text from those
+                    headers and the cell text, using data-status-format and data-nodata-text set
+                    once here. }}
                 <table class="local-datacurso-heatmap-calendar-table" data-region="calendar-table"
                        data-status-format="{{#str}}calendar:statusformat, local_datacurso_heatmap{{/str}}"
                        data-nodata-text="{{#str}}calendar:statusnodata, local_datacurso_heatmap{{/str}}">
@@ -132,11 +101,9 @@
                         {{#rows}}
                             <tr>
                                 <th scope="row">{{dayname}}</th>
-                                {{! Perf (item 9): the nodatalabel variable is exported ONCE at the top-level
-                                    calendar context (report_page.php's own export_calendar()) and resolved
-                                    here via Mustache's normal context-stack fallback -- never an inline str
-                                    helper call for the "nodata" string, which would call get_string() once
-                                    per empty cell instead of once per request. }}
+                                {{! nodatalabel comes from the top-level calendar context, so the
+                                    string is loaded once per request instead of once per empty
+                                    cell. }}
                                 {{#cells}}<td class="{{^nodata}}local-datacurso-heatmap-calendar-cell{{/nodata}}{{#nodata}}local-datacurso-heatmap-calendar-nodata{{/nodata}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}<span class="sr-only">{{nodatalabel}}</span>—{{/nodata}}</td>{{/cells}}
                             </tr>
                         {{/rows}}
@@ -144,14 +111,9 @@
                 </table>
             </div>
             {{#hastrend}}
-                {{! UI round 8: the daily-trend chart, BELOW the grid, same panel. Chart.js (loaded
-                    by core/chart_output_chartjs, which the trendchart HTML below already pulls in)
-                    renders at zero/wrong size if it is built while its container is `hidden`
-                    (this tab may not be the active one on first paint) -- amd/src/tabs.js dispatches
-                    a window 'resize' event whenever the calendar tab becomes the active one, which
-                    is the same signal core's own Chart.js integration already listens for to
-                    recompute its canvas size, so no bespoke JS is needed in this plugin's own
-                    calendar.js for it. }}
+                {{! Daily trend chart below the grid. Chart.js sizes itself wrongly inside a hidden
+                    container, so amd/src/tabs.js fires a window resize event when the calendar tab
+                    becomes active and the core chart code redraws it. }}
                 <div class="local-datacurso-heatmap-calendar-trend" data-region="calendar-trend">
                     <h4 class="h6" data-region="calendar-trend-heading">{{#str}}calendar:trendheading, local_datacurso_heatmap{{/str}}</h4>
                     {{{trendchart}}}

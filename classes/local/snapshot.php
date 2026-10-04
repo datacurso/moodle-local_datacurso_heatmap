@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -50,7 +50,7 @@ final class snapshot {
     private static bool $building = false;
 
     /**
-     * @var bool Report-export mode (design D5): while true, a MISSING view never runs
+     * @var bool Report-export mode: while true, a MISSING view never runs
      *      {@see compute_guard::run()} inline regardless of window size -- it always queues the
      *      adhoc build and throws {@see snapshot_pending} immediately. A download request must
      *      never pay for heavy inline computation; only {@see \local_datacurso_heatmap\local\export\request}
@@ -79,7 +79,7 @@ final class snapshot {
      */
     private static int $nesting = 0;
 
-    /** @var string Fixed id of the window-less `cohortmeta` kind (design/Schemas: `cohortmeta:-`). */
+    /** @var string Fixed id of the window-less `cohortmeta` kind (`cohortmeta:-`). */
     public const NOWINDOW_ID = '-';
 
     /**
@@ -100,7 +100,7 @@ final class snapshot {
     }
 
     /**
-     * Toggle serve-only mode (design D5): set true by an export request BEFORE any
+     * Toggle serve-only mode: set true by an export request BEFORE any
      * {@see self::fetch()} call, so a MISSING view is never computed inline. Never toggled back to
      * false explicitly by a caller -- {@see self::reset_request_state()} clears it for the next
      * request, the same convention as {@see self::set_building()} for the builder's own flag.
@@ -174,7 +174,7 @@ final class snapshot {
 
     /**
      * What was actually served this request, keyed by the full viewkey (e.g. "matrix:last30"),
-     * for the view's own freshness label (oldest builtat wins, see design/View / AJAX / JS).
+     * for the view's own freshness label (oldest builtat wins).
      *
      * @return array<string,array{builtat:int,stale:bool}>
      */
@@ -215,10 +215,10 @@ final class snapshot {
         $id = $kind === 'cohortmeta' ? self::NOWINDOW_ID : viewkey::classify($course, $kind, $start, $end, $timezone);
         $variant = self::variant($kind, $timezone);
         $fullkey = $kind . ':' . $id;
-        // A full course-wide rebuild only makes sense for the groupid=0 bundle: any other group
-        // (or cohort-filtered variant, never persisted by cron per design/Group and cohort
-        // variants) always queues a single-key rebuild instead, regardless of whether its id is
-        // one of the standard relative ones or a custom range.
+        // A full course-wide rebuild only makes sense for the groupid=0 bundle: any other group (or
+        // cohort-filtered variant, never persisted by cron) always queues a single-key rebuild
+        // instead, regardless of whether its id is one of the standard relative ones or a custom
+        // range.
         $usebundle = $groupid === 0 && !str_starts_with($id, 'c:');
 
         $crev = course_revision::get($course->id);
@@ -409,8 +409,14 @@ final class snapshot {
     }
 
     /**
-     * Persist a computed result, upserting on the (courseid, groupid, viewkey, variant) unique key
-     * with a retry on the rare race where two callers both found the row missing.
+     * Persist a computed result, upserting on the (courseid, groupid, viewkey, variant) unique key.
+     *
+     * Outside a transaction a rare race (two callers both finding the row missing) is recovered by
+     * catching the failed insert and updating the winner's row. Inside a transaction that recovery
+     * is never used: on Postgres a failed statement aborts the WHOLE enclosing transaction and
+     * rejects every further command, so catching the insert failure would leave the caller's
+     * transaction unusable. There the write is a plain check-then-insert/update; concurrent builds
+     * of the same key are already serialised by the compute guard and the build lock.
      *
      * @param int $courseid Course ID.
      * @param int $groupid Group ID.
@@ -447,6 +453,11 @@ final class snapshot {
         if ($existing) {
             $record->id = $existing->id;
             $DB->update_record(self::TABLE, $record);
+            return;
+        }
+        if ($DB->is_transaction_started()) {
+            // The row was just checked above: write it directly, never catch-and-reread here.
+            $DB->insert_record(self::TABLE, $record);
             return;
         }
         try {
@@ -491,8 +502,8 @@ final class snapshot {
             config::min_cohort_size(), config::cohort_high_pct(), config::cohort_risk_pct(),
             findings::RULE_VERSION, self::FORMAT,
         ];
-        // Consent (D7): appended only while the gate is on, so the hash stays byte-identical when
-        // it is off (no mass rebuild on upgrade). A mode, policy or policy-version change then
+        // Consent: appended only while the gate is on, so the hash stays byte-identical when it is
+        // off (no mass rebuild on upgrade). A mode, policy or policy-version change then
         // invalidates every persisted snapshot.
         $fingerprint = consent::fingerprint();
         if ($fingerprint !== '') {

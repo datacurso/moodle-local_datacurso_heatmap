@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\output;
 
@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 
 /**
- * The public report_page builders (report-export design D3/Interfaces) are exactly what
+ * The public report_page builders are exactly what
  * {@see report_page::export_for_template()} composes, so the export (Batch 2) shapes data with
  * the SAME code the page renders -- parity by construction.
  *

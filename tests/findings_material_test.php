@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -21,7 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/consent_fixtures.php');
 
 /**
- * Finding — Submitted Without Material (materialskipped, backlog #3).
+ * Finding — Submitted Without Material.
  *
  * Timeline used by every test: the report window is [today - 10 days, today + 1 day), the
  * course's tracking coverage starts at today - 8 days, and a "normal" submission happens at
@@ -616,7 +616,12 @@ final class findings_material_test extends \advanced_testcase {
         }
 
         $this->assertSame([], $result);
-        $this->assertSame(3, $DB->perf_get_reads() - $reads, '401 cmids = 3 chunks of at most 200');
+        // The number of chunk queries is counted from the SELECTs actually issued below. The
+        // driver's own read counter is only checked as a whole multiple of the chunk count: a
+        // MySQL/MariaDB recordset is one read, a PostgreSQL one is three (DECLARE, FETCH, CLOSE).
+        $delta = $DB->perf_get_reads() - $reads;
+        $this->assertGreaterThanOrEqual(3, $delta, '401 cmids = 3 chunks of at most 200');
+        $this->assertSame(0, $delta % 3, 'every chunk costs the same number of driver reads');
         $blocks = array_filter(explode('--------------------------------', $sql), fn($b) => str_contains($b, 'SELECT'));
         $this->assertCount(3, $blocks);
         $total = 0;

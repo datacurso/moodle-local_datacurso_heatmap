@@ -1,4 +1,4 @@
-/* Unit tests for the 7x24 calendar's hover status line (spec P2, D8, B10; round-9 perf/a11y fix). */
+/* Unit tests for the 7x24 calendar's hover status line. */
 'use strict';
 
 const {test} = require('node:test');
@@ -102,10 +102,14 @@ const loadAmd = document => {
     let exports;
     vm.runInNewContext(runtime, {
         document,
+        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
+        // and mutates it, rather than returning it.
         define(name, dependencies, factory) {
             assert.equal(name, 'local_datacurso_heatmap/calendar');
-            assert.equal(dependencies.length, 0);
-            exports = factory();
+            assert.equal(dependencies.length, 1);
+            assert.equal(dependencies[0], 'exports');
+            const exportsobj = {};
+            exports = factory(exportsobj) || exportsobj;
         },
     }, {filename: 'calendar.min.js'});
     return exports;
@@ -207,7 +211,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
 }
 
 /**
- * Round-3 UX redesign, item 2 (the reported bug): "hovering the cells shows info and SHIFTS the
+ * "hovering the cells shows info and SHIFTS the
  * layout". amd/src/calendar.js only ever sets `textContent` on the status line (see the test
  * above), so the actual fix is CSS: the status line must reserve a fixed min-height, so it never
  * changes size going from empty to holding a cell's status text, however long that text is.

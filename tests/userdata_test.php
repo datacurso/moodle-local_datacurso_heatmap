@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -25,7 +25,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/consent_fixtures.php');
 
 /**
- * The shared per-user delete helper (D9) and the set-based legacy purge (D10).
+ * The shared per-user delete helper and the set-based legacy purge.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

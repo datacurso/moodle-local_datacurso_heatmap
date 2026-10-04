@@ -8,16 +8,16 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
 /**
- * Observer registration for the consent events (D8), valid before AND after the bump window.
+ * Observer registration for the consent events, valid before AND after the bump window.
  *
  * Before the bump the two tool_policy observers live only in db/events.php.pending; the bump moves
  * that file over db/events.php. Exactly one of the two may hold them at any time.

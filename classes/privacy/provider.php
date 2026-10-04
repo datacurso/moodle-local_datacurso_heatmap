@@ -31,28 +31,27 @@ use local_datacurso_heatmap\local\userdata;
  * `local_datacurso_heatmap_daily` holds one personal (per-user) row per course/activity/day and is
  * covered here on the same footing as `_logs`, guarded by {@see self::daily_table_exists()} since
  * this provider can run (via a user-deletion privacy request) on a site that has not yet been
- * through the B6 lock window that creates the P0 aggregation schema (HARD RULES: never fatal on a
- * pre-upgrade site). `local_datacurso_heatmap_hourly`, `local_datacurso_heatmap_state` and (new in
- * B13) `local_datacurso_heatmap_frustkind` are deliberately NOT registered here: none of the three
- * store a userid or any other value that identifies an individual (D8/DD2/DD9) — hourly holds
- * only distinct-active-user *counts* and summed seconds per course/group/hour, state holds only
+ * upgraded to the schema that creates the daily aggregation table (never fatal on a pre-upgrade
+ * site). `local_datacurso_heatmap_hourly`, `local_datacurso_heatmap_state` and
+ * `local_datacurso_heatmap_frustkind` are deliberately NOT registered here: none of the three
+ * store a userid or any other value that identifies an individual — hourly holds only
+ * distinct-active-user *counts* and summed seconds per course/group/hour, state holds only
  * watermark/run bookkeeping, and frustkind holds only a course/cm/day/element-kind rage+dead
  * *count*, deliberately without userid — so there is nothing in any of the three for the privacy
  * API to export or erase.
  *
- * The institutional view (0.10.0) adds no personal data either, so nothing is registered for it:
+ * The institutional view adds no personal data either, so nothing is registered for it:
  * `local_datacurso_heatmap_catsnap` holds per-category sums and the `inst:*` rows of
  * `local_datacurso_heatmap_snap` hold per-course counts, never a userid. A user's erasure drops the
  * course's inst rows at once, through the same snapshot invalidation as every other snapshot row;
  * the category sums keep that user's contribution until the next nightly fold (at most one day),
  * without identifying anyone.
  *
- * `local_datacurso_heatmap_interventions` and `local_datacurso_heatmap_intrecip` (spec P4, inert until
- * B15's code lands, but present from this batch's schema bump onward) ARE registered: an
- * intervention's `senderid` is personal data (anonymized to 0 on that user's own deletion, per
- * design DD19 — the row's aggregate N/M counts are never personal and are never deleted), and
- * `intrecip` rows are personal data for as long as they exist at all (the 7-day follow-up window;
- * P4's own aggregator purges them once it closes).
+ * `local_datacurso_heatmap_interventions` and `local_datacurso_heatmap_intrecip` ARE registered: an
+ * intervention's `senderid` is personal data (anonymized to 0 on that user's own deletion — the
+ * row's aggregate N/M counts are never personal and are never deleted), and `intrecip` rows are
+ * personal data for as long as they exist at all (the 7-day follow-up window; the intervention
+ * aggregator purges them once it closes).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -69,19 +68,19 @@ class provider implements
     /** @var string The daily aggregate table name. */
     private const DAILY_TABLE = 'local_datacurso_heatmap_daily';
 
-    /** @var string The interventions table name (spec P4, inert until B15). */
+    /** @var string The interventions table name. */
     private const INTERVENTIONS_TABLE = 'local_datacurso_heatmap_interventions';
 
-    /** @var string The transitory per-recipient follow-up table name (spec P4, inert until B15). */
+    /** @var string The transitory per-recipient follow-up table name. */
     private const INTRECIP_TABLE = 'local_datacurso_heatmap_intrecip';
 
-    /** @var string Weekly digest week marker user preference (backlog #5). */
+    /** @var string Weekly digest week marker user preference. */
     private const DIGEST_PREF = 'local_datacurso_heatmap_digestweek';
 
     /**
-     * Whether the P0 daily aggregate table exists on this site yet.
+     * Whether the daily aggregate table exists on this site yet.
      *
-     * @return bool True once the B6 lock window has created the aggregation schema.
+     * @return bool True once the site has been upgraded to create the aggregation schema.
      */
     private static function daily_table_exists(): bool {
         global $DB;
@@ -89,9 +88,9 @@ class provider implements
     }
 
     /**
-     * Whether the B13/B14 intervention schema exists on this site yet.
+     * Whether the intervention schema exists on this site yet.
      *
-     * @return bool True once the B14 lock window has created the interventions/intrecip tables.
+     * @return bool True once the site has been upgraded to create the interventions/intrecip tables.
      */
     private static function interventions_tables_exist(): bool {
         global $DB;
@@ -152,7 +151,12 @@ class provider implements
             'returnedat' => 'privacy:metadata:intrecip:returnedat',
         ], 'privacy:metadata:intrecip');
 
-        return $collection->add_user_preference(self::DIGEST_PREF, 'privacy:metadata:preference:digestweek');
+        $collection->add_user_preference(self::DIGEST_PREF, 'privacy:metadata:preference:digestweek');
+
+        // Interventions (db/messages.php's 'intervention' provider) and the weekly digest
+        // (db/messages.php's 'weeklydigest' provider) are both sent through core_message's own
+        // message_send(), which already declares what it stores.
+        return $collection->add_subsystem_link('core_message', [], 'privacy:metadata:subsystem:coremessage');
     }
 
     /**
@@ -319,7 +323,7 @@ class provider implements
      * Export one course context's interventions this user sent, as sender.
      *
      * Never includes recipient identities: the aggregate recipientcount/returnedcount is the
-     * whole point of this being export-safe (design DD12), not a per-student list.
+     * whole point of this being export-safe, not a per-student list.
      *
      * @param \context $context Course context.
      * @param int $userid User whose sent interventions are exported.
@@ -339,10 +343,10 @@ class provider implements
             $sent[] = (object) [
                 'cmid' => (int) $record->cmid,
                 'criterion' => $record->criterion,
-                // B14 fix: get_records() returns raw DB values -- MySQL/MariaDB hand these back as
-                // PHP strings for integer columns -- so exported data carried '3' instead of 3.
-                // Cast explicitly, same convention as every other numeric field this plugin reads
-                // out of the database (e.g. report::fold_matrix_rows()).
+                // get_records() returns raw DB values: MySQL/MariaDB hand these back as PHP strings
+                // for integer columns, so exported data would carry '3' instead of 3. Cast
+                // explicitly, same convention as every other numeric field this plugin reads out of
+                // the database (e.g. report::fold_matrix_rows()).
                 'recipientcount' => (int) $record->recipientcount,
                 'returnedcount' => $record->returnedcount === null ? null : (int) $record->returnedcount,
                 'timecreated' => transform::datetime($record->timecreated),
@@ -358,8 +362,8 @@ class provider implements
     /**
      * Export one course context's follow-up state for this user, as a recipient.
      *
-     * Only ever finds a row while the 7-day follow-up window is still open: P4's own aggregator
-     * deletes {@see self::INTRECIP_TABLE} rows once it closes (design DD20).
+     * Only ever finds a row while the 7-day follow-up window is still open: the intervention
+     * aggregator deletes {@see self::INTRECIP_TABLE} rows once it closes.
      *
      * @param \context $context Course context.
      * @param int $userid User whose recipient rows are exported.
@@ -367,7 +371,10 @@ class provider implements
      */
     private static function export_intrecip(\context $context, int $userid): void {
         global $DB;
-        $sql = 'SELECT ir.returnedat, iv.cmid, iv.criterion, iv.timecreated
+        // ir.id must be the leading (and unique) column: get_records_sql() keys its result array
+        // on the first selected column, and ir.returnedat is null for every still-open row, so
+        // keying on it would silently collapse two or more open recipients into one row.
+        $sql = 'SELECT ir.id, ir.returnedat, iv.cmid, iv.criterion, iv.timecreated
                   FROM {' . self::INTRECIP_TABLE . '} ir
                   JOIN {' . self::INTERVENTIONS_TABLE . '} iv ON iv.id = ir.interventionid
                  WHERE iv.courseid = :courseid AND ir.userid = :userid';
@@ -393,9 +400,8 @@ class provider implements
     /**
      * Erase all users' events in a course, never in a parent/system context.
      *
-     * Interventions are never deleted here (their aggregate N/M counts are not personal data, per
-     * design DD19), only the transitory, genuinely-personal `intrecip` rows for this course's
-     * interventions.
+     * Interventions are never deleted here (their aggregate N/M counts are not personal data),
+     * only the transitory, genuinely-personal `intrecip` rows for this course's interventions.
      *
      * @param \context $context Approved context.
      * @return void
@@ -425,8 +431,8 @@ class provider implements
     /**
      * Erase only the approved user in the approved course contexts.
      *
-     * Same delete path as the consent-withdrawal task (D9): sender anonymised, recipient rows
-     * deleted, the course's snapshots invalidated.
+     * Same delete path as the consent-withdrawal task: sender anonymised, recipient rows deleted,
+     * the course's snapshots invalidated.
      *
      * @param approved_contextlist $contextlist Approved contexts and user.
      * @return void
@@ -477,7 +483,7 @@ class provider implements
     /**
      * Erase approved users only, in one approved course.
      *
-     * Same delete path as the consent-withdrawal task (D9), chunked and invalidating the course's
+     * Same delete path as the consent-withdrawal task, chunked and invalidating the course's
      * snapshots once.
      *
      * @param approved_userlist $userlist Approved course and users.

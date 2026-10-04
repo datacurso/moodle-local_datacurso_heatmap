@@ -8,21 +8,21 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 /**
  * The report's resolved request state: every tab's own period/group/cohort, the compare tab's
- * second range, the map metric and the compare sort (report-export design D1). Immutable, and the
+ * second range, the map metric and the compare sort. Immutable, and the
  * ONE parser shared by view.php and export.php, so an export reproduces exactly the view the
  * teacher is looking at.
  *
- * Round-4 UX rescope (moved verbatim from view.php): every tab owns its own filters under its
+ * Every tab owns its own filters under its
  * own GET-param prefix (map/cal/cmp/fnd). The original unprefixed from/to/groupid/cohort params
  * still work and become the DEFAULT for every tab at once, so an old bookmarked link still opens
  * on the view it always did. Nothing here is ever fatal: an invalid range or an inaccessible
@@ -173,7 +173,7 @@ final class view_state {
                 'dateserror' => $datesresolved['error'],
                 'group' => $groupresolved['group'],
                 'grouperror' => $groupresolved['error'],
-                // The calendar tab has no cohort control (spec P2/Cohort filter does not apply).
+                // The calendar tab has no cohort control.
                 'cohort' => $tabname === 'calendar' ? null : $cohort((string) $get($prefix . 'cohort', $legacycohort)),
             ];
         }
@@ -299,7 +299,7 @@ final class view_state {
     }
 
     /**
-     * Resolve the compare-with range (moved verbatim from view.php). Item 2 (polish round 2): a
+     * Resolve the compare-with range (moved verbatim from view.php). A
      * teacher who never touched the compare inputs gets the previous period of equal length,
      * never the "choose two ranges" error, which is reserved for a range they actually SUBMITTED.
      * Overlap with the current period is NOT detected here: {@see report::compare()} validates it
@@ -338,12 +338,12 @@ final class view_state {
 
     /**
      * Resolve one tab's own date range from its own GET params, never letting an invalid/expired range
-     * fatal the whole page (round-4 UX rescope): a secondary tab's malformed or out-of-range from/to
+     * fatal the whole page: a secondary tab's malformed or out-of-range from/to
      * degrades to that tab's own default 30-day range, same as {@see report::date_filters('', '')}
      * would give a brand-new visit, rather than crashing pages that still use the OTHER three tabs'
      * still-valid links.
      *
-     * UI round 8 (binding decision): every tab now enforces its OWN maximum span ($maxdays --
+     * Every tab now enforces its OWN maximum span ($maxdays --
      * {@see report::MAX_CALENDAR_RANGE_DAYS}/{@see report::MAX_STANDARD_RANGE_DAYS}/
      * {@see report::MAX_COMPARE_RANGE_DAYS}), and a request past that cap is CLAMPED, never rejected
      * (report::date_filters()'s own "never throw" contract) -- the resolved result's own `clamped`/

@@ -17,11 +17,9 @@
 {{!
     @template local_datacurso_heatmap/sidebar
 
-    Left-hand column (~25%, sticky on desktop): the ACTIVE tab's own filters form
-    (templates/tabfilters.mustache, split into small cards: Mostrando, Periodo, Comparar con,
-    Estudiantes, Grupo, Métrica). All four tabs' forms are always server-rendered, but CSS only shows
-    the one matching the root's data-active-tab. Status, legends and the DataCurso IA analysis live
-    in the right-hand column (templates/infobar.mustache).
+    Left-hand column of the teacher report. It holds the filter form of each tab, split into
+    small cards: showing, period, compare with, students, group and metric. All four forms are
+    rendered and CSS shows only the one for the active tab.
 
     Example context (json):
     {
@@ -30,15 +28,10 @@
     }
 }}
 <aside class="local-datacurso-heatmap-sidebar" data-region="sidebar" aria-label="{{#str}}sidebar:heading, local_datacurso_heatmap{{/str}}">
-    {{! Round-6 UX rescope: every tab's own filters form, moved here from its tab panel (see
-        templates/tabfilters.mustache's own docblock). All four are always rendered server-side;
-        each wrapping div is shown/hidden purely by CSS keyed off the root's data-active-tab
-        attribute (styles.css), the same "only the active tab's own thing shows" technique the
-        legend cards below already use -- never JS, so there is no flash of the wrong tab's filters
-        on load. `mapfilters`/`cmpfilters`/`fndfilters` sit at THIS partial's own inherited root
-        context (report.mustache's own top level, unchanged since before this rescope); the
-        calendar tab's own `filters` is nested one level under `calendar` instead, so that include
-        below needs an extra wrapping section tag to unwrap it first. }}
+    {{! Filter form of each tab. All four are rendered and styles.css shows only the one for the
+        active tab, based on data-active-tab on the root, so the wrong filters never flash on load.
+        mapfilters, cmpfilters and fndfilters are at the root context. The calendar filters are
+        nested under calendar, so that include needs an extra section to unwrap them. }}
     <div class="local-datacurso-heatmap-sidebar-filters" data-region="sidebar-filters-map">
         {{#mapfilters}}{{> local_datacurso_heatmap/tabfilters}}{{/mapfilters}}
     </div>

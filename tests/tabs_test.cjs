@@ -115,10 +115,17 @@ const loadAmd = (document, history, location) => {
     let exports;
     vm.runInNewContext(runtime, {
         document, history, location,
+        // Grunt's real AMD build (rollup, exports-interop) calls the factory with an `exports`
+        // object as its first argument and mutates it, rather than returning it, and depends on
+        // `['exports']` rather than nothing.
         define(name, dependencies, factory) {
             assert.equal(name, 'local_datacurso_heatmap/tabs');
-            assert.equal(dependencies.length, 0);
-            exports = factory();
+            // A cross-realm array (from vm.runInNewContext's own realm) fails a strict deepEqual
+            // against this realm's Array, so compare shape manually instead.
+            assert.equal(dependencies.length, 1);
+            assert.equal(dependencies[0], 'exports');
+            const exportsobj = {};
+            exports = factory(exportsobj) || exportsobj;
         },
     }, {filename: 'tabs.min.js'});
     return exports;
@@ -189,7 +196,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     test(`${implementation}: submitting a tab's own filters form appends THAT tab's own hash ` +
-        '(round-4 UX rescope: independent of whichever tab is currently open)', () => {
+        '(independent of whichever tab is currently open)', () => {
         const {tabs, forms} = run();
         // The compare tab is the one currently open, but the map tab's own form must still return
         // to the MAP tab on submit -- it never reads the currently active tab's hash.

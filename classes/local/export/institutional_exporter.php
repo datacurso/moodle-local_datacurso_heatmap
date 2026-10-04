@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -422,7 +422,7 @@ final class institutional_exporter {
 
     /**
      * "Filtros": the document's own header lines as a plain label/value list, same pattern as the
-     * course exports' own {@see exporter}'s filtros section (design D9: always last).
+     * course exports' own {@see exporter}'s filtros section.
      *
      * @param array<int, array{label: string, value: string}> $headerlines Header lines.
      * @return section

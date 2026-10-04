@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\output;
 
@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 
 /**
- * Report page export tests (B11 live-smoke-test fixes): finding/trend card activity names,
+ * Report page export tests: finding/trend card activity names,
  * the "average time per student" tiempo metric, and hiding untrackable-empty sections.
  *
  * @package local_datacurso_heatmap
@@ -34,7 +34,7 @@ final class report_page_test extends \advanced_testcase {
      * (see the matching note in population_test::setUp()); export_for_template() calls
      * report::matrix() -> population::trackable_userids() directly.
      *
-     * Bugfix: {@see report::$matrixcache} (perf P0, UI round 8) is the SAME kind of process-
+     * Bugfix: {@see report::$matrixcache} is the SAME kind of process-
      * lifetime static, already reset in report_test::setUp() and findings_test::setUp() but
      * missed here. Moodle's resetAfterTest() rolls back the DB (course ids get reused across
      * tests in this same process), so a stale matrix() entry from an earlier test in this file
@@ -80,7 +80,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: two findings of the same type with similar values were visually
+     * two findings of the same type with similar values were visually
      * indistinguishable cards -- nothing in the exported context named which activity either one
      * was about. Every finding/trend card with a `cmid` must now carry its own resolved name.
      */
@@ -169,7 +169,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: the causes DATA contract the template renders from. `hascauses` must be true and
+     * the causes DATA contract the template renders from. `hascauses` must be true and
      * `causes` must be a non-empty list of resolved, localized strings (never empty, never the raw
      * cause ids) whenever the underlying finding carries `suggestedcauses`.
      */
@@ -196,9 +196,9 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: `tiempo` previously displayed the raw class-wide TOTAL seconds (which grows with
+     * `tiempo` previously displayed the raw class-wide TOTAL seconds (which grows with
      * class size and is not meaningful on its own), instead of the average per contributing
-     * student (spec #913/design #915). 6 students, 2 of them touching the same activity for 40s
+     * student. 6 students, 2 of them touching the same activity for 40s
      * and 60s: the total is 100s, but the average per student (reach=2) is 50s.
      */
     public function test_tiempo_metric_shows_average_seconds_per_student_not_the_total(): void {
@@ -244,7 +244,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * B11 bugfix: an empty section (or one holding only non-trackable cms, e.g. a label with no
+     * an empty section (or one holding only non-trackable cms, e.g. a label with no
      * view page) rendered as a visually empty block with no signal for the teacher. It must be
      * hidden entirely; a section with a real trackable activity must still appear.
      */
@@ -281,7 +281,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Item 3 (colour scale), unification round: every cm metric entry must carry a discrete
+     * Unification round: every cm metric entry must carry a discrete
      * `levelbucket` (1-6, the SAME shared 6-step palette the calendar uses, bucket 1 an exact
      * zero) alongside the existing continuous `level`, and the legend must expose exactly 6
      * swatches with no gap or overlap.
@@ -339,7 +339,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Item 4 (detail panel): a cm with no data at all still gets a coherent detail payload (0%
+     * A cm with no data at all still gets a coherent detail payload (0%
      * reach, everyone counted as "not yet opened", no average time/frustration text), and no grade
      * item means the cohort comparison is explicitly marked hidden rather than silently absent.
      */
@@ -381,7 +381,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Item 4: a finding naming this cm's activity must show up in that cm's own `detail.findings`
+     * A finding naming this cm's activity must show up in that cm's own `detail.findings`
      * list (plain text, already localized -- the same string {@see self::export_findings()} shows
      * on the Hallazgos tab), so the detail panel and the findings tab never disagree.
      */
@@ -410,10 +410,10 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Round-2 bugfix (coordinator item 2): a real live-site symptom on course 15's "Examen parcial
+     * A real live-site symptom on course 15's "Examen parcial
      * 1" -- every enrolled student opened the activity (reach > 0) but NONE of them ever produced a
      * real scroll sample (a quiz page with no scrollable content the tracker measures). The detail
-     * panel must say "no scroll data", never a fake "0%" (same B11 reasoning already applied in
+     * panel must say "no scroll data", never a fake "0%" (same reasoning already applied in
      * {@see \local_datacurso_heatmap\local\findings::shallow_read()}: the tracker can never report a
      * genuine depth of exactly 0, so a stored 0.0 here is always "no event", not a real reading).
      */
@@ -459,8 +459,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * UX round 7 (item 3, binding user feedback: "same colour = same meaning regardless of the
-     * dates"): the "tiempo" metric's colour bucket must depend ONLY on its own fixed, absolute
+     * "Same colour = same meaning regardless of the dates": the "tiempo" metric's colour bucket must depend ONLY on its own fixed, absolute
      * minute thresholds -- never on the current range's own observed maximum. Two cms with the SAME
      * real average time must land in the SAME bucket, even though one of them shares the page with
      * a much busier cm that would previously have pulled the range's own maximum (and therefore
@@ -504,7 +503,7 @@ final class report_page_test extends \advanced_testcase {
         // currentlevelbucket reflects the currently selected metric ('tiempo' here). Under the OLD
         // range-relative normalisation, 6 minutes next to a 200-minute cm would have quantized to
         // bucket 1 (roughly 3% of the range's own observed maximum); the fixed scale instead always
-        // reads 6 real minutes as the "5-15 min" bucket -- unification round: bucket #3 now that
+        // reads 6 real minutes as the "5-15 min" bucket -- bucket #3 now that
         // bucket #1 is reserved for an exact zero and bucket #2 is "<5 min" -- regardless of what
         // else is on the page.
         $this->assertSame(3, $cms[$quiet->cmid]['currentlevelbucket'], '6 real minutes falls in the "5-15 min" bucket (#3).');
@@ -513,7 +512,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * UX round 7 (item 3): "frustracion" must be a per-CONTRIBUTING-student average (matching
+     * "frustracion" must be a per-CONTRIBUTING-student average (matching
      * `unitlabel:frustracion`, "frustration events per active student"), never a raw class-wide
      * total that grows with class size.
      */
@@ -550,7 +549,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * UX round 7 (item 3): the map legend's own swatch labels are metric-specific fixed ranges
+     * The map legend's own swatch labels are metric-specific fixed ranges
      * (e.g. "20–40%" for a percentage metric, "5–15 min" for tiempo), not a generic 0-100 range
      * shared by every metric.
      */
@@ -581,9 +580,80 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * UI round 8, unification round: the calendar's own legend is a 6-bucket scale, population-
+     * The "fewer than N" suppression notices must name the REAL, configurable minimum cohort size,
+     * not a hardcoded 5: with mincohortsize=7 both the calendar and compare notices must say 7.
+     */
+    public function test_suppression_notices_name_the_configured_minimum_cohort_size(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 7, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+
+        $calendar = $page->calendar_context(
+            ['available' => true, 'suppressed' => true, 'population' => 3, 'timezone' => 'UTC', 'grid' => []],
+            null
+        );
+        $this->assertTrue($calendar['suppressed']);
+        $this->assertStringContainsString('7', $calendar['suppressedmessage']);
+        $this->assertStringNotContainsString('5', $calendar['suppressedmessage']);
+
+        $side = ['suppressed' => true, 'population' => 3, 'metrics' => []];
+        $compare = $page->compare_context(['before' => $side, 'after' => $side, 'rows' => []]);
+        $this->assertTrue($compare['suppressed']);
+        $this->assertStringContainsString('7', $compare['suppressedmessage']);
+        $this->assertStringNotContainsString('5', $compare['suppressedmessage']);
+    }
+
+    /** Both suppression lang strings take the minimum as {$a}, in every shipped language. */
+    public function test_suppression_lang_strings_take_the_minimum_as_a_parameter(): void {
+        $manager = get_string_manager();
+        foreach (['en', 'es'] as $lang) {
+            foreach (['calendar:suppressed', 'compare:suppressed'] as $key) {
+                $text = $manager->get_string($key, 'local_datacurso_heatmap', 9, $lang);
+                $this->assertStringContainsString('9', $text, "$lang/$key must render the given minimum.");
+                $this->assertStringNotContainsString('5', $text, "$lang/$key must not hardcode a minimum.");
+            }
+        }
+    }
+
+    /**
+     * Security: `datajson` is embedded straight into a literal <script> tag by the mustache
+     * template (never HTML-escaped the way a normal Mustache variable would be). An activity name
+     * containing a raw "&" (a common, entirely legitimate course-content string, e.g. "Tutoriales &
+     * Videos") must never reach that script block unescaped — json_encode() needs JSON_HEX_AMP.
+     * A course/activity name is always run through format_string() first, which itself normalizes a
+     * bare "&" into the literal characters "&amp;" (still containing a raw "&") before this ever
+     * reaches json_encode(), so this is a realistic, config-independent reproduction (unlike "<",
+     * whose fate depends on the site's $CFG->formatstringstriptags setting).
+     */
+    public function test_datajson_escapes_ampersand_in_activity_name(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $name = 'Tutoriales & Videos';
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => $name]);
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->export_for_template($this->get_renderer());
+
+        $this->assertStringNotContainsString('&', $context['datajson'],
+            'A raw "&" inside an inline <script> payload is unnecessary risk; JSON_HEX_AMP must escape it.');
+        $decoded = json_decode($context['datajson'], true);
+        $this->assertNotNull($decoded, 'The escaping must still produce valid, decodable JSON.');
+        $names = array_column($decoded['cms'] ?? [], 'name');
+        // format_string() itself normalizes the raw "&" into the literal characters "&amp;" before
+        // this ever reaches json_encode(), so the round-tripped name carries that spelled-out
+        // entity, not the original bare "&" -- the escaping must still be reversible to exactly
+        // what format_string() produced.
+        $this->assertContains('Tutoriales &amp; Videos', $names,
+            'The escaping must be reversible: decoding must yield the formatted name back intact.');
+    }
+
+    /**
+     * Unification round: the calendar's own legend is a 6-bucket scale, population-
      * share bucketed (never metric-threshold bucketed like the map's own legend above) -- the two
-     * legends share the same 6-step COLOUR palette since the unification round, but each still
+     * legends share the same 6-step COLOUR palette but each still
      * derives its own bucket boundaries from its own domain (population share here, metric
      * thresholds for the map). The daily-trend chart is rendered via `$output->render($chart)` --
      * this test
@@ -623,7 +693,7 @@ final class report_page_test extends \advanced_testcase {
         $context = $page->export_for_template($this->get_renderer());
 
         $calendar = $context['calendar'];
-        $this->assertCount(6, $calendar['legendswatches'], 'UI round 8: the calendar legend must have 6 buckets.');
+        $this->assertCount(6, $calendar['legendswatches'], 'The calendar legend must have 6 buckets.');
         $this->assertSame([1, 2, 3, 4, 5, 6], array_column($calendar['legendswatches'], 'bucket'));
         $this->assertTrue($calendar['hastrend']);
         $this->assertNotSame('', $calendar['trendchart'], 'The trend chart must be pre-rendered HTML, not left for the template to build.');

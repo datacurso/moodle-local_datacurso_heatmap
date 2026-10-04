@@ -17,16 +17,11 @@
 {{!
     @template local_datacurso_heatmap/setting_availability
 
-    One "Disponibilidad por curso" / "Disponibilidad por categorías" card
-    (classes/admin/setting_availability.php, one instance per kind). A real radio group (fieldset/
-    legend, one native input per option) of 3 stacked mode cards -- all/hide/only -- plus a picker
-    shown only for hide/only (still posts while hidden, so a selection made under "hide" survives
-    switching to "only" and back). Every mode/header icon is a core Font Awesome 6 glyph (FA6 is the
-    version Moodle 4.4+/5.x ships, confirmed in lib/thirdpartylibs.xml and the theme_boost fontawesome
-    scss), rendered with the plain `fa fa-<name>` class pair -- the same backward-compatible prefix
-    core's own templates use (e.g. lib/templates/add_block_button.mustache), NOT `fa-solid fa-<name>`
-    (core never uses that prefix in a template). The icon is decorative only (aria-hidden="true"); the
-    option title/desc text carries the meaning.
+    Availability card for courses or categories, used by classes/admin/setting_availability.php.
+    A radio group with three modes (all, hide in selected, show only in selected) and a picker
+    that appears for the last two. The picker keeps its value while hidden, so a selection
+    survives a change of mode. Icons are decorative Font Awesome glyphs with the fa fa-name
+    classes, and the option text carries the meaning.
 
     Example context (json):
     {

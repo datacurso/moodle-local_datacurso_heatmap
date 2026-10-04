@@ -12,12 +12,12 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 /**
- * The shared cold-activity rule (institutional-view D5): one pure helper, used by the teacher
+ * The shared cold-activity rule: one pure helper, used by the teacher
  * findings and by the institutional build, so the two can never drift.
  *
  * @package local_datacurso_heatmap

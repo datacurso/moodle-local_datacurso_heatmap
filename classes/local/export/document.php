@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -34,8 +34,8 @@ final class document {
      *      tab, period, compare range, cohort, group, metric, sort, freshness, generated-at, tz,
      *      privacy floor -- in display order.
      * @param section[] $sections Content sections/sheets, in render order. The design's own
-     *      "Filtros" sheet is always the LAST entry (D9); every other section renders first.
-     * @param string $footerlabel The PDF footer's own identifying label (design D7): a course
+     *      "Filtros" sheet is always the LAST entry; every other section renders first.
+     * @param string $footerlabel The PDF footer's own identifying label: a course
      *      export leaves this '' (the default) and {@see pdf_writer} falls back to the
      *      `export:filter:course` header line, exactly as before; the institutional exporter
      *      passes the category name here instead, since it has no single course to fall back to.

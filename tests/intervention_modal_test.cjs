@@ -1,5 +1,5 @@
-/* Unit tests for the intervention "send follow-up message" dialog (spec P4/Visible, Deselectable
-   Recipient List). */
+/* Unit tests for the intervention "send follow-up message" dialog (visible, deselectable
+   recipient list). */
 'use strict';
 
 const {test} = require('node:test');
@@ -214,10 +214,14 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
                 URLSearchParams,
                 CustomEvent: CustomEventStub,
                 setTimeout: () => {},
+                // Grunt's real AMD build calls the factory with an `exports` object as its first
+                // argument and mutates it, rather than returning it.
                 define(name, dependencies, factory) {
                     assert.equal(name, 'local_datacurso_heatmap/intervention_modal');
-                    assert.equal(dependencies.length, 0);
-                    exportsobj = factory();
+                    assert.equal(dependencies.length, 1);
+                    assert.equal(dependencies[0], 'exports');
+                    const exportsholder = {};
+                    exportsobj = factory(exportsholder) || exportsholder;
                 },
             }, {filename: 'intervention_modal.min.js'});
         } else {
@@ -347,7 +351,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     /*
-     * Round-2 bugfix (coordinator item 1): the dialog must be a REAL modal, not an inline block
+     * The dialog must be a REAL modal, not an inline block
      * that can be half-covered by the still-open detail drawer. Three checks: (a) initial focus
      * lands INSIDE the dialog on open, (b) Escape closes it and gives focus back to the trigger,
      * and (c) opening/closing toggles the background-scroll-lock class on <body>.
@@ -362,7 +366,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     /*
-     * Round-2 a11y follow-up (coordinator's own browser verification of the fix above): focus
+     * Focus
      * restore-to-opener is deferred past the browser's own async focus-fixup for the newly-hidden
      * dialog (see nextFrame() in amd/src/intervention_modal.js), so these assertions must be made
      * after awaiting a tick, not synchronously right after firing Escape.

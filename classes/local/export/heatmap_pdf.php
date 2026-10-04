@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -20,9 +20,9 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * A tiny {@see \pdf} (Moodle's TCPDF wrapper) subclass whose ONLY job is a custom {@see self::Footer()}
- * (item 2, coordinator visual review): "Página X de Y", the document's own identifying label
- * (design D7: a course's own shortname, or the institutional exporter's category name) and the
- * generated-at date, replacing TCPDF's own default "Powered by TCPDF (www.tcpdf.org)" footer --
+ * ("Página X de Y", the document's own identifying label
+ * and the
+ * generated-at date), replacing TCPDF's own default "Powered by TCPDF (www.tcpdf.org)" footer --
  * TCPDF has no setter for that text, overriding Footer() is the documented way to replace it.
  *
  * @package local_datacurso_heatmap
@@ -30,7 +30,7 @@ defined('MOODLE_INTERNAL') || die();
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class heatmap_pdf extends \pdf {
-    /** @var string The document's own identifying label shown in the footer (design D7): a
+    /** @var string The document's own identifying label shown in the footer: a
      *  course name/shortname, or an institutional export's category name. */
     private string $footerlabel;
 
@@ -54,8 +54,8 @@ final class heatmap_pdf extends \pdf {
      * @return void
      */
     public function Footer(): void { // phpcs:ignore moodle.NamingConventions.ValidFunctionName.LowercaseMethod
-        // The lang string's own placeholder is still named `course` (design D7 keeps the EXISTING
-        // export:footer string unchanged -- lang files are owned by a parallel batch): it now
+        // The lang string's own placeholder is still named `course` (the EXISTING
+        // export:footer string is kept unchanged): it now
         // holds either a course name or a category name, never re-derived here.
         $text = get_string('export:footer', 'local_datacurso_heatmap', (object) [
             'page' => $this->getAliasNumPage(),

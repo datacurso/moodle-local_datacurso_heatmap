@@ -12,12 +12,12 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
 /**
- * A generic "radio cards" admin setting (student-consent design D11): extends
+ * A generic "radio cards" admin setting: extends
  * {@see \admin_setting_configselect} so get_setting()/write_setting()/is_related() (choice
  * validation, config read/write, DB-free construct) are all inherited unchanged -- only
  * {@see self::output_html()} is overridden, rendering each choice as one stacked card reusing the

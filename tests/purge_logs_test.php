@@ -23,7 +23,7 @@ use local_datacurso_heatmap\task\purge_logs;
 /**
  * Two-tier retention: raw purge is gated by the aggregator's watermarks, daily/hourly aggregates
  * are purged separately by aggretentiondays, and both fall back safely when the new schema is
- * absent (pre-B1-lock-window sites).
+ * absent.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -323,7 +323,7 @@ final class purge_logs_test extends \advanced_testcase {
     }
 
     /** With the state/daily/hourly schema absent, execute() still purges raw logs by clock time
-     *  alone (the pre-B3 behaviour) and never touches state. */
+     *  alone and never touches state. */
     public function test_execute_falls_back_without_schema(): void {
         global $DB;
         $this->resetAfterTest();

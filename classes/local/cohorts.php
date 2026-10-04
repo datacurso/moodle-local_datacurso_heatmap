@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
@@ -20,7 +20,7 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * Grade-based cohorts: "high" and "at risk" buckets of the trackable population, computed over
- * the course's own aggregate grade item (spec P1/Cohorts).
+ * the course's own aggregate grade item.
  *
  * A student with no final grade for the course is excluded from BOTH buckets — this is enforced
  * simply by never selecting them (the underlying SQL filters `finalgrade IS NOT NULL`), not by a
@@ -28,7 +28,7 @@ defined('MOODLE_INTERNAL') || die();
  *
  * Every bucket is subject to k-anonymity ({@see config::min_cohort_size()}): a bucket with fewer
  * contributing students than the configured floor is returned with its `userids` emptied and
- * `suppressed` set, rather than partial/inferred data (spec P1/k-Anonymity Suppression).
+ * `suppressed` set, rather than partial/inferred data.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -49,7 +49,7 @@ final class cohorts {
 
         $item = $DB->get_record('grade_items', ['courseid' => $courseid, 'itemtype' => 'course']);
         // No course grade item, or a degenerate min/max range: the selector cannot be computed
-        // (spec P1/No course grade_item disables the selector).
+        // (no course grade_item disables the selector).
         if (!$item || (float) $item->grademax <= (float) $item->grademin) {
             return self::disabled_result();
         }
@@ -89,7 +89,7 @@ final class cohorts {
     }
 
     /**
-     * Cohort selector metadata WITHOUT userids (report-snapshots change): the persisted
+     * Cohort selector metadata WITHOUT userids: the persisted
      * `cohortmeta` snapshot must never carry per-student identity (spec/Privacy), unlike
      * {@see self::compute()}'s own `userids`, which report::matrix() still needs for its per-cohort
      * filtering and is never itself persisted.

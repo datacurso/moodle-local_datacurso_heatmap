@@ -8,16 +8,16 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\output;
 
 /**
- * Data-health panel template context (D15 tabs centralization).
+ * Data-health panel template context.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -84,7 +84,7 @@ final class health_panel_test extends \advanced_testcase {
     }
 
     /**
-     * Item d (polish round 2): a task running fine with simply no new events gets the milder
+     * A task running fine with simply no new events gets the milder
      * informational `nonewevents` notice (never the severe `stalelag` warning, which health.php
      * only sets when the task itself is not executing on schedule).
      */

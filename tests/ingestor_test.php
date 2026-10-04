@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
@@ -379,15 +387,15 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
-     * Frustration capture is inert on this batch's schema (spec P3, design DD8: element_kind
-     * lands with B13/B14): even a valid, fully-formed rage/dead-click event, with 'frustration'
+     * Frustration capture is inert on a site not yet upgraded to the schema that adds element_kind:
+     * even a valid, fully-formed rage/dead-click event, with 'frustration'
      * explicitly enabled by the admin, must never be stored while the column does not exist --
      * dropped silently, not a fatal DB error (the live tracker runs for real students right now).
      */
     public function test_frustration_events_are_dropped_gracefully_without_the_schema(): void {
         global $DB;
 
-        // B14: a fresh PHPUnit site already carries `element_kind` from install.xml (20260927),
+        // A fresh PHPUnit site already carries `element_kind` from install.xml (20260927),
         // so "the schema does not exist" is no longer this suite's default state -- it has to be
         // produced here, the same way every other "_once_schema_exists" test below produces the
         // opposite state with a transient, self-cleaning DDL change (never install.xml/upgrade.php
@@ -412,7 +420,7 @@ final class ingestor_test extends \advanced_testcase {
     /**
      * Once the schema genuinely exists (a transient, self-cleaning test-only DDL change, never a
      * change to install.xml/upgrade.php), a valid rage-click event is stored with its element_kind
-     * and nothing else identifying (spec P3/No Selector or Text Ever Stored).
+     * and nothing else identifying.
      */
     public function test_rageclick_stored_with_element_kind_once_schema_exists(): void {
         global $DB;
@@ -469,7 +477,7 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
-     * Closed Vocabulary Enforcement (spec P3): an element_kind outside config::VALID_ELEMENT_KINDS
+     * Closed Vocabulary Enforcement: an element_kind outside config::VALID_ELEMENT_KINDS
      * is rejected, even once the schema exists.
      */
     public function test_unknown_element_kind_rejected_once_schema_exists(): void {
@@ -497,7 +505,7 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
-     * No Selector or Text Ever Stored (spec P3): a frustration event without cmid is rejected --
+     * No Selector or Text Ever Stored: a frustration event without cmid is rejected --
      * unlike scroll/time, there is no course-page equivalent for a specific element's frustration.
      */
     public function test_frustration_event_without_cmid_rejected_once_schema_exists(): void {

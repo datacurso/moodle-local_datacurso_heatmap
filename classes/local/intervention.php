@@ -8,30 +8,27 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Intervention candidate lists and the send/revalidation pipeline (spec P4).
+ * Intervention candidate lists and the send/revalidation pipeline.
  *
  * Every public entry point re-checks `local/datacurso_heatmap:intervene` itself (never trusts a
  * caller to have done it) and re-derives the candidate list from the CURRENT database state, never
- * from a client-supplied list, so a manipulated payload can never widen who gets contacted (spec
- * P4/Server-Side Revalidation).
+ * from a client-supplied list, so a manipulated payload can never widen who gets contacted.
  *
- * Only ONE criterion ships this batch (B15): {@see self::CRITERION_NOTVIEWED}, the explicitly
- * requested "N students who have not opened this activity yet" action already surfaced in the
- * detail panel's own `notyettext` callout (spec P4 scope: "Enviar mensaje a los N estudiantes que
- * aún no abren esta actividad", "and other criteria from the spec... if defined there" being
- * explicitly optional). {@see self::match_criterion()} is written as a switch so a future criterion
- * (e.g. low scroll, cohort gap) is a pure addition here plus in the UI, never a redesign.
+ * Only ONE criterion is implemented so far: {@see self::CRITERION_NOTVIEWED}, "N students who have
+ * not opened this activity yet", already surfaced in the detail panel's own `notyettext` callout.
+ * {@see self::match_criterion()} is written as a switch so a future criterion (e.g. low scroll,
+ * cohort gap) is a pure addition here plus in the UI, never a redesign.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -41,8 +38,30 @@ final class intervention {
     /** @var string "Has not opened this activity yet" criterion id. */
     public const CRITERION_NOTVIEWED = 'notviewed';
 
-    /** @var string[] Every criterion id this batch implements. */
+    /** @var string[] Every criterion id implemented. */
     public const VALID_CRITERIA = [self::CRITERION_NOTVIEWED];
+
+    /** @var int Maximum user ids bound in one IN clause (MSSQL/Oracle parameter limits). */
+    private const CHUNK = 1000;
+
+    /**
+     * Fetch user records for a (possibly large) list of ids, chunking the IN clause so the
+     * parameter count never approaches MSSQL's ~2100-parameter limit or Oracle's 1000-item IN
+     * limit -- {@see config::intervention_max_recipients()} alone can allow up to 5000 ids here.
+     *
+     * @param int[] $userids User ids to fetch.
+     * @return \stdClass[] Records keyed by id, deleted users excluded.
+     */
+    private static function get_users_chunked(array $userids): array {
+        global $DB;
+        $out = [];
+        foreach (array_chunk(array_values(array_unique($userids)), self::CHUNK) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'ivu');
+            $records = $DB->get_records_select('user', "id $insql AND deleted = 0", $params);
+            $out += $records;
+        }
+        return $out;
+    }
 
     /**
      * Require the intervene capability for a course, throwing the same way every other gated
@@ -59,7 +78,7 @@ final class intervention {
     }
 
     /**
-     * Validate a criterion id against the closed vocabulary this batch implements.
+     * Validate a criterion id against the closed vocabulary implemented.
      *
      * @param string $criterion Criterion id.
      * @return void
@@ -74,11 +93,11 @@ final class intervention {
     /**
      * Build the candidate recipient list for a course/cm/criterion, intersected with the trackable
      * population, the requested group and (for separate groups) the calling teacher's own
-     * accessible groups (spec P4/Server-Side Revalidation, Group Access Enforced).
+     * accessible groups.
      *
      * @param \stdClass $course Course record.
      * @param int $cmid Course module id the criterion is evaluated against; must be a real
-     *      activity (0/course-page is not a valid intervention target this batch).
+     *      activity (0/course-page is not a valid intervention target).
      * @param string $criterion One of {@see self::VALID_CRITERIA}.
      * @param int $start Inclusive Unix timestamp for the criterion's own lookback window.
      * @param int $end Exclusive Unix timestamp.
@@ -93,8 +112,6 @@ final class intervention {
         int $end,
         int $groupid = 0
     ): array {
-        global $DB;
-
         self::require_intervene($course->id);
         self::validate_criterion($criterion);
         if ($cmid <= 0) {
@@ -106,8 +123,8 @@ final class intervention {
         }
 
         // report::group_filter() enforces the exact same "separate groups + no accessallgroups"
-        // restriction the report itself already applies (spec P4/Group Access Enforced), and
-        // throws on a group id the teacher cannot see -- reused here rather than re-implemented.
+        // restriction the report itself already applies, and throws on a group id the teacher
+        // cannot see -- reused here rather than re-implemented.
         $filter = report::group_filter($course, $groupid);
         if ($filter['empty']) {
             return [];
@@ -118,9 +135,7 @@ final class intervention {
             return [];
         }
 
-        $userfields = \core_user\fields::for_name()->get_sql('', false, '', '', false)->selects;
-        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'cand');
-        $users = $DB->get_records_select('user', "id $insql AND deleted = 0", $params, '', "id, $userfields");
+        $users = self::get_users_chunked($userids);
 
         $out = [];
         foreach ($users as $user) {
@@ -159,11 +174,11 @@ final class intervention {
     }
 
     /**
-     * "Has not opened this activity yet" (spec P4 scope): trackable population minus every student
-     * with any reach signal (views/seconds/clicks, same signal {@see report::fold_matrix_rows()}
-     * folds into `reach`) on this cmid within the window. Queried directly against
+     * "Has not opened this activity yet": trackable population minus every student with any reach
+     * signal (views/seconds/clicks, same signal {@see report::fold_matrix_rows()} folds into
+     * `reach`) on this cmid within the window. Queried directly against
      * `local_datacurso_heatmap_daily` rather than {@see report::matrix()} (whose folded output never
-     * carries individual userids, by design, DD14) -- the same per-user query shape
+     * carries individual userids by design) -- the same per-user query shape
      * {@see \local_datacurso_heatmap\local\findings}'s own `low_scroll()` already uses for the same
      * reason.
      *
@@ -188,25 +203,35 @@ final class intervention {
             return [];
         }
 
-        [$insql, $params] = $DB->get_in_or_equal($trackable, SQL_PARAMS_NAMED, 'user');
-        $params += ['courseid' => $course->id, 'cmid' => $cmid, 'end' => $end, 'periodstart' => $start - DAYSECS];
+        // Same pattern as report::compute_matrix(): no `userid IN (...)` (an unbounded trackable
+        // population would exceed MSSQL's ~2100-parameter limit and Oracle's 1000-item IN limit).
+        // Filter by courseid/cmid/day range only and intersect with the trackable population in
+        // PHP while reading the recordset.
+        $params = ['courseid' => $course->id, 'cmid' => $cmid, 'end' => $end, 'periodstart' => $start - DAYSECS];
         $sql = "SELECT DISTINCT userid
                   FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND cmid = :cmid AND day < :end AND day > :periodstart
-                       AND userid $insql AND (views > 0 OR seconds > 0 OR clicks > 0)";
-        $reached = array_map('intval', $DB->get_fieldset_sql($sql, $params));
-        return array_values(array_diff($trackable, $reached));
+                       AND (views > 0 OR seconds > 0 OR clicks > 0)";
+        $trackableset = array_flip($trackable);
+        $reached = [];
+        $recordset = $DB->get_recordset_sql($sql, $params);
+        foreach ($recordset as $record) {
+            $userid = (int) $record->userid;
+            if (isset($trackableset[$userid])) {
+                $reached[$userid] = true;
+            }
+        }
+        $recordset->close();
+        return array_values(array_diff($trackable, array_keys($reached)));
     }
 
     /**
-     * Revalidate, persist and send one intervention (spec P4/Server-Side Revalidation,
-     * Non-Transactional Messaging, Anti-Spam Limit).
+     * Revalidate, persist and send one intervention.
      *
      * The DB write (intervention + intrecip rows) happens inside ONE transaction; `message_send()`
-     * and the `intervention_sent` event both fire strictly AFTER that transaction commits (spec
-     * P4/Message Send and Event Outside Transaction) -- a message-gateway failure can therefore
-     * never roll back the intervention record itself, and a DB failure can never leave a "sent"
-     * message with no record of who it went to.
+     * and the `intervention_sent` event both fire strictly AFTER that transaction commits -- a
+     * message-gateway failure can therefore never roll back the intervention record itself, and a
+     * DB failure can never leave a "sent" message with no record of who it went to.
      *
      * @param \stdClass $course Course record.
      * @param int $cmid Target course module id.
@@ -240,8 +265,8 @@ final class intervention {
             throw new \moodle_exception('invalidinterventionmessage', 'local_datacurso_heatmap');
         }
 
-        // Full server-side revalidation (spec P4): recompute the candidate set NOW, from scratch,
-        // and intersect with what the teacher left selected -- never trust the client's own list of
+        // Full server-side revalidation: recompute the candidate set NOW, from scratch, and
+        // intersect with what the teacher left selected -- never trust the client's own list of
         // ids for anything beyond "which of the CURRENTLY valid candidates do you still want".
         $current = self::candidates($course, $cmid, $criterion, $start, $end, $groupid);
         $currentids = array_column($current, 'id');
@@ -257,7 +282,7 @@ final class intervention {
 
         self::check_rate_limits($course->id, $cmid, $criterion);
 
-        $recipientusers = $DB->get_records_list('user', 'id', $recipientids);
+        $recipientusers = self::get_users_chunked($recipientids);
         // A recipient can vanish between candidates() above and here in a genuine race (extremely
         // unlikely inside one request, but cheap to guard): only send to full user records that
         // still actually exist.
@@ -292,8 +317,8 @@ final class intervention {
             $transaction->rollback($exception);
         }
 
-        // Outside the transaction (spec P4/Non-Transactional Messaging): a message gateway failure
-        // must never undo the intervention record above.
+        // Outside the transaction: a message gateway failure must never undo the intervention
+        // record above.
         $sent = 0;
         foreach ($recipientids as $userid) {
             $message = new \core\message\message();
@@ -332,8 +357,8 @@ final class intervention {
     }
 
     /**
-     * Anti-spam gate (spec P4/Anti-Spam Limit): a per-(course, cmid, criterion) cooldown, plus a
-     * per-(course, sender) daily send cap across every criterion/activity.
+     * Anti-spam gate: a per-(course, cmid, criterion) cooldown, plus a per-(course, sender) daily
+     * send cap across every criterion/activity.
      *
      * @param int $courseid Course id.
      * @param int $cmid Target course module id.
@@ -371,10 +396,9 @@ final class intervention {
 
     /**
      * Closed (7-day window elapsed) interventions for a course, grouped by cmid, most recent
-     * first: the raw material for the report's own "N contactados -> M volvieron" display (spec
-     * P4/Aggregate-Only Reporting After Closure). Carries no per-recipient identity at all (the
-     * `intrecip` rows are already gone by the time an intervention is closed, spec P4/7-Day
-     * Follow-up Window and List Purge), only `recipientcount`/`returnedcount`.
+     * first: the raw material for the report's own "N contactados -> M volvieron" display. Carries
+     * no per-recipient identity at all (the `intrecip` rows are already gone by the time an
+     * intervention is closed), only `recipientcount`/`returnedcount`.
      *
      * @param int $courseid Course id.
      * @return array<int,array{recipientcount:int,returnedcount:int,closedat:int}[]> Keyed by cmid.

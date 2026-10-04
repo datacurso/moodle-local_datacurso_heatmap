@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap;
 require_once(__DIR__ . '/../lib.php');
 
 /**
- * Verify the tracker is only ever injected on an activity's own page (D10/B8 task 1.10/1.15),
+ * Verify the tracker is only ever injected on an activity's own page,
  * never on a course overview listing several modules.
  *
  * @package local_datacurso_heatmap
@@ -80,7 +80,7 @@ final class lib_test extends \advanced_testcase {
         $this->assertContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
-    /** A course-view-* overview page never queues the tracker (D10: no course-page injection). */
+    /** A course-view-* overview page never queues the tracker. */
     public function test_tracker_not_injected_on_course_view(): void {
         global $PAGE, $COURSE, $USER;
         [$course, $pagemod, $student] = $this->prepare();
@@ -226,8 +226,8 @@ final class lib_test extends \advanced_testcase {
     /**
      * Once the capability exists (release commit) and a manager holds it, the enabled kill switch
      * shows the category nav node, pointed at this category's institutional page. Skipped before
-     * release: the capability is only in db/access.php.pending until then, so has_capability()
-     * always returns false regardless of role (D8).
+     * release: until then the capability is not registered, so has_capability() always
+     * returns false regardless of role.
      */
     public function test_category_nav_shown_when_enabled_and_capable(): void {
         global $DB;

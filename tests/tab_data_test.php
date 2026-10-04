@@ -8,17 +8,17 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 /**
  * {@see tab_data::load()}: the ONE loader both view.php and export.php use for the calendar,
- * compare and findings tabs (report-export design D3/D4). The map tab's data stays inside
+ * compare and findings tabs. The map tab's data stays inside
  * report_page::map_context(), so load('map') returns no raw data.
  *
  * @package local_datacurso_heatmap
@@ -93,7 +93,7 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertArrayHasKey('after', $loaded['raw']['compare']);
         // view.php passes the tab's OWN period as range A ("before" in report::compare()'s keys).
         $this->assertSame(2, $loaded['raw']['compare']['rows'][$cmid]['before']['views']);
-        $this->assertArrayNotHasKey('trend', $loaded['raw'], 'Trend findings belong to the findings tab (D4).');
+        $this->assertArrayNotHasKey('trend', $loaded['raw'], 'Trend findings belong to the findings tab.');
     }
 
     public function test_compare_submitted_overlap_is_an_error_not_data(): void {

@@ -8,18 +8,18 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Renders a neutral {@see document} into a real xlsx file (design D6/D9/D10). One {@see section}
+ * Renders a neutral {@see document} into a real xlsx file. One {@see section}
  * becomes one sheet, in the SAME order {@see exporter::build()} produced them -- the caller
  * (exporter) is the one that decides sheet order/content, this class is purely mechanical layout.
  *
@@ -54,7 +54,7 @@ final class xlsx_writer {
         foreach ($document->sections as $section) {
             self::write_section($workbook, $document, $section);
         }
-        // Item 4: real Title/Subject document properties, so a viewer shows "DataCurso Heatmap —
+        // Real Title/Subject document properties, so a viewer shows "DataCurso Heatmap —
         // Mapa — Curso de Revisión" instead of "Untitled Spreadsheet". The subject names the FIRST
         // real content tab (never 'filtros'/'comparekpi', both auxiliary), matching what a teacher
         // actually asked to export.
@@ -103,7 +103,7 @@ final class xlsx_writer {
 
     /**
      * Render one section as one sheet: an optional 4-line header block (every sheet except
-     * "filtros", whose own rows ARE that same metadata, design D9), the column header row(s),
+     * "filtros", whose own rows ARE that same metadata), the column header row(s),
      * the data rows (or $emptytext), and a legend block.
      *
      * @param workbook $workbook Target workbook.
@@ -114,13 +114,13 @@ final class xlsx_writer {
     private static function write_section(workbook $workbook, document $document, section $section): void {
         $sheet = $workbook->add_worksheet($section->title);
         $row = 0;
-        // Round-3 item 2: a header/legend-caption LINE spans the table's own full width (merged,
+        // A header/legend-caption LINE spans the table's own full width (merged,
         // never wrapped) -- it used to sit alone in narrow column A, wrapping onto several lines
         // and making every row absurdly tall.
         $lastcol = max(0, count($section->columns) - 1);
 
-        // Item 1: EVERY header line here (never just the first 4) -- except on the "Filtros"
-        // sheet, whose own rows ARE that same metadata (design D9); showing this list there too
+        // EVERY header line here (never just the first 4) -- except on the "Filtros"
+        // sheet, whose own rows ARE that same metadata; showing this list there too
         // would duplicate it as both a list AND a table on the same sheet.
         if ($section->key !== 'filtros') {
             foreach ($document->headerlines as $line) {
@@ -131,7 +131,7 @@ final class xlsx_writer {
             $row++;
         }
 
-        // Item 4: the legend goes right above its own table (a compact horizontal row of
+        // The legend goes right above its own table (a compact horizontal row of
         // swatches), never below it -- same position {@see pdf_writer::render_section()} uses.
         if ($section->legend) {
             if ($section->legendunit) {
@@ -157,7 +157,7 @@ final class xlsx_writer {
         }
         foreach ($section->columns as $col => $coldef) {
             $width = (float) ($coldef['width'] ?? 15);
-            // Round-3 item 3: a column def MAY carry its own `wrap` flag (Hallazgo, ~60 chars wide,
+            // A column def MAY carry its own `wrap` flag (Hallazgo, ~60 chars wide,
             // needs real word-wrap -- a plain 60-char-wide column with no wrap just runs one very
             // long, mostly-hidden line off the edge of the sheet).
             $colformat = !empty($coldef['wrap']) ? ['text_wrap' => 1] : null;
@@ -219,7 +219,7 @@ final class xlsx_writer {
         if ($cell->number !== null) {
             $sheet->write_number($row, $col, $cell->number, $format ?: null);
             if ($cell->numformat !== null) {
-                // Round-3 item 1(b): a real Excel number format (percentage/duration/...), applied
+                // A real Excel number format (percentage/duration/...), applied
                 // AFTER write_number() -- which itself sets FORMAT_GENERAL -- so this is the one
                 // that actually sticks. {@see \MoodleExcelFormat::set_num_format()} cannot express
                 // an arbitrary code like '0%' or '[h]:mm:ss' (only a small fixed preset list), see

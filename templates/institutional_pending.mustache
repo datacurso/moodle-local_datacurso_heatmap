@@ -17,10 +17,8 @@
 {{!
     @template local_datacurso_heatmap/institutional_pending
 
-    First-view pending state of the institutional view (R9): no catsnap row exists yet for this
-    category, one deduped adhoc build was just queued, and the page shows this instead of
-    computing anything itself. Included by institutional.mustache, scoped to the top-level context
-    (reads pendingtext directly, no nested object).
+    Shown the first time a category is opened, while its data is built by a background task. The
+    page itself does not calculate anything.
 
     Example context (json):
     {

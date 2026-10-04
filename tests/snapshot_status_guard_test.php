@@ -8,16 +8,16 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap;
 
 /**
- * Source-order guard for ajax/snapshot_status.php (design/Enforcement #11): this AJAX_SCRIPT
+ * Source-order guard for ajax/snapshot_status.php: this AJAX_SCRIPT
  * entry point cannot be bootstrapped inside PHPUnit (same constraint documented in
  * {@see save_batch_guard_test}), so this test inspects the source text directly and asserts the
  * required statement order: `require_sesskey()` BEFORE `availability::require_enabled(...)`, which

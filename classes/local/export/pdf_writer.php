@@ -8,19 +8,19 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Renders a neutral {@see document} into a real PDF file using {@see \pdf} (TCPDF) primitives
- * (design D7): Cell/MultiCell only, never writeHTML. A4 landscape, a repeated column-header row on
+ * Renders a neutral {@see document} into a real PDF file using {@see \pdf} (TCPDF) primitives:
+ * Cell/MultiCell only, never writeHTML. A4 landscape, a repeated column-header row on
  * every page break, and every coloured cell also carries its level as TEXT (spec: colour is never
  * the only cue).
  *
@@ -74,7 +74,7 @@ final class pdf_writer {
         $pdf->SetAuthor('local_datacurso_heatmap');
         $pdf->SetTitle($document->title);
         $pdf->setPrintHeader(false);
-        // Item 2: a custom Footer() (page X of Y, course shortname, generated date) replaces
+        // A custom Footer() (page X of Y, course shortname, generated date) replaces
         // TCPDF's own default "Powered by TCPDF" footer entirely.
         $pdf->setPrintFooter(true);
         $pdf->SetMargins(10, 10, 10);
@@ -82,7 +82,7 @@ final class pdf_writer {
         $pdf->setRTL(right_to_left());
         $pdf->SetFont('freesans', '', 9);
 
-        // Item C: the compare tab's KPI mini-section is short enough to share its OWN table's page
+        // The compare tab's KPI mini-section is short enough to share its OWN table's page
         // (never a whole page to itself, followed by the table on page 2) -- every OTHER section
         // still gets its own new page, exactly as before.
         $previouskey = null;
@@ -103,7 +103,7 @@ final class pdf_writer {
     }
 
     /**
-     * The footer's own identifying label (design D7): $document's own {@see document::$footerlabel}
+     * The footer's own identifying label: $document's own {@see document::$footerlabel}
      * wins outright; a course export leaves it '' (the default) and falls back to the SAME course
      * header line the footer always showed before this change (regression: byte-identical footer
      * for every existing course export). The institutional exporter always sets $footerlabel
@@ -207,7 +207,7 @@ final class pdf_writer {
                 if ($pdf->GetY() + $height > $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM) {
                     $pdf->AddPage();
                     if ($section->headerrows > 0) {
-                        // Item A: the SAME wrap-aware height every time the header row repeats
+                        // The SAME wrap-aware height every time the header row repeats
                         // after a page break, never the old fixed height it used to draw over the
                         // first data row whenever a label wrapped onto more than one line.
                         self::render_column_header($pdf, $section, $widths, $headerheight);

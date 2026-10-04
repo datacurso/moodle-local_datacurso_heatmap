@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
 
@@ -116,7 +116,7 @@ final class export_map_realdata_test extends \advanced_testcase {
         $mapsection = $document->sections[0];
         $this->assertSame('map', $mapsection->key);
 
-        // Item 3 (coordinator visual review): the export cell shows a compact "—" glyph rather
+        // The export cell shows a compact "—" glyph rather
         // than the full localized "Sin datos" string, which used to truncate inside a narrow
         // heat cell -- {@see \local_datacurso_heatmap\local\export\exporter::NODATA_SYMBOL}.
         $nodatatext = '—';
@@ -130,7 +130,7 @@ final class export_map_realdata_test extends \advanced_testcase {
             . 'metrics LIST as if it were still keyed by metric name.'
         );
         $this->assertSame(6, $alcancecell->level, 'a clean 100% reach must land in the top (bucket 6) colour');
-        // Round-3 item 1(b): the stored number is now a 0.0-1.0 FRACTION for Excel's own '0%'
+        // The stored number is now a 0.0-1.0 FRACTION for Excel's own '0%'
         // format (which multiplies by 100 for display) -- never the raw 0-100 percentage the
         // display TEXT/heat bucket already use.
         $this->assertSame(1.0, $alcancecell->number);
@@ -142,7 +142,7 @@ final class export_map_realdata_test extends \advanced_testcase {
         $this->assertTrue($emptyalcancecell->nodata, 'an activity with zero daily rows must genuinely show nodata');
         $this->assertSame($nodatatext, $emptyalcancecell->text);
 
-        // Item B (coordinator round 2): only the TEACHER'S SELECTED metric column (here "alcance",
+        // Only the TEACHER'S SELECTED metric column (here "alcance",
         // the default, already asserted as coloured above) may carry a heat fill -- the single
         // legend on this table only ever explains ONE metric's own colour scale
         // ({@see \local_datacurso_heatmap\output\report_page::legend_swatches()}), so a "tiempo"/
@@ -155,7 +155,7 @@ final class export_map_realdata_test extends \advanced_testcase {
         $this->assertFalse($tiempocell->nodata);
         $this->assertNotNull($tiempocell->number, 'the real value must still be shown, just uncoloured');
 
-        // Round-3 item 1(b): every metric column carries its OWN Excel number format regardless of
+        // Every metric column carries its OWN Excel number format regardless of
         // whether it is the coloured (selected) one or a plain one -- 600 raw seconds with no unit
         // used to look like a bare "600"; it must now be a real Excel duration.
         $this->assertSame('[h]:mm:ss', $tiempocell->numformat);

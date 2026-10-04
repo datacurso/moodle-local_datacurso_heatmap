@@ -12,14 +12,14 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\admin;
 
 use local_datacurso_heatmap\local\consent;
 
 /**
- * The consent master switch (design D12): a two-card {@see setting_cards} (off/on) whose
+ * The consent master switch: a two-card {@see setting_cards} (off/on) whose
  * write_setting() refuses to turn the switch ON while the running plugin version predates
  * {@see consent::REQUIRED_VERSION} -- the version at which the withdrawal observer and both adhoc
  * task classes are guaranteed registered. Without this guard, an admin could enable consent
@@ -65,7 +65,7 @@ final class setting_consent_switch extends setting_cards {
     }
 
     /**
-     * Validate then persist, refusing to enable (D12) below {@see consent::REQUIRED_VERSION}.
+     * Validate then persist, refusing to enable below {@see consent::REQUIRED_VERSION}.
      *
      * @param mixed $data Posted value ('0' or '1').
      * @return string '' on success, otherwise a localized error message.

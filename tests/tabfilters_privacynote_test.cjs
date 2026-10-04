@@ -33,7 +33,7 @@ test('tabfilters.mustache: privacynote renders after the summary text/reset row,
     const summarytextpos = source.indexOf('data-region="tabfilters-summary-text"');
     const noteopen = source.indexOf('{{#privacynote}}');
     assert.ok(summarytextpos !== -1 && noteopen !== -1);
-    assert.ok(noteopen > summarytextpos, 'privacynote must come AFTER the summary text, matching design D13');
+    assert.ok(noteopen > summarytextpos, 'privacynote must come AFTER the summary text');
 });
 
 test('tabfilters.mustache: the privacynote paragraph uses the shared CSS class and is a role="note"', () => {

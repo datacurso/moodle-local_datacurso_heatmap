@@ -8,22 +8,21 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local;
 
 /**
- * Input validation and HTTP status-code mapping for ajax/snapshot_status.php (design D12: "the
- * logic moves to local\snapshot_status_endpoint ... so the mapping can be unit-tested" -- that
+ * Input validation and HTTP status-code mapping for ajax/snapshot_status.php. The
+ * logic lives here so the mapping can be unit-tested: that
  * AJAX_SCRIPT entry point cannot itself be bootstrapped inside PHPUnit, the same constraint
  * documented on {@see \local_datacurso_heatmap\snapshot_status_guard_test}).
  *
- * Status codes (spec "Status codes reflect auth/capability failures" + "Input validation on
- * snapshot_status.php"):
+ * Status codes:
  * - 401: not logged in / expired session ({@see \require_login_exception} and its subclass
  *   {@see \require_login_session_timeout_exception}, checked BEFORE the generic moodle_exception
  *   catch-all).
