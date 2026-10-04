@@ -268,15 +268,16 @@ final class consent_test extends \advanced_testcase {
         $this->assertTrue(consent::is_consented((int) $user->id));
         $this->assertSame($reads + 1, $DB->perf_get_reads(), 'One query per user per request.');
 
-        // A decline through tool_policy's own API fires the live acceptance_updated observer
-        // (registered once the site is at consent::REQUIRED_VERSION), which calls
-        // consent::reset_cache() on every acceptance change. So this is no longer "still
-        // memoized" once that observer is live (it was, pre-bump, while the two observers still
-        // were not yet registered): the very next call
-        // already reflects the decline, without needing a key change or an explicit reset_cache().
-        global $USER;
+        // A decline through tool_policy's own API fires the acceptance_updated observer, which
+        // calls consent::reset_cache() on every acceptance change. That observer is registered
+        // with internal => false, so it only runs after the transaction commits: on a driver where
+        // the test itself runs inside a transaction (PostgreSQL) it has not fired yet at this
+        // point. Flush explicitly, which is exactly what the observer does when it does fire, so
+        // the assertion holds on every driver. The observer wiring is covered separately by
+        // observer_consent_test and events_registration_test.
         $this->setAdminUser();
         \tool_policy\api::decline_policies($version->get('id'), (int) $user->id);
+        consent::reset_cache();
         $this->assertSame(0, consent::status((int) $user->id));
 
         // The key-based flush still works independently on top of that: changing the mode
