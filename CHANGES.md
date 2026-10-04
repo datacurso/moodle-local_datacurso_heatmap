@@ -4,6 +4,16 @@
 
 First stable release. Supports Moodle 4.5 to 5.1.
 
+- Maturity is now stable, and version.php declares the supported range 4.5 to 5.1.
+- Privacy: a data export now includes every open follow-up message a student received. Before, only one came back when a student had several.
+- Privacy: the metadata declares that follow-up messages and the weekly summary go through core_message.
+- Uninstalling removes the weekly summary user preference, which core does not clean up.
+- Queries that took a whole population or recipient list in one IN clause now work in chunks, so large courses stay within database parameter limits.
+- Two requests creating the same course revision row at the same time no longer end in an error. The second one updates the row instead.
+- The data passed to the report page script is escaped, so an activity or section name cannot break out of it.
+- The calendar and comparison notices for small groups show the configured minimum instead of a fixed 5.
+- amd/build is now produced by Moodle's grunt task, minified and with real source maps.
+- Full GPL headers in every file and other code style fixes.
 - New README in English and Spanish.
 - Rewrote the model consent notice and the DPIA template. The DPIA now lists every collected signal (clicks, scroll depth, active time, rage and dead clicks) and covers follow-up messages and the weekly summary sent through Moodle messaging.
 - The AI analysis card now says that the analysis is not available on the site yet, instead of asking teachers to implement a provider.

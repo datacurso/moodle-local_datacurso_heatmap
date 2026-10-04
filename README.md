@@ -7,10 +7,12 @@
 ## Requirements
 
 - Moodle 4.5 to 5.1.
-- PHP 8.1 or later.
-- MySQL 8, MariaDB 10.6 or later, or PostgreSQL 13 or later.
+- PHP 8.1 to 8.4.
+- MySQL, MariaDB or PostgreSQL, in the versions required by your Moodle release.
 - Cron must run. Aggregation, retention, snapshots, the weekly summary and the institutional view all depend on scheduled tasks.
 - The standard log store (`logstore_standard`) should be enabled. Reach and views come from it.
+
+Tested on Moodle 4.5, 5.0 and 5.1.
 
 ## Installation
 
