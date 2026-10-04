@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\output\institutional_page;
 
 /**
@@ -331,6 +332,41 @@ final class institutional_page_test extends \advanced_testcase {
             snapshot::persist((int) $course->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', $payload);
         }
         return $course;
+    }
+
+    /** The freshness card follows the last aggregation when the category was built after it. */
+    public function test_freshness_follows_an_old_aggregation(): void {
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active');
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+        state::set('lastrun', time() - (3 * DAYSECS));
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($this->renderer());
+
+        $this->assertStringContainsString('3 days', $data['freshnesstext']);
+    }
+
+    /** With no aggregation recorded the card says the freshness is unknown. */
+    public function test_freshness_is_unknown_without_a_recorded_aggregation(): void {
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active');
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($this->renderer());
+
+        $this->assertSame(get_string('freshnessunknown', 'local_datacurso_heatmap'), $data['freshnesstext']);
     }
 
     /** A renderer_base instance; institutional_page::export_for_template() never actually uses it. */

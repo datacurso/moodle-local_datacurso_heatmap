@@ -4,6 +4,8 @@
 
 - Privacy: erasing a whole course now also removes the sender from the follow-up messages sent in it. Before, the teacher's user id stayed on those rows. The rows themselves stay, because they only hold counts.
 - Privacy: the metadata now declares the rule parameters of a follow-up message and the last update time of the daily aggregates, and the export of sent follow-ups includes those parameters.
+- Withdrawing consent now also anonymises the sender of the follow-up messages in courses where the user only sent messages and has no other data.
+- The freshness text of the institutional view follows the same rule as the report: the older of the build time and the last completed aggregation, or unknown if none is recorded.
 - The "Data from ... ago" text on the report is now based on the last completed aggregation, or on the snapshot build time if that is older. Before, a snapshot built today from aggregates that cron had not refreshed for days showed as new. With no aggregation recorded yet, the report shows that the freshness is unknown.
 
 ## 1.0.0
