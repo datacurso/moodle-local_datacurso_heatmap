@@ -125,7 +125,7 @@ final class intervention_test extends \advanced_testcase {
                 time() - DAYSECS, time(), 0, [1], 'Subject', 'Body'));
     }
 
-    /** cmid 0 (the course page) is never a valid intervention target this batch. */
+    /** cmid 0 (the course page) is never a valid intervention target. */
     public function test_candidates_rejects_course_page_target(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

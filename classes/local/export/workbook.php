@@ -53,7 +53,7 @@ final class workbook extends \MoodleExcelWorkbook {
     }
 
     /**
-     * Round-3 item 4: set the workbook's own Title/Subject document properties, so a viewer shows
+     * Set the workbook's own Title/Subject document properties, so a viewer shows
      * something meaningful instead of "Untitled Spreadsheet". {@see \MoodleExcelWorkbook} exposes
      * no such method itself; {@see self::$objspreadsheet} (protected, inherited) is the SAME
      * PhpOffice\PhpSpreadsheet\Spreadsheet {@see self::add_worksheet()} already reaches directly.

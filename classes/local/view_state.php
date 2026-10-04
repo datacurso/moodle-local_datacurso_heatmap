@@ -22,7 +22,7 @@ namespace local_datacurso_heatmap\local;
  * ONE parser shared by view.php and export.php, so an export reproduces exactly the view the
  * teacher is looking at.
  *
- * Round-4 UX rescope (moved verbatim from view.php): every tab owns its own filters under its
+ * Every tab owns its own filters under its
  * own GET-param prefix (map/cal/cmp/fnd). The original unprefixed from/to/groupid/cohort params
  * still work and become the DEFAULT for every tab at once, so an old bookmarked link still opens
  * on the view it always did. Nothing here is ever fatal: an invalid range or an inaccessible
@@ -338,7 +338,7 @@ final class view_state {
 
     /**
      * Resolve one tab's own date range from its own GET params, never letting an invalid/expired range
-     * fatal the whole page (round-4 UX rescope): a secondary tab's malformed or out-of-range from/to
+     * fatal the whole page: a secondary tab's malformed or out-of-range from/to
      * degrades to that tab's own default 30-day range, same as {@see report::date_filters('', '')}
      * would give a brand-new visit, rather than crashing pages that still use the OTHER three tabs'
      * still-valid links.

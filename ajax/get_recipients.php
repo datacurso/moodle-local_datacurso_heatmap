@@ -21,8 +21,8 @@
  * individual names -- gated by `local/datacurso_heatmap:intervene`, never reachable from the
  * aggregate report data itself.
  *
- * A plain ajax/*.php endpoint, not a db/services.php external function (project rule this batch:
- * a new external function requires a version bump; an ajax endpoint does not).
+ * A plain ajax/*.php endpoint, not a db/services.php external function (a new external function requires a
+ * version bump; an ajax endpoint does not).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

@@ -66,7 +66,7 @@ final class exporter {
     }
 
     /**
-     * Round-3 item 1(b): the SAME raw metric value the page already computes, rescaled into
+     * The SAME raw metric value the page already computes, rescaled into
      * whatever unit Excel's own number format for that metric expects -- a percentage format
      * ('0%') multiplies the stored number by 100 for DISPLAY, so the cell itself must hold a
      * 0.0-1.0 FRACTION, never the already-0-100 percentage the page/PDF display text uses; a
@@ -87,7 +87,7 @@ final class exporter {
     }
 
     /**
-     * Round-3 item 1(b): the Excel number format code matching {@see self::metric_excel_value()}'s
+     * The Excel number format code matching {@see self::metric_excel_value()}'s
      * own rescaling for that metric -- null leaves the writer's default (General) format, used for
      * a metric with no more specific unit (frustracion is already a small decimal average, one
      * decimal place is enough to read without a special format).
@@ -260,13 +260,13 @@ final class exporter {
         $ordered = array_values(array_unique(array_merge([$current], $metricoptions)));
 
         $columns = [
-            // Round-3 item 3: Sección ~25, Actividad ~40 (was 26/32).
+            // Sección ~25, Actividad ~40 (was 26/32).
             ['label' => get_string('export:col:section', 'local_datacurso_heatmap'), 'width' => 25.0, 'weight' => 2.0],
             ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 3.0],
         ];
         foreach ($ordered as $metricname) {
             $label = get_string('metric:' . $metricname, 'local_datacurso_heatmap');
-            // Item B: the SELECTED metric is the only coloured column (its own column is already
+            // The SELECTED metric is the only coloured column (its own column is already
             // FIRST after Actividad, {@see self::$ordered}'s own array_merge([$current], ...)) --
             // marking its header too, in words, never colour alone, means a teacher who prints the
             // page in grayscale (or a screen reader) still knows which column the single legend
@@ -372,7 +372,7 @@ final class exporter {
             }
             $display = (string) ($entry['display'] ?? $entry['value'] ?? '');
             $value = (float) ($entry['value'] ?? 0);
-            // Round-3 item 1(b): the number Excel actually stores/formats, never the raw 0-100 (or
+            // The number Excel actually stores/formats, never the raw 0-100 (or
             // seconds) value the display TEXT and heat-bucket maths already use unchanged.
             $excelvalue = self::metric_excel_value($metricname, $value);
             $numformat = self::metric_numformat($metricname);
@@ -380,7 +380,7 @@ final class exporter {
                 $level = (int) ($entry['levelbucket'] ?? $entry['level'] ?? 1);
                 $row[] = cell::heat($display, $excelvalue, $level, $numformat);
             } else {
-                // Item B: every metric column USED to get a heat fill, but the single legend only
+                // Every metric column USED to get a heat fill, but the single legend only
                 // ever describes the SELECTED metric's own colour scale -- a scroll-depth "80%"
                 // painted the same deep orange as a reach "80%" reads as "this is bad" when it is
                 // really just a raw number nobody asked to have coloured. Real value, no fill.
@@ -496,7 +496,7 @@ final class exporter {
         $ctx = $rawcompare !== null ? $reportpage->compare_context($rawcompare) : null;
 
         $columns = [
-            // Round-3 item 3: Sección ~25, Actividad ~40; reach columns are a metric like the map's
+            // Sección ~25, Actividad ~40; reach columns are a metric like the map's
             // own, so the same ~14 width.
             ['label' => get_string('export:col:section', 'local_datacurso_heatmap'), 'width' => 25.0, 'weight' => 2.0],
             ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 2.6],
@@ -533,7 +533,7 @@ final class exporter {
                 $rawrow = $rawrowsbycmid[$cmid] ?? null;
                 $beforereach = $reachpct((int) ($rawrow['before']['reach'] ?? 0), $beforepopulation);
                 $afterreach = $reachpct((int) ($rawrow['after']['reach'] ?? 0), $afterpopulation);
-                // Round-3 item 1(b): reach as a REAL Excel percentage (0.0-1.0 stored, '0%'
+                // Reach as a REAL Excel percentage (0.0-1.0 stored, '0%'
                 // formatted) and time as a REAL Excel duration (raw seconds / 86400, '[h]:mm:ss'
                 // formatted) -- the display TEXT stays the same human string either way.
                 $beforeseconds = (float) ($rawrow['before']['seconds'] ?? 0);
@@ -676,7 +676,7 @@ final class exporter {
         $columns = [
             ['label' => get_string('export:col:severity', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.2],
             ['label' => get_string('export:col:type', 'local_datacurso_heatmap'), 'width' => 18.0, 'weight' => 1.4],
-            // Round-3 item 3: Actividad ~40 (was 28); Hallazgo ~60 WITH wrap (was 50, no wrap --
+            // Actividad ~40 (was 28); Hallazgo ~60 WITH wrap (was 50, no wrap --
             // a 60-char-wide column of unwrapped prose just runs off the edge of the sheet).
             ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 2.2],
             ['label' => get_string('export:col:finding', 'local_datacurso_heatmap'), 'width' => 60.0, 'weight' => 3.5, 'wrap' => true],
@@ -696,7 +696,7 @@ final class exporter {
                 ];
                 foreach (($group['findings'] ?? []) as $finding) {
                     $rows[] = [
-                        // Item D: the page's own localized labels (finding:severity:*, the same
+                        // The page's own localized labels (finding:severity:*, the same
                         // strings templates/findings.mustache's ishigh/iswarn/isinfo select; and a
                         // new finding:type:* set, since the page itself never shows `type` as
                         // user-facing text at all, only as a machine `data-type` attribute) --

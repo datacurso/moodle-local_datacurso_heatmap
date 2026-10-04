@@ -170,7 +170,7 @@ export const init = () => {
 
     let trigger = null;
     let currentcm = null;
-    // Round-2 bugfix (coordinator a11y follow-up): while the intervention "send a message" dialog
+    // While the intervention "send a message" dialog
     // (amd/src/intervention_modal.js) is open over this drawer, this drawer's OWN Escape (closes
     // the drawer) and Tab (focus trap) handling must be suspended -- otherwise a keystroke meant
     // for the nested dialog could also be acted on here, and this drawer's trap could steal focus
@@ -264,7 +264,7 @@ export const init = () => {
             ));
             cards.appendChild(buildCard(
                 strings.avgtimelabel || 'Average time',
-                // Round-2 bugfix (item 2): the card's headline value is the formatted DURATION
+                // The card's headline value is the formatted DURATION
                 // only ("23 mins 2 secs"), never the full sentence -- `avgtimetext` (the sentence)
                 // is a different, separate field, not used here.
                 detail.hasavgtimetext ? detail.avgtimeduration : nodatalabel,

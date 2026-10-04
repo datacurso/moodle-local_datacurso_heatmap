@@ -41,7 +41,7 @@ final class report_page implements \renderable, \templatable {
 
     /**
      * @var int Number of discrete colour-scale buckets, SHARED by the course map and the 7x24
-     * calendar (unification round: "agrega el mismo esquema de colores para course map" -- both
+     * calendar (both
      * visualizations now render through the SAME 6-step dark-green -> deep-orange palette,
      * {@see self::HEAT_TOKENS} in styles.css, `--dchm-heat-1..6`). Deliberately a single constant
      * now (the map used to clamp at 5 buckets, ColorBrewer YlOrRd, with the calendar alone at 6 --
@@ -53,7 +53,7 @@ final class report_page implements \renderable, \templatable {
 
     /**
      * @var array<string, float[]> Same colour = same
-     * meaning regardless of the dates, extended by the unification round to zero-anchor bucket 1:
+     * meaning regardless of the dates, with a zero-anchored bucket 1:
      * FIXED, absolute ascending bounds separating buckets 2-6 (bucket 1 is the singleton "exactly
      * zero" case, handled directly in {@see self::metric_fixed_bucket()} before this table is ever
      * consulted -- it holds no bound of its own), one list per metric, in that metric's own natural
@@ -829,7 +829,7 @@ final class report_page implements \renderable, \templatable {
      * and `set_smooth()` exist on the series, confirmed by reading `public/lib/classes/chart_*.php`
      * in the running container rather than assumed): a smooth line, no area fill under it.
      *
-     * UX feedback round (binding): the area fill made the chart read as a thick, solid block
+     * The area fill made the chart read as a thick, solid block
      * rather than a legible line, so `set_fill(false)` replaces the earlier `set_fill('origin')`.
      * `chart_series`/`chart_line` (`public/lib/classes/chart_series.php`, `chart_line.php` in this
      * Moodle 5.1 checkout) expose exactly `set_color()`, `set_colors()`, `set_smooth()`,
@@ -860,7 +860,7 @@ final class report_page implements \renderable, \templatable {
 
         $series = new \core\chart_series(get_string('calendar:trendserieslabel', 'local_datacurso_heatmap'), $values);
         $series->set_smooth(true);
-        // UX feedback round (binding): no area fill -- it read as a thick, solid block rather than
+        // No area fill -- it read as a thick, solid block rather than
         // a legible line. `false` (Chart.js `fill: false`, passed through verbatim by
         // core/chart_output_chartjs) draws a plain line with no area underneath it.
         $series->set_fill(false);
@@ -896,7 +896,7 @@ final class report_page implements \renderable, \templatable {
      * @return array{available: bool, suppressed: bool, isdatemode: bool, rows: array, hours: array,
      *               timezone: string, population: int, hastrend: bool, trendchart: string}
      *              Note: the caller ({@see self::export_for_template()}) always adds its own
-     *              `filters` key (round-4 UX rescope: the calendar tab's own filters row) on top
+     *              `filters` key on top
      *              of whatever this method returns; it is never built in here.
      */
     private function export_calendar(?array $raw, ?array $trend, string $trendchart): array {
@@ -942,7 +942,7 @@ final class report_page implements \renderable, \templatable {
                 'day' => (int) $moment->format('j'),
                 'month' => userdate($moment->getTimestamp(), '%b'),
             ]);
-            // Round-9 perf/a11y fix: no more per-cell accessible label built here -- 744 of them
+            // No more per-cell accessible label built here -- 744 of them
             // doubled this template's markup weight for nothing a real <table>'s own <th scope>
             // headers don't already give a screen reader for free. amd/src/calendar.js now builds
             // its own hover status text client-side from those same headers plus the cell's own
@@ -1003,9 +1003,9 @@ final class report_page implements \renderable, \templatable {
      * Turn {@see \local_datacurso_heatmap\local\report::compare()}'s raw before/after result into
      * template-ready rows, one per cm with any data on either side, resolving cm names from
      * modinfo (never stored on the raw struct, which stays cmid-keyed), plus a small KPI summary
-     * (round-5 UX rescope) the compare tab's KPI strip renders above the table.
+     * the compare tab's KPI strip renders above the table.
      *
-     * Design decision (documented per the round-5 brief): a cm's SECTION is exposed as its own
+     * Design decision: a cm's SECTION is exposed as its own
      * plain `sectionname` COLUMN rather than grouping rows under section header rows. A column
      * keeps every row a uniform, independently sortable unit -- amd/src/compare.js's client-side
      * sort-by-delta only ever has to reorder a flat list of `<tr>` elements, never worry about
@@ -1222,7 +1222,7 @@ final class report_page implements \renderable, \templatable {
     /**
      * Quantize one metric's raw value into one of {@see self::LEVEL_BUCKETS} discrete colour-scale
      * buckets, using that metric's own FIXED, absolute thresholds ({@see self::METRIC_THRESHOLDS},
-     * extended by the unification round to zero-anchor bucket 1
+     * zero-anchored at bucket 1
      * -- see that constant's own docblock for the exact half-open convention) -- never relative to
      * the current date range's own observed maximum (the behaviour this replaces): the same raw
      * value always lands in the same bucket regardless of which dates are selected or how many
@@ -1254,8 +1254,8 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 6 legend swatches for ONE metric (item 3; unification round: grew from 5 to 6, bucket 1
-     * now a dedicated "exact zero" swatch, mirroring the calendar's own zero-anchored bucket 1),
+     * The 6 legend swatches for ONE metric (6 buckets, bucket 1
+     * a dedicated "exact zero" swatch, mirroring the calendar's own zero-anchored bucket 1),
      * one per colour-scale bucket, each carrying its own FIXED, localized, unit-labelled range
      * (e.g. "0%", "1–20%", "20–40%", "5–15 min", "1–2") straight from {@see self::METRIC_THRESHOLDS}
      * -- never a generic 0-100 range shared by every metric (the behaviour this replaces):
@@ -1313,8 +1313,8 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The 4 ascending headcount bounds separating the calendar's 5 non-zero buckets (item 3; UI
-     * round 8: one more threshold than before, 5%/10%/25%/50% instead of 10%/25%/50%): each rounded
+     * The 4 ascending headcount bounds separating the calendar's 5 non-zero buckets (5%/10%/25%/50%):
+     * each rounded
      * UP to the nearest whole student (a fractional threshold, e.g. "10% of 12 students" = 1.2,
      * must still mean "1 student already crosses into the next bucket", never silently round down
      * to 1.0 and require 2). Clamped non-decreasing so a very small population (where two
@@ -1335,7 +1335,7 @@ final class report_page implements \renderable, \templatable {
     /**
      * Bucket one calendar cell's real headcount against {@see self::calendar_population_bounds()}
      * (5 bounds separating {@see self::LEVEL_BUCKETS} 6 buckets, the SAME
-     * bucket count the course map now shares, unification round): a genuine zero is always bucket 1
+     * bucket count the course map shares): a genuine zero is always bucket 1
      * (distinct from "no data at all", handled entirely by the caller's own `nodata` flag before
      * this is ever called) -- exactly the same zero-anchoring convention
      * {@see self::metric_fixed_bucket()} now uses for the map.
@@ -1426,7 +1426,7 @@ final class report_page implements \renderable, \templatable {
             'pct' => $pct, 'reach' => $reach, 'population' => $population,
         ]);
 
-        // Round-2 bugfix (item 2 in the coordinator's feedback): the metric-card grid's headline
+        // The metric-card grid's headline
         // value must be JUST the formatted duration ("23 mins 2 secs"), never the full sentence
         // ("Average active time per student who opened it: 23 mins 2 secs.") -- that full sentence
         // stays available as `avgtimetext` for other consumers, but the card reads `avgtimeduration`
@@ -1577,7 +1577,7 @@ final class report_page implements \renderable, \templatable {
 
     /**
      * Read the raw display value for one metric out of one matrix row, formatted with its unit
-     * (coordinator finding #2: raw seconds/counts read as unlabelled numbers).
+     * (raw seconds/counts read as unlabelled numbers).
      *
      * `tiempo` uses core {@see format_time()} (already localized in en/es core language packs,
      * e.g. "9 mins, 46 secs") on the AVERAGE per contributing student,
@@ -1603,7 +1603,7 @@ final class report_page implements \renderable, \templatable {
             case 'tiempo':
                 $reach = (int) ($row['reach'] ?? 0);
                 $value = $reach > 0 ? (float) $row['seconds'] / $reach : 0.0;
-                // Round-2 bugfix (item 3): report::format_duration(), never raw format_time(), so a
+                // report::format_duration(), never raw format_time(), so a
                 // genuine zero average (no reach at all, or every contributing student's time
                 // rounds to 0s) never displays as core's "now" -- exactly the
                 // "...versus now for at-risk students" bug this call site produced for the cohort

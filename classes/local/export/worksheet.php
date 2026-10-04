@@ -66,7 +66,7 @@ final class worksheet extends \MoodleExcelWorksheet {
     }
 
     /**
-     * Round-3 item 1(b): apply an arbitrary Excel number format CODE (e.g. '0%', '[h]:mm:ss') to
+     * Apply an arbitrary Excel number format CODE (e.g. '0%', '[h]:mm:ss') to
      * one cell -- {@see \MoodleExcelFormat::set_num_format()} only recognises a small fixed preset
      * list (by numeric index OR one of its own exact preset strings, see its own source), so
      * neither a plain percentage nor a duration format can reach the underlying cell through it.
@@ -86,8 +86,7 @@ final class worksheet extends \MoodleExcelWorksheet {
     }
 
     /**
-     * Merge one row's cells from column 0 to $lastcol into a single cell, WITHOUT wrapping (round-3
-     * item 2): the header/legend-caption lines used to sit alone in narrow column A, wrapping onto
+     * Merge one row's cells from column 0 to $lastcol into a single cell, WITHOUT wrapping: the header/legend-caption lines used to sit alone in narrow column A, wrapping onto
      * several lines and making every row absurdly tall. Merging lets the same text occupy the
      * table's own full width on one line instead.
      *

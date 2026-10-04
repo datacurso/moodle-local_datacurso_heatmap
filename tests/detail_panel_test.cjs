@@ -499,7 +499,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     /*
-     * Round-2 a11y follow-up (coordinator): while the intervention "send a message" dialog
+     * While the intervention "send a message" dialog
      * (amd/src/intervention_modal.js) is open above this drawer, the drawer's own Escape (closes
      * the drawer) and Tab (focus trap) handling must be suspended entirely -- a keystroke while
      * that nested dialog is open is meant for IT, not this drawer, and this drawer's own trap must

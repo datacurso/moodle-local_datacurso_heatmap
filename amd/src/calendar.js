@@ -17,7 +17,7 @@
  * 7x24 calendar: the table itself is fully accessible without JavaScript (a real
  * <table>, <th scope="row">/<th scope="col"> headers), so a screen reader announces "day, hour,
  * value" for every cell natively while navigating the table -- no per-cell tabindex or aria-label
- * is needed (round-9 perf/a11y fix: 744 of those on a 31x24 grid made every keyboard user Tab 744
+ * is needed (744 of those on a 31x24 grid made every keyboard user Tab 744
  * times, and doubled the template's markup weight for a label a table already gives for free).
  *
  * This module only mirrors the same "day at hour: value" text into a visible, `aria-live` status

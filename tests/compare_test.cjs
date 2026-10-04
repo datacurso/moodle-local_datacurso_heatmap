@@ -1,4 +1,4 @@
-/* Unit tests for the before/after compare table's interactivity (round-5 UX rescope):
+/* Unit tests for the before/after compare table's interactivity:
    click-to-sort by "Cambio de alcance" and row click-through to the activity detail drawer. */
 'use strict';
 

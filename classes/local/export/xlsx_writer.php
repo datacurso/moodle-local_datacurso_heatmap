@@ -114,7 +114,7 @@ final class xlsx_writer {
     private static function write_section(workbook $workbook, document $document, section $section): void {
         $sheet = $workbook->add_worksheet($section->title);
         $row = 0;
-        // Round-3 item 2: a header/legend-caption LINE spans the table's own full width (merged,
+        // A header/legend-caption LINE spans the table's own full width (merged,
         // never wrapped) -- it used to sit alone in narrow column A, wrapping onto several lines
         // and making every row absurdly tall.
         $lastcol = max(0, count($section->columns) - 1);
@@ -157,7 +157,7 @@ final class xlsx_writer {
         }
         foreach ($section->columns as $col => $coldef) {
             $width = (float) ($coldef['width'] ?? 15);
-            // Round-3 item 3: a column def MAY carry its own `wrap` flag (Hallazgo, ~60 chars wide,
+            // A column def MAY carry its own `wrap` flag (Hallazgo, ~60 chars wide,
             // needs real word-wrap -- a plain 60-char-wide column with no wrap just runs one very
             // long, mostly-hidden line off the edge of the sheet).
             $colformat = !empty($coldef['wrap']) ? ['text_wrap' => 1] : null;
@@ -219,7 +219,7 @@ final class xlsx_writer {
         if ($cell->number !== null) {
             $sheet->write_number($row, $col, $cell->number, $format ?: null);
             if ($cell->numformat !== null) {
-                // Round-3 item 1(b): a real Excel number format (percentage/duration/...), applied
+                // A real Excel number format (percentage/duration/...), applied
                 // AFTER write_number() -- which itself sets FORMAT_GENERAL -- so this is the one
                 // that actually sticks. {@see \MoodleExcelFormat::set_num_format()} cannot express
                 // an arbitrary code like '0%' or '[h]:mm:ss' (only a small fixed preset list), see

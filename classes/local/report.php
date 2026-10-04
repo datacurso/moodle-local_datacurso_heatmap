@@ -83,8 +83,7 @@ final class report {
     }
 
     /**
-     * Format a duration in seconds as a short human string, handling zero explicitly (round-2
-     * follow-up bugfix): core {@see format_time()} returns the localized word for "just now" (en:
+     * Format a duration in seconds as a short human string, handling zero explicitly: core {@see format_time()} returns the localized word for "just now" (en:
      * "now", es: "ahora") for 0 seconds, which reads as a timestamp ("this just happened"), not as
      * a genuine zero-length DURATION -- exactly the wrong meaning everywhere this plugin displays
      * an average/total ACTIVE TIME (course map cells, before/after compare, detail-panel cards,
@@ -192,8 +191,7 @@ final class report {
     }
 
     /**
-     * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar (round-3 UX
-     * redesign, item 1): "Últimos 7/30/90 días" plus "Todo el curso" (the course's own start date
+     * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar: "Últimos 7/30/90 días" plus "Todo el curso" (the course's own start date
      * through today), each already run through {@see self::date_filters()} so every preset is
      * guaranteed well-formed and within the 366-day span that method enforces. The caller (view.php)
      * marks a preset "active" by comparing its own `from`/`to` against the CURRENT request's

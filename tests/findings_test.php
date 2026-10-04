@@ -216,7 +216,7 @@ final class findings_test extends \advanced_testcase {
      * average time-on-task genuinely rounds to zero produced nonsensical wording like "…versus now
      * for at-risk students". This seeds a real cohort gap (5 high-grade students averaging 300s, 5
      * at-risk students averaging exactly 0s -- present via a click so they still count toward
-     * reach, per the same reach/frustrationreach distinction fixed elsewhere in this batch) and
+     * reach, per the same reach/frustrationreach distinction fixed elsewhere) and
      * asserts the rendered message uses `local_datacurso_heatmap\local\report::format_duration()`'s
      * explicit zero-duration string, never the word "now".
      */
@@ -390,7 +390,7 @@ final class findings_test extends \advanced_testcase {
      * The High Frustration rule has existed, dormant -- it reads
      * `metrics[cmid]['frustration']`, which folds `daily.rageclicks + daily.deadclicks`
      * ({@see report::fold_matrix_rows()}), but those two columns were always merged as a hardcoded
-     * 0 by {@see aggregator::merge_daily()} before this batch, so the rule could never fire on
+     * 0 by {@see aggregator::merge_daily()}, so the rule could never fire on
      * real data. This end-to-end test seeds RAW rageclick events (not the daily table directly,
      * unlike {@see self::insert_daily_scroll()}) and runs the real aggregator, proving the whole
      * chain now works: raw log -> aggregator::stage_raw() -> daily.rageclicks -> this finding.

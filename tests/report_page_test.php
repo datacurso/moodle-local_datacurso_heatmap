@@ -410,7 +410,7 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Round-2 bugfix (coordinator item 2): a real live-site symptom on course 15's "Examen parcial
+     * A real live-site symptom on course 15's "Examen parcial
      * 1" -- every enrolled student opened the activity (reach > 0) but NONE of them ever produced a
      * real scroll sample (a quiz page with no scrollable content the tracker measures). The detail
      * panel must say "no scroll data", never a fake "0%" (same reasoning already applied in
@@ -503,7 +503,7 @@ final class report_page_test extends \advanced_testcase {
         // currentlevelbucket reflects the currently selected metric ('tiempo' here). Under the OLD
         // range-relative normalisation, 6 minutes next to a 200-minute cm would have quantized to
         // bucket 1 (roughly 3% of the range's own observed maximum); the fixed scale instead always
-        // reads 6 real minutes as the "5-15 min" bucket -- unification round: bucket #3 now that
+        // reads 6 real minutes as the "5-15 min" bucket -- bucket #3 now that
         // bucket #1 is reserved for an exact zero and bucket #2 is "<5 min" -- regardless of what
         // else is on the page.
         $this->assertSame(3, $cms[$quiet->cmid]['currentlevelbucket'], '6 real minutes falls in the "5-15 min" bucket (#3).');
@@ -615,7 +615,7 @@ final class report_page_test extends \advanced_testcase {
     /**
      * Unification round: the calendar's own legend is a 6-bucket scale, population-
      * share bucketed (never metric-threshold bucketed like the map's own legend above) -- the two
-     * legends share the same 6-step COLOUR palette since the unification round, but each still
+     * legends share the same 6-step COLOUR palette but each still
      * derives its own bucket boundaries from its own domain (population share here, metric
      * thresholds for the map). The daily-trend chart is rendered via `$output->render($chart)` --
      * this test

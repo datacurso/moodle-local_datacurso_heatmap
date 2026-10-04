@@ -339,7 +339,7 @@ final class aggregator {
     }
 
     /**
-     * Distinct course ids of a batch of merge deltas: exactly the courses whose data this batch
+     * Distinct course ids of a batch of merge deltas: exactly the courses whose data the batch
      * changes, so another course's snapshots stay fresh.
      *
      * @param \stdClass[] $deltas Rows carrying a `courseid`.
@@ -614,7 +614,7 @@ final class aggregator {
      * Merge one bounded batch of not-yet-processed `course_module_viewed` logstore events into
      * daily aggregates as "views" (the "alcance" metric).
      *
-     * The watermark advances on the same "furthest safe id in this batch window" basis as
+     * The watermark advances on the same "furthest safe id in the window" basis as
      * {@see self::stage_raw()}, independent of whether individual rows match the content filters
      * below (anonymous, logged-in-as, wrong target/action, site course). Deliberately NOT folding
      * those filters into the watermark query itself: a batch window dominated by unrelated log
@@ -688,7 +688,7 @@ final class aggregator {
         }
         $recordset->close();
 
-        // The watermark always advances to $upper's own timecreated, whether or not this batch
+        // The watermark always advances to $upper's own timecreated, whether or not the batch
         // contained any matching (view) rows — see the class-level note above on why the
         // watermark's progress must not depend on content filters matching anything.
         $uppertimecreated = (int) $DB->get_field('logstore_standard_log', 'timecreated', ['id' => $upper]);
@@ -716,7 +716,7 @@ final class aggregator {
      * than a single cross-DB upsert, which Moodle's DML layer has no portable primitive for) is
      * both correct and cheap: at most one extra round trip per distinct key in the batch.
      *
-     * @param \stdClass[] $deltas One row per (courseid, cmid, userid, day) in this batch.
+     * @param \stdClass[] $deltas One row per (courseid, cmid, userid, day).
      * @return void
      */
     private static function merge_daily(array $deltas): void {
@@ -765,7 +765,7 @@ final class aggregator {
      * Same select-then-update-or-insert shape as {@see self::merge_daily()}, for the same reason:
      * cross-DB, no portable upsert primitive, and the batch is already bounded.
      *
-     * @param \stdClass[] $deltas One row per (courseid, cmid, day, elementkind) in this batch.
+     * @param \stdClass[] $deltas One row per (courseid, cmid, day, elementkind).
      * @return void
      */
     private static function merge_frustkind(array $deltas): void {
@@ -804,7 +804,7 @@ final class aggregator {
      * only ever touches the `views` column and only inserts a bare row when a course was viewed
      * with no other own-telemetry that day.
      *
-     * @param \stdClass[] $deltas One row per (courseid, cmid, userid, day) in this batch.
+     * @param \stdClass[] $deltas One row per (courseid, cmid, userid, day).
      * @return void
      */
     private static function merge_views(array $deltas): void {

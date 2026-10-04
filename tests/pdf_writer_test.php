@@ -166,7 +166,7 @@ final class pdf_writer_test extends \basic_testcase {
     }
 
     public function test_wrapped_column_header_label_grows_the_header_row_height(): void {
-        // Item A (coordinator round-2 visual review): a long column label used to draw over the
+        // A long column label used to draw over the
         // first data row because the header row height was a FIXED constant, ignoring how many
         // lines the label itself actually wrapped onto. Exercises the private
         // column_header_height() directly (a black-box PDF-byte proxy for "taller" turned out to
@@ -210,7 +210,7 @@ final class pdf_writer_test extends \basic_testcase {
     }
 
     public function test_compare_kpi_and_table_share_one_pdf_page(): void {
-        // Item C (coordinator round-2 visual review): the compare tab's KPI mini-section used to
+        // The compare tab's KPI mini-section used to
         // take a WHOLE page to itself, with the actual table only starting on page 2. A small KPI
         // block plus a small table must now share page 1.
         $kpisection = new section('comparekpi', 'Resumen', [

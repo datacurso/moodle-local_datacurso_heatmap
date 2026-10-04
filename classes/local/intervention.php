@@ -38,7 +38,7 @@ final class intervention {
     /** @var string "Has not opened this activity yet" criterion id. */
     public const CRITERION_NOTVIEWED = 'notviewed';
 
-    /** @var string[] Every criterion id this batch implements. */
+    /** @var string[] Every criterion id implemented. */
     public const VALID_CRITERIA = [self::CRITERION_NOTVIEWED];
 
     /** @var int Maximum user ids bound in one IN clause (MSSQL/Oracle parameter limits). */
@@ -78,7 +78,7 @@ final class intervention {
     }
 
     /**
-     * Validate a criterion id against the closed vocabulary this batch implements.
+     * Validate a criterion id against the closed vocabulary implemented.
      *
      * @param string $criterion Criterion id.
      * @return void

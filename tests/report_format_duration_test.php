@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Round-2 coordinator feedback, item 3: core format_time(0) returns the localized word for "just
+ * Core format_time(0) returns the localized word for "just
  * now" ("now" / "ahora"), which is the wrong reading everywhere this plugin formats a genuine
  * zero-length DURATION (as opposed to an elapsed-since-an-instant lag). report::format_duration()
  * must never produce that word for a duration.

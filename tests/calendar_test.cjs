@@ -211,7 +211,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
 }
 
 /**
- * Round-3 UX redesign, item 2 (the reported bug): "hovering the cells shows info and SHIFTS the
+ * "hovering the cells shows info and SHIFTS the
  * layout". amd/src/calendar.js only ever sets `textContent` on the status line (see the test
  * above), so the actual fix is CSS: the status line must reserve a fixed min-height, so it never
  * changes size going from empty to holding a cell's status text, however long that text is.

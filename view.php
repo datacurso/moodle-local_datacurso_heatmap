@@ -18,7 +18,7 @@
  * Teacher heatmap report: own course map, filters, cohort/group
  * selectors, and the DataCurso IA extension point.
  *
- * Round-4 UX rescope (binding): every tab (Mapa, Calendario 7x24, Antes/después, Hallazgos) owns
+ * Every tab (Mapa, Calendario 7x24, Antes/después, Hallazgos) owns
  * its OWN period/cohort/group filters under its own GET param prefix (map/cal/cmp/fnd); the old
  * unprefixed from/to/groupid/cohort/metric params still work as the default for every tab.
  *
@@ -175,7 +175,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     ], fn($value) => $value !== null && $value !== '')));
     $comparectx = null;
     if ($tabname === 'compare') {
-        // Round-5 UX rescope: the "Comparar con" chips plus the "Comparando X con Y" sentence, both
+        // The "Comparar con" chips plus the "Comparando X con Y" sentence, both
         // read off the SAME resolved compare range.
         $comparerangectx = filters_context::comparerange_context($prefix, $tab['dates'], $compare['from'], $compare['to']);
         $comparectx = [

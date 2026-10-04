@@ -107,7 +107,7 @@ class purge_logs extends \core\task\scheduled_task {
      * unaggregated is ever deleted.
      *
      * On a site where the watermark schema does not exist yet, falls back to
-     * the original unconditional time-based purge, unchanged from before this batch, so tonight's
+     * The original unconditional time-based purge, unchanged, so tonight's
      * cron keeps working exactly as it did.
      *
      * Selection uses the timecreated index. Deletion uses primary keys and does not rely on

@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\local;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Polish round 2, item 2: the Before/After tab must default to the previous period of equal
+ * The Before/After tab must default to the previous period of equal
  * length immediately before the current range, rather than showing only a validation error the
  * first time it is opened.
  *

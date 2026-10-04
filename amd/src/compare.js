@@ -14,7 +14,7 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Before/after compare table interactivity (round-5 UX rescope, full redesign of this tab):
+ * Before/after compare table interactivity:
  * - Clicking the "Cambio de alcance" header sorts the whole table by that column's own numeric
  *   `data-delta` (ascending on first click -- biggest drop first -- then toggling), updating
  *   `aria-sort` on the header.

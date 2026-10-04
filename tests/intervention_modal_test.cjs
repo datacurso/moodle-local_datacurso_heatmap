@@ -351,7 +351,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     /*
-     * Round-2 bugfix (coordinator item 1): the dialog must be a REAL modal, not an inline block
+     * The dialog must be a REAL modal, not an inline block
      * that can be half-covered by the still-open detail drawer. Three checks: (a) initial focus
      * lands INSIDE the dialog on open, (b) Escape closes it and gives focus back to the trigger,
      * and (c) opening/closing toggles the background-scroll-lock class on <body>.
@@ -366,7 +366,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     /*
-     * Round-2 a11y follow-up (coordinator's own browser verification of the fix above): focus
+     * Focus
      * restore-to-opener is deferred past the browser's own async focus-fixup for the newly-hidden
      * dialog (see nextFrame() in amd/src/intervention_modal.js), so these assertions must be made
      * after awaiting a tick, not synchronously right after firing Escape.

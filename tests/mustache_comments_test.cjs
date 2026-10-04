@@ -92,7 +92,7 @@ test('findings.mustache: the two license/doc comment blocks close exactly where 
 });
 
 /**
- * Round-2 hardening (coordinator feedback): a generic, content-agnostic static check that needs no
+ * A generic, content-agnostic static check that needs no
  * list of known-bad strings, so a NEW template with this same mistake is caught automatically. A
  * real `{{! ... }}` comment tag closes at the FIRST `}}` found after the opening `{{!` (the same
  * rule {@see stripComments} already encodes). This means any `{{` appearing *before* that first

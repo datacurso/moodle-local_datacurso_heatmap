@@ -20,9 +20,9 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * A tiny {@see \pdf} (Moodle's TCPDF wrapper) subclass whose ONLY job is a custom {@see self::Footer()}
- * (item 2, coordinator visual review): "Página X de Y", the document's own identifying label
+ * ("Página X de Y", the document's own identifying label
  * and the
- * generated-at date, replacing TCPDF's own default "Powered by TCPDF (www.tcpdf.org)" footer --
+ * generated-at date), replacing TCPDF's own default "Powered by TCPDF (www.tcpdf.org)" footer --
  * TCPDF has no setter for that text, overriding Footer() is the documented way to replace it.
  *
  * @package local_datacurso_heatmap

@@ -142,7 +142,7 @@ export const init = () => {
         setBackgroundScrollLocked(false);
         current = null;
 
-        // Round-2 bugfix (coordinator a11y follow-up): tell the detail drawer behind this dialog
+        // Tell the detail drawer behind this dialog
         // (amd/src/detail_panel.js, listening for this on the same shared root, same decoupled
         // convention as `dchm:intervene`/`dchm:select`) that it can resume its OWN Escape/Tab
         // handling now -- synchronously, BEFORE the focus restore below. The drawer's own trap
@@ -157,8 +157,8 @@ export const init = () => {
             // from whatever control inside it was focused, and the browser's own focus-fixup for
             // that (moving focus to <body> or elsewhere) runs asynchronously, not within this
             // handler -- restoring focus to the opener synchronously here could still lose that
-            // race once the drawer's trap resumed, which is exactly the bug the coordinator's
-            // visual verification caught (focus landing back on the drawer's own close icon
+            // race once the drawer's trap resumed, which is exactly the bug a visual
+            // check caught (focus landing back on the drawer's own close icon
             // instead of on the "Send a message" button that opened this dialog). Running the
             // restore after guarantees it always wins.
             nextFrame(() => opener.focus());

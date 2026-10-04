@@ -196,7 +196,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     test(`${implementation}: submitting a tab's own filters form appends THAT tab's own hash ` +
-        '(round-4 UX rescope: independent of whichever tab is currently open)', () => {
+        '(independent of whichever tab is currently open)', () => {
         const {tabs, forms} = run();
         // The compare tab is the one currently open, but the map tab's own form must still return
         // to the MAP tab on submit -- it never reads the currently active tab's hash.

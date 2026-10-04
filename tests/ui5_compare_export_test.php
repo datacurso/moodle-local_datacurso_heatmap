@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 
 /**
- * Round-5 UX rescope tests: the Before/After tab's new "Sección" column + KPI strip
+ * Tests for the Before/After tab's new "Sección" column + KPI strip
  * ({@see report_page::export_compare()}), and the Findings tab's new severity/trend grouping
  * ({@see report_page::export_for_template()}'s `findingsgroups`).
  *
@@ -177,7 +177,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
     }
 
     /**
-     * Round-5 de-crowd fix: findings are grouped by severity into named sections, a group with
+     * Findings are grouped by severity into named sections, a group with
      * zero cards is never present at all (never a heading over an empty list), and the trend
      * findings become their own fourth group.
      */

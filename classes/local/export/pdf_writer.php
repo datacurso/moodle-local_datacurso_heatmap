@@ -82,7 +82,7 @@ final class pdf_writer {
         $pdf->setRTL(right_to_left());
         $pdf->SetFont('freesans', '', 9);
 
-        // Item C: the compare tab's KPI mini-section is short enough to share its OWN table's page
+        // The compare tab's KPI mini-section is short enough to share its OWN table's page
         // (never a whole page to itself, followed by the table on page 2) -- every OTHER section
         // still gets its own new page, exactly as before.
         $previouskey = null;
@@ -207,7 +207,7 @@ final class pdf_writer {
                 if ($pdf->GetY() + $height > $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM) {
                     $pdf->AddPage();
                     if ($section->headerrows > 0) {
-                        // Item A: the SAME wrap-aware height every time the header row repeats
+                        // The SAME wrap-aware height every time the header row repeats
                         // after a page break, never the old fixed height it used to draw over the
                         // first data row whenever a label wrapped onto more than one line.
                         self::render_column_header($pdf, $section, $widths, $headerheight);

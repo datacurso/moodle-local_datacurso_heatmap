@@ -126,13 +126,13 @@ export const init = () => {
     const initial = (requested && byName(requested)) || tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0];
     select(initial, false);
 
-    // Round-4 UX rescope (binding): each tab now owns its own filters form
+    // Each tab now owns its own filters form
     // (`[data-region="tab-filters-form"]`, templates/tabfilters.mustache), and each one carries a
     // `data-tab-target` naming WHICH tab it belongs to (map/calendar/compare/findings) -- appending
     // THAT tab's own hash to its action before the plain GET submit fires (only the
     // metric switch itself avoids a reload) is what makes "vuelve a su propia pestaña" true: a
     // tab's own filters form always reopens on ITS OWN tab, regardless of whichever tab happened
-    // to be open when it was submitted (unlike the round-3 design, this deliberately does NOT read
+    // to be open when it was submitted (this deliberately does NOT read
     // the CURRENT location.hash -- a teacher submitting the calendar tab's filters while looking at
     // the findings tab still expects to land back on the calendar).
     root.querySelectorAll('form[data-region="tab-filters-form"]').forEach(form => {

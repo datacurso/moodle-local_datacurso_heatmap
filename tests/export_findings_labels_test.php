@@ -22,7 +22,7 @@ use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\report_page;
 
 /**
- * Item D (coordinator round-2 visual review): the Findings export used to show the raw internal
+ * The Findings export used to show the raw internal
  * codes ("info", "coldactivity") in the Severidad/Tipo columns -- never user-facing text anywhere
  * else in this plugin -- and a "Causas" cell starting with a lowercase letter (a stray mid-sentence
  * fragment once it is its own standalone cell, unlike the page's own "Possible causes:" lead-in).

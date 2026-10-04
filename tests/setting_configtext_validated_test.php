@@ -50,8 +50,7 @@ final class setting_configtext_validated_test extends \advanced_testcase {
      * `aggretentiondays` is a real, registered admin_setting (settings.php), so a fresh
      * site already has `admin_apply_default_settings()`'s own default (365,
      * {@see config::DEFAULT_AGGREGATE_RETENTION_DAYS}) written to config from install -- this test
-     * predates that registration ever actually running through PHPUnit (per this batch's own
-     * gate) and assumed "never written to config" meant `get_config()` returns false/unset. The
+     * predates that registration ever actually running through PHPUnit and assumed "never written to config" meant `get_config()` returns false/unset. The
      * correct assertion is that a rejected write leaves the value exactly where it already was
      * (the real default), never advancing to the rejected one.
      */

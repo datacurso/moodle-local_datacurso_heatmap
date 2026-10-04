@@ -24,7 +24,7 @@ defined('MOODLE_INTERNAL') || die();
  * Every method is guarded by `table_exists('local_datacurso_heatmap_crev')`, since this schema lands
  * only with the 2026092900 upgrade savepoint: the tree is bind-mounted live before that bump, so
  * on a not-yet-upgraded site every method here is a clean no-op / safe default, exactly matching
- * this plugin's every other "new table added this batch" convention (see e.g.
+ * this plugin's every other "new table" convention (see e.g.
  * {@see \local_datacurso_heatmap\local\aggregator::run()}'s own `wm_rawid` guard).
  *
  * `datarev` is bumped ({@see self::bump()}) whenever a merge actually changes this course's data
