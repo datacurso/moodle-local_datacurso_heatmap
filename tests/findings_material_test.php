@@ -616,7 +616,12 @@ final class findings_material_test extends \advanced_testcase {
         }
 
         $this->assertSame([], $result);
-        $this->assertSame(3, $DB->perf_get_reads() - $reads, '401 cmids = 3 chunks of at most 200');
+        // The number of chunk queries is counted from the SELECTs actually issued below. The
+        // driver's own read counter is only checked as a whole multiple of the chunk count: a
+        // MySQL/MariaDB recordset is one read, a PostgreSQL one is three (DECLARE, FETCH, CLOSE).
+        $delta = $DB->perf_get_reads() - $reads;
+        $this->assertGreaterThanOrEqual(3, $delta, '401 cmids = 3 chunks of at most 200');
+        $this->assertSame(0, $delta % 3, 'every chunk costs the same number of driver reads');
         $blocks = array_filter(explode('--------------------------------', $sql), fn($b) => str_contains($b, 'SELECT'));
         $this->assertCount(3, $blocks);
         $total = 0;
