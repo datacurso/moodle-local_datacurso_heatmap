@@ -130,11 +130,13 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             array_keys($bytable['local_datacurso_heatmap_logs']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
-            ['courseid', 'cmid', 'userid', 'day', 'clicks', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks'],
+            ['courseid', 'cmid', 'userid', 'day', 'clicks', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks',
+                'timemodified'],
             array_keys($bytable['local_datacurso_heatmap_daily']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
-            ['courseid', 'cmid', 'criterion', 'senderid', 'recipientcount', 'returnedcount', 'timecreated', 'closedat'],
+            ['courseid', 'cmid', 'criterion', 'criteriondata', 'senderid', 'recipientcount', 'returnedcount',
+                'timecreated', 'closedat'],
             array_keys($bytable['local_datacurso_heatmap_interventions']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
@@ -748,8 +750,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $removed->id]));
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $kept->id]));
-        // The interventions rows themselves are never deleted by an erasure request.
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]));
+        // The intervention rows stay as aggregates, but no longer name their sender.
+        $this->assertSame('0', $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $intervention->id]));
+        $this->assertSame((string) $teacher->id,
+            $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $otherintervention->id]));
     }
 
     /** get_users_in_context() finds both the sender and any still-open recipients. */
@@ -814,6 +818,154 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             $this->restore_table_from_install_xml('local_datacurso_heatmap_interventions');
             $this->restore_table_from_install_xml('local_datacurso_heatmap_intrecip');
         }
+    }
+
+    /**
+     * Seed every table that holds user data: two users in two courses.
+     *
+     * In each course each user owns one raw log, one daily row and one intervention they sent, and
+     * is the open recipient of the other user's intervention in that course.
+     *
+     * @return array{0: \stdClass[], 1: \stdClass[]} The two users and the two courses.
+     */
+    private function seed_matrix(): array {
+        $generator = $this->getDataGenerator();
+        $users = [$generator->create_user(), $generator->create_user()];
+        $courses = [$generator->create_course(), $generator->create_course()];
+        foreach ($courses as $course) {
+            $sent = [];
+            foreach ($users as $index => $user) {
+                $this->create_log($course->id, $user->id);
+                $this->create_daily($course->id, $user->id);
+                $sent[$index] = $this->create_intervention($course->id, 0, $user->id);
+            }
+            $this->create_intrecip($sent[0]->id, $users[1]->id);
+            $this->create_intrecip($sent[1]->id, $users[0]->id);
+        }
+        return [$users, $courses];
+    }
+
+    /**
+     * Every user-data row left in the plugin tables, as sorted "courseid:userid" labels.
+     *
+     * Intervention rows are labelled by sender, recipient rows by recipient.
+     *
+     * @return array<string,string[]> Labels keyed by table role.
+     */
+    private function matrix_remaining(): array {
+        global $DB;
+        $label = static function (iterable $rows): array {
+            $out = [];
+            foreach ($rows as $row) {
+                $out[] = $row->courseid . ':' . $row->userid;
+            }
+            sort($out);
+            return $out;
+        };
+        $interventions = $DB->get_records_sql(
+            'SELECT id, courseid, senderid AS userid FROM {local_datacurso_heatmap_interventions}'
+        );
+        $recipients = $DB->get_records_sql(
+            'SELECT ir.id, iv.courseid, ir.userid
+               FROM {local_datacurso_heatmap_intrecip} ir
+               JOIN {local_datacurso_heatmap_interventions} iv ON iv.id = ir.interventionid'
+        );
+        return [
+            'logs' => $label($DB->get_records('local_datacurso_heatmap_logs')),
+            'daily' => $label($DB->get_records('local_datacurso_heatmap_daily')),
+            'interventions' => $label($interventions),
+            'intrecip' => $label($recipients),
+        ];
+    }
+
+    /**
+     * Expected labels for a list of [course, user] pairs, sorted.
+     *
+     * @param array $pairs Pairs of course and user (a user of 0 means anonymised).
+     * @return string[]
+     */
+    private function labels(array $pairs): array {
+        $out = array_map(static fn(array $pair): string => $pair[0]->id . ':' . ($pair[1]->id ?? 0), $pairs);
+        sort($out);
+        return $out;
+    }
+
+    /** Export returns only the requesting user's rows of every table, only in approved courses. */
+    public function test_export_user_data_covers_every_table_for_two_users_in_two_courses(): void {
+        [$users, $courses] = $this->seed_matrix();
+        $context = \context_course::instance($courses[0]->id);
+
+        provider::export_user_data(new approved_contextlist($users[0], 'local_datacurso_heatmap', [$context->id]));
+
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context($context);
+        $logs = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
+        $this->assertCount(1, $logs->events);
+        $this->assertEquals($users[0]->id, $logs->events[0]->userid);
+        $daily = $writer->get_data([get_string('privacy:export:daily', 'local_datacurso_heatmap'), '1']);
+        $this->assertCount(1, $daily->days);
+        $sent = $writer->get_data([get_string('privacy:export:interventions', 'local_datacurso_heatmap')]);
+        $this->assertCount(1, $sent->interventions);
+        $this->assertSame('{"cmid":0}', $sent->interventions[0]->criteriondata);
+        $received = $writer->get_data([get_string('privacy:export:intrecip', 'local_datacurso_heatmap')]);
+        $this->assertCount(1, $received->received);
+
+        /** @var \core_privacy\tests\request\content_writer $other */
+        $other = writer::with_context(\context_course::instance($courses[1]->id));
+        $this->assertFalse($other->has_any_data());
+    }
+
+    /**
+     * Course erasure empties every user-data table for that course and leaves the other course
+     * alone. The intervention rows stay as aggregates, but nobody is identifiable on them.
+     */
+    public function test_delete_data_for_all_users_in_context_covers_every_table(): void {
+        [$users, $courses] = $this->seed_matrix();
+
+        provider::delete_data_for_all_users_in_context(\context_course::instance($courses[0]->id));
+
+        $this->assertEquals([
+            'logs' => $this->labels([[$courses[1], $users[0]], [$courses[1], $users[1]]]),
+            'daily' => $this->labels([[$courses[1], $users[0]], [$courses[1], $users[1]]]),
+            'interventions' => $this->labels([
+                [$courses[0], null], [$courses[0], null], [$courses[1], $users[0]], [$courses[1], $users[1]],
+            ]),
+            'intrecip' => $this->labels([[$courses[1], $users[0]], [$courses[1], $users[1]]]),
+        ], $this->matrix_remaining());
+    }
+
+    /** One user's erasure in one course touches only that user's rows there. */
+    public function test_delete_data_for_user_covers_every_table(): void {
+        [$users, $courses] = $this->seed_matrix();
+
+        provider::delete_data_for_user(new approved_contextlist($users[0], 'local_datacurso_heatmap',
+            [\context_course::instance($courses[0]->id)->id]));
+
+        $this->assertEquals([
+            'logs' => $this->labels([[$courses[0], $users[1]], [$courses[1], $users[0]], [$courses[1], $users[1]]]),
+            'daily' => $this->labels([[$courses[0], $users[1]], [$courses[1], $users[0]], [$courses[1], $users[1]]]),
+            'interventions' => $this->labels([
+                [$courses[0], null], [$courses[0], $users[1]], [$courses[1], $users[0]], [$courses[1], $users[1]],
+            ]),
+            'intrecip' => $this->labels([[$courses[0], $users[1]], [$courses[1], $users[0]], [$courses[1], $users[1]]]),
+        ], $this->matrix_remaining());
+    }
+
+    /** Bulk erasure of an approved list touches only those users, in the approved course. */
+    public function test_delete_data_for_users_covers_every_table(): void {
+        [$users, $courses] = $this->seed_matrix();
+
+        provider::delete_data_for_users(new approved_userlist(\context_course::instance($courses[1]->id),
+            'local_datacurso_heatmap', [$users[1]->id]));
+
+        $this->assertEquals([
+            'logs' => $this->labels([[$courses[0], $users[0]], [$courses[0], $users[1]], [$courses[1], $users[0]]]),
+            'daily' => $this->labels([[$courses[0], $users[0]], [$courses[0], $users[1]], [$courses[1], $users[0]]]),
+            'interventions' => $this->labels([
+                [$courses[0], $users[0]], [$courses[0], $users[1]], [$courses[1], $users[0]], [$courses[1], null],
+            ]),
+            'intrecip' => $this->labels([[$courses[0], $users[0]], [$courses[0], $users[1]], [$courses[1], $users[0]]]),
+        ], $this->matrix_remaining());
     }
 
     /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
