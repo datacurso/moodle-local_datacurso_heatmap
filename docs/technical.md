@@ -1,6 +1,6 @@
 # DataCurso Heatmap: technical reference
 
-This document is for developers and system administrators. It describes version 1.0.0 (`2026100500`). Every file reference points to that release. Behaviour for teachers and administrators is described in [how-it-works.md](how-it-works.md).
+This document is for developers and system administrators. It describes version 1.0.1 (`2026100501`). Every file reference points to that release. The resource measurements were taken on 1.0.0; see [Resource consumption](#resource-consumption) for why they still apply. Behaviour for teachers and administrators is described in [how-it-works.md](how-it-works.md).
 
 [Leer en español](technical.es.md)
 
@@ -133,7 +133,7 @@ flowchart TD
    - runs the snapshot prebuild stage with the time left (`aggregator.php:121-130`).
    Every merge and its watermark move commit in one transaction, so a rerun never counts twice (test `aggregator_test::test_rerun_same_batch_no_double_count`).
 3. **Snapshots.** `snapshot_builder::run_stage()` (`classes/local/snapshot_builder.php:265-315`) takes courses whose report was viewed within `snapshotkeepdays` and that are dirty or not built today, most dirty and most recently viewed first, syncs their grade fingerprints and builds the standard bundle for each until the deadline or until no compute slot is free. The bundle is 10 rows for group 0: `matrix` for `start180`, `last30`, `last7`, `prev30`; `findings` for `start180`, `last30`, `last7`; `calgrid`, `caltrend` and `cohortmeta` (`snapshot_builder.php:38-44`, `95-118`).
-4. **Serving.** `snapshot::fetch()` (`classes/local/snapshot.php:197-273`) serves a row when its `datarev`, `cacherev`, `settingshash` and window match. A row that no longer matches is served with its age and a rebuild is queued. A missing row is computed inline through `compute_guard` when the window is 31 days or less and a slot is free, otherwise an ad hoc build is queued and the tab shows "Calculating…". `compute_guard` holds one of `computeslots` global locks plus a per-key lock, both with timeout 0 (`classes/local/compute_guard.php:59-99`). The poll endpoint `ajax/snapshot_status.php` builds at most one missing key per poll (`snapshot.php:299-334`). Exports and the weekly summary never compute: they read in serve-only mode (`snapshot.php:59`, `classes/local/export/request.php`, `classes/local/digest.php:354-367`).
+4. **Serving.** `snapshot::fetch()` (`classes/local/snapshot.php:197-273`) serves a row when its `datarev`, `cacherev`, `settingshash` and window match. A row that no longer matches is served with its age and a rebuild is queued. A missing row is computed inline through `compute_guard` when the window is 31 days or less and a slot is free, otherwise an ad hoc build is queued and the tab shows "Calculating…". `compute_guard` holds one of `computeslots` global locks plus a per-key lock, both with timeout 0 (`classes/local/compute_guard.php:59-99`). The poll endpoint `ajax/snapshot_status.php` builds at most one missing key per poll (`snapshot.php:299-334`). Exports and the weekly summary never compute: they read in serve-only mode (`snapshot.php:59`, `classes/local/export/request.php`, `classes/local/digest.php:354-367`). The report's "Data from ... ago" label uses `state::data_current_as_of()`: the older of the oldest served snapshot's `builtat` and the aggregation's `lastrun`, or no label ("unknown") when no run is recorded (`classes/local/state.php:102-105`, `classes/output/report_page.php:716-734`). The institutional page applies the same rule to its `catsnap` build time (`classes/output/institutional_page.php:160-169`).
 5. **Institutional.** `institutional_build_task` runs at 03:15 (`db/tasks.php:60-71`). It builds per-course `inst:last30` and `inst:prev30` rows in `snap`, `institutionalbatch` courses at a time, under `institutionaltimelimit` and the shared compute slots, and continues with a deduplicated ad hoc task. When a scope is complete it folds each category into `catsnap` (`classes/local/institutional/builder.php`). The page reads `catsnap` only (`classes/output/institutional_page.php`).
 6. **Retention.** `purge_logs` deletes raw rows older than `retentiondays`, but only rows already merged: `id <= wm_rawid` and `timecreated < wm_hour` (`classes/task/purge_logs.php:119-148`). It deletes `daily`, `hourly` and `frustkind` rows older than `aggretentiondays` (`purge_logs.php:72-103`), in batches of 1000 ids.
 
@@ -146,12 +146,12 @@ All tables are created from `db/install.xml`. Only `logs`, `daily`, `intrecip` a
 | `local_datacurso_heatmap_logs` | One accepted tracker event | `courseid`, `userid`, `cmid`, `eventid` (unique per user), `event_type`, `value`, `timecreated` (server time), `element_kind` | `retentiondays` (default 14), only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
 | `local_datacurso_heatmap_daily` | One user, one course module (0 = course page), one UTC day | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; unique (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (default 365) | `aggregator` | report, findings, calendar trend, institutional build, follow-ups, privacy provider |
 | `local_datacurso_heatmap_hourly` | One course or group, one closed UTC hour, with activity | `courseid`, `groupid` (0 = whole course), `hourstart`, `activeusers`, `seconds` | `aggretentiondays` | `aggregator` | 7x24 calendar |
-| `local_datacurso_heatmap_frustkind` | One course module, one UTC day, one element kind | `courseid`, `cmid`, `day`, `elementkind`, `rage`, `dead` | `aggretentiondays` | `aggregator` | Not read by any 1.0.0 report screen (only written, purged and deleted) |
+| `local_datacurso_heatmap_frustkind` | One course module, one UTC day, one element kind | `courseid`, `cmid`, `day`, `elementkind`, `rage`, `dead` | `aggretentiondays` | `aggregator` | Not read by any 1.0.1 report screen (only written, purged and deleted) |
 | `local_datacurso_heatmap_state` | One named value | `name` (unique), `value`. Names include `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Kept | aggregator, purge, digest, institutional | Same, health panel |
 | `local_datacurso_heatmap_snap` | One prebuilt view payload | `courseid`, `groupid`, `viewkey`, `variant` (timezone, or timezone and language for findings), window, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, refused above 1 MB), `builtat`, `buildms` | Custom-range rows: 1 day. Other teacher rows: deleted when the course was not viewed for 2 x `snapshotkeepdays`. `inst:*` rows: by the institutional build | `snapshot`, `snapshot_builder`, institutional builder | Report, exports, digest, institutional build |
 | `local_datacurso_heatmap_crev` | One course | `courseid` (unique), `datarev`, `dirty`, `gradefp`, `lastviewed` (written at most once per hour), `lastbuilt` | Deleted with the course | aggregator, snapshot layer, `refresh` | Snapshot layer, prebuild stage, digest |
 | `local_datacurso_heatmap_catsnap` | One category, one window id, one timezone | `categoryid`, `viewkey`, `variant`, window, `settingshash`, `payload`, `lastviewed` | Rows of deleted or long-unviewed categories are purged by the nightly build | `rollup` | Institutional page and export |
-| `local_datacurso_heatmap_interventions` | One follow-up message sent | `courseid`, `cmid`, `criterion`, `criteriondata` (JSON window and group, no student ids), `senderid`, `recipientcount`, `returnedcount`, `timecreated`, `closedat` | Kept. `senderid` set to 0 on the sender's privacy deletion | `intervention::send()`, aggregator | Report detail panel, privacy provider |
+| `local_datacurso_heatmap_interventions` | One follow-up message sent | `courseid`, `cmid`, `criterion`, `criteriondata` (JSON window and group, no student ids), `senderid`, `recipientcount`, `returnedcount`, `timecreated`, `closedat` | Kept. `senderid` set to 0 on the sender's privacy deletion, on a privacy erasure of the whole course, and on a consent withdrawal with deletion | `intervention::send()`, aggregator | Report detail panel, privacy provider |
 | `local_datacurso_heatmap_intrecip` | One recipient of one follow-up | `interventionid`, `userid`, `returnedat` | Deleted when the follow-up closes after 7 days | `intervention::send()`, aggregator | Aggregator, privacy provider |
 
 Source: `db/install.xml:6-218`. Retention: `classes/task/purge_logs.php`, `classes/local/snapshot_builder.php:326-347`, `classes/local/aggregator.php:473-517`. Course deletion removes the course's rows from `logs`, `daily`, `hourly`, `frustkind`, `interventions`, `intrecip`, `snap` and `crev` (`classes/observer.php:46-74`).
@@ -236,7 +236,9 @@ Defaults come from `classes/local/config.php` and are the values `settings.php` 
 
 ### Environment and method
 
-All numbers in this section were measured on 4 October 2026 on one isolated test stack, with the 1.0.0 release ZIP (SHA-256 `e7022b34b655434b8f95867b1fb66a722c52a2eb473038b622dff924c1a13a95`, same plugin code as `main@2e5043f`):
+All numbers in this section were measured on 1.0.0, not on 1.0.1. `git diff origin/main origin/fix/1.0.1 --stat` lists changes only in `classes/local/state.php` (a new helper), `classes/local/userdata.php`, `classes/privacy/provider.php`, `classes/output/report_page.php`, `classes/output/institutional_page.php`, the language files, `version.php`, `CHANGES.md` and tests. The tracker (`amd/`), the endpoints (`ajax/`), `ingestor.php`, `aggregator.php`, the snapshot classes and `db/` did not change. One difference touches a measured page: in 1.0.1 the report's freshness label reads `lastrun` from the state table (`state.php:102-105`), so a report page load in 1.0.1 may make one more DB read than the counts below show. They were not measured again.
+
+The measurements were taken on 4 October 2026 on one isolated test stack, with the 1.0.0 release ZIP (SHA-256 `e7022b34b655434b8f95867b1fb66a722c52a2eb473038b622dff924c1a13a95`, same plugin code as `main@2e5043f`):
 
 - Moodle 5.1.7+ (Build 20260928), PHP 8.3.35, PostgreSQL 16.15, nginx and php-fpm in Docker on WSL2, host with 12 vCPU and 32 GB RAM.
 - Fresh database for each phase, plugin installed with its defaults.
@@ -317,16 +319,17 @@ Follow-up messages and the weekly summary are handed to Moodle's `message_send()
 
 ## Privacy API
 
-`classes/privacy/provider.php` implements the metadata provider, the plugin request provider, the userlist provider and the user preference provider (`provider.php:60-64`).
+`classes/privacy/provider.php` implements the metadata provider, the plugin request provider, the userlist provider and the user preference provider (`provider.php:61-65`).
 
-**Declared:** `logs` (all columns), `daily` (all columns), `interventions` (as sender), `intrecip` (as recipient), the `local_datacurso_heatmap_digestweek` user preference, and a link to `core_message` (`provider.php:111-160`).
+**Declared:** every column except `id` of `logs`, `daily` (including `timemodified`), `interventions` (including `criteriondata`, the rule's date window and group) and `intrecip`, the `local_datacurso_heatmap_digestweek` user preference, and a link to `core_message` (`provider.php:112-163`).
 
-**Export** (`provider.php:233-398`), per course context: the user's raw events and daily rows (paged, 500 rows per page), the follow-ups they sent (counts only, no recipients), and the open follow-ups they received. The digest preference is exported as a user preference.
+**Export** (`provider.php:236-402`), per course context: the user's raw events and daily rows (paged, 500 rows per page), the follow-ups they sent (activity, rule, `criteriondata` and counts, no recipients), and the open follow-ups they received. A course where the user only sent follow-ups is found too (`provider.php:186-225`). The digest preference is exported as a user preference.
 
 **Delete:**
 
 - *One user in some courses* and *some users in one course*: deletes their `logs` and `daily` rows, sets `senderid = 0` on their sent follow-ups, deletes their `intrecip` rows, and deletes the course's snapshot rows and bumps its revision (`classes/local/userdata.php`, `delete_users_in_course`).
-- *All users in a course*: deletes the course's `logs`, `daily` and `intrecip` rows and all its snapshot and revision rows. The `interventions` rows of the course are kept unchanged (`provider.php:403-429`).
+- *All users in a course*: deletes the course's `logs`, `daily` and `intrecip` rows and all its snapshot and revision rows. The course's `interventions` rows are kept, because they hold counts and no message text, and their `senderid` is set to 0 (`provider.php:404-436`, `classes/local/userdata.php:125-134`).
+- *Consent withdrawal* (`classes/task/consent_withdrawn_adhoc.php`) walks every course with the user's data, including courses where the user only sent follow-ups (`userdata.php:142-174`), and with "delete" chosen applies the same per-user deletion there.
 
 `hourly`, `frustkind`, `snap` and `catsnap` hold no user ids and are not declared.
 
@@ -336,7 +339,7 @@ Follow-up messages and the weekly summary are handed to Moodle's `message_send()
 
 ## Compatibility tested
 
-The 1.0.0 release (commit `963e43a`, same plugin code as `main@2e5043f`) passed the release matrix on these four combinations: fresh install with a clean database schema check, the Moodle plugin validator, PHPUnit (812 tests, 0 failures, 0 errors, 2 skipped on each), HTTP smoke tests of the report tabs, the report and institutional exports, the institutional view and the documents page, uninstall and the upgrade from 0.10.1.
+The matrix below was run on 1.0.0, not on 1.0.1. No matrix run of 1.0.1 is recorded. The 1.0.0 release (commit `963e43a`, same plugin code as `main@2e5043f`) passed the release matrix on these four combinations: fresh install with a clean database schema check, the Moodle plugin validator, PHPUnit (812 tests, 0 failures, 0 errors, 2 skipped on each), HTTP smoke tests of the report tabs, the report and institutional exports, the institutional view and the documents page, uninstall and the upgrade from 0.10.1.
 
 | Moodle | Database | PHP |
 |---|---|---|

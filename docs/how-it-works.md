@@ -1,6 +1,6 @@
 # How DataCurso Heatmap works
 
-This guide is for site administrators and teachers. It describes what version 1.0.0 shows, where the numbers come from and what it hides on purpose. The developer and sysadmin view is in [technical.md](technical.md).
+This guide is for site administrators and teachers. It describes what version 1.0.1 shows, where the numbers come from and what it hides on purpose. The developer and sysadmin view is in [technical.md](technical.md).
 
 [Leer en español](how-it-works.es.md)
 
@@ -90,7 +90,7 @@ A list of automatic observations about the period, grouped by severity. See [Fin
 
 ### Freshness and the refresh button
 
-The report shows "Data from ... ago", which is the age of the oldest prepared view on the page, counted from when that view was built. When no prepared view was used, it shows "Updated ... ago", counted from the last run of the merge task. The **Refresh now** button asks Moodle to run the merge task as soon as cron picks it up. It can be used once every 5 minutes per course.
+The report shows "Data from ... ago". The age is counted from the older of two moments: when the oldest prepared view on the page was built, and when the merge task last completed a run. A view built today from totals that have not been merged for days therefore shows its real age. When no prepared view was used, the report shows "Updated ... ago", counted from the last run of the merge task. If the merge task has never run, it says "Data freshness unknown yet." The **Refresh now** button asks Moodle to run the merge task as soon as cron picks it up. It can be used once every 5 minutes per course.
 
 Some views are prepared in advance. When a view is not ready yet, the tab shows "Calculating…" and loads by itself when the view is ready. While the tab waits, it checks every 5 seconds and tries to build one missing view itself on each check, so it does not depend on cron for that. After 36 checks (about 3 minutes) it stops and shows a message.
 
@@ -157,6 +157,8 @@ Each course gets one status per 30-day window, the first that applies:
 Only "No activity" and "Active" courses add numbers to the totals. When the totals cover fewer students than the minimum, the figures are replaced by "Too little data". No teacher or student names appear anywhere in this view.
 
 The page never calculates anything when it is opened. The data is rebuilt every night at 03:15, server time, for categories that someone opened in the last 14 days (the *Snapshot prebuild window* setting), or for every category once someone opened the whole-site page in that time. The first time a category is opened, the page queues a build and shows "Calculating…" until it is done.
+
+The page shows "Updated ... ago", counted from the older of two moments: when the category's figures were built, and when the merge task last completed a run. While the figures are being prepared, or if the merge task has never run, it says "Data freshness unknown yet."
 
 ## Privacy protections
 
@@ -242,6 +244,7 @@ From the detail panel of an activity, a user with `local/datacurso_heatmap:inter
 - Messages go through Moodle messaging as "Teacher follow-up intervention", by default as a notification and by email.
 - For 7 days the plugin watches whether each recipient comes back to the course. After that it keeps only "N contacted, M came back" and deletes the per-student follow-up rows. That history is visible next to the button.
 - Each sending is logged as an `intervention_sent` event, with the number of recipients but not their names.
+- The stored record of a sending holds the activity, the rule, the date window and group, the sender and the counts. It does not store the subject or the text. When a course's data is erased with Moodle's privacy tools, these records stay with their counts and the sender is removed.
 
 ## What administrators configure
 
@@ -293,7 +296,7 @@ Capabilities and their default roles:
 Almost everything after the click depends on Moodle's scheduled tasks. If cron stops:
 
 - The tracker keeps sending and the server keeps storing raw events.
-- Nothing new reaches the report, because the merge task does not run. The report keeps showing the data merged up to the last run. Its "Data from ... ago" text counts from when a view was built, not from the last merge, so a view built today from old totals still looks recent. The **Data health** tab shows when the merge last ran.
+- Nothing new reaches the report, because the merge task does not run. The report keeps showing the data merged up to the last run. Its "Data from ... ago" text is never newer than that last run, so the age it shows keeps growing. The **Data health** tab also shows when the merge last ran.
 - The **Refresh now** button queues a task that also needs cron.
 - Views that are missing are still built when a teacher opens or waits on a tab. Views that are out of date keep being shown with their age, because their rebuild runs in the background.
 - Raw events are never deleted, so the raw events table keeps growing. The retention task also needs cron, and it only deletes events that the merge has already processed.
@@ -308,4 +311,4 @@ Almost everything after the click depends on Moodle's scheduled tasks. If cron s
 - **Views need the standard log.** If `logstore_standard` is disabled, views are not recorded and the report says the data is partial.
 - **Not inside frames.** The tracker does not start when the activity page is loaded inside an iframe.
 - **One tracker per page.** Each open activity page runs its own tracker and sends on its own.
-- **AI analysis is not available.** The report shows an "AI analysis" card. In 1.0.0 the analysis is not implemented, and the button only answers that it is not available on the site yet.
+- **AI analysis is not available.** The report shows an "AI analysis" card. In 1.0.1 the analysis is not implemented, and the button only answers that it is not available on the site yet.

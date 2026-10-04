@@ -1,6 +1,6 @@
 # Cómo funciona DataCurso Heatmap
 
-Esta guía es para administradores del sitio y docentes. Describe qué muestra la versión 1.0.0, de dónde salen los números y qué oculta a propósito. La mirada para desarrolladores y administradores de sistemas está en [technical.es.md](technical.es.md).
+Esta guía es para administradores del sitio y docentes. Describe qué muestra la versión 1.0.1, de dónde salen los números y qué oculta a propósito. La mirada para desarrolladores y administradores de sistemas está en [technical.es.md](technical.es.md).
 
 [Read in English](how-it-works.md)
 
@@ -90,7 +90,7 @@ Una lista de observaciones automáticas sobre el período, agrupadas por graveda
 
 ### Antigüedad de los datos y el botón Actualizar ahora
 
-El reporte muestra "Datos de hace ...", que es la antigüedad de la vista preparada más vieja de la página, contada desde que esa vista se armó. Cuando no se usó ninguna vista preparada, muestra "Actualizado ...", contado desde la última ejecución de la tarea de combinación. El botón **Actualizar ahora** le pide a Moodle que corra la tarea de combinación apenas la tome el cron. Se puede usar una vez cada 5 minutos por curso.
+El reporte muestra "Datos de hace ...". La antigüedad se cuenta desde el más viejo de dos momentos: cuando se armó la vista preparada más vieja de la página y cuando la tarea de combinación completó su última ejecución. Así, una vista armada hoy con totales que hace días no se combinan muestra su antigüedad real. Cuando no se usó ninguna vista preparada, muestra "Actualizado ...", contado desde la última ejecución de la tarea de combinación. Si la tarea de combinación nunca corrió, dice "Todavía no se conoce la antigüedad de los datos." El botón **Actualizar ahora** le pide a Moodle que corra la tarea de combinación apenas la tome el cron. Se puede usar una vez cada 5 minutos por curso.
 
 Algunas vistas se preparan de antemano. Cuando una vista todavía no está lista, la pestaña muestra "Calculando…" y se carga sola cuando la vista está lista. Mientras espera, consulta cada 5 segundos y en cada consulta intenta armar ella misma una vista faltante, así que para eso no depende del cron. Después de 36 consultas (unos 3 minutos) deja de esperar y muestra un mensaje.
 
@@ -157,6 +157,8 @@ Cada curso recibe un estado por cada ventana de 30 días, el primero que corresp
 Solo los cursos "Sin actividad" y "Activo" suman números a los totales. Cuando los totales cubren menos estudiantes que el mínimo, las cifras se reemplazan por "Pocos datos". En esta vista no aparece el nombre de ningún docente ni estudiante.
 
 La página nunca calcula nada al abrirse. Los datos se reconstruyen todas las noches a las 03:15, hora del servidor, para las categorías que alguien abrió en los últimos 14 días (la opción *Ventana de precálculo de instantáneas*), o para todas las categorías si en ese tiempo alguien abrió la página de todo el sitio. La primera vez que se abre una categoría, la página encola una construcción y muestra "Calculando…" hasta que termina.
+
+La página muestra "Actualizado ...", contado desde el más viejo de dos momentos: cuando se armaron las cifras de la categoría y cuando la tarea de combinación completó su última ejecución. Mientras las cifras se preparan, o si la tarea de combinación nunca corrió, dice "Todavía no se conoce la antigüedad de los datos."
 
 ## Protecciones de privacidad
 
@@ -242,6 +244,7 @@ Desde el panel de detalle de una actividad, un usuario con `local/datacurso_heat
 - Los mensajes salen por la mensajería de Moodle como "Intervención de seguimiento docente", por defecto como notificación y por correo.
 - Durante 7 días el plugin observa si cada destinatario vuelve al curso. Después guarda solo "N contactados, M volvieron" y borra las filas de seguimiento por estudiante. Ese historial se ve junto al botón.
 - Cada envío queda registrado como un evento `intervention_sent`, con la cantidad de destinatarios pero sin sus nombres.
+- El registro guardado de un envío tiene la actividad, la regla, la ventana de fechas y el grupo, el remitente y los conteos. No guarda el asunto ni el texto. Cuando se borran los datos de un curso con las herramientas de privacidad de Moodle, estos registros quedan con sus conteos y se quita el remitente.
 
 ## Qué configura el administrador
 
@@ -293,7 +296,7 @@ Capacidades y sus roles por defecto:
 Casi todo lo que pasa después del clic depende de las tareas programadas de Moodle. Si el cron se detiene:
 
 - El tracker sigue enviando y el servidor sigue guardando eventos crudos.
-- No llega nada nuevo al reporte, porque la tarea de combinación no corre. El reporte sigue mostrando lo combinado hasta la última ejecución. Su texto "Datos de hace ..." cuenta desde que se armó una vista, no desde la última combinación, así que una vista armada hoy con totales viejos igual parece reciente. La pestaña **Salud de datos** muestra cuándo corrió la última combinación.
+- No llega nada nuevo al reporte, porque la tarea de combinación no corre. El reporte sigue mostrando lo combinado hasta la última ejecución. Su texto "Datos de hace ..." nunca es más nuevo que esa última ejecución, así que la antigüedad que muestra sigue creciendo. La pestaña **Salud de datos** también muestra cuándo corrió la última combinación.
 - El botón **Actualizar ahora** encola una tarea que también necesita el cron.
 - Las vistas que faltan se siguen armando cuando un docente abre una pestaña o espera en ella. Las vistas desactualizadas se siguen mostrando con su antigüedad, porque se reconstruyen en segundo plano.
 - Los eventos crudos nunca se borran, así que la tabla de eventos crudos sigue creciendo. La tarea de retención también necesita el cron, y solo borra eventos que la combinación ya procesó.
@@ -308,4 +311,4 @@ Casi todo lo que pasa después del clic depende de las tareas programadas de Moo
 - **Las vistas necesitan el log estándar.** Si `logstore_standard` está deshabilitado, no se registran vistas y el reporte avisa que los datos son parciales.
 - **No dentro de marcos.** El tracker no arranca cuando la página de la actividad se carga dentro de un iframe.
 - **Un tracker por página.** Cada página de actividad abierta corre su propio tracker y envía por su cuenta.
-- **El análisis con IA no está disponible.** El reporte muestra una tarjeta "Análisis con IA". En la 1.0.0 el análisis no está implementado, y el botón solo responde que todavía no está disponible en el sitio.
+- **El análisis con IA no está disponible.** El reporte muestra una tarjeta "Análisis con IA". En la 1.0.1 el análisis no está implementado, y el botón solo responde que todavía no está disponible en el sitio.
