@@ -23,6 +23,7 @@ use local_datacurso_heatmap\local\intervention;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\state;
 
 /**
  * Assembles the report page: the report's own course map (no iframe) with heat values attached
@@ -705,7 +706,9 @@ final class report_page implements \renderable, \templatable {
     /**
      * Freshness label from the snapshots actually served this request
      * ({@see snapshot::served()}): the OLDEST builtat wins, since the page is only as fresh as its
-     * stalest tab. Ages under a minute are shown as one minute rather than "now ago".
+     * stalest tab, and it is never newer than the last completed aggregation
+     * ({@see state::data_current_as_of()}). Ages under a minute are shown as one minute rather
+     * than "now ago".
      *
      * @return array Either empty (keep the caller's own lastrun-based fallback) or
      *               {freshnesstext: string, freshnessstale: bool}.
@@ -718,7 +721,11 @@ final class report_page implements \renderable, \templatable {
         if (!$served) {
             return [];
         }
-        $oldest = min(array_column($served, 'builtat'));
+        $oldest = state::data_current_as_of(min(array_column($served, 'builtat')));
+        if ($oldest <= 0) {
+            // No aggregation has completed yet: claim no age, the caller shows "unknown".
+            return [];
+        }
         $stale = in_array(true, array_column($served, 'stale'), true);
         return [
             'freshnesstext' => self::format_ago(max(MINSECS, time() - $oldest)),

@@ -189,6 +189,24 @@ final class userdata_test extends \advanced_testcase {
     }
 
     /**
+     * courses_for_user() also lists a course where the user only sent interventions.
+     *
+     * @return void
+     */
+    public function test_courses_for_user_includes_sender_only_courses(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => 0, 'criterion' => 'x', 'criteriondata' => '{}',
+            'senderid' => $user->id, 'recipientcount' => 1, 'timecreated' => 1,
+        ]);
+
+        $this->assertSame([(int) $course->id], userdata::courses_for_user((int) $user->id));
+    }
+
+    /**
      * The legacy purge of one course removes only the users the consent filter rejects.
      *
      * @return void

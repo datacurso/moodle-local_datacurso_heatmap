@@ -48,8 +48,9 @@ use local_datacurso_heatmap\local\userdata;
  * without identifying anyone.
  *
  * `local_datacurso_heatmap_interventions` and `local_datacurso_heatmap_intrecip` ARE registered: an
- * intervention's `senderid` is personal data (anonymized to 0 on that user's own deletion — the
- * row's aggregate N/M counts are never personal and are never deleted), and `intrecip` rows are
+ * intervention's `senderid` is personal data (anonymized to 0 on that user's own deletion and on
+ * a course-wide erasure — the row's aggregate N/M counts are never personal and are never
+ * deleted), and `intrecip` rows are
  * personal data for as long as they exist at all (the 7-day follow-up window; the intervention
  * aggregator purges them once it closes).
  *
@@ -132,12 +133,14 @@ class provider implements
             'views' => 'privacy:metadata:daily:views',
             'rageclicks' => 'privacy:metadata:daily:rageclicks',
             'deadclicks' => 'privacy:metadata:daily:deadclicks',
+            'timemodified' => 'privacy:metadata:daily:timemodified',
         ], 'privacy:metadata:daily');
 
         $collection->add_database_table(self::INTERVENTIONS_TABLE, [
             'courseid' => 'privacy:metadata:interventions:courseid',
             'cmid' => 'privacy:metadata:interventions:cmid',
             'criterion' => 'privacy:metadata:interventions:criterion',
+            'criteriondata' => 'privacy:metadata:interventions:criteriondata',
             'senderid' => 'privacy:metadata:interventions:senderid',
             'recipientcount' => 'privacy:metadata:interventions:recipientcount',
             'returnedcount' => 'privacy:metadata:interventions:returnedcount',
@@ -343,6 +346,7 @@ class provider implements
             $sent[] = (object) [
                 'cmid' => (int) $record->cmid,
                 'criterion' => $record->criterion,
+                'criteriondata' => $record->criteriondata,
                 // get_records() returns raw DB values: MySQL/MariaDB hand these back as PHP strings
                 // for integer columns, so exported data would carry '3' instead of 3. Cast
                 // explicitly, same convention as every other numeric field this plugin reads out of
@@ -400,8 +404,10 @@ class provider implements
     /**
      * Erase all users' events in a course, never in a parent/system context.
      *
-     * Interventions are never deleted here (their aggregate N/M counts are not personal data),
-     * only the transitory, genuinely-personal `intrecip` rows for this course's interventions.
+     * Interventions rows are kept, because their aggregate counts are not personal data, but their
+     * sender is anonymised to 0, exactly as when a single sender is erased. The transitory
+     * `intrecip` rows of this course's interventions are deleted. The intervention rows hold no
+     * message text, only the criterion and the window.
      *
      * @param \context $context Approved context.
      * @return void
@@ -422,6 +428,7 @@ class provider implements
             if ($interventionids) {
                 $DB->delete_records_list(self::INTRECIP_TABLE, 'interventionid', $interventionids);
             }
+            userdata::anonymise_senders_in_course((int) $context->instanceid);
         }
         // Report-snapshots: every persisted aggregate of this course was built from the rows just
         // erased (k-anonymous, no userids, so no metadata entry -- but never servable again).

@@ -120,6 +120,25 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
         }
     }
 
+    /** A user who only SENT an intervention in a course is anonymised there on withdrawal. */
+    public function test_withdrawal_anonymises_a_sender_only_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_user();
+        $ivid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => 0, 'criterion' => 'x', 'criteriondata' => '{}',
+            'senderid' => $teacher->id, 'recipientcount' => 1, 'timecreated' => 1,
+        ]);
+        $version = $this->create_consent_policy();
+        $this->decline_policy($version->get('id'), (int) $teacher->id);
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+
+        $this->run_task((int) $teacher->id);
+
+        $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $ivid]));
+    }
+
     /** deleteonwithdrawal = 0: data is kept, snapshots are only invalidated. */
     public function test_keep_only_invalidates(): void {
         global $DB;

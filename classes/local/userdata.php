@@ -114,6 +114,26 @@ final class userdata {
     }
 
     /**
+     * Anonymise the sender of every intervention in one course.
+     *
+     * Same treatment a single sender gets in {@see self::delete_users_in_course()}: the row stays
+     * (its recipient and return counts are not personal data) but no longer names anyone.
+     *
+     * @param int $courseid Course id.
+     * @return void
+     */
+    public static function anonymise_senders_in_course(int $courseid): void {
+        global $DB;
+        if (!self::interventions_tables_exist()) {
+            return;
+        }
+        $DB->execute(
+            'UPDATE {' . self::INTERVENTIONS_TABLE . '} SET senderid = 0 WHERE courseid = :courseid AND senderid <> 0',
+            ['courseid' => $courseid]
+        );
+    }
+
+    /**
      * Every course holding personal data of one user.
      *
      * @param int $userid User id.
@@ -141,6 +161,12 @@ final class userdata {
                 ['userid' => $userid]
             );
             $ids = array_merge($ids, $ivcourseids);
+            // As the sender: senderid is personal data on the intervention row itself.
+            $sentcourseids = $DB->get_fieldset_sql(
+                'SELECT DISTINCT courseid FROM {' . self::INTERVENTIONS_TABLE . '} WHERE senderid = :userid',
+                ['userid' => $userid]
+            );
+            $ids = array_merge($ids, $sentcourseids);
         }
         $ids = array_values(array_unique(array_map('intval', $ids)));
         sort($ids, SORT_NUMERIC);

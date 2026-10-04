@@ -88,4 +88,19 @@ final class state {
         $transaction->allow_commit();
         return $newvalue;
     }
+
+    /**
+     * The instant the data behind a built view is current as of.
+     *
+     * A view is only as fresh as the older of two things: when it was built, and when the
+     * aggregation last completed a merge (`lastrun`). A view built today from aggregates that cron
+     * has not refreshed for days is days old, whatever its build time says.
+     *
+     * @param int $builtat When the view was built.
+     * @return int Unix timestamp, or 0 when no aggregation has completed yet.
+     */
+    public static function data_current_as_of(int $builtat): int {
+        $lastrun = self::get('lastrun', 0);
+        return $lastrun > 0 ? min($builtat, $lastrun) : 0;
+    }
 }

@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\state;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -147,8 +148,9 @@ final class institutional_page implements \renderable, \templatable {
 
     /**
      * The freshness card text: blank while disabled (nothing was ever built for this view to be
-     * fresh or stale about), "unknown" while pending, else "Updated X ago" from the subtree's own
-     * builtat. There is no on-demand refresh here (R9: the page never computes).
+     * fresh or stale about), "unknown" while pending or while no aggregation has completed, else
+     * "Updated X ago" from the older of the subtree's own builtat and the last aggregation
+     * ({@see state::data_current_as_of()}). There is no on-demand refresh here (R9: the page never computes).
      *
      * @param bool $disabled Whether the kill switch is off.
      * @param bool $pending Whether this category has no catsnap row yet.
@@ -159,10 +161,11 @@ final class institutional_page implements \renderable, \templatable {
         if ($disabled) {
             return '';
         }
-        if ($pending || !$builtat) {
+        $asof = $builtat ? state::data_current_as_of($builtat) : 0;
+        if ($pending || !$asof) {
             return get_string('freshnessunknown', 'local_datacurso_heatmap');
         }
-        return get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $builtat));
+        return get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $asof));
     }
 
     /**
