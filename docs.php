@@ -36,13 +36,16 @@ docs::require_access();
 $doc = required_param('doc', PARAM_ALPHAEXT);
 $download = optional_param('download', 0, PARAM_BOOL);
 
+// The page context must be set before anything formats text: docs::render() calls format_text(),
+// which needs $PAGE->context.
+$PAGE->set_url(new moodle_url('/local/datacurso_heatmap/docs.php', ['doc' => $doc]));
+$PAGE->set_context(context_system::instance());
+
 // Both the whitelist check and the language-fallback lookup happen here; an unknown/unreadable
 // $doc throws moodle_exception('invalidrequest'), same as every other bad request in this plugin.
 $rendered = docs::render($doc);
 $title = get_string(docs::title_key($doc), 'local_datacurso_heatmap');
 
-$PAGE->set_url(new moodle_url('/local/datacurso_heatmap/docs.php', ['doc' => $doc]));
-$PAGE->set_context(context_system::instance());
 $PAGE->set_pagelayout('admin');
 $PAGE->set_title($title);
 $PAGE->set_heading($title);

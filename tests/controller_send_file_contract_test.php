@@ -94,4 +94,27 @@ final class controller_send_file_contract_test extends \basic_testcase {
             );
         }
     }
+
+    /**
+     * No controller may format text or render anything before it has set the page context:
+     * format_text()/format_string() and the renderer all read $PAGE->context, and calling them
+     * first dies with "$PAGE->context was not set" (docs.php did exactly that through
+     * docs::render(), a 500 on every request).
+     */
+    public function test_set_context_comes_before_any_text_formatting_or_rendering(): void {
+        $formatting = '/docs::render\s*\(|format_text\s*\(|format_string\s*\(|->header\s*\(|render_from_template\s*\(|->render\s*\(/';
+        foreach (self::CONTROLLERS as $file) {
+            $source = $this->source($file);
+            $hascontext = preg_match('/\$PAGE->set_context\s*\(/', $source, $context, PREG_OFFSET_CAPTURE);
+            if (!preg_match($formatting, $source, $format, PREG_OFFSET_CAPTURE)) {
+                continue;
+            }
+            $this->assertSame(1, $hascontext, "$file formats or renders text but never sets \$PAGE->context.");
+            $this->assertLessThan(
+                $format[0][1],
+                $context[0][1],
+                "$file calls {$format[0][0]} before \$PAGE->set_context()."
+            );
+        }
+    }
 }
