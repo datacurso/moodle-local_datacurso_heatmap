@@ -339,7 +339,7 @@ Follow-up messages and the weekly summary are handed to Moodle's `message_send()
 
 ## Compatibility tested
 
-The matrix below was run on 1.0.0, not on 1.0.1. No matrix run of 1.0.1 is recorded. The 1.0.0 release (commit `963e43a`, same plugin code as `main@2e5043f`) passed the release matrix on these four combinations: fresh install with a clean database schema check, the Moodle plugin validator, PHPUnit (812 tests, 0 failures, 0 errors, 2 skipped on each), HTTP smoke tests of the report tabs, the report and institutional exports, the institutional view and the documents page, uninstall and the upgrade from 0.10.1.
+Both 1.0.0 and 1.0.1 passed the release matrix on the four combinations below. Each run used the release ZIP and covered a fresh install with a clean database schema check, the Moodle plugin validator, PHPUnit, HTTP smoke tests of the report tabs, the report and institutional exports, the institutional view and the documents page, and uninstall with no leftovers. 1.0.0 (commit `963e43a`) ran 812 tests with 0 failures and 0 errors on each combination and was upgraded from 0.10.1. 1.0.1 (commit `c7a4c31`) ran 827 tests with 0 failures and 0 errors on each, was upgraded from 1.0.0 with existing data, and its freshness label was checked with the last aggregation set three days back. Two tests are skipped on every combination because they need the third-party course formats `format_onetopic` and `format_tiles`.
 
 | Moodle | Database | PHP |
 |---|---|---|

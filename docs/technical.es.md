@@ -339,7 +339,7 @@ Los mensajes de seguimiento y el resumen semanal se entregan a `message_send()` 
 
 ## Compatibilidad probada
 
-La matriz de abajo se corrió con la 1.0.0, no con la 1.0.1. No hay registrada una corrida de la matriz con la 1.0.1. La versión 1.0.0 (commit `963e43a`, mismo código del plugin que `main@2e5043f`) pasó la matriz de la versión en estas cuatro combinaciones: instalación nueva con verificación limpia del esquema de la base de datos, el validador de plugins de Moodle, PHPUnit (812 tests, 0 fallos, 0 errores, 2 omitidos en cada una), pruebas HTTP de las pestañas del reporte, las exportaciones del reporte y de la vista institucional, la vista institucional y la página de documentos, desinstalación y actualización desde la 0.10.1.
+La 1.0.0 y la 1.0.1 pasaron la matriz de la versión en las cuatro combinaciones de abajo. Cada corrida usó el ZIP de la versión y cubrió instalación nueva con verificación limpia del esquema de la base de datos, el validador de plugins de Moodle, PHPUnit, pruebas HTTP de las pestañas del reporte, las exportaciones del reporte y de la vista institucional, la vista institucional y la página de documentos, y desinstalación sin restos. La 1.0.0 (commit `963e43a`) corrió 812 tests con 0 fallos y 0 errores en cada combinación y se actualizó desde la 0.10.1. La 1.0.1 (commit `c7a4c31`) corrió 827 tests con 0 fallos y 0 errores en cada una, se actualizó desde la 1.0.0 con datos existentes, y se verificó la etiqueta de antigüedad con la última agregación atrasada tres días. En todas las combinaciones se omiten dos tests porque necesitan los formatos de curso de terceros `format_onetopic` y `format_tiles`.
 
 | Moodle | Base de datos | PHP |
 |---|---|---|
