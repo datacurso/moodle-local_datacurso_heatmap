@@ -80,6 +80,8 @@ function local_datacurso_heatmap_inject_tracker(): void {
     $PAGE->requires->js_call_amd('local_datacurso_heatmap/tracker', 'init', [[
         'courseid' => (int)$COURSE->id,
         'cmid' => (int)$cm->id,
+        // Only keys the browser-side copy of unsent summaries; the server never trusts it.
+        'userid' => (int)$USER->id,
         'sesskey' => sesskey(),
         'endpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/save_batch.php'))->out(false),
         'interval' => \local_datacurso_heatmap\local\config::flush_interval() * 1000,

@@ -128,6 +128,30 @@ function fakeElement(tagName, attrs = {}, parent = null) {
 
 const sum = (list, key) => list.reduce((total, item) => total + item[key], 0);
 
+/**
+ * A minimal in-memory stand-in for window.localStorage.
+ *
+ * @param {Map} map Backing entries, shareable between two harnesses to model two page visits.
+ * @return {Object}
+ */
+function fakeStorage(map = new Map()) {
+    return {
+        map,
+        get length() {
+            return map.size;
+        },
+        key: index => [...map.keys()][index] ?? null,
+        getItem: key => (map.has(key) ? map.get(key) : null),
+        setItem: (key, value) => map.set(key, String(value)),
+        removeItem: key => map.delete(key),
+    };
+}
+
+const offlineFetch = h => async (url, options) => {
+    h.requests.push({url, options});
+    throw new Error('offline');
+};
+
 for (const [name, code, amd] of [['source', source, false], ['distribution', runtime, true]]) {
     test(name + ': sends one visit summary with the activity, visit id and session key, and no clicks', async () => {
         const h = harness(code, amd);
@@ -404,6 +428,115 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         await new Promise(resolve => setImmediate(resolve));
         await h.tick(20000);
         assert.equal(h.requests.length, 1);
+    });
+
+    // --- Unsent summaries kept in the browser (closing the tab offline) ----------------
+
+    test(name + ': a summary left unsent when the tab closed offline is sent on the next visit', async () => {
+        const map = new Map();
+        const first = harness(code, amd);
+        first.context.window.localStorage = fakeStorage(map);
+        first.context.navigator.onLine = false;
+        first.context.fetch = offlineFetch(first);
+        first.init({cmid: 11, userid: 5});
+        await first.tick(20000);
+        first.scrollTo(1000);
+        first.event('window', 'pagehide');
+        assert.equal(first.beacons.length, 0, 'no beacon is wasted while the browser is offline');
+        assert.equal(map.size, 1);
+
+        const next = harness(code, amd);
+        next.context.window.localStorage = fakeStorage(map);
+        next.init({cmid: 12, userid: 5});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(next.requests.length, 1, 'sent right away on the next visit');
+        const sent = next.visits(0);
+        assert.deepEqual(sent.map(v => [v.cmid, v.seq, v.seconds, v.scroll]), [[11, 1, 20, null], [11, 2, 0, 100]]);
+        assert.equal(sent[0].visitid, first.visits(0)[0].visitid, 'the same visit id, so the server stores it once');
+        assert.equal(map.size, 0, 'acknowledged summaries leave the browser');
+    });
+
+    test(name + ': an acknowledged summary is not kept in the browser', async () => {
+        const map = new Map();
+        const h = harness(code, amd);
+        h.context.window.localStorage = fakeStorage(map);
+        h.init({cmid: 11, userid: 5});
+        await h.tick(20000);
+        assert.equal(h.requests.length, 1);
+        assert.equal(map.size, 0);
+    });
+
+    test(name + ': an exit beacon while online counts as delivered and leaves nothing stored', async () => {
+        const map = new Map();
+        const h = harness(code, amd);
+        h.context.window.localStorage = fakeStorage(map);
+        h.init({cmid: 11, userid: 5});
+        h.scrollTo(1000);
+        h.event('window', 'pagehide');
+        assert.equal(h.beacons.length, 1);
+        assert.equal(map.size, 0);
+    });
+
+    test(name + ': stored summaries of another student or course are never sent', async () => {
+        const map = new Map();
+        const first = harness(code, amd);
+        first.context.window.localStorage = fakeStorage(map);
+        first.context.fetch = offlineFetch(first);
+        first.init({cmid: 11, userid: 5, courseid: 2});
+        await first.tick(20000);
+        for (const overrides of [{userid: 6, courseid: 2}, {userid: 5, courseid: 3}]) {
+            const other = harness(code, amd);
+            other.context.window.localStorage = fakeStorage(map);
+            other.init({cmid: 11, ...overrides});
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(other.requests.length, 0);
+        }
+        assert.equal(map.size, 1);
+    });
+
+    test(name + ': stored summaries older than seven days are dropped, not sent', async () => {
+        const map = new Map();
+        map.set('local_datacurso_heatmap/pending/5/2/cccccccc-cccc-4ccc-8ccc-000000000001', JSON.stringify({
+            updated: Date.now() - 8 * 24 * 3600 * 1000,
+            segments: [{visitid: 'cccccccc-cccc-4ccc-8ccc-000000000001', seq: 1, cmid: 11, seconds: 5, scroll: null, sent: true}],
+        }));
+        const h = harness(code, amd);
+        h.context.window.localStorage = fakeStorage(map);
+        h.init({cmid: 11, userid: 5});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(h.requests.length, 0);
+        assert.equal(map.size, 0);
+    });
+
+    test(name + ': a malformed stored entry is dropped without breaking tracking', async () => {
+        const map = new Map([['local_datacurso_heatmap/pending/5/2/x', '{not json']]);
+        const h = harness(code, amd);
+        h.context.window.localStorage = fakeStorage(map);
+        h.init({cmid: 11, userid: 5});
+        await h.tick(20000);
+        assert.equal(h.requests.length, 1);
+        assert.equal(map.size, 0);
+    });
+
+    test(name + ': browser storage that throws never stops tracking', async () => {
+        const h = harness(code, amd);
+        const fail = () => {
+            throw new Error('SecurityError');
+        };
+        h.context.window.localStorage = {length: 0, key: fail, getItem: fail, setItem: fail, removeItem: fail};
+        h.init({cmid: 11, userid: 5});
+        await h.tick(20000);
+        assert.equal(h.requests.length, 1);
+    });
+
+    test(name + ': without a user id nothing is written to browser storage', async () => {
+        const map = new Map();
+        const h = harness(code, amd);
+        h.context.window.localStorage = fakeStorage(map);
+        h.context.fetch = offlineFetch(h);
+        h.init({cmid: 11});
+        await h.tick(20000);
+        assert.equal(map.size, 0);
     });
 
     // --- Frustration capture (rage/dead clicks) --------------------------------------

@@ -32,7 +32,7 @@ Este documento es para desarrolladores y administradores de sistemas. Describe l
 - el módulo es visible para el usuario y no se está borrando (`lib.php:67`),
 - el control de consentimiento permite al usuario (`lib.php:71`).
 
-El servidor pasa `courseid`, `cmid`, `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php:75-83`).
+El servidor pasa `courseid`, `cmid`, `userid` (solo para identificar la copia en el navegador que se describe abajo), `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php`).
 
 **Qué registra** (`amd/src/tracker.js`): un resumen por visita a la página, nunca una fila por gesto. Los clics no se registran.
 
@@ -48,6 +48,8 @@ El servidor pasa `courseid`, `cmid`, `sesskey`, la URL del endpoint, `interval` 
 Sin el tipo `frustration`, el tracker no tiene ningún escuchador de clics. La frustración solo corre si existe la columna `element_kind` (`classes/local/config.php`, `frustration_schema_ready()`).
 
 **Cuándo envía.** En `visibilitychange` a oculto y en `pagehide` envía con `navigator.sendBeacon`, y si eso falla usa `fetch` con `keepalive`. Mientras la página sigue abierta, cada intervalo de envío corre un envío de respaldo, solo si se midió algo nuevo. Lo medido desde el último envío se cierra en un segmento; un segmento ya transmitido no vuelve a cambiar y se reenvía igual hasta que el servidor lo confirma, así que los reintentos se guardan una sola vez. Como máximo 20 segmentos esperan confirmación; mientras la red sigue fallando, el tiempo nuevo se suma al segmento más reciente que todavía no se transmitió. Al salir de la página se envían todos los segmentos pendientes en una sola solicitud. Una respuesta 400, 401, 403 o 413 descarta los segmentos, y 401 o 403 además detienen el tracker en esa página.
+
+**Resúmenes sin enviar en el navegador.** Los segmentos pendientes también se guardan en `localStorage`, con la clave `local_datacurso_heatmap/pending/<userid>/<courseid>/<visitid>`, y se borran cuando el servidor los confirma. Si se sale de la página mientras el navegador indica que no hay conexión, no se intenta el beacon y los segmentos quedan guardados. La siguiente visita del mismo usuario al mismo curso los envía enseguida, con su id de visita y número de segmento originales, así que un beacon que sí llegó no se cuenta dos veces. Las entradas de más de 7 días, las mal formadas y las de otros usuarios o cursos nunca se envían; si el almacenamiento está bloqueado, lleno o en modo privado, solo se pierde esta protección. Lo guardado es el propio resumen: id de visita, segmento, actividad, segundos, scroll y, si está activada, las lecturas de frustración. El tiempo enviado después de un nuevo inicio de sesión se sigue recortando al tiempo real transcurrido desde el último informe de tiempo del usuario, así que el tiempo de una visita de una sesión anterior puede perderse en parte o del todo; su scroll se conserva.
 
 **Carga.** Un POST con codificación de formulario a `ajax/save_batch.php` con tres campos:
 

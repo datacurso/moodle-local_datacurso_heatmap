@@ -84,6 +84,12 @@ final class lib_test extends \advanced_testcase {
         local_datacurso_heatmap_inject_tracker();
 
         $this->assertContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
+
+        // The user id only keys the browser-side copy of unsent summaries; it is never sent back.
+        $property = new \ReflectionProperty(\page_requirements_manager::class, 'amdjscode');
+        $property->setAccessible(true);
+        $code = implode("\n", (array) $property->getValue($PAGE->requires));
+        $this->assertStringContainsString('"userid":' . (int) $USER->id, $code);
     }
 
     /**
