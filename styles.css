@@ -278,6 +278,11 @@
     display: none;
 }
 
+/* Without JavaScript (core adds body.jsenabled when it runs) the custom range stays usable. */
+body:not(.jsenabled) .local-datacurso-heatmap-customrange {
+    display: flex !important; /* stylelint-disable-line declaration-no-important */
+}
+
 /* "Estudiantes" segmented control: same visually-hidden-radio + styled-label technique as the
    period chips above, but rendered as one joined button group instead of separate pill chips. */
 .local-datacurso-heatmap-segmented {
