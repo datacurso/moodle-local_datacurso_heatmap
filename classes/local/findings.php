@@ -61,8 +61,9 @@ final class findings {
      * Public: part of {@see snapshot}'s `settingshash`, so any future
      * rule/threshold change here automatically invalidates every persisted findings snapshot.
      * 2: adds {@see self::TYPE_MATERIAL_SKIPPED}; v1 rows are served stale while they rebuild.
+     * 3: one severity rule for every finding ({@see self::severity()}).
      */
-    public const RULE_VERSION = 2;
+    public const RULE_VERSION = 3;
 
     /** @var string[] Course-module types treated as "expects full reading" (spec/Low Scroll Depth). */
     private const READING_MODNAMES = ['page', 'book'];
@@ -275,7 +276,7 @@ final class findings {
                 'alcance',
                 round($curpct, 1),
                 round($priorpct, 1),
-                self::severity($droppp, self::SECTION_DROP_PP),
+                self::severity($droppp - self::SECTION_DROP_PP, self::SECTION_DROP_PP),
                 ['contentchange', 'accessissue'],
                 get_string('finding:sectiondrop', 'local_datacurso_heatmap', (object) [
                     'section' => $section['name'], 'droppp' => round($droppp),
@@ -330,7 +331,7 @@ final class findings {
                 'tiempo',
                 round($riskavg),
                 round($highavg),
-                self::severity($highavg - $riskavg, $highavg * self::COHORT_GAP_RATIO),
+                self::severity($highavg * self::COHORT_GAP_RATIO - $riskavg, $highavg * self::COHORT_GAP_RATIO),
                 ['cohortgap', 'readingdifficulty'],
                 get_string('finding:cohortgap', 'local_datacurso_heatmap', (object) [
                     // Note: format_time() returns "now" for 0 seconds (an elapsed-since-instant reading,
@@ -868,7 +869,7 @@ final class findings {
                     'alcance',
                     round($pctb),
                     round($pcta),
-                    self::severity(abs($deltapp), self::TREND_PP),
+                    self::severity(abs($deltapp) - self::TREND_PP, self::TREND_PP),
                     ['trendshift'],
                     get_string('finding:trend' . $direction, 'local_datacurso_heatmap', (object) [
                         'droppp' => round(abs($deltapp)), 'before' => round($pcta), 'after' => round($pctb),
@@ -935,8 +936,11 @@ final class findings {
     }
 
     /**
-     * Map a magnitude (how far past the threshold) to a severity tier: 'info' just past the
-     * threshold, 'warn' at 1.5x, 'high' at 2x or more.
+     * The one severity rule every finding uses: how far a value went past its rule's threshold,
+     * relative to that threshold. 'info' just past it, 'warn' at half the threshold beyond it
+     * (1.5x for a "more than" rule), 'high' at a whole threshold beyond it (2x) or more. Every
+     * caller passes the excess past its own threshold, never the raw size of the change, so the
+     * tiers are comparable across rules and the weekly digest ranks them fairly.
      *
      * @param float $magnitude How far past the threshold this finding is, same unit as $threshold.
      * @param float $threshold The rule's own threshold value.

@@ -86,6 +86,56 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
+     * H31/R38: every rule maps "how far past its own threshold" to the same tiers (info just past,
+     * warn at 1.5x, high at 2x). A trend that just reaches 20pp is info, not high.
+     *
+     * @dataProvider trend_severity_provider
+     * @param int $reachedafter Students (of 10) who reached the activity in the second range.
+     * @param string $expected Expected severity.
+     */
+    public function test_trend_severity_follows_the_shared_rule(int $reachedafter, string $expected): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 2, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $today = intdiv(time(), DAYSECS) * DAYSECS;
+        for ($i = 0; $i < 10; $i++) {
+            $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+            $days = $i < $reachedafter ? [$today - 10 * DAYSECS, $today] : [$today - 10 * DAYSECS];
+            foreach ($days as $day) {
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                    'courseid' => $course->id, 'cmid' => $activity->cmid, 'userid' => $student->id,
+                    'day' => $day, 'views' => 1, 'timemodified' => time(),
+                ]);
+            }
+        }
+
+        $trend = findings::trend(
+            $course,
+            ['start' => $today - 11 * DAYSECS, 'end' => $today - 9 * DAYSECS],
+            ['start' => $today, 'end' => $today + DAYSECS]
+        );
+
+        $this->assertCount(1, $trend);
+        $this->assertSame($expected, $trend[0]['severity']);
+    }
+
+    /**
+     * Trend severity cases: 100% before, so the drop is 100 - 10 * reached points.
+     *
+     * @return array
+     */
+    public static function trend_severity_provider(): array {
+        return [
+            'just past the 20pp threshold' => [8, 'info'],
+            'a 1.5x drop (30pp)' => [7, 'warn'],
+            'a 2x drop or more (40pp)' => [6, 'high'],
+        ];
+    }
+
+    /**
      * A high per-student median scroll depth never fires the finding, whether or not the query
      * correctly keeps every student's row -- this is the companion "should stay quiet" case for
      * the collapse-bug regression above.

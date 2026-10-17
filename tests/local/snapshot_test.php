@@ -203,7 +203,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_rule_version_1_findings_row_is_stale(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->assertSame(2, findings::RULE_VERSION);
+        $this->assertGreaterThanOrEqual(2, findings::RULE_VERSION);
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
         snapshot::fetch('findings', $course, $window['start'], $window['end'], 0, fn() => [['type' => 'v1']]);
