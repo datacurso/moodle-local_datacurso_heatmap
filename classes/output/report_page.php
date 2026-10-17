@@ -1505,13 +1505,15 @@ final class report_page implements \renderable, \templatable {
             array_slice($history, 0, 3)
         );
 
+        // The card counts the students who actually showed frustration, and its average is spread
+        // over those students only (never over everyone who opened the activity).
         $frustrationtext = null;
         $frustrationcount = 0;
         if ($hasfrustration && $row !== null) {
-            $frustrationreach = (int) ($row['frustrationreach'] ?? 0);
-            if ($frustrationreach > 0) {
-                $avgfrustration = (float) ($row['frustration'] ?? 0) / $frustrationreach;
-                $frustrationcount = $frustrationreach;
+            $frustrated = (int) ($row['frustrated'] ?? 0);
+            if ($frustrated > 0) {
+                $avgfrustration = (float) ($row['frustration'] ?? 0) / $frustrated;
+                $frustrationcount = $frustrated;
                 $frustrationtext = get_string(
                     'detail:frustration',
                     'local_datacurso_heatmap',
