@@ -41,7 +41,7 @@ El servidor pasa `courseid`, `cmid`, `sesskey`, la URL del endpoint, `interval` 
 | `visitid` | UUID aleatorio creado al cargar la página |
 | `seq` | Número de segmento dentro de la visita, desde 1 |
 | `cmid` | La actividad de la página, o nulo |
-| `seconds` | Segundos activos enteros medidos en este segmento. El tiempo se acumula solo con la página visible y con foco, hasta `idle` ms después de la última interacción (scroll, pulsación del puntero, tecla), y un segmento tiene como máximo 3600 |
+| `seconds` | Segundos activos enteros medidos en este segmento. El tiempo se acumula solo con la página visible y con foco, hasta `idle` ms después de la última interacción (scroll, pulsación del puntero, tecla o movimiento del mouse, contado como máximo una vez por segundo), y un segmento tiene como máximo 3600 |
 | `scroll` | Punto más profundo alcanzado hasta el momento, como porcentaje de la página que estuvo en pantalla (0 a 100), o nulo si no creció desde el segmento anterior. Una página que entra entera en pantalla cuenta como 100 |
 | `frustration` | Solo con el tipo `frustration` habilitado: como máximo 20 lecturas por segmento, cada una un `rageclick` (3 o más clics en menos de 1000 ms sobre el mismo elemento no interactivo dentro de `#region-main`, valor = tamaño de la ráfaga hasta 50) o un `deadclick` (valor 1), con un `element_kind` de una lista cerrada |
 

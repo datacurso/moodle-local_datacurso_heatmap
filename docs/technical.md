@@ -41,7 +41,7 @@ The server passes `courseid`, `cmid`, `sesskey`, the endpoint URL, `interval` (f
 | `visitid` | Random UUID created when the page loads |
 | `seq` | Segment number within the visit, from 1 |
 | `cmid` | The activity of the page, or null |
-| `seconds` | Whole active seconds measured in this segment. Time accrues only while the page is visible and focused, until `idle` ms after the last interaction (scroll, pointer press, key), and a segment holds at most 3600 |
+| `seconds` | Whole active seconds measured in this segment. Time accrues only while the page is visible and focused, until `idle` ms after the last interaction (scroll, pointer press, key, or mouse movement, counted at most once per second), and a segment holds at most 3600 |
 | `scroll` | Deepest point reached so far, as the percentage of the page that has been on screen (0 to 100), or null when it did not grow since the previous segment. A page that fits the viewport counts as 100 |
 | `frustration` | Only when the `frustration` type is enabled: at most 20 readings per segment, each a `rageclick` (3 or more clicks within 1000 ms on the same non-interactive element inside `#region-main`, value = burst size up to 50) or a `deadclick` (value 1), with an `element_kind` from a closed list |
 
