@@ -98,7 +98,10 @@ final class ingestor_visit_test extends \advanced_testcase {
         foreach ($rows as $row) {
             $this->assertEquals($this->activity->cmid, $row->cmid);
             $this->assertSame('#module-' . $this->activity->cmid, $row->element_selector);
-            $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $row->eventid);
+            $this->assertMatchesRegularExpression(
+                '/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/',
+                $row->eventid
+            );
         }
     }
 
