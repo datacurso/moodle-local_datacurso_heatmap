@@ -1572,7 +1572,7 @@ final class report_page implements \renderable, \templatable {
         // 0.0 here is always merge_daily()'s SQL default for "no scroll event at all", never a real
         // reading. "Has data" therefore means "a real, positive scroll sample exists", not merely
         // "someone opened it".
-        $hasscrolldata = $row !== null && (float) ($row['scroll'] ?? 0) > 0.0;
+        $hasscrolldata = $row !== null && (int) ($row['scrollreach'] ?? 0) > 0;
         $scrollpct = $hasscrolldata ? (int) max(0, min(100, round((float) ($row['scroll'] ?? 0)))) : 0;
 
         return [
@@ -1634,7 +1634,11 @@ final class report_page implements \renderable, \templatable {
     private static function metric_unmeasured(string $metricname, array $row): bool {
         switch ($metricname) {
             case 'tiempo':
+            case 'frustracion':
+                // Both only come from the browser tracker: nobody measured means no data.
                 return (int) ($row['timereach'] ?? 0) === 0;
+            case 'scroll':
+                return (int) ($row['scrollreach'] ?? 0) === 0;
             default:
                 return false;
         }
@@ -1683,14 +1687,13 @@ final class report_page implements \renderable, \templatable {
                 // ({@see \local_datacurso_heatmap\local\report::fold_matrix_rows()}), which grows
                 // with class size and was never comparable across cms/courses -- exactly the same
                 // "raw total is unlabelled/misleading without knowing the class size" problem
-                // `alcance`/`tiempo` already solved. Dividing by `frustrationreach` (students who
-                // contributed ANY frustration signal, {@see \local_datacurso_heatmap\local\report
-                // ::fold_matrix_rows()}'s own docblock) turns it into the same per-contributing-
-                // student average {@see self::export_detail()}'s own `frustrationtext` already
-                // shows, matching `unitlabel:frustracion` ("frustration events per active
-                // student") and the fixed per-student thresholds in {@see self::METRIC_THRESHOLDS}.
-                $frustrationreach = (int) ($row['frustrationreach'] ?? 0);
-                $value = $frustrationreach > 0 ? (float) $row['frustration'] / $frustrationreach : 0.0;
+                // `alcance`/`tiempo` already solved. Dividing by `timereach` (students the
+                // tracker measured, the only ones whose frustration could be captured) turns it
+                // into a per-active-student average, matching `unitlabel:frustracion`
+                // ("frustration events per active student") and the fixed per-student thresholds
+                // in {@see self::METRIC_THRESHOLDS}.
+                $timereach = (int) ($row['timereach'] ?? 0);
+                $value = $timereach > 0 ? (float) $row['frustration'] / $timereach : 0.0;
                 return [$value, format_float($value, 1)];
             case 'alcance':
             default:

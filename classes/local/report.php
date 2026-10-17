@@ -41,7 +41,7 @@ final class report {
      * @var int Shape version of a {@see self::matrix()} row: part of every matrix cache key, so
      * cached rows of an older shape are never served. Bump snapshot::FORMAT along with it.
      */
-    public const MATRIX_FORMAT = 2;
+    public const MATRIX_FORMAT = 3;
 
     /**
      * @var array<string,array> Per-request memoization of {@see self::matrix()} results, keyed by
@@ -735,7 +735,7 @@ final class report {
 
         $modinfo = get_fast_modinfo($course);
         $trackableset = array_flip($trackable);
-        $metrics = self::fold_matrix_rows($recordset, $modinfo, true, $trackableset);
+        $metrics = self::finalize_metrics(self::fold_matrix_rows($recordset, $modinfo, true, $trackableset));
         $recordset->close();
         return ['population' => count($trackable), 'suppressed' => false, 'metrics' => $metrics];
     }
@@ -805,6 +805,7 @@ final class report {
             $metrics = self::fold_matrix_rows($recordset, $modinfo, false, $trackableset, $metrics);
             $recordset->close();
         }
+        $metrics = self::finalize_metrics($metrics);
         return ['population' => count($trackable), 'suppressed' => false, 'metrics' => $metrics];
     }
 
@@ -847,7 +848,9 @@ final class report {
             $frustration = $hasfrustration ? ((int) $record->rageclicks + (int) $record->deadclicks) : 0;
             $byrow[$cmid]['views'] += $views;
             $byrow[$cmid]['seconds'] += $seconds;
-            $byrow[$cmid]['scroll'] = max($byrow[$cmid]['scroll'], (float) $record->maxscroll);
+            if ((float) $record->maxscroll > 0) {
+                $byrow[$cmid]['scrollsamples'][] = (float) $record->maxscroll;
+            }
             $byrow[$cmid]['clicks'] += $clicks;
             $byrow[$cmid]['frustration'] += $frustration;
             if ($views > 0 || $seconds > 0 || $clicks > 0) {
@@ -962,7 +965,7 @@ final class report {
         $recordset = $DB->get_recordset_sql($sql, $params);
         $result = self::fold_matrix_rows_multi($recordset, get_fast_modinfo($course), true, $sets);
         $recordset->close();
-        return $result;
+        return array_map(fn(array $metrics): array => self::finalize_metrics($metrics), $result);
     }
 
     /**
@@ -1006,7 +1009,7 @@ final class report {
             $result = self::fold_matrix_rows_multi($recordset, $modinfo, false, $sets, $result);
             $recordset->close();
         }
-        return $result;
+        return array_map(fn(array $metrics): array => self::finalize_metrics($metrics), $result);
     }
 
     /**
@@ -1076,8 +1079,35 @@ final class report {
      *      reach: int, timereach: int, frustrationreach: int}
      */
     private static function empty_metrics(): array {
-        return ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'clicks' => 0,
+        return ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'scrollsamples' => [], 'clicks' => 0,
             'frustration' => 0, 'reach' => 0, 'timereach' => 0, 'frustrationreach' => 0];
+    }
+
+    /**
+     * Turn folded per-cmid metrics into their final shape: `scroll` becomes the median of the
+     * per-student deepest scroll (a typical reader, not the single deepest one) and
+     * `scrollreach` the number of students with a scroll reading. The raw samples are dropped so
+     * cached and persisted payloads stay small.
+     *
+     * @param array<int, array> $metrics Per-cmid metrics from a fold.
+     * @return array<int, array> The same metrics, finalized.
+     */
+    private static function finalize_metrics(array $metrics): array {
+        foreach ($metrics as $cmid => $entry) {
+            $samples = $entry['scrollsamples'] ?? [];
+            sort($samples);
+            $count = count($samples);
+            $median = 0.0;
+            if ($count) {
+                $middle = intdiv($count, 2);
+                $median = $count % 2 ? $samples[$middle] : ($samples[$middle - 1] + $samples[$middle]) / 2;
+            }
+            unset($entry['scrollsamples']);
+            $entry['scroll'] = (float) $median;
+            $entry['scrollreach'] = $count;
+            $metrics[$cmid] = $entry;
+        }
+        return $metrics;
     }
 
     /**
@@ -1095,7 +1125,9 @@ final class report {
         $hasactivity = $views > 0 || $seconds > 0 || $clicks > 0;
         $entry['views'] += $views;
         $entry['seconds'] += $seconds;
-        $entry['scroll'] = max($entry['scroll'], (float) $record->maxscroll);
+        if ((float) $record->maxscroll > 0) {
+            $entry['scrollsamples'][] = (float) $record->maxscroll;
+        }
         $entry['clicks'] += $clicks;
         $entry['frustration'] += $frustration;
         $entry['reach'] += $hasactivity ? 1 : 0;

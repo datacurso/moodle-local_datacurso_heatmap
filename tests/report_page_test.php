@@ -829,4 +829,79 @@ final class report_page_test extends \advanced_testcase {
         $this->assertTrue($tiempo['nodata']);
         $this->assertFalse($cm['detail']['hasavgtimetext']);
     }
+
+    /**
+     * Pick one metric entry of a map cm by name.
+     *
+     * @param array $cm Exported map cm.
+     * @param string $name Metric name.
+     * @return array
+     */
+    private function metric_of(array $cm, string $name): array {
+        return array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === $name))[0];
+    }
+
+    /**
+     * The map shows the typical (median) scroll depth, not the deepest single student.
+     */
+    public function test_scroll_is_the_median_not_the_maximum(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        [$course, $activity, $students] = $this->course_with_students(4);
+        $this->daily_row($course, (int) $activity->cmid, $students[0], ['seconds' => 10, 'maxscroll' => 20]);
+        $this->daily_row($course, (int) $activity->cmid, $students[1], ['seconds' => 10, 'maxscroll' => 40]);
+        $this->daily_row($course, (int) $activity->cmid, $students[2], ['seconds' => 10, 'maxscroll' => 100]);
+        // A student without any scroll reading is not a zero-depth sample.
+        $this->daily_row($course, (int) $activity->cmid, $students[3], ['seconds' => 10]);
+
+        $page = new report_page($course, 'scroll', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cm = $context['sections'][0]['children'][0];
+        $this->assertSame(40.0, $this->metric_of($cm, 'scroll')['value']);
+        $this->assertSame(40, $cm['detail']['scrollpct']);
+    }
+
+    /**
+     * An activity without any scroll reading shows "no data" on the map, never "0%".
+     */
+    public function test_scroll_without_readings_is_no_data(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        [$course, $activity, $students] = $this->course_with_students(1);
+        $this->daily_row($course, (int) $activity->cmid, $students[0], ['seconds' => 10]);
+
+        $page = new report_page($course, 'scroll', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $context = $page->export_for_template($this->get_renderer());
+
+        $this->assertTrue($this->metric_of($context['sections'][0]['children'][0], 'scroll')['nodata']);
+    }
+
+    /**
+     * Frustration reads "no data" where the tracker never measured anyone, never "0,0".
+     */
+    public function test_frustration_unmeasured_is_no_data(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $measured = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $viewsonly = $this->getDataGenerator()->create_module('resource', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->daily_row($course, (int) $measured->cmid, $student, ['seconds' => 30, 'rageclicks' => 4]);
+        $this->daily_row($course, (int) $viewsonly->cmid, $student, ['views' => 1]);
+
+        $page = new report_page($course, 'frustracion', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cms = [];
+        foreach ($context['sections'][0]['children'] as $cm) {
+            $cms[$cm['cmid']] = $cm;
+        }
+        $this->assertSame(4.0, $this->metric_of($cms[$measured->cmid], 'frustracion')['value']);
+        $this->assertTrue($this->metric_of($cms[$viewsonly->cmid], 'frustracion')['nodata']);
+    }
 }
