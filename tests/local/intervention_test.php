@@ -783,4 +783,72 @@ final class intervention_test extends \advanced_testcase {
         $this->assertStringContainsString('I+D & Calidad', $texts['body']);
         $this->assertStringNotContainsString('&amp;', $texts['subject'] . $texts['body']);
     }
+
+    /**
+     * Subject and body have a length limit, checked before anything is sent.
+     *
+     * @dataProvider long_message_provider
+     * @param int $subjectlength Subject length in characters.
+     * @param int $bodylength Body length in characters.
+     */
+    public function test_send_rejects_over_long_message(int $subjectlength, int $bodylength): void {
+        global $DB;
+        [$course, $activity, $teacher, $students] = $this->course_with_students(1);
+        $this->setUser($teacher);
+        $sink = $this->redirectMessages();
+
+        try {
+            intervention::send(
+                $course,
+                $activity->cmid,
+                intervention::CRITERION_NOTVIEWED,
+                time() - DAYSECS,
+                time() + DAYSECS,
+                0,
+                [$students[0]->id],
+                str_repeat('á', $subjectlength),
+                str_repeat('é', $bodylength)
+            );
+            $this->fail('An over-long message must be rejected.');
+        } catch (\moodle_exception $exception) {
+            $this->assertSame('interventionmessagetoolong', $exception->errorcode);
+        }
+        $this->assertSame(0, $sink->count());
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_interventions'));
+    }
+
+    /**
+     * Over-long subject or body, counted in characters, not bytes.
+     *
+     * @return array<string, int[]>
+     */
+    public static function long_message_provider(): array {
+        return [
+            'subject' => [intervention::MAX_SUBJECT_LENGTH + 1, 10],
+            'body' => [10, intervention::MAX_BODY_LENGTH + 1],
+        ];
+    }
+
+    /**
+     * A message exactly at the limits, in multibyte characters, is accepted.
+     */
+    public function test_send_accepts_message_at_the_limits(): void {
+        [$course, $activity, $teacher, $students] = $this->course_with_students(1);
+        $this->setUser($teacher);
+        $this->redirectMessages();
+
+        $result = intervention::send(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - DAYSECS,
+            time() + DAYSECS,
+            0,
+            [$students[0]->id],
+            str_repeat('á', intervention::MAX_SUBJECT_LENGTH),
+            str_repeat('é', intervention::MAX_BODY_LENGTH)
+        );
+
+        $this->assertSame(1, $result['sent']);
+    }
 }

@@ -531,6 +531,8 @@ final class report_page implements \renderable, \templatable {
                         config::intervention_max_recipients()
                     ),
                     'nointerventionrecipients' => get_string('intervention:errornorecipients', 'local_datacurso_heatmap'),
+                    'invalidinterventionmessage' => get_string('invalidinterventionmessage', 'local_datacurso_heatmap'),
+                    'interventionmessagetoolong' => get_string('intervention:errortoolong', 'local_datacurso_heatmap'),
                 ] : [],
                 // This island is embedded inside a literal <script> tag: JSON_HEX_TAG/JSON_HEX_AMP
                 // stop a teacher-chosen activity/section name containing "</script>" or "&" from

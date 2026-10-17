@@ -39,6 +39,25 @@ final class intervention {
     /** @var string[] Every criterion id implemented. */
     public const VALID_CRITERIA = [self::CRITERION_NOTVIEWED];
 
+    /** @var int Maximum subject length, in characters. */
+    public const MAX_SUBJECT_LENGTH = 255;
+
+    /** @var int Maximum message length, in characters. */
+    public const MAX_BODY_LENGTH = 4000;
+
+    /**
+     * @var string[] Error codes the send endpoint may return to the browser, each with its own
+     *      message there; any other error is reported as a generic invalid request.
+     */
+    public const CLIENT_ERRORCODES = [
+        'interventioncooldown',
+        'toomanyinterventionstoday',
+        'toomanyinterventionrecipients',
+        'nointerventionrecipients',
+        'invalidinterventionmessage',
+        'interventionmessagetoolong',
+    ];
+
     /** @var int Maximum user ids bound in one IN clause (MSSQL/Oracle parameter limits). */
     private const CHUNK = 1000;
 
@@ -280,6 +299,12 @@ final class intervention {
         $body = trim($body);
         if ($subject === '' || $body === '') {
             throw new \moodle_exception('invalidinterventionmessage', 'local_datacurso_heatmap');
+        }
+        if (\core_text::strlen($subject) > self::MAX_SUBJECT_LENGTH || \core_text::strlen($body) > self::MAX_BODY_LENGTH) {
+            throw new \moodle_exception('interventionmessagetoolong', 'local_datacurso_heatmap', '', (object) [
+                'subject' => self::MAX_SUBJECT_LENGTH,
+                'body' => self::MAX_BODY_LENGTH,
+            ]);
         }
 
         // Full server-side revalidation: recompute the candidate set NOW, from scratch, and

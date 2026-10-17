@@ -313,6 +313,7 @@ I noticed you haven\'t opened "{$a->activity}" yet in {$a->course}. Let me know 
 $string['intervention:defaultsubject'] = 'Following up on {$a}';
 $string['intervention:errorcooldown'] = 'An intervention for this activity was already sent recently. You can send again once the wait shown on the button is over.';
 $string['intervention:errornorecipients'] = 'None of the selected students still match this criterion.';
+$string['intervention:errortoolong'] = 'The subject or the message is too long. Shorten it and send again.';
 $string['intervention:errortoomanyrecipients'] = 'A single send cannot target more than {$a} students.';
 $string['intervention:errortoomanytoday'] = 'You have reached the daily limit of interventions for this course.';
 $string['intervention:history'] = 'Sent on {$a->date}: {$a->recipientcount} contacted, {$a->returnedcount} came back to the activity';
@@ -332,6 +333,7 @@ $string['intervention:sentsuccess'] = 'Sent to {count} student(s).';
 $string['intervention:subjectlabel'] = 'Subject';
 $string['intervention:waitbutton'] = 'Message already sent: you can send again from {$a}';
 $string['interventioncooldown'] = 'An intervention for this activity and criterion was already sent recently. Please try again later.';
+$string['interventionmessagetoolong'] = 'The subject can have at most {$a->subject} characters and the message at most {$a->body}.';
 $string['invalidcomparerange'] = 'Choose two comparison ranges that do not overlap, each with a valid start and end date.';
 $string['invaliddates'] = 'Choose valid dates in YYYY-MM-DD format, in order, covering no more than 366 days.';
 $string['invalidgroup'] = 'You do not have access to the selected group.';

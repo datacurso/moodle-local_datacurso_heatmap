@@ -50,11 +50,13 @@
 
         <div class="form-group">
             <label for="dchm-intervene-subject">{{#str}}intervention:subjectlabel, local_datacurso_heatmap{{/str}}</label>
-            <input type="text" id="dchm-intervene-subject" class="form-control" data-region="intervene-subject">
+            <input type="text" id="dchm-intervene-subject" class="form-control" data-region="intervene-subject"
+                maxlength="255">
         </div>
         <div class="form-group">
             <label for="dchm-intervene-body">{{#str}}intervention:bodylabel, local_datacurso_heatmap{{/str}}</label>
-            <textarea id="dchm-intervene-body" class="form-control" rows="5" data-region="intervene-body"></textarea>
+            <textarea id="dchm-intervene-body" class="form-control" rows="5" data-region="intervene-body"
+                maxlength="4000"></textarea>
         </div>
 
         <div class="local-datacurso-heatmap-intervene-actions">
