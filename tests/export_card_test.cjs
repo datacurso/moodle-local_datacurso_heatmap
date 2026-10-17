@@ -75,9 +75,10 @@ test('templates/exportcard.mustache defines the export card', () => {
     assert.notEqual(exportcard.indexOf('data-region="export-card"'), -1);
 });
 
-test('both export buttons carry form="{{formid}}" plus formaction/formmethod=get, never the form\'s own action', () => {
+test('both export buttons carry form="{{formid}}" plus formaction/formmethod=post, never the form\'s own action', () => {
+    // POST keeps the export URL's own query (courseid, tab, sesskey); a GET submission would drop it.
     const buttonpattern =
-        /<button type="submit" name="format" value="(xlsx|pdf)" form="\{\{formid\}\}" formaction="\{\{exporturl\}\}" formmethod="get"/g;
+        /<button type="submit" name="format" value="(xlsx|pdf)" form="\{\{formid\}\}" formaction="\{\{exporturl\}\}" formmethod="post"/g;
     const matches = [...exportcard.matchAll(buttonpattern)].map(match => match[1]);
     assert.deepEqual(matches.sort(), ['pdf', 'xlsx']);
 });

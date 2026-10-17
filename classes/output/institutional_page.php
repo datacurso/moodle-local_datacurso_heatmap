@@ -144,7 +144,11 @@ final class institutional_page implements \renderable, \templatable {
             'freshnesstext' => $this->freshness_text($disabled, $pending, $builtat),
             'legend' => $this->legend_context(),
             'exportformid' => 'institutional-exportform',
-            'exporturl' => (new \moodle_url('/local/datacurso_heatmap/institutional_export.php'))->out(false),
+            // The buttons post to this URL, so its own query (the session key) is kept.
+            'exporturl' => (new \moodle_url(
+                '/local/datacurso_heatmap/institutional_export.php',
+                ['sesskey' => sesskey()]
+            ))->out(false),
             'exportdisabled' => $disabled || $pending,
             'exportcategoryid' => $categoryid,
         ];

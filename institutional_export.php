@@ -43,6 +43,8 @@ if (!in_array($format, ['xlsx', 'pdf'], true)) {
 }
 
 require_login();
+// A download builds data and logs an event: never on a request forged from another site.
+require_sesskey();
 
 $context = $categoryid > 0 ? context_coursecat::instance($categoryid) : context_system::instance();
 $PAGE->set_url(new moodle_url(
