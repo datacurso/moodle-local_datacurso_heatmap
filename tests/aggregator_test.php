@@ -1105,4 +1105,93 @@ final class aggregator_test extends \advanced_testcase {
         $sourcefield = $xmldbfile->getStructure()->getTable($tablename)->getField($fieldname);
         $dbman->add_field($table, $sourcefield);
     }
+
+    /**
+     * Create an open intervention about one activity, sent two days ago, with one recipient.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Activity the message is about (0 = not tied to one activity).
+     * @param \stdClass $student Recipient.
+     * @return int Intervention id.
+     */
+    private function open_intervention(\stdClass $course, int $cmid, \stdClass $student): int {
+        global $DB;
+        $teacher = $this->getDataGenerator()->create_user();
+        $interventionid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'criterion' => 'notviewed', 'criteriondata' => '{}',
+            'senderid' => $teacher->id, 'recipientcount' => 1, 'returnedcount' => null,
+            'timecreated' => time() - (2 * DAYSECS), 'closedat' => null,
+        ]);
+        $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
+            'interventionid' => $interventionid, 'userid' => $student->id, 'returnedat' => null,
+        ]);
+        return $interventionid;
+    }
+
+    /**
+     * Read a recipient's returnedat.
+     *
+     * @param int $interventionid Intervention id.
+     * @param \stdClass $student Recipient.
+     * @return int|null
+     */
+    private function returnedat(int $interventionid, \stdClass $student): ?int {
+        global $DB;
+        $value = $DB->get_field(
+            'local_datacurso_heatmap_intrecip',
+            'returnedat',
+            ['interventionid' => $interventionid, 'userid' => $student->id]
+        );
+        return $value === null ? null : (int) $value;
+    }
+
+    /**
+     * Activity on another activity of the course is not a return to the activity of the message.
+     */
+    public function test_return_requires_activity_on_the_intervention_activity(): void {
+        $this->resetAfterTest();
+        set_config('enabled_stores', '', 'tool_log');
+        $course = $this->getDataGenerator()->create_course();
+        $target = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $other = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $interventionid = $this->open_intervention($course, (int) $target->cmid, $student);
+        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 1], 'click', (int) $other->cmid);
+
+        $this->assertTrue(aggregator::run(time() + 5));
+        $this->assertNull($this->returnedat($interventionid, $student));
+
+        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 1], 'click', (int) $target->cmid);
+        $this->assertTrue(aggregator::run(time() + 5));
+        $this->assertNotNull($this->returnedat($interventionid, $student));
+    }
+
+    /**
+     * A logged view of another activity is not a return; a view of the message's activity is.
+     */
+    public function test_logstore_return_requires_a_view_of_the_intervention_activity(): void {
+        $this->resetAfterTest();
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        $course = $this->getDataGenerator()->create_course();
+        $target = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $other = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $interventionid = $this->open_intervention($course, (int) $target->cmid, $student);
+        $this->insert_logstore_row([
+            'courseid' => $course->id, 'userid' => $student->id, 'contextinstanceid' => $other->cmid,
+            'contextid' => \context_module::instance($other->cmid)->id,
+        ]);
+
+        $this->assertTrue(aggregator::run(time() + 5));
+        $this->assertNull($this->returnedat($interventionid, $student));
+
+        $this->insert_logstore_row([
+            'courseid' => $course->id, 'userid' => $student->id, 'contextinstanceid' => $target->cmid,
+            'contextid' => \context_module::instance($target->cmid)->id,
+        ]);
+        $this->assertTrue(aggregator::run(time() + 5));
+        $this->assertNotNull($this->returnedat($interventionid, $student));
+    }
 }
