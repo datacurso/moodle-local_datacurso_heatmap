@@ -1124,4 +1124,59 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertTrue(aggregator::run(time() + 5));
         $this->assertNotNull($this->returnedat($interventionid, $student));
     }
+    /**
+     * Count the database queries one aggregation run makes over freshly inserted visits.
+     *
+     * @param int $users Students with visits.
+     * @param int $visitsperuser Visits per student, spread over activities and two days.
+     * @return int Queries made by aggregator::run().
+     */
+    private function queries_for_run(int $users, int $visitsperuser): int {
+        global $DB;
+        $course = $this->getDataGenerator()->create_course();
+        $cms = [];
+        for ($i = 0; $i < 4; $i++) {
+            $cms[] = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        }
+        $old = time() - self::SAFETY_MARGIN - DAYSECS - 100;
+        for ($u = 0; $u < $users; $u++) {
+            $user = $this->getDataGenerator()->create_user();
+            for ($v = 0; $v < $visitsperuser; $v++) {
+                $this->create_raw_logs($course, $user, [$old + ($v % 2) * DAYSECS], 'time', $cms[$v % 4], 10.0);
+            }
+        }
+        // Views in the standard log go through the same merge.
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        $this->aggregate_existing_logstore();
+        // Only the merge is measured: the calendar's hourly stage is already up to date and the
+        // snapshot prebuild is off.
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        $safe = time() - self::SAFETY_MARGIN;
+        state::set('hourly_backfill_seeded', 1);
+        state::set('wm_hour', $safe - ($safe % HOURSECS));
+        $before = $DB->perf_get_queries();
+        aggregator::run(time() + 60);
+        return $DB->perf_get_queries() - $before;
+    }
+
+    /**
+     * Move the logstore watermark past every existing row, so only this test's rows are merged.
+     */
+    private function aggregate_existing_logstore(): void {
+        global $DB;
+        state::set('wm_logid', (int) $DB->get_field_sql('SELECT MAX(id) FROM {logstore_standard_log}'));
+    }
+
+    /**
+     * The merge reads and writes by batch: the number of queries does not grow with the number
+     * of visits or of (user, activity, day) keys merged.
+     */
+    public function test_merge_queries_do_not_grow_with_volume(): void {
+        $this->resetAfterTest();
+        $small = $this->queries_for_run(5, 4);
+        $large = $this->queries_for_run(20, 8);
+        $counts = "small run: $small queries, large run: $large queries";
+        $this->assertLessThan(60, $small, $counts);
+        $this->assertLessThanOrEqual($small + 10, $large, $counts);
+    }
 }

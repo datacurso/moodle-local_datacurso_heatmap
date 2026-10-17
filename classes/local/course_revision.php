@@ -84,8 +84,9 @@ final class course_revision {
 
     /**
      * Bump one or more courses' data revision: insert a fresh row at datarev=1, or increment an
-     * existing row's datarev, and mark it dirty either way. Called INSIDE the same transaction the
-     * caller already uses to merge aggregate deltas for these courses.
+     * existing row's datarev, and mark it dirty either way, by batch (one read, one update and one
+     * bulk insert per 500 courses). Called INSIDE the same transaction the caller already uses to
+     * merge aggregate deltas for these courses.
      *
      * @param int[] $courseids Courses whose data actually changed.
      * @return void
@@ -95,21 +96,30 @@ final class course_revision {
             return;
         }
         global $DB;
-        foreach (array_unique($courseids) as $courseid) {
-            $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id, datarev');
+        $courseids = array_values(array_unique(array_map('intval', $courseids)));
+        foreach (array_chunk($courseids, 500) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'bump');
+            $existing = array_map('intval', $DB->get_fieldset_select(self::TABLE, 'courseid', "courseid $insql", $params));
             if ($existing) {
-                $DB->update_record(self::TABLE, (object) [
-                    'id' => $existing->id,
-                    'datarev' => $existing->datarev + 1,
-                    'dirty' => 1,
-                ]);
-            } else {
-                $DB->insert_record(self::TABLE, (object) [
+                [$exsql, $exparams] = $DB->get_in_or_equal($existing, SQL_PARAMS_NAMED, 'bumpex');
+                $DB->execute(
+                    'UPDATE {' . self::TABLE . "} SET datarev = datarev + 1, dirty = 1 WHERE courseid $exsql",
+                    $exparams
+                );
+            }
+            $inserts = [];
+            foreach (array_diff($chunk, $existing) as $courseid) {
+                $inserts[] = (object) [
                     'courseid' => $courseid, 'datarev' => 1, 'dirty' => 1,
                     'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
-                ]);
+                ];
             }
-            unset(self::$cache[$courseid]);
+            if ($inserts) {
+                $DB->insert_records(self::TABLE, $inserts);
+            }
+            foreach ($chunk as $courseid) {
+                unset(self::$cache[$courseid]);
+            }
         }
     }
 
