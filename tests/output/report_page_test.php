@@ -634,6 +634,42 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * R10: each activity travels once in the page data. The sections tree only references its
+     * activities by cmid; the full entries live in `cms`.
+     */
+    public function test_datajson_sections_reference_cms_without_copying_them(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course(['numsections' => 2]);
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1]);
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 2]);
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->export_for_template($this->get_renderer());
+        $data = json_decode($context['datajson'], true);
+
+        $cmids = array_column($data['cms'], 'cmid');
+        $this->assertCount(2, $cmids);
+        $referenced = [];
+        $walk = function (array $sections) use (&$walk, &$referenced): void {
+            foreach ($sections as $section) {
+                foreach ($section['children'] as $child) {
+                    if ($child['iscm']) {
+                        $this->assertSame(['iscm', 'issection', 'cmid'], array_keys($child));
+                        $referenced[] = $child['cmid'];
+                    } else {
+                        $walk([$child]);
+                    }
+                }
+            }
+        };
+        $walk($data['sections']);
+        sort($referenced);
+        sort($cmids);
+        $this->assertSame($cmids, $referenced);
+    }
+
+    /**
      * Security: `datajson` is embedded straight into a literal <script> tag by the mustache
      * template (never HTML-escaped the way a normal Mustache variable would be). An activity name
      * containing a raw "&" (a common, entirely legitimate course-content string, e.g. "Tutoriales &

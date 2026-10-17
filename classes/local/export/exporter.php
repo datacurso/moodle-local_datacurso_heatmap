@@ -251,7 +251,7 @@ final class exporter {
      */
     private static function build_map(view_state $state, report_page $reportpage, \renderer_base $output): document {
         $headerlines = self::header_lines($state, 'map');
-        $ctx = $reportpage->map_context($output);
+        $ctx = $reportpage->map_context($output, false);
 
         // Note: map_context() catches snapshot_pending itself (its own "Calculando..." state) and
         // returns `mappending` rather than throwing -- re-raise it here so request::handle() gets

@@ -197,9 +197,11 @@ final class report_page implements \renderable, \templatable {
      * flag, a no-access viewer's groupid 0 fails closed in {@see report::require_group_scope()}.
      *
      * @param \renderer_base $output Renderer.
+     * @param bool $withisland Whether to encode the `dchm-data` JSON island (a download only
+     *      reads the server-rendered tree and skips it).
      * @return array
      */
-    public function map_context(\renderer_base $output): array {
+    public function map_context(\renderer_base $output, bool $withisland = true): array {
         $map = course_map::build($this->course);
         $start = $this->extra['start'];
         $end = $this->extra['end'];
@@ -445,9 +447,10 @@ final class report_page implements \renderable, \templatable {
             // it must be safe to sit inside `<script>...</script>` on its own: JSON_HEX_TAG/AMP stop
             // a stray `</script>` or `&` in any string field (activity name, label) from breaking
             // out of the script context, same convention as setting_availability_summary.php.
-            'datajson' => json_encode([
+            'datajson' => !$withisland ? '' : json_encode([
                 'mode' => $map['mode'],
-                'sections' => $exportedsections,
+                // Each activity travels once, in `cms`; the tree only references it by cmid (R10).
+                'sections' => self::island_sections($exportedsections),
                 'cms' => array_values($cms),
                 'singlecmid' => $map['singlecmid'],
                 'metric' => $this->metric,
@@ -1227,6 +1230,25 @@ final class report_page implements \renderable, \templatable {
                 $nested = $this->export_sections([$child], $cms)[0];
                 return ['iscm' => false, 'issection' => true] + $nested;
             }, $section['children']);
+            return $section;
+        }, $sections);
+    }
+
+    /**
+     * The sections tree for the JSON island: the same tree as {@see self::export_sections()}, with
+     * every activity reduced to its cmid, since its full entry is already in the island's `cms`.
+     *
+     * @param array $sections Exported sections.
+     * @return array
+     */
+    private static function island_sections(array $sections): array {
+        return array_map(function (array $section): array {
+            $section['children'] = array_map(
+                fn(array $child): array => $child['iscm']
+                    ? ['iscm' => true, 'issection' => false, 'cmid' => (int) $child['cmid']]
+                    : self::island_sections([$child])[0],
+                $section['children']
+            );
             return $section;
         }, $sections);
     }

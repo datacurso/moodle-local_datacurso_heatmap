@@ -40,11 +40,15 @@ const readIsland = root => {
     if (!island) {
         return null;
     }
-    try {
-        return JSON.parse(island.textContent);
-    } catch (exception) {
-        return null;
+    if (island.dchmParsed === undefined) {
+        // Parsed once per page: every module reading the island shares this one result.
+        try {
+            island.dchmParsed = JSON.parse(island.textContent);
+        } catch (exception) {
+            island.dchmParsed = null;
+        }
     }
+    return island.dchmParsed;
 };
 
 /**
