@@ -53,11 +53,11 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'courseid' => $courseid,
             'userid' => $userid,
             'cmid' => null,
-            'eventid' => sprintf('00000000-0000-4000-8000-%012d', $DB->count_records('local_datacurso_heatmap_logs') + 1),
-            'event_type' => 'scroll',
-            'element_selector' => 'course-content',
-            'value' => 75,
+            'visitid' => sprintf('00000000-0000-4000-8000-%012d', $DB->count_records('local_datacurso_heatmap_logs') + 1),
+            'element_selector' => '#region-main',
+            'maxscroll' => 75,
             'timecreated' => time(),
+            'timemodified' => time(),
         ];
         $record->id = $DB->insert_record('local_datacurso_heatmap_logs', $record);
         return $record;
@@ -125,8 +125,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             array_keys($bytable)
         );
         $this->assertEqualsCanonicalizing(
-            ['courseid', 'userid', 'cmid', 'eventid', 'event_type', 'element_selector', 'value', 'timecreated',
-                'element_kind'],
+            ['courseid', 'userid', 'cmid', 'visitid', 'element_selector', 'seconds', 'maxscroll', 'rageclicks',
+                'deadclicks', 'timecreated', 'timemodified'],
             array_keys($bytable['local_datacurso_heatmap_logs']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
@@ -436,9 +436,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         /** @var \core_privacy\tests\request\content_writer $writer */
         $writer = writer::with_context($context);
         $data = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
-        $this->assertCount(1, $data->events);
-        $this->assertSame($log->eventid, $data->events[0]->eventid);
-        $this->assertEquals($student->id, $data->events[0]->userid);
+        $this->assertCount(1, $data->visits);
+        $this->assertSame($log->visitid, $data->visits[0]->visitid);
+        $this->assertEquals($student->id, $data->visits[0]->userid);
+        $this->assertObjectNotHasProperty('mergedseconds', $data->visits[0]);
         /** @var \core_privacy\tests\request\content_writer $otherwriter */
         $otherwriter = writer::with_context($othercontext);
         $this->assertFalse($otherwriter->has_any_data());
@@ -464,10 +465,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $writer = writer::with_context($context);
         $first = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
         $second = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '2']);
-        $this->assertCount(500, $first->events);
-        $this->assertCount(1, $second->events);
-        $eventids = array_column(array_merge($first->events, $second->events), 'eventid');
-        $this->assertCount(501, array_unique($eventids));
+        $this->assertCount(500, $first->visits);
+        $this->assertCount(1, $second->visits);
+        $visitids = array_column(array_merge($first->visits, $second->visits), 'visitid');
+        $this->assertCount(501, array_unique($visitids));
     }
 
     /**
@@ -875,8 +876,8 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         /** @var \core_privacy\tests\request\content_writer $writer */
         $writer = writer::with_context($context);
         $logs = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
-        $this->assertCount(1, $logs->events);
-        $this->assertEquals($users[0]->id, $logs->events[0]->userid);
+        $this->assertCount(1, $logs->visits);
+        $this->assertEquals($users[0]->id, $logs->visits[0]->userid);
         $daily = $writer->get_data([get_string('privacy:export:daily', 'local_datacurso_heatmap'), '1']);
         $this->assertCount(1, $daily->days);
         $sent = $writer->get_data([get_string('privacy:export:interventions', 'local_datacurso_heatmap')]);
