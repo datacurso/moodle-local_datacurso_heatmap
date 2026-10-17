@@ -35,8 +35,8 @@ use local_datacurso_heatmap\task\institutional_build_adhoc;
  * tracked courses with daily data in the two windows are computed; every other course gets no
  * inst row and is counted by the fold through its cheap status
  * ({@see course_stats::quick_payload()}). Candidate courses are read in courseid order,
- * {@see config::institutional_batch()} at a time; a run stops at its deadline or when no compute slot is free and continues through a deduped
- * {@see institutional_build_adhoc}. A course whose two inst rows are fresh is skipped. Once the
+ * {@see config::institutional_batch()} at a time; a run stops at its deadline or when no compute
+ * slot is free and continues through a deduped {@see institutional_build_adhoc}. A course whose two inst rows are fresh is skipped. Once the
  * scope is complete its categories are folded into catsnap, and the nightly run purges the rows
  * of deleted or long-unviewed categories. The page itself never computes.
  *

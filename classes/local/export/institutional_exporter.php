@@ -437,7 +437,7 @@ final class institutional_exporter {
      */
     private static function policy_section(): section {
         $columns = [['label' => '', 'width' => 60.0, 'weight' => 1.0]];
-        $rows = [[cell::text(get_string('inst:policy', 'local_datacurso_heatmap'))]];
+        $rows = [[cell::text(get_string('inst:policy', 'local_datacurso_heatmap', config::min_cohort_size()))]];
         return new section('policy', get_string('export:inst:sheet:policy', 'local_datacurso_heatmap'), $columns, $rows, 0);
     }
 

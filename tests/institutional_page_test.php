@@ -221,6 +221,28 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
+     * H23: the policy note names the current k, the cold KPI carries its activity total, and every
+     * legend status comes with its explanation.
+     */
+    public function test_texts_context_is_complete(): void {
+        $this->resetAfterTest();
+        set_config('mincohortsize', 7, 'local_datacurso_heatmap');
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active', 20, 10);
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($this->renderer());
+
+        $this->assertStringContainsString('7', $data['policy']);
+        $this->assertSame(4, $data['kpis']['cms']);
+        foreach ($data['legend'] as $item) {
+            $this->assertNotEmpty($item['help'], $item['status']);
+        }
+    }
+
+    /**
      * Defence in depth (QA finding): a course's own population is re-checked against the CURRENT
      * k at render time, not just the status stored on it at the last nightly build. A manager
      * raising min_cohort_size after the build must not keep seeing numbers for a course whose
