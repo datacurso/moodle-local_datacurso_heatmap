@@ -258,7 +258,8 @@ final class intervention {
      * @param int[] $selectedids Recipient user ids the teacher left checked in the modal.
      * @param string $subject Message subject, plain text.
      * @param string $body Message body, plain text.
-     * @return array{interventionid:int,sent:int} How many recipients actually received the message.
+     * @return array{interventionid:int,sent:int,nextallowed:int} How many recipients received the message,
+     *      and when the next send is possible.
      */
     public static function send(
         \stdClass $course,
@@ -312,6 +313,7 @@ final class intervention {
         }
 
         $interventionid = null;
+        $sentat = time();
         $transaction = $DB->start_delegated_transaction();
         try {
             $interventionid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
@@ -322,7 +324,7 @@ final class intervention {
                 'senderid' => $USER->id,
                 'recipientcount' => count($recipientids),
                 'returnedcount' => null,
-                'timecreated' => time(),
+                'timecreated' => $sentat,
                 'closedat' => null,
             ]);
             foreach ($recipientids as $userid) {
@@ -373,7 +375,11 @@ final class intervention {
             ],
         ])->trigger();
 
-        return ['interventionid' => (int) $interventionid, 'sent' => $sent];
+        return [
+            'interventionid' => (int) $interventionid,
+            'sent' => $sent,
+            'nextallowed' => $sentat + config::intervention_cooldown_seconds(),
+        ];
     }
 
     /**
@@ -411,30 +417,54 @@ final class intervention {
     }
 
     /**
-     * Closed (7-day window elapsed) interventions for a course, grouped by cmid, most recent
-     * first: the raw material for the report's own "N contactados -> M volvieron" display. Carries
-     * no per-recipient identity at all (the `intrecip` rows are already gone by the time an
-     * intervention is closed), only `recipientcount`/`returnedcount`.
+     * Every intervention of a course, grouped by cmid, most recent first: the report's own
+     * "N contacted -> M came back" display. A closed one (7-day window elapsed) carries its final
+     * `returnedcount`; an open one the recipients who came back so far, counted from its
+     * transitory `intrecip` rows. Aggregate counts only, never a recipient identity.
      *
      * @param int $courseid Course id.
-     * @return array<int,array{recipientcount:int,returnedcount:int,closedat:int}[]> Keyed by cmid.
+     * @return array<int,array{recipientcount:int,returnedcount:int,open:bool,timecreated:int,closedat:?int}[]>
+     *      Keyed by cmid.
      */
     public static function history_for_course(int $courseid): array {
         global $DB;
-        $records = $DB->get_records_select(
-            'local_datacurso_heatmap_interventions',
-            'courseid = :courseid AND closedat IS NOT NULL',
-            ['courseid' => $courseid],
-            'timecreated DESC'
-        );
+        $sql = "SELECT i.id, i.cmid, i.recipientcount, i.returnedcount, i.timecreated, i.closedat,
+                       (SELECT COUNT(1) FROM {local_datacurso_heatmap_intrecip} r
+                         WHERE r.interventionid = i.id AND r.returnedat IS NOT NULL) AS returnedsofar
+                  FROM {local_datacurso_heatmap_interventions} i
+                 WHERE i.courseid = :courseid
+              ORDER BY i.timecreated DESC, i.id DESC";
         $out = [];
-        foreach ($records as $record) {
+        foreach ($DB->get_records_sql($sql, ['courseid' => $courseid]) as $record) {
+            $open = $record->closedat === null;
             $out[(int) $record->cmid][] = [
                 'recipientcount' => (int) $record->recipientcount,
-                'returnedcount' => (int) $record->returnedcount,
-                'closedat' => (int) $record->closedat,
+                'returnedcount' => $open ? (int) $record->returnedsofar : (int) $record->returnedcount,
+                'open' => $open,
+                'timecreated' => (int) $record->timecreated,
+                'closedat' => $open ? null : (int) $record->closedat,
             ];
         }
         return $out;
+    }
+
+    /**
+     * When the next intervention may be sent, per activity of a course, for the activities still
+     * inside the wait after their last send ({@see config::intervention_cooldown_seconds()}).
+     *
+     * @param int $courseid Course id.
+     * @return array<int,int> Cmid => Unix time of the next allowed send.
+     */
+    public static function next_allowed_for_course(int $courseid): array {
+        global $DB;
+        $wait = config::intervention_cooldown_seconds();
+        $records = $DB->get_records_sql_menu(
+            "SELECT cmid, MAX(timecreated)
+               FROM {local_datacurso_heatmap_interventions}
+              WHERE courseid = :courseid AND criterion = :criterion AND timecreated >= :since
+           GROUP BY cmid",
+            ['courseid' => $courseid, 'criterion' => self::CRITERION_NOTVIEWED, 'since' => time() - $wait]
+        );
+        return array_map(fn($last): int => (int) $last + $wait, $records);
     }
 }

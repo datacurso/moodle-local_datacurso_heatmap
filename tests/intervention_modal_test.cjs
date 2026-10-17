@@ -328,6 +328,23 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(fx.status.textContent, 'Already sent recently.');
     });
 
+    test(`${implementation}: a successful send tells the report (dchm:intervened) with the next allowed date`, async() => {
+        const fetchFn = fetchStub([
+            {payload: {success: true, recipients: [{id: 5, fullname: 'Ana Pérez'}]}},
+            {payload: {success: true, sent: 1, nextallowedtext: '18/10/26, 09:00'}},
+        ]);
+        const fx = run(fetchFn);
+        const events = [];
+        fx.root.addEventListener('dchm:intervened', event => events.push(event.detail));
+        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
+        await new Promise(resolve => setImmediate(resolve));
+
+        fx.form.fire('submit', {preventDefault() { /* no-op */ }});
+        await new Promise(resolve => setImmediate(resolve));
+
+        assert.equal(JSON.stringify(events), JSON.stringify([{cmid: 7, sent: 1, nextallowedtext: '18/10/26, 09:00'}]));
+    });
+
     test(`${implementation}: the "select all" toggle checks/unchecks every recipient`, async() => {
         const fetchFn = fetchStub([{payload: {success: true, recipients: [
             {id: 5, fullname: 'Ana Pérez'}, {id: 6, fullname: 'Beto Ruiz'},

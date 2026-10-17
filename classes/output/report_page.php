@@ -316,6 +316,7 @@ final class report_page implements \renderable, \templatable {
             \context_course::instance($this->course->id)
         );
         $interventionhistorybycmid = $canintervene ? intervention::history_for_course($this->course->id) : [];
+        $nextallowedbycmid = $canintervene ? intervention::next_allowed_for_course($this->course->id) : [];
 
         $rawfindings = $this->extra['rawfindings'] ?? [];
         $findingsbycmid = [];
@@ -359,7 +360,8 @@ final class report_page implements \renderable, \templatable {
                     // or a section-level rollup, see export_detail()'s own docblock for why
                     // $allowintervene gates this.
                     $canintervene,
-                    $interventionhistorybycmid[$cmid] ?? []
+                    $interventionhistorybycmid[$cmid] ?? [],
+                    $nextallowedbycmid[$cmid] ?? 0
                 );
                 $cms[$cmid] = $exported;
             }
@@ -477,6 +479,7 @@ final class report_page implements \renderable, \templatable {
                     // section's activities instead of one activity's own population.
                     'sectionnotyet' => get_string('detail:sectionnotyet', 'local_datacurso_heatmap', '{count}'),
                     'sectionactivitiesheading' => get_string('detail:sectionactivitiesheading', 'local_datacurso_heatmap'),
+                    'intervenesent' => get_string('intervention:sentbutton', 'local_datacurso_heatmap'),
                 ],
                 // Request context for the intervention modal: the map tab's OWN group/date
                 // selection -- view.php's own `$template['from']`/`['to']` ARE the map
@@ -1454,8 +1457,9 @@ final class report_page implements \renderable, \templatable {
      *      false for the course page/section rollups (never a valid intervention target) or when
      *      the viewing user lacks `local/datacurso_heatmap:intervene`, regardless of whether
      *      $notyet turns out to be > 0.
-     * @param array{recipientcount:int,returnedcount:int,closedat:int}[] $history Past CLOSED
-     *      interventions for this cm, most recent first (aggregate-only reporting).
+     * @param array[] $history Interventions for this cm, open and closed, most recent first
+     *      ({@see intervention::history_for_course()}, aggregate-only reporting).
+     * @param int $nextallowed Unix time of the next allowed send for this cm, 0 when there is no wait.
      * @return array Detail-panel payload; see method body for keys.
      */
     private function export_detail(
@@ -1469,7 +1473,8 @@ final class report_page implements \renderable, \templatable {
         ?array $comparerow,
         array $relatedfindings,
         bool $allowintervene = false,
-        array $history = []
+        array $history = [],
+        int $nextallowed = 0
     ): array {
         $reach = (int) ($row['reach'] ?? 0);
         $pct = (int) round(report::reach_share($reach, $population));
@@ -1499,13 +1504,24 @@ final class report_page implements \renderable, \templatable {
         // Intervention action: only the "has not opened this activity yet" criterion is
         // implemented so far, already anchored to this exact callout.
         $showintervene = $allowintervene && $notyet > 0;
-        $intervenetext = $showintervene
-            ? get_string('intervention:sendbutton', 'local_datacurso_heatmap', $notyet)
-            : null;
+        // The wait between sends is announced on the button itself, before writing a message.
+        $intervenedisabled = $showintervene && $nextallowed > time();
+        $intervenetext = null;
+        if ($intervenedisabled) {
+            $intervenetext = get_string('intervention:waitbutton', 'local_datacurso_heatmap', self::short_datetime($nextallowed));
+        } else if ($showintervene) {
+            $intervenetext = get_string('intervention:sendbutton', 'local_datacurso_heatmap', $notyet);
+        }
         $interventionhistory = array_map(
-            fn(array $entry): string => get_string('intervention:history', 'local_datacurso_heatmap', (object) [
-                'recipientcount' => $entry['recipientcount'], 'returnedcount' => $entry['returnedcount'],
-            ]),
+            fn(array $entry): string => get_string(
+                !empty($entry['open']) ? 'intervention:historyopen' : 'intervention:history',
+                'local_datacurso_heatmap',
+                (object) [
+                    'recipientcount' => $entry['recipientcount'],
+                    'returnedcount' => $entry['returnedcount'],
+                    'date' => self::short_datetime((int) ($entry['timecreated'] ?? 0)),
+                ]
+            ),
             array_slice($history, 0, 3)
         );
 
@@ -1622,11 +1638,22 @@ final class report_page implements \renderable, \templatable {
 
             // Intervention action + history.
             'showintervene' => $showintervene,
+            'intervenedisabled' => $intervenedisabled,
             'intervenetext' => $intervenetext,
             'intervenecriterion' => intervention::CRITERION_NOTVIEWED,
             'interventionhistory' => $interventionhistory,
             'hasinterventionhistory' => (bool) $interventionhistory,
         ];
+    }
+
+    /**
+     * A short, localized date and time (for the intervention wait and history).
+     *
+     * @param int $timestamp Unix time.
+     * @return string
+     */
+    private static function short_datetime(int $timestamp): string {
+        return userdate($timestamp, get_string('strftimedatetimeshort', 'langconfig'));
     }
 
     /**

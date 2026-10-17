@@ -630,9 +630,10 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
-     * history_for_course() only ever surfaces CLOSED interventions, aggregate counts only.
+     * H18: history_for_course() shows open interventions too, with the students who came back so
+     * far, so the teacher sees the outcome before the 7-day window closes. Aggregate counts only.
      */
-    public function test_history_for_course_only_shows_closed_aggregate_counts(): void {
+    public function test_history_for_course_shows_open_and_closed_aggregate_counts(): void {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -645,18 +646,58 @@ final class intervention_test extends \advanced_testcase {
             'criteriondata' => '{}', 'senderid' => $teacher->id, 'recipientcount' => 12,
             'returnedcount' => 7, 'timecreated' => time() - (10 * DAYSECS), 'closedat' => time() - (3 * DAYSECS),
         ]);
-        $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+        $openid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
             'courseid' => $course->id, 'cmid' => $activity->cmid, 'criterion' => 'notviewed',
             'criteriondata' => '{}', 'senderid' => $teacher->id, 'recipientcount' => 4,
             'returnedcount' => null, 'timecreated' => time() - DAYSECS, 'closedat' => null,
         ]);
+        foreach ([time(), time(), null, null] as $index => $returnedat) {
+            $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
+                'interventionid' => $openid, 'userid' => 100 + $index, 'returnedat' => $returnedat,
+            ]);
+        }
 
         $history = intervention::history_for_course($course->id);
 
-        $this->assertArrayHasKey($activity->cmid, $history);
-        $this->assertCount(1, $history[$activity->cmid], 'Only the CLOSED intervention must appear.');
-        $this->assertSame(12, $history[$activity->cmid][0]['recipientcount']);
-        $this->assertSame(7, $history[$activity->cmid][0]['returnedcount']);
+        $this->assertCount(2, $history[$activity->cmid]);
+        [$open, $closed] = $history[$activity->cmid];
+        $this->assertTrue($open['open']);
+        $this->assertSame(4, $open['recipientcount']);
+        $this->assertSame(2, $open['returnedcount']);
+        $this->assertFalse($closed['open']);
+        $this->assertSame(7, $closed['returnedcount']);
+        $this->assertSame(['recipientcount', 'returnedcount', 'open', 'timecreated', 'closedat'], array_keys($open));
+    }
+
+    /**
+     * H18: the send result and the per-activity wait both say when the next send is possible.
+     */
+    public function test_send_announces_when_the_next_send_is_possible(): void {
+        $this->resetAfterTest();
+        $this->redirectMessages();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($teacher);
+
+        $before = time();
+        $result = intervention::send(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - 2 * DAYSECS,
+            time() + DAYSECS,
+            0,
+            [$student->id],
+            'Subject',
+            'Body'
+        );
+
+        $wait = config::intervention_cooldown_seconds();
+        $this->assertGreaterThanOrEqual($before + $wait, $result['nextallowed']);
+        $nextallowed = intervention::next_allowed_for_course($course->id);
+        $this->assertSame($result['nextallowed'], $nextallowed[(int) $activity->cmid]);
     }
 
     /**

@@ -79,6 +79,7 @@ function fixture() {
                 frustrationlabel: 'Frustración', cohortreachlabel: 'Alcance',
                 cohorthigh: 'Notas altas', cohortrisk: 'En riesgo',
                 sectionnotyet: '{count} actividades sin visitas todavía.',
+                intervenesent: 'Sent to {count} student(s). You can send again from {date}',
             },
             // The exact same tree
             // {@see \local_datacurso_heatmap\output\report_page::island_sections()} builds, read by
@@ -351,6 +352,35 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {showintervene: false}}}});
         assert.equal(intervenesection.hidden, true);
         assert.equal(intervenebutton.hidden, true);
+    });
+
+    test(`${implementation}: a waiting intervene button is disabled with the wait on its own text`, () => {
+        const {root, intervenebutton} = run();
+        root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
+            showintervene: true, intervenedisabled: true, intervenetext: 'Message already sent: you can send again from 18/10',
+        }}}});
+        assert.equal(intervenebutton.hidden, false);
+        assert.equal(intervenebutton.disabled, true);
+        assert.equal(intervenebutton.textContent, 'Message already sent: you can send again from 18/10');
+    });
+
+    test(`${implementation}: after a send (dchm:intervened) the button confirms it and waits`, () => {
+        const {root, intervenebutton} = run();
+        root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
+            showintervene: true, intervenetext: 'Send a message', intervenecriterion: 'notviewed', notyetcount: 8,
+        }}}});
+        assert.equal(intervenebutton.disabled, false);
+
+        root.fire('dchm:intervened', {detail: {cmid: '7', sent: 8, nextallowedtext: '18/10, 09:00'}});
+
+        assert.equal(intervenebutton.disabled, true);
+        assert.equal(intervenebutton.textContent, 'Sent to 8 student(s). You can send again from 18/10, 09:00');
+        let dispatched = null;
+        root.dispatchEvent = event => {
+            dispatched = event;
+        };
+        intervenebutton.fire('click', {});
+        assert.equal(dispatched, null, 'a waiting button never opens the dialog again');
     });
 
     test(`${implementation}: clicking the intervene button dispatches dchm:intervene with the cm's own cmid/criterion`, () => {

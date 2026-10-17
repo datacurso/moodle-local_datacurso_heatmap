@@ -318,6 +318,10 @@ export const init = () => {
             const payload = await response.json();
             if (response.ok && payload.success) {
                 setStatus((strings.sentsuccess || '').replace('{count}', String(payload.sent || 0)));
+                // The detail panel confirms the send on its own button and announces the wait.
+                root.dispatchEvent(new CustomEvent('dchm:intervened', {
+                    detail: {cmid: current.cmid, sent: payload.sent || 0, nextallowedtext: payload.nextallowedtext || ''},
+                }));
                 setTimeout(close, 1500);
             } else {
                 setStatus((payload && strings[payload.errorcode]) || strings.senderror || '');
