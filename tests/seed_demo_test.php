@@ -104,8 +104,8 @@ final class seed_demo_test extends \advanced_testcase {
     }
 
     /**
-     * The default population produces only what the tracker sends: per-activity time and scroll
-     * rows, never course-page rows nor clicks.
+     * The default population produces only what the tracker sends: per-activity visits with time
+     * and scroll, never course-page rows nor frustration.
      */
     public function test_default_seed_writes_only_tracker_rows(): void {
         global $DB;
@@ -119,11 +119,11 @@ final class seed_demo_test extends \advanced_testcase {
             'courseid = :courseid AND cmid IS NULL',
             ['courseid' => $course->id]
         ));
-        $types = $DB->get_fieldset_sql(
-            'SELECT DISTINCT event_type FROM {local_datacurso_heatmap_logs} WHERE courseid = :courseid ORDER BY event_type',
+        $this->assertSame(0, $DB->count_records_select(
+            'local_datacurso_heatmap_logs',
+            'courseid = :courseid AND (seconds <= 0 OR rageclicks > 0 OR deadclicks > 0)',
             ['courseid' => $course->id]
-        );
-        $this->assertSame(['scroll', 'time'], $types);
+        ));
         $this->assertGreaterThan(0, $DB->count_records('logstore_standard_log', ['courseid' => $course->id, 'origin' => 'cli']));
     }
 
@@ -147,8 +147,8 @@ final class seed_demo_test extends \advanced_testcase {
         $this->assertLessThan(2000, $rows);
         $this->assertSame(0, $DB->count_records_select(
             'local_datacurso_heatmap_logs',
-            'courseid = :courseid AND (cmid IS NULL OR event_type = :click)',
-            ['courseid' => $course->id, 'click' => 'click']
+            'courseid = :courseid AND cmid IS NULL',
+            ['courseid' => $course->id]
         ));
     }
 
@@ -163,8 +163,8 @@ final class seed_demo_test extends \advanced_testcase {
         $cm = array_values(get_fast_modinfo($course)->get_cms())[0];
         $DB->insert_record('local_datacurso_heatmap_logs', (object) [
             'courseid' => $course->id, 'userid' => $real->id, 'cmid' => $cm->id,
-            'eventid' => \core\uuid::generate(), 'event_type' => 'time',
-            'element_selector' => '#module-' . $cm->id, 'value' => 30, 'timecreated' => time() - 600,
+            'visitid' => \core\uuid::generate(), 'element_selector' => '#module-' . $cm->id, 'seconds' => 30,
+            'timecreated' => time() - 600, 'timemodified' => time() - 600,
         ]);
         $this->seed_default($course);
         ob_start();

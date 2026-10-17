@@ -112,7 +112,7 @@ function heatmap_seed_purge(int $courseid, string $prefix, bool $deleteusers): v
             $params
         );
     }
-    mtrace("Deleted {$deleted['local_datacurso_heatmap_logs']} raw events, " .
+    mtrace("Deleted {$deleted['local_datacurso_heatmap_logs']} visits, " .
         "{$deleted['local_datacurso_heatmap_daily']} daily rows and " .
         "{$deleted['logstore_standard_log']} standard log rows of demo users in course $courseid.");
 
@@ -313,13 +313,11 @@ function heatmap_seed_grades_only(int $courseid, string $prefix): void {
 
 /**
  * `--views-only`: (re)write `\core\event\course_module_viewed` logstore rows for hm_demo_* users
- * already enrolled in the course, one per already-recorded telemetry "visit" (a visit is marked
- * by exactly one 'scroll' row per (user, cmid) in `local_datacurso_heatmap_logs`, see
- * {@see heatmap_seed_default_demo()}; data seeded by earlier versions marks it with a 'click'
- * row), at that visit's own timestamp so ages/retention still line up. This is what feeds
- * `report::matrix()`'s `views` column (DD21: alcance always comes from the
- * logstore), which is otherwise always 0 for demo courses since the tracker's own click/time/
- * scroll events never touch the logstore.
+ * already enrolled in the course, one per already-recorded activity visit (one row of
+ * `local_datacurso_heatmap_logs` with an activity, see {@see heatmap_seed_default_demo()}), at
+ * that visit's own start time so ages/retention still line up. This is what feeds
+ * `report::matrix()`'s `views` column (DD21: alcance always comes from the logstore), which is
+ * otherwise always 0 for demo courses since the tracker's own visits never touch the logstore.
  *
  * Idempotent and non-duplicating: first deletes only the rows THIS function previously inserted
  * for these users in this course (tagged `origin = 'cli'`), then recomputes them from current
@@ -359,7 +357,7 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
     [$insql2, $inparams2] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
     $sql = "SELECT id, userid, cmid, timecreated
               FROM {local_datacurso_heatmap_logs}
-             WHERE courseid = :courseid AND cmid IS NOT NULL AND event_type IN ('scroll', 'click')
+             WHERE courseid = :courseid AND cmid IS NOT NULL
                    AND userid $insql2";
     $visits = $DB->get_recordset_sql($sql, $inparams2 + ['courseid' => $courseid]);
 
@@ -416,10 +414,10 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
 /**
  * Default demo generator: a small, profile-based population with realistic engagement spread.
  *
- * Rows have the shape the tracker produces: each visit to an activity is one visit summary,
- * stored as one 'time' row (active seconds, at most one hour) and one 'scroll' row (deepest
- * scroll), both on the activity's canonical selector. Nothing is recorded on the course page
- * itself and there are no click rows: the current tracker sends neither.
+ * Rows have the shape the tracker produces: each visit to an activity is one visit row with its
+ * active seconds (at most one hour) and its deepest scroll, on the activity's canonical selector.
+ * Nothing is recorded on the course page itself, and there are no clicks: the current tracker
+ * sends neither.
  *
  * @param int $courseid Target course.
  * @param \stdClass $course Course record.
@@ -531,18 +529,20 @@ function heatmap_seed_default_demo(
     $now = time();
     $records = [];
     $summary = ['recent' => 0, 'older' => 0, 'expired' => 0];
-    $event = function (int $userid, int $cmid, string $type, float $value, int $time) use ($courseid, &$records, &$summary, $now) {
-        $age = ($now - $time) / DAYSECS;
+    $addvisit = function (int $userid, int $cmid, int $seconds, int $scroll, int $start) use ($courseid, &$records, &$summary, $now) {
+        $age = ($now - $start) / DAYSECS;
         $summary[$age < 30 ? 'recent' : ($age < 90 ? 'older' : 'expired')]++;
         $records[] = (object) [
         'courseid' => $courseid,
         'userid' => $userid,
         'cmid' => $cmid,
-        'eventid' => \core\uuid::generate(),
-        'event_type' => $type,
+        'visitid' => \core\uuid::generate(),
+        'lastseq' => 1,
         'element_selector' => '#module-' . $cmid,
-        'value' => round($value, 2),
-        'timecreated' => $time,
+        'seconds' => $seconds,
+        'maxscroll' => $scroll,
+        'timecreated' => $start,
+        'timemodified' => $start + $seconds,
         ];
     };
 
@@ -558,11 +558,9 @@ function heatmap_seed_default_demo(
             }
             $visits = $rand($p['visits']);
             for ($v = 0; $v < $visits; $v++) {
-                // One visit summary: its active seconds and its deepest scroll.
+                // One visit: its active seconds and its deepest scroll.
                 $time = $now - $pickage($p['ages']) * DAYSECS - mt_rand(0, DAYSECS - 1);
-                $secs = $rand($p['secs']);
-                $event($user['id'], $cmid, 'time', min(3600, $secs), $time + $secs);
-                $event($user['id'], $cmid, 'scroll', $rand($p['scroll']), $time + $secs);
+                $addvisit($user['id'], $cmid, min(3600, $rand($p['secs'])), $rand($p['scroll']), $time);
             }
         }
     }
@@ -573,7 +571,7 @@ function heatmap_seed_default_demo(
     }
     $transaction->allow_commit();
 
-    mtrace("Course $courseid ({$course->fullname}): " . count($users) . ' demo students, ' . count($records) . ' events.');
+    mtrace("Course $courseid ({$course->fullname}): " . count($users) . ' demo students, ' . count($records) . ' visits.');
     mtrace(sprintf(
         '  last 0-29 days: %d | 30-89 days: %d | 90-120 days (purged at retention 90): %d',
         $summary['recent'],
@@ -594,18 +592,16 @@ function heatmap_seed_default_demo(
 /**
  * Bulk, bounded-memory demo generator for the P0 performance budget (D14).
  *
- * Generates ~10,000 raw rows and ~2,600 logstore views per student over 90 days (the per-student
- * daily rate stays constant), for 500 x `$scale` students unless `$students` asks for another
- * number, over `$days` days. Raw rows are per-activity 'time' and 'scroll' rows, the shape the
- * tracker produces. Both raw rows and logstore rows are
- * generated and inserted one day at a time, oldest day first, flushing every
- * {@see SCALE_INSERT_BATCH} rows: this keeps memory bounded (never more than one batch's worth of
- * rows is held at once) and keeps `local_datacurso_heatmap_logs` ids roughly monotonic with
- * `timecreated`, which is what the aggregator's PK-range batching assumes on a real site.
+ * Generates ~5,000 activity visits and ~2,600 logstore views per student over 90 days (the
+ * per-student daily rate stays constant), for 500 x `$scale` students unless `$students` asks for
+ * another number, over `$days` days. Each visit row carries its active seconds and deepest scroll,
+ * the shape the tracker produces. Both visit rows and logstore rows are generated and inserted one
+ * day at a time, oldest day first, flushing every {@see SCALE_INSERT_BATCH} rows: this keeps
+ * memory bounded (never more than one batch's worth of rows is held at once).
  *
  * @param int $courseid Target course.
  * @param \context_course $context Course context.
- * @param int $scale Scale factor N (1 = ~500 users / ~5M raw rows / ~1.3M logstore views).
+ * @param int $scale Scale factor N (1 = ~500 users / ~2.5M visits / ~1.3M logstore views).
  * @param int $seedvalue Random seed for reproducibility.
  * @param int $students Number of students instead of 500 x N; 0 keeps the reference size.
  * @param int $days Days of history to spread the rows over (1-365).
@@ -626,7 +622,7 @@ function heatmap_seed_scale_demo(
     $referencedays = 90;
     $scaledays = max(1, min(365, $days));
     $scaleinsertbatch = 5000;
-    $scalerawrowsperuser = 10000;
+    $scalevisitsperuser = 5000;
     $scaleviewsperuser = 2600;
 
     mt_srand($seedvalue);
@@ -674,7 +670,7 @@ function heatmap_seed_scale_demo(
     }
 
     $now = time();
-    $rowsperday = (int) ceil(($scalerawrowsperuser * count($userids)) / $referencedays);
+    $rowsperday = (int) ceil(($scalevisitsperuser * count($userids)) / $referencedays);
     $viewsperday = (int) ceil(($scaleviewsperuser * count($userids)) / $referencedays);
     $totalrows = 0;
     $totalviews = 0;
@@ -694,8 +690,7 @@ function heatmap_seed_scale_demo(
         }
     };
 
-    // Oldest day first: rows are inserted in day-ascending order, keeping ids roughly monotonic
-    // with timecreated across the whole run.
+    // Oldest day first: rows are inserted in day-ascending order.
     for ($daysago = $scaledays - 1; $daysago >= 0; $daysago--) {
         $daystart = $now - ($daysago + 1) * DAYSECS;
 
@@ -703,17 +698,18 @@ function heatmap_seed_scale_demo(
             $userid = $userids[array_rand($userids)];
             $cmid = $cmids[array_rand($cmids)];
             $time = $daystart + mt_rand(0, DAYSECS - 1);
-            $type = (mt_rand(0, 1) === 0) ? 'scroll' : 'time';
-            $value = $type === 'scroll' ? mt_rand(0, 100) : mt_rand(5, 900);
+            $seconds = mt_rand(5, 900);
             $rawbuffer[] = (object) [
                 'courseid' => $courseid,
                 'userid' => $userid,
                 'cmid' => $cmid,
-                'eventid' => \core\uuid::generate(),
-                'event_type' => $type,
+                'visitid' => \core\uuid::generate(),
+                'lastseq' => 1,
                 'element_selector' => '#module-' . $cmid,
-                'value' => $value,
+                'seconds' => $seconds,
+                'maxscroll' => mt_rand(0, 100),
                 'timecreated' => $time,
+                'timemodified' => $time + $seconds,
             ];
             $totalrows++;
             if (count($rawbuffer) >= $scaleinsertbatch) {
@@ -757,5 +753,5 @@ function heatmap_seed_scale_demo(
     $flushlog();
 
     mtrace("Course $courseid ({$course->fullname}): " . count($userids) . " demo students, " .
-        "$totalrows raw events, $totalviews logstore views over $scaledays days.");
+        "$totalrows visits, $totalviews logstore views over $scaledays days.");
 }
