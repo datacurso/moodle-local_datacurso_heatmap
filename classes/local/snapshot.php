@@ -39,7 +39,7 @@ final class snapshot {
      * @var int Payload format version; part of {@see self::settings_hash()}. Bump it together with
      * {@see report::MATRIX_FORMAT} whenever a persisted payload changes shape.
      */
-    private const FORMAT = 2;
+    private const FORMAT = 3;
 
     /** @var int Longest custom-range span (inclusive days) computed inline; longer goes adhoc. */
     public const MAX_INLINE_CUSTOM_DAYS = 31;

@@ -183,6 +183,34 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(scrolls[0].cmid, null);
     });
 
+    test(name + ': a page that fits the viewport counts as fully read without any scroll', async () => {
+        const h = harness(code, amd);
+        h.document.scrollingElement.scrollHeight = 800;
+        h.init({cmid: 11});
+        await h.tick(20000);
+        const scrolls = h.events(0).filter(e => e.event_type === 'scroll');
+        assert.equal(scrolls.length, 1);
+        assert.equal(scrolls[0].value, 100);
+    });
+
+    test(name + ': a page that only fits the viewport after loading counts as fully read', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11});
+        h.document.scrollingElement.scrollHeight = 900;
+        h.event('window', 'load');
+        await h.tick(20000);
+        const scrolls = h.events(0).filter(e => e.event_type === 'scroll');
+        assert.deepEqual(scrolls.map(e => e.value), [100]);
+    });
+
+    test(name + ': a long page that is never scrolled sends no scroll reading', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11});
+        await h.tick(20000);
+        const scrolls = h.requests.length ? h.events(0).filter(e => e.event_type === 'scroll') : [];
+        assert.equal(scrolls.length, 0);
+    });
+
     test(name + ': failed network retries stable IDs and limits batch size', async () => {
         const h = harness(code, amd);
         h.context.fetch = async (url, options) => {h.requests.push({url, options}); throw new Error('offline');};

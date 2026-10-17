@@ -233,17 +233,30 @@ export const init = config => {
         lastactivity = performance.now();
     };
 
-    const measureScroll = () => {
-        if (!visible) {
-            return;
-        }
-        interact();
+    const measureDepth = () => {
         const root = document.scrollingElement || document.documentElement;
         const height = root.scrollHeight;
         const viewport = root.clientHeight || window.innerHeight;
         // Percentage of the document reached; short documents are already fully visible.
         const depth = height <= viewport ? 100 : Math.round((root.scrollTop + viewport) / height * 100);
         peakdepth = Math.max(peakdepth, Math.max(0, Math.min(100, depth)));
+    };
+
+    const measureScroll = () => {
+        if (!visible) {
+            return;
+        }
+        interact();
+        measureDepth();
+    };
+
+    // A page that fits the viewport never fires a scroll event, yet it is entirely on screen:
+    // record it as fully read. Not an interaction, so it adds no active time.
+    const measureFit = () => {
+        const root = document.scrollingElement || document.documentElement;
+        if (visible && root && root.scrollHeight <= (root.clientHeight || window.innerHeight)) {
+            measureDepth();
+        }
     };
 
     const sample = () => {
@@ -329,6 +342,8 @@ export const init = config => {
         }
     }, {capture: true});
     document.addEventListener('scroll', measureScroll, {passive: true});
+    window.addEventListener('load', measureFit);
+    measureFit();
     document.addEventListener('pointerdown', interact, {passive: true});
     document.addEventListener('keydown', interact);
 
