@@ -32,7 +32,7 @@ This document is for developers and system administrators. It describes version 
 - the course module is visible to the user and not being deleted (`lib.php:67`),
 - the consent gate allows the user (`lib.php:71`).
 
-The server passes `courseid`, `cmid`, `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php:75-83`).
+The server passes `courseid`, `cmid`, `userid` (only to key the browser-side copy described below), `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php`).
 
 **What it records** (`amd/src/tracker.js`): one summary per page visit, never a row per gesture. Clicks are not recorded.
 
@@ -48,6 +48,8 @@ The server passes `courseid`, `cmid`, `sesskey`, the endpoint URL, `interval` (f
 Without the `frustration` type the tracker has no click listener at all. Frustration only runs when the `element_kind` column exists (`classes/local/config.php`, `frustration_schema_ready()`).
 
 **When it sends.** On `visibilitychange` to hidden and on `pagehide` it sends with `navigator.sendBeacon`, falling back to `fetch` with `keepalive`. While the page stays open, a backup send runs every flush interval, only when something new was measured. Measurements since the last send are sealed into a segment; a segment that was transmitted is never changed again and is resent unchanged until the server acknowledges it, so retries are stored once. At most 20 segments wait for acknowledgement; while the network keeps failing, new time goes into the newest untransmitted segment. Leaving the page sends every waiting segment in one request. A response of 400, 401, 403 or 413 drops the segments, and 401 or 403 also stops the tracker for that page.
+
+**Unsent summaries in the browser.** Waiting segments are also kept in `localStorage`, under `local_datacurso_heatmap/pending/<userid>/<courseid>/<visitid>`, and removed once acknowledged. When the page is left while the browser reports being offline, no beacon is attempted and the segments stay stored. The next visit by the same user to the same course sends them right away, with their original visit id and segment number, so a beacon that did arrive is not counted twice. Entries older than 7 days, malformed entries and entries of other users or courses are never sent; storage that is blocked, full or in private mode only loses this safety net. The stored data is the summary itself: visit id, segment, activity, seconds, scroll and, if enabled, frustration readings. Time sent after a new login is still trimmed to the real time elapsed since the user's last time report, so time from a visit in an earlier session can be partly or fully dropped; its scroll is kept.
 
 **Payload.** A form-encoded POST to `ajax/save_batch.php` with three fields:
 
