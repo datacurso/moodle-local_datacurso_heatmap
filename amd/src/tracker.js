@@ -32,6 +32,7 @@ const IDLE = 30000; // Fallback when the server does not send config.idle.
 const MAX_PENDING = 20; // Unacknowledged summary segments kept; the server accepts the same number per request.
 const MAX_READINGS = 20; // Frustration readings per segment; the server enforces the same bound.
 const MAX_SECONDS = 3600; // A segment's active time is capped at one hour.
+const MOVE_THROTTLE = 1000; // Mouse movement marks activity at most once per second.
 const FRUSTRATION_WINDOW = 1000; // Rage-click burst window: "<1 second".
 const RAGE_MIN_CLICKS = 3; // Rage-click detection threshold.
 const RAGE_MAX_CLICKS = 50; // Sanity ceiling on a reported burst; the server enforces the same bound.
@@ -233,6 +234,14 @@ export const init = config => {
         lastactivity = performance.now();
     };
 
+    // Reading while only moving the mouse is still reading: count movement as activity, at most
+    // once per MOVE_THROTTLE so a continuous movement costs next to nothing.
+    const move = () => {
+        if (visible && performance.now() - lastactivity >= MOVE_THROTTLE) {
+            interact();
+        }
+    };
+
     const measureDepth = () => {
         const root = document.scrollingElement || document.documentElement;
         const height = root.scrollHeight;
@@ -380,6 +389,7 @@ export const init = config => {
     window.addEventListener('load', measureFit);
     measureFit();
     document.addEventListener('pointerdown', interact, {passive: true});
+    document.addEventListener('mousemove', move, {passive: true});
     document.addEventListener('keydown', interact);
 
     document.addEventListener('visibilitychange', () => {
