@@ -747,4 +747,91 @@ final class report_page_test extends \advanced_testcase {
         global $PAGE;
         return $PAGE->get_renderer('local_datacurso_heatmap');
     }
+
+    /**
+     * Insert one daily aggregate row for a student on an activity.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Course module id.
+     * @param \stdClass $student Student record.
+     * @param array $values Column values overriding the zero defaults.
+     * @return void
+     */
+    private function daily_row(\stdClass $course, int $cmid, \stdClass $student, array $values): void {
+        global $DB;
+        $now = time();
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) array_merge([
+            'courseid' => $course->id,
+            'cmid' => $cmid,
+            'userid' => $student->id,
+            'day' => $now - ($now % DAYSECS),
+            'clicks' => 0,
+            'seconds' => 0,
+            'maxscroll' => 0,
+            'views' => 0,
+            'rageclicks' => 0,
+            'deadclicks' => 0,
+            'timemodified' => $now,
+        ], $values));
+    }
+
+    /**
+     * Create a course with one page activity and enrolled students.
+     *
+     * @param int $count Number of students.
+     * @return array{0: \stdClass, 1: \stdClass, 2: \stdClass[]} Course, activity, students.
+     */
+    private function course_with_students(int $count): array {
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $students = [];
+        for ($i = 0; $i < $count; $i++) {
+            $students[] = $this->getDataGenerator()->create_user();
+            $this->getDataGenerator()->enrol_user(end($students)->id, $course->id, 'student');
+        }
+        return [$course, $activity, $students];
+    }
+
+    /**
+     * Average time divides only by students whose time was measured, not by view-only students
+     * (a file or link opens without ever running the tracker).
+     */
+    public function test_average_time_ignores_students_without_measured_time(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        [$course, $activity, $students] = $this->course_with_students(3);
+        $this->daily_row($course, (int) $activity->cmid, $students[0], ['seconds' => 40, 'views' => 1]);
+        $this->daily_row($course, (int) $activity->cmid, $students[1], ['seconds' => 60, 'views' => 1]);
+        $this->daily_row($course, (int) $activity->cmid, $students[2], ['views' => 1]);
+
+        $page = new report_page($course, 'tiempo', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cm = $context['sections'][0]['children'][0];
+        $tiempo = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'tiempo'))[0];
+        $this->assertSame(50.0, $tiempo['value']);
+        $this->assertSame(3, $cm['detail']['reachcount']);
+        $this->assertStringContainsString('50', $cm['detail']['avgtimeduration']);
+    }
+
+    /**
+     * An activity opened only through views (no measured time) shows "no data", never a zero average.
+     */
+    public function test_average_time_without_any_measured_student_is_no_data(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        [$course, $activity, $students] = $this->course_with_students(2);
+        $this->daily_row($course, (int) $activity->cmid, $students[0], ['views' => 2]);
+        $this->daily_row($course, (int) $activity->cmid, $students[1], ['views' => 1]);
+
+        $page = new report_page($course, 'tiempo', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $context = $page->export_for_template($this->get_renderer());
+
+        $cm = $context['sections'][0]['children'][0];
+        $tiempo = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'tiempo'))[0];
+        $this->assertTrue($tiempo['nodata']);
+        $this->assertFalse($cm['detail']['hasavgtimetext']);
+    }
 }

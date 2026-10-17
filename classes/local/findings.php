@@ -341,11 +341,14 @@ final class findings {
                 continue;
             }
             $highrow = $high['metrics'][$cmid];
-            if ($riskrow['reach'] < config::min_cohort_size() || $highrow['reach'] < config::min_cohort_size()) {
+            // Averages only over students the tracker measured (a view-only student has no time).
+            $risktimereach = (int) ($riskrow['timereach'] ?? 0);
+            $hightimereach = (int) ($highrow['timereach'] ?? 0);
+            if ($risktimereach < config::min_cohort_size() || $hightimereach < config::min_cohort_size()) {
                 continue;
             }
-            $riskavg = $riskrow['seconds'] / $riskrow['reach'];
-            $highavg = $highrow['seconds'] / $highrow['reach'];
+            $riskavg = $riskrow['seconds'] / $risktimereach;
+            $highavg = $highrow['seconds'] / $hightimereach;
             if ($highavg <= 0 || $riskavg > $highavg * self::COHORT_GAP_RATIO) {
                 continue;
             }

@@ -35,8 +35,11 @@ final class snapshot {
     /** @var string Table storing one persisted view row. */
     private const TABLE = 'local_datacurso_heatmap_snap';
 
-    /** @var int Payload envelope format version; part of {@see self::settings_hash()}. */
-    private const FORMAT = 1;
+    /**
+     * @var int Payload format version; part of {@see self::settings_hash()}. Bump it together with
+     * {@see report::MATRIX_FORMAT} whenever a persisted payload changes shape.
+     */
+    private const FORMAT = 2;
 
     /** @var int Longest custom-range span (inclusive days) computed inline; longer goes adhoc. */
     public const MAX_INLINE_CUSTOM_DAYS = 31;
