@@ -51,7 +51,7 @@ El reporte tiene cuatro pestañas. Cada una guarda sus propios filtros de perío
 | Pestaña | Período máximo | Período por defecto |
 |---|---|---|
 | Mapa del curso | 180 días | Desde el inicio del curso, con un tope de 180 días |
-| Calendario 7×24 | 31 días | Últimos 30 días |
+| Actividad por hora | 31 días | Últimos 30 días |
 | Antes / después | 90 días por período | Últimos 30 días, comparados con el período de la misma duración justo anterior |
 | Hallazgos | 180 días | Desde el inicio del curso, con un tope de 180 días |
 
@@ -76,7 +76,7 @@ El escalón más claro es siempre un cero real. Una actividad sin ningún dato s
 
 Al hacer clic en una actividad se abre un panel de detalle con su alcance, el tiempo promedio, cuántos estudiantes todavía no la abrieron, una comparación entre las cohortes de notas altas y en riesgo (solo cuando las dos son lo bastante grandes para mostrarse), los hallazgos relacionados y, para quien puede enviarlos, el historial y el botón de mensajes de seguimiento.
 
-### Calendario 7×24
+### Actividad por hora
 
 Una fila por cada fecha real (hasta 31) y una columna por hora, en la zona horaria de quien mira. Cada celda es la cantidad de estudiantes distintos que estuvieron activos en esa hora. "Activo" significa que el estudiante tuvo un evento del tracker o abrió una actividad según el log estándar. Debajo de la grilla hay una tendencia diaria de estudiantes activos distintos. El filtro de cohorte no se aplica acá, porque los totales por hora no guardan el detalle por estudiante.
 

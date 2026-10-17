@@ -151,6 +151,29 @@ final class calendar_build_test extends \advanced_testcase {
         $this->assertSame(0, $quiet['count']);
         $beforefirst = $result['grid'][0]['cells'][9];
         $this->assertTrue($beforefirst['nodata'], 'hours before the first aggregated hour stay "no data".');
+        $this->assertTrue($beforefirst['outofperiod'], 'and are flagged outside the available period.');
+        $this->assertFalse($quiet['outofperiod']);
+    }
+
+    /**
+     * H19: an hour after the aggregation watermark has no data yet, but it is not outside the
+     * available period; with no hourly row at all nothing is flagged either.
+     */
+    public function test_pending_hours_are_nodata_not_outofperiod(): void {
+        $this->resetAfterTest();
+        [$course] = $this->course_with_one_student();
+        $timezone = \core_date::get_user_timezone_object();
+        $today = new \DateTimeImmutable('today', $timezone);
+        $start = $today->modify('-2 days');
+        $end = $today->modify('+1 day');
+        $this->insert_hourly($course->id, 0, $start->modify('10:00')->getTimestamp(), 2);
+        \local_datacurso_heatmap\local\state::set('wm_hour', $start->modify('12:00')->getTimestamp());
+
+        $result = calendar::build($course, $start->getTimestamp(), $end->getTimestamp(), 0);
+
+        $pending = $result['grid'][1]['cells'][5];
+        $this->assertTrue($pending['nodata']);
+        $this->assertFalse($pending['outofperiod']);
     }
 
     /**

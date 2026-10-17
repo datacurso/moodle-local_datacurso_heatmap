@@ -44,6 +44,9 @@ function makeTable(cellspecs) {
             cellIndex: index + 1, // Index 0 in the row is the day <th>, not a data cell.
             parentElement: row,
             hasAttribute(name) {
+                if (name === 'data-outofperiod') {
+                    return Boolean(spec.outofperiod);
+                }
                 assert.equal(name, 'data-bucket');
                 return hasbucket;
             },
@@ -61,7 +64,7 @@ function makeTable(cellspecs) {
 
     const listeners = {};
     const table = {
-        dataset: {statusFormat: STATUSFORMAT, nodataText: NODATAFORMAT},
+        dataset: {statusFormat: STATUSFORMAT, nodataText: NODATAFORMAT, outofperiodText: '{day} {hour}:00 — outside the available period'},
         querySelector(selector) {
             assert.equal(selector, 'thead tr');
             return headerrow;
@@ -138,6 +141,13 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         load(document).init();
         fire(table, 'mouseover', {target: cells[0]});
         assert.equal(status.textContent, 'Monday 00:00 — no data');
+    });
+
+    test(`${implementation}: hovering an out-of-period cell says it is outside the available period`, () => {
+        const {document, table, cells, status} = fixture([{bucket: null, text: '', outofperiod: true}]);
+        load(document).init();
+        fire(table, 'mouseover', {target: cells[0]});
+        assert.equal(status.textContent, 'Monday 00:00 — outside the available period');
     });
 
     test(`${implementation}: moving the mouse to a different cell's column is reflected in the text`, () => {

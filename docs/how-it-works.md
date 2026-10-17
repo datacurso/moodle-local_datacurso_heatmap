@@ -51,7 +51,7 @@ The report has four tabs. Each tab keeps its own period, group and cohort filter
 | Tab | Longest period | Default period |
 |---|---|---|
 | Course map | 180 days | Since the course started, capped at 180 days |
-| 7x24 calendar | 31 days | Last 30 days |
+| Activity per hour | 31 days | Last 30 days |
 | Before / after | 90 days per period | Last 30 days, compared with the period of the same length right before it |
 | Findings | 180 days | Since the course started, capped at 180 days |
 
@@ -76,7 +76,7 @@ The lightest step is always a real zero. An activity with no data at all is draw
 
 Clicking an activity opens a detail panel with its reach, average time, how many students have not opened it yet, a comparison between the high grade and at risk cohorts (only when both cohorts are large enough to show), related findings and, for users who can send them, the follow-up message history and button.
 
-### 7x24 calendar
+### Activity per hour
 
 One row per real date (up to 31) and one column per hour, in the viewer's own timezone. Each cell is the number of different students who were active in that hour. "Active" means the student had a tracker event or opened an activity in the standard log. Below the grid there is a daily trend of different active students. The cohort filter does not apply here, because the hourly totals do not keep per-student detail.
 

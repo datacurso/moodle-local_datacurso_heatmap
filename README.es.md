@@ -100,7 +100,7 @@ El trabajo más largo sigue en tareas ad hoc, y el botón **Actualizar ahora** d
 El reporte del curso tiene cuatro pestañas, cada una con sus propios filtros:
 
 - **Mapa del curso**: cada sección y actividad coloreada según alcance, tiempo, profundidad de scroll o frustración. Al hacer clic en una actividad se abre un panel de detalle.
-- **Calendario 7×24**: estudiantes activos por hora para cada fecha, más una tendencia diaria.
+- **Actividad por hora**: estudiantes activos por hora para cada fecha, más una tendencia diaria. Las horas anteriores a los datos conservados se marcan como fuera del período disponible.
 - **Antes / después**: cada actividad en el período actual contra el anterior o contra un período a elección.
 - **Hallazgos**: observaciones basadas en reglas, como actividades frías, caídas en una sección, lectura superficial, frustración alta, brechas entre niveles de calificación y entregas hechas sin ver el material. Cada una trae posibles causas.
 

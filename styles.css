@@ -1009,9 +1009,9 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
    rather than a visible border line drawn over the colour. */
 .local-datacurso-heatmap-calendar-table {
     border-collapse: separate;
-    border-spacing: 2px;
+    border-spacing: 1px;
     width: 100%;
-    min-width: 32rem;
+    min-width: 30rem;
     table-layout: fixed;
 }
 
@@ -1028,14 +1028,14 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 .local-datacurso-heatmap-calendar-table th[scope="row"] {
     text-align: left;
     white-space: nowrap;
-    width: 5.5rem;
+    width: 4.5rem;
     padding: .3rem .4rem;
     text-overflow: ellipsis;
     font-weight: 600;
 }
 
 .local-datacurso-heatmap-calendar-table thead th:first-child {
-    width: 5.5rem;
+    width: 4.5rem;
 }
 
 .local-datacurso-heatmap-calendar-table thead th {
@@ -1087,6 +1087,21 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 .local-datacurso-heatmap-calendar-nodata {
     background-image: repeating-linear-gradient(45deg, var(--dchm-border) 0 2px, transparent 2px 6px);
     color: var(--dchm-text);
+}
+
+/* Outside the available period (before the oldest kept hour): lighter hatching, no dash, so it
+   reads differently from "no data yet". */
+.local-datacurso-heatmap-calendar-outofperiod,
+.local-datacurso-heatmap-calendar-outofperiod-sample {
+    background-image: repeating-linear-gradient(45deg, var(--dchm-border) 0 1px, transparent 1px 8px);
+    opacity: .6;
+}
+
+.local-datacurso-heatmap-calendar-outofperiod-sample {
+    display: inline-block;
+    width: 1rem;
+    height: .75rem;
+    vertical-align: middle;
 }
 
 .local-datacurso-heatmap-calendar-cell:focus-visible,

@@ -907,6 +907,8 @@ final class report_page implements \renderable, \templatable {
             // it up here) instead of that template calling {{#str}}nodata, local_datacurso_heatmap{{/str}}
             // itself once per empty cell (up to 168 separate get_string() calls for one grid).
             'nodatalabel' => $nodatalabel,
+            'outofperiodlabel' => get_string('calendar:outofperiod', 'local_datacurso_heatmap'),
+            'hasoutofperiod' => self::calendar_has_outofperiod($raw['grid']),
             // The calendar's own legend is bucketed against the
             // course's trackable POPULATION (fixed regardless of which dates are selected), never
             // the generic per-metric scale {@see self::legend_swatches()} builds for the course map
@@ -969,6 +971,7 @@ final class report_page implements \renderable, \templatable {
                 return [
                     'hour' => $cell['hour'],
                     'nodata' => $cell['nodata'],
+                    'outofperiod' => !empty($cell['outofperiod']),
                     'bucket' => $cell['nodata'] ? 0 : self::calendar_bucket_for_count($cell['count'], $population),
                     'display' => $display,
                 ];
@@ -976,6 +979,23 @@ final class report_page implements \renderable, \templatable {
             $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
         }
         return $rows;
+    }
+
+    /**
+     * Whether any calendar cell falls before the first kept hour.
+     *
+     * @param array $grid Calendar grid from {@see \local_datacurso_heatmap\local\calendar::build()}.
+     * @return bool
+     */
+    private static function calendar_has_outofperiod(array $grid): bool {
+        foreach ($grid as $row) {
+            foreach ($row['cells'] as $cell) {
+                if (!empty($cell['outofperiod'])) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
