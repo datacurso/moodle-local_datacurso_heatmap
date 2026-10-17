@@ -93,6 +93,7 @@ final class findings_test extends \advanced_testcase {
      * @param int $reachedafter Students (of 10) who reached the activity in the second range.
      * @param string $expected Expected severity.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('trend_severity_provider')]
     public function test_trend_severity_follows_the_shared_rule(int $reachedafter, string $expected): void {
         global $DB;
         $this->resetAfterTest();

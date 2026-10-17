@@ -38,6 +38,7 @@ final class availability_test extends \advanced_testcase {
      *
      * @dataProvider evaluate_matrix_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('evaluate_matrix_provider')]
     public function test_evaluate_matrix(string $cmode, string $kmode, bool $inc, bool $ink, bool $expected): void {
         $rules = [
             'cmode' => $cmode,
@@ -198,6 +199,7 @@ final class availability_test extends \advanced_testcase {
      *
      * @dataProvider sql_filter_parity_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('sql_filter_parity_provider')]
     public function test_sql_filter_parity(string $cmode, string $kmode, bool $useknownc, bool $useknownk): void {
         global $DB;
         $this->resetAfterTest();

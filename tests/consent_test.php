@@ -62,6 +62,7 @@ final class consent_test extends \advanced_testcase {
      * @param ?int $status Acceptance status.
      * @param bool $expected Expected decision.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('evaluate_provider')]
     public function test_evaluate(string $mode, ?int $status, bool $expected): void {
         $this->assertSame($expected, consent::evaluate($mode, $status));
     }
@@ -125,6 +126,7 @@ final class consent_test extends \advanced_testcase {
      * @dataProvider mode_provider
      * @param string $mode Mode.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('mode_provider')]
     public function test_php_and_sql_parity(string $mode): void {
         global $DB;
         $this->resetAfterTest();

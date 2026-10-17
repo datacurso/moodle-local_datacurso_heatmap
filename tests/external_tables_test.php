@@ -76,6 +76,7 @@ final class external_tables_test extends \advanced_testcase {
      * @param string $table Table name without prefix.
      * @param string[] $columns Columns read by the plugin.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('foreign_columns_provider')]
     public function test_owning_component_declares_columns(string $component, string $table, array $columns): void {
         global $CFG;
         require_once($CFG->libdir . '/xmldb/xmldb_file.php');
@@ -99,6 +100,7 @@ final class external_tables_test extends \advanced_testcase {
      * @param string $table Table name without prefix.
      * @param string[] $columns Columns read by the plugin.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('foreign_columns_provider')]
     public function test_database_has_columns(string $component, string $table, array $columns): void {
         global $DB;
         $live = $DB->get_columns($table, false);

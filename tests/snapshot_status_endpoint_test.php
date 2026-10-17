@@ -72,6 +72,7 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
      *
      * @dataProvider bad_key_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('bad_key_provider')]
     public function test_validate_rejects_a_key_outside_the_established_pattern(string $badkey): void {
         $this->expectException(\moodle_exception::class);
         snapshot_status_endpoint::validate([$badkey], 0, 0);
