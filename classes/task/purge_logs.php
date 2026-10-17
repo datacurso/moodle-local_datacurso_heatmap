@@ -30,6 +30,11 @@ use local_datacurso_heatmap\local\state;
  * {@see config::aggretentiondays()}, since they summarize data and are kept far longer than the
  * raw events they were built from.
  *
+ * The same retention applies to follow-up messages and their recipients. Snapshots, course
+ * revisions and category rollups of courses or categories that no longer exist are deleted, and so
+ * is the revision row of a course nobody viewed for twice the snapshot lifetime once the course
+ * has no snapshot left.
+ *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -79,6 +84,9 @@ class purge_logs extends \core\task\scheduled_task {
             course_revision::bump_all();
         }
         $deleted += $this->purge_table_before('local_datacurso_heatmap_hourly', 'hourstart', $aggcutoff);
+        $deleted += $this->purge_followups_before($aggcutoff);
+        $deleted += $this->purge_orphans();
+        $deleted += $this->purge_inactive_revisions($now - 2 * config::snapshot_keepdays() * DAYSECS);
 
         state::set('lastpurge', $now);
         state::set('lastpurgerows', $deleted);
@@ -159,5 +167,96 @@ class purge_logs extends \core\task\scheduled_task {
             $deleted += count($records);
         } while (count($records) === self::DELETE_BATCH_SIZE);
         return $deleted;
+    }
+
+    /**
+     * Delete follow-up messages sent before the cutoff, with their recipient rows.
+     *
+     * @param int $cutoff Messages sent at or after this timestamp are retained.
+     * @return int Number of deleted messages.
+     */
+    private function purge_followups_before(int $cutoff): int {
+        global $DB;
+        $deleted = 0;
+        do {
+            $ids = array_keys($DB->get_records_select(
+                'local_datacurso_heatmap_interventions',
+                'timecreated < :cutoff',
+                ['cutoff' => $cutoff],
+                'id ASC',
+                'id',
+                0,
+                self::DELETE_BATCH_SIZE
+            ));
+            if (!$ids) {
+                break;
+            }
+            $DB->delete_records_list('local_datacurso_heatmap_intrecip', 'interventionid', $ids);
+            $DB->delete_records_list('local_datacurso_heatmap_interventions', 'id', $ids);
+            $deleted += count($ids);
+        } while (count($ids) === self::DELETE_BATCH_SIZE);
+        return $deleted;
+    }
+
+    /**
+     * Delete snapshots and course revisions of deleted courses, and rollups of deleted categories.
+     *
+     * Course deletion and the institutional build already remove them; this catches what they
+     * could not, such as a revision bumped by an aggregation run after the course was deleted.
+     *
+     * @return int Number of deleted rows.
+     */
+    private function purge_orphans(): int {
+        global $DB;
+        $deleted = 0;
+        foreach (['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev'] as $table) {
+            $ids = $DB->get_fieldset_sql(
+                "SELECT t.id FROM {{$table}} t LEFT JOIN {course} c ON c.id = t.courseid WHERE c.id IS NULL"
+            );
+            $deleted += $this->delete_ids($table, $ids);
+        }
+        $ids = $DB->get_fieldset_sql(
+            'SELECT t.id
+               FROM {local_datacurso_heatmap_catsnap} t
+          LEFT JOIN {course_categories} cc ON cc.id = t.categoryid
+              WHERE cc.id IS NULL'
+        );
+        return $deleted + $this->delete_ids('local_datacurso_heatmap_catsnap', $ids);
+    }
+
+    /**
+     * Delete the revision rows of courses not viewed since the floor that have no snapshot left.
+     *
+     * A revision only versions the course's snapshots, so with no snapshot it holds nothing worth
+     * keeping; the next report view or aggregation creates it again.
+     *
+     * @param int $floor Courses viewed at or after this timestamp keep their revision.
+     * @return int Number of deleted rows.
+     */
+    private function purge_inactive_revisions(int $floor): int {
+        global $DB;
+        $ids = $DB->get_fieldset_sql(
+            'SELECT r.id
+               FROM {local_datacurso_heatmap_crev} r
+          LEFT JOIN {local_datacurso_heatmap_snap} s ON s.courseid = r.courseid
+              WHERE r.lastviewed < :floor AND s.id IS NULL',
+            ['floor' => $floor]
+        );
+        return $this->delete_ids('local_datacurso_heatmap_crev', $ids);
+    }
+
+    /**
+     * Delete rows by id, in bounded batches.
+     *
+     * @param string $table Table name, without prefix.
+     * @param array $ids Row ids.
+     * @return int Number of deleted rows.
+     */
+    private function delete_ids(string $table, array $ids): int {
+        global $DB;
+        foreach (array_chunk($ids, self::DELETE_BATCH_SIZE) as $chunk) {
+            $DB->delete_records_list($table, 'id', $chunk);
+        }
+        return count($ids);
     }
 }
