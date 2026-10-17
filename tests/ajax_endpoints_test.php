@@ -210,6 +210,30 @@ final class ajax_endpoints_test extends \advanced_testcase {
     }
 
     /**
+     * Snapshot status: a separate-groups teacher without any group never triggers a course-wide
+     * build by polling; the poll answers as if ready and nothing is computed.
+     */
+    public function test_snapshot_status_without_group_builds_nothing(): void {
+        global $DB;
+        $course = $this->getDataGenerator()->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'teacher');
+        $this->setUser($teacher);
+
+        $response = $this->run_endpoint('ajax/snapshot_status.php', [
+            'courseid' => $course->id,
+            'since' => time() - HOURSECS,
+            'keys' => ['matrix:last30'],
+        ]);
+
+        $this->assertSame(200, $response['status'], $response['raw']);
+        $this->assertSame(['success' => true, 'ready' => true, 'retryafter' => 0], $response['body']);
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /**
      * Save batch: a student's visit summary is stored as time and scroll rows.
      */
     public function test_save_batch_stores_student_visit(): void {
