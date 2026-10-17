@@ -91,8 +91,20 @@ function harness(code = source, amd = false) {
         for (const timer of timers) {timer();}
         await new Promise(resolve => setImmediate(resolve));
     };
-    const events = index => JSON.parse(requests[index].options.body.get('events'));
-    return {context, document, regionEl, requests, beacons, timers, init, event, click, tick, events};
+    // Every summary sent by fetch, in order; `visits(i)` reads one request's list.
+    const visits = index => JSON.parse(requests[index].options.body.get('visits'));
+    const allVisits = () => requests.flatMap((request, index) => visits(index));
+    const beaconVisits = index => JSON.parse(beacons[index].body.get('visits'));
+    // Frustration readings across every sent summary, each tagged with its summary's cmid.
+    const readings = () => allVisits().flatMap(v => (v.frustration || []).map(r => ({...r, cmid: v.cmid})));
+    const scrollTo = top => {
+        document.scrollingElement.scrollTop = top;
+        event('document', 'scroll');
+    };
+    return {
+        context, document, regionEl, requests, beacons, timers, init, event, click, tick,
+        visits, allVisits, beaconVisits, readings, scrollTo,
+    };
 }
 
 /**
@@ -113,35 +125,45 @@ function fakeElement(tagName, attrs = {}, parent = null) {
     };
 }
 
+
+const sum = (list, key) => list.reduce((total, item) => total + item[key], 0);
+
 for (const [name, code, amd] of [['source', source, false], ['distribution', runtime, true]]) {
-    test(name + ': batches clicks tied to the current activity, canonical selectors and session key on each flush', async () => {
+    test(name + ': sends one visit summary with the activity, visit id and session key, and no clicks', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11}); h.click(); h.click(); h.click();
         assert.equal(h.requests.length, 0);
         await h.tick(60000);
         assert.equal(h.requests.length, 1);
-        assert.equal(h.requests[0].options.body.get('sesskey'), 'test-key');
-        assert.equal(h.requests[0].options.body.has('userid'), false);
-        const clicks = h.events(0).filter(e => e.event_type === 'click');
-        assert.deepEqual(clicks.map(e => e.cmid), [11, 11, 11]);
-        assert.equal(clicks[0].element_selector, '#module-11');
-        assert.match(clicks[0].eventid, /^[0-9a-f-]{36}$/);
+        const body = h.requests[0].options.body;
+        assert.equal(body.get('sesskey'), 'test-key');
+        assert.equal(body.has('userid'), false);
+        assert.equal(body.has('events'), false, 'the per-gesture event list is gone');
+        const visits = h.visits(0);
+        assert.equal(visits.length, 1);
+        assert.match(visits[0].visitid, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+        assert.equal(visits[0].seq, 1);
+        assert.equal(visits[0].cmid, 11);
+        assert.equal(visits[0].seconds, 30);
+        assert.equal(visits[0].scroll, null);
+        assert.doesNotMatch(body.get('visits'), /click/);
     });
 
-    test(name + ': a click on the course page (no cmid) is never recorded', async () => {
+    test(name + ': the course page (no cmid) is summarised without an activity', async () => {
         const h = harness(code, amd);
-        h.init({cmid: 0}); h.click();
+        h.init({cmid: 0});
         await h.tick(60000);
-        const clicks = h.requests.length ? h.events(0).filter(e => e.event_type === 'click') : [];
-        assert.equal(clicks.length, 0);
+        assert.equal(h.visits(0)[0].cmid, null);
     });
 
-    test(name + ': hidden page flushes via beacon and excludes hidden time', async () => {
+    test(name + ': hidden page sends via beacon and excludes hidden time', async () => {
         const h = harness(code, amd);
-        h.init({cmid: 11}); h.click();
+        h.init({cmid: 11});
+        h.scrollTo(1000);
         h.document.visibilityState = 'hidden';
         h.event('document', 'visibilitychange');
         assert.equal(h.beacons.length, 1);
+        assert.equal(h.beaconVisits(0)[0].scroll, 100);
         h.event('window', 'pagehide');
         assert.equal(h.beacons.length, 1, 'lifecycle signals do not repeat a queued beacon');
         await h.tick(20000);
@@ -153,34 +175,43 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         h.init();
         await h.tick(20000);
         await h.tick(20000);
-        const times = h.requests.flatMap((r, i) => h.events(i)).filter(e => e.event_type === 'time');
-        assert.equal(times.reduce((sum, e) => sum + e.value, 0), 30);
+        assert.equal(sum(h.allVisits(), 'seconds'), 30);
     });
 
     test(name + ': accumulated time is capped at 3600 seconds', async () => {
         const h = harness(code, amd);
-        // A large idle timeout means a long, unexplained gap between flush ticks (e.g. a
-        // background tab whose timers were throttled for hours) is not itself reduced by the
-        // idle cap; only the 3600-second safety cap in accrue() should bound the reported value.
+        // A large idle timeout means a long, unexplained gap between sends (e.g. a background tab
+        // whose timers were throttled for hours) is not itself reduced by the idle cap; only the
+        // 3600-second safety cap in accrue() bounds the reported value.
         h.init({idle: 10 * 3600 * 1000});
         await h.tick(2 * 3600 * 1000);
-        const times = h.events(0).filter(e => e.event_type === 'time');
-        assert.equal(times.length, 1);
-        assert.equal(times[0].value, 3600);
+        assert.equal(h.allVisits().length, 1);
+        assert.equal(h.allVisits()[0].seconds, 3600);
     });
 
-    test(name + ': scroll is a bounded page maximum and not a per-pixel event', async () => {
+    test(name + ': scroll is a bounded page maximum and not a per-pixel reading', async () => {
         const h = harness(code, amd);
         h.init();
         for (let i = 0; i < 100; i++) {
-            h.document.scrollingElement.scrollTop = 1000;
-            h.event('document', 'scroll');
+            h.scrollTo(1000);
         }
         await h.tick(20000);
-        const scrolls = h.events(0).filter(e => e.event_type === 'scroll');
-        assert.equal(scrolls.length, 1);
-        assert.equal(scrolls[0].value, 100);
-        assert.equal(scrolls[0].cmid, null);
+        const visits = h.visits(0);
+        assert.equal(visits.length, 1);
+        assert.equal(visits[0].scroll, 100);
+        assert.equal(visits[0].cmid, null);
+    });
+
+    test(name + ': scroll is only reported again once it grows', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11});
+        h.scrollTo(500);
+        await h.tick(20000);
+        h.scrollTo(200);
+        await h.tick(20000);
+        h.scrollTo(1000);
+        await h.tick(20000);
+        assert.deepEqual(h.allVisits().map(v => v.scroll), [75, null, 100]);
     });
 
     test(name + ': a page that fits the viewport counts as fully read without any scroll', async () => {
@@ -188,9 +219,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         h.document.scrollingElement.scrollHeight = 800;
         h.init({cmid: 11});
         await h.tick(20000);
-        const scrolls = h.events(0).filter(e => e.event_type === 'scroll');
-        assert.equal(scrolls.length, 1);
-        assert.equal(scrolls[0].value, 100);
+        assert.equal(h.visits(0)[0].scroll, 100);
     });
 
     test(name + ': a page that only fits the viewport after loading counts as fully read', async () => {
@@ -199,29 +228,50 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         h.document.scrollingElement.scrollHeight = 900;
         h.event('window', 'load');
         await h.tick(20000);
-        const scrolls = h.events(0).filter(e => e.event_type === 'scroll');
-        assert.deepEqual(scrolls.map(e => e.value), [100]);
+        assert.deepEqual(h.allVisits().map(v => v.scroll), [100]);
     });
 
     test(name + ': a long page that is never scrolled sends no scroll reading', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11});
         await h.tick(20000);
-        const scrolls = h.requests.length ? h.events(0).filter(e => e.event_type === 'scroll') : [];
-        assert.equal(scrolls.length, 0);
+        assert.ok(h.allVisits().every(v => v.scroll === null));
     });
 
-    test(name + ': failed network retries stable IDs and limits batch size', async () => {
+    test(name + ': a failed send is retried unchanged and new time goes into a new segment', async () => {
         const h = harness(code, amd);
         h.context.fetch = async (url, options) => {h.requests.push({url, options}); throw new Error('offline');};
         h.init({cmid: 11});
-        for (let i = 0; i < 400; i++) {h.click();}
         await h.tick(20000);
-        const first = h.events(0);
-        assert.ok(first.length <= 100);
         await h.tick(20000);
-        assert.equal(h.events(1)[0].eventid, first[0].eventid);
-        assert.ok(h.requests[1].options.body.toString().length <= 60000);
+        const [first, second] = [h.visits(0), h.visits(1)];
+        assert.deepEqual(first, [{visitid: first[0].visitid, seq: 1, cmid: 11, seconds: 20, scroll: null}]);
+        assert.deepEqual(second[0], first[0], 'a transmitted segment is frozen and resent as is');
+        assert.deepEqual(second.slice(1).map(v => [v.seq, v.seconds]), [[2, 10]]);
+    });
+
+    test(name + ': pending segments stay bounded while the network keeps failing', async () => {
+        const h = harness(code, amd);
+        h.context.fetch = async (url, options) => {h.requests.push({url, options}); throw new Error('offline');};
+        h.init({cmid: 11, idle: 10 * 3600 * 1000});
+        for (let i = 0; i < 40; i++) {
+            await h.tick(20000);
+        }
+        assert.ok(h.requests.every((request, index) => h.visits(index).length <= 20));
+        assert.ok(h.requests.every(request => request.options.body.toString().length <= 32768));
+    });
+
+    test(name + ': leaving the page sends every pending segment in one request', async () => {
+        const h = harness(code, amd);
+        h.context.fetch = async (url, options) => {h.requests.push({url, options}); throw new Error('offline');};
+        h.init({cmid: 11});
+        for (let i = 0; i < 5; i++) {
+            h.event('document', 'pointerdown');
+            await h.tick(20000);
+        }
+        h.event('window', 'pagehide');
+        assert.equal(h.beacons.length, 1);
+        assert.deepEqual(h.beaconVisits(0).map(v => v.seq), [1, 2, 3, 4, 5]);
     });
 
     test(name + ': does not initialize twice or inside an iframe', () => {
@@ -237,7 +287,8 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
     test(name + ': rejected beacon falls back to same-origin keepalive', async () => {
         const h = harness(code, amd);
         h.context.navigator.sendBeacon = () => false;
-        h.init({cmid: 11}); h.click();
+        h.init({cmid: 11});
+        h.scrollTo(1000);
         h.document.visibilityState = 'hidden';
         h.event('document', 'visibilitychange');
         await new Promise(resolve => setImmediate(resolve));
@@ -252,17 +303,16 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
             h.requests.push({url, options});
             return {ok: false, status: 403};
         };
-        h.init({cmid: 11}); h.click();
+        h.init({cmid: 11});
         await h.tick(20000);
-        h.click();
+        h.scrollTo(1000);
         await h.tick(20000);
         assert.equal(h.requests.length, 1);
     });
 
-    test(name + ': a configured flush interval overrides the default 60-second tick', async () => {
+    test(name + ': a configured send interval overrides the default 60-second tick', async () => {
         const h = harness(code, amd);
         h.init({interval: 5000, cmid: 11});
-        h.click();
         await h.tick(5000);
         assert.equal(h.requests.length, 1);
     });
@@ -272,25 +322,27 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         h.init({idle: 5000});
         await h.tick(20000);
         await h.tick(20000);
-        const times = h.requests.flatMap((r, i) => h.events(i)).filter(e => e.event_type === 'time');
-        assert.equal(times.reduce((sum, e) => sum + e.value, 0), 5);
+        assert.equal(sum(h.allVisits(), 'seconds'), 5);
     });
 
     test(name + ': an out-of-range configured interval falls back to the default constant', async () => {
         const h = harness(code, amd);
         h.init({interval: 0, cmid: 11});
-        h.click();
         await h.tick(20000);
         assert.equal(h.requests.length, 1, 'the default 60-second interval, not an infinite/zero one, must still fire');
     });
 
-    test(name + ': a disabled event type is never enqueued, even when explicitly triggered', async () => {
+    test(name + ': a disabled type is never reported', async () => {
         const h = harness(code, amd);
-        h.init({types: ['scroll', 'time'], cmid: 11});
-        h.click(); h.click();
+        h.init({types: ['time'], cmid: 11});
+        h.scrollTo(1000);
         await h.tick(20000);
-        assert.equal(h.requests.length, 1, 'time is still tracked, so the periodic flush still sends a request');
-        assert.equal(h.events(0).some(e => e.event_type === 'click'), false, 'click is disabled and must not appear');
+        assert.equal(h.requests.length, 1, 'time is still tracked, so the backup send still happens');
+        assert.equal(h.visits(0)[0].scroll, null, 'scroll is disabled and must not appear');
+        const s = harness(code, amd);
+        s.init({types: ['scroll'], cmid: 11});
+        await s.tick(20000);
+        assert.equal(s.requests.length, 0, 'time is disabled and nothing else was measured');
     });
 
     test(name + ': disabling all types stops the tracker from sending anything', async () => {
@@ -298,28 +350,26 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         h.init({types: [], cmid: 11});
         h.click();
         for (let i = 0; i < 100; i++) {
-            h.document.scrollingElement.scrollTop = 1000;
-            h.event('document', 'scroll');
+            h.scrollTo(1000);
         }
         await h.tick(20000);
         await h.tick(20000);
         assert.equal(h.requests.length, 0);
     });
 
-    test(name + ': in-flight fetch and exit beacon preserve event IDs for server deduplication', async () => {
+    test(name + ': in-flight fetch and exit beacon carry the same segment for server deduplication', async () => {
         const h = harness(code, amd);
         let complete;
         h.context.fetch = (url, options) => {
             h.requests.push({url, options});
             return new Promise(resolve => {complete = resolve;});
         };
-        h.init({cmid: 11}); h.click();
+        h.init({cmid: 11});
         await h.tick(20000);
         h.document.visibilityState = 'hidden';
         h.event('document', 'visibilitychange');
         assert.equal(h.beacons.length, 1);
-        const beaconevents = JSON.parse(h.beacons[0].body.get('events'));
-        assert.equal(beaconevents[0].eventid, h.events(0)[0].eventid);
+        assert.deepEqual(h.beaconVisits(0), h.visits(0));
         complete({ok: true, status: 200, json: async () => ({success: true})});
         await new Promise(resolve => setImmediate(resolve));
         await h.tick(20000);
@@ -328,24 +378,24 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
 
     // --- Frustration capture (rage/dead clicks) --------------------------------------
 
-    test(name + ': frustration capture is a strict no-op unless the server enabled the "frustration" type', async () => {
+    test(name + ': without the "frustration" type no click listener exists at all', async () => {
         const h = harness(code, amd);
-        h.init({cmid: 11, types: ['click', 'scroll', 'time']});
+        h.init({cmid: 11, types: ['scroll', 'time']});
         h.click(fakeElement('p'));
         h.click(fakeElement('p'));
         h.click(fakeElement('p'));
         await h.tick(60000);
-        const kinds = h.events(0).map(e => e.event_type);
-        assert.ok(!kinds.includes('rageclick') && !kinds.includes('deadclick'));
+        assert.equal(h.readings().length, 0);
+        assert.ok(h.allVisits().every(v => !('frustration' in v)));
     });
 
     test(name + ': 3 clicks under 1 second on the same non-interactive element is one rageclick', async () => {
         const h = harness(code, amd);
-        h.init({cmid: 11, types: ['click', 'scroll', 'time', 'frustration']});
+        h.init({cmid: 11, types: ['scroll', 'time', 'frustration']});
         const target = fakeElement('p');
         h.click(target); h.click(target); h.click(target);
         await h.tick(60000);
-        const rage = h.events(0).filter(e => e.event_type === 'rageclick');
+        const rage = h.readings().filter(e => e.event_type === 'rageclick');
         assert.equal(rage.length, 1, 'exactly one rageclick per burst, not one per click');
         assert.equal(rage[0].value, 3);
         assert.equal(rage[0].element_kind, 'text');
@@ -358,44 +408,35 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         const target = fakeElement('img');
         h.click(target); h.click(target);
         await h.tick(60000);
-        const dead = h.events(0).filter(e => e.event_type === 'deadclick');
-        const rage = h.events(0).filter(e => e.event_type === 'rageclick');
+        const dead = h.readings().filter(e => e.event_type === 'deadclick');
         assert.equal(dead.length, 2);
         assert.ok(dead.every(e => e.element_kind === 'image' && e.value === 1));
-        assert.equal(rage.length, 0);
+        assert.equal(h.readings().filter(e => e.event_type === 'rageclick').length, 0);
     });
 
-    test(name + ': a click on an interactive element never produces rage or dead-click events', async () => {
+    test(name + ': a click on an interactive element never produces rage or dead-click readings', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
         const target = fakeElement('button');
         h.click(target); h.click(target); h.click(target); h.click(target);
         await h.tick(60000);
-        const frustration = h.requests.length ?
-            h.events(0).filter(e => e.event_type === 'rageclick' || e.event_type === 'deadclick') : [];
-        assert.equal(frustration.length, 0);
+        assert.equal(h.readings().length, 0);
     });
 
     test(name + ': a disabled button is non-interactive and classifies as the "button" kind', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
-        const target = fakeElement('button', {disabled: ''});
-        h.click(target);
+        h.click(fakeElement('button', {disabled: ''}));
         await h.tick(60000);
-        const dead = h.events(0).filter(e => e.event_type === 'deadclick');
-        assert.equal(dead.length, 1);
-        assert.equal(dead[0].element_kind, 'button');
+        assert.deepEqual(h.readings().map(e => [e.event_type, e.element_kind]), [['deadclick', 'button']]);
     });
 
     test(name + ': an anchor with no href is non-interactive and classifies as the "link" kind', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
-        const target = fakeElement('a');
-        h.click(target);
+        h.click(fakeElement('a'));
         await h.tick(60000);
-        const dead = h.events(0).filter(e => e.event_type === 'deadclick');
-        assert.equal(dead.length, 1);
-        assert.equal(dead[0].element_kind, 'link');
+        assert.deepEqual(h.readings().map(e => [e.event_type, e.element_kind]), [['deadclick', 'link']]);
     });
 
     test(name + ': a click nested inside a real link is interactive, even on an inner icon element', async () => {
@@ -405,9 +446,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         const icon = fakeElement('svg', {}, link);
         h.click(icon); h.click(icon); h.click(icon);
         await h.tick(60000);
-        const frustration = h.requests.length ?
-            h.events(0).filter(e => e.event_type === 'rageclick' || e.event_type === 'deadclick') : [];
-        assert.equal(frustration.length, 0, 'the icon is inside an operable link, so it is interactive');
+        assert.equal(h.readings().length, 0, 'the icon is inside an operable link, so it is interactive');
     });
 
     test(name + ': classifies headings, media and embeds correctly', async () => {
@@ -417,8 +456,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         h.click(fakeElement('video'));
         h.click(fakeElement('iframe'));
         await h.tick(60000);
-        const kinds = h.events(0).filter(e => e.event_type === 'deadclick').map(e => e.element_kind);
-        assert.deepEqual(kinds, ['heading', 'media', 'embed']);
+        assert.deepEqual(h.readings().map(e => e.element_kind), ['heading', 'media', 'embed']);
     });
 
     test(name + ': a click outside the activity content region is ignored entirely', async () => {
@@ -427,9 +465,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         h.regionEl.contains = () => false;
         h.click(fakeElement('p'));
         await h.tick(60000);
-        const frustration = h.requests.length ?
-            h.events(0).filter(e => e.event_type === 'rageclick' || e.event_type === 'deadclick') : [];
-        assert.equal(frustration.length, 0);
+        assert.equal(h.readings().length, 0);
     });
 
     test(name + ': a burst is only reported once, even if the click rate stays high past the threshold', async () => {
@@ -438,7 +474,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         const target = fakeElement('span');
         for (let i = 0; i < 6; i++) {h.click(target);}
         await h.tick(60000);
-        const rage = h.events(0).filter(e => e.event_type === 'rageclick');
+        const rage = h.readings().filter(e => e.event_type === 'rageclick');
         assert.equal(rage.length, 1, 'reported once, the moment the burst first crosses the threshold');
         assert.equal(rage[0].value, 3, 'reports the burst size at detection time (click 3), not its eventual full size');
     });
@@ -448,22 +484,20 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         h.init({cmid: 11, types: ['frustration']});
         const target = fakeElement('li');
         h.click(target); h.click(target);
-        await h.tick(2000); // Past the 1-second burst window: the two earlier clicks fall off (and flushes them).
+        await h.tick(2000); // Past the 1-second burst window: the two earlier clicks fall off.
         h.click(target);
         await h.tick(60000);
-        const dead = h.requests.flatMap((r, i) => h.events(i)).filter(e => e.event_type === 'deadclick');
-        const rage = h.requests.flatMap((r, i) => h.events(i)).filter(e => e.event_type === 'rageclick');
-        assert.equal(dead.length, 3, 'all 3 clicks are below the burst threshold once the window resets');
-        assert.equal(rage.length, 0);
+        assert.equal(h.readings().filter(e => e.event_type === 'deadclick').length, 3);
+        assert.equal(h.readings().filter(e => e.event_type === 'rageclick').length, 0);
     });
 
-    test(name + ': normal click accrual is unaffected by frustration capture running alongside it', async () => {
+    test(name + ': frustration readings per segment are bounded', async () => {
         const h = harness(code, amd);
-        h.init({cmid: 11, types: ['click', 'frustration']});
-        const target = fakeElement('p');
-        h.click(target); h.click(target); h.click(target);
+        h.init({cmid: 11, types: ['frustration']});
+        for (let i = 0; i < 50; i++) {
+            h.click(fakeElement('p'));
+        }
         await h.tick(60000);
-        const clicks = h.events(0).filter(e => e.event_type === 'click');
-        assert.equal(clicks.length, 3, 'the generic per-cm click metric is untouched by kind classification');
+        assert.ok(h.allVisits().every(v => (v.frustration || []).length <= 20));
     });
 }

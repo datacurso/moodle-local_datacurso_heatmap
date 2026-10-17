@@ -14,7 +14,12 @@
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Best-effort, element-based course telemetry. No page text or coordinates.
+ * Best-effort, per-visit activity summary. No page text, coordinates or clicks.
+ *
+ * One summary per page visit carries the active time and the deepest scroll reached, plus the
+ * rage and dead click readings only when an administrator turned frustration capture on. It is
+ * sent when the student leaves the page, with a periodic backup send while the page stays open.
+ * The server stores each summary as the same 'time' and 'scroll' rows it always stored.
  *
  * @module     local_datacurso_heatmap/tracker
  * @copyright  2026 DataCurso
@@ -24,9 +29,9 @@
 let initialized = false;
 const INTERVAL = 60000; // Fallback when the server does not send config.interval (60s default).
 const IDLE = 30000; // Fallback when the server does not send config.idle.
-const MAX_QUEUE = 300;
-const MAX_BATCH = 100;
-const MAX_SECONDS = 3600; // A flush's accumulated 'time' value is capped at one hour.
+const MAX_PENDING = 20; // Unacknowledged summary segments kept; the server accepts the same number per request.
+const MAX_READINGS = 20; // Frustration readings per segment; the server enforces the same bound.
+const MAX_SECONDS = 3600; // A segment's active time is capped at one hour.
 const FRUSTRATION_WINDOW = 1000; // Rage-click burst window: "<1 second".
 const RAGE_MIN_CLICKS = 3; // Rage-click detection threshold.
 const RAGE_MAX_CLICKS = 50; // Sanity ceiling on a reported burst; the server enforces the same bound.
@@ -45,20 +50,22 @@ export const init = config => {
     const currentcm = Number(config.cmid) || null;
     const interval = Number.isFinite(config.interval) && config.interval > 0 ? config.interval : INTERVAL;
     const idle = Number.isFinite(config.idle) && config.idle > 0 ? config.idle : IDLE;
-    const types = new Set(Array.isArray(config.types) ? config.types : ['click', 'scroll', 'time']);
-    let queue = [];
+    const types = new Set(Array.isArray(config.types) ? config.types : ['scroll', 'time']);
+    // Sealed summary segments not yet acknowledged by the server, oldest first. A segment that
+    // was ever transmitted is frozen (`sent`): its visit and sequence number fix the server-side
+    // row identifiers, so it is only ever resent unchanged.
+    let pending = [];
     let busy = false;
     let stopped = false;
     let lastsample = performance.now();
     let lastactivity = lastsample;
     let visible = document.visibilityState === 'visible' && document.hasFocus();
+    // The open segment: what was measured since the last sealed one.
     let seconds = 0;
     let peakdepth = 0;
     let sentdepth = 0;
-
-    // event_type -> the config.types category an administrator actually toggles (server mirror:
-    // ingestor::EVENT_CATEGORY). 'rageclick' and 'deadclick' both live under one 'frustration' type.
-    const CATEGORY = {click: 'click', scroll: 'scroll', time: 'time', rageclick: 'frustration', deadclick: 'frustration'};
+    let readings = [];
+    let seq = 0;
 
     // Closed, deliberately coarse vocabulary (config::VALID_ELEMENT_KINDS on the server) -- never
     // a CSS selector, DOM path or element text ever leaves the browser. Order matters: the first matching kind wins.
@@ -159,21 +166,14 @@ export const init = config => {
         return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
     };
 
-    const enqueue = (type, cmid, value, elementkind = null) => {
-        if (stopped || queue.length >= MAX_QUEUE || !types.has(CATEGORY[type] || type)) {
+    // One identifier per page visit; with the segment number it keys every stored row.
+    const visitid = uuid();
+
+    const recordFrustration = (type, value, elementkind) => {
+        if (stopped || readings.length >= MAX_READINGS || !types.has('frustration')) {
             return;
         }
-        const record = {
-            eventid: uuid(),
-            event_type: type,
-            cmid,
-            element_selector: cmid ? '#module-' + cmid : '#region-main',
-            value,
-        };
-        if (elementkind !== null) {
-            record.element_kind = elementkind;
-        }
-        queue.push(record);
+        readings.push({event_type: type, value, element_kind: elementkind});
     };
 
     // Frustration capture is gated end-to-end by the server: config::track_types()
@@ -205,7 +205,7 @@ export const init = config => {
         }
         if (stamps.length >= RAGE_MIN_CLICKS) {
             if (!burstreported.has(target)) {
-                enqueue('rageclick', currentcm, Math.min(stamps.length, RAGE_MAX_CLICKS), classifyElementKind(target));
+                recordFrustration('rageclick', Math.min(stamps.length, RAGE_MAX_CLICKS), classifyElementKind(target));
                 burstreported.add(target);
             }
             // A burst in progress is reported as rage; the clicks that make it up are not also
@@ -214,7 +214,7 @@ export const init = config => {
         }
         // Below the rage threshold, a click on a non-interactive element is -- by the very
         // definition of "non-interactive" used here -- one with no visible effect.
-        enqueue('deadclick', currentcm, 1, classifyElementKind(target));
+        recordFrustration('deadclick', 1, classifyElementKind(target));
     };
 
     const accrue = () => {
@@ -259,33 +259,70 @@ export const init = config => {
         }
     };
 
-    const sample = () => {
+    // Close the open segment into the pending list. While the newest pending segment has never
+    // been transmitted it absorbs the new readings, so a visit whose sends keep failing still
+    // ends up as one summary.
+    const seal = () => {
         accrue();
-        const whole = Math.floor(seconds);
-        if (whole > 0) {
-            enqueue('time', currentcm, whole);
-            seconds -= whole;
+        const whole = types.has('time') ? Math.floor(seconds) : 0;
+        const scroll = types.has('scroll') && peakdepth > sentdepth ? peakdepth : null;
+        if (!whole && scroll === null && !readings.length) {
+            return;
         }
-        if (peakdepth > sentdepth) {
-            enqueue('scroll', currentcm, peakdepth);
-            sentdepth = peakdepth;
+        const last = pending[pending.length - 1];
+        if (last && !last.sent && last.seconds + whole <= MAX_SECONDS &&
+                last.frustration.length + readings.length <= MAX_READINGS) {
+            last.seconds += whole;
+            last.scroll = scroll === null ? last.scroll : scroll;
+            last.frustration.push(...readings);
+        } else if (pending.length < MAX_PENDING) {
+            seq += 1;
+            pending.push({visitid, seq, cmid: currentcm, seconds: whole, scroll, frustration: readings, sent: false});
+        } else {
+            // Keep measuring in the open segment until a pending one is acknowledged.
+            return;
         }
+        seconds -= whole;
+        sentdepth = scroll === null ? sentdepth : scroll;
+        readings = [];
+    };
+
+    // The wire shape of one segment: no internal flags, no empty frustration list.
+    const summary = segment => {
+        const wire = {
+            visitid: segment.visitid,
+            seq: segment.seq,
+            cmid: segment.cmid,
+            seconds: segment.seconds,
+            scroll: segment.scroll,
+        };
+        if (segment.frustration.length) {
+            wire.frustration = segment.frustration;
+        }
+        return wire;
     };
 
     const discard = batch => {
-        const ids = new Set(batch.map(event => event.eventid));
-        queue = queue.filter(event => !ids.has(event.eventid));
+        pending = pending.filter(segment => !batch.includes(segment));
     };
 
     const flush = async (leaving = false) => {
-        if (stopped || !queue.length || (!leaving && busy)) {
+        if (stopped) {
             return;
         }
-        const batch = queue.slice(0, MAX_BATCH);
+        seal();
+        if (!pending.length || (!leaving && busy)) {
+            return;
+        }
+        // Every pending segment travels in one request: leaving the page sends all of them.
+        const batch = pending.slice();
+        batch.forEach(segment => {
+            segment.sent = true;
+        });
         const body = new URLSearchParams({
             courseid: String(config.courseid),
             sesskey: config.sesskey,
-            events: JSON.stringify(batch),
+            visits: JSON.stringify(batch.map(summary)),
         });
 
         if (leaving && typeof navigator.sendBeacon === 'function') {
@@ -313,34 +350,32 @@ export const init = config => {
             if (response.ok && (await response.json()).success === true) {
                 discard(batch);
             } else if ([400, 401, 403, 413].includes(response.status)) {
-                // Do not loop forever on invalid sessions, changed access or malformed events.
+                // Do not loop forever on invalid sessions, changed access or malformed summaries.
                 discard(batch);
                 if ([401, 403].includes(response.status)) {
                     stopped = true;
-                    queue = [];
+                    pending = [];
                 }
             }
         } catch {
-            // Keep stable IDs in memory for the next flush tick; never block navigation.
+            // Keep the frozen segments for the next send; never block navigation.
         } finally {
             busy = false;
         }
     };
 
-    // The tracker only runs on a single activity's own page now (server-injected cmid), not
-    // on a course overview listing several modules, so a click is always attributed to the
-    // current activity directly. There is no longer a ".activity[id^=module-]" element lookup to
-    // resolve which OTHER module on the page was clicked.
-    document.addEventListener('click', event => {
-        if (!visible || !currentcm) {
-            return;
-        }
-        interact();
-        enqueue('click', currentcm, 1);
-        if (frustrationEnabled) {
+    // Clicks themselves are never recorded. With frustration capture on, a click on the
+    // activity's own content is checked for rage and dead clicks; otherwise no click listener
+    // exists at all (pointerdown already marks the student as active).
+    if (frustrationEnabled && currentcm) {
+        document.addEventListener('click', event => {
+            if (!visible) {
+                return;
+            }
+            interact();
             handleFrustrationClick(event && event.target);
-        }
-    }, {capture: true});
+        }, {capture: true});
+    }
     document.addEventListener('scroll', measureScroll, {passive: true});
     window.addEventListener('load', measureFit);
     measureFit();
@@ -348,7 +383,7 @@ export const init = config => {
     document.addEventListener('keydown', interact);
 
     document.addEventListener('visibilitychange', () => {
-        sample();
+        accrue();
         visible = document.visibilityState === 'visible' && document.hasFocus();
         lastsample = performance.now();
         if (visible) {
@@ -358,7 +393,7 @@ export const init = config => {
         }
     });
     window.addEventListener('blur', () => {
-        sample();
+        accrue();
         visible = false;
     });
     window.addEventListener('focus', () => {
@@ -368,7 +403,7 @@ export const init = config => {
     });
     // pagehide works with the back/forward cache, unlike an unconditional beforeunload listener.
     window.addEventListener('pagehide', () => {
-        sample();
+        accrue();
         visible = false;
         void flush(true);
     });
@@ -377,8 +412,8 @@ export const init = config => {
         lastactivity = lastsample;
         visible = document.visibilityState === 'visible' && document.hasFocus();
     });
+    // Backup send while the page stays open.
     window.setInterval(() => {
-        sample();
         void flush();
     }, interval);
 };
