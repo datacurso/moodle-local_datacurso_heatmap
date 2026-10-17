@@ -32,8 +32,7 @@ final class hook_callbacks {
     public static function before_standard_head_html_generation(
         \core\hook\output\before_standard_head_html_generation $hook
     ): void {
-        global $CFG;
-        require_once($CFG->dirroot . '/local/datacurso_heatmap/lib.php');
+        require_once(\core_component::get_component_directory('local_datacurso_heatmap') . '/lib.php');
         local_datacurso_heatmap_inject_tracker();
     }
 }
