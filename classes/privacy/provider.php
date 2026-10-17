@@ -29,10 +29,7 @@ use local_datacurso_heatmap\local\userdata;
  * Describes, exports, and erases course interaction data.
  *
  * `local_datacurso_heatmap_daily` holds one personal (per-user) row per course/activity/day and is
- * covered here on the same footing as `_logs`, guarded by {@see self::daily_table_exists()} since
- * this provider can run (via a user-deletion privacy request) on a site that has not yet been
- * upgraded to the schema that creates the daily aggregation table (never fatal on a pre-upgrade
- * site). `local_datacurso_heatmap_hourly`, `local_datacurso_heatmap_state` and
+ * covered here on the same footing as `_logs`. `local_datacurso_heatmap_hourly`, `local_datacurso_heatmap_state` and
  * `local_datacurso_heatmap_frustkind` are deliberately NOT registered here: none of the three
  * store a userid or any other value that identifies an individual — hourly holds only
  * distinct-active-user *counts* and summed seconds per course/group/hour, state holds only
@@ -79,32 +76,7 @@ class provider implements
     private const DIGEST_PREF = 'local_datacurso_heatmap_digestweek';
 
     /**
-     * Whether the daily aggregate table exists on this site yet.
-     *
-     * @return bool True once the site has been upgraded to create the aggregation schema.
-     */
-    private static function daily_table_exists(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists(self::DAILY_TABLE);
-    }
-
-    /**
-     * Whether the intervention schema exists on this site yet.
-     *
-     * @return bool True once the site has been upgraded to create the interventions/intrecip tables.
-     */
-    private static function interventions_tables_exist(): bool {
-        global $DB;
-        $dbman = $DB->get_manager();
-        return $dbman->table_exists(self::INTERVENTIONS_TABLE) && $dbman->table_exists(self::INTRECIP_TABLE);
-    }
-
-    /**
      * Describe all personal interaction fields. No data is sent to an external service.
-     *
-     * Always declares the daily table's fields, even on a pre-upgrade site: metadata describes
-     * what the plugin *can* collect, independent of whether the schema happens to exist on this
-     * particular installation right now.
      *
      * @param collection $collection Metadata collection.
      * @return collection Updated metadata.
@@ -192,35 +164,31 @@ class provider implements
               WHERE ctx.contextlevel = :contextlevel AND logs.userid = :userid',
             ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]
         );
-        if (self::daily_table_exists()) {
-            $contextlist->add_from_sql(
-                'SELECT DISTINCT ctx.id
-                   FROM {context} ctx
-                   JOIN {' . self::DAILY_TABLE . '} daily ON daily.courseid = ctx.instanceid
-                  WHERE ctx.contextlevel = :contextlevel AND daily.userid = :userid',
-                ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]
-            );
-        }
-        if (self::interventions_tables_exist()) {
-            // As the sender: senderid is personal data on the interventions row itself.
-            $contextlist->add_from_sql(
-                'SELECT DISTINCT ctx.id
-                   FROM {context} ctx
-                   JOIN {' . self::INTERVENTIONS_TABLE . '} iv ON iv.courseid = ctx.instanceid
-                  WHERE ctx.contextlevel = :contextlevel AND iv.senderid = :senderid',
-                ['contextlevel' => CONTEXT_COURSE, 'senderid' => $userid]
-            );
-            // As a recipient: only reachable while intrecip still holds a row for this user
-            // (P4's own aggregator purges it once the 7-day follow-up window closes).
-            $contextlist->add_from_sql(
-                'SELECT DISTINCT ctx.id
-                   FROM {context} ctx
-                   JOIN {' . self::INTERVENTIONS_TABLE . '} iv ON ctx.instanceid = iv.courseid
-                   JOIN {' . self::INTRECIP_TABLE . '} ir ON ir.interventionid = iv.id
-                  WHERE ctx.contextlevel = :contextlevel AND ir.userid = :recipientid',
-                ['contextlevel' => CONTEXT_COURSE, 'recipientid' => $userid]
-            );
-        }
+        $contextlist->add_from_sql(
+            'SELECT DISTINCT ctx.id
+               FROM {context} ctx
+               JOIN {' . self::DAILY_TABLE . '} daily ON daily.courseid = ctx.instanceid
+              WHERE ctx.contextlevel = :contextlevel AND daily.userid = :userid',
+            ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]
+        );
+        // As the sender: senderid is personal data on the interventions row itself.
+        $contextlist->add_from_sql(
+            'SELECT DISTINCT ctx.id
+               FROM {context} ctx
+               JOIN {' . self::INTERVENTIONS_TABLE . '} iv ON iv.courseid = ctx.instanceid
+              WHERE ctx.contextlevel = :contextlevel AND iv.senderid = :senderid',
+            ['contextlevel' => CONTEXT_COURSE, 'senderid' => $userid]
+        );
+        // As a recipient: only reachable while intrecip still holds a row for this user
+        // (P4's own aggregator purges it once the 7-day follow-up window closes).
+        $contextlist->add_from_sql(
+            'SELECT DISTINCT ctx.id
+               FROM {context} ctx
+               JOIN {' . self::INTERVENTIONS_TABLE . '} iv ON ctx.instanceid = iv.courseid
+               JOIN {' . self::INTRECIP_TABLE . '} ir ON ir.interventionid = iv.id
+              WHERE ctx.contextlevel = :contextlevel AND ir.userid = :recipientid',
+            ['contextlevel' => CONTEXT_COURSE, 'recipientid' => $userid]
+        );
         return $contextlist;
     }
 
@@ -235,20 +203,14 @@ class provider implements
      */
     public static function export_user_data(approved_contextlist $contextlist): void {
         $userid = (int) $contextlist->get_user()->id;
-        $dailyexists = self::daily_table_exists();
-        $interventionsexist = self::interventions_tables_exist();
         foreach ($contextlist->get_contexts() as $context) {
             if ($context->contextlevel !== CONTEXT_COURSE) {
                 continue;
             }
             self::export_logs($context, $userid);
-            if ($dailyexists) {
-                self::export_daily($context, $userid);
-            }
-            if ($interventionsexist) {
-                self::export_interventions($context, $userid);
-                self::export_intrecip($context, $userid);
-            }
+            self::export_daily($context, $userid);
+            self::export_interventions($context, $userid);
+            self::export_intrecip($context, $userid);
         }
     }
 
@@ -428,21 +390,17 @@ class provider implements
             return;
         }
         $DB->delete_records('local_datacurso_heatmap_logs', ['courseid' => $context->instanceid]);
-        if (self::daily_table_exists()) {
-            $DB->delete_records(self::DAILY_TABLE, ['courseid' => $context->instanceid]);
+        $DB->delete_records(self::DAILY_TABLE, ['courseid' => $context->instanceid]);
+        $interventionids = $DB->get_fieldset_select(
+            self::INTERVENTIONS_TABLE,
+            'id',
+            'courseid = :courseid',
+            ['courseid' => $context->instanceid]
+        );
+        if ($interventionids) {
+            $DB->delete_records_list(self::INTRECIP_TABLE, 'interventionid', $interventionids);
         }
-        if (self::interventions_tables_exist()) {
-            $interventionids = $DB->get_fieldset_select(
-                self::INTERVENTIONS_TABLE,
-                'id',
-                'courseid = :courseid',
-                ['courseid' => $context->instanceid]
-            );
-            if ($interventionids) {
-                $DB->delete_records_list(self::INTRECIP_TABLE, 'interventionid', $interventionids);
-            }
-            userdata::anonymise_senders_in_course((int) $context->instanceid);
-        }
+        userdata::anonymise_senders_in_course((int) $context->instanceid);
         // Report-snapshots: every persisted aggregate of this course was built from the rows just
         // erased (k-anonymous, no userids, so no metadata entry -- but never servable again).
         \local_datacurso_heatmap\local\snapshot::purge_course((int) $context->instanceid);
@@ -483,29 +441,25 @@ class provider implements
             'SELECT DISTINCT userid FROM {local_datacurso_heatmap_logs} WHERE courseid = :courseid',
             ['courseid' => $context->instanceid]
         );
-        if (self::daily_table_exists()) {
-            $userlist->add_from_sql(
-                'userid',
-                'SELECT DISTINCT userid FROM {' . self::DAILY_TABLE . '} WHERE courseid = :courseid',
-                ['courseid' => $context->instanceid]
-            );
-        }
-        if (self::interventions_tables_exist()) {
-            $userlist->add_from_sql(
-                'userid',
-                'SELECT DISTINCT senderid AS userid FROM {' . self::INTERVENTIONS_TABLE . '}
-                  WHERE courseid = :courseid AND senderid <> 0',
-                ['courseid' => $context->instanceid]
-            );
-            $userlist->add_from_sql(
-                'userid',
-                'SELECT DISTINCT ir.userid
-                   FROM {' . self::INTRECIP_TABLE . '} ir
-                   JOIN {' . self::INTERVENTIONS_TABLE . '} iv ON iv.id = ir.interventionid
-                  WHERE iv.courseid = :courseid',
-                ['courseid' => $context->instanceid]
-            );
-        }
+        $userlist->add_from_sql(
+            'userid',
+            'SELECT DISTINCT userid FROM {' . self::DAILY_TABLE . '} WHERE courseid = :courseid',
+            ['courseid' => $context->instanceid]
+        );
+        $userlist->add_from_sql(
+            'userid',
+            'SELECT DISTINCT senderid AS userid FROM {' . self::INTERVENTIONS_TABLE . '}
+              WHERE courseid = :courseid AND senderid <> 0',
+            ['courseid' => $context->instanceid]
+        );
+        $userlist->add_from_sql(
+            'userid',
+            'SELECT DISTINCT ir.userid
+               FROM {' . self::INTRECIP_TABLE . '} ir
+               JOIN {' . self::INTERVENTIONS_TABLE . '} iv ON iv.id = ir.interventionid
+              WHERE iv.courseid = :courseid',
+            ['courseid' => $context->instanceid]
+        );
     }
 
     /**

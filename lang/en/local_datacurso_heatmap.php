@@ -263,7 +263,6 @@ $string['health:notice:lowerretention'] = 'This site is still using the pre-aggr
 $string['health:notice:nonewevents'] = 'No new interaction events since {$a}. The aggregation task is running on schedule and has nothing new to merge.';
 $string['health:value:never'] = 'Never';
 $string['health:warning:nologstore'] = 'The standard log store is disabled. Reach (views) will not be recorded until it is enabled again.';
-$string['health:warning:schemapending'] = 'The aggregation schema has not been installed yet. This panel will populate once the plugin is upgraded.';
 $string['health:warning:stalelag'] = 'The aggregation task is not running. Check that cron is running and that the task is not disabled.';
 $string['hiddenmarker'] = 'Hidden';
 $string['infobar:heading'] = 'Report status and legend';

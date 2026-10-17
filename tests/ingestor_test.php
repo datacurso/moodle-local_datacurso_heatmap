@@ -449,37 +449,6 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
-     * Frustration capture is inert on a site not yet upgraded to the schema that adds element_kind:
-     * even a valid, fully-formed rage/dead-click event, with 'frustration'
-     * explicitly enabled by the admin, must never be stored while the column does not exist --
-     * dropped silently, not a fatal DB error (the live tracker runs for real students right now).
-     */
-    public function test_frustration_events_are_dropped_gracefully_without_the_schema(): void {
-        global $DB;
-
-        // A fresh PHPUnit site already carries `element_kind` from install.xml (20260927),
-        // so "the schema does not exist" is no longer this suite's default state -- it has to be
-        // produced here, the same way every other "_once_schema_exists" test below produces the
-        // opposite state with a transient, self-cleaning DDL change (never install.xml/upgrade.php
-        // itself). DDL implicitly commits on MySQL/MariaDB, so the column is restored in `finally`
-        // rather than relying on resetAfterTest()'s transaction rollback.
-        $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datacurso_heatmap_logs');
-        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
-        $dbman->drop_field($table, $field);
-        try {
-            $this->assertFalse(\local_datacurso_heatmap\local\config::frustration_schema_ready());
-            set_config('tracktypes', 'click,scroll,time,frustration', 'local_datacurso_heatmap');
-            $rage = $this->frustrationevent('rageclick', 1, 4);
-            $dead = $this->frustrationevent('deadclick', 2, 1);
-            $this->assertSame(0, ingestor::save_batch($this->course->id, [$rage, $dead]));
-            $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
-        } finally {
-            $dbman->add_field($table, $field);
-        }
-    }
-
-    /**
      * Once the schema genuinely exists (a transient, self-cleaning test-only DDL change, never a
      * change to install.xml/upgrade.php), a valid rage-click event is stored with its element_kind
      * and nothing else identifying.

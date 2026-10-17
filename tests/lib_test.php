@@ -280,9 +280,6 @@ final class lib_test extends \advanced_testcase {
     public function test_category_nav_shown_when_enabled_and_capable(): void {
         global $DB;
         $this->resetAfterTest();
-        if (!\local_datacurso_heatmap\local\institutional\builder::schema_ready()) {
-            $this->markTestSkipped('viewinstitutional lands in db/access.php with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $manager = $this->getDataGenerator()->create_user();
         $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);

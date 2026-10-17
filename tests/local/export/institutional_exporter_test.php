@@ -38,9 +38,6 @@ final class institutional_exporter_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
     }
 
     /**

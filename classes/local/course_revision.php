@@ -19,12 +19,6 @@ namespace local_datacurso_heatmap\local;
 /**
  * Per-course revision and dirty-tracking, backing {@see snapshot}'s freshness check.
  *
- * Every method is guarded by `table_exists('local_datacurso_heatmap_crev')`, since this schema lands
- * only with the 2026092900 upgrade savepoint: the tree is bind-mounted live before that bump, so
- * on a not-yet-upgraded site every method here is a clean no-op / safe default, exactly matching
- * this plugin's every other "new table" convention (see e.g.
- * {@see \local_datacurso_heatmap\local\aggregator::run()}'s own `wm_rawid` guard).
- *
  * `datarev` is bumped ({@see self::bump()}) whenever a merge actually changes this course's data
  * (raw/log/hourly stage, or a grade fingerprint flip) -- it is what {@see snapshot}'s freshness
  * check compares against a persisted row's own `datarev`. `dirty`/`mark_dirty()` is a SEPARATE,
@@ -57,19 +51,9 @@ final class course_revision {
     }
 
     /**
-     * Whether the crev schema exists on this site yet.
-     *
-     * @return bool True once the 2026092900 upgrade savepoint has run.
-     */
-    private static function schema_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists(self::TABLE);
-    }
-
-    /**
      * Read one course's revision row, memoized per request. Returns a synthetic, always-dirty
-     * default when the schema does not exist yet or the course has no row of its own yet -- a
-     * course with no row has never been merged/viewed, so it must never be treated as "fresh".
+     * default when the course has no row of its own yet -- a course with no row has never been
+     * merged/viewed, so it must never be treated as "fresh".
      *
      * @param int $courseid Course ID.
      * @return \stdClass Revision row with int courseid, datarev, dirty, lastviewed, lastbuilt and
@@ -83,9 +67,6 @@ final class course_revision {
             'courseid' => $courseid, 'datarev' => 0, 'dirty' => 1,
             'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
         ];
-        if (!self::schema_ready()) {
-            return self::$cache[$courseid] = $default;
-        }
         global $DB;
         $row = $DB->get_record(self::TABLE, ['courseid' => $courseid]);
         if (!$row) {
@@ -110,7 +91,7 @@ final class course_revision {
      * @return void
      */
     public static function bump(array $courseids): void {
-        if (!self::schema_ready() || !$courseids) {
+        if (!$courseids) {
             return;
         }
         global $DB;
@@ -141,9 +122,6 @@ final class course_revision {
      * @return void
      */
     public static function bump_all(): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $DB->execute(
             'UPDATE {' . self::TABLE . '} SET datarev = datarev + 1, dirty = 1, timemodified = :now',
@@ -159,9 +137,6 @@ final class course_revision {
      * @return void
      */
     public static function delete(int $courseid): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         unset(self::$cache[$courseid]);
@@ -175,9 +150,6 @@ final class course_revision {
      * @return void
      */
     public static function mark_dirty(int $courseid): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id');
         if ($existing) {
@@ -236,9 +208,6 @@ final class course_revision {
      * @return void
      */
     public static function touch_viewed(int $courseid): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $now = time();
         $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id, lastviewed');
@@ -268,9 +237,6 @@ final class course_revision {
      * @return void
      */
     public static function clear_dirty_if(int $courseid, int $datarev): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $DB->execute(
             'UPDATE {' . self::TABLE . '} SET dirty = 0, lastbuilt = :now
@@ -294,7 +260,7 @@ final class course_revision {
      * @return void
      */
     public static function sync_grade_fingerprints(array $courseids): void {
-        if (!self::schema_ready() || !$courseids) {
+        if (!$courseids) {
             return;
         }
         global $DB;

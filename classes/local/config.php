@@ -139,9 +139,6 @@ final class config {
      *
      * 'frustration' is a category, not a single event_type value: it covers both
      * 'rageclick' and 'deadclick' raw events (see {@see \local_datacurso_heatmap\local\ingestor}).
-     * {@see self::track_types()} additionally gates it behind {@see self::frustration_schema_ready()}
-     * regardless of what is stored, so this constant alone never determines whether frustration
-     * capture is actually live.
      */
     public const VALID_TRACK_TYPES = ['click', 'scroll', 'time', 'frustration'];
 
@@ -342,13 +339,6 @@ final class config {
      * default: frustration stays off until an administrator turns it on. A setting explicitly saved with no
      * checkbox selected means no type is enabled, which is not the same as unset.
      *
-     * 'frustration' is additionally suppressed whenever {@see self::frustration_schema_ready()}
-     * is false, no matter what is stored, on a site not yet upgraded to the schema that adds the
-     * `element_kind` column. This makes the client tracker and the
-     * ingestor turn frustration capture on automatically, and only, once that column actually
-     * exists on THIS database, without any further code change or redeploy (see
-     * {@see self::frustration_schema_ready()}).
-     *
      * @return string[] Subset of {@see self::VALID_TRACK_TYPES}, in no particular order.
      */
     public static function track_types(): array {
@@ -360,26 +350,7 @@ final class config {
         } else {
             $types = array_values(array_intersect(explode(',', $stored), self::VALID_TRACK_TYPES));
         }
-        if (!self::frustration_schema_ready()) {
-            $types = array_values(array_diff($types, ['frustration']));
-        }
         return $types;
-    }
-
-    /**
-     * Whether the database schema needed to store frustration events exists on this site yet.
-     *
-     * `local_datacurso_heatmap_logs.element_kind` (and the `local_datacurso_heatmap_frustkind` table)
-     * land together with a schema bump. Checking the live schema directly -- instead of a plugin
-     * version constant or a settings flag -- means capture turns itself on the moment a future
-     * upgrade actually runs against this exact database, with no separate code change, and can
-     * never turn on while the column is merely coded but not yet migrated.
-     *
-     * @return bool True once `element_kind` exists on the raw logs table.
-     */
-    public static function frustration_schema_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->field_exists('local_datacurso_heatmap_logs', 'element_kind');
     }
 
     /**

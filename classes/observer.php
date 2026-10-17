@@ -31,11 +31,6 @@ class observer {
      * The course and its context no longer exist when this event is dispatched.
      * Use the event object ID, not a context lookup or the current user's course.
      *
-     * The daily/hourly/frustkind/interventions cascade is guarded by `table_exists()`: this
-     * observer is registered and fires on the live, shared site before the P0/P3 aggregation
-     * schema exists there (HARD RULES — course deletion must not fatal on a pre-upgrade site).
-     * Raw logs deletion is unconditional and unchanged.
-     *
      * `local_datacurso_heatmap_intrecip` has no courseid of its own (design), so its rows are
      * deleted via the interventions they belong to, in the same pass as the interventions
      * themselves, before those parent rows are removed.
@@ -47,32 +42,20 @@ class observer {
         global $DB;
         $courseid = (int) $event->objectid;
         $DB->delete_records('local_datacurso_heatmap_logs', ['courseid' => $courseid]);
-        $dbman = $DB->get_manager();
-        if ($dbman->table_exists('local_datacurso_heatmap_daily')) {
-            $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $courseid]);
+        $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $courseid]);
+        $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid]);
+        $DB->delete_records('local_datacurso_heatmap_frustkind', ['courseid' => $courseid]);
+        $interventionids = $DB->get_fieldset_select(
+            'local_datacurso_heatmap_interventions',
+            'id',
+            'courseid = :courseid',
+            ['courseid' => $courseid]
+        );
+        if ($interventionids) {
+            $DB->delete_records_list('local_datacurso_heatmap_intrecip', 'interventionid', $interventionids);
         }
-        if ($dbman->table_exists('local_datacurso_heatmap_hourly')) {
-            $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid]);
-        }
-        if ($dbman->table_exists('local_datacurso_heatmap_frustkind')) {
-            $DB->delete_records('local_datacurso_heatmap_frustkind', ['courseid' => $courseid]);
-        }
-        if ($dbman->table_exists('local_datacurso_heatmap_interventions')) {
-            if ($dbman->table_exists('local_datacurso_heatmap_intrecip')) {
-                $interventionids = $DB->get_fieldset_select(
-                    'local_datacurso_heatmap_interventions',
-                    'id',
-                    'courseid = :courseid',
-                    ['courseid' => $courseid]
-                );
-                if ($interventionids) {
-                    $DB->delete_records_list('local_datacurso_heatmap_intrecip', 'interventionid', $interventionids);
-                }
-            }
-            $DB->delete_records('local_datacurso_heatmap_interventions', ['courseid' => $courseid]);
-        }
-        // Report-snapshots (spec/Privacy: "Course deletion cascades"): snapshot + revision rows,
-        // each guarded by its own table_exists() inside, so this stays a no-op pre-upgrade.
+        $DB->delete_records('local_datacurso_heatmap_interventions', ['courseid' => $courseid]);
+        // Report-snapshots (spec/Privacy: "Course deletion cascades"): snapshot + revision rows.
         \local_datacurso_heatmap\local\snapshot::purge_course($courseid);
     }
 

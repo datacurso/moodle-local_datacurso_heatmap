@@ -336,14 +336,6 @@ final class report {
      * aggregation revision: a cache hit therefore never needs to be invalidated explicitly, it
      * simply stops matching once new data has been merged.
      *
-     * Pre-upgrade fallback: on a live site not yet upgraded to the daily-aggregate schema, the
-     * daily table (and the `state` row backing `aggrevision`) do not exist. Rather than fatal, this
-     * falls back to the original raw-log query, uncached — see
-     * {@see self::compute_data_from_raw_logs()}. The matching guard lives in
-     * {@see \local_datacurso_heatmap\local\aggregator::run()} and
-     * {@see \local_datacurso_heatmap\task\purge_logs}: none of the three assume the new schema
-     * exists before the site is upgraded.
-     *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
      * @param int $end Exclusive Unix timestamp.
@@ -351,7 +343,6 @@ final class report {
      * @return array Module metrics and separate course-page metrics.
      */
     public static function get_data(\stdClass $course, int $start, int $end, int $groupid = 0): array {
-        global $DB;
         $filter = self::group_filter($course, $groupid);
         if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
             throw new \moodle_exception('invaliddates', 'local_datacurso_heatmap');
@@ -364,10 +355,6 @@ final class report {
         ];
         if ($filter['empty']) {
             return $empty;
-        }
-
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            return self::compute_data_from_raw_logs($course, $start, $end, $filter['groupid'], $empty);
         }
 
         $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
@@ -457,73 +444,6 @@ final class report {
 
         $modinfo = get_fast_modinfo($course);
         foreach ($bycm as $cmid => $metric) {
-            if ($cmid) {
-                if (!isset($modinfo->cms[$cmid]) || !$modinfo->cms[$cmid]->uservisible) {
-                    continue;
-                }
-                $data['modules'][] = ['cmid' => $cmid] + $metric;
-            } else {
-                $data['page'] = $metric;
-            }
-            $data['totalclicks'] += $metric['clicks'];
-            $data['totalseconds'] += $metric['seconds'];
-        }
-        return $data;
-    }
-
-    /**
-     * Pre-upgrade fallback: aggregate directly from raw interaction logs, exactly as this method
-     * did before the migration to the daily table. Never cached (there is no `aggrevision` to key
-     * on without the `state` table), and never restricted to the trackable population by
-     * {@see population::trackable_userids()} (that class's own SQL does not depend on this
-     * plugin's schema, so it would work, but keeping this path byte-for-byte the original
-     * pre-migration behavior avoids introducing an untested combination on a live,
-     * not-yet-upgraded site).
-     *
-     * @param \stdClass $course Course record.
-     * @param int $start Inclusive Unix timestamp.
-     * @param int $end Exclusive Unix timestamp.
-     * @param int $groupid Resolved group ID (0 = whole course).
-     * @param array $empty Zero-valued output shape to build on.
-     * @return array Module metrics and separate course-page metrics.
-     */
-    private static function compute_data_from_raw_logs(
-        \stdClass $course,
-        int $start,
-        int $end,
-        int $groupid,
-        array $empty
-    ): array {
-        global $DB;
-
-        $params = ['courseid' => $course->id, 'starttime' => $start, 'endtime' => $end];
-        $groupwhere = '';
-        if ($groupid) {
-            // EXISTS avoids multiplication when a learner belongs to several groups.
-            $groupwhere = ' AND EXISTS (SELECT 1 FROM {groups_members} gm
-                                        WHERE gm.userid = l.userid AND gm.groupid = :groupid)';
-            $params['groupid'] = $groupid;
-        }
-        $sql = "SELECT COALESCE(l.cmid, 0) AS cmid,
-                       SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
-                       SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
-                       MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS scroll
-                  FROM {local_datacurso_heatmap_logs} l
-             LEFT JOIN {course_modules} cm ON cm.id = l.cmid AND cm.course = l.courseid
-                 WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
-                       AND (l.cmid IS NULL OR cm.id IS NOT NULL) $groupwhere
-              GROUP BY COALESCE(l.cmid, 0)";
-        $records = $DB->get_records_sql($sql, $params);
-
-        $data = $empty;
-        $modinfo = get_fast_modinfo($course);
-        foreach ($records as $record) {
-            $cmid = (int) $record->cmid;
-            $metric = [
-                'clicks' => (int) $record->clicks,
-                'seconds' => (float) $record->seconds,
-                'scroll' => (float) $record->scroll,
-            ];
             if ($cmid) {
                 if (!isset($modinfo->cms[$cmid]) || !$modinfo->cms[$cmid]->uservisible) {
                     continue;
@@ -640,10 +560,6 @@ final class report {
             }
         }
 
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            return self::compute_matrix_from_raw_logs($course, $start, $end, $groupid, $useridfilter, $empty);
-        }
-
         $cachekey = sha1(json_encode([
             'matrix', self::MATRIX_FORMAT, $course->id, $start, $end, $groupid, $cohort, state::get('aggrevision', 0),
         ]));
@@ -741,75 +657,6 @@ final class report {
         $trackableset = array_flip($trackable);
         $metrics = self::finalize_metrics(self::fold_matrix_rows($recordset, $modinfo, true, $trackableset));
         $recordset->close();
-        return ['population' => count($trackable), 'suppressed' => false, 'metrics' => $metrics];
-    }
-
-    /**
-     * Pre-upgrade fallback for {@see self::matrix()}: the same (cmid, userid) grain over raw
-     * interaction logs, for a site where the daily table does not exist yet (mirrors
-     * {@see self::compute_data_from_raw_logs()}). `views` and frustration counters are always 0
-     * here: the raw log table has no logstore-derived views merge and no rage/dead click columns
-     * before P3, exactly as {@see self::compute_data_from_raw_logs()} never had them either.
-     *
-     * @param \stdClass $course Course record.
-     * @param int $start Inclusive Unix timestamp.
-     * @param int $end Exclusive Unix timestamp.
-     * @param int $groupid Resolved group ID (0 = whole course).
-     * @param int[]|null $useridfilter Cohort user ids to intersect with the population, or null.
-     * @param array $empty Zero-valued output shape to build on.
-     * @return array{population: int, suppressed: bool, metrics: array}
-     */
-    private static function compute_matrix_from_raw_logs(
-        \stdClass $course,
-        int $start,
-        int $end,
-        int $groupid,
-        ?array $useridfilter,
-        array $empty
-    ): array {
-        global $DB;
-
-        $trackable = population::trackable_userids($course->id, $groupid);
-        if ($useridfilter !== null) {
-            $trackable = array_values(array_intersect($trackable, $useridfilter));
-        }
-        if (!$trackable) {
-            return $empty;
-        }
-        if (count($trackable) < config::min_cohort_size()) {
-            return ['population' => count($trackable), 'suppressed' => true, 'metrics' => []];
-        }
-
-        $modinfo = get_fast_modinfo($course);
-        // Raw-logs fallback query below already restricts to `userid $insql` in SQL (this pre-
-        // upgrade path is never the perf-P0 target -- it only runs on a site whose daily table does
-        // not exist yet), so every row here is already trackable; pass the full set through as a
-        // no-op filter rather than duplicating two code paths for fold_matrix_rows().
-        $trackableset = array_flip($trackable);
-
-        // Bound each IN clause (MSSQL's ~2100-parameter limit, Oracle's 1000-item IN limit): a
-        // user only ever falls in one chunk, so folding each chunk's result into the same
-        // accumulator is equivalent to one unbounded query.
-        $metrics = [];
-        foreach (array_chunk($trackable, 1000) as $chunk) {
-            [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'user');
-            $params = array_merge($inparams, ['courseid' => $course->id, 'starttime' => $start, 'endtime' => $end]);
-            $sql = "SELECT COALESCE(l.cmid, 0) AS cmid, l.userid,
-                           SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
-                           SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
-                           MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
-                           0 AS views, 0 AS rageclicks, 0 AS deadclicks
-                      FROM {local_datacurso_heatmap_logs} l
-                     WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
-                           AND l.userid $insql
-                  GROUP BY COALESCE(l.cmid, 0), l.userid";
-            // Same get_records_sql()-key-collision bugfix as compute_matrix() above: cmid is not
-            // unique across this (cmid, userid) grain either.
-            $recordset = $DB->get_recordset_sql($sql, $params);
-            $metrics = self::fold_matrix_rows($recordset, $modinfo, false, $trackableset, $metrics);
-            $recordset->close();
-        }
-        $metrics = self::finalize_metrics($metrics);
         return ['population' => count($trackable), 'suppressed' => false, 'metrics' => $metrics];
     }
 
@@ -938,10 +785,7 @@ final class report {
             return $bundle;
         }
 
-        $metricsbyset = $DB->get_manager()->table_exists('local_datacurso_heatmap_daily')
-            ? self::compute_matrix_multi($course, $start, $end, $activesets)
-            : self::compute_matrix_multi_from_raw_logs($course, $start, $end, $activesets);
-        foreach ($metricsbyset as $name => $metrics) {
+        foreach (self::compute_matrix_multi($course, $start, $end, $activesets) as $name => $metrics) {
             $bundle[$name]['metrics'] = $metrics;
         }
         return $bundle;
@@ -972,50 +816,6 @@ final class report {
         $recordset = $DB->get_recordset_sql($sql, $params);
         $result = self::fold_matrix_rows_multi($recordset, get_fast_modinfo($course), true, $sets);
         $recordset->close();
-        return array_map(fn(array $metrics): array => self::finalize_metrics($metrics), $result);
-    }
-
-    /**
-     * Pre-upgrade fallback for {@see self::compute_matrix_multi()}: same (cmid, userid) grain over
-     * raw interaction logs, restricted in SQL to the union of every active set's userids.
-     *
-     * @param \stdClass $course Course record.
-     * @param int $start Inclusive Unix timestamp.
-     * @param int $end Exclusive Unix timestamp.
-     * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
-     * @return array<string,array> Set name => per-cmid metrics.
-     */
-    private static function compute_matrix_multi_from_raw_logs(\stdClass $course, int $start, int $end, array $sets): array {
-        global $DB;
-        $union = [];
-        foreach ($sets as $set) {
-            $union += $set;
-        }
-        $userids = array_keys($union);
-        if (!$userids) {
-            return array_fill_keys(array_keys($sets), []);
-        }
-        $modinfo = get_fast_modinfo($course);
-        // Bound each IN clause (MSSQL's ~2100-parameter limit, Oracle's 1000-item IN limit): a
-        // user only ever falls in one chunk, so folding each chunk's result into the same
-        // accumulator is equivalent to one unbounded query.
-        $result = array_fill_keys(array_keys($sets), []);
-        foreach (array_chunk($userids, 1000) as $chunk) {
-            [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'user');
-            $params = array_merge($inparams, ['courseid' => $course->id, 'starttime' => $start, 'endtime' => $end]);
-            $sql = "SELECT COALESCE(l.cmid, 0) AS cmid, l.userid,
-                           SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
-                           SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
-                           MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
-                           0 AS views, 0 AS rageclicks, 0 AS deadclicks
-                      FROM {local_datacurso_heatmap_logs} l
-                     WHERE l.courseid = :courseid AND l.timecreated >= :starttime AND l.timecreated < :endtime
-                           AND l.userid $insql
-                  GROUP BY COALESCE(l.cmid, 0), l.userid";
-            $recordset = $DB->get_recordset_sql($sql, $params);
-            $result = self::fold_matrix_rows_multi($recordset, $modinfo, false, $sets, $result);
-            $recordset->close();
-        }
         return array_map(fn(array $metrics): array => self::finalize_metrics($metrics), $result);
     }
 

@@ -88,22 +88,12 @@ final class builder {
     }
 
     /**
-     * Whether the catsnap table exists (it lands with the 0.10.0 upgrade step).
-     *
-     * @return bool
-     */
-    public static function schema_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists(rollup::TABLE);
-    }
-
-    /**
-     * Whether the institutional view is on: the setting (kill switch) and the schema.
+     * Whether the institutional view is on (the setting, a kill switch).
      *
      * @return bool
      */
     public static function available(): bool {
-        return config::institutional_enabled() && self::schema_ready();
+        return config::institutional_enabled();
     }
 
     /**

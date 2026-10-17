@@ -153,37 +153,6 @@ final class purge_logs_test extends \advanced_testcase {
     }
 
     /**
-     * With the state/daily/hourly schema absent, purge_before() falls back to a plain, unconditional time-based purge
-     * so tonight's cron does not fatal pre-upgrade.
-     */
-    public function test_purge_before_falls_back_without_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        foreach (['local_datacurso_heatmap_state', 'local_datacurso_heatmap_daily', 'local_datacurso_heatmap_hourly'] as $name) {
-            $table = new \xmldb_table($name);
-            if ($dbman->table_exists($table)) {
-                $dbman->drop_table($table);
-            }
-        }
-        try {
-            $cutoff = time();
-            $this->create_logs([$cutoff - 100, $cutoff + 100]);
-
-            $deleted = (new purge_logs())->purge_before($cutoff);
-
-            $this->assertSame(1, $deleted);
-            $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
-        } finally {
-            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
-            // cannot undo drop_table(): restore all three so later tests are unaffected.
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_hourly');
-        }
-    }
-
-    /**
      * The scheduled task uses a safe default without admin configuration.
      */
     public function test_execute_defaults_to_fourteen_days(): void {
@@ -350,35 +319,6 @@ final class purge_logs_test extends \advanced_testcase {
         (new purge_logs())->execute();
 
         $this->assertGreaterThanOrEqual($before, state::get('lastpurge'));
-    }
-
-    /**
-     * With the state/daily/hourly schema absent, execute() still purges raw logs by clock time  alone and never touches state.
-     */
-    public function test_execute_falls_back_without_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        foreach (['local_datacurso_heatmap_state', 'local_datacurso_heatmap_daily', 'local_datacurso_heatmap_hourly'] as $name) {
-            $table = new \xmldb_table($name);
-            if ($dbman->table_exists($table)) {
-                $dbman->drop_table($table);
-            }
-        }
-        try {
-            $now = time();
-            $this->create_logs([$now - 15 * DAYSECS, $now - 13 * DAYSECS]);
-
-            (new purge_logs())->execute();
-
-            $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
-        } finally {
-            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
-            // cannot undo drop_table(): restore all three so later tests are unaffected.
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_hourly');
-        }
     }
 
     /**

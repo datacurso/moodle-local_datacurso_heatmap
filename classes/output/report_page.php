@@ -306,7 +306,7 @@ final class report_page implements \renderable, \templatable {
         // {@see self::export_findings()} below -- `text` is already plain, localized output either
         // way).
         // Intervention extras: computed once per page view, never per-cm, so N cms cost exactly
-        // one extra capability check and one extra (table_exists-guarded) query, not N of each.
+        // one extra capability check and one extra query, not N of each.
         // `canintervene` gates the button only; `history_for_course()` is aggregate-only
         // (recipientcount/returnedcount) and is shown alongside it rather than to every viewreport
         // holder, the same conservative "only the people who can act on it see it" choice this

@@ -81,7 +81,7 @@ final class tab_data {
         } catch (snapshot_pending $exception) {
             $pending = self::pending($pending, $exception, $since, $groupid);
         }
-        if (self::schema_ready() && $raw['grid'] !== null) {
+        if ($raw['grid'] !== null) {
             try {
                 $raw['trend'] = calendar::daily_trend($course, $dates['start'], $dates['end'], $groupid);
             } catch (snapshot_pending $exception) {
@@ -160,12 +160,10 @@ final class tab_data {
         $dates = $resolved['dates'];
         $groupid = (int) $resolved['group']['groupid'];
         $pending = null;
-        if (self::schema_ready()) {
-            try {
-                $raw['findings'] = findings::compute($course, $dates['start'], $dates['end'], $groupid);
-            } catch (snapshot_pending $exception) {
-                $pending = self::pending($pending, $exception, $since, $groupid);
-            }
+        try {
+            $raw['findings'] = findings::compute($course, $dates['start'], $dates['end'], $groupid);
+        } catch (snapshot_pending $exception) {
+            $pending = self::pending($pending, $exception, $since, $groupid);
         }
         $cohort = $resolved['cohort'];
         if ($cohort !== 'all') {
@@ -208,16 +206,6 @@ final class tab_data {
             }
         }
         return ['raw' => $raw, 'pending' => $pending, 'noaccess' => false];
-    }
-
-    /**
-     * Whether the aggregate schema exists (pre-upgrade sites yield no findings/trend).
-     *
-     * @return bool
-     */
-    private static function schema_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists('local_datacurso_heatmap_state');
     }
 
     /**

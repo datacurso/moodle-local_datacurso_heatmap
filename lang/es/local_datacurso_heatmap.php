@@ -263,7 +263,6 @@ $string['health:notice:lowerretention'] = 'Este sitio todavía usa el valor por 
 $string['health:notice:nonewevents'] = 'No hay eventos nuevos desde {$a}. La tarea de agregación corre según lo previsto y no tiene nada nuevo para combinar.';
 $string['health:value:never'] = 'Nunca';
 $string['health:warning:nologstore'] = 'El registro estándar (logstore) está deshabilitado. El alcance (vistas) no se va a registrar hasta que se vuelva a habilitar.';
-$string['health:warning:schemapending'] = 'Todavía no se instaló el esquema de agregación. Este panel se completará cuando se actualice el plugin.';
 $string['health:warning:stalelag'] = 'La tarea de agregación no se está ejecutando. Revisá que el cron esté corriendo y que la tarea no esté deshabilitada.';
 $string['hiddenmarker'] = 'Oculta';
 $string['infobar:heading'] = 'Estado del reporte y leyenda';

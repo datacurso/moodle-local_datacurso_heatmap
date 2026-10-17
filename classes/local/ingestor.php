@@ -248,11 +248,6 @@ final class ingestor {
         $now = time();
         $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();
         $trackedtypes = \local_datacurso_heatmap\local\config::track_types();
-        // The element_kind column does not exist yet on a site not upgraded to the
-        // schema that adds it -- gate whether we even attempt to set that property on the
-        // record, so a frustration event never fails a live insert against a column that is not
-        // there. See config::frustration_schema_ready().
-        $schemaready = \local_datacurso_heatmap\local\config::frustration_schema_ready();
         $records = [];
         foreach ($events as $event) {
             // Validate structure even for a disabled type, so a malformed batch is never
@@ -263,17 +258,7 @@ final class ingestor {
                 // Dropped: cached client JS may still send a type an administrator disabled.
                 continue;
             }
-            if ($category === 'frustration' && !$schemaready) {
-                // Defense in depth: config::track_types() already excludes 'frustration' from
-                // $trackedtypes until the schema exists, so this should be unreachable in
-                // practice -- but frustration data must never depend on a single gate to stay
-                // off a column that literally is not there yet (the live tracker runs for real
-                // students right now).
-                continue;
-            }
-            if ($schemaready) {
-                $record->element_kind = $record->elementkind;
-            }
+            $record->element_kind = $record->elementkind;
             unset($record->elementkind);
             $records[$record->eventid] = $record;
         }
@@ -464,8 +449,7 @@ final class ingestor {
             'value' => round($value, 2),
             'timecreated' => $now,
             // Not a DB column: a temporary carrier for the (possibly null) validated element
-            // kind. save_batch() promotes it to the real `element_kind` column, or strips it
-            // entirely, depending on config::frustration_schema_ready() -- never both.
+            // kind, which save_batch() moves to the real `element_kind` column.
             'elementkind' => $elementkind,
         ];
     }

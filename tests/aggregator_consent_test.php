@@ -136,9 +136,6 @@ final class aggregator_consent_test extends \advanced_testcase {
     public function test_frustkind_excludes_declined_user(): void {
         global $DB;
         $this->resetAfterTest();
-        if (!\local_datacurso_heatmap\local\config::frustration_schema_ready()) {
-            $this->markTestSkipped('element_kind schema not present.');
-        }
         $course = $this->getDataGenerator()->create_course();
         $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         $declined = $this->getDataGenerator()->create_user();

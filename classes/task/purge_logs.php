@@ -30,10 +30,6 @@ use local_datacurso_heatmap\local\state;
  * {@see config::aggretentiondays()}, since they summarize data and are kept far longer than the
  * raw events they were built from.
  *
- * Every new-schema code path here checks `table_exists()` first: this task is bind-mounted into
- * the live, shared site and runs on cron TONIGHT, before the aggregation schema (`_state`, `_daily`,
- * `_hourly`) exists there. Without these guards, an ordinary cron tick would fatal.
- *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -70,45 +66,28 @@ class purge_logs extends \core\task\scheduled_task {
      * @return void
      */
     public function execute(): void {
-        global $DB;
-
         $now = time();
         $deleted = $this->purge_before($now - config::retention_days() * DAYSECS);
 
-        $aggcutoff = null;
-        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
-            $dailydeleted = $this->purge_table_before('local_datacurso_heatmap_daily', 'day', $aggcutoff);
-            $deleted += $dailydeleted;
-            // Report-snapshots: findings' prior window
-            // reaches 360 days back, so with a shorter aggregate retention, deleting daily rows
-            // changes persisted snapshot content for every course -- invalidate them all at once.
-            if ($dailydeleted > 0 && config::aggretentiondays() < self::SNAPSHOT_SAFE_RETENTION_DAYS) {
-                course_revision::bump_all();
-            }
+        $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
+        $dailydeleted = $this->purge_table_before('local_datacurso_heatmap_daily', 'day', $aggcutoff);
+        $deleted += $dailydeleted;
+        // Report-snapshots: findings' prior window
+        // reaches 360 days back, so with a shorter aggregate retention, deleting daily rows
+        // changes persisted snapshot content for every course -- invalidate them all at once.
+        if ($dailydeleted > 0 && config::aggretentiondays() < self::SNAPSHOT_SAFE_RETENTION_DAYS) {
+            course_revision::bump_all();
         }
-        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_hourly')) {
-            $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;
-            $deleted += $this->purge_table_before('local_datacurso_heatmap_hourly', 'hourstart', $aggcutoff);
-        }
-        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_frustkind')) {
-            $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;
-            $deleted += $this->purge_table_before('local_datacurso_heatmap_frustkind', 'day', $aggcutoff);
-        }
+        $deleted += $this->purge_table_before('local_datacurso_heatmap_hourly', 'hourstart', $aggcutoff);
+        $deleted += $this->purge_table_before('local_datacurso_heatmap_frustkind', 'day', $aggcutoff);
 
-        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
-            state::set('lastpurge', $now);
-            state::set('lastpurgerows', $deleted);
-        }
+        state::set('lastpurge', $now);
+        state::set('lastpurgerows', $deleted);
     }
 
     /**
      * Purge strictly older raw records, gated by the aggregator's watermarks so nothing
      * unaggregated is ever deleted.
-     *
-     * On a site where the watermark schema does not exist yet, falls back to
-     * The original unconditional time-based purge, unchanged, so tonight's
-     * cron keeps working exactly as it did.
      *
      * Selection uses the timecreated index. Deletion uses primary keys and does not rely on
      * database-specific DELETE LIMIT syntax. The cutoff remains fixed throughout the run.
@@ -118,10 +97,6 @@ class purge_logs extends \core\task\scheduled_task {
      */
     public function purge_before(int $cutoff): int {
         global $DB;
-
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
-            return $this->purge_table_before('local_datacurso_heatmap_logs', 'timecreated', $cutoff);
-        }
 
         $wmrawid = state::get('wm_rawid', 0);
         $wmhour = state::get('wm_hour', 0);

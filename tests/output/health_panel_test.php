@@ -132,32 +132,6 @@ final class health_panel_test extends \advanced_testcase {
     }
 
     /**
-     * A pre-upgrade site (schema absent) exports only the pending-schema message, no rows.
-     */
-    public function test_unavailable_summary_exports_schema_pending_only(): void {
-        $summary = [
-            'available' => false,
-            'rawrows' => 0, 'dailyrows' => 0, 'hourlyrows' => 0,
-            'lastrun' => 0, 'lastrunduration' => 0, 'rawlag' => null, 'loglag' => null,
-            'backfilldone' => false, 'backfillinprogress' => false, 'backfillpercent' => 0,
-            'logstoreenabled' => true, 'loglifetimedays' => 0,
-            'lastpurge' => 0, 'lastpurgerows' => 0,
-            'retentiondays' => 14, 'aggretentiondays' => 365,
-            'retentionrecommendation' => null,
-            'warnings' => ['schemapending'],
-        ];
-
-        $context = (new health_panel($summary))->export_for_template($this->get_renderer());
-
-        $this->assertFalse($context['available']);
-        $this->assertSame(
-            get_string('health:warning:schemapending', 'local_datacurso_heatmap'),
-            $context['schemapendingmessage']
-        );
-        $this->assertArrayNotHasKey('rows', $context);
-    }
-
-    /**
      * A minimal, fully-populated "everything healthy" summary, matching health::summary()'s shape.
      */
     private function base_summary(): array {

@@ -235,9 +235,6 @@ final class ingestor_visit_test extends \advanced_testcase {
      * With frustration enabled, each reading becomes one rage or dead click row with its kind.
      */
     public function test_frustration_rows_when_enabled(): void {
-        if (!\local_datacurso_heatmap\local\config::frustration_schema_ready()) {
-            $this->markTestSkipped('The element_kind column is not installed on this site.');
-        }
         set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
         $visit = $this->visit(1, ['frustration' => [
             ['event_type' => 'rageclick', 'value' => 4, 'element_kind' => 'text'],

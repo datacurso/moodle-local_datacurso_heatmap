@@ -35,9 +35,6 @@
     }
 }}
 <div class="local-datacurso-heatmap-health" data-region="health-panel">
-    {{^available}}
-        <div class="alert alert-warning" role="alert">{{schemapendingmessage}}</div>
-    {{/available}}
     {{#available}}
         {{#warnings}}
             <div class="alert alert-warning" role="alert">{{message}}</div>

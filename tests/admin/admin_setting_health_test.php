@@ -110,27 +110,6 @@ final class admin_setting_health_test extends \advanced_testcase {
     }
 
     /**
-     * With the schema absent, output_html() still degrades gracefully (matches health::summary()).
-     */
-    public function test_output_html_degrades_gracefully_without_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $dbman->drop_table(new \xmldb_table('local_datacurso_heatmap_state'));
-
-        try {
-            $html = $this->make_setting()->output_html('', '');
-
-            $this->assertStringContainsString(
-                get_string('health:warning:schemapending', 'local_datacurso_heatmap'),
-                $html
-            );
-        } finally {
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
-        }
-    }
-
-    /**
      * Build the setting under test.
      *
      * @return setting_health A fresh instance, as settings.php constructs it.

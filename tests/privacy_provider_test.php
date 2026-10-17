@@ -397,75 +397,6 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /**
-     * Without the snapshot schema (pre-bump live site), erasure entry points still work.
-     */
-    public function test_provider_noops_gracefully_without_snapshot_schema(): void {
-        global $DB;
-        $dbman = $DB->get_manager();
-        foreach (['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev'] as $name) {
-            $dbman->drop_table(new \xmldb_table($name));
-        }
-        try {
-            $generator = $this->getDataGenerator();
-            $student = $generator->create_user();
-            $course = $generator->create_course();
-            $context = \context_course::instance($course->id);
-            $row = $this->create_daily($course->id, $student->id);
-
-            provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
-            provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
-            provider::delete_data_for_all_users_in_context($context);
-
-            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $row->id]));
-        } finally {
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_snap');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_crev');
-        }
-    }
-
-    /**
-     * On a pre-upgrade site (no daily table yet), every provider entry point still works using
-     * only the raw logs table, instead of fataling on a missing `local_datacurso_heatmap_daily`.
-     */
-    public function test_provider_noops_gracefully_without_daily_schema(): void {
-        global $DB;
-        $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datacurso_heatmap_daily');
-        $this->assertTrue($dbman->table_exists($table));
-        $dbman->drop_table($table);
-
-        try {
-            $generator = $this->getDataGenerator();
-            $student = $generator->create_user();
-            $course = $generator->create_course();
-            $context = \context_course::instance($course->id);
-            $log = $this->create_log($course->id, $student->id);
-
-            $contextids = provider::get_contexts_for_userid($student->id)->get_contextids();
-            $this->assertEquals([$context->id], array_values($contextids));
-
-            provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
-            /** @var \core_privacy\tests\request\content_writer $writer */
-            $writer = writer::with_context($context);
-            $data = $writer->get_data([get_string('privacy:export:logs', 'local_datacurso_heatmap'), '1']);
-            $this->assertCount(1, $data->events);
-
-            $users = new userlist($context, 'local_datacurso_heatmap');
-            provider::get_users_in_context($users);
-            $this->assertEquals([$student->id], array_values($users->get_userids()));
-
-            provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
-            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $log->id]));
-
-            provider::delete_data_for_all_users_in_context($context);
-        } finally {
-            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
-            // cannot undo drop_table(): restore it so later tests in this process are unaffected.
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
-        }
-    }
-
-    /**
      * Context discovery is based on stored data, not current enrolment.
      */
     public function test_get_contexts_for_userid_only_returns_owned_courses(): void {
@@ -860,44 +791,6 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $userids = $users->get_userids();
         $this->assertContains((int) $teacher->id, $userids);
         $this->assertContains((int) $student->id, $userids);
-    }
-
-    /**
-     * On a pre-upgrade site (interventions/intrecip tables do not exist yet), every provider entry
-     * point still works using only logs/daily, instead of fataling.
-     */
-    public function test_provider_noops_gracefully_without_intervention_schema(): void {
-        global $DB;
-        $dbman = $DB->get_manager();
-        $interventionstable = new \xmldb_table('local_datacurso_heatmap_interventions');
-        $intreciptable = new \xmldb_table('local_datacurso_heatmap_intrecip');
-        $this->assertTrue($dbman->table_exists($interventionstable));
-        $this->assertTrue($dbman->table_exists($intreciptable));
-        $dbman->drop_table($intreciptable);
-        $dbman->drop_table($interventionstable);
-
-        try {
-            $generator = $this->getDataGenerator();
-            $student = $generator->create_user();
-            $course = $generator->create_course();
-            $context = \context_course::instance($course->id);
-            $log = $this->create_log($course->id, $student->id);
-
-            $contextids = provider::get_contexts_for_userid($student->id)->get_contextids();
-            $this->assertEquals([$context->id], array_values($contextids));
-
-            provider::export_user_data(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
-            provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
-            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $log->id]));
-
-            $users = new userlist($context, 'local_datacurso_heatmap');
-            provider::get_users_in_context($users);
-            provider::delete_data_for_users(new approved_userlist($context, 'local_datacurso_heatmap', [$student->id]));
-            provider::delete_data_for_all_users_in_context($context);
-        } finally {
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_interventions');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_intrecip');
-        }
     }
 
     /**
