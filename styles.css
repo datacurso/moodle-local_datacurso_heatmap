@@ -39,12 +39,12 @@
     --dchm-heat-4: #f2c744;
     --dchm-heat-5: #ef9a2e;
     --dchm-heat-6: #c94b0d;
-    --dchm-heat-1-text: #ffffff;
-    --dchm-heat-2-text: #ffffff;
+    --dchm-heat-1-text: #fff;
+    --dchm-heat-2-text: #fff;
     --dchm-heat-3-text: #1a1a1a;
     --dchm-heat-4-text: #1a1a1a;
     --dchm-heat-5-text: #1a1a1a;
-    --dchm-heat-6-text: #ffffff;
+    --dchm-heat-6-text: #fff;
 
     /*
      * Round-5 UX rescope: neutral (non-brand) overlay tokens for the compare table's zebra
@@ -423,12 +423,24 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     border: 1px solid var(--dchm-border);
 }
 
-.local-datacurso-heatmap-legend-swatch-color[data-bucket="1"] { background: var(--dchm-heat-1); }
-.local-datacurso-heatmap-legend-swatch-color[data-bucket="2"] { background: var(--dchm-heat-2); }
-.local-datacurso-heatmap-legend-swatch-color[data-bucket="3"] { background: var(--dchm-heat-3); }
-.local-datacurso-heatmap-legend-swatch-color[data-bucket="4"] { background: var(--dchm-heat-4); }
-.local-datacurso-heatmap-legend-swatch-color[data-bucket="5"] { background: var(--dchm-heat-5); }
-.local-datacurso-heatmap-legend-swatch-color[data-bucket="6"] { background: var(--dchm-heat-6); }
+.local-datacurso-heatmap-legend-swatch-color[data-bucket="1"] {
+    background: var(--dchm-heat-1);
+}
+.local-datacurso-heatmap-legend-swatch-color[data-bucket="2"] {
+    background: var(--dchm-heat-2);
+}
+.local-datacurso-heatmap-legend-swatch-color[data-bucket="3"] {
+    background: var(--dchm-heat-3);
+}
+.local-datacurso-heatmap-legend-swatch-color[data-bucket="4"] {
+    background: var(--dchm-heat-4);
+}
+.local-datacurso-heatmap-legend-swatch-color[data-bucket="5"] {
+    background: var(--dchm-heat-5);
+}
+.local-datacurso-heatmap-legend-swatch-color[data-bucket="6"] {
+    background: var(--dchm-heat-6);
+}
 
 .local-datacurso-heatmap-nodata-sample,
 .local-datacurso-heatmap-nodata-pattern {
@@ -456,7 +468,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 .local-datacurso-heatmap-detail {
     position: fixed;
     inset: 0 0 0 auto;
-    width: min(26rem, 100vw);
+    width: min(26rem, 100vw); /* stylelint-disable-line csstree/validator */
     z-index: 1050;
     border-left: 1px solid var(--dchm-border);
     background: var(--dchm-surface);
@@ -685,12 +697,30 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 /* Item 3: discrete shared heat-scale bucket, set via data-bucket by report_page.php (first paint)
    and map.js's recolor() (client-side metric switch) -- see the --dchm-heat-* token comment above.
    Unification round: the SAME 6-bucket palette the calendar cells below also use. */
-.local-datacurso-heatmap-cm[data-bucket="1"] { background: var(--dchm-heat-1); color: var(--dchm-heat-1-text); }
-.local-datacurso-heatmap-cm[data-bucket="2"] { background: var(--dchm-heat-2); color: var(--dchm-heat-2-text); }
-.local-datacurso-heatmap-cm[data-bucket="3"] { background: var(--dchm-heat-3); color: var(--dchm-heat-3-text); }
-.local-datacurso-heatmap-cm[data-bucket="4"] { background: var(--dchm-heat-4); color: var(--dchm-heat-4-text); }
-.local-datacurso-heatmap-cm[data-bucket="5"] { background: var(--dchm-heat-5); color: var(--dchm-heat-5-text); }
-.local-datacurso-heatmap-cm[data-bucket="6"] { background: var(--dchm-heat-6); color: var(--dchm-heat-6-text); }
+.local-datacurso-heatmap-cm[data-bucket="1"] {
+    background: var(--dchm-heat-1);
+    color: var(--dchm-heat-1-text);
+}
+.local-datacurso-heatmap-cm[data-bucket="2"] {
+    background: var(--dchm-heat-2);
+    color: var(--dchm-heat-2-text);
+}
+.local-datacurso-heatmap-cm[data-bucket="3"] {
+    background: var(--dchm-heat-3);
+    color: var(--dchm-heat-3-text);
+}
+.local-datacurso-heatmap-cm[data-bucket="4"] {
+    background: var(--dchm-heat-4);
+    color: var(--dchm-heat-4-text);
+}
+.local-datacurso-heatmap-cm[data-bucket="5"] {
+    background: var(--dchm-heat-5);
+    color: var(--dchm-heat-5-text);
+}
+.local-datacurso-heatmap-cm[data-bucket="6"] {
+    background: var(--dchm-heat-6);
+    color: var(--dchm-heat-6-text);
+}
 
 .local-datacurso-heatmap-cm-nodata {
     background: var(--dchm-surface);
@@ -1015,12 +1045,30 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 /* UI round 8 (binding decision), unification round: the calendar's own 6-bucket dark-green ->
    deep-orange scale (see the --dchm-heat-* token comment above) -- now the SAME shared palette the
    course map cells above also use. */
-.local-datacurso-heatmap-calendar-cell[data-bucket="1"] { background: var(--dchm-heat-1); color: var(--dchm-heat-1-text); }
-.local-datacurso-heatmap-calendar-cell[data-bucket="2"] { background: var(--dchm-heat-2); color: var(--dchm-heat-2-text); }
-.local-datacurso-heatmap-calendar-cell[data-bucket="3"] { background: var(--dchm-heat-3); color: var(--dchm-heat-3-text); }
-.local-datacurso-heatmap-calendar-cell[data-bucket="4"] { background: var(--dchm-heat-4); color: var(--dchm-heat-4-text); }
-.local-datacurso-heatmap-calendar-cell[data-bucket="5"] { background: var(--dchm-heat-5); color: var(--dchm-heat-5-text); }
-.local-datacurso-heatmap-calendar-cell[data-bucket="6"] { background: var(--dchm-heat-6); color: var(--dchm-heat-6-text); }
+.local-datacurso-heatmap-calendar-cell[data-bucket="1"] {
+    background: var(--dchm-heat-1);
+    color: var(--dchm-heat-1-text);
+}
+.local-datacurso-heatmap-calendar-cell[data-bucket="2"] {
+    background: var(--dchm-heat-2);
+    color: var(--dchm-heat-2-text);
+}
+.local-datacurso-heatmap-calendar-cell[data-bucket="3"] {
+    background: var(--dchm-heat-3);
+    color: var(--dchm-heat-3-text);
+}
+.local-datacurso-heatmap-calendar-cell[data-bucket="4"] {
+    background: var(--dchm-heat-4);
+    color: var(--dchm-heat-4-text);
+}
+.local-datacurso-heatmap-calendar-cell[data-bucket="5"] {
+    background: var(--dchm-heat-5);
+    color: var(--dchm-heat-5-text);
+}
+.local-datacurso-heatmap-calendar-cell[data-bucket="6"] {
+    background: var(--dchm-heat-6);
+    color: var(--dchm-heat-6-text);
+}
 
 /*
  * Round-3 UX redesign, item 2 (the reported bug): hovering/focusing a calendar cell used to grow
@@ -1337,12 +1385,24 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
  * unscoped rule set covers both -- the old calendar-only `[data-region="calendar-toolbar"]`
  * override (UI round 8) is gone, it would now be a no-op duplicate of this same rule.
  */
-.local-datacurso-heatmap-legend-segment[data-bucket="1"] { background: var(--dchm-heat-1); }
-.local-datacurso-heatmap-legend-segment[data-bucket="2"] { background: var(--dchm-heat-2); }
-.local-datacurso-heatmap-legend-segment[data-bucket="3"] { background: var(--dchm-heat-3); }
-.local-datacurso-heatmap-legend-segment[data-bucket="4"] { background: var(--dchm-heat-4); }
-.local-datacurso-heatmap-legend-segment[data-bucket="5"] { background: var(--dchm-heat-5); }
-.local-datacurso-heatmap-legend-segment[data-bucket="6"] { background: var(--dchm-heat-6); }
+.local-datacurso-heatmap-legend-segment[data-bucket="1"] {
+    background: var(--dchm-heat-1);
+}
+.local-datacurso-heatmap-legend-segment[data-bucket="2"] {
+    background: var(--dchm-heat-2);
+}
+.local-datacurso-heatmap-legend-segment[data-bucket="3"] {
+    background: var(--dchm-heat-3);
+}
+.local-datacurso-heatmap-legend-segment[data-bucket="4"] {
+    background: var(--dchm-heat-4);
+}
+.local-datacurso-heatmap-legend-segment[data-bucket="5"] {
+    background: var(--dchm-heat-5);
+}
+.local-datacurso-heatmap-legend-segment[data-bucket="6"] {
+    background: var(--dchm-heat-6);
+}
 
 .local-datacurso-heatmap-legend-ends {
     display: flex;
@@ -1535,7 +1595,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     left: 50%;
     transform: translate(-50%, -50%);
     z-index: 1070;
-    width: min(30rem, calc(100vw - 2rem));
+    width: min(30rem, calc(100vw - 2rem)); /* stylelint-disable-line csstree/validator */
     max-height: calc(100vh - 2rem);
     overflow-y: auto;
     background: var(--dchm-surface);
