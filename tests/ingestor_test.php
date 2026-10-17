@@ -665,4 +665,100 @@ final class ingestor_test extends \advanced_testcase {
         $this->expectException(\invalid_parameter_exception::class);
         ingestor::save_batch($this->course->id, [$event]);
     }
+
+    /**
+     * Build a 'time' event for the fixture activity.
+     *
+     * @param int $number Unique event suffix.
+     * @param float $seconds Reported active seconds.
+     * @return array
+     */
+    private function timeevent(int $number, float $seconds): array {
+        $event = $this->event($number);
+        $event['event_type'] = 'time';
+        $event['value'] = $seconds;
+        return $event;
+    }
+
+    /**
+     * Store an already accepted 'time' row for the student, as an earlier batch would have.
+     *
+     * @param int $courseid Course of the earlier row.
+     * @param int $timecreated Server receipt time of the earlier row.
+     * @return void
+     */
+    private function previous_time_row(int $courseid, int $timecreated): void {
+        global $DB;
+        $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+            'courseid' => $courseid,
+            'userid' => $this->student->id,
+            'cmid' => null,
+            'eventid' => 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001',
+            'event_type' => 'time',
+            'element_selector' => '#region-main',
+            'value' => 30,
+            'timecreated' => $timecreated,
+        ]);
+    }
+
+    /**
+     * Sum of the stored 'time' values for the fixture course.
+     *
+     * @return float
+     */
+    private function stored_seconds(): float {
+        global $DB;
+        return (float) $DB->get_field_sql(
+            "SELECT COALESCE(SUM(value), 0) FROM {local_datacurso_heatmap_logs}
+              WHERE courseid = :courseid AND userid = :userid AND event_type = 'time'",
+            ['courseid' => $this->course->id, 'userid' => $this->student->id]
+        );
+    }
+
+    /**
+     * Reported time can never exceed the real time elapsed since the last accepted time report.
+     */
+    public function test_time_capped_to_elapsed_since_last_report(): void {
+        $this->previous_time_row($this->course->id, time() - 60);
+
+        ingestor::save_batch($this->course->id, [$this->timeevent(1, 600)]);
+
+        $this->assertGreaterThanOrEqual(60, $this->stored_seconds() - 30);
+        $this->assertLessThanOrEqual(60 + ingestor::ELAPSED_GRACE_SECONDS + 2, $this->stored_seconds() - 30);
+    }
+
+    /**
+     * The elapsed budget is shared across courses: one person cannot be active in two places at once.
+     */
+    public function test_time_budget_shared_across_courses(): void {
+        $other = $this->getDataGenerator()->create_course();
+        $this->previous_time_row((int) $other->id, time() - 20);
+
+        ingestor::save_batch($this->course->id, [$this->timeevent(1, 300)]);
+
+        $this->assertLessThanOrEqual(20 + ingestor::ELAPSED_GRACE_SECONDS + 2, $this->stored_seconds());
+    }
+
+    /**
+     * Several rows in one batch cannot add up to more than the budget (one hour without history).
+     */
+    public function test_time_batch_total_capped_without_history(): void {
+        $events = [$this->timeevent(1, 3000), $this->timeevent(2, 3000), $this->timeevent(3, 3000)];
+
+        ingestor::save_batch($this->course->id, $events);
+
+        $this->assertLessThanOrEqual(3600 + ingestor::ELAPSED_GRACE_SECONDS, $this->stored_seconds());
+        $this->assertGreaterThanOrEqual(3600, $this->stored_seconds());
+    }
+
+    /**
+     * Legitimate time within the elapsed budget is stored unchanged.
+     */
+    public function test_time_within_elapsed_budget_is_kept(): void {
+        $this->previous_time_row($this->course->id, time() - 120);
+
+        ingestor::save_batch($this->course->id, [$this->timeevent(1, 45), $this->timeevent(2, 55)]);
+
+        $this->assertEqualsWithDelta(130.0, $this->stored_seconds(), 0.001);
+    }
 }

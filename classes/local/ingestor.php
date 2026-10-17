@@ -39,6 +39,14 @@ final class ingestor {
     private const MAX_TIME_VALUE = 3600;
 
     /**
+     * @var int Tolerance, in seconds, when comparing reported time with real elapsed time.
+     *
+     * Covers network jitter between two flushes: a flush received a few seconds late makes the
+     * next interval look shorter than the time the browser legitimately measured.
+     */
+    public const ELAPSED_GRACE_SECONDS = 10;
+
+    /**
      * @var int Minimum clicks in a rage-click burst.
      *
      * The tracker itself only ever sends a 'rageclick' once a burst crosses this threshold; this
@@ -173,6 +181,11 @@ final class ingestor {
                 return 0;
             }
 
+            $records = self::cap_time_to_elapsed($records, (int) $USER->id, $now);
+            if (!$records) {
+                return 0;
+            }
+
             $recent = $DB->count_records_select(
                 'local_datacurso_heatmap_logs',
                 'courseid = :courseid AND userid = :userid AND timecreated >= :since',
@@ -194,6 +207,57 @@ final class ingestor {
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Trim reported 'time' so a user's total never exceeds the real time that has elapsed.
+     *
+     * The browser only accrues time while its tab is visible and focused, so one person can never
+     * be active for longer than the wall-clock time between two reports, across every course.
+     * The budget is the time since the latest of: the user's last accepted 'time' report, the
+     * current login, or one hour ago ({@see self::MAX_TIME_VALUE}), plus a small grace for
+     * network jitter. Rows are trimmed in batch order; a row left with nothing is dropped.
+     *
+     * Must run under the per-user ingestion lock, after duplicate events were removed.
+     *
+     * @param \stdClass[] $records Validated records keyed by eventid.
+     * @param int $userid Authenticated user.
+     * @param int $now Server receipt time.
+     * @return \stdClass[] Records with 'time' values trimmed to the budget.
+     */
+    private static function cap_time_to_elapsed(array $records, int $userid, int $now): array {
+        global $DB, $USER;
+
+        $hastime = false;
+        foreach ($records as $record) {
+            $hastime = $hastime || $record->event_type === 'time';
+        }
+        if (!$hastime) {
+            return $records;
+        }
+
+        $lastreport = (int) $DB->get_field_sql(
+            "SELECT MAX(timecreated)
+               FROM {local_datacurso_heatmap_logs}
+              WHERE userid = :userid AND event_type = :eventtype",
+            ['userid' => $userid, 'eventtype' => 'time']
+        );
+        $since = max($lastreport, (int) ($USER->currentlogin ?? 0), $now - self::MAX_TIME_VALUE);
+        $budget = max(0, $now - $since) + self::ELAPSED_GRACE_SECONDS;
+
+        foreach ($records as $eventid => $record) {
+            if ($record->event_type !== 'time') {
+                continue;
+            }
+            $value = round(min((float) $record->value, $budget), 2);
+            if ($value < 0.01) {
+                unset($records[$eventid]);
+                continue;
+            }
+            $record->value = $value;
+            $budget -= $value;
+        }
+        return $records;
     }
 
     /**
