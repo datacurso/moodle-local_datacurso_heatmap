@@ -279,4 +279,20 @@ final class digest_test extends \advanced_testcase {
         $source = file_get_contents(__DIR__ . '/../classes/local/digest.php');
         $this->assertDoesNotMatchRegularExpression('/userid\s+(\$|IN\b)/i', $source);
     }
+
+    /**
+     * A course name is escaped exactly once in the HTML digest and not at all in the plain one.
+     */
+    public function test_names_are_escaped_once(): void {
+        $this->setAdminUser();
+        $user = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'I+D & Calidad']);
+        $block = digest::course_block($course, [], $user);
+
+        $this->assertSame('I+D & Calidad', $block['name']);
+        $message = digest::build_message($user, [$block], 0, 'from 1 to 7');
+        $this->assertStringContainsString('I+D & Calidad', $message->fullmessage);
+        $this->assertStringContainsString('I+D &amp; Calidad', $message->fullmessagehtml);
+        $this->assertStringNotContainsString('&amp;amp;', $message->fullmessagehtml);
+    }
 }

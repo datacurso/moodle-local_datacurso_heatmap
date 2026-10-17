@@ -633,10 +633,7 @@ final class report_page_test extends \advanced_testcase {
      * template (never HTML-escaped the way a normal Mustache variable would be). An activity name
      * containing a raw "&" (a common, entirely legitimate course-content string, e.g. "Tutoriales &
      * Videos") must never reach that script block unescaped — json_encode() needs JSON_HEX_AMP.
-     * A course/activity name is always run through format_string() first, which itself normalizes a
-     * bare "&" into the literal characters "&amp;" (still containing a raw "&") before this ever
-     * reaches json_encode(), so this is a realistic, config-independent reproduction (unlike "<",
-     * whose fate depends on the site's $CFG->formatstringstriptags setting).
+     * Names are plain text in the page data, so the raw "&" reaches json_encode() as is.
      */
     public function test_datajson_escapes_ampersand_in_activity_name(): void {
         $this->resetAfterTest();
@@ -656,12 +653,10 @@ final class report_page_test extends \advanced_testcase {
         $decoded = json_decode($context['datajson'], true);
         $this->assertNotNull($decoded, 'The escaping must still produce valid, decodable JSON.');
         $names = array_column($decoded['cms'] ?? [], 'name');
-        // format_string() itself normalizes the raw "&" into the literal characters "&amp;" before
-        // this ever reaches json_encode(), so the round-tripped name carries that spelled-out
-        // entity, not the original bare "&" -- the escaping must still be reversible to exactly
-        // what format_string() produced.
+        // Names reach the page data as plain text (escaped once, by whoever renders them), so the
+        // round-tripped name is the original string, never a spelled-out "&amp;" entity.
         $this->assertContains(
-            'Tutoriales &amp; Videos',
+            'Tutoriales & Videos',
             $names,
             'The escaping must be reversible: decoding must yield the formatted name back intact.'
         );

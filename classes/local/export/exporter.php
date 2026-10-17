@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\local\export;
 
 use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot_pending;
 use local_datacurso_heatmap\local\tab_data;
@@ -136,7 +137,7 @@ final class exporter {
         $dates = $tabinfo['dates'] ?? ['from' => '', 'to' => '', 'clamped' => false, 'maxdays' => 0];
 
         $lines = [
-            ['label' => get_string('export:filter:course', 'local_datacurso_heatmap'), 'value' => format_string($course->fullname)],
+            ['label' => get_string('export:filter:course', 'local_datacurso_heatmap'), 'value' => names::course($course)],
             ['label' => get_string('export:filter:tab', 'local_datacurso_heatmap'), 'value' => get_string('tab:' . $tab, 'local_datacurso_heatmap')],
         ];
 

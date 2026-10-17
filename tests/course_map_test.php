@@ -197,4 +197,21 @@ final class course_map_test extends \advanced_testcase {
         $this->assertArrayHasKey($restricted->cmid, $map['cms']);
         $this->assertTrue($map['cms'][$restricted->cmid]['restricted']);
     }
+
+    /**
+     * Activity and section names are plain text: escaping is left to whoever renders them.
+     */
+    public function test_names_are_plain_text(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['format' => 'topics', 'numsections' => 1]);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1, 'name' => 'I+D & Calidad']);
+        $DB->set_field('course_sections', 'name', 'Q&A', ['course' => $course->id, 'section' => 1]);
+        rebuild_course_cache($course->id, true);
+
+        $map = course_map::build($course);
+
+        $this->assertSame('I+D & Calidad', $map['cms'][$page->cmid]['name']);
+        $this->assertSame('Q&A', $map['sections'][1]['name']);
+    }
 }

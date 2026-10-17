@@ -21,6 +21,7 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\snapshot_pending;
 
 /**
@@ -182,8 +183,8 @@ final class institutional_exporter {
         if ($categoryid === 0) {
             return get_string('inst:site', 'local_datacurso_heatmap');
         }
-        // get_formatted_name() already applies format_string() with its own category context.
-        return \core_course_category::get($categoryid)->get_formatted_name();
+        // Plain text: xlsx and PDF cells are never HTML.
+        return \core_course_category::get($categoryid)->get_formatted_name(['escape' => false]);
     }
 
     /**
@@ -474,7 +475,7 @@ final class institutional_exporter {
         $recordset = $DB->get_recordset_sql($sql, $params);
         foreach ($recordset as $row) {
             $courses[] = [
-                'fullname' => format_string($row->fullname, true, ['context' => \context_course::instance((int) $row->id)]),
+                'fullname' => names::course($row),
                 'payload' => $row->payload !== null ? (json_decode($row->payload, true)['data'] ?? []) : [],
             ];
         }
