@@ -40,8 +40,114 @@ final class intervention_test extends \advanced_testcase {
      */
     protected function setUp(): void {
         parent::setUp();
+        $this->resetAfterTest();
         population::reset_cache();
         report::reset_request_cache();
+        // Most fixtures here use two or three students; the minimum group size has its own tests.
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+    }
+
+    /**
+     * Create a course with one activity, an editing teacher and a number of students.
+     *
+     * @param int $students Number of enrolled students.
+     * @param array $courseoptions Extra course options.
+     * @return array{0: \stdClass, 1: \stdClass, 2: \stdClass, 3: \stdClass[]} Course, activity, teacher, students.
+     */
+    private function course_with_students(int $students, array $courseoptions = []): array {
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course($courseoptions);
+        $activity = $generator->create_module('page', ['course' => $course->id]);
+        $teacher = $generator->create_user();
+        $generator->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $users = [];
+        for ($i = 0; $i < $students; $i++) {
+            $users[] = $generator->create_user();
+            $generator->enrol_user(end($users)->id, $course->id, 'student');
+        }
+        return [$course, $activity, $teacher, $users];
+    }
+
+    /**
+     * A course whose trackable population is under the minimum group size yields no names.
+     */
+    public function test_candidates_empty_below_minimum_group_size(): void {
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        [$course, $activity, $teacher] = $this->course_with_students(2);
+        $this->setUser($teacher);
+
+        $candidates = intervention::candidates(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - DAYSECS,
+            time() + DAYSECS
+        );
+
+        $this->assertSame([], $candidates);
+    }
+
+    /**
+     * A small group inside a large course yields no names, even though the course clears the floor.
+     */
+    public function test_candidates_empty_for_group_below_minimum_size(): void {
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        [$course, $activity, $teacher, $students] = $this->course_with_students(6);
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $this->getDataGenerator()->create_group_member(['groupid' => $group->id, 'userid' => $students[0]->id]);
+        $this->setUser($teacher);
+
+        $wholecourse = intervention::candidates(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - DAYSECS,
+            time() + DAYSECS
+        );
+        $smallgroup = intervention::candidates(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - DAYSECS,
+            time() + DAYSECS,
+            (int) $group->id
+        );
+
+        $this->assertCount(6, $wholecourse);
+        $this->assertSame([], $smallgroup);
+    }
+
+    /**
+     * Sending to a group under the minimum size is refused: no message, no intervention record.
+     */
+    public function test_send_refused_below_minimum_group_size(): void {
+        global $DB;
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $sink = $this->redirectMessages();
+        [$course, $activity, $teacher, $students] = $this->course_with_students(2);
+        $this->setUser($teacher);
+
+        try {
+            intervention::send(
+                $course,
+                $activity->cmid,
+                intervention::CRITERION_NOTVIEWED,
+                time() - DAYSECS,
+                time() + DAYSECS,
+                0,
+                array_column($students, 'id'),
+                'Subject',
+                'Body'
+            );
+            $this->fail('Sending to a group under the minimum size must be refused.');
+        } catch (\moodle_exception $exception) {
+            $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_interventions'));
+        }
+        $messages = array_filter(
+            $sink->get_messages(),
+            fn($message): bool => $message->component === 'local_datacurso_heatmap'
+        );
+        $this->assertCount(0, $messages);
     }
 
     /**

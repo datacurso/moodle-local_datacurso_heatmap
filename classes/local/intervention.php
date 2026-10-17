@@ -91,7 +91,7 @@ final class intervention {
     /**
      * Build the candidate recipient list for a course/cm/criterion, intersected with the trackable
      * population, the requested group and (for separate groups) the calling teacher's own
-     * accessible groups.
+     * accessible groups. A population under {@see config::min_cohort_size()} yields no candidates.
      *
      * @param \stdClass $course Course record.
      * @param int $cmid Course module id the criterion is evaluated against; must be a real
@@ -125,6 +125,11 @@ final class intervention {
         // cannot see -- reused here rather than re-implemented.
         $filter = report::group_filter($course, $groupid);
         if ($filter['empty']) {
+            return [];
+        }
+        // The report suppresses a population under the minimum group size (k-anonymity); naming
+        // its students here would reveal exactly what the report hides.
+        if (count(population::trackable_userids($course->id, $filter['groupid'])) < config::min_cohort_size()) {
             return [];
         }
 
