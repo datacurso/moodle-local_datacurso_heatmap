@@ -7,7 +7,7 @@
 ## Requisitos
 
 - Moodle 4.5 a 5.1.
-- PHP 8.1 a 8.4.
+- PHP: el que admita su versión de Moodle, es decir, 8.1 a 8.3 en Moodle 4.5 y 8.2 a 8.4 en Moodle 5.0 y 5.1.
 - MySQL, MariaDB o PostgreSQL, en las versiones que pida su versión de Moodle.
 - El cron tiene que estar corriendo. La agregación, la retención, las instantáneas, el resumen semanal y la vista institucional dependen de tareas programadas.
 - Conviene tener habilitado el registro estándar (`logstore_standard`). El alcance y las vistas salen de ahí.
