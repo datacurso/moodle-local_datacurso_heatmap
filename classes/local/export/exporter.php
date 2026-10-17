@@ -549,16 +549,12 @@ final class exporter {
             ['label' => get_string('export:col:viewsafter', 'local_datacurso_heatmap'), 'width' => 12.0, 'weight' => 1.2],
             ['label' => get_string('export:col:timebefore', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.4],
             ['label' => get_string('export:col:timeafter', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 1.4],
-            ['label' => get_string('export:col:delta', 'local_datacurso_heatmap'), 'width' => 12.0, 'weight' => 1.2],
+            ['label' => get_string('export:col:delta', 'local_datacurso_heatmap'), 'width' => 30.0, 'weight' => 2.4],
         ];
 
-        // Item 6a: per-row reach % before/after, mirroring EXACTLY {@see report_page::export_compare()}'s
-        // own (private) math -- the raw before/after reach counts live on $rawcompare's own rows
-        // (keyed by cmid), never re-derived from a different formula.
+        // Item 6a: per-row reach % before/after, as report_page::export_compare() computed them; the
+        // raw seconds live on $rawcompare's own rows (keyed by cmid).
         $rawrowsbycmid = $rawcompare['rows'] ?? [];
-        $beforepopulation = (int) ($ctx['beforepopulation'] ?? 0);
-        $afterpopulation = (int) ($ctx['afterpopulation'] ?? 0);
-        $reachpct = static fn(int $reach, int $population): int => (int) round(report::reach_share($reach, $population));
 
         $rows = [];
         $emptytext = null;
@@ -572,8 +568,8 @@ final class exporter {
                 $delta = (float) ($row['deltareachpp'] ?? 0);
                 $cmid = (int) ($row['cmid'] ?? 0);
                 $rawrow = $rawrowsbycmid[$cmid] ?? null;
-                $beforereach = $reachpct((int) ($rawrow['before']['reach'] ?? 0), $beforepopulation);
-                $afterreach = $reachpct((int) ($rawrow['after']['reach'] ?? 0), $afterpopulation);
+                $beforereach = (int) ($row['beforereachpct'] ?? 0);
+                $afterreach = (int) ($row['afterreachpct'] ?? 0);
                 // Reach as a REAL Excel percentage (0.0-1.0 stored, '0%'
                 // formatted) and time as a REAL Excel duration (raw seconds / 86400, '[h]:mm:ss'
                 // formatted) -- the display TEXT stays the same human string either way.
@@ -581,7 +577,8 @@ final class exporter {
                 $afterseconds = (float) ($rawrow['after']['seconds'] ?? 0);
                 // Item 6b: colour is SIGNED (up/down), never the heat palette -- a 0pp delta reads
                 // as neutral, never as "good" the way a heat bucket 1 (dark green) would.
-                $positive = $delta > 0.0 ? true : ($delta < 0.0 ? false : null);
+                $direction = $row['deltadirection'] ?? 'none';
+                $positive = $direction === 'up' ? true : ($direction === 'down' ? false : null);
                 $rows[] = [
                     cell::text((string) ($row['sectionname'] ?? '')),
                     cell::text((string) ($row['name'] ?? '')),
@@ -632,15 +629,15 @@ final class exporter {
             ['label' => '', 'width' => 30.0, 'weight' => 1.0],
             ['label' => '', 'width' => 20.0, 'weight' => 1.0],
         ];
-        $avgreachdelta = !empty($kpi['avgreachdeltapositive']);
+        $change = $kpi['avgreachchange'] ?? [];
+        $direction = $change['deltadirection'] ?? 'none';
         $rows = [
             [
                 cell::text(get_string('compare:kpi:avgreach', 'local_datacurso_heatmap'), true),
                 cell::delta(
-                    ($kpi['avgreachbefore'] ?? 0) . '% → ' . ($kpi['avgreachafter'] ?? 0) . '% ('
-                        . ($kpi['avgreachdeltadisplay'] ?? '') . ')',
+                    (string) ($change['deltadisplay'] ?? ''),
                     (float) (($kpi['avgreachafter'] ?? 0) - ($kpi['avgreachbefore'] ?? 0)),
-                    $avgreachdelta
+                    $direction === 'up' ? true : ($direction === 'down' ? false : null)
                 ),
             ],
             [

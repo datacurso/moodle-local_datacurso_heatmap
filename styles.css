@@ -1201,6 +1201,13 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     white-space: nowrap;
 }
 
+/* The reach change reads "from 75% to 35% (−40 points, −53%)": let it wrap inside its own cell
+   instead of pushing the column past the right edge. */
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change {
+    white-space: normal;
+    min-width: 10rem;
+}
+
 .local-datacurso-heatmap-compare-table th[scope="row"] {
     white-space: normal;
     overflow-wrap: break-word;
