@@ -26,8 +26,7 @@ El plugin además lee las vistas de actividades del registro estándar de Moodle
 Una tarea programada (`classes/local/aggregator.php`) combina las dos fuentes en:
 
 - una tabla diaria por estudiante, actividad y día (`local_datacurso_heatmap_daily`);
-- una tabla por hora por curso y grupo, sin identificadores de usuario (`local_datacurso_heatmap_hourly`);
-- una tabla diaria de clics de frustración por categoría de elemento, por curso y actividad, sin identificadores de usuario (`local_datacurso_heatmap_frustkind`).
+- una tabla por hora por curso y grupo, sin identificadores de usuario (`local_datacurso_heatmap_hourly`).
 
 Estas tablas alimentan el reporte docente, los hallazgos basados en reglas (`classes/local/findings.php`), el resumen semanal para docentes y la vista institucional por categoría. Las vistas precalculadas del reporte (`local_datacurso_heatmap_snap`, `local_datacurso_heatmap_catsnap`) guardan solo agregados, nunca identificadores de usuario.
 

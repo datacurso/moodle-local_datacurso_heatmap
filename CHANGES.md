@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.2
 
 **Compatibility note:** This version is compatible from **Moodle 4.5** to **Moodle 5.1**.
+
+**Upgrade note:** The database tables are now defined only in `db/install.xml`, with no upgrade steps. 1.0.2 changes the tables, so it must be installed by reinstalling the plugin: uninstall it (its data is deleted), add the new folder and run the upgrade. Settings return to their defaults
 
 ### Changed
 
@@ -20,6 +22,9 @@
 - Faster report pages: each activity is sent once in the page data, pending views are polled once per group, and the health panel estimates row counts
 - The development seed script only runs on sites with developer debugging, creates realistic data, accepts smaller loads and can remove everything it created
 - The README states the PHP versions each Moodle release supports
+- Each page visit is stored as one row, updated in place as the visit reports new segments, instead of one row per backup send; events from cached earlier tracker scripts are still accepted
+- The aggregation reads and writes by batch and writes its progress marks once per batch, so its cost no longer grows row by row with the volume
+- Deleting a course deletes its visits and aggregates in batches in a background task instead of one long statement during the deletion
 
 ### Fixed
 
@@ -35,6 +40,7 @@
 - A teacher without a group in a separate-groups course no longer triggers a whole-course calculation by polling the report
 - The per-minute event limit applies to each student across all courses, not per course
 - Follow-up messages have a length limit (subject 255 characters, message 4000), and the send endpoint only returns known error codes
+- Follow-up messages and their recipients older than the aggregate retention are deleted, as are snapshots, course revisions and category rollups of deleted courses and categories, and course revisions of courses not viewed for a long time
 
 ### Security
 
@@ -44,6 +50,10 @@
 
 - Runtime checks and fallbacks for tables and columns the plugin always installs
 - The CI workflow is left out of release archives
+- The upgrade steps file: the schema lives only in the install definition
+- Data no report read: the per-kind frustration table, the element selector, the hourly seconds, the modification times of daily and course revision rows, and the snapshot build durations
+- Redundant database indexes already covered by longer ones
+- The "Clicks" track type, which the tracker no longer captures
 
 ## 1.0.1
 

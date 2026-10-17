@@ -93,7 +93,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
     /**
      * Every personal field is declared to the privacy subsystem, for logs, daily, AND the
-     * new interventions/intrecip tables -- `frustkind` is deliberately excluded (no userid, see
+     * new interventions/intrecip tables -- `hourly` is deliberately excluded (no userid, see
      * {@see \local_datacurso_heatmap\privacy\provider}'s own class docblock). This test predates the
      * interventions registrations and was never run, so it still
      * asserted the older count/field lists; updated here to match, not weakened.
