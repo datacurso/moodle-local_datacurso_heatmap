@@ -218,7 +218,7 @@ export const init = () => {
     };
 
     /**
-     * The shared tail every "open" path (an activity, the course page, or a section, item 3) ends
+     * The shared tail every "open" path (an activity or a section, item 3) ends
      * with: show the panel/backdrop, and move focus inside it.
      */
     const finishOpen = () => {
@@ -490,29 +490,11 @@ export const init = () => {
         finishOpen();
     };
 
-    /**
-     * Open the course page's own detail view (item 3: "Página del curso"), reusing {@see open()}
-     * unchanged -- {@see \local_datacurso_heatmap\output\report_page}'s own `coursepage` JSON-island
-     * entry is built from the exact same {@see \local_datacurso_heatmap\output\report_page::
-     * export_detail()} shape a real cm's own `detail` already is, so no separate rendering path is
-     * needed here at all.
-     */
-    const openCoursePage = () => {
-        if (!data.coursepage) {
-            return;
-        }
-        open({name: data.coursepage.name || '', iconurl: null, detail: data.coursepage.detail || {}});
-    };
-
     root.addEventListener('dchm:select', event => {
         const detail = (event && event.detail) || {};
         const type = detail.type || 'cm';
         if (type === 'section') {
             openSection(detail.id, detail.text || '');
-            return;
-        }
-        if (type === 'coursepage') {
-            openCoursePage();
             return;
         }
         open(detail.cm);

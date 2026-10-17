@@ -24,9 +24,7 @@
  * - Clicking a row (or, below 768px, its stacked-card equivalent -- same `<tr>` element, CSS only
  *   restyles it) dispatches the same `dchm:select` custom event local_datacurso_heatmap/findings
  *   already uses for a finding card naming a real activity: a real cm's own map cell is scrolled
- *   into view and clicked (reusing map.js's own selection/keyboard wiring), and the course page
- *   (cmid 0, which has no map cell of its own) dispatches `dchm:select` directly with
- *   `type: 'coursepage'`.
+ *   into view and clicked (reusing map.js's own selection/keyboard wiring).
  *
  * @module     local_datacurso_heatmap/compare
  * @copyright  2026 DataCurso
@@ -110,10 +108,6 @@ const initRowSelect = (root, table) => {
         const activate = () => {
             const cmid = row.dataset.cmid;
             if (cmid === undefined || cmid === '') {
-                return;
-            }
-            if (cmid === '0') {
-                root.dispatchEvent(new CustomEvent('dchm:select', {detail: {type: 'coursepage', id: 0}}));
                 return;
             }
             const cell = root.querySelector(`[data-region="map-cm"][data-cmid="${cmid}"]`);
