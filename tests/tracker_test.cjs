@@ -178,6 +178,36 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(sum(h.allVisits(), 'seconds'), 30);
     });
 
+    test(name + ': moving the mouse counts as activity, so reading without clicking keeps time', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11});
+        for (let i = 0; i < 6; i++) {
+            await h.tick(10000);
+            h.event('document', 'mousemove');
+        }
+        assert.equal(sum(h.allVisits(), 'seconds'), 60, 'the default 30-second idle timeout never cut in');
+    });
+
+    test(name + ': mouse movement is throttled and never sends anything by itself', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11, types: ['scroll']});
+        for (let i = 0; i < 500; i++) {
+            h.event('document', 'mousemove');
+        }
+        await h.tick(20000);
+        assert.equal(h.requests.length, 0);
+    });
+
+    test(name + ': mouse movement on a hidden page does not resume time', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11});
+        h.document.visibilityState = 'hidden';
+        h.event('document', 'visibilitychange');
+        h.event('document', 'mousemove');
+        await h.tick(20000);
+        assert.equal(sum(h.allVisits(), 'seconds'), 0);
+    });
+
     test(name + ': accumulated time is capped at 3600 seconds', async () => {
         const h = harness(code, amd);
         // A large idle timeout means a long, unexplained gap between sends (e.g. a background tab
