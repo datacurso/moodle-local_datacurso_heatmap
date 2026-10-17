@@ -205,7 +205,10 @@ final class course_map_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['format' => 'topics', 'numsections' => 1]);
-        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1, 'name' => 'I+D & Calidad']);
+        $page = $this->getDataGenerator()->create_module(
+            'page',
+            ['course' => $course->id, 'section' => 1, 'name' => 'I+D & Calidad']
+        );
         $DB->set_field('course_sections', 'name', 'Q&A', ['course' => $course->id, 'section' => 1]);
         rebuild_course_cache($course->id, true);
 

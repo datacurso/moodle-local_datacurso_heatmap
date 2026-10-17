@@ -402,10 +402,11 @@ final class aggregator {
     }
 
     /**
-     * Mark `returnedat` for every still-open recipient who has ANY interaction (this plugin's own
-     * raw log, or, when
-     * enabled, a genuine `course_module_viewed` logstore row) in that recipient's own course, after
-     * the intervention's own `timecreated`, up to the same safety margin the rest of this run uses.
+     * Mark `returnedat` for every still-open recipient who has an interaction (this plugin's own
+     * raw log, or, when enabled, a genuine `course_module_viewed` logstore row) on the
+     * intervention's own activity (anywhere in the course when the intervention is not tied to
+     * one activity), after the intervention's own `timecreated`, up to the same safety margin the
+     * rest of this run uses.
      *
      * Deliberately not folded into {@see self::stage_raw()}/{@see self::stage_log()}'s own
      * id-watermark batches: the set of "still open" recipients only ever spans a rolling 7-day
@@ -420,7 +421,7 @@ final class aggregator {
     private static function mark_returns(int $safe): void {
         global $DB;
 
-        $sql = "SELECT ir.id, ir.userid, iv.courseid, iv.timecreated
+        $sql = "SELECT ir.id, ir.userid, iv.courseid, iv.cmid, iv.timecreated
                   FROM {local_datacurso_heatmap_intrecip} ir
                   JOIN {local_datacurso_heatmap_interventions} iv ON iv.id = ir.interventionid
                  WHERE ir.returnedat IS NULL";
@@ -431,25 +432,32 @@ final class aggregator {
 
         $logstoreenabled = logstore::is_enabled();
         foreach ($open as $row) {
-            $hasraw = $DB->record_exists_select(
-                'local_datacurso_heatmap_logs',
-                'courseid = :courseid AND userid = :userid AND timecreated > :sent AND timecreated <= :safe',
-                ['courseid' => $row->courseid, 'userid' => $row->userid, 'sent' => $row->timecreated, 'safe' => $safe]
-            );
+            // An intervention about one activity counts a return only on that activity; one not
+            // tied to a single activity (cmid 0) keeps counting any activity in the course.
+            $cmid = (int) $row->cmid;
+            $rawwhere = 'courseid = :courseid AND userid = :userid AND timecreated > :sent AND timecreated <= :safe';
+            $rawparams = ['courseid' => $row->courseid, 'userid' => $row->userid, 'sent' => $row->timecreated, 'safe' => $safe];
+            if ($cmid > 0) {
+                $rawwhere .= ' AND cmid = :cmid';
+                $rawparams['cmid'] = $cmid;
+            }
+            $hasraw = $DB->record_exists_select('local_datacurso_heatmap_logs', $rawwhere, $rawparams);
             $hasview = false;
             if (!$hasraw && $logstoreenabled) {
-                $hasview = $DB->record_exists_select(
-                    'logstore_standard_log',
-                    'courseid = :courseid AND userid = :userid AND timecreated > :sent AND timecreated <= :safe
+                $viewwhere = 'courseid = :courseid AND userid = :userid AND timecreated > :sent AND timecreated <= :safe
                      AND contextlevel = :contextlevel AND crud = :crud AND target = :target AND action = :action
-                     AND anonymous = 0 AND realuserid IS NULL',
-                    [
-                        'courseid' => $row->courseid, 'userid' => $row->userid,
-                        'sent' => $row->timecreated, 'safe' => $safe,
-                        'contextlevel' => CONTEXT_MODULE, 'crud' => 'r',
-                        'target' => 'course_module', 'action' => 'viewed',
-                    ]
-                );
+                     AND anonymous = 0 AND realuserid IS NULL';
+                $viewparams = [
+                    'courseid' => $row->courseid, 'userid' => $row->userid,
+                    'sent' => $row->timecreated, 'safe' => $safe,
+                    'contextlevel' => CONTEXT_MODULE, 'crud' => 'r',
+                    'target' => 'course_module', 'action' => 'viewed',
+                ];
+                if ($cmid > 0) {
+                    $viewwhere .= ' AND contextinstanceid = :cmid';
+                    $viewparams['cmid'] = $cmid;
+                }
+                $hasview = $DB->record_exists_select('logstore_standard_log', $viewwhere, $viewparams);
             }
             if ($hasraw || $hasview) {
                 $DB->set_field('local_datacurso_heatmap_intrecip', 'returnedat', $safe, ['id' => $row->id]);
