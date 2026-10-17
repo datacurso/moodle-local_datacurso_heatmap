@@ -212,6 +212,22 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
+     * A "Log in as" session never stores events under the impersonated student.
+     */
+    public function test_logged_in_as_session_rejected(): void {
+        global $DB;
+
+        $this->setAdminUser();
+        \core\session\manager::loginas($this->student->id, \context_course::instance($this->course->id));
+        try {
+            ingestor::save_batch($this->course->id, [$this->event()]);
+            $this->fail('An impersonated session must not be able to save events.');
+        } catch (\required_capability_exception $exception) {
+            $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
+        }
+    }
+
+    /**
      * Suspended enrolments cannot contribute data.
      */
     public function test_suspended_enrolment_rejected(): void {

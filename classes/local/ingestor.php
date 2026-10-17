@@ -65,7 +65,7 @@ final class ingestor {
     ];
 
     /**
-     * Require an actively enrolled student, excluding all report viewers.
+     * Require an actively enrolled student, excluding all report viewers and "Log in as" sessions.
      *
      * @param int $courseid Course being tracked.
      * @return \context_course Validated course context.
@@ -75,7 +75,8 @@ final class ingestor {
 
         $context = \context_course::instance($courseid);
         if (
-            $courseid == SITEID || !isloggedin() || isguestuser() || is_role_switched($courseid) || !empty($USER->suspended) ||
+            $courseid == SITEID || !isloggedin() || isguestuser() || \core\session\manager::is_loggedinas() ||
+                is_role_switched($courseid) || !empty($USER->suspended) ||
                 !empty($USER->deleted) || !is_enrolled($context, $USER, '', true) ||
                 !has_capability('local/datacurso_heatmap:track', $context) ||
                 has_capability('local/datacurso_heatmap:viewreport', $context)

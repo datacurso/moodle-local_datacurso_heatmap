@@ -34,6 +34,10 @@ function local_datacurso_heatmap_inject_tracker(): void {
     if (during_initial_install() || !isloggedin() || isguestuser() || empty($COURSE->id) || $COURSE->id == SITEID) {
         return;
     }
+    // A "Log in as" session is someone else acting as the student: never record it as theirs.
+    if (\core\session\manager::is_loggedinas()) {
+        return;
+    }
     if (!\local_datacurso_heatmap\local\config::is_enabled()) {
         return;
     }
