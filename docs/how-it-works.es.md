@@ -40,7 +40,7 @@ El plugin llama a este grupo la *población rastreable* de un curso. Un usuario 
 - **no** tiene `local/datacurso_heatmap:viewreport` ahí, así que docentes y gestores nunca se cuentan, aunque también tengan un rol de estudiante,
 - si el consentimiento está activo, las reglas de consentimiento permiten rastrearlo (ver [Consentimiento](#consentimiento)).
 
-Cuando elegís un grupo, solo cuentan sus miembros. Todos los porcentajes del reporte usan esta población como base.
+Al elegir un grupo, solo cuentan sus miembros. Todos los porcentajes del reporte usan esta población como base.
 
 ## El reporte del curso
 
@@ -167,7 +167,7 @@ La página muestra "Actualizado ...", contado desde el más viejo de dos momento
 El tamaño mínimo de cohorte (por defecto 5) es un piso por debajo del cual el plugin no muestra números de un grupo de estudiantes. Qué pasa por debajo:
 
 - **Mapa del curso:** se oculta el mapa entero para ese período, grupo o cohorte, con el mensaje "Menos de N estudiantes aportando: los datos se ocultan para proteger su privacidad."
-- **Cohortes de notas altas y en riesgo:** si elegís una cohorte con menos miembros que el mínimo, aparece ese mismo mensaje en lugar del mapa, y el panel de detalle no compara las dos cohortes.
+- **Cohortes de notas altas y en riesgo:** si se elige una cohorte con menos miembros que el mínimo, aparece ese mismo mensaje en lugar del mapa, y el panel de detalle no compara las dos cohortes.
 - **Calendario y tendencia diaria:** se ocultan.
 - **Hallazgos:** la regla se saltea (cada regla revisa su propio conteo, ver la tabla de arriba).
 - **Vista institucional:** el curso conserva su estado pero no suma números, y los totales chicos muestran "Pocos datos".
@@ -220,9 +220,9 @@ En un curso donde el mapa de calor está apagado: el tracker no se carga, lo que
 
 ## Exportaciones
 
-Cada pestaña del reporte del curso se puede descargar en Excel (`.xlsx`) o PDF, con los mismos filtros que la pantalla. El archivo incluye una sección de filtros con el período, el grupo, la cohorte, la antigüedad de los datos, el tamaño mínimo de cohorte, la nota de consentimiento si la hay, el nombre de quien exportó y la fecha. Una descarga nunca calcula nada: si una vista todavía se está preparando, volvés al reporte con un mensaje para que pruebes de nuevo en un momento. Cada descarga queda registrada como un evento `report_exported`.
+Cada pestaña del reporte del curso se puede descargar en Excel (`.xlsx`) o PDF, con los mismos filtros que la pantalla. El archivo incluye una sección de filtros con el período, el grupo, la cohorte, la antigüedad de los datos, el tamaño mínimo de cohorte, la nota de consentimiento si la hay, el nombre de quien exportó y la fecha. Una descarga nunca calcula nada: si una vista todavía se está preparando, se vuelve al reporte con un mensaje para intentarlo de nuevo en un momento. Cada descarga queda registrada como un evento `report_exported`.
 
-La vista institucional también se puede descargar en Excel o PDF, para la categoría que estás viendo o para todo el sitio, con el mismo permiso. Queda registrada como un evento `institutional_exported`.
+La vista institucional también se puede descargar en Excel o PDF, para la categoría que se está viendo o para todo el sitio, con el mismo permiso. Queda registrada como un evento `institutional_exported`.
 
 ## El resumen semanal
 
@@ -280,7 +280,7 @@ Toda la configuración está en *Administración del sitio > Extensiones > Exten
 | Cohortes | Tamaño mínimo de cohorte/grupo | 5 (1 a 1000) |
 | Salud de datos | Panel con la última combinación, el retraso, la cantidad de filas y los avisos | - |
 
-El seguimiento queda activo apenas instalás el plugin. Si querés configurar antes el consentimiento o la disponibilidad, desactivá **Habilitar el seguimiento** justo después de instalar. Mientras está desactivado, el tracker no se carga y el servidor ignora lo que recibe.
+El seguimiento queda activo apenas se instala el plugin. Si quiere configurar antes el consentimiento o la disponibilidad, desactive **Habilitar el seguimiento** justo después de instalar. Mientras está desactivado, el tracker no se carga y el servidor ignora lo que recibe.
 
 Capacidades y sus roles por defecto:
 
