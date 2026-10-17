@@ -234,7 +234,7 @@ final class ajax_endpoints_test extends \advanced_testcase {
     }
 
     /**
-     * Save batch: a student's visit summary is stored as time and scroll rows.
+     * Save batch: a student's visit summary is stored as one visit row.
      */
     public function test_save_batch_stores_student_visit(): void {
         global $DB;
@@ -253,8 +253,8 @@ final class ajax_endpoints_test extends \advanced_testcase {
         ]);
 
         $this->assertSame(200, $response['status'], $response['raw']);
-        $this->assertSame(['success' => true, 'accepted' => 2], $response['body']);
-        $this->assertSame(2, $DB->count_records('local_datacurso_heatmap_logs', ['userid' => $this->student->id]));
+        $this->assertSame(['success' => true, 'accepted' => 1], $response['body']);
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_logs', ['userid' => $this->student->id]));
     }
 
     /**

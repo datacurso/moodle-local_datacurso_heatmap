@@ -18,11 +18,16 @@ namespace local_datacurso_heatmap;
 
 use local_datacurso_heatmap\local\ingestor;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/visit_fixtures.php');
+
 /**
  * Checks the per-visit summary format sent by the browser tracker.
  *
- * A summary is stored as the same 'time', 'scroll' and frustration rows the event format always
- * produced, so the aggregation and every stored row keep working unchanged.
+ * Each page visit is stored as one row, keyed by the visit id: its first segment creates the
+ * row and every later segment updates it in place. A segment that was already applied (a retry,
+ * or a beacon followed by the next visit's resend) changes nothing.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -30,6 +35,11 @@ use local_datacurso_heatmap\local\ingestor;
  * @covers \local_datacurso_heatmap\local\ingestor
  */
 final class ingestor_visit_test extends \advanced_testcase {
+    use visit_fixtures;
+
+    /** @var string Visit id used by the fixtures. */
+    private const VISITID = 'cccccccc-cccc-4ccc-8ccc-000000000001';
+
     /** @var \stdClass Course fixture. */
     private \stdClass $course;
 
@@ -62,7 +72,7 @@ final class ingestor_visit_test extends \advanced_testcase {
      */
     private function visit(int $seq = 1, array $overrides = []): array {
         return array_replace([
-            'visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000001',
+            'visitid' => self::VISITID,
             'seq' => $seq,
             'cmid' => (int) $this->activity->cmid,
             'seconds' => 40,
@@ -71,72 +81,123 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * Stored rows for the student, ordered by type.
+     * Stored rows for the student, oldest first.
      *
      * @return \stdClass[]
      */
     private function rows(): array {
         global $DB;
-        return array_values($DB->get_records(
-            'local_datacurso_heatmap_logs',
-            ['userid' => $this->student->id],
-            'event_type ASC, id ASC'
-        ));
+        return array_values($DB->get_records('local_datacurso_heatmap_logs', ['userid' => $this->student->id], 'id ASC'));
     }
 
     /**
-     * One summary becomes one 'time' row and one 'scroll' row, with no click rows.
+     * Move the student's stored reports back in time, so the elapsed-time cap leaves room for
+     * the next report.
+     *
+     * @param int $seconds How far back.
      */
-    public function test_summary_is_stored_as_time_and_scroll_rows(): void {
-        $this->assertSame(2, ingestor::save_visits($this->course->id, [$this->visit()]));
+    private function age_reports(int $seconds): void {
+        global $DB;
+        $DB->execute(
+            'UPDATE {local_datacurso_heatmap_logs} SET timemodified = timemodified - :seconds WHERE userid = :userid',
+            ['seconds' => $seconds, 'userid' => $this->student->id]
+        );
+    }
+
+    /**
+     * One summary becomes one visit row with its time and scroll, and nothing else identifying.
+     */
+    public function test_summary_is_stored_as_one_visit_row(): void {
+        $before = time();
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit()]));
 
         $rows = $this->rows();
-        $this->assertCount(2, $rows);
-        $this->assertSame(['scroll', 'time'], array_column($rows, 'event_type'));
-        $this->assertEquals(75, $rows[0]->value);
-        $this->assertEquals(40, $rows[1]->value);
-        foreach ($rows as $row) {
-            $this->assertEquals($this->activity->cmid, $row->cmid);
-            $this->assertSame('#module-' . $this->activity->cmid, $row->element_selector);
-            $this->assertMatchesRegularExpression(
-                '/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/',
-                $row->eventid
-            );
-        }
+        $this->assertCount(1, $rows);
+        $row = $rows[0];
+        $this->assertSame(self::VISITID, $row->visitid);
+        $this->assertEquals($this->activity->cmid, $row->cmid);
+        $this->assertEquals(40, $row->seconds);
+        $this->assertEquals(75, $row->maxscroll);
+        $this->assertEquals(0, $row->rageclicks);
+        $this->assertEquals(0, $row->deadclicks);
+        $this->assertEquals(1, $row->lastseq);
+        $this->assertSame('#module-' . $this->activity->cmid, $row->element_selector);
+        $this->assertGreaterThanOrEqual($before, (int) $row->timecreated);
+        $this->assertEquals($row->timecreated, $row->timemodified);
     }
 
     /**
-     * Resending the same segment (a retry, or a beacon followed by a resend) stores nothing new.
+     * Later segments of the same visit update its row in place: time adds up, scroll keeps the
+     * deepest reading, and the last applied segment is remembered.
      */
-    public function test_resent_segment_is_deduplicated(): void {
-        $this->assertSame(2, ingestor::save_visits($this->course->id, [$this->visit()]));
+    public function test_later_segments_update_the_same_row(): void {
+        ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 30, 'scroll' => 40])]);
+        $this->age_reports(300);
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [
+            $this->visit(2, ['seconds' => 15, 'scroll' => null]),
+            $this->visit(3, ['seconds' => 5, 'scroll' => 90]),
+        ]));
+
+        $rows = $this->rows();
+        $this->assertCount(1, $rows);
+        $this->assertEquals(50, $rows[0]->seconds);
+        $this->assertEquals(90, $rows[0]->maxscroll);
+        $this->assertEquals(3, $rows[0]->lastseq);
+    }
+
+    /**
+     * A resent segment (a retry, or a beacon followed by a resend) changes nothing, while a new
+     * segment travelling with it is still applied.
+     */
+    public function test_resent_segment_is_applied_once(): void {
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit()]));
         $this->assertSame(0, ingestor::save_visits($this->course->id, [$this->visit()]));
-        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(2, ['scroll' => null])]));
-        $this->assertCount(3, $this->rows());
+        $this->age_reports(300);
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(), $this->visit(2, ['scroll' => null])]));
+
+        $rows = $this->rows();
+        $this->assertCount(1, $rows);
+        $this->assertEquals(80, $rows[0]->seconds);
+        $this->assertEquals(2, $rows[0]->lastseq);
     }
 
     /**
-     * A segment with no new scroll reading stores only time, and one with no time only scroll.
+     * Two different visits are two rows.
      */
-    public function test_partial_segments(): void {
-        $visits = [
-            $this->visit(1, ['scroll' => null]),
-            $this->visit(2, ['seconds' => 0, 'scroll' => 100]),
-            $this->visit(3, ['seconds' => 0, 'scroll' => null]),
-        ];
-        $this->assertSame(2, ingestor::save_visits($this->course->id, $visits));
-        $this->assertSame(['scroll', 'time'], array_column($this->rows(), 'event_type'));
+    public function test_each_visit_is_its_own_row(): void {
+        $other = 'cccccccc-cccc-4ccc-8ccc-000000000002';
+        $this->assertSame(2, ingestor::save_visits($this->course->id, [
+            $this->visit(),
+            $this->visit(1, ['visitid' => $other, 'cmid' => null]),
+        ]));
+        $this->assertCount(2, $this->rows());
     }
 
     /**
-     * A course-page summary (no activity) is accepted like a course-level event.
+     * A segment with nothing measured stores nothing.
+     */
+    public function test_empty_segment_stores_nothing(): void {
+        $this->assertSame(0, ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 0, 'scroll' => null])]));
+        $this->assertCount(0, $this->rows());
+    }
+
+    /**
+     * A course-page summary (no activity) is accepted with the course-page selector.
      */
     public function test_course_level_summary(): void {
-        $this->assertSame(2, ingestor::save_visits($this->course->id, [$this->visit(1, ['cmid' => null])]));
-        foreach ($this->rows() as $row) {
-            $this->assertNull($row->cmid);
-            $this->assertSame('#region-main', $row->element_selector);
-        }
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(1, ['cmid' => null])]));
+        $row = $this->rows()[0];
+        $this->assertNull($row->cmid);
+        $this->assertSame('#region-main', $row->element_selector);
+    }
+
+    /**
+     * Segments of one visit must all be about the same page.
+     */
+    public function test_visit_cannot_change_activity(): void {
+        ingestor::save_visits($this->course->id, [$this->visit()]);
+        $this->expectException(\invalid_parameter_exception::class);
+        ingestor::save_visits($this->course->id, [$this->visit(2, ['cmid' => null])]);
     }
 
     /**
@@ -197,23 +258,15 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * The elapsed-time cap applies to summaries exactly as it does to 'time' events.
+     * The elapsed-time cap applies to visit time: a user's total never exceeds the real time
+     * elapsed since their last report.
      */
     public function test_summary_time_capped_to_elapsed(): void {
         global $DB;
-        $DB->insert_record('local_datacurso_heatmap_logs', (object) [
-            'courseid' => $this->course->id,
-            'userid' => $this->student->id,
-            'cmid' => null,
-            'eventid' => 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001',
-            'event_type' => 'time',
-            'element_selector' => '#region-main',
-            'value' => 30,
-            'timecreated' => time() - 20,
-        ]);
+        $this->insert_visit($this->course->id, $this->student->id, ['seconds' => 30, 'timecreated' => time() - 20]);
         ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 600, 'scroll' => null])]);
         $stored = (float) $DB->get_field_sql(
-            "SELECT SUM(value) FROM {local_datacurso_heatmap_logs} WHERE userid = :userid AND event_type = 'time'",
+            'SELECT SUM(seconds) FROM {local_datacurso_heatmap_logs} WHERE userid = :userid',
             ['userid' => $this->student->id]
         );
         $this->assertLessThanOrEqual(30 + 20 + ingestor::ELAPSED_GRACE_SECONDS + 2, $stored);
@@ -227,24 +280,27 @@ final class ingestor_visit_test extends \advanced_testcase {
         $visit = $this->visit(1, ['frustration' => [
             ['event_type' => 'rageclick', 'value' => 4, 'element_kind' => 'text'],
         ]]);
-        $this->assertSame(2, ingestor::save_visits($this->course->id, [$visit]));
-        $this->assertSame(['scroll', 'time'], array_column($this->rows(), 'event_type'));
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$visit]));
+        $this->assertEquals(0, $this->rows()[0]->rageclicks);
     }
 
     /**
-     * With frustration enabled, each reading becomes one rage or dead click row with its kind.
+     * With frustration enabled, the visit row counts its rage and dead clicks.
      */
-    public function test_frustration_rows_when_enabled(): void {
+    public function test_frustration_counted_when_enabled(): void {
         set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
         $visit = $this->visit(1, ['frustration' => [
             ['event_type' => 'rageclick', 'value' => 4, 'element_kind' => 'text'],
             ['event_type' => 'deadclick', 'value' => 1, 'element_kind' => 'image'],
+            ['event_type' => 'deadclick', 'value' => 1, 'element_kind' => 'text'],
         ]]);
-        $this->assertSame(4, ingestor::save_visits($this->course->id, [$visit]));
-        $rows = $this->rows();
-        $this->assertSame(['deadclick', 'rageclick', 'scroll', 'time'], array_column($rows, 'event_type'));
-        $this->assertSame('image', $rows[0]->element_kind);
-        $this->assertSame('text', $rows[1]->element_kind);
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$visit]));
+        ingestor::save_visits($this->course->id, [$this->visit(2, ['seconds' => 0, 'scroll' => null, 'frustration' => [
+            ['event_type' => 'rageclick', 'value' => 3, 'element_kind' => 'button'],
+        ]])]);
+        $row = $this->rows()[0];
+        $this->assertEquals(2, $row->rageclicks);
+        $this->assertEquals(2, $row->deadclicks);
     }
 
     /**
@@ -255,7 +311,8 @@ final class ingestor_visit_test extends \advanced_testcase {
         $readings = array_fill(0, ingestor::MAX_VISIT_FRUSTRATION + 1, [
             'event_type' => 'deadclick', 'value' => 1, 'element_kind' => 'text',
         ]);
-        foreach ([[['event_type' => 'click', 'value' => 1, 'element_kind' => 'text']], $readings] as $frustration) {
+        $unknown = [['event_type' => 'deadclick', 'value' => 1, 'element_kind' => 'svg-canvas-widget']];
+        foreach ([[['event_type' => 'click', 'value' => 1, 'element_kind' => 'text']], $readings, $unknown] as $frustration) {
             try {
                 ingestor::save_visits($this->course->id, [$this->visit(1, ['frustration' => $frustration])]);
                 $this->fail('Expected rejection');
@@ -275,7 +332,8 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * The old event format is still accepted, so a browser with the previous script cached keeps working.
+     * The old event format is still accepted, so a browser with the previous script cached keeps
+     * working: each event is stored once, as a one-segment visit keyed by its own event id.
      */
     public function test_event_format_still_accepted(): void {
         $event = [
@@ -285,7 +343,11 @@ final class ingestor_visit_test extends \advanced_testcase {
             'value' => 12,
         ];
         $this->assertSame(1, ingestor::save_batch($this->course->id, [$event]));
+        $this->assertSame(0, ingestor::save_batch($this->course->id, [$event]));
         $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(1, ['scroll' => null])]));
-        $this->assertCount(2, $this->rows());
+        $rows = $this->rows();
+        $this->assertCount(2, $rows);
+        $this->assertSame('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', $rows[0]->visitid);
+        $this->assertEquals(12, $rows[0]->seconds);
     }
 }
