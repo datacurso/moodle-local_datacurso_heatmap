@@ -189,6 +189,21 @@ final class rollup {
                 $sums = self::add($sums, self::course_sums($windows['last30'], $windows['prev30']));
             }
         }
+        // Courses the builder never computed (no data in the windows, or tracking off) have no
+        // inst row: they enter the status counts through their cheap status, never a number.
+        $courses = $DB->get_records_select(
+            'course',
+            'category = :categoryid AND id <> :siteid',
+            ['categoryid' => $categoryid, 'siteid' => SITEID],
+            '',
+            'id, category, visible, startdate, enddate'
+        );
+        foreach (array_diff_key($courses, $bycourse) as $course) {
+            $sums = self::add($sums, self::course_sums(
+                course_stats::quick_payload($course, viewkey::window($course, 'last30', $tz)),
+                course_stats::quick_payload($course, viewkey::window($course, 'prev30', $tz))
+            ));
+        }
         $window = viewkey::window((object) ['startdate' => 0], self::VIEWKEY, $tz);
         self::upsert($categoryid, $tz->getName(), $window, $sums, (int) round((microtime(true) - $started) * 1000));
     }
@@ -277,13 +292,14 @@ final class rollup {
     }
 
     /**
-     * Whether a window payload may enter numeric totals (R3).
+     * Whether a window payload may enter numeric totals (R3). A cheap status payload
+     * ({@see course_stats::quick_payload()}) carries no population and never does.
      *
      * @param array $payload Window payload.
      * @return bool
      */
     private static function aggregable(array $payload): bool {
-        return in_array($payload['status'] ?? '', course_stats::AGGREGABLE, true);
+        return in_array($payload['status'] ?? '', course_stats::AGGREGABLE, true) && isset($payload['population']);
     }
 
     /**

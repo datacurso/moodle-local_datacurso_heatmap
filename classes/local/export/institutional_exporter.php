@@ -23,6 +23,7 @@ use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\viewkey;
 
 /**
  * The institutional export (institutional-view spec "export (MODIFIED) / Institutional export"):
@@ -468,7 +469,7 @@ final class institutional_exporter {
      */
     private static function own_courses(int $categoryid): array {
         global $DB;
-        $sql = "SELECT c.id, c.fullname, s.payload
+        $sql = "SELECT c.id, c.fullname, c.category, c.visible, c.startdate, c.enddate, s.payload
                   FROM {course} c
              LEFT JOIN {local_datacurso_heatmap_snap} s
                     ON s.courseid = c.id AND s.groupid = 0 AND s.variant = :variant AND s.viewkey = :viewkey
@@ -480,11 +481,14 @@ final class institutional_exporter {
             'viewkey' => builder::KIND . ':last30',
         ];
         $courses = [];
+        $window = viewkey::window((object) ['startdate' => 0], 'last30', builder::timezone());
         $recordset = $DB->get_recordset_sql($sql, $params);
         foreach ($recordset as $row) {
             $courses[] = [
                 'fullname' => names::course($row),
-                'payload' => $row->payload !== null ? (json_decode($row->payload, true)['data'] ?? []) : [],
+                'payload' => $row->payload !== null
+                    ? (json_decode($row->payload, true)['data'] ?? [])
+                    : course_stats::quick_payload($row, $window),
             ];
         }
         $recordset->close();

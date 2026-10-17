@@ -22,6 +22,7 @@ use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\state;
+use local_datacurso_heatmap\local\viewkey;
 
 /**
  * Institutional view page (institutional-view R1-R11): builds the template context for
@@ -262,7 +263,8 @@ final class institutional_page implements \renderable, \templatable {
                    WHERE ' . $where;
         $total = (int) $DB->count_records_sql("SELECT COUNT(c.id) $joinsql", $params);
         $records = $DB->get_records_sql(
-            "SELECT c.id, c.fullname, s.payload $joinsql ORDER BY c.fullname ASC",
+            "SELECT c.id, c.fullname, c.category, c.visible, c.startdate, c.enddate, s.payload $joinsql
+             ORDER BY c.fullname ASC",
             $params,
             $this->page * self::PER_PAGE,
             self::PER_PAGE
@@ -290,28 +292,41 @@ final class institutional_page implements \renderable, \templatable {
         ];
         $where = 'c.category = :categoryid AND c.id <> :siteid';
         if ($this->statusfilter !== '') {
-            $where .= ' AND ' . $DB->sql_like('s.payload', ':statuslike');
+            [$quicksql, $quickparams] = course_stats::quick_status_sql($this->statusfilter, $this->last30_window());
+            $where .= ' AND (' . $DB->sql_like('s.payload', ':statuslike') . " OR (s.id IS NULL AND $quicksql))";
             $params['statuslike'] = '%' . $DB->sql_like_escape('"status":"' . $this->statusfilter . '"') . '%';
+            $params += $quickparams;
         }
         return [$where, $params];
     }
 
     /**
-     * One course-list row. A missing payload (never built yet) is shown as `notracked`, the same
-     * safe default course_stats::status() would give a course with tracking off (R3: no course
-     * missing its inst rows can ever leak a number).
+     * The site-wide last30 window of the build timezone (the cheap status of a course with no inst row).
+     *
+     * @return array{start:int,end:int}
+     */
+    private function last30_window(): array {
+        return viewkey::window((object) ['startdate' => 0], 'last30', builder::timezone());
+    }
+
+    /**
+     * One course-list row. A course without inst rows (never computed: no data in the windows,
+     * or tracking off) gets its cheap status ({@see course_stats::quick_payload()}), which carries
+     * no number (R3: no course missing its inst rows can ever leak a number).
      *
      * Defence in depth: the row's own population is re-checked against the CURRENT $k here, not
      * just trusted from the status stamped on it at the last nightly build. Without this, raising
      * `mincohortsize` would keep showing numbers for an already-built course whose population now
      * falls under the new floor, until the next nightly rebuild recomputes its status.
      *
-     * @param \stdClass $record {id, fullname, payload}.
+     * @param \stdClass $record {id, fullname, category, visible, startdate, enddate, payload}.
      * @param int $k k-anonymity floor.
      * @return array
      */
     private function course_row(\stdClass $record, int $k): array {
-        $data = $record->payload ? (json_decode($record->payload, true)['data'] ?? null) : null;
+        $data = $record->payload
+            ? (json_decode($record->payload, true)['data'] ?? null)
+            : course_stats::quick_payload($record, $this->last30_window());
         $status = is_array($data) && in_array($data['status'] ?? '', course_stats::STATUSES, true)
             ? $data['status'] : 'notracked';
         $aggregable = in_array($status, course_stats::AGGREGABLE, true) && (int) ($data['population'] ?? 0) >= $k;

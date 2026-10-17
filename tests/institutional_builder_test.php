@@ -16,6 +16,7 @@
 
 namespace local_datacurso_heatmap;
 
+use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\rollup;
@@ -46,6 +47,7 @@ final class institutional_builder_test extends \advanced_testcase {
         snapshot::reset_request_state();
         course_revision::reset_cache();
         population::reset_cache();
+        availability::reset_cache();
     }
 
     /**
@@ -195,6 +197,7 @@ final class institutional_builder_test extends \advanced_testcase {
         $a = $gen->create_course(['category' => $viewed->id]);
         $b = $gen->create_course(['category' => $child->id]);
         $c = $gen->create_course(['category' => $never->id]);
+        $this->daily([$a->id, $b->id, $c->id]);
         $this->catsnap((int) $viewed->id, time());
 
         $this->assertNull(builder::run(null, 0, time() + 60));
@@ -218,6 +221,7 @@ final class institutional_builder_test extends \advanced_testcase {
         for ($i = 0; $i < 3; $i++) {
             $ids[] = (int) $this->getDataGenerator()->create_course(['category' => $category->id])->id;
         }
+        $this->daily($ids);
         $this->catsnap((int) $category->id, time());
 
         $this->assertSame($ids[0], builder::run(null, 0, time() - 1));
@@ -251,6 +255,7 @@ final class institutional_builder_test extends \advanced_testcase {
         $this->require_schema();
         $category = $this->getDataGenerator()->create_category();
         $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->daily([$course->id]);
         builder::queue((int) $category->id);
 
         $task = \core\task\manager::get_next_adhoc_task(time());
@@ -260,6 +265,72 @@ final class institutional_builder_test extends \advanced_testcase {
         $this->assertSame(2, $this->inst_rows($course->id));
         $row = $DB->get_record(rollup::TABLE, ['categoryid' => $category->id]);
         $this->assertGreaterThan(0, (int) $row->lastviewed);
+    }
+
+    /**
+     * Only tracked courses with data in the 60-day range are computed: a course without data, or
+     * with tracking off, gets no inst snapshot at all (R03).
+     */
+    public function test_only_tracked_courses_with_data_are_computed(): void {
+        $this->resetAfterTest();
+        $this->require_schema();
+        $gen = $this->getDataGenerator();
+        $category = $gen->create_category();
+        $withdata = $gen->create_course(['category' => $category->id]);
+        $empty = $gen->create_course(['category' => $category->id]);
+        $untracked = $gen->create_course(['category' => $category->id]);
+        $this->daily([$withdata->id, $untracked->id]);
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $untracked->id, 'local_datacurso_heatmap');
+        availability::reset_cache();
+
+        $this->assertNull(builder::run((int) $category->id, 0, time() + 60));
+
+        $this->assertSame(2, $this->inst_rows($withdata->id));
+        $this->assertSame(0, $this->inst_rows($empty->id));
+        $this->assertSame(0, $this->inst_rows($untracked->id));
+        $this->assertSame(1, builder::computecount());
+    }
+
+    /**
+     * Data older than the two windows does not make a course a candidate.
+     */
+    public function test_data_outside_the_windows_does_not_count(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->require_schema();
+        $category = $this->getDataGenerator()->create_category();
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => 0, 'userid' => 2,
+            'day' => intdiv(time(), DAYSECS) * DAYSECS - 90 * DAYSECS, 'views' => 1, 'timemodified' => time(),
+        ]);
+
+        builder::run((int) $category->id, 0, time() + 60);
+
+        $this->assertSame(0, $this->inst_rows($course->id));
+        $this->assertSame(0, builder::computecount());
+    }
+
+    /**
+     * A course that stops qualifying loses its old inst rows on the next completed run, so the
+     * fold never sums a stale window.
+     */
+    public function test_stale_rows_of_a_course_without_data_are_dropped(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->require_schema();
+        $category = $this->getDataGenerator()->create_category();
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->daily([$course->id]);
+        builder::run((int) $category->id, 0, time() + 60);
+        $this->assertSame(2, $this->inst_rows($course->id));
+
+        $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]);
+        builder::reset();
+        builder::run((int) $category->id, 0, time() + 60);
+
+        $this->assertSame(0, $this->inst_rows($course->id));
     }
 
     /**
@@ -286,6 +357,22 @@ final class institutional_builder_test extends \advanced_testcase {
             'courseid = :c AND ' . $DB->sql_like('viewkey', ':p'),
             ['c' => $courseid, 'p' => 'inst:%']
         );
+    }
+
+    /**
+     * Give each course one daily row two days ago (inside last30).
+     *
+     * @param int[] $courseids Course ids.
+     * @return void
+     */
+    private function daily(array $courseids): void {
+        global $DB;
+        $day = intdiv(time(), DAYSECS) * DAYSECS - 2 * DAYSECS;
+        foreach ($courseids as $courseid) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $courseid, 'cmid' => 0, 'userid' => 2, 'day' => $day, 'views' => 1, 'timemodified' => time(),
+            ]);
+        }
     }
 
     /**

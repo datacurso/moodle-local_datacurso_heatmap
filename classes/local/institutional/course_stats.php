@@ -121,6 +121,66 @@ final class course_stats {
     }
 
     /**
+     * The status of a course that was never computed (no inst rows): tracking off, out of the
+     * window's period, or else no activity. No population is read, so the payload carries the
+     * status alone and never enters a numeric total (R03).
+     *
+     * @param \stdClass $course Course record (id, category, visible, startdate, enddate).
+     * @param array{start:int,end:int} $window Half-open window.
+     * @return array{status:string}
+     */
+    public static function quick_payload(\stdClass $course, array $window): array {
+        if (!availability::is_enabled((int) $course->id, (int) $course->category)) {
+            return ['status' => 'notracked'];
+        }
+        return ['status' => self::in_period($course, $window) ? 'noactivity' : 'outofperiod'];
+    }
+
+    /**
+     * SQL matching the courses whose {@see self::quick_payload()} status is $status.
+     *
+     * @param string $status One of {@see self::STATUSES}.
+     * @param array{start:int,end:int} $window Half-open window.
+     * @param string $alias Course table alias.
+     * @return array{0:string,1:array} [SQL fragment, named params].
+     */
+    public static function quick_status_sql(string $status, array $window, string $alias = 'c'): array {
+        [$avsql, $params] = availability::sql_filter("$alias.id", 'instquick');
+        $inperiod = "($alias.visible = 1 AND $alias.startdate < :instquickend"
+            . " AND ($alias.enddate = 0 OR $alias.enddate >= :instquickstart))";
+        $periodparams = ['instquickend' => $window['end'], 'instquickstart' => $window['start']];
+        switch ($status) {
+            case 'notracked':
+                return ["NOT ($avsql)", $params];
+            case 'outofperiod':
+                return ["($avsql) AND NOT $inperiod", $params + $periodparams];
+            case 'noactivity':
+                return ["($avsql) AND $inperiod", $params + $periodparams];
+            default:
+                return ['1 = 0', []];
+        }
+    }
+
+    /**
+     * SQL matching the courses the builder computes: tracked, with daily data in the 60-day
+     * range covering prev30 and last30.
+     *
+     * @param \DateTimeZone $tz Build timezone.
+     * @param string $alias Course table alias.
+     * @return array{0:string,1:array} [SQL fragment, named params].
+     */
+    public static function candidate_sql(\DateTimeZone $tz, string $alias = 'c'): array {
+        $site = (object) ['startdate' => 0];
+        [$avsql, $params] = availability::sql_filter("$alias.id", 'instcand');
+        $sql = "($avsql) AND EXISTS (SELECT 1 FROM {local_datacurso_heatmap_daily} d
+                                      WHERE d.courseid = $alias.id AND d.day > :instcandfrom AND d.day < :instcandto)";
+        return [$sql, $params + [
+            'instcandfrom' => viewkey::window($site, 'prev30', $tz)['start'] - DAYSECS,
+            'instcandto' => viewkey::window($site, 'last30', $tz)['end'],
+        ]];
+    }
+
+    /**
      * Whether a course is visible and running at some point of a window.
      *
      * @param \stdClass $course Course record (visible, startdate, enddate).
