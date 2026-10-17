@@ -46,27 +46,12 @@ final class config_test extends \advanced_testcase {
     }
 
     /**
-     * Frustration capture stays off when the setting was never stored, even with its schema present.
+     * Frustration capture stays off when the setting was never stored.
      */
-    public function test_frustration_off_by_default_with_schema(): void {
-        global $DB;
+    public function test_frustration_off_by_default(): void {
         $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datacurso_heatmap_logs');
-        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
-        $addedhere = false;
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
-            $addedhere = true;
-        }
-        try {
-            unset_config('tracktypes', 'local_datacurso_heatmap');
-            $this->assertNotContains('frustration', config::track_types());
-        } finally {
-            if ($addedhere) {
-                $dbman->drop_field($table, $field);
-            }
-        }
+        unset_config('tracktypes', 'local_datacurso_heatmap');
+        $this->assertNotContains('frustration', config::track_types());
     }
 
     /**
@@ -304,33 +289,11 @@ final class config_test extends \advanced_testcase {
     }
 
     /**
-     * Once the schema genuinely exists, track_types() must include 'frustration' again when
-     * configured, with no code change or redeploy needed. A fresh PHPUnit site already has
-     * `element_kind` from install.xml, so the column needs no transient add here --
-     * unlike the pair above, which have to DROP it to reach the "not ready" state, this test's own
-     * baseline already IS "schema exists" on the current install.xml. A `field_exists()` guard
-     * keeps this test correct even if a later batch changes that baseline back (e.g. a
-     * still-unmigrated site running this same test suite against an older install.xml).
+     * track_types() includes 'frustration' when configured.
      */
-    public function test_track_types_includes_frustration_once_schema_exists(): void {
-        global $DB;
-
+    public function test_track_types_includes_frustration_when_configured(): void {
         $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datacurso_heatmap_logs');
-        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
-        $addedhere = false;
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
-            $addedhere = true;
-        }
-        try {
-            set_config('tracktypes', 'click,frustration', 'local_datacurso_heatmap');
-            $this->assertEqualsCanonicalizing(['click', 'frustration'], config::track_types());
-        } finally {
-            if ($addedhere) {
-                $dbman->drop_field($table, $field);
-            }
-        }
+        set_config('tracktypes', 'click,frustration', 'local_datacurso_heatmap');
+        $this->assertEqualsCanonicalizing(['click', 'frustration'], config::track_types());
     }
 }

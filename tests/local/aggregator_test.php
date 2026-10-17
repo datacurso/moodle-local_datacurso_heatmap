@@ -30,53 +30,44 @@ final class aggregator_test extends \advanced_testcase {
     /** @var int Safety margin the aggregator uses (must match aggregator::SAFETY_MARGIN_SECONDS). */
     private const SAFETY_MARGIN = 300;
 
-    /**
-     * @var int Monotonic eventid suffix shared by every generated record.
-     *
-     * `eventid` used to be `$index + 1` local to THIS call's own `$timestamps` array, so
-     * two calls for the same user (e.g. one rageclick batch then one deadclick batch, or the same
-     * user appearing in a later call) produced the exact same eventid values and collided on the
-     * table's (userid, eventid) unique index -- a real, previously-undetected bug, since the
-     * frustration tests had never actually been run. A
-     * class-static counter, incrementing across every record from every call in the whole test
-     * run, guarantees uniqueness; nothing in this file depends on the literal eventid value.
-     */
-    private static int $eventidsequence = 0;
+    /** @var int Monotonic visit id suffix shared by every generated row. */
+    private static int $visitsequence = 0;
 
     /**
-     * Insert raw interaction log rows with controlled timestamps and event type.
+     * Insert stored visit rows with controlled timestamps, one visit per timestamp.
      *
      * @param \stdClass $course Course record.
      * @param \stdClass $user User record.
-     * @param int[] $timestamps One row per timestamp.
-     * @param string $eventtype Event type.
+     * @param int[] $timestamps One visit per timestamp (its creation and last update time).
+     * @param string $measure What each visit measured: 'time', 'scroll', 'rageclick' or 'deadclick'.
      * @param int|null $cmid Course module id, or null for the course page.
-     * @param float $value Event value.
-     * @param string|null $elementkind Element kind for frustration events.
+     * @param float $value Seconds or scroll percentage; frustration visits count one click.
      */
     private function create_raw_logs(
         \stdClass $course,
         \stdClass $user,
         array $timestamps,
-        string $eventtype = 'click',
+        string $measure = 'time',
         ?int $cmid = null,
-        float $value = 1.0,
-        ?string $elementkind = null
+        float $value = 1.0
     ): void {
         global $DB;
         $records = [];
         foreach ($timestamps as $timestamp) {
-            self::$eventidsequence++;
+            self::$visitsequence++;
             $records[] = (object) [
                 'courseid' => $course->id,
                 'userid' => $user->id,
                 'cmid' => $cmid,
-                'eventid' => sprintf('00000000-0000-4000-8000-%012d', self::$eventidsequence),
-                'event_type' => $eventtype,
+                'visitid' => sprintf('00000000-0000-4000-8000-%012d', self::$visitsequence),
+                'lastseq' => 1,
                 'element_selector' => $cmid === null ? '#region-main' : '#module-' . $cmid,
-                'value' => $value,
+                'seconds' => $measure === 'time' ? $value : 0,
+                'maxscroll' => $measure === 'scroll' ? (int) $value : 0,
+                'rageclicks' => $measure === 'rageclick' ? 1 : 0,
+                'deadclicks' => $measure === 'deadclick' ? 1 : 0,
                 'timecreated' => $timestamp,
-                'element_kind' => $elementkind,
+                'timemodified' => $timestamp,
             ];
         }
         $DB->insert_records('local_datacurso_heatmap_logs', $records);
@@ -269,7 +260,7 @@ final class aggregator_test extends \advanced_testcase {
             'local_datacurso_heatmap_daily',
             ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
         );
-        $this->assertSame(5, (int) $daily->clicks);
+        $this->assertSame(5, (int) $daily->seconds);
 
         // Re-run with no new data: nothing left to merge, no double counting.
         $this->assertFalse(aggregator::run(time() + 5));
@@ -277,7 +268,7 @@ final class aggregator_test extends \advanced_testcase {
             'local_datacurso_heatmap_daily',
             ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
         );
-        $this->assertSame(5, (int) $daily->clicks);
+        $this->assertSame(5, (int) $daily->seconds);
     }
 
     /**
@@ -309,7 +300,7 @@ final class aggregator_test extends \advanced_testcase {
         // Simulate the row aging past the safety margin (rather than sleeping in a test).
         $DB->set_field(
             'local_datacurso_heatmap_logs',
-            'timecreated',
+            'timemodified',
             time() - self::SAFETY_MARGIN - 1,
             ['courseid' => $course->id]
         );
@@ -319,7 +310,7 @@ final class aggregator_test extends \advanced_testcase {
             'local_datacurso_heatmap_daily',
             ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
         );
-        $this->assertSame(1, (int) $daily->clicks);
+        $this->assertSame(1, (int) $daily->seconds);
         $this->assertGreaterThan(0, state::get('wm_rawid'));
 
         // Re-running again must not merge it a second time.
@@ -328,7 +319,7 @@ final class aggregator_test extends \advanced_testcase {
             'local_datacurso_heatmap_daily',
             ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
         );
-        $this->assertSame(1, (int) $daily->clicks);
+        $this->assertSame(1, (int) $daily->seconds);
     }
 
     /**
@@ -470,7 +461,7 @@ final class aggregator_test extends \advanced_testcase {
             'local_datacurso_heatmap_daily',
             ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
         );
-        $this->assertSame(2500, (int) $daily->clicks);
+        $this->assertSame(2500, (int) $daily->seconds);
     }
 
     /**
@@ -721,8 +712,8 @@ final class aggregator_test extends \advanced_testcase {
         $cm = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         $user = $this->getDataGenerator()->create_user();
         $old = time() - self::SAFETY_MARGIN - 100;
-        $this->create_raw_logs($course, $user, [$old, $old, $old], 'rageclick', $cm->cmid, 5.0, 'text');
-        $this->create_raw_logs($course, $user, [$old, $old], 'deadclick', $cm->cmid, 1.0, 'button');
+        $this->create_raw_logs($course, $user, [$old, $old, $old], 'rageclick', $cm->cmid);
+        $this->create_raw_logs($course, $user, [$old, $old], 'deadclick', $cm->cmid);
 
         $this->assertTrue(aggregator::run(time() + 5));
 
@@ -733,7 +724,7 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(3, (int) $daily->rageclicks);
         $this->assertSame(2, (int) $daily->deadclicks);
 
-        // Re-running must not double-count, exactly like clicks/seconds/maxscroll.
+        // Re-running must not double-count, exactly like seconds/maxscroll.
         $this->assertFalse(aggregator::run(time() + 5));
         $daily = $DB->get_record(
             'local_datacurso_heatmap_daily',
@@ -744,50 +735,57 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * The same batch also breaks rage/dead events down by closed-vocabulary element kind
-     * into `local_datacurso_heatmap_frustkind`, deliberately without userid, summed across every
-     * contributing student for that (course, cm, day, element kind).
+     * A visit updated after it was merged adds only what it gained since, and a rerun adds nothing.
      */
-    public function test_frustration_events_merge_into_frustkind_by_element_kind(): void {
+    public function test_updated_visit_merges_only_its_gain(): void {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $cm = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        $userone = $this->getDataGenerator()->create_user();
-        $usertwo = $this->getDataGenerator()->create_user();
+        $user = $this->getDataGenerator()->create_user();
         $old = time() - self::SAFETY_MARGIN - 100;
-        // Two students both rage-clicking a 'text' element: the frustkind row sums across both,
-        // with no per-student breakdown.
-        $this->create_raw_logs($course, $userone, [$old, $old, $old], 'rageclick', $cm->cmid, 5.0, 'text');
-        $this->create_raw_logs($course, $usertwo, [$old, $old, $old], 'rageclick', $cm->cmid, 4.0, 'text');
-        // A different element kind on the same cm stays in its own row.
-        $this->create_raw_logs($course, $userone, [$old], 'deadclick', $cm->cmid, 1.0, 'button');
-
+        $this->create_raw_logs($course, $user, [$old], 'time', (int) $cm->cmid, 30.0);
         $this->assertTrue(aggregator::run(time() + 5));
 
-        $textrow = $DB->get_record(
-            'local_datacurso_heatmap_frustkind',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'text']
+        // The visit goes on: the ingestor adds time, a deeper scroll and a rage click in place.
+        $DB->execute(
+            'UPDATE {local_datacurso_heatmap_logs}
+                SET seconds = 50, maxscroll = 80, rageclicks = 1, lastseq = 2, timemodified = :modified
+              WHERE courseid = :courseid',
+            ['modified' => $old + 60, 'courseid' => $course->id]
         );
-        $this->assertNotFalse($textrow);
-        $this->assertSame(6, (int) $textrow->rage, 'Both students\' rage-clicks on "text" are summed, no per-user breakdown.');
-        $this->assertSame(0, (int) $textrow->dead);
-
-        $buttonrow = $DB->get_record(
-            'local_datacurso_heatmap_frustkind',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'button']
-        );
-        $this->assertNotFalse($buttonrow);
-        $this->assertSame(0, (int) $buttonrow->rage);
-        $this->assertSame(1, (int) $buttonrow->dead);
-
-        // Idempotent, same as daily.
+        $this->assertTrue(aggregator::run(time() + 5));
         $this->assertFalse(aggregator::run(time() + 5));
-        $textrow = $DB->get_record(
-            'local_datacurso_heatmap_frustkind',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'text']
-        );
-        $this->assertSame(6, (int) $textrow->rage);
+
+        $daily = $DB->get_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]);
+        $this->assertCount(1, $daily);
+        $row = reset($daily);
+        $this->assertSame(50, (int) $row->seconds);
+        $this->assertSame(80, (int) $row->maxscroll);
+        $this->assertSame(1, (int) $row->rageclicks);
+        $log = $DB->get_record('local_datacurso_heatmap_logs', ['courseid' => $course->id], '*', MUST_EXIST);
+        $this->assertEquals(50, $log->mergedseconds);
+        $this->assertEquals(1, $log->mergedrage);
+    }
+
+    /**
+     * Visits updated in the same second are all merged, even across batch boundaries.
+     */
+    public function test_rows_updated_in_the_same_second_cross_batches(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('aggregatebatch', '1000', 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $old = time() - self::SAFETY_MARGIN - 100;
+        $this->create_raw_logs($course, $user, array_fill(0, 1500, $old));
+
+        $this->assertTrue(aggregator::run(time() - 1));
+        $this->assertTrue(aggregator::run(time() - 1));
+        $this->assertSame($old, state::get('wm_rawts'));
+
+        $daily = $DB->get_record('local_datacurso_heatmap_daily', ['courseid' => $course->id, 'userid' => $user->id]);
+        $this->assertSame(1500, (int) $daily->seconds);
     }
 
     /**
@@ -1094,12 +1092,12 @@ final class aggregator_test extends \advanced_testcase {
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
         $interventionid = $this->open_intervention($course, (int) $target->cmid, $student);
-        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 1], 'click', (int) $other->cmid);
+        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 1], 'time', (int) $other->cmid);
 
         $this->assertTrue(aggregator::run(time() + 5));
         $this->assertNull($this->returnedat($interventionid, $student));
 
-        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 1], 'click', (int) $target->cmid);
+        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 1], 'time', (int) $target->cmid);
         $this->assertTrue(aggregator::run(time() + 5));
         $this->assertNotNull($this->returnedat($interventionid, $student));
     }

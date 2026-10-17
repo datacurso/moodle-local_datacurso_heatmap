@@ -23,10 +23,10 @@ use local_datacurso_heatmap\local\state;
 /**
  * Delete interaction events and daily/hourly aggregates after their automatic retention periods.
  *
- * Two-tier retention: raw events are purged only once BOTH the aggregator's raw
- * watermark (`wm_rawid`) and its hourly watermark (`wm_hour`) confirm a row has already been
- * merged, so a row that has not yet reached `_daily` or `_hourly` is never deleted purely because
- * it is old by clock time. Daily/hourly aggregates are purged separately, by
+ * Two-tier retention: a visit row is purged only once BOTH the aggregator's visit watermark
+ * (`wm_rawts`/`wm_rawid`, by last update) and its hourly watermark (`wm_hour`) confirm the row
+ * has already been merged, so a visit that has not yet reached `_daily` or `_hourly` is never
+ * deleted purely because it is old by clock time. Retention counts from the visit's last update. Daily/hourly aggregates are purged separately, by
  * {@see config::aggretentiondays()}, since they summarize data and are kept far longer than the
  * raw events they were built from.
  *
@@ -86,10 +86,10 @@ class purge_logs extends \core\task\scheduled_task {
     }
 
     /**
-     * Purge strictly older raw records, gated by the aggregator's watermarks so nothing
-     * unaggregated is ever deleted.
+     * Purge visit rows last updated strictly before the cutoff, gated by the aggregator's
+     * watermarks so nothing unaggregated is ever deleted.
      *
-     * Selection uses the timecreated index. Deletion uses primary keys and does not rely on
+     * Selection uses the timemodified index. Deletion uses primary keys and does not rely on
      * database-specific DELETE LIMIT syntax. The cutoff remains fixed throughout the run.
      *
      * @param int $cutoff Records at or after this timestamp are retained.
@@ -98,10 +98,11 @@ class purge_logs extends \core\task\scheduled_task {
     public function purge_before(int $cutoff): int {
         global $DB;
 
+        $wmrawts = state::get('wm_rawts', 0);
         $wmrawid = state::get('wm_rawid', 0);
         $wmhour = state::get('wm_hour', 0);
-        if ($wmrawid <= 0 || $wmhour <= 0) {
-            // The aggregator has not confirmed anything merged yet (raw and/or hourly stage never
+        if ($wmrawts <= 0 || $wmhour <= 0) {
+            // The aggregator has not confirmed anything merged yet (visit and/or hourly stage never
             // ran): nothing is safe to delete regardless of how old it looks by the clock.
             return 0;
         }
@@ -109,11 +110,13 @@ class purge_logs extends \core\task\scheduled_task {
 
         $deleted = 0;
         do {
+            // Merged means at or before the visit watermark: an earlier update time, or the same
+            // second with an id the watermark already passed.
             $records = $DB->get_records_select(
                 'local_datacurso_heatmap_logs',
-                'timecreated < :cutoff AND id <= :wmrawid',
-                ['cutoff' => $safecutoff, 'wmrawid' => $wmrawid],
-                'timecreated ASC, id ASC',
+                'timemodified < :cutoff AND (timemodified < :wmts1 OR (timemodified = :wmts2 AND id <= :wmid))',
+                ['cutoff' => $safecutoff, 'wmts1' => $wmrawts, 'wmts2' => $wmrawts, 'wmid' => $wmrawid],
+                'timemodified ASC, id ASC',
                 'id',
                 0,
                 self::DELETE_BATCH_SIZE

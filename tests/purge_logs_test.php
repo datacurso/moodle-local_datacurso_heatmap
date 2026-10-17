@@ -21,9 +21,8 @@ use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\task\purge_logs;
 
 /**
- * Two-tier retention: raw purge is gated by the aggregator's watermarks, daily/hourly aggregates
- * are purged separately by aggretentiondays, and both fall back safely when the new schema is
- * absent.
+ * Two-tier retention: the visit purge is gated by the aggregator's watermarks, and daily/hourly
+ * aggregates are purged separately by aggretentiondays.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -35,9 +34,9 @@ final class purge_logs_test extends \advanced_testcase {
     private const FAR_FUTURE = PHP_INT_MAX - 1000;
 
     /**
-     * Create interaction records with controlled creation timestamps.
+     * Create visit records with controlled last update times.
      *
-     * @param int[] $timestamps Creation times.
+     * @param int[] $timestamps Creation and last update times.
      * @return int[] Inserted ids, in the same order as $timestamps.
      */
     private function create_logs(array $timestamps): array {
@@ -50,11 +49,11 @@ final class purge_logs_test extends \advanced_testcase {
                 'courseid' => $course->id,
                 'userid' => $student->id,
                 'cmid' => null,
-                'eventid' => sprintf('00000000-0000-4000-8000-%012d', $index + 1),
-                'event_type' => 'scroll',
-                'element_selector' => 'course-content',
-                'value' => 50,
+                'visitid' => sprintf('00000000-0000-4000-8000-%012d', $index + 1),
+                'element_selector' => '#region-main',
+                'maxscroll' => 50,
                 'timecreated' => $timestamp,
+                'timemodified' => $timestamp,
             ]);
         }
         return $ids;
@@ -65,8 +64,9 @@ final class purge_logs_test extends \advanced_testcase {
      */
     private function mark_everything_aggregated(): void {
         global $DB;
-        $maxid = (int) ($DB->get_field_sql('SELECT MAX(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
-        state::set('wm_rawid', $maxid);
+        $last = $DB->get_record_sql('SELECT MAX(timemodified) AS ts, MAX(id) AS id FROM {local_datacurso_heatmap_logs}');
+        state::set('wm_rawts', (int) $last->ts);
+        state::set('wm_rawid', (int) $last->id);
         state::set('wm_hour', self::FAR_FUTURE);
     }
 
@@ -83,7 +83,7 @@ final class purge_logs_test extends \advanced_testcase {
 
         $this->assertSame(1, $task->purge_before($cutoff));
         $this->assertEquals(2, $DB->count_records('local_datacurso_heatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $cutoff]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timemodified' => $cutoff]));
         $this->assertSame(0, $task->purge_before($cutoff));
     }
 
@@ -99,17 +99,18 @@ final class purge_logs_test extends \advanced_testcase {
 
         $this->assertSame(1005, (new purge_logs())->purge_before($cutoff));
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $cutoff]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timemodified' => $cutoff]));
     }
 
     /**
-     * A row old enough by the clock, but above the raw watermark, survives: not yet aggregated.
+     * A row old enough by the clock, but past the visit watermark, survives: not yet aggregated.
      */
     public function test_purge_before_respects_raw_watermark(): void {
         global $DB;
         $this->resetAfterTest();
         $cutoff = time();
         $ids = $this->create_logs([$cutoff - 100, $cutoff - 50]);
+        state::set('wm_rawts', $cutoff - 100);
         state::set('wm_rawid', $ids[0]);
         state::set('wm_hour', self::FAR_FUTURE);
 
@@ -123,13 +124,14 @@ final class purge_logs_test extends \advanced_testcase {
     }
 
     /**
-     * A row old enough by the clock and id, but not yet inside a closed hour, also survives.
+     * A row old enough and merged, but not yet inside a closed hour, also survives.
      */
     public function test_purge_before_respects_hourly_watermark(): void {
         global $DB;
         $this->resetAfterTest();
         $cutoff = time();
         $ids = $this->create_logs([$cutoff - 100]);
+        state::set('wm_rawts', $cutoff - 100);
         state::set('wm_rawid', $ids[0]);
         // Note: stage_hourly has not reached this row's hour yet.
         state::set('wm_hour', $cutoff - 200);
@@ -165,7 +167,7 @@ final class purge_logs_test extends \advanced_testcase {
         (new purge_logs())->execute();
         $this->assertSame(14, config::DEFAULT_RETENTION_DAYS);
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $now - 13 * DAYSECS]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timemodified' => $now - 13 * DAYSECS]));
     }
 
     /**
@@ -181,7 +183,7 @@ final class purge_logs_test extends \advanced_testcase {
 
         (new purge_logs())->execute();
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $now - 29 * DAYSECS]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timemodified' => $now - 29 * DAYSECS]));
     }
 
     /**
@@ -201,7 +203,7 @@ final class purge_logs_test extends \advanced_testcase {
 
         (new purge_logs())->execute();
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $kept]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timemodified' => $kept]));
     }
 
     /**
