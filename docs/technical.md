@@ -67,13 +67,13 @@ No user id is sent. The endpoint still accepts the per-gesture `events` field se
 2. `require_login`, `require_sesskey`, then `ingestor::require_tracking_access()`: not the site course, logged in, not a guest, not "Log in as", not role-switched, not suspended or deleted, active enrolment, holds `track`, does not hold `viewreport`.
 3. The `visits` (or `events`) field may be at most 32768 bytes and must be a JSON array.
 4. The session lock is released.
-5. At most 20 summaries (`ingestor::MAX_VISITS`), or 100 events in the older format. Each summary is checked (UUID visit id, positive integer segment, seconds 0 to 3600, numeric scroll or null, at most 20 frustration readings) and expanded into the same rows as before: one `time` row, one `scroll` row when present, and one row per frustration reading. Row ids derive from the visit id and segment (`ingestor::visit_eventid()`). If tracking is disabled the request is ignored and 0 is returned. Then course availability, then consent.
-6. Each row is validated: UUID id, known type, numeric finite value, a `cmid` that is null or a visible, not-being-deleted module of the course, `element_kind` only on frustration rows and only from the closed list. Value ranges: click 1, scroll 0 to 100, time 0.01 to 3600, rageclick 3 to 50, deadclick 1. One invalid summary or event rejects the whole request.
-7. Rows of a type the administrator disabled are dropped.
-8. A per-user lock with a 2 second wait, duplicates by `(userid, eventid)` are skipped, reported time is trimmed to the real time elapsed since the user's last time report, and the rate limit counts the user's rows in the last 60 seconds.
-9. Rows are inserted in one transaction. The server sets `courseid`, `userid`, `timecreated` and rebuilds `element_selector` from the cmid.
+5. At most 20 summaries (`ingestor::MAX_VISITS`), or 100 events in the older format. Each summary is checked (UUID visit id, positive integer segment, seconds 0 to 3600, numeric scroll or null, at most 20 frustration readings) and expanded into checked readings (time, scroll and frustration) of that visit and segment; an older-format event is a one-segment visit keyed by its own event id. If tracking is disabled the request is ignored and 0 is returned. Then course availability, then consent.
+6. Each reading is validated: UUID id, known type, numeric finite value, a `cmid` that is null or a visible, not-being-deleted module of the course, `element_kind` only on frustration readings and only from the closed list (checked, not stored). Value ranges: click 1, scroll 0 to 100, time 0.01 to 3600, rageclick 3 to 50, deadclick 1. One invalid summary or event rejects the whole request; segments of one visit must name the same activity.
+7. Readings of a type the administrator disabled are dropped, and so are clicks, which are no longer a track type.
+8. A per-user lock with a 2 second wait. The visit row is looked up by `(userid, visitid)`; segments at or below its `lastseq` are skipped, so a resent segment changes nothing. Reported time is trimmed to the real time elapsed since the user's last time report, and the rate limit counts the user's visit rows updated in the last 60 seconds.
+9. In one transaction, a new visit is inserted and an existing one is updated in place (time added, deepest scroll kept, frustration counts added, `lastseq` and `timemodified` moved). The server sets `courseid`, `userid`, `timecreated` and `timemodified`.
 
-Response: `{"success":true,"accepted":N}`, where N counts new rows only. Errors: 400 `invalidbatch`, 403 `accessdenied` (no reason given), 429 `retrylater` with `Retry-After: 20` for a busy lock or the rate limit, 500 `savefailed`.
+Response: `{"success":true,"accepted":N}`, where N counts the visit rows created or updated. Errors: 400 `invalidbatch`, 403 `accessdenied` (no reason given), 429 `retrylater` with `Retry-After: 20` for a busy lock or the rate limit, 500 `savefailed`.
 
 ### (b) Moodle's standard log
 
@@ -105,12 +105,11 @@ The "submitted without material" finding reads first submissions from `{assign_s
 ```mermaid
 flowchart TD
     B["Browser tracker<br/>amd/src/tracker.js"] -->|"POST every flush interval,<br/>sendBeacon on leave"| S["ajax/save_batch.php<br/>ingestor"]
-    S --> L[("local_datacurso_heatmap_logs<br/>raw events")]
+    S --> L[("local_datacurso_heatmap_logs<br/>one row per visit")]
     LS[("logstore_standard_log<br/>course_module viewed")] --> A
     L --> A["aggregate_task every 15 min<br/>aggregator::run<br/>watermarks, 300 s margin"]
     A --> D[("daily<br/>per user, cm, UTC day")]
     A --> H[("hourly<br/>per course, group, hour")]
-    A --> F[("frustkind")]
     A --> R[("crev<br/>datarev, dirty")]
     A --> P["snapshot prebuild stage"]
     D --> P
@@ -138,7 +137,7 @@ flowchart TD
 3. **Snapshots.** `snapshot_builder::run_stage()` (`classes/local/snapshot_builder.php:265-315`) takes courses whose report was viewed within `snapshotkeepdays` and that are dirty or not built today, most dirty and most recently viewed first, syncs their grade fingerprints and builds the standard bundle for each until the deadline or until no compute slot is free. The bundle is 10 rows for group 0: `matrix` for `start180`, `last30`, `last7`, `prev30`; `findings` for `start180`, `last30`, `last7`; `calgrid`, `caltrend` and `cohortmeta` (`snapshot_builder.php:38-44`, `95-118`).
 4. **Serving.** `snapshot::fetch()` (`classes/local/snapshot.php:197-273`) serves a row when its `datarev`, `cacherev`, `settingshash` and window match. A row that no longer matches is served with its age and a rebuild is queued. A missing row is computed inline through `compute_guard` when the window is 31 days or less and a slot is free, otherwise an ad hoc build is queued and the tab shows "Calculating…". `compute_guard` holds one of `computeslots` global locks plus a per-key lock, both with timeout 0 (`classes/local/compute_guard.php:59-99`). The poll endpoint `ajax/snapshot_status.php` builds at most one missing key per poll (`snapshot.php:299-334`). Exports and the weekly summary never compute: they read in serve-only mode (`snapshot.php:59`, `classes/local/export/request.php`, `classes/local/digest.php:354-367`). The report's "Data from ... ago" label uses `state::data_current_as_of()`: the older of the oldest served snapshot's `builtat` and the aggregation's `lastrun`, or no label ("unknown") when no run is recorded (`classes/local/state.php:102-105`, `classes/output/report_page.php:716-734`). The institutional page applies the same rule to its `catsnap` build time (`classes/output/institutional_page.php:160-169`).
 5. **Institutional.** `institutional_build_task` runs at 03:15 (`db/tasks.php:60-71`). It builds per-course `inst:last30` and `inst:prev30` rows in `snap`, `institutionalbatch` courses at a time, under `institutionaltimelimit` and the shared compute slots, and continues with a deduplicated ad hoc task. When a scope is complete it folds each category into `catsnap` (`classes/local/institutional/builder.php`). The page reads `catsnap` only (`classes/output/institutional_page.php`).
-6. **Retention.** `purge_logs` deletes raw rows older than `retentiondays`, but only rows already merged: `id <= wm_rawid` and `timecreated < wm_hour` (`classes/task/purge_logs.php:119-148`). It deletes `daily`, `hourly` and `frustkind` rows older than `aggretentiondays` (`purge_logs.php:72-103`), in batches of 1000 ids.
+6. **Retention.** `purge_logs` deletes visit rows last updated more than `retentiondays` ago, but only rows already merged (at or before the `wm_rawts`/`wm_rawid` watermark and before `wm_hour`). It deletes `daily` and `hourly` rows and follow-up messages (with their recipients) older than `aggretentiondays`, snapshots, course revisions and category rollups of deleted courses and categories, and the course revision of a course not viewed for twice the snapshot lifetime once it has no snapshot left, in batches of 1000 ids (`classes/task/purge_logs.php`).
 
 ## Database tables
 
@@ -146,18 +145,17 @@ All tables are created from `db/install.xml`. Only `logs`, `daily`, `intrecip` a
 
 | Table | One row is | Key columns | Retention | Written by | Read by |
 |---|---|---|---|---|---|
-| `local_datacurso_heatmap_logs` | One accepted tracker event | `courseid`, `userid`, `cmid`, `eventid` (unique per user), `event_type`, `value`, `timecreated` (server time), `element_kind` | `retentiondays` (default 14), only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
+| `local_datacurso_heatmap_logs` | One page visit, updated in place | `courseid`, `userid`, `cmid`, `visitid` (unique per user), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, merged counters, `timecreated`, `timemodified` (server times) | `retentiondays` (default 14) after the last update, only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
 | `local_datacurso_heatmap_daily` | One user, one course module (0 = course page), one UTC day | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; unique (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (default 365) | `aggregator` | report, findings, calendar trend, institutional build, follow-ups, privacy provider |
-| `local_datacurso_heatmap_hourly` | One course or group, one closed UTC hour, with activity | `courseid`, `groupid` (0 = whole course), `hourstart`, `activeusers`, `seconds` | `aggretentiondays` | `aggregator` | 7x24 calendar |
-| `local_datacurso_heatmap_frustkind` | One course module, one UTC day, one element kind | `courseid`, `cmid`, `day`, `elementkind`, `rage`, `dead` | `aggretentiondays` | `aggregator` | Not read by any 1.0.1 report screen (only written, purged and deleted) |
+| `local_datacurso_heatmap_hourly` | One course or group, one closed UTC hour, with activity | `courseid`, `groupid` (0 = whole course), `hourstart`, `activeusers` | `aggretentiondays` | `aggregator` | 7x24 calendar |
 | `local_datacurso_heatmap_state` | One named value | `name` (unique), `value`. Names include `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Kept | aggregator, purge, digest, institutional | Same, health panel |
-| `local_datacurso_heatmap_snap` | One prebuilt view payload | `courseid`, `groupid`, `viewkey`, `variant` (timezone, or timezone and language for findings), window, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, refused above 1 MB), `builtat`, `buildms` | Custom-range rows: 1 day. Other teacher rows: deleted when the course was not viewed for 2 x `snapshotkeepdays`. `inst:*` rows: by the institutional build | `snapshot`, `snapshot_builder`, institutional builder | Report, exports, digest, institutional build |
-| `local_datacurso_heatmap_crev` | One course | `courseid` (unique), `datarev`, `dirty`, `gradefp`, `lastviewed` (written at most once per hour), `lastbuilt` | Deleted with the course | aggregator, snapshot layer, `refresh` | Snapshot layer, prebuild stage, digest |
+| `local_datacurso_heatmap_snap` | One prebuilt view payload | `courseid`, `groupid`, `viewkey`, `variant` (timezone, or timezone and language for findings), window, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, refused above 1 MB), `builtat` | Custom-range rows: 1 day. Other teacher rows: deleted when the course was not viewed for 2 x `snapshotkeepdays`. `inst:*` rows: by the institutional build | `snapshot`, `snapshot_builder`, institutional builder | Report, exports, digest, institutional build |
+| `local_datacurso_heatmap_crev` | One course | `courseid` (unique), `datarev`, `dirty`, `gradefp`, `lastviewed` (written at most once per hour), `lastbuilt` | Deleted with the course, or when the course was not viewed for 2 x `snapshotkeepdays` and has no snapshot | aggregator, snapshot layer, `refresh` | Snapshot layer, prebuild stage, digest |
 | `local_datacurso_heatmap_catsnap` | One category, one window id, one timezone | `categoryid`, `viewkey`, `variant`, window, `settingshash`, `payload`, `lastviewed` | Rows of deleted or long-unviewed categories are purged by the nightly build | `rollup` | Institutional page and export |
 | `local_datacurso_heatmap_interventions` | One follow-up message sent | `courseid`, `cmid`, `criterion`, `criteriondata` (JSON window and group, no student ids), `senderid`, `recipientcount`, `returnedcount`, `timecreated`, `closedat` | Kept. `senderid` set to 0 on the sender's privacy deletion, on a privacy erasure of the whole course, and on a consent withdrawal with deletion | `intervention::send()`, aggregator | Report detail panel, privacy provider |
 | `local_datacurso_heatmap_intrecip` | One recipient of one follow-up | `interventionid`, `userid`, `returnedat` | Deleted when the follow-up closes after 7 days | `intervention::send()`, aggregator | Aggregator, privacy provider |
 
-Source: `db/install.xml:6-218`. Retention: `classes/task/purge_logs.php`, `classes/local/snapshot_builder.php:326-347`, `classes/local/aggregator.php:473-517`. Course deletion removes the course's rows from `logs`, `daily`, `hourly`, `frustkind`, `interventions`, `intrecip`, `snap` and `crev` (`classes/observer.php:46-74`).
+Source: `db/install.xml:6-218`. Retention: `classes/task/purge_logs.php`, `classes/local/snapshot_builder.php:326-347`, `classes/local/aggregator.php:473-517`. Course deletion removes the course's rows from `interventions`, `intrecip`, `snap` and `crev` (`classes/observer.php`), and queues `course_data_purge_adhoc`, which deletes its `logs`, `daily` and `hourly` rows in batches of 5000 ids, queuing itself again after 60 seconds of work.
 
 ## Scheduled and ad hoc tasks
 
@@ -225,7 +223,7 @@ Defaults come from `classes/local/config.php` and are the values `settings.php` 
 | `ratelimit` | 600 | 60 to 10000 | Events accepted per user per minute |
 | `tracktypes` | click, scroll, time | | Fewer types, fewer rows |
 | `retentiondays` | 14 | 1 to 3650 | Size of the raw table |
-| `aggretentiondays` | 365 | 1 to 3650, not below `retentiondays` | Size of `daily`, `hourly`, `frustkind`. Below 362 days, a purge that deletes daily rows marks every course's snapshots stale (`purge_logs.php:55`, `86-88`) |
+| `aggretentiondays` | 365 | 1 to 3650, not below `retentiondays` | Size of `daily`, `hourly` and the follow-up messages. Below 362 days, a purge that deletes daily rows marks every course's snapshots stale (`purge_logs.php:55`, `86-88`) |
 | `aggregatebatch` | 50000 | 1000 to 200000 | Rows read per merge batch |
 | `aggregatetimelimit` | 120 s | 10 to 300 | Budget of one aggregation run |
 | `snapshotsenabled` | On | | Off: every page view computes from the aggregates, with the `reportdata` cache |
@@ -334,7 +332,7 @@ Follow-up messages and the weekly summary are handed to Moodle's `message_send()
 - *All users in a course*: deletes the course's `logs`, `daily` and `intrecip` rows and all its snapshot and revision rows. The course's `interventions` rows are kept, because they hold counts and no message text, and their `senderid` is set to 0 (`provider.php:404-436`, `classes/local/userdata.php:125-134`).
 - *Consent withdrawal* (`classes/task/consent_withdrawn_adhoc.php`) walks every course with the user's data, including courses where the user only sent follow-ups (`userdata.php:142-174`), and with "delete" chosen applies the same per-user deletion there.
 
-`hourly`, `frustkind`, `snap` and `catsnap` hold no user ids and are not declared.
+`hourly`, `snap` and `catsnap` hold no user ids and are not declared.
 
 ## Uninstall
 
