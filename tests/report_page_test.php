@@ -904,4 +904,26 @@ final class report_page_test extends \advanced_testcase {
         $this->assertSame(4.0, $this->metric_of($cms[$measured->cmid], 'frustracion')['value']);
         $this->assertTrue($this->metric_of($cms[$viewsonly->cmid], 'frustracion')['nodata']);
     }
+
+    /**
+     * The frustration card counts the students who showed frustration and averages over them only.
+     */
+    public function test_frustration_card_counts_frustrated_students(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        [$course, $activity, $students] = $this->course_with_students(6);
+        $this->daily_row($course, (int) $activity->cmid, $students[0], ['seconds' => 30, 'rageclicks' => 8, 'deadclicks' => 3]);
+        foreach (array_slice($students, 1) as $student) {
+            $this->daily_row($course, (int) $activity->cmid, $student, ['seconds' => 30]);
+        }
+
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $context = $page->export_for_template($this->get_renderer());
+
+        $detail = $context['sections'][0]['children'][0]['detail'];
+        $this->assertSame(6, $detail['reachcount']);
+        $this->assertSame(1, $detail['frustrationcount']);
+        $this->assertStringContainsString(format_float(11, 1), $detail['frustrationtext']);
+    }
 }
