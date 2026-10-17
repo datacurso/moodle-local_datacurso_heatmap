@@ -59,15 +59,20 @@ try {
     \local_datacurso_heatmap\local\snapshot_status_endpoint::validate(array_values($keys), $since, $groupidparam);
 
     $filter = \local_datacurso_heatmap\local\report::group_filter($course, $groupidparam);
-
-    $result = \local_datacurso_heatmap\local\snapshot::status(
-        $courseid,
-        $filter['groupid'],
-        array_values($keys),
-        $since,
-        \core_date::get_user_timezone_object(),
-        current_language()
-    );
+    if ($filter['empty']) {
+        // A separate-groups teacher without any group sees no data on any tab, so there is
+        // nothing to wait for: never let the poll compute the whole course on their behalf.
+        $result = ['success' => true, 'ready' => true, 'retryafter' => 0];
+    } else {
+        $result = \local_datacurso_heatmap\local\snapshot::status(
+            $courseid,
+            $filter['groupid'],
+            array_values($keys),
+            $since,
+            \core_date::get_user_timezone_object(),
+            current_language()
+        );
+    }
     echo json_encode($result);
 } catch (\Throwable $exception) {
     [$statuscode, $body] = \local_datacurso_heatmap\local\snapshot_status_endpoint::error_response($exception);
