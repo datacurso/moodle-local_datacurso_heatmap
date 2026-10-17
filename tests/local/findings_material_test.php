@@ -18,7 +18,7 @@ namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/consent_fixtures.php');
+require_once(__DIR__ . '/../consent_fixtures.php');
 
 /**
  * Finding — Submitted Without Material.

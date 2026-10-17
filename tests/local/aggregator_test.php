@@ -386,7 +386,7 @@ final class aggregator_test extends \advanced_testcase {
      * The report never queries the logstore directly: only aggregates and cache.
      */
     public function test_report_never_queries_logstore(): void {
-        $source = file_get_contents(__DIR__ . '/../classes/local/report.php');
+        $source = file_get_contents(__DIR__ . '/../../classes/local/report.php');
         $this->assertStringNotContainsString('logstore_standard_log', $source);
     }
 

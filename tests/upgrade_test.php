@@ -38,7 +38,7 @@ namespace local_datacurso_heatmap;
  *
  * The former per-step tests for the pre-rename schema (fresh defaults, existing-site
  * retention/flushinterval overrides, idempotent table creation, watermark seeding, the
- * frustration and snapshot schema additions) were ported to tests/legacy_adoption_test.php, which
+ * frustration and snapshot schema additions) were ported to tests/local/legacy_adoption_test.php, which
  * exercises the same behaviour through legacy_adoption::run() instead.
  *
  * @package local_datacurso_heatmap
