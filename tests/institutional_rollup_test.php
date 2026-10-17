@@ -230,6 +230,39 @@ final class institutional_rollup_test extends \advanced_testcase {
     }
 
     /**
+     * A course with no inst rows (never computed: no data, or tracking off) still enters the
+     * status counts through a cheap status, but never a number (R03).
+     */
+    public function test_fold_category_counts_courses_without_inst_rows(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $category = $gen->create_category();
+        $tz = \core_date::get_server_timezone_object();
+        $built = $gen->create_course(['category' => $category->id]);
+        foreach (['inst:last30', 'inst:prev30'] as $key) {
+            snapshot::persist((int) $built->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', self::agg(10, 5));
+        }
+        $gen->create_course(['category' => $category->id]);
+        $gen->create_course(['category' => $category->id, 'visible' => 0]);
+        $untracked = $gen->create_course(['category' => $category->id]);
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $untracked->id, 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\availability::reset_cache();
+
+        rollup::fold_category((int) $category->id, $tz);
+
+        $payload = $DB->get_field('local_datacurso_heatmap_catsnap', 'payload', ['categoryid' => $category->id]);
+        $data = json_decode($payload, true)['data'];
+        $this->assertSame(1, $data['last']['counts']['active']);
+        $this->assertSame(1, $data['last']['counts']['noactivity']);
+        $this->assertSame(1, $data['last']['counts']['outofperiod']);
+        $this->assertSame(1, $data['last']['counts']['notracked']);
+        $this->assertSame(1, $data['last']['nagg']);
+        $this->assertSame(10, $data['last']['pop']);
+    }
+
+    /**
      * Insert one catsnap row.
      *
      * @param int $categoryid Category id.
