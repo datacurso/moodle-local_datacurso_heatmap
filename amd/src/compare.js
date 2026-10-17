@@ -65,12 +65,11 @@ const initSort = (table, root) => {
 
     const cmpsorthidden = root.querySelector('[data-region="cmpsort-hidden"]');
 
-    // First click sorts ASCENDING by the raw signed pp value -- the most negative (biggest drop)
-    // rows first, the signal a teacher is most likely looking for -- then toggles on every
-    // subsequent click. `aria-sort` always reflects the numeric direction actually applied
-    // (`ascending`/`descending` in the literal, signed-number sense), never a "biggest drop first"
-    // label, since that is what the attribute means to assistive tech.
-    let ascending = false;
+    // The server already renders the rows ASCENDING by the raw signed pp value -- the biggest drop
+    // first, the signal a teacher is most likely looking for -- and says so in `aria-sort`; each
+    // click toggles from the current direction. `aria-sort` always reflects the numeric direction
+    // actually applied (`ascending`/`descending` in the literal, signed-number sense).
+    let ascending = header.getAttribute('aria-sort') === 'ascending';
 
     const activate = () => {
         ascending = !ascending;

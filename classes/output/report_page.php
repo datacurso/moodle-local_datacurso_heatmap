@@ -1045,10 +1045,15 @@ final class report_page implements \renderable, \templatable {
                     $timeaftercount++;
                 }
 
+                // Alert thresholds stay in points.
                 $deltapp = round($row['deltareachpp'], 1);
                 if ($deltapp <= -20) {
                     $bigdropcount++;
                 }
+                $change = self::reach_change(
+                    report::reach_share($beforereach, $beforepopulation),
+                    report::reach_share($afterreach, $afterpopulation)
+                );
 
                 $rows[] = [
                     'cmid' => $cmid,
@@ -1059,17 +1064,18 @@ final class report_page implements \renderable, \templatable {
                     'afterviews' => (int) ($row['after']['views'] ?? 0),
                     'beforeseconds' => report::format_duration((int) round($row['before']['seconds'] ?? 0)),
                     'afterseconds' => report::format_duration((int) round($row['after']['seconds'] ?? 0)),
+                    'beforereachpct' => $beforereachpct,
+                    'afterreachpct' => $afterreachpct,
                     'deltareachpp' => $deltapp,
-                    'deltapositive' => $deltapp >= 0,
-                    'deltadisplay' => ($deltapp >= 0 ? '+' : '') . $deltapp . 'pp',
-                ];
+                ] + $change;
             }
+            // Largest drop first.
+            usort($rows, fn(array $a, array $b): int => $a['deltareachpp'] <=> $b['deltareachpp'] ?: $a['cmid'] <=> $b['cmid']);
         }
 
         $rowcount = count($rows);
         $avgreachbefore = $rowcount ? (int) round($reachbeforesum / $rowcount) : 0;
         $avgreachafter = $rowcount ? (int) round($reachaftersum / $rowcount) : 0;
-        $avgreachdeltapp = $avgreachafter - $avgreachbefore;
         $avgtimebefore = $timebeforecount ? (int) round($timebeforesum / $timebeforecount) : 0;
         $avgtimeafter = $timeaftercount ? (int) round($timeaftersum / $timeaftercount) : 0;
 
@@ -1085,12 +1091,38 @@ final class report_page implements \renderable, \templatable {
             'kpi' => [
                 'avgreachbefore' => $avgreachbefore,
                 'avgreachafter' => $avgreachafter,
-                'avgreachdeltapositive' => $avgreachdeltapp >= 0,
-                'avgreachdeltadisplay' => ($avgreachdeltapp >= 0 ? '+' : '') . $avgreachdeltapp . 'pp',
+                'avgreachchange' => self::reach_change((float) $avgreachbefore, (float) $avgreachafter),
                 'avgtimebefore' => report::format_duration($avgtimebefore),
                 'avgtimeafter' => report::format_duration($avgtimeafter),
                 'bigdropcount' => $bigdropcount,
             ],
+        ];
+    }
+
+    /**
+     * A reach change shown both ways (team decision): "from 75% to 35% (−40 points, −53%)". Points
+     * are what the alert thresholds use; the relative change is omitted when the first share is 0.
+     *
+     * @param float $before Reach share before, 0-100.
+     * @param float $after Reach share after, 0-100.
+     * @return array{deltadisplay: string, deltadirection: string, deltaup: bool, deltadown: bool}
+     */
+    private static function reach_change(float $before, float $after): array {
+        $points = (int) round($after - $before);
+        $signed = fn(int $value): string => $value > 0 ? '+' . $value : ($value < 0 ? '−' . abs($value) : '0');
+        $a = (object) ['before' => (int) round($before), 'after' => (int) round($after), 'points' => $signed($points)];
+        if ($before > 0) {
+            $a->relative = $signed((int) round(($after - $before) / $before * 100));
+            $display = get_string('compare:change', 'local_datacurso_heatmap', $a);
+        } else {
+            $display = get_string('compare:changenorelative', 'local_datacurso_heatmap', $a);
+        }
+        $direction = $points > 0 ? 'up' : ($points < 0 ? 'down' : 'none');
+        return [
+            'deltadisplay' => $display,
+            'deltadirection' => $direction,
+            'deltaup' => $direction === 'up',
+            'deltadown' => $direction === 'down',
         ];
     }
 

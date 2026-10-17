@@ -72,6 +72,40 @@ final class ui5_compare_export_test extends \advanced_testcase {
     }
 
     /**
+     * Compare change display: largest drop first, both points and percent, and no arrow for a
+     * change that rounds to zero. Alert thresholds stay in points.
+     */
+    public function test_compare_rows_show_points_and_percent_ordered_by_largest_drop(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $gain = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $drop = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $flat = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $side = ['suppressed' => false, 'population' => 20, 'metrics' => []];
+        $row = fn(int $before, int $after): array => [
+            'before' => ['reach' => $before, 'views' => $before, 'seconds' => 0, 'timereach' => 0],
+            'after' => ['reach' => $after, 'views' => $after, 'seconds' => 0, 'timereach' => 0],
+            'deltareachpp' => ($after - $before) / 20 * 100,
+        ];
+        $raw = ['before' => $side, 'after' => $side, 'rows' => [
+            $gain => $row(10, 12), $drop => $row(15, 7), $flat => $row(10, 10),
+        ]];
+
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $compare = $page->compare_context($raw);
+
+        $this->assertSame([$drop, $flat, $gain], array_column($compare['rows'], 'cmid'));
+        $this->assertSame('from 75% to 35% (−40 points, −53%)', $compare['rows'][0]['deltadisplay']);
+        $this->assertSame('down', $compare['rows'][0]['deltadirection']);
+        $this->assertSame('none', $compare['rows'][1]['deltadirection']);
+        $this->assertSame('from 50% to 50% (0 points, 0%)', $compare['rows'][1]['deltadisplay']);
+        $this->assertSame('up', $compare['rows'][2]['deltadirection']);
+        $this->assertSame('from 50% to 60% (+10 points, +20%)', $compare['rows'][2]['deltadisplay']);
+        $this->assertSame(1, $compare['kpi']['bigdropcount']);
+    }
+
+    /**
      * A real cm's section name must appear on its own compare row (a plain COLUMN, per
      * {@see report_page::export_compare()}'s own documented "column vs group headers" choice), and
      * the course page (no cm at all) must carry no section name.

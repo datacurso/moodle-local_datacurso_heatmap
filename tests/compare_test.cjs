@@ -161,6 +161,15 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(header.getAttribute('aria-sort'), 'descending');
     });
 
+    test(`${implementation}: rows the server already sorted biggest drop first toggle to descending first`, () => {
+        const header = makeHeader();
+        header.setAttribute('aria-sort', 'ascending');
+        const {document} = fixture({rows: [], header});
+        load(document).init();
+        header.fire('click');
+        assert.equal(header.getAttribute('aria-sort'), 'descending');
+    });
+
     test(`${implementation}: sorting puts the biggest reach drop first (ascending signed pp)`, () => {
         const rowa = makeRow(1, -5);
         const rowb = makeRow(2, -20);
