@@ -47,6 +47,37 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
+     * H16/R14: with the snapshot layer switched off, the three cohort slices still come from ONE
+     * bundle computed once per request: a second cohort read costs no further query.
+     */
+    public function test_matrix_without_snapshots_reads_every_cohort_from_one_bundle(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\snapshot::reset_request_state();
+        $course = $this->getDataGenerator()->create_course();
+        $start = time() - 7 * DAYSECS;
+        $end = time();
+
+        report::matrix($course, $start, $end, 0, 'all');
+        $before = $DB->perf_get_reads();
+        report::matrix($course, $start, $end, 0, 'high');
+        report::matrix($course, $start, $end, 0, 'risk');
+
+        $this->assertSame(0, $DB->perf_get_reads() - $before);
+    }
+
+    /**
+     * H16/R14: one reach share formula, clamped to 0-100 and 0 without a population.
+     */
+    public function test_reach_share_is_one_clamped_formula(): void {
+        $this->assertSame(75.0, report::reach_share(3, 4));
+        $this->assertSame(100.0, report::reach_share(5, 4));
+        $this->assertSame(0.0, report::reach_share(2, 0));
+    }
+
+    /**
      * Date filters use an exclusive end and reject invalid input.
      */
     public function test_date_filters(): void {

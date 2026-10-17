@@ -322,7 +322,7 @@ class provider implements
                 // Note: get_records() returns raw DB values: MySQL/MariaDB hand these back as PHP strings
                 // for integer columns, so exported data would carry '3' instead of 3. Cast
                 // explicitly, same convention as every other numeric field this plugin reads out of
-                // the database (e.g. report::fold_matrix_rows()).
+                // the database (e.g. report::fold_matrix_rows_multi()).
                 'recipientcount' => (int) $record->recipientcount,
                 'returnedcount' => $record->returnedcount === null ? null : (int) $record->returnedcount,
                 'timecreated' => transform::datetime($record->timecreated),
