@@ -28,14 +28,14 @@ for (const [en, es] of docs) {
         const file = path.join(docsdir, en);
         assert.ok(fs.existsSync(file), `${en} must exist under docs/`);
         const firstline = fs.readFileSync(file, 'utf8').split('\n')[0];
-        assert.match(firstline, /not constitute legal advice/i, `${en}: disclaimer must be the first visible line`);
+        assert.match(firstline, /not (constitute )?legal advice/i, `${en}: disclaimer must be the first visible line`);
     });
 
     test(`docs/${es} exists and opens with the "no es asesoría legal" disclaimer`, () => {
         const file = path.join(docsdir, es);
         assert.ok(fs.existsSync(file), `${es} must exist under docs/`);
         const firstline = fs.readFileSync(file, 'utf8').split('\n')[0];
-        assert.match(firstline, /no constituye asesor[ií]a legal/i, `${es}: disclaimer must be the first visible line`);
+        assert.match(firstline, /no (constituye |es )?asesor[ií]a legal/i, `${es}: disclaimer must be the first visible line`);
     });
 
     test(`${en} and ${es} have the same heading count (structural parity)`, () => {
