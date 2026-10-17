@@ -243,7 +243,9 @@ final class userdata_test extends \advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->seed((int) $course->id, (int) $user->id, 0);
 
-        $this->assertSame(0, userdata::count_not_consented_users());
+        // The count previews what the configured mode would leave out (H22), but nothing is
+        // deleted while the gate is off.
+        $this->assertSame(1, userdata::count_not_consented_users());
         userdata::delete_not_consented_in_course((int) $course->id);
         $this->assertSame(3, $this->rows((int) $course->id, (int) $user->id));
     }

@@ -122,7 +122,8 @@ test('every new student-consent string key exists in both languages', () => {
         'setting:consent:state:off', 'setting:consent:state:ok', 'setting:consent:state:nosource',
         'setting:consent:state:nohandler', 'setting:consent:state:nopolicy', 'setting:consent:state:missing',
         'setting:consent:state:nocurrent', 'setting:consent:state:notoptional', 'setting:consent:state:requiredwarning',
-        'privacy:excluded', 'privacy:excluded:few',
+        'privacy:excluded:required', 'privacy:excluded:required:few',
+        'privacy:excluded:objection', 'privacy:excluded:objection:few', 'consent:emptyreport',
         'export:filter:consent',
         'task:consentwithdrawn', 'task:consentlegacypurge',
     ];

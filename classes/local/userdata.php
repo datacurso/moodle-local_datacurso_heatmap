@@ -166,14 +166,15 @@ final class userdata {
     }
 
     /**
-     * How many distinct users hold daily data the consent filter currently rejects (the legacy
-     * card's "affected students" count). 0 while the gate is off.
+     * How many distinct users hold daily data the consent filter rejects (the legacy card's
+     * "affected students" count), using the configured mode and policy even while the gate is
+     * still off, so the admin sees the real number before saving (H22).
      *
      * @return int
      */
     public static function count_not_consented_users(): int {
         global $DB;
-        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsn');
+        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsn', true);
         if ($csql === '1=1') {
             return 0;
         }
