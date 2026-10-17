@@ -37,13 +37,17 @@ final class report_page_builders_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Renderer for the builders. */
+    /**
+     * Renderer for the builders.
+     */
     private function renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('local_datacurso_heatmap');
     }
 
-    /** Course with data on one page, plus a representative $extra like view.php builds. */
+    /**
+     * Course with data on one page, plus a representative $extra like view.php builds.
+     */
     private function fixture(): array {
         global $DB;
         $this->resetAfterTest();
@@ -78,8 +82,12 @@ final class report_page_builders_test extends \advanced_testcase {
             'rawtrendfindings' => [['type' => 'trend', 'severity' => 'high'] + $finding],
             'rawcalendar' => calendar::build($course, $start, $end, 0),
             'rawcalendartrend' => null,
-            'rawcompare' => report::compare($course, ['start' => $start, 'end' => $end],
-                ['start' => $start - 10 * DAYSECS, 'end' => $start - 5 * DAYSECS], 0),
+            'rawcompare' => report::compare(
+                $course,
+                ['start' => $start, 'end' => $end],
+                ['start' => $start - 10 * DAYSECS, 'end' => $start - 5 * DAYSECS],
+                0
+            ),
             'calfilters' => ['prefix' => 'cal'],
             'calpending' => null,
             'pendingsince' => $now,
@@ -121,8 +129,10 @@ final class report_page_builders_test extends \advanced_testcase {
             $this->assertEquals($value, $full[$key], "freshness[$key]");
         }
 
-        foreach (['rawfindings', 'rawtrendfindings', 'rawcalendar', 'rawcalendartrend', 'rawcompare', 'calfilters',
-                'calpending', 'pendingsince'] as $consumed) {
+        foreach (
+            ['rawfindings', 'rawtrendfindings', 'rawcalendar', 'rawcalendartrend', 'rawcompare', 'calfilters',
+                'calpending', 'pendingsince'] as $consumed
+        ) {
             $this->assertArrayNotHasKey($consumed, $full, $consumed);
         }
         $this->assertSame(['prefix' => 'cmp'], $full['cmpfilters']);
@@ -130,7 +140,10 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertSame('2026-01-01', $full['from']);
 
         $expectedkeys = array_unique(array_merge(
-            array_keys($map), array_keys($findings), ['calendar', 'compare', 'hascompare'], array_keys($freshness),
+            array_keys($map),
+            array_keys($findings),
+            ['calendar', 'compare', 'hascompare'],
+            array_keys($freshness),
             ['start', 'end', 'from', 'to', 'mapfilters', 'cmpfilters', 'fndfilters']
         ));
         $this->assertEqualsCanonicalizing($expectedkeys, array_keys($full));

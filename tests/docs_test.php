@@ -18,8 +18,6 @@ namespace local_datacurso_heatmap;
 
 use local_datacurso_heatmap\local\docs;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Tests for the admin-only docs viewer (student-consent change, task 2): access control, the
  * doc-key whitelist, and rendering.
@@ -61,6 +59,8 @@ final class docs_test extends \advanced_testcase {
     }
 
     /**
+     * Resolve returns the requested language file when shipped.
+     *
      * @dataProvider allowed_docs_provider
      */
     public function test_resolve_finds_the_requested_language_file(string $doc): void {
@@ -70,6 +70,8 @@ final class docs_test extends \advanced_testcase {
     }
 
     /**
+     * Resolve falls back to English for an unshipped language.
+     *
      * @dataProvider allowed_docs_provider
      */
     public function test_resolve_falls_back_to_english_for_an_unshipped_language(string $doc): void {
@@ -79,6 +81,8 @@ final class docs_test extends \advanced_testcase {
     }
 
     /**
+     * Rendered documents include the legal disclaimer.
+     *
      * @dataProvider allowed_docs_provider
      */
     public function test_render_renders_the_disclaimer(string $doc): void {
@@ -91,7 +95,11 @@ final class docs_test extends \advanced_testcase {
         $this->assertSame('docs:title:dpiatemplate', docs::title_key('dpia-template'));
     }
 
-    /** @return array<string, array{0:string}> */
+    /**
+     * Documents that may be served.
+     *
+     * @return array<string, array{0:string}>
+     */
     public static function allowed_docs_provider(): array {
         return [
             'consent-notice' => ['consent-notice'],

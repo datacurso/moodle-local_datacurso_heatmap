@@ -47,7 +47,9 @@ final class ui5_compare_export_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Minimal $extra a real view.php would supply. */
+    /**
+     * Minimal $extra a real view.php would supply.
+     */
     private function base_extra(int $start, int $end): array {
         return [
             'start' => $start,
@@ -59,7 +61,11 @@ final class ui5_compare_export_test extends \advanced_testcase {
         ];
     }
 
-    /** @return \renderer_base A renderer instance; export_for_template() never actually uses it. */
+    /**
+     * Get a renderer instance.
+     *
+     * @return \renderer_base A renderer instance; export_for_template() never actually uses it.
+     */
     private function get_renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('local_datacurso_heatmap');

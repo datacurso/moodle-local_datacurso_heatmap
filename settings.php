@@ -34,8 +34,10 @@ if ($hassiteconfig) {
     $hastabs = class_exists('theme_boost_admin_settingspage_tabs');
 
     if ($hastabs) {
-        $settings = new theme_boost_admin_settingspage_tabs('local_datacurso_heatmap',
-            get_string('pluginname', 'local_datacurso_heatmap'));
+        $settings = new theme_boost_admin_settingspage_tabs(
+            'local_datacurso_heatmap',
+            get_string('pluginname', 'local_datacurso_heatmap')
+        );
     } else {
         $settings = new admin_settingpage('local_datacurso_heatmap', get_string('pluginname', 'local_datacurso_heatmap'));
     }

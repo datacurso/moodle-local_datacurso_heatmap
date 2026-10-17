@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Report snapshot read/write path (design: "The snapshot layer goes in at the primitive level").
  *
@@ -260,9 +258,19 @@ final class snapshot {
                 }
             });
             if ($result !== null) {
-                self::persist($course->id, $groupid, $fullkey, $variant, $start, $end,
-                    (int) $crev->datarev, (int) $course->cacherev, $settingshash, $result,
-                    (int) round((microtime(true) - $started) * 1000));
+                self::persist(
+                    $course->id,
+                    $groupid,
+                    $fullkey,
+                    $variant,
+                    $start,
+                    $end,
+                    (int) $crev->datarev,
+                    (int) $course->cacherev,
+                    $settingshash,
+                    $result,
+                    (int) round((microtime(true) - $started) * 1000)
+                );
                 self::$served[$fullkey] = ['builtat' => time(), 'stale' => false];
                 return self::$memo[$memokey] = $result;
             }
@@ -432,15 +440,25 @@ final class snapshot {
      * @return void
      */
     public static function persist(
-        int $courseid, int $groupid, string $fullkey, string $variant,
-        int $windowstart, int $windowend, int $datarev, int $cacherev, string $settingshash, array $data,
+        int $courseid,
+        int $groupid,
+        string $fullkey,
+        string $variant,
+        int $windowstart,
+        int $windowend,
+        int $datarev,
+        int $cacherev,
+        string $settingshash,
+        array $data,
         int $buildms = 0
     ): void {
         global $DB;
         $payload = json_encode(['v' => 1, 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
         if (strlen($payload) > 1024 * 1024) {
-            debugging('local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
-                DEBUG_DEVELOPER);
+            debugging(
+                'local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
+                DEBUG_DEVELOPER
+            );
             return;
         }
         $conditions = ['courseid' => $courseid, 'groupid' => $groupid, 'viewkey' => $fullkey, 'variant' => $variant];

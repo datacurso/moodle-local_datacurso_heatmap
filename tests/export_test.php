@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * The neutral export value objects (design: Interfaces) -- {@see cell}, {@see section},
  * {@see document} -- are pure, dependency-free factories; no DB, no Moodle bootstrap needed beyond

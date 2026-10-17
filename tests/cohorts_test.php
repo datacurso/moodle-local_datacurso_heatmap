@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Grade-based high/at-risk cohorts.
  *
@@ -27,7 +25,11 @@ defined('MOODLE_INTERNAL') || die();
  * @covers \local_datacurso_heatmap\local\cohorts
  */
 final class cohorts_test extends \advanced_testcase {
-    /** @see population_test — same process-lifetime static cache concern. */
+    /**
+     * Reset the process-lifetime static cache before each test.
+     *
+     * @see population_test — same process-lifetime static cache concern.
+     */
     protected function setUp(): void {
         parent::setUp();
         population::reset_cache();
@@ -56,7 +58,9 @@ final class cohorts_test extends \advanced_testcase {
         return $students;
     }
 
-    /** A student with no final grade for the course is excluded from both cohorts. */
+    /**
+     * A student with no final grade for the course is excluded from both cohorts.
+     */
     public function test_no_final_grade_excluded_from_both_cohorts(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -75,7 +79,9 @@ final class cohorts_test extends \advanced_testcase {
         $this->assertNotContains((int) $ungraded->id, $result['risk']['userids']);
     }
 
-    /** A cohort below the k-anonymity floor is suppressed, not shown as partial data. */
+    /**
+     * A cohort below the k-anonymity floor is suppressed, not shown as partial data.
+     */
     public function test_cohort_below_minimum_size_is_suppressed(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -88,7 +94,9 @@ final class cohorts_test extends \advanced_testcase {
         $this->assertSame([], $result['high']['userids']);
     }
 
-    /** A gradebook pending recalculation surfaces a warning via the needsupdate flag. */
+    /**
+     * A gradebook pending recalculation surfaces a warning via the needsupdate flag.
+     */
     public function test_needsupdate_flag_surfaces(): void {
         global $DB;
         $this->resetAfterTest();
@@ -101,7 +109,9 @@ final class cohorts_test extends \advanced_testcase {
         $this->assertTrue($result['needsupdate']);
     }
 
-    /** With no course grade item at all, the selector is disabled rather than erroring. */
+    /**
+     * With no course grade item at all, the selector is disabled rather than erroring.
+     */
     public function test_no_course_grade_item_disables_selector(): void {
         global $DB;
         $this->resetAfterTest();
@@ -115,7 +125,9 @@ final class cohorts_test extends \advanced_testcase {
         $this->assertSame([], $result['risk']['userids']);
     }
 
-    /** A student below the risk threshold falls in the "at risk" bucket, not "high". */
+    /**
+     * A student below the risk threshold falls in the "at risk" bucket, not "high".
+     */
     public function test_low_grade_student_falls_in_risk_cohort(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

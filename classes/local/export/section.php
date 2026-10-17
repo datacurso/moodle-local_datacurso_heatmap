@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * One neutral, format-agnostic table (design: Interfaces) -- one per xlsx sheet, or one per PDF
  * table block. {@see xlsx_writer} and {@see pdf_writer} both render the SAME section unchanged,
@@ -29,6 +27,8 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class section {
     /**
+     * Constructor.
+     *
      * @param string $key Stable machine key (e.g. 'map', 'calendar', 'trend', 'compare', 'findings').
      * @param string $title Localized sheet/table title.
      * @param array<int, array{label: string, width: float, weight: float}> $columns One entry per
@@ -53,16 +53,27 @@ final class section {
      *      page's own `legendunit`, e.g. "% de estudiantes alcanzados"); null renders no caption.
      */
     public function __construct(
+        /** @var string Stable machine key. */
         public readonly string $key,
+        /** @var string Localized sheet/table title. */
         public readonly string $title,
+        /** @var array<int, array{label: string, width: float, weight: float}> Column definitions. */
         public readonly array $columns,
+        /** @var cell[][] Rows of cells, each row the same length as $columns. */
         public readonly array $rows,
+        /** @var int Number of leading rows that are column headers. */
         public readonly int $headerrows = 1,
+        /** @var ?array{0: int, 1: int} Zero-indexed [row, col] to freeze panes at, or null. */
         public readonly ?array $freeze = null,
+        /** @var ?string Localized message shown instead of $rows when suppressed/empty. */
         public readonly ?string $emptytext = null,
+        /** @var bool Whether a new page must start before this section (PDF only). */
         public readonly bool $pagebreak = false,
+        /** @var array<int, array{level: int, text: string}> Legend lines. */
         public readonly array $legend = [],
+        /** @var float PDF-only fixed row height in mm; 0.0 leaves it to the writer. */
         public readonly float $rowheightmm = 0.0,
+        /** @var ?string The unit caption shown above the legend swatches, or null. */
         public readonly ?string $legendunit = null,
     ) {
     }

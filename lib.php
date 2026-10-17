@@ -21,7 +21,6 @@
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Include the tracker only in a course view or one of its activity pages.
@@ -57,9 +56,11 @@ function local_datacurso_heatmap_inject_tracker(): void {
     }
 
     $context = context_course::instance($COURSE->id);
-    if (is_role_switched($COURSE->id) || !is_enrolled($context, $USER, '', true) ||
+    if (
+        is_role_switched($COURSE->id) || !is_enrolled($context, $USER, '', true) ||
             !has_capability('local/datacurso_heatmap:track', $context) ||
-            has_capability('local/datacurso_heatmap:viewreport', $context)) {
+            has_capability('local/datacurso_heatmap:viewreport', $context)
+    ) {
         return;
     }
 

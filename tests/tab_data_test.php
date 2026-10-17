@@ -33,7 +33,9 @@ final class tab_data_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Course with one page and one student with a view today, as admin. */
+    /**
+     * Course with one page and one student with a view today, as admin.
+     */
     private function course(): array {
         global $DB;
         $this->resetAfterTest();
@@ -130,8 +132,13 @@ final class tab_data_test extends \advanced_testcase {
         $compare = $state->compare()['dates'];
         report::reset_request_cache();
         $this->assertEquals(findings::compute($course, $fnd['start'], $fnd['end'], 0), $loaded['raw']['findings']);
-        $this->assertEquals(findings::trend($course, ['start' => $cmp['start'], 'end' => $cmp['end']],
-            ['start' => $compare['start'], 'end' => $compare['end']], 0, 'all'), $loaded['raw']['trend']);
+        $this->assertEquals(findings::trend(
+            $course,
+            ['start' => $cmp['start'], 'end' => $cmp['end']],
+            ['start' => $compare['start'], 'end' => $compare['end']],
+            0,
+            'all'
+        ), $loaded['raw']['trend']);
     }
 
     public function test_findings_cohort_filter_keeps_agnostic_and_matching_only(): void {

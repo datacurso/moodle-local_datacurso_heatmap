@@ -27,7 +27,9 @@ use local_datacurso_heatmap\local\config;
  * @covers \local_datacurso_heatmap\local\config
  */
 final class config_test extends \advanced_testcase {
-    /** An unconfigured site behaves as fully enabled with every default value. */
+    /**
+     * An unconfigured site behaves as fully enabled with every default value.
+     */
     public function test_defaults_without_any_stored_setting(): void {
         $this->resetAfterTest();
         $this->assertTrue(config::is_enabled());
@@ -43,7 +45,9 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(120, config::aggregate_timelimit());
     }
 
-    /** The global kill switch reads the stored checkbox value. */
+    /**
+     * The global kill switch reads the stored checkbox value.
+     */
     public function test_enabled_reads_stored_value(): void {
         $this->resetAfterTest();
         set_config('enabled', 0, 'local_datacurso_heatmap');
@@ -52,7 +56,9 @@ final class config_test extends \advanced_testcase {
         $this->assertTrue(config::is_enabled());
     }
 
-    /** A value inside its bounds is returned unchanged. */
+    /**
+     * A value inside its bounds is returned unchanged.
+     */
     public function test_values_within_range_are_unchanged(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 30, 'local_datacurso_heatmap');
@@ -65,7 +71,9 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(1000, config::rate_limit());
     }
 
-    /** Values below the minimum are clamped up, not left invalid or ignored. */
+    /**
+     * Values below the minimum are clamped up, not left invalid or ignored.
+     */
     public function test_values_below_minimum_are_clamped_up(): void {
         $this->resetAfterTest();
         set_config('retentiondays', -5, 'local_datacurso_heatmap');
@@ -78,7 +86,9 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(60, config::rate_limit());
     }
 
-    /** Values above the maximum are clamped down. */
+    /**
+     * Values above the maximum are clamped down.
+     */
     public function test_values_above_maximum_are_clamped_down(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 999999, 'local_datacurso_heatmap');
@@ -91,14 +101,18 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(10000, config::rate_limit());
     }
 
-    /** A blank stored value behaves like an unset one, not like zero. */
+    /**
+     * A blank stored value behaves like an unset one, not like zero.
+     */
     public function test_blank_stored_value_falls_back_to_default(): void {
         $this->resetAfterTest();
         set_config('retentiondays', '', 'local_datacurso_heatmap');
         $this->assertSame(config::DEFAULT_RETENTION_DAYS, config::retention_days());
     }
 
-    /** aggretentiondays is clamped within its own bounds like the other integer settings. */
+    /**
+     * aggretentiondays is clamped within its own bounds like the other integer settings.
+     */
     public function test_aggretentiondays_clamped_within_range(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 1, 'local_datacurso_heatmap');
@@ -116,8 +130,9 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(200, config::aggretentiondays());
     }
 
-    /** aggregate_batch and aggregate_timelimit are read and clamped like the other integer
-     *  settings, defaulting to the P0 batching design values when unset. */
+    /**
+     * aggregate_batch and aggregate_timelimit are read and clamped like the other integer  settings, defaulting to the P0 batching design values when unset.
+     */
     public function test_aggregate_batch_and_timelimit_clamped(): void {
         $this->resetAfterTest();
         set_config('aggregatebatch', 500, 'local_datacurso_heatmap');
@@ -197,14 +212,18 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(90, config::institutional_timelimit());
     }
 
-    /** The save-time validator rejects a candidate value below the current retention_days(). */
+    /**
+     * The save-time validator rejects a candidate value below the current retention_days().
+     */
     public function test_validate_aggretentiondays_rejects_value_below_retention_days(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 90, 'local_datacurso_heatmap');
         $this->assertNotSame('', config::validate_aggretentiondays('5'));
     }
 
-    /** The save-time validator accepts a candidate value at or above retention_days(). */
+    /**
+     * The save-time validator accepts a candidate value at or above retention_days().
+     */
     public function test_validate_aggretentiondays_accepts_value_at_or_above_retention_days(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 90, 'local_datacurso_heatmap');
@@ -212,28 +231,36 @@ final class config_test extends \advanced_testcase {
         $this->assertSame('', config::validate_aggretentiondays('400'));
     }
 
-    /** Only the recorded, valid types are returned, in a stable known set. */
+    /**
+     * Only the recorded, valid types are returned, in a stable known set.
+     */
     public function test_track_types_reads_stored_subset(): void {
         $this->resetAfterTest();
         set_config('tracktypes', 'click,time', 'local_datacurso_heatmap');
         $this->assertEqualsCanonicalizing(['click', 'time'], config::track_types());
     }
 
-    /** Explicitly saving no checkbox means no type is tracked; this is not the same as unset. */
+    /**
+     * Explicitly saving no checkbox means no type is tracked; this is not the same as unset.
+     */
     public function test_track_types_empty_string_means_none_enabled(): void {
         $this->resetAfterTest();
         set_config('tracktypes', '', 'local_datacurso_heatmap');
         $this->assertSame([], config::track_types());
     }
 
-    /** Unknown stored values never leak into the returned set. */
+    /**
+     * Unknown stored values never leak into the returned set.
+     */
     public function test_track_types_ignores_unknown_values(): void {
         $this->resetAfterTest();
         set_config('tracktypes', 'click,bogus,time', 'local_datacurso_heatmap');
         $this->assertEqualsCanonicalizing(['click', 'time'], config::track_types());
     }
 
-    /** The closed vocabulary a frustration event's element_kind must belong to. */
+    /**
+     * The closed vocabulary a frustration event's element_kind must belong to.
+     */
     public function test_valid_element_kinds_is_the_expected_closed_vocabulary(): void {
         $this->assertEqualsCanonicalizing(
             ['link', 'button', 'image', 'media', 'heading', 'text', 'formfield', 'embed', 'other'],

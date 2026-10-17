@@ -32,13 +32,14 @@ use local_datacurso_heatmap\output\institutional_page;
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \local_datacurso_heatmap\output\institutional_page
- * @coversNothing institutional.php is a thin controller, exercised only structurally here.
  */
 final class institutional_page_test extends \advanced_testcase {
     /** @var string Capability under test. */
     private const CAP = 'local/datacurso_heatmap:viewinstitutional';
 
-    /** institutional.php source. */
+    /**
+     * institutional.php source.
+     */
     private function controller_source(): string {
         return file_get_contents(__DIR__ . '/../institutional.php');
     }
@@ -52,7 +53,9 @@ final class institutional_page_test extends \advanced_testcase {
         $this->assertEqualsCanonicalizing(['categoryid', 'page', 'status'], array_values(array_unique($matches[1])));
     }
 
-    /** The controller stays a thin gate: everything else lives in institutional_page. */
+    /**
+     * The controller stays a thin gate: everything else lives in institutional_page.
+     */
     public function test_controller_is_thin(): void {
         $this->assertLessThan(120, substr_count($this->controller_source(), "\n"));
     }
@@ -334,7 +337,9 @@ final class institutional_page_test extends \advanced_testcase {
         return $course;
     }
 
-    /** The freshness card follows the last aggregation when the category was built after it. */
+    /**
+     * The freshness card follows the last aggregation when the category was built after it.
+     */
     public function test_freshness_follows_an_old_aggregation(): void {
         $this->resetAfterTest();
         if (!builder::schema_ready()) {
@@ -352,7 +357,9 @@ final class institutional_page_test extends \advanced_testcase {
         $this->assertStringContainsString('3 days', $data['freshnesstext']);
     }
 
-    /** With no aggregation recorded the card says the freshness is unknown. */
+    /**
+     * With no aggregation recorded the card says the freshness is unknown.
+     */
     public function test_freshness_is_unknown_without_a_recorded_aggregation(): void {
         $this->resetAfterTest();
         if (!builder::schema_ready()) {
@@ -369,7 +376,9 @@ final class institutional_page_test extends \advanced_testcase {
         $this->assertSame(get_string('freshnessunknown', 'local_datacurso_heatmap'), $data['freshnesstext']);
     }
 
-    /** A renderer_base instance; institutional_page::export_for_template() never actually uses it. */
+    /**
+     * A renderer_base instance; institutional_page::export_for_template() never actually uses it.
+     */
     private function renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('core');

@@ -37,7 +37,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         parent::setUpBeforeClass();
     }
 
-    /** construct() and is_related() never touch the database. */
+    /**
+     * construct() and is_related() never touch the database.
+     */
     public function test_construct_and_is_related_are_db_free(): void {
         global $DB;
         $this->resetAfterTest();
@@ -58,7 +60,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         }
     }
 
-    /** is_related() never matches the stored id CSV (design: "never the id CSV"). */
+    /**
+     * is_related() never matches the stored id CSV (design: "never the id CSV").
+     */
     public function test_is_related_never_matches_the_id_list(): void {
         $this->resetAfterTest();
         set_config('courseids', '5,9', 'local_datacurso_heatmap');
@@ -68,7 +72,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertFalse($setting->is_related('9'));
     }
 
-    /** get_setting() returns null before the setting is ever written (design: get_setting()). */
+    /**
+     * get_setting() returns null before the setting is ever written (design: get_setting()).
+     */
     public function test_get_setting_returns_null_before_any_write(): void {
         $this->resetAfterTest();
         // A fresh PHPUnit site install already runs admin_apply_default_settings() for every
@@ -82,7 +88,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertNull($setting->get_setting());
     }
 
-    /** get_defaultsetting() is 'all' with no ids, matching availability::rules()'s own fallback. */
+    /**
+     * get_defaultsetting() is 'all' with no ids, matching availability::rules()'s own fallback.
+     */
     public function test_get_defaultsetting(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('category');
@@ -90,7 +98,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertSame(['mode' => 'all', 'ids' => []], $setting->get_defaultsetting());
     }
 
-    /** An invalid mode is rejected and nothing is written. */
+    /**
+     * An invalid mode is rejected and nothing is written.
+     */
     public function test_write_setting_rejects_an_invalid_mode(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
@@ -104,7 +114,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertSame($before, get_config('local_datacurso_heatmap', 'coursemode'));
     }
 
-    /** "only" mode with an empty id list is rejected (spec: "Empty only-list rejected"). */
+    /**
+     * "only" mode with an empty id list is rejected (spec: "Empty only-list rejected").
+     */
     public function test_write_setting_rejects_only_mode_with_no_ids(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
@@ -116,7 +128,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertSame($before, get_config('local_datacurso_heatmap', 'coursemode'));
     }
 
-    /** More than MAX_IDS ids is rejected. */
+    /**
+     * More than MAX_IDS ids is rejected.
+     */
     public function test_write_setting_rejects_too_many_ids(): void {
         $this->generate_courses(2);
         $this->resetAfterTest();
@@ -131,7 +145,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertNotSame('', $error);
     }
 
-    /** SITEID and a deleted/nonexistent course id are both silently dropped on save. */
+    /**
+     * SITEID and a deleted/nonexistent course id are both silently dropped on save.
+     */
     public function test_write_setting_drops_siteid_and_nonexistent_ids(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -145,7 +161,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datacurso_heatmap', 'courseids')));
     }
 
-    /** A valid save writes both keys and each write leaves its own config_log row. */
+    /**
+     * A valid save writes both keys and each write leaves its own config_log row.
+     */
     public function test_write_setting_persists_mode_and_ids_with_config_log_rows(): void {
         global $DB;
         $this->resetAfterTest();
@@ -166,7 +184,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertNotEmpty($logged);
     }
 
-    /** Ids are kept in storage even when the mode is 'all' (design: "The ids are kept even when the mode is all"). */
+    /**
+     * Ids are kept in storage even when the mode is 'all' (design: "The ids are kept even when the mode is all").
+     */
     public function test_write_setting_keeps_ids_under_all_mode(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -180,7 +200,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datacurso_heatmap', 'courseids')));
     }
 
-    /** output_html() renders 3 radios, marks the selected one, and hides the picker under 'all'. */
+    /**
+     * output_html() renders 3 radios, marks the selected one, and hides the picker under 'all'.
+     */
     public function test_output_html_renders_three_radios_with_selected_class_and_hidden_picker(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
@@ -193,7 +215,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertStringContainsString('hidden', $html);
     }
 
-    /** output_html() shows the error alert when admin_get_root() has an error for this setting. */
+    /**
+     * output_html() shows the error alert when admin_get_root() has an error for this setting.
+     */
     public function test_output_html_shows_the_error_alert(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
@@ -206,7 +230,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $this->assertStringContainsString('alert-danger', $html);
     }
 
-    /** output_html() lists the category picker options with the stored ones marked selected. */
+    /**
+     * output_html() lists the category picker options with the stored ones marked selected.
+     */
     public function test_output_html_marks_selected_categories(): void {
         $this->resetAfterTest();
         $category = \core_course_category::create(['name' => 'Test category']);
@@ -222,6 +248,8 @@ final class admin_setting_availability_test extends \advanced_testcase {
     }
 
     /**
+     * Build the setting under test.
+     *
      * @param string $kind 'course' or 'category'.
      * @return setting_availability A fresh instance, as settings.php constructs it.
      */
@@ -234,14 +262,20 @@ final class admin_setting_availability_test extends \advanced_testcase {
         );
     }
 
-    /** @param int $count Number of throwaway courses to create (forces the course table to exist). */
+    /**
+     * Create throwaway courses.
+     *
+     * @param int $count Number of throwaway courses to create (forces the course table to exist).
+     */
     private function generate_courses(int $count): void {
         for ($i = 0; $i < $count; $i++) {
             $this->getDataGenerator()->create_course();
         }
     }
 
-    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    /**
+     * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
         $dbman = $DB->get_manager();

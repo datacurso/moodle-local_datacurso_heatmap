@@ -105,7 +105,9 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
         return [(int) $accepted->id, (int) $silent->id];
     }
 
-    /** Delete: only untrackable users' rows go, in every course, and the done flag is set. */
+    /**
+     * Delete: only untrackable users' rows go, in every course, and the done flag is set.
+     */
     public function test_purges_untrackable_only_and_sets_done(): void {
         $this->resetAfterTest();
         [$accepted, $silent] = $this->scenario('delete');
@@ -117,7 +119,9 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
         $this->assertGreaterThan(0, (int) get_config('local_datacurso_heatmap', 'consentlegacydone'));
     }
 
-    /** Out of time after the first course: it requeues itself from the next course on. */
+    /**
+     * Out of time after the first course: it requeues itself from the next course on.
+     */
     public function test_requeues_on_deadline(): void {
         $this->resetAfterTest();
         [$accepted, $silent] = $this->scenario('delete');
@@ -138,7 +142,9 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
         $this->assertSame(4, $this->rows($accepted));
     }
 
-    /** keep, pending, switch off or already done: nothing is deleted. */
+    /**
+     * keep, pending, switch off or already done: nothing is deleted.
+     */
     public function test_noop_states(): void {
         $this->resetAfterTest();
         [, $silent] = $this->scenario('keep');
@@ -161,7 +167,9 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
         $this->assertSame(4, $this->rows($silent));
     }
 
-    /** A policy that is not usable (no current version) never triggers a purge. */
+    /**
+     * A policy that is not usable (no current version) never triggers a purge.
+     */
     public function test_noop_when_policy_not_ready(): void {
         $this->resetAfterTest();
         [, $silent] = $this->scenario('delete');

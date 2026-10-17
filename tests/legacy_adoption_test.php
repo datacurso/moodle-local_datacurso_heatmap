@@ -44,7 +44,9 @@ final class legacy_adoption_test extends \advanced_testcase {
     /** @var string Adhoc task customdata used to prove the payload is kept. */
     private const ADHOC_DATA = '{"courseid":7,"groupid":0,"tz":"UTC","lang":"en","mode":"full","viewkey":"abc"}';
 
-    /** Load the install entry points once per process. */
+    /**
+     * Load the install entry points once per process.
+     */
     public static function setUpBeforeClass(): void {
         global $CFG;
         require_once($CFG->dirroot . '/local/datacurso_heatmap/db/install.php');
@@ -52,13 +54,17 @@ final class legacy_adoption_test extends \advanced_testcase {
         parent::setUpBeforeClass();
     }
 
-    /** Always put the table names back, even when a test failed half way. */
+    /**
+     * Always put the table names back, even when a test failed half way.
+     */
     protected function tearDown(): void {
         $this->restore_tables();
         parent::tearDown();
     }
 
-    /** Spike (task 2.1): a plugin table can be renamed to its legacy name inside a test. */
+    /**
+     * Spike (task 2.1): a plugin table can be renamed to its legacy name inside a test.
+     */
     public function test_spike_table_can_be_renamed_to_legacy_name(): void {
         global $DB;
         $this->resetAfterTest();
@@ -71,7 +77,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records(self::CURRENT . '_logs'));
     }
 
-    /** Spike (task 2.1): the previous test's rename does not leak into the next test. */
+    /**
+     * Spike (task 2.1): the previous test's rename does not leak into the next test.
+     */
     public function test_spike_state_is_clean_after_a_rename(): void {
         global $DB;
         $this->resetAfterTest();
@@ -84,7 +92,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame([], $this->schema_errors());
     }
 
-    /** A site that never had the legacy plugin: nothing to adopt, nothing touched. */
+    /**
+     * A site that never had the legacy plugin: nothing to adopt, nothing touched.
+     */
     public function test_fresh_install_is_a_noop(): void {
         global $DB;
         $this->resetAfterTest();
@@ -101,7 +111,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame([], $this->schema_errors());
     }
 
-    /** 0.6.0: all 9 tables adopted with their rows, every registration row moved, no replay. */
+    /**
+     * 0.6.0: all 9 tables adopted with their rows, every registration row moved, no replay.
+     */
     public function test_adopts_060_install(): void {
         global $DB;
         $this->resetAfterTest();
@@ -130,7 +142,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assert_registration_adopted($fixture);
     }
 
-    /** 0.5.0: 7 tables adopted, snap and crev stay the fresh install.xml tables. */
+    /**
+     * 0.5.0: 7 tables adopted, snap and crev stay the fresh install.xml tables.
+     */
     public function test_adopts_050_install(): void {
         global $DB;
         $this->resetAfterTest();
@@ -153,7 +167,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assert_registration_adopted($fixture);
     }
 
-    /** Pre-0.5.0 (2026092500): only logs, without element_kind; every legacy helper is replayed. */
+    /**
+     * Pre-0.5.0 (2026092500): only logs, without element_kind; every legacy helper is replayed.
+     */
     public function test_adopts_pre_050_install(): void {
         global $DB;
         $this->resetAfterTest();
@@ -179,7 +195,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assert_registration_adopted($fixture);
     }
 
-    /** Legacy tables but no legacy version row: treated as version 0, replayed, not pinned to 90. */
+    /**
+     * Legacy tables but no legacy version row: treated as version 0, replayed, not pinned to 90.
+     */
     public function test_adopts_tables_without_version_row(): void {
         global $DB;
         $this->resetAfterTest();
@@ -197,7 +215,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame([], $this->schema_errors());
     }
 
-    /** A second run after a finished adoption changes nothing. */
+    /**
+     * A second run after a finished adoption changes nothing.
+     */
     public function test_rerun_is_a_noop(): void {
         global $DB;
         $this->resetAfterTest();
@@ -216,7 +236,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assert_registration_adopted($fixture);
     }
 
-    /** Crash after the table renames, before the DML: install_recovery finishes the job. */
+    /**
+     * Crash after the table renames, before the DML: install_recovery finishes the job.
+     */
     public function test_install_recovery_completes_after_crash_following_ddl(): void {
         global $DB;
         $this->resetAfterTest();
@@ -233,7 +255,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assert_registration_adopted($fixture);
     }
 
-    /** A non-empty new table next to its legacy twin aborts before ANY table is touched. */
+    /**
+     * A non-empty new table next to its legacy twin aborts before ANY table is touched.
+     */
     public function test_guard_non_empty_new_table_throws_and_leaves_db_untouched(): void {
         global $DB;
         $this->resetAfterTest();
@@ -251,7 +275,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records(self::CURRENT . '_crev'));
     }
 
-    /** The legacy plugin directory still on disk aborts before ANY table is touched. */
+    /**
+     * The legacy plugin directory still on disk aborts before ANY table is touched.
+     */
     public function test_guard_old_directory_present_throws_and_leaves_db_untouched(): void {
         $this->resetAfterTest();
         $this->make_legacy_tables(self::TABLES, 2);
@@ -266,7 +292,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assert_untouched_legacy_site(2);
     }
 
-    /** The old-directory guard fires even when there is nothing to adopt. */
+    /**
+     * The old-directory guard fires even when there is nothing to adopt.
+     */
     public function test_guard_old_directory_throws_on_fresh_site(): void {
         $this->resetAfterTest();
         $this->expectException(\moodle_exception::class);
@@ -288,10 +316,16 @@ final class legacy_adoption_test extends \advanced_testcase {
         }
         // Role capabilities, including the category and course overrides, keep their permission.
         $legacylike = $DB->sql_like('capability', ':p');
-        $this->assertSame(0, $DB->count_records_select('role_capabilities', $legacylike,
-            ['p' => 'local/datcursoheatmap:%']));
-        $this->assertSame($fixture['rolecapcount'], $DB->count_records_select('role_capabilities', $legacylike,
-            ['p' => 'local/datacurso_heatmap:%']));
+        $this->assertSame(0, $DB->count_records_select(
+            'role_capabilities',
+            $legacylike,
+            ['p' => 'local/datcursoheatmap:%']
+        ));
+        $this->assertSame($fixture['rolecapcount'], $DB->count_records_select(
+            'role_capabilities',
+            $legacylike,
+            ['p' => 'local/datacurso_heatmap:%']
+        ));
         $this->assertEquals(CAP_PROHIBIT, $DB->get_field('role_capabilities', 'permission', [
             'contextid' => $fixture['catcontextid'], 'roleid' => $fixture['teacherrole'],
             'capability' => 'local/datacurso_heatmap:viewreport']));
@@ -301,20 +335,31 @@ final class legacy_adoption_test extends \advanced_testcase {
 
         // Message provider row kept (same id), message preferences renamed.
         $this->assertSame(0, $DB->count_records('message_providers', ['component' => self::LEGACY]));
-        $this->assertEquals($fixture['providerid'], $DB->get_field('message_providers', 'id',
-            ['component' => self::CURRENT, 'name' => 'intervention']));
-        $this->assertSame('popup,email', get_config('message',
-            'message_provider_local_datacurso_heatmap_intervention_enabled'));
+        $this->assertEquals($fixture['providerid'], $DB->get_field(
+            'message_providers',
+            'id',
+            ['component' => self::CURRENT, 'name' => 'intervention']
+        ));
+        $this->assertSame('popup,email', get_config(
+            'message',
+            'message_provider_local_datacurso_heatmap_intervention_enabled'
+        ));
         $this->assertSame('1', get_config('message', 'email_provider_local_datacurso_heatmap_intervention_locked'));
         $this->assertFalse(get_config('message', 'message_provider_local_datcursoheatmap_intervention_enabled'));
         $this->assertSame('popup', $DB->get_field('user_preferences', 'value', ['userid' => $fixture['userid'],
             'name' => 'message_provider_local_datacurso_heatmap_intervention_enabled']));
-        $this->assertFalse($DB->record_exists('user_preferences',
-            ['name' => 'message_provider_local_datcursoheatmap_intervention_enabled']));
+        $this->assertFalse($DB->record_exists(
+            'user_preferences',
+            ['name' => 'message_provider_local_datcursoheatmap_intervention_enabled']
+        ));
 
         // Tasks: classname and component renamed, schedule customisation and last run kept.
-        $purge = $DB->get_record('task_scheduled',
-            ['classname' => '\\local_datacurso_heatmap\\task\\purge_logs'], '*', MUST_EXIST);
+        $purge = $DB->get_record(
+            'task_scheduled',
+            ['classname' => '\\local_datacurso_heatmap\\task\\purge_logs'],
+            '*',
+            MUST_EXIST
+        );
         $this->assertSame(self::CURRENT, $purge->component);
         $this->assertEquals(1, $purge->customised);
         $this->assertSame('7', $purge->minute);
@@ -331,8 +376,11 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame(self::ADHOC_DATA, $adhoc->customdata);
 
         // History is left alone.
-        $this->assertSame(self::LEGACY, $DB->get_field('logstore_standard_log', 'component',
-            ['id' => $fixture['logid']]));
+        $this->assertSame(self::LEGACY, $DB->get_field(
+            'logstore_standard_log',
+            'component',
+            ['id' => $fixture['logid']]
+        ));
     }
 
     /**
@@ -346,10 +394,16 @@ final class legacy_adoption_test extends \advanced_testcase {
         foreach (self::TABLES as $short) {
             $this->assertSame($rows, $DB->count_records(self::LEGACY . '_' . $short), "legacy rows of $short");
         }
-        $this->assertSame('2026092900', $DB->get_field('config_plugins', 'value',
-            ['plugin' => self::LEGACY, 'name' => 'version']));
-        $this->assertSame('45', $DB->get_field('config_plugins', 'value',
-            ['plugin' => self::LEGACY, 'name' => 'flushinterval']));
+        $this->assertSame('2026092900', $DB->get_field(
+            'config_plugins',
+            'value',
+            ['plugin' => self::LEGACY, 'name' => 'version']
+        ));
+        $this->assertSame('45', $DB->get_field(
+            'config_plugins',
+            'value',
+            ['plugin' => self::LEGACY, 'name' => 'flushinterval']
+        ));
         $this->assertSame(4, $DB->count_records('capabilities', ['component' => self::LEGACY]));
         $this->assertSame(0, $DB->count_records('capabilities', ['component' => self::CURRENT]));
     }
@@ -399,7 +453,9 @@ final class legacy_adoption_test extends \advanced_testcase {
         }
     }
 
-    /** Drop every config row of the new plugin except its version, as a real install has. */
+    /**
+     * Drop every config row of the new plugin except its version, as a real install has.
+     */
     private function reset_new_config(): void {
         foreach (array_keys((array) get_config(self::CURRENT)) as $name) {
             if ($name !== 'version') {
@@ -448,15 +504,25 @@ final class legacy_adoption_test extends \advanced_testcase {
         $DB->insert_record('role_capabilities', (object) ['contextid' => $coursecontext->id, 'roleid' => $studentrole,
             'capability' => 'local/datcursoheatmap:track', 'permission' => CAP_PREVENT,
             'timemodified' => time(), 'modifierid' => 2]);
-        $rolecapcount = $DB->count_records_select('role_capabilities',
-            $DB->sql_like('capability', ':p'), ['p' => 'local/datcursoheatmap:%']);
+        $rolecapcount = $DB->count_records_select(
+            'role_capabilities',
+            $DB->sql_like('capability', ':p'),
+            ['p' => 'local/datcursoheatmap:%']
+        );
 
         // Message provider and preferences.
-        $providerid = $DB->get_field('message_providers', 'id', ['component' => self::CURRENT, 'name' => 'intervention'],
-            MUST_EXIST);
+        $providerid = $DB->get_field(
+            'message_providers',
+            'id',
+            ['component' => self::CURRENT, 'name' => 'intervention'],
+            MUST_EXIST
+        );
         $DB->set_field('message_providers', 'component', self::LEGACY, ['id' => $providerid]);
-        $DB->delete_records_select('config_plugins', "plugin = 'message' AND " . $DB->sql_like('name', ':p'),
-            ['p' => '%' . $DB->sql_like_escape('provider_' . self::CURRENT . '_') . '%']);
+        $DB->delete_records_select(
+            'config_plugins',
+            "plugin = 'message' AND " . $DB->sql_like('name', ':p'),
+            ['p' => '%' . $DB->sql_like_escape('provider_' . self::CURRENT . '_') . '%']
+        );
         \cache_helper::invalidate_by_definition('core', 'config', [], 'message');
         set_config('message_provider_local_datcursoheatmap_intervention_enabled', 'popup,email', 'message');
         set_config('email_provider_local_datcursoheatmap_intervention_locked', '1', 'message');
@@ -496,7 +562,11 @@ final class legacy_adoption_test extends \advanced_testcase {
         ];
     }
 
-    /** @return array Every registration row a rerun could touch, for a before/after comparison. */
+    /**
+     * Read every registration row a rerun could touch.
+     *
+     * @return array Every registration row a rerun could touch, for a before/after comparison.
+     */
     private function registration_snapshot(): array {
         global $DB;
         return [
@@ -509,27 +579,43 @@ final class legacy_adoption_test extends \advanced_testcase {
         ];
     }
 
-    /** @return string[] Legacy plugin tables that still exist. */
+    /**
+     * List legacy plugin tables that still exist.
+     *
+     * @return string[] Legacy plugin tables that still exist.
+     */
     private function legacy_tables(): array {
         global $DB;
-        return array_values(array_filter($DB->get_tables(false),
-            fn(string $t): bool => str_starts_with($t, self::LEGACY . '_')));
+        return array_values(array_filter(
+            $DB->get_tables(false),
+            fn(string $t): bool => str_starts_with($t, self::LEGACY . '_')
+        ));
     }
 
-    /** @return array check_database_schema() errors of the plugin tables against install.xml. */
+    /**
+     * Compare the plugin tables against install.xml.
+     *
+     * @return array check_database_schema() errors of the plugin tables against install.xml.
+     */
     private function schema_errors(): array {
         global $DB;
         return $DB->get_manager()->check_database_schema($this->install_structure(), ['extratables' => false]);
     }
 
-    /** @return \xmldb_structure Parsed db/install.xml. */
+    /**
+     * Load the parsed db/install.xml.
+     *
+     * @return \xmldb_structure Parsed db/install.xml.
+     */
     private function install_structure(): \xmldb_structure {
         $file = new \xmldb_file(\core_component::get_component_directory(self::CURRENT) . '/db/install.xml');
         $file->loadXMLStructure();
         return $file->getStructure();
     }
 
-    /** Put every plugin table back under its new name with the install.xml schema. */
+    /**
+     * Put every plugin table back under its new name with the install.xml schema.
+     */
     private function restore_tables(): void {
         global $DB;
         $dbman = $DB->get_manager();

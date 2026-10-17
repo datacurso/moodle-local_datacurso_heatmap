@@ -33,36 +33,51 @@ namespace local_datacurso_heatmap;
  * @covers \local_datacurso_heatmap\local\ingestor
  */
 final class save_batch_guard_test extends \advanced_testcase {
-    /** The READ_ONLY_SESSION constant must be defined before config.php is required. */
+    /**
+     * The READ_ONLY_SESSION constant must be defined before config.php is required.
+     */
     public function test_read_only_session_defined_before_config_include(): void {
         $source = $this->source();
         $defineposition = strpos($source, "define('READ_ONLY_SESSION', true)");
         $configposition = strpos($source, "require_once(__DIR__ . '/../../../config.php')");
         $this->assertNotFalse($defineposition, 'READ_ONLY_SESSION must be defined in save_batch.php');
         $this->assertNotFalse($configposition, 'save_batch.php must include config.php');
-        $this->assertLessThan($configposition, $defineposition,
-            'READ_ONLY_SESSION must be defined before config.php is included');
+        $this->assertLessThan(
+            $configposition,
+            $defineposition,
+            'READ_ONLY_SESSION must be defined before config.php is included'
+        );
     }
 
-    /** Sesskey must still be validated before the session lock is released. */
+    /**
+     * Sesskey must still be validated before the session lock is released.
+     */
     public function test_sesskey_validated_before_write_close(): void {
         $source = $this->source();
         $sesskeyposition = strpos($source, 'require_sesskey()');
         $writecloseposition = strpos($source, '\core\session\manager::write_close()');
         $this->assertNotFalse($sesskeyposition, 'save_batch.php must call require_sesskey()');
         $this->assertNotFalse($writecloseposition, 'save_batch.php must call write_close()');
-        $this->assertLessThan($writecloseposition, $sesskeyposition,
-            'require_sesskey() must run before the session lock is released');
+        $this->assertLessThan(
+            $writecloseposition,
+            $sesskeyposition,
+            'require_sesskey() must run before the session lock is released'
+        );
     }
 
-    /** require_login() must also run before the session lock is released. */
+    /**
+     * require_login() must also run before the session lock is released.
+     */
     public function test_login_validated_before_write_close(): void {
         $source = $this->source();
         $loginposition = strpos($source, 'require_login(');
         $writecloseposition = strpos($source, '\core\session\manager::write_close()');
         $this->assertNotFalse($loginposition, 'save_batch.php must call require_login()');
-        $this->assertLessThan($writecloseposition, $loginposition,
-            'require_login() must run before the session lock is released');
+        $this->assertLessThan(
+            $writecloseposition,
+            $loginposition,
+            'require_login() must run before the session lock is released'
+        );
     }
 
     /**

@@ -43,6 +43,11 @@ final class availability_test extends \advanced_testcase {
         $this->assertSame($expected, availability::evaluate($inc, $ink, $rules));
     }
 
+    /**
+     * Cases for the availability evaluation matrix.
+     *
+     * @return array
+     */
     public static function evaluate_matrix_provider(): array {
         $cases = [];
         foreach (['all', 'hide', 'only'] as $cmode) {
@@ -59,7 +64,9 @@ final class availability_test extends \advanced_testcase {
         return $cases;
     }
 
-    /** Independent re-derivation of the expected truth table, so the test does not just mirror the SUT. */
+    /**
+     * Independent re-derivation of the expected truth table, so the test does not just mirror the SUT.
+     */
     private static function expected_for(string $cmode, string $kmode, bool $inc, bool $ink): bool {
         if ($inc && $cmode !== 'all') {
             return $cmode === 'only';
@@ -70,7 +77,9 @@ final class availability_test extends \advanced_testcase {
         return !($cmode === 'only' || $kmode === 'only');
     }
 
-    /** The 5 explicit binding scenarios from the spec. */
+    /**
+     * The 5 explicit binding scenarios from the spec.
+     */
     public function test_binding_scenario_hide_selected_courses(): void {
         $this->resetAfterTest();
         $c5 = $this->getDataGenerator()->create_course();
@@ -132,7 +141,9 @@ final class availability_test extends \advanced_testcase {
         $this->assertTrue(availability::is_enabled(-1, -1));
     }
 
-    /** Normalization: a stored mode other than the 3 valid ones is treated as 'all'. */
+    /**
+     * Normalization: a stored mode other than the 3 valid ones is treated as 'all'.
+     */
     public function test_normalization_invalid_mode_falls_back_to_all(): void {
         $this->resetAfterTest();
         set_config('coursemode', 'bogus', 'local_datacurso_heatmap');
@@ -143,7 +154,9 @@ final class availability_test extends \advanced_testcase {
         $this->assertSame('all', $rules['cmode']);
     }
 
-    /** Normalization: an empty id list forces the effective mode back to 'all' (defensive fail-open). */
+    /**
+     * Normalization: an empty id list forces the effective mode back to 'all' (defensive fail-open).
+     */
     public function test_normalization_empty_ids_forces_mode_all(): void {
         $this->resetAfterTest();
         set_config('coursemode', 'only', 'local_datacurso_heatmap');
@@ -155,7 +168,9 @@ final class availability_test extends \advanced_testcase {
         $this->assertFalse(availability::is_restricted());
     }
 
-    /** Deleted/unknown ids stored in config are simply not matched -- rules() reflects raw config. */
+    /**
+     * Deleted/unknown ids stored in config are simply not matched -- rules() reflects raw config.
+     */
     public function test_deleted_course_id_no_longer_matches(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -205,11 +220,19 @@ final class availability_test extends \advanced_testcase {
         foreach ($candidates as $courseid) {
             $category = $courseid === $incategoryid ? $incategory->category : $outcategory->category;
             $expected = availability::is_enabled($courseid, (int) $category);
-            $this->assertSame($expected, in_array($courseid, $matched, true),
-                "Parity mismatch for course $courseid, cmode=$cmode kmode=$kmode");
+            $this->assertSame(
+                $expected,
+                in_array($courseid, $matched, true),
+                "Parity mismatch for course $courseid, cmode=$cmode kmode=$kmode"
+            );
         }
     }
 
+    /**
+     * Cases comparing the SQL filter with the PHP evaluation.
+     *
+     * @return array
+     */
     public static function sql_filter_parity_provider(): array {
         $cases = [];
         $i = 0;
@@ -227,7 +250,9 @@ final class availability_test extends \advanced_testcase {
         return $cases;
     }
 
-    /** The fast path (both cards 'all') performs zero database reads. */
+    /**
+     * The fast path (both cards 'all') performs zero database reads.
+     */
     public function test_fast_path_zero_reads(): void {
         global $DB;
         $this->resetAfterTest();
@@ -247,7 +272,9 @@ final class availability_test extends \advanced_testcase {
         $this->assertSame($before, $after);
     }
 
-    /** The rules() memo invalidates the moment set_config() changes anything. */
+    /**
+     * The rules() memo invalidates the moment set_config() changes anything.
+     */
     public function test_memo_invalidates_on_set_config(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

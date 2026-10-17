@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Trackable population: enrolled `track` holders minus `viewreport` holders, memoized.
  *
@@ -44,7 +42,9 @@ final class population_test extends \advanced_testcase {
         population::reset_cache();
     }
 
-    /** An enrolled student (holder of the default `track` capability) is trackable. */
+    /**
+     * An enrolled student (holder of the default `track` capability) is trackable.
+     */
     public function test_trackable_userids_includes_enrolled_student(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -78,7 +78,9 @@ final class population_test extends \advanced_testcase {
         $this->assertNotContains((int) $teacher->id, $trackable);
     }
 
-    /** A student with no override never appears, matching the capability's own archetypes. */
+    /**
+     * A student with no override never appears, matching the capability's own archetypes.
+     */
     public function test_trackable_userids_excludes_teacher_by_default_archetype(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -90,7 +92,9 @@ final class population_test extends \advanced_testcase {
         $this->assertSame([], $trackable);
     }
 
-    /** The result is memoized per (courseid, groupid) until reset_cache() is called. */
+    /**
+     * The result is memoized per (courseid, groupid) until reset_cache() is called.
+     */
     public function test_trackable_userids_memoizes_and_reset_clears_cache(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -106,8 +110,11 @@ final class population_test extends \advanced_testcase {
         enrol_get_plugin('manual')->unenrol_user($manual, $student->id);
 
         $stillcached = population::trackable_userids($course->id);
-        $this->assertContains((int) $student->id, $stillcached,
-            'Memoized result must not reflect the unenrolment yet.');
+        $this->assertContains(
+            (int) $student->id,
+            $stillcached,
+            'Memoized result must not reflect the unenrolment yet.'
+        );
 
         population::reset_cache();
         $fresh = population::trackable_userids($course->id);

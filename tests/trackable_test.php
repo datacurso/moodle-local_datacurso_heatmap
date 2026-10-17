@@ -41,7 +41,9 @@ final class trackable_test extends \advanced_testcase {
         parent::tearDown();
     }
 
-    /** Both gates open: trackable. */
+    /**
+     * Both gates open: trackable.
+     */
     public function test_trackable_when_both_gates_open(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -50,7 +52,9 @@ final class trackable_test extends \advanced_testcase {
         trackable::require_trackable((int) $user->id, (int) $course->id, (int) $course->category);
     }
 
-    /** A declined user in required mode is not trackable, with errornoconsent. */
+    /**
+     * A declined user in required mode is not trackable, with errornoconsent.
+     */
     public function test_consent_gate(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -68,7 +72,9 @@ final class trackable_test extends \advanced_testcase {
         }
     }
 
-    /** Availability is checked FIRST: a disabled course reports errornotavailable even without consent. */
+    /**
+     * Availability is checked FIRST: a disabled course reports errornotavailable even without consent.
+     */
     public function test_availability_checked_before_consent(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

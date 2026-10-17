@@ -95,7 +95,9 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
             + $DB->count_records('local_datacurso_heatmap_daily', ['userid' => $userid]);
     }
 
-    /** A declined user's data goes in every course; other users stay; datarev is bumped. */
+    /**
+     * A declined user's data goes in every course; other users stay; datarev is bumped.
+     */
     public function test_deletes_in_every_course(): void {
         global $DB;
         $this->resetAfterTest();
@@ -115,12 +117,16 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
         $this->assertSame(0, $this->rows((int) $gone->id));
         $this->assertSame(2, $this->rows((int) $kept->id));
         foreach ([$a, $b] as $course) {
-            $this->assertGreaterThanOrEqual(1,
-                (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
+            $this->assertGreaterThanOrEqual(
+                1,
+                (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id])
+            );
         }
     }
 
-    /** A user who only SENT an intervention in a course is anonymised there on withdrawal. */
+    /**
+     * A user who only SENT an intervention in a course is anonymised there on withdrawal.
+     */
     public function test_withdrawal_anonymises_a_sender_only_course(): void {
         global $DB;
         $this->resetAfterTest();
@@ -139,7 +145,9 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
         $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $ivid]));
     }
 
-    /** deleteonwithdrawal = 0: data is kept, snapshots are only invalidated. */
+    /**
+     * deleteonwithdrawal = 0: data is kept, snapshots are only invalidated.
+     */
     public function test_keep_only_invalidates(): void {
         global $DB;
         $this->resetAfterTest();
@@ -153,11 +161,15 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
         $this->run_task((int) $user->id);
 
         $this->assertSame(2, $this->rows((int) $user->id));
-        $this->assertGreaterThanOrEqual(1,
-            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
+        $this->assertGreaterThanOrEqual(
+            1,
+            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id])
+        );
     }
 
-    /** Re-accepted before cron ran: nothing is deleted. */
+    /**
+     * Re-accepted before cron ran: nothing is deleted.
+     */
     public function test_reaccept_race_is_noop(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -173,7 +185,9 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
         $this->assertSame(2, $this->rows((int) $user->id));
     }
 
-    /** Switched off after queueing: nothing is deleted. */
+    /**
+     * Switched off after queueing: nothing is deleted.
+     */
     public function test_switch_off_is_noop(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

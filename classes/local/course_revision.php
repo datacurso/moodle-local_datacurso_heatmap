@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Per-course revision and dirty-tracking, backing {@see snapshot}'s freshness check.
  *

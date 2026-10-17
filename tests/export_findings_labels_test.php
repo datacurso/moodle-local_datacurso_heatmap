@@ -110,7 +110,8 @@ final class export_findings_labels_test extends \advanced_testcase {
         $this->assertNotEmpty($causescell->text);
         $firstchar = \core_text::substr($causescell->text, 0, 1);
         $this->assertSame(
-            \core_text::strtoupper($firstchar), $firstchar,
+            \core_text::strtoupper($firstchar),
+            $firstchar,
             'the standalone "Causas" cell must not start with a lowercase, mid-sentence-looking fragment'
         );
     }

@@ -50,7 +50,9 @@ final class report_page_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Minimal $extra a real view.php would supply, enough for export_for_template() not to warn. */
+    /**
+     * Minimal $extra a real view.php would supply, enough for export_for_template() not to warn.
+     */
     private function base_extra(int $start, int $end): array {
         return [
             'start' => $start,
@@ -62,7 +64,9 @@ final class report_page_test extends \advanced_testcase {
         ];
     }
 
-    /** One finding struct, matching {@see \local_datacurso_heatmap\local\findings::build()}'s shape. */
+    /**
+     * One finding struct, matching {@see \local_datacurso_heatmap\local\findings::build()}'s shape.
+     */
     private function finding(string $type, ?int $cmid, string $text, ?int $sectionid = null): array {
         return [
             'type' => $type,
@@ -264,7 +268,9 @@ final class report_page_test extends \advanced_testcase {
         $this->assertNotContains(2, $sectionnums, 'A section with zero trackable activities must be hidden entirely.');
     }
 
-    /** A section holding only a non-trackable cm (a label has no view page) is hidden too. */
+    /**
+     * A section holding only a non-trackable cm (a label has no view page) is hidden too.
+     */
     public function test_section_with_only_a_label_is_hidden(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -276,8 +282,11 @@ final class report_page_test extends \advanced_testcase {
         $context = $page->export_for_template($this->get_renderer());
 
         $sectionnums = array_map(fn(array $section): int => $section['num'], $context['sections']);
-        $this->assertNotContains(1, $sectionnums,
-            'A section with only a non-trackable cm (no view page) carries no heat signal and must be hidden.');
+        $this->assertNotContains(
+            1,
+            $sectionnums,
+            'A section with only a non-trackable cm (no view page) carries no heat signal and must be hidden.'
+        );
     }
 
     /**
@@ -605,7 +614,9 @@ final class report_page_test extends \advanced_testcase {
         $this->assertStringNotContainsString('5', $compare['suppressedmessage']);
     }
 
-    /** Both suppression lang strings take the minimum as {$a}, in every shipped language. */
+    /**
+     * Both suppression lang strings take the minimum as {$a}, in every shipped language.
+     */
     public function test_suppression_lang_strings_take_the_minimum_as_a_parameter(): void {
         $manager = get_string_manager();
         foreach (['en', 'es'] as $lang) {
@@ -637,8 +648,11 @@ final class report_page_test extends \advanced_testcase {
         $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
             ->export_for_template($this->get_renderer());
 
-        $this->assertStringNotContainsString('&', $context['datajson'],
-            'A raw "&" inside an inline <script> payload is unnecessary risk; JSON_HEX_AMP must escape it.');
+        $this->assertStringNotContainsString(
+            '&',
+            $context['datajson'],
+            'A raw "&" inside an inline <script> payload is unnecessary risk; JSON_HEX_AMP must escape it.'
+        );
         $decoded = json_decode($context['datajson'], true);
         $this->assertNotNull($decoded, 'The escaping must still produce valid, decodable JSON.');
         $names = array_column($decoded['cms'] ?? [], 'name');
@@ -646,8 +660,11 @@ final class report_page_test extends \advanced_testcase {
         // this ever reaches json_encode(), so the round-tripped name carries that spelled-out
         // entity, not the original bare "&" -- the escaping must still be reversible to exactly
         // what format_string() produced.
-        $this->assertContains('Tutoriales &amp; Videos', $names,
-            'The escaping must be reversible: decoding must yield the formatted name back intact.');
+        $this->assertContains(
+            'Tutoriales &amp; Videos',
+            $names,
+            'The escaping must be reversible: decoding must yield the formatted name back intact.'
+        );
     }
 
     /**
@@ -699,7 +716,9 @@ final class report_page_test extends \advanced_testcase {
         $this->assertNotSame('', $calendar['trendchart'], 'The trend chart must be pre-rendered HTML, not left for the template to build.');
     }
 
-    /** A suppressed (below k-anonymity) trend never renders a chart, even with days available. */
+    /**
+     * A suppressed (below k-anonymity) trend never renders a chart, even with days available.
+     */
     public function test_calendar_trend_is_hidden_when_suppressed(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -719,7 +738,11 @@ final class report_page_test extends \advanced_testcase {
         $this->assertSame('', $context['calendar']['trendchart']);
     }
 
-    /** @return \renderer_base A renderer instance; used to render the calendar's own trend chart. */
+    /**
+     * Get a renderer instance.
+     *
+     * @return \renderer_base A renderer instance; used to render the calendar's own trend chart.
+     */
     private function get_renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('local_datacurso_heatmap');

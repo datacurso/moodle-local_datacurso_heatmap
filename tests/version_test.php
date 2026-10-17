@@ -25,7 +25,9 @@ namespace local_datacurso_heatmap;
  * @coversNothing
  */
 final class version_test extends \advanced_testcase {
-    /** version.php declares a stable 1.0.1 release, supported on Moodle 4.5 and 5.1. */
+    /**
+     * version.php declares a stable 1.0.1 release, supported on Moodle 4.5 and 5.1.
+     */
     public function test_version_declares_stable_1_0_1_release(): void {
         $plugin = new \stdClass();
         require(\core_component::get_component_directory('local_datacurso_heatmap') . '/version.php');

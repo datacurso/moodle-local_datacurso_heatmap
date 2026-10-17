@@ -89,27 +89,37 @@ final class lib_consent_test extends \advanced_testcase {
         return in_array('local_datacurso_heatmap/tracker', $this->queued($PAGE->requires), true);
     }
 
-    /** Required mode, declined: not injected. */
+    /**
+     * Required mode, declined: not injected.
+     */
     public function test_required_declined_not_injected(): void {
         $this->assertFalse($this->injected('required', false));
     }
 
-    /** Required mode, never answered: not injected. */
+    /**
+     * Required mode, never answered: not injected.
+     */
     public function test_required_unanswered_not_injected(): void {
         $this->assertFalse($this->injected('required', null));
     }
 
-    /** Required mode, accepted: injected. */
+    /**
+     * Required mode, accepted: injected.
+     */
     public function test_required_accepted_injected(): void {
         $this->assertTrue($this->injected('required', true));
     }
 
-    /** Objection mode, never answered: injected. */
+    /**
+     * Objection mode, never answered: injected.
+     */
     public function test_objection_unanswered_injected(): void {
         $this->assertTrue($this->injected('objection', null));
     }
 
-    /** Objection mode, declined: not injected. */
+    /**
+     * Objection mode, declined: not injected.
+     */
     public function test_objection_declined_not_injected(): void {
         $this->assertFalse($this->injected('objection', false));
     }

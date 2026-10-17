@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Named watermarks and run bookkeeping for the aggregation task, backed by one row per name.
  *
@@ -82,8 +80,10 @@ final class state {
         if (!$DB->record_exists(self::TABLE, ['name' => $name])) {
             $DB->insert_record(self::TABLE, ['name' => $name, 'value' => 0]);
         }
-        $DB->execute('UPDATE {' . self::TABLE . '} SET value = value + :delta WHERE name = :name',
-            ['delta' => $delta, 'name' => $name]);
+        $DB->execute(
+            'UPDATE {' . self::TABLE . '} SET value = value + :delta WHERE name = :name',
+            ['delta' => $delta, 'name' => $name]
+        );
         $newvalue = (int) $DB->get_field(self::TABLE, 'value', ['name' => $name]);
         $transaction->allow_commit();
         return $newvalue;

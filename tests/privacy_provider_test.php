@@ -165,7 +165,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertSame('2026-W40', $prefs->local_datacurso_heatmap_digestweek->value);
     }
 
-    /** Context discovery also finds a course where the user only has daily aggregate rows. */
+    /**
+     * Context discovery also finds a course where the user only has daily aggregate rows.
+     */
     public function test_get_contexts_for_userid_includes_daily_only_courses(): void {
         $generator = $this->getDataGenerator();
         $student = $generator->create_user();
@@ -178,7 +180,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertEquals([\context_course::instance($course->id)->id], array_values($contextids));
     }
 
-    /** Export includes the requesting user's daily aggregate rows, never another user's. */
+    /**
+     * Export includes the requesting user's daily aggregate rows, never another user's.
+     */
     public function test_export_user_data_includes_daily_rows(): void {
         $generator = $this->getDataGenerator();
         $student = $generator->create_user();
@@ -198,7 +202,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertFalse(property_exists($data->days[0], 'userid'));
     }
 
-    /** Deleting one user's data removes only that user's daily rows, others untouched. */
+    /**
+     * Deleting one user's data removes only that user's daily rows, others untouched.
+     */
     public function test_delete_data_for_user_removes_only_own_daily_rows(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -215,7 +221,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $kept->id]));
     }
 
-    /** Context-wide erasure also removes daily rows, scoped to that course only. */
+    /**
+     * Context-wide erasure also removes daily rows, scoped to that course only.
+     */
     public function test_delete_all_users_in_context_removes_daily_too(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -230,7 +238,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['id' => $kept->id]));
     }
 
-    /** User discovery also finds a user who only has daily aggregate rows in the course. */
+    /**
+     * User discovery also finds a user who only has daily aggregate rows in the course.
+     */
     public function test_get_users_in_context_includes_daily_only_users(): void {
         $generator = $this->getDataGenerator();
         $dailyonly = $generator->create_user();
@@ -242,7 +252,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertEquals([$dailyonly->id], array_values($users->get_userids()));
     }
 
-    /** Bulk erasure removes daily rows for approved users only, in the approved course. */
+    /**
+     * Bulk erasure removes daily rows for approved users only, in the approved course.
+     */
     public function test_delete_data_for_users_respects_approved_list_for_daily(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -274,7 +286,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         ]);
     }
 
-    /** Report-snapshots: context-wide erasure removes that course's snapshot + revision rows only. */
+    /**
+     * Report-snapshots: context-wide erasure removes that course's snapshot + revision rows only.
+     */
     public function test_delete_all_users_in_context_removes_snapshots_and_revision(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -292,7 +306,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $othercourse->id]));
     }
 
-    /** Report-snapshots: one user's erasure drops the course's snapshots and bumps its datarev. */
+    /**
+     * Report-snapshots: one user's erasure drops the course's snapshots and bumps its datarev.
+     */
     public function test_delete_data_for_user_invalidates_course_snapshots(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -304,8 +320,11 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->create_snapshot($othercourse->id);
         \local_datacurso_heatmap\local\course_revision::bump([$course->id]);
 
-        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap',
-            [\context_course::instance($course->id)->id]));
+        provider::delete_data_for_user(new approved_contextlist(
+            $student,
+            'local_datacurso_heatmap',
+            [\context_course::instance($course->id)->id]
+        ));
 
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
         $this->assertSame(2, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
@@ -325,22 +344,43 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->create_daily($course->id, $student->id);
         foreach ([$course->id, $othercourse->id] as $courseid) {
             foreach (['inst:last30', 'inst:prev30'] as $viewkey) {
-                \local_datacurso_heatmap\local\snapshot::persist((int) $courseid, 0, $viewkey, 'UTC', 0, 1, 0, 0, 'x',
-                    ['status' => 'active']);
+                \local_datacurso_heatmap\local\snapshot::persist(
+                    (int) $courseid,
+                    0,
+                    $viewkey,
+                    'UTC',
+                    0,
+                    1,
+                    0,
+                    0,
+                    'x',
+                    ['status' => 'active']
+                );
             }
         }
 
-        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap',
-            [\context_course::instance($course->id)->id]));
+        provider::delete_data_for_user(new approved_contextlist(
+            $student,
+            'local_datacurso_heatmap',
+            [\context_course::instance($course->id)->id]
+        ));
 
         $inst = $DB->sql_like('viewkey', ':p');
-        $this->assertSame(0, $DB->count_records_select('local_datacurso_heatmap_snap', "courseid = :c AND $inst",
-            ['c' => $course->id, 'p' => 'inst:%']));
-        $this->assertSame(2, $DB->count_records_select('local_datacurso_heatmap_snap', "courseid = :c AND $inst",
-            ['c' => $othercourse->id, 'p' => 'inst:%']));
+        $this->assertSame(0, $DB->count_records_select(
+            'local_datacurso_heatmap_snap',
+            "courseid = :c AND $inst",
+            ['c' => $course->id, 'p' => 'inst:%']
+        ));
+        $this->assertSame(2, $DB->count_records_select(
+            'local_datacurso_heatmap_snap',
+            "courseid = :c AND $inst",
+            ['c' => $othercourse->id, 'p' => 'inst:%']
+        ));
     }
 
-    /** Report-snapshots: bulk erasure in one course invalidates that course's snapshots too. */
+    /**
+     * Report-snapshots: bulk erasure in one course invalidates that course's snapshots too.
+     */
     public function test_delete_data_for_users_invalidates_course_snapshots(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -356,7 +396,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
     }
 
-    /** Without the snapshot schema (pre-bump live site), erasure entry points still work. */
+    /**
+     * Without the snapshot schema (pre-bump live site), erasure entry points still work.
+     */
     public function test_provider_noops_gracefully_without_snapshot_schema(): void {
         global $DB;
         $dbman = $DB->get_manager();
@@ -423,7 +465,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         }
     }
 
-    /** Context discovery is based on stored data, not current enrolment. */
+    /**
+     * Context discovery is based on stored data, not current enrolment.
+     */
     public function test_get_contexts_for_userid_only_returns_owned_courses(): void {
         $generator = $this->getDataGenerator();
         $student = $generator->create_user();
@@ -439,7 +483,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertEmpty(provider::get_contexts_for_userid($generator->create_user()->id)->get_contextids());
     }
 
-    /** Export honours both the requested user and the approved contexts. */
+    /**
+     * Export honours both the requested user and the approved contexts.
+     */
     public function test_export_user_data_uses_requested_user_not_session_user(): void {
         $generator = $this->getDataGenerator();
         $student = $generator->create_user();
@@ -470,7 +516,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertFalse($systemwriter->has_any_data());
     }
 
-    /** High-volume exports retain all events across bounded pages. */
+    /**
+     * High-volume exports retain all events across bounded pages.
+     */
     public function test_export_user_data_spans_pages_without_losing_records(): void {
         $generator = $this->getDataGenerator();
         $student = $generator->create_user();
@@ -491,7 +539,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertCount(501, array_unique($eventids));
     }
 
-    /** An empty approved list must not export anything. */
+    /**
+     * An empty approved list must not export anything.
+     */
     public function test_export_user_data_empty_approval(): void {
         $student = $this->getDataGenerator()->create_user();
         $course = $this->getDataGenerator()->create_course();
@@ -502,7 +552,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertFalse($writer->has_any_data());
     }
 
-    /** Single-user erasure cannot delete another user or unapproved course. */
+    /**
+     * Single-user erasure cannot delete another user or unapproved course.
+     */
     public function test_delete_data_for_user_respects_ownership_and_context(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -523,7 +575,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $keptcourse->id]));
     }
 
-    /** Context erasure applies only to courses, never the entire site. */
+    /**
+     * Context erasure applies only to courses, never the entire site.
+     */
     public function test_delete_all_users_validates_course_context(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -542,7 +596,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $kept->id]));
     }
 
-    /** User discovery is limited to the supplied course and has no duplicates. */
+    /**
+     * User discovery is limited to the supplied course and has no duplicates.
+     */
     public function test_get_users_in_context_validates_course(): void {
         $generator = $this->getDataGenerator();
         $student = $generator->create_user();
@@ -561,7 +617,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertEmpty($invalid->get_userids());
     }
 
-    /** Bulk erasure honours approved users, course, and empty approval. */
+    /**
+     * Bulk erasure honours approved users, course, and empty approval.
+     */
     public function test_delete_data_for_users_respects_approved_list(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -585,9 +643,17 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $keptcourse->id]));
     }
 
-    /** Create one intervention row, owned by the given sender. */
-    private function create_intervention(int $courseid, int $cmid, int $senderid, int $recipientcount = 3,
-            ?int $returnedcount = null, ?int $closedat = null): \stdClass {
+    /**
+     * Create one intervention row, owned by the given sender.
+     */
+    private function create_intervention(
+        int $courseid,
+        int $cmid,
+        int $senderid,
+        int $recipientcount = 3,
+        ?int $returnedcount = null,
+        ?int $closedat = null
+    ): \stdClass {
         global $DB;
         $record = (object) [
             'courseid' => $courseid,
@@ -604,7 +670,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         return $record;
     }
 
-    /** Create one intrecip row. */
+    /**
+     * Create one intrecip row.
+     */
     private function create_intrecip(int $interventionid, int $userid, ?int $returnedat = null): \stdClass {
         global $DB;
         $record = (object) [
@@ -705,16 +773,22 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         provider::delete_data_for_user(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
         $this->assertSame('0', $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $intervention->id]));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]),
-            'Deleting the SENDER must never touch an unrelated recipient row.');
+        $this->assertTrue(
+            $DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]),
+            'Deleting the SENDER must never touch an unrelated recipient row.'
+        );
 
         provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]),
-            'The intervention row itself is never deleted, only the recipient identity within it.');
+        $this->assertTrue(
+            $DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]),
+            'The intervention row itself is never deleted, only the recipient identity within it.'
+        );
     }
 
-    /** Bulk erasure (course-scoped) applies the same anonymize-sender / delete-recipient split. */
+    /**
+     * Bulk erasure (course-scoped) applies the same anonymize-sender / delete-recipient split.
+     */
     public function test_delete_data_for_users_anonymizes_sender_and_deletes_recipient_row(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -733,7 +807,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]));
     }
 
-    /** Course-context erasure removes only that course's intrecip rows, via their interventions. */
+    /**
+     * Course-context erasure removes only that course's intrecip rows, via their interventions.
+     */
     public function test_delete_all_users_in_context_removes_intrecip_for_that_course_only(): void {
         global $DB;
         $generator = $this->getDataGenerator();
@@ -752,11 +828,15 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $kept->id]));
         // The intervention rows stay as aggregates, but no longer name their sender.
         $this->assertSame('0', $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $intervention->id]));
-        $this->assertSame((string) $teacher->id,
-            $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $otherintervention->id]));
+        $this->assertSame(
+            (string) $teacher->id,
+            $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $otherintervention->id])
+        );
     }
 
-    /** get_users_in_context() finds both the sender and any still-open recipients. */
+    /**
+     * get_users_in_context() finds both the sender and any still-open recipients.
+     */
     public function test_get_users_in_context_includes_sender_and_recipients(): void {
         $generator = $this->getDataGenerator();
         $teacher = $generator->create_user();
@@ -890,7 +970,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         return $out;
     }
 
-    /** Export returns only the requesting user's rows of every table, only in approved courses. */
+    /**
+     * Export returns only the requesting user's rows of every table, only in approved courses.
+     */
     public function test_export_user_data_covers_every_table_for_two_users_in_two_courses(): void {
         [$users, $courses] = $this->seed_matrix();
         $context = \context_course::instance($courses[0]->id);
@@ -934,12 +1016,17 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         ], $this->matrix_remaining());
     }
 
-    /** One user's erasure in one course touches only that user's rows there. */
+    /**
+     * One user's erasure in one course touches only that user's rows there.
+     */
     public function test_delete_data_for_user_covers_every_table(): void {
         [$users, $courses] = $this->seed_matrix();
 
-        provider::delete_data_for_user(new approved_contextlist($users[0], 'local_datacurso_heatmap',
-            [\context_course::instance($courses[0]->id)->id]));
+        provider::delete_data_for_user(new approved_contextlist(
+            $users[0],
+            'local_datacurso_heatmap',
+            [\context_course::instance($courses[0]->id)->id]
+        ));
 
         $this->assertEquals([
             'logs' => $this->labels([[$courses[0], $users[1]], [$courses[1], $users[0]], [$courses[1], $users[1]]]),
@@ -951,12 +1038,17 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         ], $this->matrix_remaining());
     }
 
-    /** Bulk erasure of an approved list touches only those users, in the approved course. */
+    /**
+     * Bulk erasure of an approved list touches only those users, in the approved course.
+     */
     public function test_delete_data_for_users_covers_every_table(): void {
         [$users, $courses] = $this->seed_matrix();
 
-        provider::delete_data_for_users(new approved_userlist(\context_course::instance($courses[1]->id),
-            'local_datacurso_heatmap', [$users[1]->id]));
+        provider::delete_data_for_users(new approved_userlist(
+            \context_course::instance($courses[1]->id),
+            'local_datacurso_heatmap',
+            [$users[1]->id]
+        ));
 
         $this->assertEquals([
             'logs' => $this->labels([[$courses[0], $users[0]], [$courses[0], $users[1]], [$courses[1], $users[0]]]),
@@ -980,7 +1072,9 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         return [$teacher, $course, $this->create_intervention($course->id, 0, $teacher->id)];
     }
 
-    /** A user whose only data is a sent intervention is found, exported and erased like any other. */
+    /**
+     * A user whose only data is a sent intervention is found, exported and erased like any other.
+     */
     public function test_sender_only_user_is_discovered_exported_and_anonymised(): void {
         global $DB;
         [$teacher, $course, $intervention] = $this->seed_sender_only();
@@ -998,24 +1092,37 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertCount(1, $data->interventions);
 
         provider::delete_data_for_user(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
-        $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid',
-            ['id' => $intervention->id]));
+        $this->assertSame('0', (string) $DB->get_field(
+            'local_datacurso_heatmap_interventions',
+            'senderid',
+            ['id' => $intervention->id]
+        ));
         $this->assertEmpty(provider::get_contexts_for_userid($teacher->id)->get_contextids());
     }
 
-    /** Bulk erasure anonymises a sender-only user too. */
+    /**
+     * Bulk erasure anonymises a sender-only user too.
+     */
     public function test_delete_data_for_users_anonymises_a_sender_only_user(): void {
         global $DB;
         [$teacher, $course, $intervention] = $this->seed_sender_only();
 
-        provider::delete_data_for_users(new approved_userlist(\context_course::instance($course->id),
-            'local_datacurso_heatmap', [$teacher->id]));
+        provider::delete_data_for_users(new approved_userlist(
+            \context_course::instance($course->id),
+            'local_datacurso_heatmap',
+            [$teacher->id]
+        ));
 
-        $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid',
-            ['id' => $intervention->id]));
+        $this->assertSame('0', (string) $DB->get_field(
+            'local_datacurso_heatmap_interventions',
+            'senderid',
+            ['id' => $intervention->id]
+        ));
     }
 
-    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    /**
+     * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
         $dbman = $DB->get_manager();

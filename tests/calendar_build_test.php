@@ -48,7 +48,9 @@ final class calendar_build_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** A course + one trackable student, with `mincohortsize` relaxed to 1 so results are never suppressed. */
+    /**
+     * A course + one trackable student, with `mincohortsize` relaxed to 1 so results are never suppressed.
+     */
     private function course_with_one_student(): array {
         set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
@@ -57,7 +59,9 @@ final class calendar_build_test extends \advanced_testcase {
         return [$course, $student];
     }
 
-    /** Insert one hourly aggregate row. */
+    /**
+     * Insert one hourly aggregate row.
+     */
     private function insert_hourly(int $courseid, int $groupid, int $hourstart, int $activeusers): void {
         global $DB;
         $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
@@ -69,7 +73,9 @@ final class calendar_build_test extends \advanced_testcase {
         ]);
     }
 
-    /** Insert one daily aggregate row (used by {@see calendar::daily_trend()}). */
+    /**
+     * Insert one daily aggregate row (used by {@see calendar::daily_trend()}).
+     */
     private function insert_daily(int $courseid, int $userid, int $day): void {
         global $DB;
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
@@ -87,7 +93,9 @@ final class calendar_build_test extends \advanced_testcase {
         ]);
     }
 
-    /** A range of at most 31 days returns one row per REAL date, with exact (never averaged) counts. */
+    /**
+     * A range of at most 31 days returns one row per REAL date, with exact (never averaged) counts.
+     */
     public function test_short_range_uses_date_mode_with_one_row_per_real_date(): void {
         $this->resetAfterTest();
         [$course] = $this->course_with_one_student();
@@ -120,7 +128,9 @@ final class calendar_build_test extends \advanced_testcase {
         $this->assertTrue($othercell['nodata']);
     }
 
-    /** An hour the aggregator already processed without any activity is a real 0, not "no data". */
+    /**
+     * An hour the aggregator already processed without any activity is a real 0, not "no data".
+     */
     public function test_processed_hour_without_activity_is_zero_not_nodata(): void {
         $this->resetAfterTest();
         [$course] = $this->course_with_one_student();
@@ -164,7 +174,9 @@ final class calendar_build_test extends \advanced_testcase {
         $this->assertCount(calendar::MAX_RANGE_DAYS, $result['grid']);
     }
 
-    /** A range of exactly 31 days is untouched; a longer one is clamped to exactly 31 rows. */
+    /**
+     * A range of exactly 31 days is untouched; a longer one is clamped to exactly 31 rows.
+     */
     public function test_31_days_is_the_boundary_before_clamping_kicks_in(): void {
         $this->resetAfterTest();
         [$course] = $this->course_with_one_student();
@@ -180,7 +192,9 @@ final class calendar_build_test extends \advanced_testcase {
         $this->assertCount(31, $result32['grid']);
     }
 
-    /** The daily trend counts DISTINCT active students per day, with an explicit 0 on a quiet day. */
+    /**
+     * The daily trend counts DISTINCT active students per day, with an explicit 0 on a quiet day.
+     */
     public function test_daily_trend_counts_distinct_users_per_day_including_zero_days(): void {
         $this->resetAfterTest();
         [$course, $student] = $this->course_with_one_student();
@@ -213,7 +227,9 @@ final class calendar_build_test extends \advanced_testcase {
         $this->assertSame(1, $result['days'][2]['count']);
     }
 
-    /** The daily trend is suppressed (k-anonymity) exactly like the grid, below the cohort floor. */
+    /**
+     * The daily trend is suppressed (k-anonymity) exactly like the grid, below the cohort floor.
+     */
     public function test_daily_trend_is_suppressed_below_the_cohort_floor(): void {
         $this->resetAfterTest();
         set_config('mincohortsize', 5, 'local_datacurso_heatmap');

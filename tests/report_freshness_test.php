@@ -49,12 +49,20 @@ final class report_freshness_test extends \advanced_testcase {
     private function serve_fresh_snapshot(): \stdClass {
         $course = $this->getDataGenerator()->create_course();
         $window = viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0,
-            fn() => ['population' => 5, 'suppressed' => false, 'metrics' => []]);
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 5, 'suppressed' => false, 'metrics' => []]
+        );
         return $course;
     }
 
-    /** A snapshot built now on top of a 3 day old aggregation reads as about 3 days. */
+    /**
+     * A snapshot built now on top of a 3 day old aggregation reads as about 3 days.
+     */
     public function test_label_follows_an_old_aggregation_even_when_the_snapshot_is_new(): void {
         $this->serve_fresh_snapshot();
         state::set('lastrun', time() - (3 * DAYSECS));
@@ -64,7 +72,9 @@ final class report_freshness_test extends \advanced_testcase {
         $this->assertStringContainsString('3 days', $freshness['freshnesstext']);
     }
 
-    /** A recent aggregation does not hide an old snapshot: the older of the two wins. */
+    /**
+     * A recent aggregation does not hide an old snapshot: the older of the two wins.
+     */
     public function test_label_uses_the_snapshot_age_when_it_is_older_than_the_aggregation(): void {
         global $DB;
         $course = $this->serve_fresh_snapshot();
@@ -79,7 +89,9 @@ final class report_freshness_test extends \advanced_testcase {
         $this->assertStringContainsString('2 hours', $freshness['freshnesstext']);
     }
 
-    /** Within the last hour the label counts minutes, from the aggregation time. */
+    /**
+     * Within the last hour the label counts minutes, from the aggregation time.
+     */
     public function test_label_counts_minutes_from_the_aggregation(): void {
         $this->serve_fresh_snapshot();
         state::set('lastrun', time() - (10 * MINSECS));
@@ -89,14 +101,18 @@ final class report_freshness_test extends \advanced_testcase {
         $this->assertSame(get_string('snapshotageminutes', 'local_datacurso_heatmap', 10), $freshness['freshnesstext']);
     }
 
-    /** With no aggregation ever recorded, no age is claimed and the caller shows "unknown". */
+    /**
+     * With no aggregation ever recorded, no age is claimed and the caller shows "unknown".
+     */
     public function test_no_label_before_the_first_aggregation(): void {
         $this->serve_fresh_snapshot();
 
         $this->assertSame([], report_page::freshness());
     }
 
-    /** The helper never reports data newer than the snapshot or the last merge allow. */
+    /**
+     * The helper never reports data newer than the snapshot or the last merge allow.
+     */
     public function test_state_data_current_as_of(): void {
         $now = time();
         $this->assertSame(0, state::data_current_as_of($now));

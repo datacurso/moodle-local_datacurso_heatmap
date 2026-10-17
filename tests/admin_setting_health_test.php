@@ -53,7 +53,9 @@ final class admin_setting_health_test extends \advanced_testcase {
         parent::setUpBeforeClass();
     }
 
-    /** get_setting()/write_setting() never touch config: both are cheap, stable no-ops. */
+    /**
+     * get_setting()/write_setting() never touch config: both are cheap, stable no-ops.
+     */
     public function test_get_setting_and_write_setting_are_cheap_noops(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting();
@@ -89,7 +91,9 @@ final class admin_setting_health_test extends \advanced_testcase {
         }
     }
 
-    /** output_html() is the one place that lazily calls health::summary() and renders its result. */
+    /**
+     * output_html() is the one place that lazily calls health::summary() and renders its result.
+     */
     public function test_output_html_renders_the_panel(): void {
         $this->resetAfterTest();
         state::set('lastrun', time() - 60);
@@ -105,7 +109,9 @@ final class admin_setting_health_test extends \advanced_testcase {
         );
     }
 
-    /** With the schema absent, output_html() still degrades gracefully (matches health::summary()). */
+    /**
+     * With the schema absent, output_html() still degrades gracefully (matches health::summary()).
+     */
     public function test_output_html_degrades_gracefully_without_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -124,7 +130,11 @@ final class admin_setting_health_test extends \advanced_testcase {
         }
     }
 
-    /** @return setting_health A fresh instance, as settings.php constructs it. */
+    /**
+     * Build the setting under test.
+     *
+     * @return setting_health A fresh instance, as settings.php constructs it.
+     */
     private function make_setting(): setting_health {
         return new setting_health(
             'local_datacurso_heatmap/healthpanel',
@@ -132,7 +142,9 @@ final class admin_setting_health_test extends \advanced_testcase {
         );
     }
 
-    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    /**
+     * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
         $dbman = $DB->get_manager();

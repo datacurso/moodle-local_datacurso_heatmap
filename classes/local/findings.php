@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Deterministic finding rules: every rule is plain SQL/PHP over
  * {@see \local_datacurso_heatmap\local\report}'s aggregate queries — never raw logs or the
@@ -121,8 +119,14 @@ final class findings {
         // Before that (pre-bump on the live site, or the kill switch off), this is the SAME
         // MUC-cached path as before the snapshot layer existed.
         if (snapshot::available() || snapshot::building()) {
-            return snapshot::fetch('findings', $course, $start, $end, $groupid,
-                fn() => self::compute_uncached($course, $start, $end, $groupid));
+            return snapshot::fetch(
+                'findings',
+                $course,
+                $start,
+                $end,
+                $groupid,
+                fn() => self::compute_uncached($course, $start, $end, $groupid)
+            );
         }
 
         // {@see self::low_scroll()} previously bypassed every cache (it queries the daily

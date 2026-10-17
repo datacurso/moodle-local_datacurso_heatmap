@@ -37,6 +37,8 @@ use local_datacurso_heatmap\output\health_panel;
  */
 final class setting_health extends \admin_setting {
     /**
+     * Constructor.
+     *
      * @param string $name Setting name (e.g. 'local_datacurso_heatmap/healthpanel').
      * @param string $visiblename Localized tab/section label used for admin search matching.
      */

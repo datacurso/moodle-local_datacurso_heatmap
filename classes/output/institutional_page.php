@@ -22,8 +22,6 @@ use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\state;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Institutional view page (institutional-view R1-R11): builds the template context for
  * `institutional.mustache` from one {@see rollup::subtree()} read and one paginated own-course
@@ -60,6 +58,8 @@ final class institutional_page implements \renderable, \templatable {
     private string $statusfilter;
 
     /**
+     * Constructor.
+     *
      * @param \core_course_category $category Category to view (id 0 for the site).
      * @param int $userid Viewer id.
      * @param int $page Zero-based own-course page (clamped to >= 0).

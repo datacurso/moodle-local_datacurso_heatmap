@@ -33,6 +33,14 @@ final class institutional_exported_event_test extends \advanced_testcase {
         $this->resetAfterTest();
     }
 
+    /**
+     * Create the exported event for a category.
+     *
+     * @param \context $context Event context.
+     * @param int $categoryid Exported category id.
+     * @param string $format Export format.
+     * @return institutional_exported
+     */
     private function create_event(\context $context, int $categoryid, string $format): institutional_exported {
         return institutional_exported::create([
             'context' => $context,

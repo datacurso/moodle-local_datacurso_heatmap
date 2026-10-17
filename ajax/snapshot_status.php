@@ -61,8 +61,12 @@ try {
     $filter = \local_datacurso_heatmap\local\report::group_filter($course, $groupidparam);
 
     $result = \local_datacurso_heatmap\local\snapshot::status(
-        $courseid, $filter['groupid'], array_values($keys), $since,
-        \core_date::get_user_timezone_object(), current_language()
+        $courseid,
+        $filter['groupid'],
+        array_values($keys),
+        $since,
+        \core_date::get_user_timezone_object(),
+        current_language()
     );
     echo json_encode($result);
 } catch (\Throwable $exception) {

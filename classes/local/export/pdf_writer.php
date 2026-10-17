@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Renders a neutral {@see document} into a real PDF file using {@see \pdf} (TCPDF) primitives:
  * Cell/MultiCell only, never writeHTML. A4 landscape, a repeated column-header row on

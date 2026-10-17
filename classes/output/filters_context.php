@@ -48,7 +48,12 @@ final class filters_context {
      * @return string Absolute URL, with `#dchm-tab=<tabname>` already appended.
      */
     public static function preset_url(
-        int $courseid, array $allparams, string $prefix, string $tabname, string $from, string $to
+        int $courseid,
+        array $allparams,
+        string $prefix,
+        string $tabname,
+        string $from,
+        string $to
     ): string {
         $params = ['courseid' => $courseid];
         foreach ($allparams as $name => $value) {
@@ -77,7 +82,13 @@ final class filters_context {
      *               clampednotice: string}
      */
     public static function period_context(
-        string $prefix, string $tabname, array $presets, array $labels, array $dates, array $allparams, int $courseid
+        string $prefix,
+        string $tabname,
+        array $presets,
+        array $labels,
+        array $dates,
+        array $allparams,
+        int $courseid
     ): array {
         $periodpresets = [];
         $presetkeys = ['7', '30', 'all'];
@@ -90,7 +101,12 @@ final class filters_context {
                 'to' => $range['to'],
                 'capped' => !empty($range['capped']),
                 'href' => self::preset_url(
-                    $courseid, $allparams, $prefix, $tabname, $range['from'], $range['to']
+                    $courseid,
+                    $allparams,
+                    $prefix,
+                    $tabname,
+                    $range['from'],
+                    $range['to']
                 ),
                 // Mustache has no "is this the last item" built-in: precomputed here so the template
                 // can skip the " · " separator after the final link (templates/tabfilters.mustache).
@@ -411,7 +427,8 @@ final class filters_context {
             // Report-export change: the "Descargar" card's own export.php target, one per tab
             // (export.php's own `tab` param mirrors this partial's `tabname`, never `prefix`).
             'exporturl' => (new \moodle_url(
-                '/local/datacurso_heatmap/export.php', ['courseid' => $courseid, 'tab' => $tabname]
+                '/local/datacurso_heatmap/export.php',
+                ['courseid' => $courseid, 'tab' => $tabname]
             ))->out(false),
             'exportdisabled' => $exportdisabled,
             'cmpsort' => $cmpsort,

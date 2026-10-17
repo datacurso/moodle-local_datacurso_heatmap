@@ -47,6 +47,8 @@ final class setting_availability extends \admin_setting {
     private string $kind;
 
     /**
+     * Constructor.
+     *
      * @param string $name Full setting name, e.g. 'local_datacurso_heatmap/courseavailability'.
      * @param string $visiblename Localized card title (rendered as the card header's bold title).
      * @param string $description Localized card subtitle (rendered as the card header's grey text).
@@ -58,6 +60,8 @@ final class setting_availability extends \admin_setting {
     }
 
     /**
+     * Read the stored mode and selected ids.
+     *
      * @return array{mode:string,ids:int[]}|null Null before this setting is ever saved.
      */
     public function get_setting() {
@@ -73,6 +77,8 @@ final class setting_availability extends \admin_setting {
     }
 
     /**
+     * Default value of this setting.
+     *
      * @return array{mode:string,ids:int[]} The pre-feature-parity default: every course/category
      *         available, nothing selected.
      */
@@ -176,7 +182,7 @@ final class setting_availability extends \admin_setting {
             return $ids;
         }
         $table = $this->kind === 'course' ? 'course' : 'course_categories';
-        list($insql, $inparams) = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
+        [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
         $ids = array_map('intval', $DB->get_fieldset_select($table, 'id', "id $insql", $inparams));
         sort($ids);
         return $ids;
@@ -219,11 +225,13 @@ final class setting_availability extends \admin_setting {
         }
 
         $options = [];
-        foreach ([
+        foreach (
+            [
             'all' => 'ok',
             'hide' => 'hide',
             'only' => 'only',
-        ] as $optionmode => $tone) {
+            ] as $optionmode => $tone
+        ) {
             $options[] = [
                 'mode' => $optionmode,
                 'tone' => $tone,

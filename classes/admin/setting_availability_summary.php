@@ -44,6 +44,8 @@ final class setting_availability_summary extends \admin_setting {
     private const EFFECT_KEYS = ['tracking', 'notice', 'history', 'override', 'skipped', 'lag'];
 
     /**
+     * Constructor.
+     *
      * @param string $name Setting name, e.g. 'local_datacurso_heatmap/availabilitysummary'.
      * @param string $visiblename Localized label used for admin search matching only.
      */
@@ -52,12 +54,20 @@ final class setting_availability_summary extends \admin_setting {
         $this->nosave = true;
     }
 
-    /** @return string Always '': nothing is ever stored under this key. */
+    /**
+     * Nothing is stored for this read-only setting.
+     *
+     * @return string Always '': nothing is ever stored under this key.
+     */
     public function get_setting() {
         return '';
     }
 
-    /** @return string Always '' (success): nothing is ever saved under this key. */
+    /**
+     * Nothing is saved for this read-only setting.
+     *
+     * @return string Always '' (success): nothing is ever saved under this key.
+     */
     public function write_setting($data) {
         return '';
     }

@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Intervention candidate lists and the send/revalidation pipeline.
  *
@@ -276,8 +274,12 @@ final class intervention {
             throw new \moodle_exception('nointerventionrecipients', 'local_datacurso_heatmap');
         }
         if (count($recipientids) > config::intervention_max_recipients()) {
-            throw new \moodle_exception('toomanyinterventionrecipients', 'local_datacurso_heatmap',
-                '', config::intervention_max_recipients());
+            throw new \moodle_exception(
+                'toomanyinterventionrecipients',
+                'local_datacurso_heatmap',
+                '',
+                config::intervention_max_recipients()
+            );
         }
 
         self::check_rate_limits($course->id, $cmid, $criterion);

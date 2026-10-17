@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Builds the report's own, format-agnostic course map: a tree of sections and course modules
  * derived purely from {@see get_fast_modinfo()}, never from the course format's own HTML

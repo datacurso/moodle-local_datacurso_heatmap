@@ -74,10 +74,12 @@ final class ingestor {
         global $USER;
 
         $context = \context_course::instance($courseid);
-        if ($courseid == SITEID || !isloggedin() || isguestuser() || is_role_switched($courseid) || !empty($USER->suspended) ||
+        if (
+            $courseid == SITEID || !isloggedin() || isguestuser() || is_role_switched($courseid) || !empty($USER->suspended) ||
                 !empty($USER->deleted) || !is_enrolled($context, $USER, '', true) ||
                 !has_capability('local/datacurso_heatmap:track', $context) ||
-                has_capability('local/datacurso_heatmap:viewreport', $context)) {
+                has_capability('local/datacurso_heatmap:viewreport', $context)
+        ) {
             throw new \required_capability_exception($context, 'local/datacurso_heatmap:track', 'nopermissions', '');
         }
         return $context;
@@ -204,17 +206,23 @@ final class ingestor {
      * @return \stdClass Safe record.
      */
     private static function validate_event($event, int $courseid, int $userid, int $now, array $modules): \stdClass {
-        if (!is_array($event) || !isset($event['eventid'], $event['event_type'], $event['value']) ||
+        if (
+            !is_array($event) || !isset($event['eventid'], $event['event_type'], $event['value']) ||
                 !array_key_exists('cmid', $event) || !is_string($event['eventid']) ||
-                !preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i',
-                    $event['eventid']) ||
+                !preg_match(
+                    '/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i',
+                    $event['eventid']
+                ) ||
                 !is_string($event['event_type']) || !array_key_exists($event['event_type'], self::EVENT_CATEGORY) ||
-                (!is_int($event['value']) && !is_float($event['value'])) || !is_finite((float) $event['value'])) {
+                (!is_int($event['value']) && !is_float($event['value'])) || !is_finite((float) $event['value'])
+        ) {
             throw new \invalid_parameter_exception('Invalid heatmap event.');
         }
 
-        if (array_key_exists('element_selector', $event) &&
-                (!is_string($event['element_selector']) || strlen($event['element_selector']) > 255)) {
+        if (
+            array_key_exists('element_selector', $event) &&
+                (!is_string($event['element_selector']) || strlen($event['element_selector']) > 255)
+        ) {
             throw new \invalid_parameter_exception('Invalid heatmap selector.');
         }
 
@@ -226,8 +234,10 @@ final class ingestor {
             // is no course-page equivalent the way scroll/time have one.
             throw new \invalid_parameter_exception('Invalid heatmap activity.');
         }
-        if ($cmid !== null && (!is_int($cmid) || $cmid <= 0 || !isset($modules[$cmid]) ||
-                !$modules[$cmid]->uservisible || $modules[$cmid]->deletioninprogress)) {
+        if (
+            $cmid !== null && (!is_int($cmid) || $cmid <= 0 || !isset($modules[$cmid]) ||
+                !$modules[$cmid]->uservisible || $modules[$cmid]->deletioninprogress)
+        ) {
             throw new \invalid_parameter_exception('Invalid heatmap activity.');
         }
 
@@ -235,8 +245,10 @@ final class ingestor {
         // coarse category -- never a selector, DOM path or text content -- is ever accepted.
         $elementkind = null;
         if ($isfrustration) {
-            if (!isset($event['element_kind']) || !is_string($event['element_kind']) ||
-                    !in_array($event['element_kind'], \local_datacurso_heatmap\local\config::VALID_ELEMENT_KINDS, true)) {
+            if (
+                !isset($event['element_kind']) || !is_string($event['element_kind']) ||
+                    !in_array($event['element_kind'], \local_datacurso_heatmap\local\config::VALID_ELEMENT_KINDS, true)
+            ) {
                 throw new \invalid_parameter_exception('Invalid heatmap element kind.');
             }
             $elementkind = $event['element_kind'];
@@ -246,12 +258,14 @@ final class ingestor {
         }
 
         $value = (float) $event['value'];
-        if (($event['event_type'] === 'click' && ($cmid === null || $value !== 1.0)) ||
+        if (
+            ($event['event_type'] === 'click' && ($cmid === null || $value !== 1.0)) ||
                 ($event['event_type'] === 'scroll' && ($value < 0 || $value > 100)) ||
                 ($event['event_type'] === 'time' && ($value < 0.01 || $value > self::MAX_TIME_VALUE)) ||
                 ($event['event_type'] === 'rageclick' &&
                     ($value < self::MIN_RAGE_CLICKS || $value > self::MAX_RAGE_CLICKS)) ||
-                ($event['event_type'] === 'deadclick' && $value !== 1.0)) {
+                ($event['event_type'] === 'deadclick' && $value !== 1.0)
+        ) {
             throw new \invalid_parameter_exception('Invalid heatmap value.');
         }
 

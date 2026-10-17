@@ -46,7 +46,9 @@ final class report_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Date filters use an exclusive end and reject invalid input. */
+    /**
+     * Date filters use an exclusive end and reject invalid input.
+     */
     public function test_date_filters(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -71,7 +73,9 @@ final class report_test extends \advanced_testcase {
         $this->assertSame(180, (int) round(($filters['end'] - $filters['start']) / DAYSECS));
     }
 
-    /** A range within the cap is never clamped. */
+    /**
+     * A range within the cap is never clamped.
+     */
     public function test_date_range_within_the_cap_is_not_clamped(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -80,7 +84,9 @@ final class report_test extends \advanced_testcase {
         $this->assertSame('2026-01-01', $filters['from']);
     }
 
-    /** An end before the beginning is invalid. */
+    /**
+     * An end before the beginning is invalid.
+     */
     public function test_reversed_date_filters(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -88,7 +94,9 @@ final class report_test extends \advanced_testcase {
         report::date_filters('2026-09-02', '2026-09-01');
     }
 
-    /** Groups from another course can never be used as a filter. */
+    /**
+     * Groups from another course can never be used as a filter.
+     */
     public function test_foreign_course_group_is_rejected(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -99,7 +107,9 @@ final class report_test extends \advanced_testcase {
         report::get_data($course, time() - 60, time() + 60, $group->id);
     }
 
-    /** Reports isolate courses and keep page metrics separate from modules. */
+    /**
+     * Reports isolate courses and keep page metrics separate from modules.
+     */
     public function test_aggregates_and_course_isolation(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -122,7 +132,9 @@ final class report_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('userid', $data['modules'][0]);
     }
 
-    /** A course with no daily rows at all (before the first aggregator run) returns zeros. */
+    /**
+     * A course with no daily rows at all (before the first aggregator run) returns zeros.
+     */
     public function test_no_aggregates_returns_zeroed_data(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -132,7 +144,9 @@ final class report_test extends \advanced_testcase {
         $this->assertSame(0.0, $data['page']['seconds']);
     }
 
-    /** A viewreport holder's own activity is never counted, even if daily rows exist for them. */
+    /**
+     * A viewreport holder's own activity is never counted, even if daily rows exist for them.
+     */
     public function test_viewreport_holder_own_activity_excluded(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -188,7 +202,9 @@ final class report_test extends \advanced_testcase {
         }
     }
 
-    /** A cache hit is reused until the aggregation revision changes. */
+    /**
+     * A cache hit is reused until the aggregation revision changes.
+     */
     public function test_cache_invalidates_only_on_aggregation_revision(): void {
         global $DB;
         $this->resetAfterTest();
@@ -220,7 +236,9 @@ final class report_test extends \advanced_testcase {
         $this->assertSame(999.0, $fresh['page']['seconds'], 'a bumped aggrevision must bust the cache');
     }
 
-    /** Separate groups never expose all users to a restricted teacher. */
+    /**
+     * Separate groups never expose all users to a restricted teacher.
+     */
     public function test_separate_groups_restrict_teacher(): void {
         global $DB;
         $this->resetAfterTest();
@@ -255,7 +273,9 @@ final class report_test extends \advanced_testcase {
         report::get_data($course, time() - 60, time() + 60, $second->id);
     }
 
-    /** A restricted teacher without groups gets no rows. */
+    /**
+     * A restricted teacher without groups gets no rows.
+     */
     public function test_separate_groups_without_membership_returns_empty(): void {
         global $DB;
         $this->resetAfterTest();
@@ -273,7 +293,9 @@ final class report_test extends \advanced_testcase {
         $this->assertSame([], $data['modules']);
     }
 
-    /** Matrix: separate groups and a cohort filter compose. */
+    /**
+     * Matrix: separate groups and a cohort filter compose.
+     */
     public function test_matrix_group_and_cohort_combined(): void {
         global $DB;
         $this->resetAfterTest();
@@ -307,7 +329,9 @@ final class report_test extends \advanced_testcase {
         $this->assertSame(2, $matrix['metrics'][$activity->cmid]['views']);
     }
 
-    /** Matrix never filters by the viewing teacher's own uservisible. */
+    /**
+     * Matrix never filters by the viewing teacher's own uservisible.
+     */
     public function test_matrix_includes_hidden_activity_data(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -322,7 +346,9 @@ final class report_test extends \advanced_testcase {
         $this->assertSame(7, $matrix['metrics'][$activity->cmid]['views']);
     }
 
-    /** A population below the k-anonymity floor is suppressed with a true count, no metrics. */
+    /**
+     * A population below the k-anonymity floor is suppressed with a true count, no metrics.
+     */
     public function test_matrix_suppressed_under_k_anonymity(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -338,7 +364,9 @@ final class report_test extends \advanced_testcase {
         $this->assertSame([], $matrix['metrics']);
     }
 
-    /** A cm with zero rows in the period never appears in `metrics`. */
+    /**
+     * A cm with zero rows in the period never appears in `metrics`.
+     */
     public function test_matrix_omits_cm_with_no_rows(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -355,7 +383,9 @@ final class report_test extends \advanced_testcase {
         $this->assertArrayNotHasKey($untouched->cmid, $matrix['metrics']);
     }
 
-    /** An invalid cohort argument is rejected before any query runs. */
+    /**
+     * An invalid cohort argument is rejected before any query runs.
+     */
     public function test_matrix_rejects_invalid_cohort(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -364,7 +394,9 @@ final class report_test extends \advanced_testcase {
         report::matrix($course, time() - 60, time() + 60, 0, 'bogus');
     }
 
-    /** matrix() also falls back to raw logs before the daily table exists, matching get_data()'s own fallback pattern. */
+    /**
+     * matrix() also falls back to raw logs before the daily table exists, matching get_data()'s own fallback pattern.
+     */
     public function test_matrix_falls_back_to_raw_logs_without_daily_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -426,10 +458,16 @@ final class report_test extends \advanced_testcase {
 
         $this->assertFalse($matrix['suppressed']);
         $this->assertSame(3, $matrix['population']);
-        $this->assertSame(3, $matrix['metrics'][$activity->cmid]['reach'],
-            'All three students must be counted, not just one surviving a first-column key collision.');
-        $this->assertSame(9, $matrix['metrics'][$activity->cmid]['views'],
-            'Views must be the SUM across all three students (2 + 3 + 4), not one student\'s value.');
+        $this->assertSame(
+            3,
+            $matrix['metrics'][$activity->cmid]['reach'],
+            'All three students must be counted, not just one surviving a first-column key collision.'
+        );
+        $this->assertSame(
+            9,
+            $matrix['metrics'][$activity->cmid]['views'],
+            'Views must be the SUM across all three students (2 + 3 + 4), not one student\'s value.'
+        );
     }
 
     /**
@@ -478,10 +516,16 @@ final class report_test extends \advanced_testcase {
             $matrix = report::matrix($course, time() - 60, time() + 60);
 
             $this->assertFalse($matrix['suppressed']);
-            $this->assertSame(3, $matrix['metrics'][$activity->cmid]['reach'],
-                'All three students must be counted, not just one surviving a first-column key collision.');
-            $this->assertSame(array_sum($clickcounts), $matrix['metrics'][$activity->cmid]['clicks'],
-                'Clicks must be the SUM across all three students (1 + 2 + 3), not one student\'s value.');
+            $this->assertSame(
+                3,
+                $matrix['metrics'][$activity->cmid]['reach'],
+                'All three students must be counted, not just one surviving a first-column key collision.'
+            );
+            $this->assertSame(
+                array_sum($clickcounts),
+                $matrix['metrics'][$activity->cmid]['clicks'],
+                'Clicks must be the SUM across all three students (1 + 2 + 3), not one student\'s value.'
+            );
         } finally {
             $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
@@ -529,8 +573,11 @@ final class report_test extends \advanced_testcase {
 
             $this->assertFalse($matrix['suppressed']);
             $this->assertSame(1001, $matrix['population']);
-            $this->assertSame(1, $matrix['metrics'][$activity->cmid]['clicks'],
-                'The last-created student\'s click must survive, regardless of which 1000-id chunk they fall in.');
+            $this->assertSame(
+                1,
+                $matrix['metrics'][$activity->cmid]['clicks'],
+                'The last-created student\'s click must survive, regardless of which 1000-id chunk they fall in.'
+            );
         } finally {
             $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
@@ -573,8 +620,11 @@ final class report_test extends \advanced_testcase {
             $bundle = report::matrix_bundle($course, time() - 60, time() + 60);
 
             $this->assertSame(1001, $bundle['all']['population']);
-            $this->assertSame(1, $bundle['all']['metrics'][$activity->cmid]['clicks'],
-                'The last-created student\'s click must survive the chunked union query.');
+            $this->assertSame(
+                1,
+                $bundle['all']['metrics'][$activity->cmid]['clicks'],
+                'The last-created student\'s click must survive the chunked union query.'
+            );
         } finally {
             $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
@@ -665,7 +715,9 @@ final class report_test extends \advanced_testcase {
         $item->update_final_grade($userid, $grade, 'test');
     }
 
-    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    /**
+     * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
         $dbman = $DB->get_manager();

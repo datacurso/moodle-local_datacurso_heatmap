@@ -57,7 +57,15 @@ try {
 
     $range = \local_datacurso_heatmap\local\report::date_filters($from, $to);
     $result = \local_datacurso_heatmap\local\intervention::send(
-        $course, $cmid, $criterion, $range['start'], $range['end'], $groupid, $userids, $subject, $body
+        $course,
+        $cmid,
+        $criterion,
+        $range['start'],
+        $range['end'],
+        $groupid,
+        $userids,
+        $subject,
+        $body
     );
 
     echo json_encode(['success' => true] + $result);

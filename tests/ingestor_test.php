@@ -37,7 +37,9 @@ final class ingestor_test extends \advanced_testcase {
     /** @var \stdClass Activity fixture. */
     private \stdClass $activity;
 
-    /** Set up an enrolled student and visible activity. */
+    /**
+     * Set up an enrolled student and visible activity.
+     */
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
@@ -65,7 +67,9 @@ final class ingestor_test extends \advanced_testcase {
         ];
     }
 
-    /** The browser cannot choose the user, timestamp or stored selector. */
+    /**
+     * The browser cannot choose the user, timestamp or stored selector.
+     */
     public function test_server_owns_identity_and_selector(): void {
         global $DB;
 
@@ -81,7 +85,9 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertGreaterThanOrEqual($before, $record->timecreated);
     }
 
-    /** Course-level scroll and time events use a canonical non-identifying selector. */
+    /**
+     * Course-level scroll and time events use a canonical non-identifying selector.
+     */
     public function test_course_level_events_and_boundaries(): void {
         global $DB;
 
@@ -100,7 +106,9 @@ final class ingestor_test extends \advanced_testcase {
         }
     }
 
-    /** Invalid values reject the entire batch, not just the bad event. */
+    /**
+     * Invalid values reject the entire batch, not just the bad event.
+     */
     public function test_invalid_events_are_atomic(): void {
         global $DB;
 
@@ -132,7 +140,9 @@ final class ingestor_test extends \advanced_testcase {
         }
     }
 
-    /** The number of events is bounded before any insert occurs. */
+    /**
+     * The number of events is bounded before any insert occurs.
+     */
     public function test_batch_limit(): void {
         $events = [];
         for ($number = 1; $number <= 101; $number++) {
@@ -142,18 +152,24 @@ final class ingestor_test extends \advanced_testcase {
         ingestor::save_batch($this->course->id, $events);
     }
 
-    /** Empty batches are harmless. */
+    /**
+     * Empty batches are harmless.
+     */
     public function test_empty_batch(): void {
         $this->assertSame(0, ingestor::save_batch($this->course->id, []));
     }
 
-    /** A list is required, not an associative JSON object. */
+    /**
+     * A list is required, not an associative JSON object.
+     */
     public function test_associative_batch_rejected(): void {
         $this->expectException(\invalid_parameter_exception::class);
         ingestor::save_batch($this->course->id, ['event' => $this->event()]);
     }
 
-    /** Cross-course module identifiers must not enter the selected course. */
+    /**
+     * Cross-course module identifiers must not enter the selected course.
+     */
     public function test_outsider_module_rejected(): void {
         $course = $this->getDataGenerator()->create_course();
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
@@ -163,7 +179,9 @@ final class ingestor_test extends \advanced_testcase {
         ingestor::save_batch($this->course->id, [$event]);
     }
 
-    /** Hidden activities are not accessible tracking targets for students. */
+    /**
+     * Hidden activities are not accessible tracking targets for students.
+     */
     public function test_hidden_module_rejected(): void {
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id, 'visible' => 0]);
         $event = $this->event();
@@ -172,7 +190,9 @@ final class ingestor_test extends \advanced_testcase {
         ingestor::save_batch($this->course->id, [$event]);
     }
 
-    /** Activities pending asynchronous deletion cannot receive new interactions. */
+    /**
+     * Activities pending asynchronous deletion cannot receive new interactions.
+     */
     public function test_deleting_module_rejected(): void {
         global $DB;
 
@@ -182,14 +202,18 @@ final class ingestor_test extends \advanced_testcase {
         ingestor::save_batch($this->course->id, [$this->event()]);
     }
 
-    /** Users not actively enrolled cannot contribute data. */
+    /**
+     * Users not actively enrolled cannot contribute data.
+     */
     public function test_non_enrolled_user_rejected(): void {
         $this->setUser($this->getDataGenerator()->create_user());
         $this->expectException(\required_capability_exception::class);
         ingestor::save_batch($this->course->id, [$this->event()]);
     }
 
-    /** Suspended enrolments cannot contribute data. */
+    /**
+     * Suspended enrolments cannot contribute data.
+     */
     public function test_suspended_enrolment_rejected(): void {
         global $DB;
 
@@ -198,14 +222,18 @@ final class ingestor_test extends \advanced_testcase {
         ingestor::save_batch($this->course->id, [$this->event()]);
     }
 
-    /** Report viewers remain excluded even when also enrolled as students. */
+    /**
+     * Report viewers remain excluded even when also enrolled as students.
+     */
     public function test_teacher_also_enrolled_as_student_rejected(): void {
         $this->getDataGenerator()->enrol_user($this->student->id, $this->course->id, 'editingteacher');
         $this->expectException(\required_capability_exception::class);
         ingestor::save_batch($this->course->id, [$this->event()]);
     }
 
-    /** Real teacher enrolment must not become learner telemetry through role simulation. */
+    /**
+     * Real teacher enrolment must not become learner telemetry through role simulation.
+     */
     public function test_enrolled_teacher_switched_to_student_cannot_save_events(): void {
         global $DB;
 
@@ -249,14 +277,18 @@ final class ingestor_test extends \advanced_testcase {
         );
     }
 
-    /** Guests cannot contribute tracking data. */
+    /**
+     * Guests cannot contribute tracking data.
+     */
     public function test_guest_rejected(): void {
         $this->setGuestUser();
         $this->expectException(\required_capability_exception::class);
         ingestor::save_batch($this->course->id, [$this->event()]);
     }
 
-    /** Repeated events within a batch or retry request remain idempotent. */
+    /**
+     * Repeated events within a batch or retry request remain idempotent.
+     */
     public function test_duplicate_events_and_retries(): void {
         global $DB;
 
@@ -266,7 +298,9 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(2, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
-    /** A rolling ceiling bounds abuse while allowing retries of existing events. */
+    /**
+     * A rolling ceiling bounds abuse while allowing retries of existing events.
+     */
     public function test_rate_ceiling_preserves_retry_idempotency(): void {
         global $DB;
 
@@ -285,7 +319,9 @@ final class ingestor_test extends \advanced_testcase {
         ingestor::save_batch($this->course->id, [$this->event(config::rate_limit() + 1)]);
     }
 
-    /** The plugin ignores incoming events entirely while an administrator has disabled it. */
+    /**
+     * The plugin ignores incoming events entirely while an administrator has disabled it.
+     */
     public function test_disabled_plugin_ignores_batch(): void {
         global $DB;
 
@@ -294,7 +330,9 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
-    /** A disabled course rejects save_batch with errornotavailable and writes nothing. */
+    /**
+     * A disabled course rejects save_batch with errornotavailable and writes nothing.
+     */
     public function test_disabled_course_rejects_batch(): void {
         global $DB;
 
@@ -311,7 +349,9 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
-    /** Global-off precedence: a globally disabled plugin ignores the batch even for a disabled course. */
+    /**
+     * Global-off precedence: a globally disabled plugin ignores the batch even for a disabled course.
+     */
     public function test_global_off_precedence_kept_over_course_disabled(): void {
         global $DB;
 
@@ -326,7 +366,9 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
-    /** An enabled course still accepts events once availability is configured but this course is not listed. */
+    /**
+     * An enabled course still accepts events once availability is configured but this course is not listed.
+     */
     public function test_enabled_course_unaffected_by_other_course_restriction(): void {
         set_config('coursemode', 'hide', 'local_datacurso_heatmap');
         set_config('courseids', '999999', 'local_datacurso_heatmap');
@@ -335,7 +377,9 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(1, ingestor::save_batch($this->course->id, [$this->event()]));
     }
 
-    /** The server-side rate limit follows the admin setting, not a fixed constant. */
+    /**
+     * The server-side rate limit follows the admin setting, not a fixed constant.
+     */
     public function test_rate_limit_follows_configured_value(): void {
         global $DB;
 
@@ -354,7 +398,9 @@ final class ingestor_test extends \advanced_testcase {
         ingestor::save_batch($this->course->id, [$this->event(61)]);
     }
 
-    /** An event type an administrator has disabled is dropped, not stored, even mid-batch. */
+    /**
+     * An event type an administrator has disabled is dropped, not stored, even mid-batch.
+     */
     public function test_disabled_track_type_is_dropped(): void {
         global $DB;
 
@@ -449,7 +495,9 @@ final class ingestor_test extends \advanced_testcase {
         }
     }
 
-    /** A dead-click event is stored the same way, always with value 1. */
+    /**
+     * A dead-click event is stored the same way, always with value 1.
+     */
     public function test_deadclick_stored_once_schema_exists(): void {
         global $DB;
 
@@ -533,7 +581,9 @@ final class ingestor_test extends \advanced_testcase {
         }
     }
 
-    /** A rage-click burst value out of [3, 50] is rejected once the schema exists. */
+    /**
+     * A rage-click burst value out of [3, 50] is rejected once the schema exists.
+     */
     public function test_rageclick_value_out_of_range_rejected_once_schema_exists(): void {
         global $DB;
 
@@ -563,7 +613,9 @@ final class ingestor_test extends \advanced_testcase {
         }
     }
 
-    /** A dead-click event must always report value 1; anything else is malformed. */
+    /**
+     * A dead-click event must always report value 1; anything else is malformed.
+     */
     public function test_deadclick_value_other_than_one_rejected_once_schema_exists(): void {
         global $DB;
 
@@ -588,7 +640,9 @@ final class ingestor_test extends \advanced_testcase {
         }
     }
 
-    /** A non-frustration event carrying an element_kind is malformed, not just ignored. */
+    /**
+     * A non-frustration event carrying an element_kind is malformed, not just ignored.
+     */
     public function test_element_kind_on_non_frustration_event_rejected(): void {
         $event = $this->event();
         $event['element_kind'] = 'text';

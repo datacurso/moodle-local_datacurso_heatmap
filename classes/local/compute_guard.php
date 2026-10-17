@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Stampede protection for on-demand snapshot computation (spec/compute_guard stampede protection).
  *

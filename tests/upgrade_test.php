@@ -50,7 +50,9 @@ final class upgrade_test extends \advanced_testcase {
     /** @var string Table created by the 2026100400 step. */
     private const CATSNAP = 'local_datacurso_heatmap_catsnap';
 
-    /** Load the upgrade step function once per process. */
+    /**
+     * Load the upgrade step function once per process.
+     */
     public static function setUpBeforeClass(): void {
         global $CFG;
         // A real site upgrade always has upgradelib.php loaded already (by admin/cli/upgrade.php
@@ -123,8 +125,11 @@ final class upgrade_test extends \advanced_testcase {
         $this->assertTrue(\xmldb_local_datacurso_heatmap_upgrade(2026100300));
 
         $this->assertTrue($dbman->table_exists($table), 'the step must recreate catsnap.');
-        $this->assertSame([], $this->schema_errors(),
-            'the recreated table must match install.xml exactly: fields, keys and indexes.');
+        $this->assertSame(
+            [],
+            $this->schema_errors(),
+            'the recreated table must match install.xml exactly: fields, keys and indexes.'
+        );
         $this->assertEquals(2026100400, get_config('local_datacurso_heatmap', 'version'));
     }
 
@@ -161,13 +166,21 @@ final class upgrade_test extends \advanced_testcase {
         $this->assertEquals(2026100400, get_config('local_datacurso_heatmap', 'version'));
     }
 
-    /** @return array check_database_schema() errors of the plugin tables against install.xml. */
+    /**
+     * Compare the plugin tables against install.xml.
+     *
+     * @return array check_database_schema() errors of the plugin tables against install.xml.
+     */
     private function schema_errors(): array {
         global $DB;
         return $DB->get_manager()->check_database_schema($this->install_structure(), ['extratables' => false]);
     }
 
-    /** @return \xmldb_structure Parsed db/install.xml. */
+    /**
+     * Load the parsed db/install.xml.
+     *
+     * @return \xmldb_structure Parsed db/install.xml.
+     */
     private function install_structure(): \xmldb_structure {
         $file = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $file->loadXMLStructure();

@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Renders a neutral {@see document} into a real xlsx file. One {@see section}
  * becomes one sheet, in the SAME order {@see exporter::build()} produced them -- the caller
@@ -180,7 +178,6 @@ final class xlsx_writer {
                 $row++;
             }
         }
-
     }
 
     /**

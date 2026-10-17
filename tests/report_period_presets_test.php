@@ -30,7 +30,9 @@ use local_datacurso_heatmap\local\report;
  * @covers \local_datacurso_heatmap\local\report::period_presets
  */
 final class report_period_presets_test extends \advanced_testcase {
-    /** The 7/30/90-day shortcuts always end today and span exactly that many days (inclusive). */
+    /**
+     * The 7/30/90-day shortcuts always end today and span exactly that many days (inclusive).
+     */
     public function test_short_presets_span_the_expected_number_of_days(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['startdate' => time() - 10 * DAYSECS]);
@@ -47,7 +49,9 @@ final class report_period_presets_test extends \advanced_testcase {
         }
     }
 
-    /** "Todo el curso" uses the real course start date when the course is within the cap. */
+    /**
+     * "Todo el curso" uses the real course start date when the course is within the cap.
+     */
     public function test_all_course_preset_uses_real_start_date_when_within_the_cap(): void {
         $this->resetAfterTest();
         $timezone = \core_date::get_user_timezone_object();
@@ -61,7 +65,9 @@ final class report_period_presets_test extends \advanced_testcase {
         $this->assertSame($startdate->format('Y-m-d'), $presets['all']['from']);
     }
 
-    /** A course older than the cap is capped to the last MAX_STANDARD_RANGE_DAYS days, not its real start date. */
+    /**
+     * A course older than the cap is capped to the last MAX_STANDARD_RANGE_DAYS days, not its real start date.
+     */
     public function test_all_course_preset_caps_a_course_older_than_the_cap(): void {
         $this->resetAfterTest();
         $timezone = \core_date::get_user_timezone_object();
@@ -102,7 +108,9 @@ final class report_period_presets_test extends \advanced_testcase {
         );
     }
 
-    /** The "all" preset, capped or not, always ends today just like the short presets. */
+    /**
+     * The "all" preset, capped or not, always ends today just like the short presets.
+     */
     public function test_all_course_preset_always_ends_today(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['startdate' => 0]);

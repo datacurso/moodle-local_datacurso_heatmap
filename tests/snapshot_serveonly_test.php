@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Report export: {@see snapshot::set_serveonly()} must never let a MISSING view be
  * computed inline, however short the window, and must still queue exactly one adhoc rebuild.
@@ -34,11 +32,19 @@ final class snapshot_serveonly_test extends \advanced_testcase {
         course_revision::reset_cache();
     }
 
+    /**
+     * Resolve the last 30 days window for a course.
+     *
+     * @param \stdClass $course Course record.
+     * @return array
+     */
     private function last30_window(\stdClass $course): array {
         return viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
     }
 
-    /** A MISSING view under serve-only mode never invokes $compute, even for a 1-day window. */
+    /**
+     * A MISSING view under serve-only mode never invokes $compute, even for a 1-day window.
+     */
     public function test_missing_under_serveonly_never_computes_inline(): void {
         global $DB;
         $this->resetAfterTest();
@@ -61,7 +67,9 @@ final class snapshot_serveonly_test extends \advanced_testcase {
         }
     }
 
-    /** The exact same MISSING window computes inline as normal when serve-only is off. */
+    /**
+     * The exact same MISSING window computes inline as normal when serve-only is off.
+     */
     public function test_missing_without_serveonly_still_computes_inline(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -78,7 +86,9 @@ final class snapshot_serveonly_test extends \advanced_testcase {
         $this->assertSame(1, $result['population']);
     }
 
-    /** reset_request_state() clears serve-only mode for the next request. */
+    /**
+     * reset_request_state() clears serve-only mode for the next request.
+     */
     public function test_reset_request_state_clears_serveonly(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -97,14 +107,22 @@ final class snapshot_serveonly_test extends \advanced_testcase {
         $this->assertSame(1, $calls, 'serve-only must not leak into the next request');
     }
 
-    /** A STALE row is still served (with its rebuild queued) under serve-only, same as normal. */
+    /**
+     * A STALE row is still served (with its rebuild queued) under serve-only, same as normal.
+     */
     public function test_stale_row_still_served_under_serveonly(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0,
-            fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]
+        );
         course_revision::bump([$course->id]);
         snapshot::reset_request_state();
         snapshot::set_serveonly(true);

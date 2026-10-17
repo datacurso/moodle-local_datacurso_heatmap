@@ -96,7 +96,9 @@ final class aggregator_consent_test extends \advanced_testcase {
         ]);
     }
 
-    /** stage_raw and stage_log skip a declined user; the watermarks still advance. */
+    /**
+     * stage_raw and stage_log skip a declined user; the watermarks still advance.
+     */
     public function test_declined_user_excluded_watermarks_advance(): void {
         global $DB;
         $this->resetAfterTest();
@@ -119,13 +121,18 @@ final class aggregator_consent_test extends \advanced_testcase {
 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['userid' => $declined->id]));
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['userid' => $accepted->id]));
-        $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_daily', 'views',
-            ['userid' => $accepted->id, 'cmid' => $page->cmid]));
+        $this->assertSame(1, (int) $DB->get_field(
+            'local_datacurso_heatmap_daily',
+            'views',
+            ['userid' => $accepted->id, 'cmid' => $page->cmid]
+        ));
         $this->assertGreaterThan(0, state::get('wm_rawid', 0));
         $this->assertGreaterThan(0, state::get('wm_logid', 0));
     }
 
-    /** The per-element-kind frustration breakdown excludes the declined user too. */
+    /**
+     * The per-element-kind frustration breakdown excludes the declined user too.
+     */
     public function test_frustkind_excludes_declined_user(): void {
         global $DB;
         $this->resetAfterTest();
@@ -145,7 +152,9 @@ final class aggregator_consent_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_frustkind', ['courseid' => $course->id]));
     }
 
-    /** A re-accept resumes tracking from new events only (the skipped window is never backfilled). */
+    /**
+     * A re-accept resumes tracking from new events only (the skipped window is never backfilled).
+     */
     public function test_reaccept_resumes_without_backfill(): void {
         global $DB;
         $this->resetAfterTest();

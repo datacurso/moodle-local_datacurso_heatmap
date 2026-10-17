@@ -66,7 +66,9 @@ final class population_consent_test extends \advanced_testcase {
         return $ids;
     }
 
-    /** Switch off: same population as before, zero excluded. */
+    /**
+     * Switch off: same population as before, zero excluded.
+     */
     public function test_off_unchanged(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -78,7 +80,9 @@ final class population_consent_test extends \advanced_testcase {
         $this->assertSame(0, population::excluded_count((int) $course->id));
     }
 
-    /** Required mode: only acceptors count, the rest are reported as excluded. */
+    /**
+     * Required mode: only acceptors count, the rest are reported as excluded.
+     */
     public function test_required_mode_excludes_and_counts(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -92,7 +96,9 @@ final class population_consent_test extends \advanced_testcase {
         $this->assertSame(2, population::excluded_count((int) $course->id));
     }
 
-    /** Objection mode: only decliners are excluded. */
+    /**
+     * Objection mode: only decliners are excluded.
+     */
     public function test_objection_mode(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -107,7 +113,9 @@ final class population_consent_test extends \advanced_testcase {
         $this->assertSame(1, population::excluded_count((int) $course->id));
     }
 
-    /** A viewreport holder is never counted as "excluded for privacy" (they were never tracked). */
+    /**
+     * A viewreport holder is never counted as "excluded for privacy" (they were never tracked).
+     */
     public function test_viewreport_holder_not_counted(): void {
         global $DB;
         $this->resetAfterTest();
@@ -126,7 +134,9 @@ final class population_consent_test extends \advanced_testcase {
         $this->assertSame(1, population::excluded_count((int) $course->id));
     }
 
-    /** Group scope: excluded count is per group. */
+    /**
+     * Group scope: excluded count is per group.
+     */
     public function test_group_scope(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -143,7 +153,9 @@ final class population_consent_test extends \advanced_testcase {
         $this->assertSame(2, population::excluded_count((int) $course->id));
     }
 
-    /** k-anonymity: consent exclusion pushes a cohort under the floor and it is suppressed. */
+    /**
+     * k-anonymity: consent exclusion pushes a cohort under the floor and it is suppressed.
+     */
     public function test_consent_exclusion_triggers_k_anonymity(): void {
         global $CFG;
         require_once($CFG->libdir . '/gradelib.php');

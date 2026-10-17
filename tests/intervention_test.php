@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Intervention candidate resolution, server-side revalidation and anti-spam limits.
  *
@@ -46,7 +44,9 @@ final class intervention_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Insert a daily aggregate row directly (bypassing the aggregator) so a student "has reach". */
+    /**
+     * Insert a daily aggregate row directly (bypassing the aggregator) so a student "has reach".
+     */
     private function give_reach(\stdClass $course, int $cmid, \stdClass $user, int $day): void {
         global $DB;
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
@@ -79,7 +79,9 @@ final class intervention_test extends \advanced_testcase {
         }
     }
 
-    /** A student without `intervene` (default student archetype) cannot list candidates. */
+    /**
+     * A student without `intervene` (default student archetype) cannot list candidates.
+     */
     public function test_candidates_requires_capability(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -92,7 +94,9 @@ final class intervention_test extends \advanced_testcase {
         intervention::candidates($course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time());
     }
 
-    /** A disabled course rejects candidates() with errornotavailable, even for a capable teacher. */
+    /**
+     * A disabled course rejects candidates() with errornotavailable, even for a capable teacher.
+     */
     public function test_candidates_rejects_disabled_course(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -108,7 +112,9 @@ final class intervention_test extends \advanced_testcase {
             intervention::candidates($course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time()));
     }
 
-    /** A disabled course rejects send() with errornotavailable, before any recipient is resolved. */
+    /**
+     * A disabled course rejects send() with errornotavailable, before any recipient is resolved.
+     */
     public function test_send_rejects_disabled_course(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -121,11 +127,22 @@ final class intervention_test extends \advanced_testcase {
         availability::reset_cache();
 
         $this->assert_throws_errorcode('errornotavailable', fn() =>
-            intervention::send($course, $activity->cmid, intervention::CRITERION_NOTVIEWED,
-                time() - DAYSECS, time(), 0, [1], 'Subject', 'Body'));
+            intervention::send(
+                $course,
+                $activity->cmid,
+                intervention::CRITERION_NOTVIEWED,
+                time() - DAYSECS,
+                time(),
+                0,
+                [1],
+                'Subject',
+                'Body'
+            ));
     }
 
-    /** cmid 0 (the course page) is never a valid intervention target. */
+    /**
+     * cmid 0 (the course page) is never a valid intervention target.
+     */
     public function test_candidates_rejects_course_page_target(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -137,7 +154,9 @@ final class intervention_test extends \advanced_testcase {
             intervention::candidates($course, 0, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time()));
     }
 
-    /** An unrecognised criterion id is rejected before any query runs. */
+    /**
+     * An unrecognised criterion id is rejected before any query runs.
+     */
     public function test_candidates_rejects_unknown_criterion(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -150,7 +169,9 @@ final class intervention_test extends \advanced_testcase {
             intervention::candidates($course, $activity->cmid, 'notarealcriterion', time() - DAYSECS, time()));
     }
 
-    /** "notviewed" returns exactly the trackable students with zero reach on that cm, by name. */
+    /**
+     * "notviewed" returns exactly the trackable students with zero reach on that cm, by name.
+     */
     public function test_candidates_returns_only_students_with_zero_reach(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -168,7 +189,11 @@ final class intervention_test extends \advanced_testcase {
         $this->setUser($teacher);
 
         $candidates = intervention::candidates(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - (2 * DAYSECS), time() + DAYSECS
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - (2 * DAYSECS),
+            time() + DAYSECS
         );
 
         $ids = array_column($candidates, 'id');
@@ -216,8 +241,15 @@ final class intervention_test extends \advanced_testcase {
         // candidate to begin with), and $deselected is a real candidate the "client" chose not to
         // send to.
         $result = intervention::send(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
-            [$keep->id, $alreadyreached->id], 'Subject', 'Body text'
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            $start,
+            $end,
+            0,
+            [$keep->id, $alreadyreached->id],
+            'Subject',
+            'Body text'
         );
 
         $this->assertSame(1, $result['sent']);
@@ -227,7 +259,8 @@ final class intervention_test extends \advanced_testcase {
         // this plugin's own component isolates exactly what this test is actually about: how many
         // INTERVENTION messages send() produced.
         $messages = array_values(array_filter(
-            $sink->get_messages(), fn($message): bool => $message->component === 'local_datacurso_heatmap'
+            $sink->get_messages(),
+            fn($message): bool => $message->component === 'local_datacurso_heatmap'
         ));
         $this->assertCount(1, $messages);
         $this->assertSame((int) $keep->id, (int) $messages[0]->useridto);
@@ -238,10 +271,12 @@ final class intervention_test extends \advanced_testcase {
         $intervention = $DB->get_record('local_datacurso_heatmap_interventions', ['id' => $result['interventionid']]);
         $this->assertSame(1, (int) $intervention->recipientcount);
         $this->assertTrue($DB->record_exists(
-            'local_datacurso_heatmap_intrecip', ['interventionid' => $result['interventionid'], 'userid' => $keep->id]
+            'local_datacurso_heatmap_intrecip',
+            ['interventionid' => $result['interventionid'], 'userid' => $keep->id]
         ));
         $this->assertFalse($DB->record_exists(
-            'local_datacurso_heatmap_intrecip', ['interventionid' => $result['interventionid'], 'userid' => $deselected->id]
+            'local_datacurso_heatmap_intrecip',
+            ['interventionid' => $result['interventionid'], 'userid' => $deselected->id]
         ));
 
         $events = array_filter(
@@ -254,7 +289,9 @@ final class intervention_test extends \advanced_testcase {
         $this->assertSame(intervention::CRITERION_NOTVIEWED, $event->other['criterion']);
     }
 
-    /** Separate groups: a teacher scoped to one group can never send to a student in another. */
+    /**
+     * Separate groups: a teacher scoped to one group can never send to a student in another.
+     */
     public function test_send_enforces_group_access(): void {
         $this->resetAfterTest();
         $sink = $this->redirectMessages();
@@ -280,8 +317,15 @@ final class intervention_test extends \advanced_testcase {
         $start = time() - (2 * DAYSECS);
         $end = time() + DAYSECS;
         $result = intervention::send(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, $group->id,
-            [$ingroup->id, $outsidegroup->id], 'Subject', 'Body'
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            $start,
+            $end,
+            $group->id,
+            [$ingroup->id, $outsidegroup->id],
+            'Subject',
+            'Body'
         );
 
         $this->assertSame(1, $result['sent']);
@@ -290,13 +334,16 @@ final class intervention_test extends \advanced_testcase {
         // enrol_user() calls above (unrelated to this plugin); filter to this plugin's own
         // component to isolate the actual intervention send this test cares about.
         $messages = array_values(array_filter(
-            $sink->get_messages(), fn($message): bool => $message->component === 'local_datacurso_heatmap'
+            $sink->get_messages(),
+            fn($message): bool => $message->component === 'local_datacurso_heatmap'
         ));
         $this->assertCount(1, $messages);
         $this->assertSame((int) $ingroup->id, (int) $messages[0]->useridto);
     }
 
-    /** An empty subject or body is rejected before any candidate/rate-limit check runs. */
+    /**
+     * An empty subject or body is rejected before any candidate/rate-limit check runs.
+     */
     public function test_send_rejects_empty_message(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -306,11 +353,21 @@ final class intervention_test extends \advanced_testcase {
         $this->setUser($teacher);
 
         $this->assert_throws_errorcode('invalidinterventionmessage', fn() => intervention::send(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - DAYSECS, time(), 0, [1], '  ', ''
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - DAYSECS,
+            time(),
+            0,
+            [1],
+            '  ',
+            ''
         ));
     }
 
-    /** No selected id still matches the current criterion state: rejected, nothing sent. */
+    /**
+     * No selected id still matches the current criterion state: rejected, nothing sent.
+     */
     public function test_send_with_no_matching_recipients_throws(): void {
         $this->resetAfterTest();
         $sink = $this->redirectMessages();
@@ -325,19 +382,29 @@ final class intervention_test extends \advanced_testcase {
         $this->setUser($teacher);
 
         $this->assert_throws_errorcode('nointerventionrecipients', fn() => intervention::send(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED,
-            time() - (2 * DAYSECS), time() + DAYSECS, 0, [$reached->id], 'Subject', 'Body'
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - (2 * DAYSECS),
+            time() + DAYSECS,
+            0,
+            [$reached->id],
+            'Subject',
+            'Body'
         ));
         // Test bugfix: filter out this site's own automatic enrolment/welcome message
         // (unrelated to this plugin) the same way as the two tests above -- this test's real intent
         // is "this plugin sent no intervention message", not "the sink is empty".
         $ownmessages = array_filter(
-            $sink->get_messages(), fn($message): bool => $message->component === 'local_datacurso_heatmap'
+            $sink->get_messages(),
+            fn($message): bool => $message->component === 'local_datacurso_heatmap'
         );
         $this->assertCount(0, $ownmessages);
     }
 
-    /** Anti-spam: an immediate repeat send for the same (course, cmid, criterion) is blocked. */
+    /**
+     * Anti-spam: an immediate repeat send for the same (course, cmid, criterion) is blocked.
+     */
     public function test_send_cooldown_blocks_immediate_repeat(): void {
         $this->resetAfterTest();
         $this->redirectMessages();
@@ -354,17 +421,33 @@ final class intervention_test extends \advanced_testcase {
         $start = time() - (2 * DAYSECS);
         $end = time() + DAYSECS;
         intervention::send(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
-            [$student1->id], 'Subject', 'Body'
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            $start,
+            $end,
+            0,
+            [$student1->id],
+            'Subject',
+            'Body'
         );
 
         $this->assert_throws_errorcode('interventioncooldown', fn() => intervention::send(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
-            [$student2->id], 'Subject', 'Body'
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            $start,
+            $end,
+            0,
+            [$student2->id],
+            'Subject',
+            'Body'
         ));
     }
 
-    /** Anti-spam: a single send cannot exceed the configured recipient cap. */
+    /**
+     * Anti-spam: a single send cannot exceed the configured recipient cap.
+     */
     public function test_send_rejects_too_many_recipients(): void {
         $this->resetAfterTest();
         $this->redirectMessages();
@@ -383,12 +466,21 @@ final class intervention_test extends \advanced_testcase {
         $this->setUser($teacher);
 
         $this->assert_throws_errorcode('toomanyinterventionrecipients', fn() => intervention::send(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED,
-            time() - (2 * DAYSECS), time() + DAYSECS, 0, array_column($students, 'id'), 'Subject', 'Body'
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - (2 * DAYSECS),
+            time() + DAYSECS,
+            0,
+            array_column($students, 'id'),
+            'Subject',
+            'Body'
         ));
     }
 
-    /** Anti-spam: the per-course daily send cap applies across different cms/criteria too. */
+    /**
+     * Anti-spam: the per-course daily send cap applies across different cms/criteria too.
+     */
     public function test_send_rejects_beyond_daily_cap_across_different_activities(): void {
         $this->resetAfterTest();
         $this->redirectMessages();
@@ -407,17 +499,33 @@ final class intervention_test extends \advanced_testcase {
         $start = time() - (2 * DAYSECS);
         $end = time() + DAYSECS;
         intervention::send(
-            $course, $activitya->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
-            [$student1->id], 'Subject', 'Body'
+            $course,
+            $activitya->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            $start,
+            $end,
+            0,
+            [$student1->id],
+            'Subject',
+            'Body'
         );
 
         $this->assert_throws_errorcode('toomanyinterventionstoday', fn() => intervention::send(
-            $course, $activityb->cmid, intervention::CRITERION_NOTVIEWED, $start, $end, 0,
-            [$student2->id], 'Subject', 'Body'
+            $course,
+            $activityb->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            $start,
+            $end,
+            0,
+            [$student2->id],
+            'Subject',
+            'Body'
         ));
     }
 
-    /** history_for_course() only ever surfaces CLOSED interventions, aggregate counts only. */
+    /**
+     * history_for_course() only ever surfaces CLOSED interventions, aggregate counts only.
+     */
     public function test_history_for_course_only_shows_closed_aggregate_counts(): void {
         global $DB;
         $this->resetAfterTest();
@@ -503,7 +611,11 @@ final class intervention_test extends \advanced_testcase {
         $this->setUser($teacher);
 
         $candidates = intervention::candidates(
-            $course, $activity->cmid, intervention::CRITERION_NOTVIEWED, time() - (2 * DAYSECS), time() + DAYSECS
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - (2 * DAYSECS),
+            time() + DAYSECS
         );
 
         $this->assertCount(1, $candidates);

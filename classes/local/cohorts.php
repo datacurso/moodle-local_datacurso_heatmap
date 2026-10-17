@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Grade-based cohorts: "high" and "at risk" buckets of the trackable population, computed over
  * the course's own aggregate grade item.
@@ -105,8 +103,14 @@ final class cohorts {
             return self::meta_uncached($courseid, $groupid);
         }
         // Window-less kind: persisted as `cohortmeta:-` with windowstart = windowend = 0.
-        return snapshot::fetch('cohortmeta', get_course($courseid), 0, 0, $groupid,
-            fn() => self::meta_uncached($courseid, $groupid));
+        return snapshot::fetch(
+            'cohortmeta',
+            get_course($courseid),
+            0,
+            0,
+            $groupid,
+            fn() => self::meta_uncached($courseid, $groupid)
+        );
     }
 
     /**

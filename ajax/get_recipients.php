@@ -58,7 +58,12 @@ try {
 
     $range = \local_datacurso_heatmap\local\report::date_filters($from, $to);
     $candidates = \local_datacurso_heatmap\local\intervention::candidates(
-        $course, $cmid, $criterion, $range['start'], $range['end'], $groupid
+        $course,
+        $cmid,
+        $criterion,
+        $range['start'],
+        $range['end'],
+        $groupid
     );
 
     $modinfo = get_fast_modinfo($course);

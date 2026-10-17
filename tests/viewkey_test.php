@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Snapshot window identity.
  *
@@ -27,7 +25,9 @@ defined('MOODLE_INTERNAL') || die();
  * @covers \local_datacurso_heatmap\local\viewkey
  */
 final class viewkey_test extends \advanced_testcase {
-    /** window()/classify() round-trip for every standard relative id. */
+    /**
+     * window()/classify() round-trip for every standard relative id.
+     */
     public function test_classify_recognizes_every_standard_relative_id(): void {
         $this->resetAfterTest();
         $course = (object) ['startdate' => 0];
@@ -39,7 +39,9 @@ final class viewkey_test extends \advanced_testcase {
         }
     }
 
-    /** A non-UTC timezone still round-trips: classify() must use the SAME explicit tz as window(). */
+    /**
+     * A non-UTC timezone still round-trips: classify() must use the SAME explicit tz as window().
+     */
     public function test_classify_respects_explicit_timezone_not_utc(): void {
         $this->resetAfterTest();
         $course = (object) ['startdate' => 0];
@@ -54,7 +56,9 @@ final class viewkey_test extends \advanced_testcase {
         $this->assertNotSame('last30', viewkey::classify($course, 'matrix', $window['start'], $window['end'], $utc));
     }
 
-    /** A window matching no relative id falls back to a dated custom key. */
+    /**
+     * A window matching no relative id falls back to a dated custom key.
+     */
     public function test_classify_falls_back_to_custom_range(): void {
         $this->resetAfterTest();
         $course = (object) ['startdate' => 0];
@@ -70,7 +74,9 @@ final class viewkey_test extends \advanced_testcase {
         $this->assertSame($end, $roundtrip['end']);
     }
 
-    /** Midnight rollover: the SAME relative id's window shifts one day forward, key unchanged. */
+    /**
+     * Midnight rollover: the SAME relative id's window shifts one day forward, key unchanged.
+     */
     public function test_midnight_rollover_keeps_same_relative_id(): void {
         $this->resetAfterTest();
         $course = (object) ['startdate' => 0];
@@ -85,7 +91,9 @@ final class viewkey_test extends \advanced_testcase {
         $this->assertSame('last7', viewkey::classify($course, 'matrix', $before['start'], $before['end'], $tz));
     }
 
-    /** A course with startdate 0 (no real start) gets the full $maxdays-day cap for start180. */
+    /**
+     * A course with startdate 0 (no real start) gets the full $maxdays-day cap for start180.
+     */
     public function test_startdate_zero_falls_back_to_capped_window(): void {
         $this->resetAfterTest();
         $course = (object) ['startdate' => 0];
@@ -97,7 +105,9 @@ final class viewkey_test extends \advanced_testcase {
         $this->assertSame(viewkey::START_ID, viewkey::classify($course, 'matrix', $window['start'], $window['end'], $tz));
     }
 
-    /** A recent course start (younger than 180 days) is NOT capped: window starts at coursestart. */
+    /**
+     * A recent course start (younger than 180 days) is NOT capped: window starts at coursestart.
+     */
     public function test_recent_course_start_is_not_capped(): void {
         $this->resetAfterTest();
         $tz = new \DateTimeZone('UTC');
@@ -109,7 +119,9 @@ final class viewkey_test extends \advanced_testcase {
         $this->assertSame($coursestart, $window['start']);
     }
 
-    /** An unrecognized viewkey id throws rather than silently returning a bogus window. */
+    /**
+     * An unrecognized viewkey id throws rather than silently returning a bogus window.
+     */
     public function test_unknown_viewkey_id_throws(): void {
         $this->resetAfterTest();
         $course = (object) ['startdate' => 0];

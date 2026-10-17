@@ -16,6 +16,8 @@
 
 namespace local_datacurso_heatmap;
 
+defined('MOODLE_INTERNAL') || die();
+
 require_once(__DIR__ . '/../lib.php');
 
 /**
@@ -49,7 +51,9 @@ final class lib_test extends \advanced_testcase {
         return $matches[1];
     }
 
-    /** Prepare a course, a page/mod activity and an enrolled tracked student. */
+    /**
+     * Prepare a course, a page/mod activity and an enrolled tracked student.
+     */
     private function prepare(): array {
         $this->resetAfterTest();
         $generator = $this->getDataGenerator();
@@ -60,7 +64,9 @@ final class lib_test extends \advanced_testcase {
         return [$course, $page, $student];
     }
 
-    /** A mod-* page with $PAGE->cm set queues the tracker for a tracked, non-teacher student. */
+    /**
+     * A mod-* page with $PAGE->cm set queues the tracker for a tracked, non-teacher student.
+     */
     public function test_tracker_injected_on_activity_page(): void {
         global $PAGE, $COURSE, $USER;
         [$course, $pagemod, $student] = $this->prepare();
@@ -80,7 +86,9 @@ final class lib_test extends \advanced_testcase {
         $this->assertContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
-    /** A course-view-* overview page never queues the tracker. */
+    /**
+     * A course-view-* overview page never queues the tracker.
+     */
     public function test_tracker_not_injected_on_course_view(): void {
         global $PAGE, $COURSE, $USER;
         [$course, $pagemod, $student] = $this->prepare();
@@ -98,7 +106,9 @@ final class lib_test extends \advanced_testcase {
         $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
-    /** A mod-* pagetype without $PAGE->cm actually set never queues the tracker. */
+    /**
+     * A mod-* pagetype without $PAGE->cm actually set never queues the tracker.
+     */
     public function test_tracker_not_injected_without_cm(): void {
         global $PAGE, $COURSE, $USER;
         [$course, $pagemod, $student] = $this->prepare();
@@ -116,7 +126,9 @@ final class lib_test extends \advanced_testcase {
         $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
-    /** A teacher (viewreport holder) on an activity page never queues the tracker. */
+    /**
+     * A teacher (viewreport holder) on an activity page never queues the tracker.
+     */
     public function test_tracker_not_injected_for_viewreport_holder(): void {
         global $PAGE, $COURSE, $USER;
         [$course, $pagemod, ] = $this->prepare();
@@ -138,7 +150,9 @@ final class lib_test extends \advanced_testcase {
         $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
-    /** A disabled course never queues the tracker, even though every other gate would pass. */
+    /**
+     * A disabled course never queues the tracker, even though every other gate would pass.
+     */
     public function test_tracker_not_injected_for_disabled_course(): void {
         global $PAGE, $COURSE, $USER;
         [$course, $pagemod, $student] = $this->prepare();
@@ -161,7 +175,9 @@ final class lib_test extends \advanced_testcase {
         $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
     }
 
-    /** A disabled course's navigation node is hidden even for a teacher with viewreport. */
+    /**
+     * A disabled course's navigation node is hidden even for a teacher with viewreport.
+     */
     public function test_navigation_node_hidden_for_disabled_course(): void {
         [$course, , ] = $this->prepare();
         $teacher = $this->getDataGenerator()->create_user();
@@ -177,7 +193,9 @@ final class lib_test extends \advanced_testcase {
         $this->assertFalse($navigation->find('local_datacurso_heatmap', \navigation_node::TYPE_CUSTOM));
     }
 
-    /** An enabled course's navigation node is still added for a teacher with viewreport. */
+    /**
+     * An enabled course's navigation node is still added for a teacher with viewreport.
+     */
     public function test_navigation_node_shown_for_enabled_course(): void {
         [$course, , ] = $this->prepare();
         $teacher = $this->getDataGenerator()->create_user();

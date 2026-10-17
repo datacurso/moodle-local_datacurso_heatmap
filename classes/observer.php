@@ -60,7 +60,10 @@ class observer {
         if ($dbman->table_exists('local_datacurso_heatmap_interventions')) {
             if ($dbman->table_exists('local_datacurso_heatmap_intrecip')) {
                 $interventionids = $DB->get_fieldset_select(
-                    'local_datacurso_heatmap_interventions', 'id', 'courseid = :courseid', ['courseid' => $courseid]
+                    'local_datacurso_heatmap_interventions',
+                    'id',
+                    'courseid = :courseid',
+                    ['courseid' => $courseid]
                 );
                 if ($interventionids) {
                     $DB->delete_records_list('local_datacurso_heatmap_intrecip', 'interventionid', $interventionids);

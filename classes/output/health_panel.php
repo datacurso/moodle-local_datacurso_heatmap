@@ -34,6 +34,8 @@ final class health_panel implements \renderable, \templatable {
     private array $summary;
 
     /**
+     * Constructor.
+     *
      * @param array $summary Return value of {@see \local_datacurso_heatmap\local\health::summary()}.
      */
     public function __construct(array $summary) {
@@ -69,18 +71,27 @@ final class health_panel implements \renderable, \templatable {
         $notices = [];
         if ($summary['backfillinprogress']) {
             $notices[] = ['message' => get_string(
-                'health:notice:backfillinprogress', 'local_datacurso_heatmap', $summary['backfillpercent'])];
+                'health:notice:backfillinprogress',
+                'local_datacurso_heatmap',
+                $summary['backfillpercent']
+            )];
         }
         if ($summary['retentionrecommendation'] !== null) {
             $notices[] = ['message' => get_string(
-                'health:notice:lowerretention', 'local_datacurso_heatmap', $summary['retentionrecommendation'])];
+                'health:notice:lowerretention',
+                'local_datacurso_heatmap',
+                $summary['retentionrecommendation']
+            )];
         }
         // The aggregation task is running fine, there is simply nothing
         // new to merge -- an informational notice, never the severe `stalelag` warning above
         // (which now means the task itself is not executing on schedule).
         if (!empty($summary['rawtsnonewevents'])) {
             $notices[] = ['message' => get_string(
-                'health:notice:nonewevents', 'local_datacurso_heatmap', userdate($summary['rawtsnonewevents']))];
+                'health:notice:nonewevents',
+                'local_datacurso_heatmap',
+                userdate($summary['rawtsnonewevents'])
+            )];
         }
 
         return [
