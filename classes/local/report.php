@@ -39,28 +39,10 @@ final class report {
     public const MAX_COMPARE_RANGE_DAYS = 90;
 
     /**
-     * @var int Shape version of a {@see self::matrix()} row: part of every matrix cache key, so
-     * cached rows of an older shape are never served. Bump snapshot::FORMAT along with it.
+     * @var int Shape version of a {@see self::matrix()} row. Bump snapshot::FORMAT along with it,
+     * so persisted rows of an older shape are never served.
      */
     public const MATRIX_FORMAT = 4;
-
-    /**
-     * @var array<string,array> Per-request memoization of {@see self::matrix()} results, keyed by
-     * the exact same cache key {@see self::matrix()} uses for the MUC `reportdata` cache (course,
-     * range, group, cohort, aggrevision) -- so it never needs its own invalidation logic, it simply
-     * stops matching once new data has been merged, same as the MUC cache it sits in front of.
-     *
-     * matrix() is called several times per page render (course map, before/after compare, prior-
-     * period findings, cohort findings), each time with identical arguments for a given render:
-     * this avoids paying even a warm-cache backend round trip (APCu/Redis) more than once per
-     * distinct (course, range, group, cohort) tuple in a single request (perf P0).
-     *
-     * Reset explicitly by {@see self::reset_request_cache()}, same convention as
-     * {@see population::reset_cache()}: a process-lifetime static with no automatic per-PHPUnit-test
-     * invalidation, since {@see \advanced_testcase::resetAfterTest()}'s DB rollback and MUC purge do
-     * not touch plain PHP statics.
-     */
-    private static array $matrixcache = [];
 
     /**
      * @var array<string,bool> Per-request memo of group scopes {@see self::require_group_scope()}
@@ -70,20 +52,14 @@ final class report {
     private static array $groupscopememo = [];
 
     /**
-     * Clear the per-request matrix() memoization (perf P0), so the next call recomputes from the
-     * MUC cache or the daily table. Call this wherever {@see population::reset_cache()} is already
-     * called in tests, and after anything that changes aggregated data mid-request (there is no
-     * such call site today; {@see \local_datacurso_heatmap\local\aggregator::run()} runs in its own
-     * request/task).
-     *
-     * Report-snapshots: also clears the snapshot layer's own per-request statics (memo, available()
-     * memo, served registry) and course_revision's memo -- plain statics survive
-     * {@see \advanced_testcase::resetAfterTest()}, and course ids repeat across tests.
+     * Clear the per-request memos the report depends on: the allowed group scopes, the snapshot
+     * layer's own statics (memo, available() memo, served registry) and course_revision's memo --
+     * plain statics survive {@see \advanced_testcase::resetAfterTest()}, and course ids repeat
+     * across tests.
      *
      * @return void
      */
     public static function reset_request_cache(): void {
-        self::$matrixcache = [];
         self::$groupscopememo = [];
         snapshot::reset_request_state();
         course_revision::reset_cache();
@@ -423,7 +399,7 @@ final class report {
               GROUP BY cmid, userid";
         // Note: get_recordset_sql(), not get_records_sql(): the latter keys its return array by the first
         // selected column ("cmid"), which is not unique here (grouped by cmid AND userid) -- same
-        // bugfix already applied to compute_matrix() below.
+        // bugfix as compute_matrix_multi() below.
         $recordset = $DB->get_recordset_sql($sql, $params);
 
         $data = $empty;
@@ -487,15 +463,7 @@ final class report {
         }
         self::require_group_scope($course, $groupid);
 
-        // On a live site before the snapshot schema exists, or with the kill switch off, this must
-        // behave EXACTLY as before the snapshot layer existed --
-        // {@see self::matrix_legacy_percohort()} is this method's untouched pre-snapshot body.
-        // Once the snapshot layer is available, route through it with a ONE-scan {all,high,risk}
-        // bundle instead of a per-cohort query.
-        if (!snapshot::available() && !snapshot::building()) {
-            return self::matrix_legacy_percohort($course, $start, $end, $groupid, $cohort);
-        }
-
+        // Every cohort is a slice of ONE bundle (a single daily scan), served by the snapshot layer.
         $bundle = self::matrix_bundle($course, $start, $end, $groupid);
         return $bundle[$cohort] ?? ['population' => 0, 'suppressed' => false, 'metrics' => []];
     }
@@ -528,208 +496,8 @@ final class report {
     }
 
     /**
-     * Pre-snapshot body of {@see self::matrix()}: one MUC-cached query per (course, range, group,
-     * cohort). Kept byte-for-byte so a live site without the snapshot schema (or with
-     * `snapshotsenabled=0`) behaves exactly as before the snapshot layer existed.
-     *
-     * @param \stdClass $course Course record.
-     * @param int $start Inclusive Unix timestamp.
-     * @param int $end Exclusive Unix timestamp.
-     * @param int $groupid Requested group ID; 0 = whole course.
-     * @param string $cohort One of 'all', 'high', 'risk'.
-     * @return array{population: int, suppressed: bool, metrics: array}
-     */
-    private static function matrix_legacy_percohort(\stdClass $course, int $start, int $end, int $groupid, string $cohort): array {
-        global $DB;
-
-        $empty = ['population' => 0, 'suppressed' => false, 'metrics' => []];
-
-        $useridfilter = null;
-        if ($cohort !== 'all') {
-            $buckets = cohorts::compute($course->id, $groupid);
-            if (!$buckets['available']) {
-                return $empty;
-            }
-            $bucket = $cohort === 'high' ? $buckets['high'] : $buckets['risk'];
-            if ($bucket['suppressed']) {
-                return ['population' => $bucket['count'], 'suppressed' => true, 'metrics' => []];
-            }
-            $useridfilter = $bucket['userids'];
-            if (!$useridfilter) {
-                return $empty;
-            }
-        }
-
-        $cachekey = sha1(json_encode([
-            'matrix', self::MATRIX_FORMAT, $course->id, $start, $end, $groupid, $cohort, state::get('aggrevision', 0),
-        ]));
-        // Check the per-request static cache before ever touching the MUC 'reportdata'
-        // cache backend -- matrix() is called several times per page render (course map,
-        // before/after compare, prior-period findings, cohort findings) with identical arguments,
-        // and even a warm MUC hit still costs a backend round trip (APCu/Redis) that this avoids
-        // for every call after the first, within one request. See {@see self::$matrixcache}.
-        if (array_key_exists($cachekey, self::$matrixcache)) {
-            return self::$matrixcache[$cachekey];
-        }
-
-        $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
-        $cached = $cache->get($cachekey);
-        if ($cached !== false) {
-            self::$matrixcache[$cachekey] = $cached;
-            return $cached;
-        }
-
-        $data = self::compute_matrix($course, $start, $end, $groupid, $useridfilter, $empty);
-        $cache->set($cachekey, $data);
-        self::$matrixcache[$cachekey] = $data;
-        return $data;
-    }
-
-    /**
-     * Aggregate daily rows, grouped by (cmid, userid), into the matrix output shape.
-     *
-     * Deliberately does NOT filter by {@see \core_course\cm_info::$uservisible}: unlike
-     * {@see self::get_data()} (built for an in-DOM overlay of the viewing teacher's own rendered
-     * course), the map built from this data is the report's own structure
-     * ({@see \local_datacurso_heatmap\local\course_map}), so a hidden/restricted activity's data
-     * must still reach the teacher.
-     *
-     * @param \stdClass $course Course record.
-     * @param int $start Inclusive Unix timestamp.
-     * @param int $end Exclusive Unix timestamp.
-     * @param int $groupid Resolved group ID (0 = whole course).
-     * @param int[]|null $useridfilter Cohort user ids to intersect with the population, or null.
-     * @param array $empty Zero-valued output shape to build on.
-     * @return array{population: int, suppressed: bool, metrics: array}
-     */
-    private static function compute_matrix(
-        \stdClass $course,
-        int $start,
-        int $end,
-        int $groupid,
-        ?array $useridfilter,
-        array $empty
-    ): array {
-        global $DB;
-
-        $trackable = population::trackable_userids($course->id, $groupid);
-        if ($useridfilter !== null) {
-            $trackable = array_values(array_intersect($trackable, $useridfilter));
-        }
-        if (!$trackable) {
-            return $empty;
-        }
-        if (count($trackable) < config::min_cohort_size()) {
-            return ['population' => count($trackable), 'suppressed' => true, 'metrics' => []];
-        }
-
-        // Deliberately NO `userid IN (...)` (previously hundreds of ids) -- see the matching
-        // comment in {@see self::compute_data()} for why: MariaDB could pick the
-        // single-column userid FK-support index over (courseid, day, cmid, userid), turning this
-        // into a 20+ second query regardless of how selective the IN-list looked on paper. Filter
-        // by courseid + day range only, and intersect with the trackable/cohort population as a PHP
-        // hash set while folding rows below.
-        $params = [
-            'courseid' => $course->id,
-            'end' => $end,
-            'periodstart' => $start - DAYSECS,
-        ];
-        $sql = "SELECT cmid, userid,
-                       SUM(clicks) AS clicks,
-                       SUM(seconds) AS seconds,
-                       MAX(maxscroll) AS maxscroll,
-                       SUM(views) AS views,
-                       SUM(rageclicks) AS rageclicks,
-                       SUM(deadclicks) AS deadclicks
-                  FROM {local_datacurso_heatmap_daily}
-                 WHERE courseid = :courseid AND day < :end AND day > :periodstart
-              GROUP BY cmid, userid";
-        // Note: get_records_sql() keys its return array by the first selected column, which must be
-        // unique across the whole resultset or Moodle silently drops every row but the last one
-        // sharing that key (with only a debugging() warning, never a fatal) -- `cmid` is NOT
-        // unique here (this query groups by cmid AND userid), so on any course with more than one
-        // trackable user per cm this would silently discard every user's row but one per cm,
-        // corrupting reach/seconds/views for every metric derived from this matrix.
-        // get_recordset_sql() has no such uniqueness requirement.
-        $recordset = $DB->get_recordset_sql($sql, $params);
-
-        $modinfo = get_fast_modinfo($course);
-        $trackableset = array_flip($trackable);
-        $metrics = self::finalize_metrics(self::fold_matrix_rows($recordset, $modinfo, true, $trackableset));
-        $recordset->close();
-        return ['population' => count($trackable), 'suppressed' => false, 'metrics' => $metrics];
-    }
-
-    /**
-     * Fold (cmid, userid) grain records into per-cm totals plus a distinct "reach" (touched-by)
-     * count, skipping a non-course-page cmid no longer present in modinfo and any userid not in
-     * the trackable/cohort population (perf P0: the caller's SQL no longer filters by userid, so
-     * this is now the only place that intersection happens for {@see self::compute_matrix()}).
-     *
-     * @param iterable $records Rows with cmid, userid, clicks, seconds, maxscroll, views, rageclicks, deadclicks.
-     * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
-     * @param bool $hasfrustration Whether rageclicks/deadclicks columns carry real data.
-     * @param array<int,int> $trackableset Trackable/cohort userids as a hash set (array_flip'd).
-     * @param array $seed Existing per-cmid metrics to accumulate into, for callers folding several
-     *      chunked recordsets (a disjoint userid chunk each) into one combined result.
-     * @return array Per-cmid metrics: views, seconds, scroll, clicks, frustration, reach.
-     */
-    private static function fold_matrix_rows(
-        iterable $records,
-        \course_modinfo $modinfo,
-        bool $hasfrustration,
-        array $trackableset,
-        array $seed = []
-    ): array {
-        $byrow = $seed;
-        foreach ($records as $record) {
-            if (!isset($trackableset[(int) $record->userid])) {
-                continue;
-            }
-            $cmid = (int) $record->cmid;
-            if ($cmid && !isset($modinfo->cms[$cmid])) {
-                continue;
-            }
-            if (!isset($byrow[$cmid])) {
-                $byrow[$cmid] = self::empty_metrics();
-            }
-            $views = (int) $record->views;
-            $seconds = (float) $record->seconds;
-            $clicks = (int) $record->clicks;
-            $frustration = $hasfrustration ? ((int) $record->rageclicks + (int) $record->deadclicks) : 0;
-            $byrow[$cmid]['views'] += $views;
-            $byrow[$cmid]['seconds'] += $seconds;
-            if ((float) $record->maxscroll > 0) {
-                $byrow[$cmid]['scrollsamples'][] = (float) $record->maxscroll;
-            }
-            $byrow[$cmid]['clicks'] += $clicks;
-            $byrow[$cmid]['frustration'] += $frustration;
-            if ($views > 0 || $seconds > 0 || $clicks > 0) {
-                $byrow[$cmid]['reach']++;
-            }
-            if (self::tracker_measured($seconds, $clicks, (float) $record->maxscroll, $frustration)) {
-                $byrow[$cmid]['timereach']++;
-            }
-            if ($frustration > 0) {
-                $byrow[$cmid]['frustrated']++;
-            }
-            // Note: `reach` above (views/seconds/clicks only) is the engagement-reach denominator used by
-            // lowreach/cohortgap/dropoff/regression — it must stay that way, since a student who
-            // ONLY rage/dead-clicks never had "time on task" to average. The High Frustration
-            // finding, though, needs its own denominator: a student whose only signal on this
-            // activity is frustration must still count as "contributing", not "per reach". Tracked
-            // separately so the other rules' semantics don't shift.
-            if ($views > 0 || $seconds > 0 || $clicks > 0 || $frustration > 0) {
-                $byrow[$cmid]['frustrationreach']++;
-            }
-        }
-        return $byrow;
-    }
-
-    /**
-     * The snapshot-routed body of {@see self::matrix()}. ONE daily-table scan folds into all three
-     * cohort variants at once, instead of {@see self::matrix_legacy_percohort()}'s one query per
-     * cohort.
+     * The body of {@see self::matrix_bundle()}: ONE daily-table scan folds into all three cohort
+     * variants at once.
      *
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
@@ -745,10 +513,8 @@ final class report {
         $floor = config::min_cohort_size();
         $trackable = population::trackable_userids($course->id, $groupid);
 
-        // Each cohort's shape mirrors matrix_legacy_percohort() + compute_matrix() EXACTLY
-        // (spec/Preserved invariants: the suppressed/aggregate-only result must be identical to
-        // the live-compute path), branch by branch: empty population -> $empty; under the k floor
-        // -> true count, suppressed, no metrics; otherwise an active set to fold.
+        // Each cohort, branch by branch: empty population -> $empty; under the k floor -> true
+        // count, suppressed, no metrics; otherwise an active set to fold.
         $bundle = [];
         $activesets = [];
         $members = ['all' => $trackable];
@@ -798,7 +564,7 @@ final class report {
      * @param int $start Inclusive Unix timestamp.
      * @param int $end Exclusive Unix timestamp.
      * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
-     * @return array<string,array> Set name => per-cmid metrics, same shape as {@see self::fold_matrix_rows()}.
+     * @return array<string,array> Set name => per-cmid metrics, same shape as {@see self::fold_matrix_rows_multi()}.
      */
     private static function compute_matrix_multi(\stdClass $course, int $start, int $end, array $sets): array {
         global $DB;
@@ -820,8 +586,8 @@ final class report {
     }
 
     /**
-     * Fold (cmid, userid) grain records into per-set, per-cmid metrics in a SINGLE pass, instead of
-     * {@see self::fold_matrix_rows()}'s one-set-at-a-time shape.
+     * Fold (cmid, userid) grain records into per-set, per-cmid metrics in a SINGLE pass, skipping a
+     * cmid no longer present in modinfo and any userid outside a set.
      *
      * @param iterable $records Rows with cmid, userid, clicks, seconds, maxscroll, views, rageclicks, deadclicks.
      * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
@@ -829,7 +595,7 @@ final class report {
      * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
      * @param array<string,array> $seed Existing per-set, per-cmid metrics to accumulate into, for
      *      callers folding several chunked recordsets (a disjoint userid chunk each) into one result.
-     * @return array<string,array> Set name => per-cmid metrics, same shape as {@see self::fold_matrix_rows()}.
+     * @return array<string,array> Set name => per-cmid metrics.
      */
     private static function fold_matrix_rows_multi(
         iterable $records,
@@ -1004,8 +770,8 @@ final class report {
                     'after' => $rowafter,
                     'deltaviews' => ($rowafter['views'] ?? 0) - ($rowbefore['views'] ?? 0),
                     'deltaseconds' => ($rowafter['seconds'] ?? 0.0) - ($rowbefore['seconds'] ?? 0.0),
-                    'deltareachpp' => self::reach_pct($rowafter, $after['population'])
-                        - self::reach_pct($rowbefore, $before['population']),
+                    'deltareachpp' => self::reach_share((int) ($rowafter['reach'] ?? 0), $after['population'])
+                        - self::reach_share((int) ($rowbefore['reach'] ?? 0), $before['population']),
                 ];
             }
         }
@@ -1014,16 +780,17 @@ final class report {
     }
 
     /**
-     * Reach as a percentage of population, 0 when there is no row or no population.
+     * The reach share of a population: the one formula every reach percentage uses, unrounded and
+     * clamped to 0-100, 0 without a population.
      *
-     * @param ?array $row One {@see self::matrix()} `metrics[cmid]` row, or null.
-     * @param int $population Trackable/cohort population for the same matrix result.
+     * @param int $reach Students reached.
+     * @param int $population Trackable/cohort population.
      * @return float Reach share, 0-100.
      */
-    private static function reach_pct(?array $row, int $population): float {
-        if (!$row || $population <= 0) {
+    public static function reach_share(int $reach, int $population): float {
+        if ($population <= 0) {
             return 0.0;
         }
-        return $row['reach'] / $population * 100;
+        return (float) min(100, $reach / $population * 100);
     }
 }

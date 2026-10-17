@@ -142,9 +142,6 @@ final class calendar {
         if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
             $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
         }
-        if (!snapshot::available() && !snapshot::building()) {
-            return self::grid_payload_uncached($course, $start, $end, $groupid);
-        }
         return snapshot::fetch(
             'calgrid',
             $course,
@@ -231,9 +228,6 @@ final class calendar {
         report::require_group_scope($course, $groupid);
         if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
             $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
-        }
-        if (!snapshot::available() && !snapshot::building()) {
-            return self::daily_trend_uncached($course, $start, $end, $groupid);
         }
         return snapshot::fetch(
             'caltrend',

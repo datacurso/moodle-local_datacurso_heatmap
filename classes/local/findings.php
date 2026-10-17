@@ -110,41 +110,18 @@ final class findings {
      * @return array List of finding structs, see {@see self::build()}.
      */
     public static function compute(\stdClass $course, int $start, int $end, int $groupid = 0): array {
-        global $DB;
-
         report::require_group_scope($course, $groupid);
 
-        // Once the snapshot layer is available, it replaces this method's own MUC caching entirely
-        // -- {@see snapshot::fetch()} serves a persisted row without ever touching $compute again.
-        // Before that (pre-bump on the live site, or the kill switch off), this is the SAME
-        // MUC-cached path as before the snapshot layer existed.
-        if (snapshot::available() || snapshot::building()) {
-            return snapshot::fetch(
-                'findings',
-                $course,
-                $start,
-                $end,
-                $groupid,
-                fn() => self::compute_uncached($course, $start, $end, $groupid)
-            );
-        }
-
-        // Note: {@see self::low_scroll()} previously bypassed every cache (it queries the daily
-        // table directly, not via {@see report::matrix()}), so it re-ran its full per-(cmid,
-        // userid) scan on every single page render. Wrapping the whole computed list -- not just
-        // low_scroll() -- in the same MUC 'reportdata' cache {@see report::matrix()} already uses,
-        // keyed the same way (course/range/group + aggrevision), means a warm render pays for this
-        // once per (course, range, group) tuple, not once per render.
-        $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
-        $cachekey = sha1(json_encode(['findings', $course->id, $start, $end, $groupid, state::get('aggrevision', 0)]));
-        $cached = $cache->get($cachekey);
-        if ($cached !== false) {
-            return $cached;
-        }
-
-        $data = self::compute_uncached($course, $start, $end, $groupid);
-        $cache->set($cachekey, $data);
-        return $data;
+        // The snapshot layer is the only cache: it serves a persisted row, or computes once per
+        // request with the kill switch off.
+        return snapshot::fetch(
+            'findings',
+            $course,
+            $start,
+            $end,
+            $groupid,
+            fn() => self::compute_uncached($course, $start, $end, $groupid)
+        );
     }
 
     /**
@@ -399,7 +376,7 @@ final class findings {
         }
 
         // Deliberately NO `userid IN (...)` (previously hundreds of ids) -- same reasoning as
-        // {@see report::compute_matrix()}: MariaDB could pick the single-column userid
+        // {@see report::compute_matrix_multi()}: MariaDB could pick the single-column userid
         // FK-support index over (courseid, day, cmid, userid) with a large IN-list, regardless of
         // its apparent selectivity. `cmid IN (...)` stays: targets is the small list of
         // page/book activities in the course (dozens at most, never "hundreds of ids"), so it is
@@ -477,7 +454,7 @@ final class findings {
      * (rageclicks/deadclicks are 0 in every daily row then), so it never fires early.
      *
      * The denominator is `metrics[cmid]['frustrationreach']`
-     * ({@see report::fold_matrix_rows()}), NOT the general `reach` (views/seconds/clicks only) used
+     * ({@see report::fold_matrix_rows_multi()}), NOT the general `reach` (views/seconds/clicks only) used
      * by every other rule in this class — a student whose only signal on this cm is a rage/dead
      * click never had a view/second/click counted, so dividing by `reach` would silently exclude
      * them from the population entirely, understating "contributing students" and skewing the
@@ -929,11 +906,10 @@ final class findings {
      * @return ?float Average reach share (0-100), or null.
      */
     private static function section_reach_pct(array $cmids, array $matrix): ?float {
-        $population = max(1, $matrix['population']);
         $shares = [];
         foreach ($cmids as $cmid) {
             if (isset($matrix['metrics'][$cmid])) {
-                $shares[] = $matrix['metrics'][$cmid]['reach'] / $population * 100;
+                $shares[] = report::reach_share((int) $matrix['metrics'][$cmid]['reach'], (int) $matrix['population']);
             }
         }
         if (!$shares) {

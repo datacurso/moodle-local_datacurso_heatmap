@@ -191,13 +191,13 @@ final class snapshot {
      * @throws snapshot_pending When nothing can be served yet; an adhoc build has already been queued.
      */
     public static function fetch(string $kind, \stdClass $course, int $start, int $end, int $groupid, callable $compute): array {
-        if (!self::$building && !self::available()) {
-            return $compute();
-        }
-
         $memokey = self::memo_key($kind, (int) $course->id, $start, $end, $groupid);
         if (array_key_exists($memokey, self::$memo)) {
             return self::$memo[$memokey];
+        }
+        if (!self::$building && !self::available()) {
+            // Kill switch off: compute directly, still once per request.
+            return self::$memo[$memokey] = $compute();
         }
         if (self::$building || self::$nesting > 0) {
             // Build mode, or nested inside an inline compute that already holds a slot: compute

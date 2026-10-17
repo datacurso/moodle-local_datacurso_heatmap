@@ -198,7 +198,7 @@ final class intervention {
 
     /**
      * "Has not opened this activity yet": trackable population minus every student with any reach
-     * signal (views/seconds/clicks, same signal {@see report::fold_matrix_rows()} folds into
+     * signal (views/seconds/clicks, same signal {@see report::fold_matrix_rows_multi()} folds into
      * `reach`) on this cmid within the window. Queried directly against
      * `local_datacurso_heatmap_daily` rather than {@see report::matrix()} (whose folded output never
      * carries individual userids by design) -- the same per-user query shape
@@ -219,7 +219,7 @@ final class intervention {
         if (!$trackable) {
             return [];
         }
-        // Same pattern as report::compute_matrix(): no `userid IN (...)` (an unbounded trackable
+        // Same pattern as report::compute_matrix_multi(): no `userid IN (...)` (an unbounded trackable
         // population would exceed MSSQL's ~2100-parameter limit and Oracle's 1000-item IN limit).
         // Filter by courseid/cmid/day range only and intersect with the trackable population in
         // PHP while reading the recordset.

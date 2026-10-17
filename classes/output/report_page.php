@@ -290,7 +290,7 @@ final class report_page implements \renderable, \templatable {
         $cohortbuckets = $mapnoaccess
             ? ['available' => false, 'needsupdate' => false,
                 'high' => ['count' => 0, 'suppressed' => false], 'risk' => ['count' => 0, 'suppressed' => false]]
-            : self::cohort_meta($this->course->id, $this->groupid);
+            : filters_context::cohort_meta($this->course->id, $this->groupid);
         $cohortcompareavailable = $cohortbuckets['available']
             && !$cohortbuckets['high']['suppressed']
             && !$cohortbuckets['risk']['suppressed'];
@@ -706,23 +706,6 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Cohort selector metadata ({@see cohorts::meta()}: counts/flags only, never userids). Falls
-     * back to the direct {@see cohorts::compute()} if that view is itself still being built, so a
-     * pending cohort snapshot never blocks the map tab.
-     *
-     * @param int $courseid Course id.
-     * @param int $groupid Group id.
-     * @return array{available: bool, needsupdate: bool, high: array, risk: array}
-     */
-    private static function cohort_meta(int $courseid, int $groupid): array {
-        try {
-            return cohorts::meta($courseid, $groupid);
-        } catch (snapshot_pending $exception) {
-            return cohorts::compute($courseid, $groupid);
-        }
-    }
-
-    /**
      * Freshness label from the snapshots actually served this request
      * ({@see snapshot::served()}): the OLDEST builtat wins, since the page is only as fresh as its
      * stalest tab, and it is never newer than the last completed aggregation
@@ -1098,8 +1081,8 @@ final class report_page implements \renderable, \templatable {
 
                 $beforereach = (int) ($row['before']['reach'] ?? 0);
                 $afterreach = (int) ($row['after']['reach'] ?? 0);
-                $beforereachpct = $beforepopulation > 0 ? (int) round($beforereach / $beforepopulation * 100) : 0;
-                $afterreachpct = $afterpopulation > 0 ? (int) round($afterreach / $afterpopulation * 100) : 0;
+                $beforereachpct = (int) round(report::reach_share($beforereach, $beforepopulation));
+                $afterreachpct = (int) round(report::reach_share($afterreach, $afterpopulation));
                 $reachbeforesum += $beforereachpct;
                 $reachaftersum += $afterreachpct;
 
@@ -1491,7 +1474,7 @@ final class report_page implements \renderable, \templatable {
         array $history = []
     ): array {
         $reach = (int) ($row['reach'] ?? 0);
-        $pct = $population > 0 ? (int) round(min(100, $reach / $population * 100)) : 0;
+        $pct = (int) round(report::reach_share($reach, $population));
         $reachtext = get_string('detail:reach', 'local_datacurso_heatmap', (object) [
             'pct' => $pct, 'reach' => $reach, 'population' => $population,
         ]);
@@ -1675,7 +1658,7 @@ final class report_page implements \renderable, \templatable {
      *
      * `tiempo` uses core {@see format_time()} (already localized in en/es core language packs,
      * e.g. "9 mins, 46 secs") on the AVERAGE per contributing student,
-     * never the raw class-wide total: `row['seconds']` from {@see report::fold_matrix_rows()} is
+     * never the raw class-wide total: `row['seconds']` from {@see report::fold_matrix_rows_multi()} is
      * a SUM across every student who touched the cm, which grows with class size and is not
      * meaningful to a teacher on its own (the same "raw total is unlabelled/misleading without
      * knowing the class size" reasoning `alcance` already applies below) — dividing by
@@ -1709,7 +1692,7 @@ final class report_page implements \renderable, \templatable {
             case 'frustracion':
                 // Fixed thresholds need a fixed UNIT: `row['frustration']`
                 // is a raw SUM of rage/dead-clicks across every student who touched this cm
-                // ({@see \local_datacurso_heatmap\local\report::fold_matrix_rows()}), which grows
+                // ({@see \local_datacurso_heatmap\local\report::fold_matrix_rows_multi()}), which grows
                 // with class size and was never comparable across cms/courses -- exactly the same
                 // "raw total is unlabelled/misleading without knowing the class size" problem
                 // `alcance`/`tiempo` already solved. Dividing by `timereach` (students the
@@ -1723,7 +1706,7 @@ final class report_page implements \renderable, \templatable {
             case 'alcance':
             default:
                 $reach = (int) ($row['reach'] ?? 0);
-                $pct = $population > 0 ? round(min(100, $reach / $population * 100)) : 0;
+                $pct = round(report::reach_share($reach, $population));
                 $display = get_string('alcancedisplay', 'local_datacurso_heatmap', (object) [
                     'pct' => $pct,
                     'reach' => $reach,

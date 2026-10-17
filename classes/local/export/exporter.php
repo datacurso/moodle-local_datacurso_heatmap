@@ -558,9 +558,7 @@ final class exporter {
         $rawrowsbycmid = $rawcompare['rows'] ?? [];
         $beforepopulation = (int) ($ctx['beforepopulation'] ?? 0);
         $afterpopulation = (int) ($ctx['afterpopulation'] ?? 0);
-        $reachpct = static function (int $reach, int $population): int {
-            return $population > 0 ? (int) round(min(100, $reach / $population * 100)) : 0;
-        };
+        $reachpct = static fn(int $reach, int $population): int => (int) round(report::reach_share($reach, $population));
 
         $rows = [];
         $emptytext = null;
