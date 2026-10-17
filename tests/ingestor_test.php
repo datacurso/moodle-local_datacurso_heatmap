@@ -474,7 +474,7 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Once the schema genuinely exists (a transient, self-cleaning test-only DDL change, never a
-     * change to install.xml/upgrade.php), a valid rage-click event is stored with its element_kind
+     * change to install.xml), a valid rage-click event is stored with its element_kind
      * and nothing else identifying.
      */
     public function test_rageclick_stored_with_element_kind_once_schema_exists(): void {

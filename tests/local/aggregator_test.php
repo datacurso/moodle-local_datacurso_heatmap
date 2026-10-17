@@ -637,8 +637,8 @@ final class aggregator_test extends \advanced_testcase {
         $oldhour = $currenthour - (2 * DAYSECS);
         $this->create_raw_logs($course, $student, [$oldhour + 10], 'time', null, 25.0);
 
-        // Reproduce the buggy upgrade seeding: wm_hour pinned at the CURRENT hour, as if
-        // db/upgrade.php had just run on a site with pre-existing raw history.
+        // Reproduce the buggy seeding: wm_hour pinned at the CURRENT hour on a site with
+        // pre-existing raw history.
         state::set('wm_hour', $currenthour);
 
         $this->assertTrue(aggregator::run(time() + 30));

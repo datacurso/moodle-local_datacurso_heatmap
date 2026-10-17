@@ -45,7 +45,7 @@ final class admin_setting_health_test extends \advanced_testcase {
      * `local_datacurso_heatmap\admin\setting_health` at all (its parent class is missing at
      * declaration time), which surfaces simply as "Class ... not found", not as a parent-class
      * error. Same convention {@see \local_datacurso_heatmap\admin\setting_configtext_validated_test}
-     * and {@see \local_datacurso_heatmap\local\upgrade_test} already use for their own core libs.
+     * already uses for the same core lib.
      */
     public static function setUpBeforeClass(): void {
         global $CFG;

@@ -127,9 +127,9 @@ Cada pestaña del reporte tiene una descarga en Excel y en PDF que coincide con 
 
 ## Actualización
 
-Desde 0.7.0 o posterior: reemplace la carpeta del plugin, o instale el ZIP nuevo encima, y ejecute la actualización. Se conservan todos los datos.
+Desde 1.0.2, el plugin no tiene pasos de actualización: sus tablas se definen solo al instalarlo. Una versión que cambia las tablas, como la propia 1.0.2, requiere reinstalarlo: desinstale el plugin (esto borra sus datos), agregue la carpeta nueva y ejecute la actualización. La configuración vuelve a sus valores por defecto, así que anótela antes. Una versión que no cambia las tablas se instala encima de la anterior reemplazando la carpeta y ejecutando la actualización, y conserva todos los datos.
 
-Las versiones anteriores a 0.7.0 usaban el nombre de componente `local_datcursoheatmap`. La instalación nueva encuentra los datos viejos y los adopta: tablas, configuración, permisos, preferencias de mensajería y tareas. Hacelo en este orden:
+Las versiones anteriores a 0.7.0 usaban el nombre de componente `local_datcursoheatmap`. La instalación nueva encuentra los datos viejos y los adopta: tablas, configuración, permisos, preferencias de mensajería y tareas. Hágalo en este orden:
 
 1. Haga un backup de la base de datos.
 2. Borre la carpeta vieja `local/datcursoheatmap` (`public/local/datcursoheatmap` en Moodle 5.1). No desinstale el plugin viejo desde Moodle, porque eso borra sus tablas.

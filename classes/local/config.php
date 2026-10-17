@@ -36,9 +36,7 @@ final class config {
      * Was 90 before P0 aggregation landed; a raw-log-only report needed a long raw retention.
      * Now that {@see \local_datacurso_heatmap\local\state} tables hold durable daily/hourly
      * aggregates, raw logs only need to survive long enough to be merged, so new installs
-     * default to a much shorter window. `db/upgrade.php` deliberately does NOT let this new
-     * default silently apply to a site that already had this plugin installed — see the
-     * upgrade step for details.
+     * default to a much shorter window.
      */
     public const DEFAULT_RETENTION_DAYS = 14;
 
@@ -104,9 +102,7 @@ final class config {
      *
      * Was 20 before the tracker started accumulating time per activity client-side; one
      * 'time' row per activity per flush no longer needs a short interval to bound row growth, so
-     * new installs default to a longer one. As with retention above, `db/upgrade.php` only moves
-     * an already-installed site's stored value forward, it does not rely on this constant to
-     * silently change stored behaviour underneath an existing site.
+     * new installs default to a longer one.
      */
     public const DEFAULT_FLUSH_INTERVAL = 60;
 

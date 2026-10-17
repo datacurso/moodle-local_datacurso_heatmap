@@ -148,9 +148,8 @@ final class aggregator {
         self::seed_hourly_backfill_once($safe);
         $hour = state::get('wm_hour', 0);
         if ($hour === 0) {
-            // No prior watermark (schema created outside db/upgrade.php's seeding, e.g. straight
-            // from install.xml in a test): start from the current closed-hour boundary rather
-            // than backfilling from the epoch — hourly is a going-forward calendar feed, not a
+            // No prior watermark (a fresh install from install.xml): start from the current
+            // closed-hour boundary rather than backfilling from the epoch — hourly is a going-forward calendar feed, not a
             // fully backfilled table like daily.
             $hour = $safe - ($safe % HOURSECS);
         }

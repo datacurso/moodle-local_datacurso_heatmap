@@ -127,7 +127,7 @@ Every report tab has an Excel and a PDF download that matches the view on screen
 
 ## Upgrading
 
-From 0.7.0 or later: replace the plugin folder, or install the new ZIP over it, and run the upgrade. All data is kept.
+From 1.0.2 on, the plugin has no upgrade steps: its database tables are defined only at install time. A release that changes the tables, such as 1.0.2 itself, needs a reinstall: uninstall the plugin (this deletes its data), add the new folder and run the upgrade. Settings return to their defaults, so note them first. A release that does not change the tables installs over the previous one by replacing the folder and running the upgrade, keeping all data.
 
 Versions before 0.7.0 used the component name `local_datcursoheatmap`. The new install finds the old data and adopts it: tables, settings, permissions, message preferences and tasks. Do it in this order:
 
