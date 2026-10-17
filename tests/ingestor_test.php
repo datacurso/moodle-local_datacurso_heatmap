@@ -87,12 +87,13 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(1, ingestor::save_batch($this->course->id, [$event]));
         $record = $DB->get_record('local_datacurso_heatmap_logs', [], '*', MUST_EXIST);
         $this->assertEquals($this->student->id, $record->userid);
-        $this->assertSame('#module-' . $this->activity->cmid, $record->element_selector);
+        $this->assertObjectNotHasProperty('element_selector', $record);
+        $this->assertStringNotContainsString('private-name', json_encode($record));
         $this->assertGreaterThanOrEqual($before, $record->timecreated);
     }
 
     /**
-     * Course-level scroll and time events use a canonical non-identifying selector.
+     * Course-level scroll and time events are stored without an activity.
      */
     public function test_course_level_events_and_boundaries(): void {
         global $DB;
@@ -108,7 +109,6 @@ final class ingestor_test extends \advanced_testcase {
         $this->assertSame(4, ingestor::save_batch($this->course->id, $events));
         foreach ($DB->get_records('local_datacurso_heatmap_logs') as $record) {
             $this->assertNull($record->cmid);
-            $this->assertSame('#region-main', $record->element_selector);
         }
     }
 

@@ -363,10 +363,8 @@ final class builder {
         get_fast_modinfo($course);
         $cacherev = (int) $course->cacherev;
         $hash = snapshot::settings_hash();
-        $started = microtime(true);
         $stats = course_stats::build($course, $tz);
         self::$computecount++;
-        $buildms = (int) round((microtime(true) - $started) * 1000);
         foreach (course_stats::WINDOWS as $id) {
             $window = viewkey::window($course, $id, $tz);
             snapshot::persist(
@@ -379,8 +377,7 @@ final class builder {
                 $datarev,
                 $cacherev,
                 $hash,
-                $stats[$id],
-                $buildms
+                $stats[$id]
             );
         }
     }

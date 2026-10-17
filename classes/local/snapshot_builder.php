@@ -86,7 +86,6 @@ final class snapshot_builder {
             $cacherev = (int) $course->cacherev;
             $settingshash = snapshot::settings_hash();
             $groupid = 0;
-            $started = microtime(true);
 
             snapshot::set_building(true);
             try {
@@ -106,8 +105,7 @@ final class snapshot_builder {
                         $datarev,
                         $cacherev,
                         $settingshash,
-                        $data,
-                        $started
+                        $data
                     );
                 }
                 foreach (self::FINDINGS_KEYS as $id) {
@@ -124,8 +122,7 @@ final class snapshot_builder {
                         $datarev,
                         $cacherev,
                         $settingshash,
-                        $data,
-                        $started
+                        $data
                     );
                 }
                 $window = viewkey::window($course, self::CALENDAR_KEY, $timezone);
@@ -140,8 +137,7 @@ final class snapshot_builder {
                     $datarev,
                     $cacherev,
                     $settingshash,
-                    calendar::grid_payload($course, $window['start'], $window['end'], $groupid),
-                    $started
+                    calendar::grid_payload($course, $window['start'], $window['end'], $groupid)
                 );
                 self::persist_one(
                     $course->id,
@@ -154,8 +150,7 @@ final class snapshot_builder {
                     $datarev,
                     $cacherev,
                     $settingshash,
-                    calendar::daily_trend($course, $window['start'], $window['end'], $groupid),
-                    $started
+                    calendar::daily_trend($course, $window['start'], $window['end'], $groupid)
                 );
                 self::persist_one(
                     $course->id,
@@ -168,8 +163,7 @@ final class snapshot_builder {
                     $datarev,
                     $cacherev,
                     $settingshash,
-                    cohorts::meta($course->id, $groupid),
-                    $started
+                    cohorts::meta($course->id, $groupid)
                 );
             } finally {
                 snapshot::set_building(false);
@@ -226,7 +220,6 @@ final class snapshot_builder {
         course_revision::reset_cache();
         $crev = course_revision::get($course->id);
         $variant = snapshot::variant($kind, $timezone, $lang);
-        $started = microtime(true);
 
         $result = compute_guard::run(
             $course->id . ':' . $groupid . ':' . $fullkey . ':' . $variant,
@@ -259,8 +252,7 @@ final class snapshot_builder {
             (int) $crev->datarev,
             (int) $course->cacherev,
             snapshot::settings_hash(),
-            $result,
-            (int) round((microtime(true) - $started) * 1000)
+            $result
         );
         return true;
     }
@@ -308,8 +300,6 @@ final class snapshot_builder {
      * @param int $cacherev Course cacherev read at the start of the build.
      * @param string $settingshash Current settings hash.
      * @param array $data Computed payload.
-     * @param float $mark microtime(true) of the previous key's persist (or the build start); reset
-     *      here, so each row's `buildms` covers only its own computation.
      * @return void
      */
     private static function persist_one(
@@ -323,11 +313,9 @@ final class snapshot_builder {
         int $datarev,
         int $cacherev,
         string $settingshash,
-        array $data,
-        float &$mark
+        array $data
     ): void {
         $variant = snapshot::variant($kind, $timezone, $lang);
-        $buildms = (int) round((microtime(true) - $mark) * 1000);
         snapshot::persist(
             $courseid,
             $groupid,
@@ -338,10 +326,8 @@ final class snapshot_builder {
             $datarev,
             $cacherev,
             $settingshash,
-            $data,
-            $buildms
+            $data
         );
-        $mark = microtime(true);
     }
 
     /**

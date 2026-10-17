@@ -79,7 +79,6 @@ class purge_logs extends \core\task\scheduled_task {
             course_revision::bump_all();
         }
         $deleted += $this->purge_table_before('local_datacurso_heatmap_hourly', 'hourstart', $aggcutoff);
-        $deleted += $this->purge_table_before('local_datacurso_heatmap_frustkind', 'day', $aggcutoff);
 
         state::set('lastpurge', $now);
         state::set('lastpurgerows', $deleted);

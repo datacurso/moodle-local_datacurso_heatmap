@@ -139,7 +139,7 @@ final class health_test extends \advanced_testcase {
             $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id, 'userid' => $user->id, 'cmid' => null,
                 'visitid' => sprintf('00000000-0000-4000-8000-%012d', $i + 1),
-                'element_selector' => '#x', 'seconds' => 1,
+                'seconds' => 1,
                 'timecreated' => $oldest + $i * 10, 'timemodified' => $oldest + $i * 10,
             ]);
         }
@@ -201,7 +201,7 @@ final class health_test extends \advanced_testcase {
             $ids[] = (int) $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id, 'userid' => 2, 'cmid' => null,
                 'visitid' => sprintf('00000000-0000-4000-8000-%012d', $i + 1),
-                'element_selector' => '#x', 'seconds' => 1,
+                'seconds' => 1,
                 'timecreated' => $timestamp, 'timemodified' => $timestamp,
             ]);
         }

@@ -39,7 +39,6 @@ final class observer_test extends \advanced_testcase {
             'userid' => $userid,
             'cmid' => null,
             'visitid' => sprintf('00000000-0000-4000-8000-%012d', $courseid),
-            'element_selector' => '#region-main',
             'maxscroll' => 25,
             'timecreated' => time(),
             'timemodified' => time(),
@@ -85,7 +84,6 @@ final class observer_test extends \advanced_testcase {
             'groupid' => 0,
             'hourstart' => $hour,
             'activeusers' => 1,
-            'seconds' => 30,
         ]);
     }
 
@@ -184,7 +182,7 @@ final class observer_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $courseid, 'groupid' => 0, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
             'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
-            'payload' => '{"v":1,"data":[]}', 'builtat' => time(), 'buildms' => 0,
+            'payload' => '{"v":1,"data":[]}', 'builtat' => time(),
         ]);
     }
 

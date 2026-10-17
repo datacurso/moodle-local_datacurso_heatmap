@@ -37,7 +37,7 @@ final class config_test extends \advanced_testcase {
         $this->assertSame(60, config::flush_interval());
         $this->assertSame(30, config::idle_timeout());
         $this->assertSame(600, config::rate_limit());
-        $this->assertEqualsCanonicalizing(['click', 'scroll', 'time'], config::track_types());
+        $this->assertEqualsCanonicalizing(['scroll', 'time'], config::track_types());
         $this->assertSame(365, config::aggretentiondays());
         // Defaults raised from 20000/60 -- see the docblocks on
         // config::DEFAULT_AGGREGATE_BATCH / DEFAULT_AGGREGATE_TIMELIMIT for why.
@@ -246,8 +246,8 @@ final class config_test extends \advanced_testcase {
      */
     public function test_track_types_reads_stored_subset(): void {
         $this->resetAfterTest();
-        set_config('tracktypes', 'click,time', 'local_datacurso_heatmap');
-        $this->assertEqualsCanonicalizing(['click', 'time'], config::track_types());
+        set_config('tracktypes', 'scroll,time', 'local_datacurso_heatmap');
+        $this->assertEqualsCanonicalizing(['scroll', 'time'], config::track_types());
     }
 
     /**
@@ -260,12 +260,14 @@ final class config_test extends \advanced_testcase {
     }
 
     /**
-     * Unknown stored values never leak into the returned set.
+     * Unknown stored values never leak into the returned set, including 'click', a type the
+     * tracker no longer captures that an older configuration may still hold.
      */
     public function test_track_types_ignores_unknown_values(): void {
         $this->resetAfterTest();
         set_config('tracktypes', 'click,bogus,time', 'local_datacurso_heatmap');
-        $this->assertEqualsCanonicalizing(['click', 'time'], config::track_types());
+        $this->assertEqualsCanonicalizing(['time'], config::track_types());
+        $this->assertNotContains('click', config::VALID_TRACK_TYPES);
     }
 
     /**
@@ -285,7 +287,7 @@ final class config_test extends \advanced_testcase {
      */
     public function test_track_types_default_excludes_frustration_when_unset(): void {
         $this->resetAfterTest();
-        $this->assertEqualsCanonicalizing(['click', 'scroll', 'time'], config::track_types());
+        $this->assertEqualsCanonicalizing(['scroll', 'time'], config::track_types());
     }
 
     /**
@@ -293,7 +295,7 @@ final class config_test extends \advanced_testcase {
      */
     public function test_track_types_includes_frustration_when_configured(): void {
         $this->resetAfterTest();
-        set_config('tracktypes', 'click,frustration', 'local_datacurso_heatmap');
-        $this->assertEqualsCanonicalizing(['click', 'frustration'], config::track_types());
+        set_config('tracktypes', 'time,frustration', 'local_datacurso_heatmap');
+        $this->assertEqualsCanonicalizing(['time', 'frustration'], config::track_types());
     }
 }

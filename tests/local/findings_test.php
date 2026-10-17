@@ -598,7 +598,6 @@ final class findings_test extends \advanced_testcase {
                 'cmid' => $cmid,
                 'visitid' => sprintf('00000000-0000-4000-8000-%012d', $sequence),
                 'lastseq' => 1,
-                'element_selector' => '#module-' . $cmid,
                 'seconds' => $eventtype === 'time' ? $value : 0,
                 'maxscroll' => $eventtype === 'scroll' ? (int) $value : 0,
                 'rageclicks' => $eventtype === 'rageclick' ? 1 : 0,

@@ -279,7 +279,7 @@ final class snapshot_builder_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $course->id, 'groupid' => 0, 'viewkey' => 'matrix:c:20260101-20260105',
             'variant' => 'UTC', 'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0,
-            'settingshash' => 'x', 'payload' => '{}', 'builtat' => time() - (2 * DAYSECS), 'buildms' => 0,
+            'settingshash' => 'x', 'payload' => '{}', 'builtat' => time() - (2 * DAYSECS),
         ]);
 
         snapshot_builder::run_stage(time() + 60);
@@ -303,7 +303,7 @@ final class snapshot_builder_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $course->id, 'groupid' => 0, 'viewkey' => 'matrix:last30',
             'variant' => 'UTC', 'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0,
-            'settingshash' => 'x', 'payload' => '{}', 'builtat' => time(), 'buildms' => 0,
+            'settingshash' => 'x', 'payload' => '{}', 'builtat' => time(),
         ]);
 
         snapshot_builder::run_stage(time() + 60);
@@ -326,7 +326,7 @@ final class snapshot_builder_test extends \advanced_testcase {
             $DB->insert_record('local_datacurso_heatmap_snap', (object) [
                 'courseid' => $course->id, 'groupid' => 0, 'viewkey' => $viewkey,
                 'variant' => 'UTC', 'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0,
-                'settingshash' => 'x', 'payload' => '{}', 'builtat' => time(), 'buildms' => 0,
+                'settingshash' => 'x', 'payload' => '{}', 'builtat' => time(),
             ]);
         }
 

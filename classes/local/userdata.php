@@ -22,7 +22,7 @@ namespace local_datacurso_heatmap\local;
  *
  * Personal data lives in the raw logs, the daily aggregates, the intervention sender id
  * (anonymised to 0, the row's aggregate counts are not personal) and the transitory intervention
- * recipient rows. Hourly, frustkind and snapshot rows hold no userid.
+ * recipient rows. Hourly and snapshot rows hold no userid.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

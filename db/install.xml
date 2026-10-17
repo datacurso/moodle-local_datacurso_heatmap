@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/datacurso_heatmap/db" VERSION="20261004" COMMENT="XMLDB file for local_datacurso_heatmap"
+<XMLDB PATH="local/datacurso_heatmap/db" VERSION="20261017" COMMENT="XMLDB file for local_datacurso_heatmap"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
@@ -11,7 +11,6 @@
         <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NULL = course page"/>
         <FIELD NAME="visitid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Client visit UUID; an event of the previous tracker format keeps its own event UUID here"/>
         <FIELD NAME="lastseq" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Highest visit segment applied; a resent segment at or below it changes nothing"/>
-        <FIELD NAME="element_selector" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Server-derived canonical selector, never arbitrary DOM content"/>
         <FIELD NAME="seconds" TYPE="number" LENGTH="10" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Active seconds measured in the visit"/>
         <FIELD NAME="maxscroll" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Deepest scroll percentage reached, 0-100"/>
         <FIELD NAME="rageclicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
@@ -24,12 +23,10 @@
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
-        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
-        <KEY NAME="cmid" TYPE="foreign" FIELDS="cmid" REFTABLE="course_modules" REFFIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id" COMMENT="Course deletion and privacy lookups by course"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="userid-visitid" UNIQUE="true" FIELDS="userid, visitid" COMMENT="One row per visit; lookup of the visit a segment updates"/>
+        <INDEX NAME="userid-visitid" UNIQUE="true" FIELDS="userid, visitid" COMMENT="One row per visit; lookup of the visit a segment updates, and privacy lookups by user"/>
         <INDEX NAME="timemodified" UNIQUE="false" FIELDS="timemodified" COMMENT="Aggregation watermark, hourly fold and retention purge"/>
       </INDEXES>
     </TABLE>
@@ -46,12 +43,10 @@
         <FIELD NAME="views" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="course_module_viewed events merged from the logstore"/>
         <FIELD NAME="rageclicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="deadclicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
-        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id" COMMENT="Privacy lookups by user; the course is covered by the unique index below"/>
       </KEYS>
       <INDEXES>
         <INDEX NAME="courseid-day-cmid-userid" UNIQUE="true" FIELDS="courseid, day, cmid, userid" COMMENT="Perf P0 (2026092800): same 4-column merge-lookup/idempotency-guard key as the old courseid-cmid-userid-day index, reordered so courseid (equality) then day (range) lead -- MariaDB can then use it directly for the report matrix's courseid+day-range query (report::compute_matrix()/compute_data(), findings::low_scroll()), instead of sometimes preferring the single-column userid FK-support index the way it did with the old column order. No separate courseid-day index is needed any more: it is now a strict prefix of this one."/>
@@ -65,11 +60,9 @@
         <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 = whole course, separate-groups mode also stores one row per group"/>
         <FIELD NAME="hourstart" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Unix timestamp truncated to the hour, UTC"/>
         <FIELD NAME="activeusers" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Distinct trackable users active in this hour"/>
-        <FIELD NAME="seconds" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
         <INDEX NAME="courseid-groupid-hourstart" UNIQUE="true" FIELDS="courseid, groupid, hourstart" COMMENT="Merge lookup key and range reads by course/group"/>
@@ -89,26 +82,6 @@
         <INDEX NAME="name" UNIQUE="true" FIELDS="name"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="local_datacurso_heatmap_frustkind" COMMENT="Per-course/cm/day rage+dead click breakdown by closed-vocabulary element kind, deliberately without userid (spec P3/D9)">
-      <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="day" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Midnight UTC as a unix timestamp"/>
-        <FIELD NAME="elementkind" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="One of config::VALID_ELEMENT_KINDS"/>
-        <FIELD NAME="rage" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="dead" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-      </FIELDS>
-      <KEYS>
-        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
-        <KEY NAME="cmid" TYPE="foreign" FIELDS="cmid" REFTABLE="course_modules" REFFIELDS="id"/>
-      </KEYS>
-      <INDEXES>
-        <INDEX NAME="courseid-cmid-day-elementkind" UNIQUE="true" FIELDS="courseid, cmid, day, elementkind" COMMENT="Merge lookup key; also the idempotency guard"/>
-        <INDEX NAME="day" UNIQUE="false" FIELDS="day" COMMENT="Retention purge scans across all courses, with no courseid predicate"/>
-      </INDEXES>
-    </TABLE>
     <TABLE NAME="local_datacurso_heatmap_interventions" COMMENT="Teacher-sent follow-up interventions and their aggregate return outcome (spec P4, inert until that phase's code lands)">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
@@ -124,7 +97,6 @@
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
         <KEY NAME="senderid" TYPE="foreign" FIELDS="senderid" REFTABLE="user" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
@@ -141,7 +113,6 @@
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="interventionid" TYPE="foreign" FIELDS="interventionid" REFTABLE="local_datacurso_heatmap_interventions" REFFIELDS="id"/>
         <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
@@ -166,11 +137,9 @@
         <FIELD NAME="settingshash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="sha1 of cohort thresholds, findings rule version and snapshot format"/>
         <FIELD NAME="payload" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON {v, data}, at most 1 MB"/>
         <FIELD NAME="builtat" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="buildms" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Build duration in milliseconds, for bench/instrumentation"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
         <INDEX NAME="courseid-groupid-viewkey-variant" UNIQUE="true" FIELDS="courseid, groupid, viewkey, variant" COMMENT="Lookup key of snapshot::fetch()/status()/persist(); also the upsert race guard"/>
@@ -186,7 +155,6 @@
         <FIELD NAME="gradefp" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="sha1 fingerprint of the course grade item and its grades; empty until first computed (no XMLDB DEFAULT: XMLDB warns on and drops an empty-string default on a NOT NULL char; every writer sets it explicitly)"/>
         <FIELD NAME="lastviewed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Last report view, throttled to one write per hour; gates prebuilding"/>
         <FIELD NAME="lastbuilt" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -207,12 +175,10 @@
         <FIELD NAME="settingshash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="snapshot::settings_hash() at fold time"/>
         <FIELD NAME="payload" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON {v, data}: last/prev sums, matched trend sums, entering, leaving"/>
         <FIELD NAME="builtat" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="buildms" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Fold duration in milliseconds, for bench/instrumentation"/>
         <FIELD NAME="lastviewed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Last institutional page view of this category, throttled to one write per hour; gates the nightly build"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="categoryid" TYPE="foreign" FIELDS="categoryid" REFTABLE="course_categories" REFFIELDS="id" COMMENT="Rows of a deleted category are purged lazily by the institutional build task"/>
       </KEYS>
       <INDEXES>
         <INDEX NAME="categoryid-viewkey-variant" UNIQUE="true" FIELDS="categoryid, viewkey, variant" COMMENT="Lookup key and upsert race guard"/>

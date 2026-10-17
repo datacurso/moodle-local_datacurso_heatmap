@@ -29,13 +29,11 @@ use local_datacurso_heatmap\local\userdata;
  * Describes, exports, and erases course interaction data.
  *
  * `local_datacurso_heatmap_daily` holds one personal (per-user) row per course/activity/day and is
- * covered here on the same footing as `_logs`. `local_datacurso_heatmap_hourly`, `local_datacurso_heatmap_state` and
- * `local_datacurso_heatmap_frustkind` are deliberately NOT registered here: none of the three
- * store a userid or any other value that identifies an individual — hourly holds only
- * distinct-active-user *counts* and summed seconds per course/group/hour, state holds only
- * watermark/run bookkeeping, and frustkind holds only a course/cm/day/element-kind rage+dead
- * *count*, deliberately without userid — so there is nothing in any of the three for the privacy
- * API to export or erase.
+ * covered here on the same footing as `_logs`. `local_datacurso_heatmap_hourly` and
+ * `local_datacurso_heatmap_state` are deliberately NOT registered here: neither stores a userid or
+ * any other value that identifies an individual — hourly holds only distinct-active-user
+ * *counts* per course/group/hour, and state holds only watermark/run bookkeeping — so there is
+ * nothing in either for the privacy API to export or erase.
  *
  * The institutional view adds no personal data either, so nothing is registered for it:
  * `local_datacurso_heatmap_catsnap` holds per-category sums and the `inst:*` rows of
@@ -87,7 +85,6 @@ class provider implements
             'userid' => 'privacy:metadata:logs:userid',
             'cmid' => 'privacy:metadata:logs:cmid',
             'visitid' => 'privacy:metadata:logs:visitid',
-            'element_selector' => 'privacy:metadata:logs:element_selector',
             'seconds' => 'privacy:metadata:logs:seconds',
             'maxscroll' => 'privacy:metadata:logs:maxscroll',
             'rageclicks' => 'privacy:metadata:logs:rageclicks',
@@ -107,7 +104,6 @@ class provider implements
             'views' => 'privacy:metadata:daily:views',
             'rageclicks' => 'privacy:metadata:daily:rageclicks',
             'deadclicks' => 'privacy:metadata:daily:deadclicks',
-            'timemodified' => 'privacy:metadata:daily:timemodified',
         ], 'privacy:metadata:daily');
 
         $collection->add_database_table(self::INTERVENTIONS_TABLE, [
@@ -290,7 +286,6 @@ class provider implements
                 $lastid = (int) $record->id;
                 unset($record->id, $record->userid);
                 $record->day = transform::date($record->day);
-                $record->timemodified = transform::datetime($record->timemodified);
                 $rows[] = $record;
             }
             writer::with_context($context)->export_data([

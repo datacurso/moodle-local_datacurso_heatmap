@@ -95,7 +95,6 @@ final class course_revision {
             return;
         }
         global $DB;
-        $now = time();
         foreach (array_unique($courseids) as $courseid) {
             $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id, datarev');
             if ($existing) {
@@ -103,12 +102,11 @@ final class course_revision {
                     'id' => $existing->id,
                     'datarev' => $existing->datarev + 1,
                     'dirty' => 1,
-                    'timemodified' => $now,
                 ]);
             } else {
                 $DB->insert_record(self::TABLE, (object) [
                     'courseid' => $courseid, 'datarev' => 1, 'dirty' => 1,
-                    'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => $now,
+                    'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
                 ]);
             }
             unset(self::$cache[$courseid]);
@@ -123,10 +121,7 @@ final class course_revision {
      */
     public static function bump_all(): void {
         global $DB;
-        $DB->execute(
-            'UPDATE {' . self::TABLE . '} SET datarev = datarev + 1, dirty = 1, timemodified = :now',
-            ['now' => time()]
-        );
+        $DB->execute('UPDATE {' . self::TABLE . '} SET datarev = datarev + 1, dirty = 1');
         self::$cache = [];
     }
 
@@ -157,7 +152,7 @@ final class course_revision {
         } else {
             self::insert_or_recover($courseid, (object) [
                 'courseid' => $courseid, 'datarev' => 0, 'dirty' => 1,
-                'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+                'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
             ], 'dirty', 1);
         }
         unset(self::$cache[$courseid]);
@@ -219,7 +214,7 @@ final class course_revision {
         } else {
             self::insert_or_recover($courseid, (object) [
                 'courseid' => $courseid, 'datarev' => 0, 'dirty' => 1,
-                'gradefp' => '', 'lastviewed' => $now, 'lastbuilt' => 0, 'timemodified' => $now,
+                'gradefp' => '', 'lastviewed' => $now, 'lastbuilt' => 0,
             ], 'lastviewed', $now);
         }
         unset(self::$cache[$courseid]);

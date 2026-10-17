@@ -58,8 +58,6 @@ trait visit_fixtures {
             'timecreated' => time(),
         ], $fields);
         $record['timemodified'] = $record['timemodified'] ?? $record['timecreated'];
-        $record['element_selector'] = $record['element_selector']
-            ?? ($record['cmid'] === null ? '#region-main' : '#module-' . $record['cmid']);
         return (int) $DB->insert_record('local_datacurso_heatmap_logs', (object) $record);
     }
 }

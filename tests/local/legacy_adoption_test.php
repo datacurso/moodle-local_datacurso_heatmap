@@ -38,8 +38,8 @@ final class legacy_adoption_test extends \advanced_testcase {
     /** @var string New component. */
     private const CURRENT = 'local_datacurso_heatmap';
 
-    /** @var string[] Short names of the plugin tables. */
-    private const TABLES = ['logs', 'daily', 'hourly', 'state', 'frustkind', 'interventions', 'intrecip', 'snap', 'crev'];
+    /** @var string[] Short names of the current plugin tables. */
+    private const TABLES = ['logs', 'daily', 'hourly', 'state', 'interventions', 'intrecip', 'snap', 'crev'];
 
     /** @var string Adhoc task customdata used to prove the payload is kept. */
     private const ADHOC_DATA = '{"courseid":7,"groupid":0,"tz":"UTC","lang":"en","mode":"full","viewkey":"abc"}';
@@ -121,6 +121,7 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->resetAfterTest();
         $newversion = get_config(self::CURRENT, 'version');
         $this->make_legacy_tables(self::TABLES, 3);
+        $this->make_legacy_frustkind();
         $fixture = $this->make_legacy_registration(2026092900, ['flushinterval' => 45, 'retentiondays' => 30]);
         $this->assertCount(9, $this->legacy_tables());
 
@@ -131,6 +132,7 @@ final class legacy_adoption_test extends \advanced_testcase {
             $this->assertSame($expected, $DB->count_records(self::CURRENT . '_' . $short), "rows of $short");
         }
         $this->assertSame([], $this->legacy_tables());
+        $this->assertFalse($DB->get_manager()->table_exists(self::CURRENT . '_frustkind'));
         $this->assertSame([], $this->schema_errors());
 
         // Config moved (admin values kept), version/installrunning of the new plugin untouched.
@@ -303,6 +305,58 @@ final class legacy_adoption_test extends \advanced_testcase {
     }
 
     /**
+     * Adopted tables in the legacy layout end up exactly as db/install.xml defines them: the
+     * columns and redundant foreign-key indexes the current schema dropped are dropped too.
+     */
+    public function test_adopted_tables_converge_to_the_current_schema(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $dbman = $DB->get_manager();
+        $this->make_legacy_tables(['daily', 'hourly', 'snap', 'crev', 'interventions', 'intrecip'], 1);
+        $legacy = [
+            'daily' => ['timemodified', 'courseid'],
+            'hourly' => ['seconds', 'courseid'],
+            'snap' => ['buildms', 'courseid'],
+            'crev' => ['timemodified', null],
+            'interventions' => [null, 'courseid'],
+            'intrecip' => [null, 'interventionid'],
+        ];
+        foreach ($legacy as $short => [$field, $indexfield]) {
+            $table = new \xmldb_table(self::LEGACY . '_' . $short);
+            if ($field !== null) {
+                $dbman->add_field($table, new \xmldb_field($field, XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0'));
+            }
+            if ($indexfield !== null) {
+                $dbman->add_index($table, new \xmldb_index($indexfield, XMLDB_INDEX_NOTUNIQUE, [$indexfield]));
+            }
+        }
+        $this->make_legacy_registration(2026092900, ['flushinterval' => 45]);
+
+        $this->assertSame(legacy_adoption::RESULT_ADOPTED, legacy_adoption::run());
+
+        $this->assertSame([], $this->legacy_tables());
+        $this->assertSame([], $this->schema_errors());
+        $this->assertFalse($dbman->index_exists(
+            new \xmldb_table(self::CURRENT . '_daily'),
+            new \xmldb_index('courseid', XMLDB_INDEX_NOTUNIQUE, ['courseid'])
+        ));
+        $this->assertSame(1, $DB->count_records(self::CURRENT . '_daily'));
+    }
+
+    /**
+     * Create the legacy per-kind frustration table, which has no current twin.
+     */
+    private function make_legacy_frustkind(): void {
+        global $DB;
+        $table = new \xmldb_table(self::LEGACY . '_frustkind');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $DB->get_manager()->create_table($table);
+        $DB->insert_record(self::LEGACY . '_frustkind', (object) ['courseid' => 1]);
+    }
+
+    /**
      * Assert that every registration row of the fixture now lives under the new component.
      *
      * @param array $fixture What {@see make_legacy_registration()} created.
@@ -391,7 +445,7 @@ final class legacy_adoption_test extends \advanced_testcase {
      */
     private function assert_untouched_legacy_site(int $rows): void {
         global $DB;
-        $this->assertCount(9, $this->legacy_tables());
+        $this->assertCount(count(self::TABLES), $this->legacy_tables());
         foreach (self::TABLES as $short) {
             $this->assertSame($rows, $DB->count_records(self::LEGACY . '_' . $short), "legacy rows of $short");
         }
@@ -633,6 +687,10 @@ final class legacy_adoption_test extends \advanced_testcase {
             if (!$dbman->table_exists($new)) {
                 $dbman->create_table($structure->getTable($new->getName()));
             }
+        }
+        $frustkind = new \xmldb_table(self::LEGACY . '_frustkind');
+        if ($dbman->table_exists($frustkind)) {
+            $dbman->drop_table($frustkind);
         }
     }
 }

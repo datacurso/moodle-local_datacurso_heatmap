@@ -266,7 +266,7 @@ final class institutional_rollup_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_catsnap', (object) [
             'categoryid' => $categoryid, 'viewkey' => rollup::VIEWKEY, 'variant' => $tz->getName(),
             'windowstart' => 0, 'windowend' => 1, 'settingshash' => 'x',
-            'payload' => json_encode(['v' => 1, 'data' => $data]), 'builtat' => time(), 'buildms' => 0,
+            'payload' => json_encode(['v' => 1, 'data' => $data]), 'builtat' => time(),
             'lastviewed' => time(),
         ]);
     }

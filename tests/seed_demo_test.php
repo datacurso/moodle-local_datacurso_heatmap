@@ -163,7 +163,7 @@ final class seed_demo_test extends \advanced_testcase {
         $cm = array_values(get_fast_modinfo($course)->get_cms())[0];
         $DB->insert_record('local_datacurso_heatmap_logs', (object) [
             'courseid' => $course->id, 'userid' => $real->id, 'cmid' => $cm->id,
-            'visitid' => \core\uuid::generate(), 'element_selector' => '#module-' . $cm->id, 'seconds' => 30,
+            'visitid' => \core\uuid::generate(), 'seconds' => 30,
             'timecreated' => time() - 600, 'timemodified' => time() - 600,
         ]);
         $this->seed_default($course);

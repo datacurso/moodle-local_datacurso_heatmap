@@ -50,7 +50,6 @@ final class purge_logs_test extends \advanced_testcase {
                 'userid' => $student->id,
                 'cmid' => null,
                 'visitid' => sprintf('00000000-0000-4000-8000-%012d', $index + 1),
-                'element_selector' => '#region-main',
                 'maxscroll' => 50,
                 'timecreated' => $timestamp,
                 'timemodified' => $timestamp,
@@ -298,11 +297,11 @@ final class purge_logs_test extends \advanced_testcase {
         $now = time();
         $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
             'courseid' => $course->id, 'groupid' => 0,
-            'hourstart' => $now - 40 * DAYSECS, 'activeusers' => 1, 'seconds' => 10,
+            'hourstart' => $now - 40 * DAYSECS, 'activeusers' => 1,
         ]);
         $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
             'courseid' => $course->id, 'groupid' => 0,
-            'hourstart' => $now - 10 * DAYSECS, 'activeusers' => 1, 'seconds' => 10,
+            'hourstart' => $now - 10 * DAYSECS, 'activeusers' => 1,
         ]);
 
         (new purge_logs())->execute();

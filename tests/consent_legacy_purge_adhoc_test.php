@@ -62,7 +62,7 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_logs', (object) [
             'courseid' => $courseid, 'userid' => $userid, 'cmid' => null,
             'visitid' => sprintf('ffffffff-ffff-4fff-8fff-%012d', self::$sequence),
-            'element_selector' => '#region-main', 'seconds' => 1, 'timecreated' => time(), 'timemodified' => time(),
+            'seconds' => 1, 'timecreated' => time(), 'timemodified' => time(),
         ]);
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid, 'cmid' => 0, 'userid' => $userid, 'day' => 86400 * self::$sequence,

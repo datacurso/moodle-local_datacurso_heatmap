@@ -245,7 +245,6 @@ final class snapshot {
         $windowdays = (int) ceil(($end - $start) / DAYSECS);
         if (!self::$serveonly && $windowdays <= self::MAX_INLINE_CUSTOM_DAYS) {
             $lockkey = $course->id . ':' . $groupid . ':' . $fullkey . ':' . $variant;
-            $started = microtime(true);
             $result = compute_guard::run($lockkey, function () use ($compute) {
                 self::$computecount++;
                 self::$nesting++;
@@ -266,8 +265,7 @@ final class snapshot {
                     (int) $crev->datarev,
                     (int) $course->cacherev,
                     $settingshash,
-                    $result,
-                    (int) round((microtime(true) - $started) * 1000)
+                    $result
                 );
                 self::$served[$fullkey] = ['builtat' => time(), 'stale' => false];
                 return self::$memo[$memokey] = $result;
@@ -478,7 +476,6 @@ final class snapshot {
      * @param int $cacherev The course's cacherev at the time computation started.
      * @param string $settingshash Current settings hash.
      * @param array $data The computed result to store.
-     * @param int $buildms How long the computation took, in milliseconds (bench instrumentation).
      * @return void
      */
     public static function persist(
@@ -491,8 +488,7 @@ final class snapshot {
         int $datarev,
         int $cacherev,
         string $settingshash,
-        array $data,
-        int $buildms = 0
+        array $data
     ): void {
         global $DB;
         $payload = json_encode(['v' => 1, 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
@@ -507,7 +503,7 @@ final class snapshot {
         $record = (object) ($conditions + [
             'windowstart' => $windowstart, 'windowend' => $windowend,
             'datarev' => $datarev, 'cacherev' => $cacherev, 'settingshash' => $settingshash,
-            'payload' => $payload, 'builtat' => time(), 'buildms' => max(0, $buildms),
+            'payload' => $payload, 'builtat' => time(),
         ]);
         $existing = $DB->get_record(self::TABLE, $conditions, 'id');
         if ($existing) {

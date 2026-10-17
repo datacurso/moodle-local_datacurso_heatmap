@@ -71,7 +71,8 @@ final class ingestor {
      * @var array<string,string> Maps a raw `event_type` to the {@see config::VALID_TRACK_TYPES}
      * category an administrator actually toggles. 'rageclick' and 'deadclick' are both raw event
      * types belonging to the single 'frustration' category: there is no admin setting
-     * to enable one without the other.
+     * to enable one without the other. 'click' is still validated, since cached scripts of earlier
+     * tracker versions send it, but it is no longer a track type, so it is always dropped.
      */
     private const EVENT_CATEGORY = [
         'click' => 'click',
@@ -310,9 +311,8 @@ final class ingestor {
         foreach ($events as $event) {
             $record = self::validate_event($event, $modules);
             $category = self::EVENT_CATEGORY[$record->event_type];
-            if (!in_array($category, $trackedtypes, true) || $record->event_type === 'click') {
-                // Dropped: a disabled type, or a click from a cached script. A visit row carries
-                // no click count.
+            if (!in_array($category, $trackedtypes, true)) {
+                // Dropped: a disabled type, or a click from a cached script.
                 continue;
             }
             $key = $record->visitid . '|' . $event['seq'] . '|' . ($event['slot'] ?? 'event');
@@ -432,8 +432,6 @@ final class ingestor {
                 'cmid' => $change->cmid,
                 'visitid' => $visitid,
                 'lastseq' => $change->lastseq,
-                // Never persist arbitrary selectors, text, URLs, form fields or coordinates.
-                'element_selector' => $change->cmid === null ? '#region-main' : '#module-' . $change->cmid,
                 'seconds' => round($change->seconds, 2),
                 'maxscroll' => $change->scroll,
                 'rageclicks' => $change->rageclicks,
@@ -516,6 +514,8 @@ final class ingestor {
             throw new \invalid_parameter_exception('Invalid heatmap event.');
         }
 
+        // Earlier tracker versions sent a selector: it is still checked, then discarded. Nothing
+        // from the page (selectors, text, URLs, form fields or coordinates) is ever stored.
         if (
             array_key_exists('element_selector', $event) &&
                 (!is_string($event['element_selector']) || strlen($event['element_selector']) > 255)
