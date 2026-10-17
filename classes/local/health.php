@@ -84,7 +84,9 @@ final class health {
         $now = time();
         $wmrawts = state::get('wm_rawts', 0);
         $wmlogts = state::get('wm_logts', 0);
-        $rawlag = $wmrawts > 0 ? max(0, $now - $wmrawts) : null;
+        // Only a lag while raw events wait to be merged; with nothing pending the data is current.
+        $rawpending = $DB->record_exists_select('local_datacurso_heatmap_logs', 'id > :id', ['id' => state::get('wm_rawid', 0)]);
+        $rawlag = $wmrawts > 0 ? ($rawpending ? max(0, $now - $wmrawts) : 0) : null;
         $loglag = $wmlogts > 0 ? max(0, $now - $wmlogts) : null;
 
         $logstoreenabled = logstore::is_enabled();
@@ -117,9 +119,9 @@ final class health {
 
         return [
             'available' => true,
-            'rawrows' => $DB->count_records('local_datacurso_heatmap_logs'),
-            'dailyrows' => $DB->count_records('local_datacurso_heatmap_daily'),
-            'hourlyrows' => $DB->count_records('local_datacurso_heatmap_hourly'),
+            'rawrows' => self::estimate_rows('local_datacurso_heatmap_logs'),
+            'dailyrows' => self::estimate_rows('local_datacurso_heatmap_daily'),
+            'hourlyrows' => self::estimate_rows('local_datacurso_heatmap_hourly'),
             'lastrun' => state::get('lastrun', 0),
             'lastrunduration' => state::get('lastrunduration', 0),
             'rawlag' => $rawlag,
@@ -137,10 +139,24 @@ final class health {
             // Only meaningful (non-null) when the task itself is healthy but there is
             // simply nothing new to report -- health_panel.php turns this into the "Sin eventos
             // nuevos desde {fecha}" informational notice, never a warning.
-            'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && $rawlag !== null && $rawlag > self::STALE_LAG_SECONDS)
+            'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && !$rawpending && $now - $wmrawts > self::STALE_LAG_SECONDS)
                 ? $wmrawts : null,
             'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * Approximate row count of a table from its id range: one indexed MIN/MAX read instead of a
+     * full COUNT(*), which is costly on a table with millions of rows (R21). Ids freed by deletes
+     * inside the range still count, so the figure is an upper bound.
+     *
+     * @param string $table Table name without prefix.
+     * @return int
+     */
+    private static function estimate_rows(string $table): int {
+        global $DB;
+        $range = $DB->get_record_sql('SELECT MIN(id) AS minid, MAX(id) AS maxid FROM {' . $table . '}');
+        return $range && $range->maxid !== null ? (int) $range->maxid - (int) $range->minid + 1 : 0;
     }
 
     /**

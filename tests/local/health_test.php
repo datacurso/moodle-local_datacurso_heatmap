@@ -155,6 +155,60 @@ final class health_test extends \advanced_testcase {
     }
 
     /**
+     * Row counts come from the id range (one indexed MIN/MAX read), never a full COUNT(*) of the
+     * events table (R21): a gap left by a deleted row still counts.
+     */
+    public function test_row_counts_are_estimated_from_the_id_range(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $ids = $this->insert_logs(3);
+        $DB->delete_records('local_datacurso_heatmap_logs', ['id' => $ids[1]]);
+
+        $summary = health::summary();
+
+        $this->assertSame(3, $summary['rawrows']);
+        $this->assertSame(0, $summary['dailyrows']);
+    }
+
+    /**
+     * The merge lag is only a lag while raw events wait to be merged: an old watermark with
+     * nothing pending reads as zero, one pending event brings the real lag back.
+     */
+    public function test_raw_lag_only_counts_while_events_are_pending(): void {
+        $this->resetAfterTest();
+        $ids = $this->insert_logs(2);
+        state::set('wm_rawid', max($ids));
+        state::set('wm_rawts', time() - 2 * HOURSECS);
+
+        $this->assertSame(0, health::summary()['rawlag']);
+
+        state::set('wm_rawid', min($ids));
+        $this->assertGreaterThanOrEqual(2 * HOURSECS, health::summary()['rawlag']);
+    }
+
+    /**
+     * Insert raw event rows.
+     *
+     * @param int $count Number of rows.
+     * @return int[] Inserted ids, ascending.
+     */
+    private function insert_logs(int $count): array {
+        global $DB;
+        $course = $this->getDataGenerator()->create_course();
+        $ids = [];
+        for ($i = 0; $i < $count; $i++) {
+            $ids[] = (int) $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+                'courseid' => $course->id, 'userid' => 2, 'cmid' => null,
+                'eventid' => sprintf('00000000-0000-4000-8000-%012d', $i + 1),
+                'event_type' => 'click', 'element_selector' => '#x', 'value' => 1,
+                'timecreated' => time() - 1000,
+            ]);
+        }
+        sort($ids);
+        return $ids;
+    }
+
+    /**
      * A site still on the old 90-day default is told to lower it to the new default.
      */
     public function test_retention_recommendation_shown_when_above_new_default(): void {
