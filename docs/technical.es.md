@@ -34,43 +34,44 @@ Este documento es para desarrolladores y administradores de sistemas. Describe l
 
 El servidor pasa `courseid`, `cmid`, `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php:75-83`).
 
-**Qué registra** (`amd/src/tracker.js`):
+**Qué registra** (`amd/src/tracker.js`): un resumen por visita a la página, nunca una fila por gesto. Los clics no se registran.
 
-| Tipo de evento | Cuándo | Valor |
-|---|---|---|
-| `click` | Cada clic mientras la página está visible (`tracker.js:321-330`) | 1 |
-| `scroll` | En un envío, si el punto más profundo alcanzado subió desde el último (`tracker.js:256-259`) | Porcentaje de la página que estuvo en pantalla, de 0 a 100 (`tracker.js:236-247`) |
-| `time` | En un envío, los segundos enteros acumulados (`tracker.js:249-255`) | Segundos. Se acumulan solo con la página visible y con foco, hasta `idle` ms después de la última interacción (`tracker.js:220-229`), con un tope de 3600 por envío (`tracker.js:29`, `226`) |
-| `rageclick` | 3 o más clics en menos de 1000 ms sobre el mismo elemento no interactivo dentro de `#region-main`, informado una vez por elemento (`tracker.js:192-214`) | Tamaño de la ráfaga, con tope de 50 |
-| `deadclick` | Un clic sobre un elemento no interactivo dentro de `#region-main` que no forma parte de una ráfaga (`tracker.js:215-217`) | 1 |
+| Campo | Significado |
+|---|---|
+| `visitid` | UUID aleatorio creado al cargar la página |
+| `seq` | Número de segmento dentro de la visita, desde 1 |
+| `cmid` | La actividad de la página, o nulo |
+| `seconds` | Segundos activos enteros medidos en este segmento. El tiempo se acumula solo con la página visible y con foco, hasta `idle` ms después de la última interacción (scroll, pulsación del puntero, tecla), y un segmento tiene como máximo 3600 |
+| `scroll` | Punto más profundo alcanzado hasta el momento, como porcentaje de la página que estuvo en pantalla (0 a 100), o nulo si no creció desde el segmento anterior. Una página que entra entera en pantalla cuenta como 100 |
+| `frustration` | Solo con el tipo `frustration` habilitado: como máximo 20 lecturas por segmento, cada una un `rageclick` (3 o más clics en menos de 1000 ms sobre el mismo elemento no interactivo dentro de `#region-main`, valor = tamaño de la ráfaga hasta 50) o un `deadclick` (valor 1), con un `element_kind` de una lista cerrada |
 
-`rageclick` y `deadclick` solo corren si el tipo `frustration` está habilitado y existe la columna `element_kind` (`tracker.js:184`, `classes/local/config.php:340-369`). Los eventos de frustración también llevan `element_kind`, uno de una lista cerrada (`config.php:157-159`).
+Sin el tipo `frustration`, el tracker no tiene ningún escuchador de clics. La frustración solo corre si existe la columna `element_kind` (`classes/local/config.php`, `frustration_schema_ready()`).
 
-**Cuándo envía.** Un `setInterval` con el intervalo de envío toma muestras de tiempo y scroll y envía la cola (`tracker.js:365-368`). Si la cola está vacía no envía nada (`tracker.js:268`). En `visibilitychange` a oculto y en `pagehide` envía con `navigator.sendBeacon`, y si eso falla usa `fetch` con `keepalive` (`tracker.js:278-299`, `335-359`). La cola guarda como máximo 300 eventos y una solicitud lleva como máximo 100 (`tracker.js:27-28`, `163`, `271`). Una respuesta 400, 401, 403 o 413 descarta el lote, y 401 o 403 además detienen el tracker en esa página (`tracker.js:302-309`). Ante otros fallos los eventos quedan para el próximo envío con los mismos ids.
+**Cuándo envía.** En `visibilitychange` a oculto y en `pagehide` envía con `navigator.sendBeacon`, y si eso falla usa `fetch` con `keepalive`. Mientras la página sigue abierta, cada intervalo de envío corre un envío de respaldo, solo si se midió algo nuevo. Lo medido desde el último envío se cierra en un segmento; un segmento ya transmitido no vuelve a cambiar y se reenvía igual hasta que el servidor lo confirma, así que los reintentos se guardan una sola vez. Como máximo 20 segmentos esperan confirmación; mientras la red sigue fallando, el tiempo nuevo se suma al segmento más reciente que todavía no se transmitió. Al salir de la página se envían todos los segmentos pendientes en una sola solicitud. Una respuesta 400, 401, 403 o 413 descarta los segmentos, y 401 o 403 además detienen el tracker en esa página.
 
-**Carga.** Un POST con codificación de formulario a `ajax/save_batch.php` con tres campos (`tracker.js:272-276`):
+**Carga.** Un POST con codificación de formulario a `ajax/save_batch.php` con tres campos:
 
 ```
 courseid=<int>
 sesskey=<string>
-events=[{"eventid":"<uuid v4>","event_type":"click","cmid":123,"element_selector":"#module-123","value":1}, ...]
+visits=[{"visitid":"<uuid v4>","seq":1,"cmid":123,"seconds":42,"scroll":87}, ...]
 ```
 
-No se envía ningún id de usuario.
+No se envía ningún id de usuario. El endpoint sigue aceptando el campo `events`, con un evento por gesto, que envían las versiones anteriores del tracker, para que un navegador con el script anterior en caché siga funcionando.
 
 **Controles del servidor** (`ajax/save_batch.php`, `classes/local/ingestor.php`):
 
-1. Solo POST, si no 405 (`save_batch.php:36-42`). `Content-Length` mayor a 65536 bytes, 413 (`save_batch.php:43-48`).
-2. `require_login`, `require_sesskey` y después `ingestor::require_tracking_access()`: no es el curso del sitio, sesión iniciada, no invitado, sin cambio de rol, no suspendido ni borrado, matriculación activa, tiene `track` y no tiene `viewreport` (`ingestor.php:73-84`).
-3. El campo `events` puede tener como máximo 32768 bytes y tiene que ser un arreglo JSON (`save_batch.php:61-68`).
-4. Se libera el bloqueo de sesión (`save_batch.php:72`).
-5. Como máximo 100 eventos (`ingestor.php:28`, `100-102`). Si el seguimiento está deshabilitado, el lote se ignora y se devuelve 0 (`ingestor.php:106-111`). Después, disponibilidad del curso y luego consentimiento (`ingestor.php:113`).
-6. Se valida cada evento: id de evento UUID, tipo conocido, valor numérico finito, un `cmid` nulo o que sea un módulo visible del curso que no se esté borrando, un selector de 255 caracteres como máximo, `element_kind` solo en eventos de frustración y solo de la lista cerrada (`ingestor.php:206-246`). Rangos de valor: click 1, scroll 0 a 100, time 0,01 a 3600, rageclick 3 a 50, deadclick 1 (`ingestor.php:248-256`). Un evento inválido rechaza todo el lote.
-7. Los eventos de un tipo que el administrador deshabilitó se descartan (`ingestor.php:128-132`).
-8. Un bloqueo por usuario con 2 segundos de espera (`ingestor.php:151-155`), los duplicados por `(userid, eventid)` se saltean (`ingestor.php:158-171`) y el límite de eventos cuenta las filas del usuario en los últimos 60 segundos (`ingestor.php:173-180`).
-9. Las filas se insertan en una transacción. El servidor pone `courseid`, `userid` y `timecreated`, y rearma `element_selector` a partir del cmid (`ingestor.php:182-189`, `258-272`).
+1. Solo POST, si no 405. `Content-Length` mayor a 65536 bytes, 413.
+2. `require_login`, `require_sesskey` y después `ingestor::require_tracking_access()`: no es el curso del sitio, sesión iniciada, no invitado, no "Acceder como", sin cambio de rol, no suspendido ni borrado, matriculación activa, tiene `track` y no tiene `viewreport`.
+3. El campo `visits` (o `events`) puede tener como máximo 32768 bytes y tiene que ser un arreglo JSON.
+4. Se libera el bloqueo de sesión.
+5. Como máximo 20 resúmenes (`ingestor::MAX_VISITS`), o 100 eventos en el formato anterior. Se valida cada resumen (id de visita UUID, segmento entero positivo, segundos de 0 a 3600, scroll numérico o nulo, como máximo 20 lecturas de frustración) y se convierte en las mismas filas de antes: una fila `time`, una fila `scroll` si viene, y una fila por lectura de frustración. Los ids de fila se derivan del id de visita y del segmento (`ingestor::visit_eventid()`). Si el seguimiento está deshabilitado, la solicitud se ignora y se devuelve 0. Después, disponibilidad del curso y luego consentimiento.
+6. Se valida cada fila: id UUID, tipo conocido, valor numérico finito, un `cmid` nulo o que sea un módulo visible del curso que no se esté borrando, `element_kind` solo en filas de frustración y solo de la lista cerrada. Rangos de valor: click 1, scroll 0 a 100, time 0,01 a 3600, rageclick 3 a 50, deadclick 1. Un resumen o evento inválido rechaza toda la solicitud.
+7. Las filas de un tipo que el administrador deshabilitó se descartan.
+8. Un bloqueo por usuario con 2 segundos de espera, los duplicados por `(userid, eventid)` se saltean, el tiempo informado se recorta al tiempo real transcurrido desde el último informe de tiempo del usuario, y el límite de eventos cuenta las filas del usuario en los últimos 60 segundos.
+9. Las filas se insertan en una transacción. El servidor pone `courseid`, `userid` y `timecreated`, y rearma `element_selector` a partir del cmid.
 
-Respuesta: `{"success":true,"accepted":N}`, donde N cuenta solo filas nuevas. Errores: 400 `invalidbatch`, 403 `accessdenied` (sin motivo), 429 `retrylater` con `Retry-After: 20` si el bloqueo está ocupado o se superó el límite, 500 `savefailed` (`save_batch.php:75-93`).
+Respuesta: `{"success":true,"accepted":N}`, donde N cuenta solo filas nuevas. Errores: 400 `invalidbatch`, 403 `accessdenied` (sin motivo), 429 `retrylater` con `Retry-After: 20` si el bloqueo está ocupado o se superó el límite, 500 `savefailed`.
 
 ### (b) El log estándar de Moodle
 
@@ -275,17 +276,17 @@ La cantidad de filas por hora es 3 en las dos fases porque los datos sintéticos
 
 ### Solicitudes por estudiante activo
 
-Derivado del código, y confirmado corriendo `amd/src/tracker.js` en Node con temporizadores reales:
+Derivado del código:
 
-- Con el intervalo por defecto de 60 s, cada página de actividad abierta envía **como máximo una solicitud por minuto** mientras la cola tenga algo, más una al salir de la página u ocultarla. En la prueba con Node, con intervalo de 3 s y actividad simulada, el tracker envió 10 solicitudes en 30,5 s, una por intervalo.
-- Sin interacción, el tiempo deja de sumar después del tiempo de inactividad y la cola se vacía. En la prueba con Node, con un tiempo de inactividad de 6 s, el tracker envió 2 solicitudes y nada más durante el resto de los 30,5 s.
-- Los tests existentes verifican una solicitud por intervalo y un beacon al ocultar la página (`tests/tracker_test.cjs`).
+- Con el intervalo por defecto de 60 s, cada página de actividad abierta envía **como máximo una solicitud de respaldo por minuto**, y solo si se midió algo nuevo, más una al salir de la página u ocultarla. Una visita más corta que el intervalo envía una sola solicitud, al salir.
+- Sin interacción, el tiempo deja de sumar después del tiempo de inactividad, así que una página abandonada deja de enviar.
+- Los tests verifican una solicitud por envío de respaldo, un beacon al ocultar la página y una solicitud con todos los segmentos pendientes al salir (`tests/tracker_test.cjs`).
 
 Esto no se observó en un navegador real.
 
 ### Filas crudas por hora de estudiante
 
-Derivado del código (`tracker.js:249-260`, `321-330`): en cada envío, como máximo una fila `time` y como máximo una fila `scroll` (solo si la profundidad subió), más una fila por clic y, si está activado, una por ráfaga de clics repetidos o por clic sin respuesta. Con el intervalo por defecto de 60 s, una hora de actividad continua en una página da como máximo 60 filas `time` y 60 filas `scroll`, más los clics. Las 80 filas por hora de estudiante de las mediciones son una mezcla sintética, no una medición de estudiantes reales.
+Derivado del código: en cada segmento, como máximo una fila `time` y como máximo una fila `scroll` (solo si la profundidad subió), más, si está activado, una por ráfaga de clics repetidos o por clic sin respuesta. Los clics no agregan filas. Un segmento se cierra en cada envío de respaldo (cada 60 s por defecto) solo si se midió algo nuevo, y al salir de la página, así que una hora de actividad continua en una página da como máximo 60 filas `time` y 60 filas `scroll`, y una visita corta da una de cada una. Las 80 filas por hora de estudiante de las mediciones son una mezcla sintética, no una medición de estudiantes reales.
 
 ### Estimación de almacenamiento
 
