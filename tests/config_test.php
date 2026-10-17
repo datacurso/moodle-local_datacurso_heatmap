@@ -61,7 +61,6 @@ final class config_test extends \advanced_testcase {
         }
         try {
             unset_config('tracktypes', 'local_datacurso_heatmap');
-            $this->assertTrue(config::frustration_schema_ready());
             $this->assertNotContains('frustration', config::track_types());
         } finally {
             if ($addedhere) {
@@ -295,49 +294,6 @@ final class config_test extends \advanced_testcase {
     }
 
     /**
-     * A FRESH PHPUnit site already carries
-     * `element_kind` from install -- there is no longer a fresh-install state where the column is
-     * absent. The gate this test protects only still matters for an EXISTING site that has not
-     * yet been upgraded, so the "not ready" state has to be produced here the same way
-     * {@see \local_datacurso_heatmap\local\aggregator_test} already does for its own schema-absent
-     * tests: drop the column for the duration of the test, restore it in `finally` (DDL commits
-     * implicitly on MySQL/MariaDB, so `resetAfterTest()`'s rollback would not undo a bare drop).
-     */
-    public function test_frustration_schema_not_ready_before_the_column_exists(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datacurso_heatmap_logs');
-        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
-        $dbman->drop_field($table, $field);
-        try {
-            $this->assertFalse(config::frustration_schema_ready());
-        } finally {
-            $dbman->add_field($table, $field);
-        }
-    }
-
-    /**
-     * Even an administrator explicitly enabling 'frustration' cannot make track_types() return it
-     * while the schema is not there -- the gate is unconditional, not merely a suggested default.
-     * Same schema-absent simulation as the test above (see its docblock).
-     */
-    public function test_track_types_excludes_frustration_until_schema_ready(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datacurso_heatmap_logs');
-        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
-        $dbman->drop_field($table, $field);
-        try {
-            set_config('tracktypes', 'click,frustration', 'local_datacurso_heatmap');
-            $this->assertEqualsCanonicalizing(['click'], config::track_types());
-        } finally {
-            $dbman->add_field($table, $field);
-        }
-    }
-
-    /**
      * The unset ("everything enabled") branch of track_types() must also honour the schema gate:
      * an unconfigured site must not suddenly start reporting 'frustration' just because it is
      * listed in VALID_TRACK_TYPES.
@@ -369,7 +325,6 @@ final class config_test extends \advanced_testcase {
             $addedhere = true;
         }
         try {
-            $this->assertTrue(config::frustration_schema_ready());
             set_config('tracktypes', 'click,frustration', 'local_datacurso_heatmap');
             $this->assertEqualsCanonicalizing(['click', 'frustration'], config::track_types());
         } finally {

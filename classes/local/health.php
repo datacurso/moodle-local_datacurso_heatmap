@@ -65,22 +65,6 @@ final class health {
     public static function summary(): array {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
-            // Pre-upgrade site: the schema this panel reports on has not landed yet.
-            return [
-                'available' => false,
-                'rawrows' => 0, 'dailyrows' => 0, 'hourlyrows' => 0,
-                'lastrun' => 0, 'lastrunduration' => 0, 'rawlag' => null, 'loglag' => null,
-                'backfilldone' => false, 'backfillinprogress' => false, 'backfillpercent' => 0,
-                'logstoreenabled' => logstore::is_enabled(), 'loglifetimedays' => logstore::loglifetime_days(),
-                'lastpurge' => 0, 'lastpurgerows' => 0,
-                'retentiondays' => config::retention_days(), 'aggretentiondays' => config::aggretentiondays(),
-                'retentionrecommendation' => null,
-                'rawtsnonewevents' => null,
-                'warnings' => ['schemapending'],
-            ];
-        }
-
         $now = time();
         $wmrawts = state::get('wm_rawts', 0);
         $wmlogts = state::get('wm_logts', 0);

@@ -135,12 +135,6 @@ final class findings {
         // low_scroll() -- in the same MUC 'reportdata' cache {@see report::matrix()} already uses,
         // keyed the same way (course/range/group + aggrevision), means a warm render pays for this
         // once per (course, range, group) tuple, not once per render.
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            // Pre-upgrade fallback: no aggrevision to key a cache on, same convention as
-            // report::get_data()/matrix()'s own table_exists() guard.
-            return self::compute_uncached($course, $start, $end, $groupid);
-        }
-
         $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
         $cachekey = sha1(json_encode(['findings', $course->id, $start, $end, $groupid, state::get('aggrevision', 0)]));
         $cached = $cache->get($cachekey);
@@ -391,9 +385,6 @@ final class findings {
     private static function low_scroll(\stdClass $course, int $start, int $end, int $groupid): array {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            return [];
-        }
         $map = course_map::build($course);
         $targets = array_keys(array_filter(
             $map['cms'],
@@ -594,9 +585,6 @@ final class findings {
 
         $categoryid = isset($course->category) ? (int) $course->category : null;
         if (!availability::is_enabled((int) $course->id, $categoryid)) {
-            return null;
-        }
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             return null;
         }
         $map = course_map::build($course);

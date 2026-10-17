@@ -189,7 +189,6 @@ final class institutional_builder_test extends \advanced_testcase {
     public function test_nightly_builds_only_viewed_subtrees(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->require_schema();
         $gen = $this->getDataGenerator();
         $viewed = $gen->create_category();
         $child = $gen->create_category(['parent' => $viewed->id]);
@@ -215,7 +214,6 @@ final class institutional_builder_test extends \advanced_testcase {
     public function test_deadline_returns_the_cursor_and_queues_one_continuation(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->require_schema();
         $category = $this->getDataGenerator()->create_category();
         $ids = [];
         for ($i = 0; $i < 3; $i++) {
@@ -238,7 +236,6 @@ final class institutional_builder_test extends \advanced_testcase {
     public function test_orphan_catsnap_rows_are_purged(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->require_schema();
         $this->catsnap(987654, time());
 
         builder::run(null, 0, time() + 60);
@@ -252,7 +249,6 @@ final class institutional_builder_test extends \advanced_testcase {
     public function test_first_view_adhoc_builds_and_marks_the_category_viewed(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->require_schema();
         $category = $this->getDataGenerator()->create_category();
         $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
         $this->daily([$course->id]);
@@ -273,7 +269,6 @@ final class institutional_builder_test extends \advanced_testcase {
      */
     public function test_only_tracked_courses_with_data_are_computed(): void {
         $this->resetAfterTest();
-        $this->require_schema();
         $gen = $this->getDataGenerator();
         $category = $gen->create_category();
         $withdata = $gen->create_course(['category' => $category->id]);
@@ -298,7 +293,6 @@ final class institutional_builder_test extends \advanced_testcase {
     public function test_data_outside_the_windows_does_not_count(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->require_schema();
         $category = $this->getDataGenerator()->create_category();
         $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
@@ -319,7 +313,6 @@ final class institutional_builder_test extends \advanced_testcase {
     public function test_stale_rows_of_a_course_without_data_are_dropped(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->require_schema();
         $category = $this->getDataGenerator()->create_category();
         $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
         $this->daily([$course->id]);
@@ -331,17 +324,6 @@ final class institutional_builder_test extends \advanced_testcase {
         builder::run((int) $category->id, 0, time() + 60);
 
         $this->assertSame(0, $this->inst_rows($course->id));
-    }
-
-    /**
-     * Skip until the release commit ships the catsnap table.
-     *
-     * @return void
-     */
-    private function require_schema(): void {
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
     }
 
     /**

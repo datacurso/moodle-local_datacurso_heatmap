@@ -23,9 +23,8 @@ namespace local_datacurso_heatmap\local;
  * {@see \local_datacurso_heatmap\local\calendar::build()}/{@see \local_datacurso_heatmap\local\calendar::daily_trend()}
  * and {@see \local_datacurso_heatmap\local\cohorts::meta()} all route their heavy computation through
  * {@see self::fetch()}. The order is: snapshot row (DB) -> compute_guard inline -> adhoc + pending.
- * Every path is gated by {@see self::available()} (setting on AND both new tables exist, memoized
- * per request): without it, this is a pure passthrough to $compute -- exactly today's behaviour,
- * the kill switch and the pre-bump-on-a-live-site safety net.
+ * Every path is gated by {@see self::available()} (the setting, memoized per request): with the
+ * kill switch off, this is a passthrough to $compute, memoized per request.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -123,18 +122,14 @@ final class snapshot {
     }
 
     /**
-     * Whether the snapshot layer is on for this request: the `snapshotsenabled` setting AND both
-     * `local_datacurso_heatmap_snap`/`local_datacurso_heatmap_crev` exist. Memoized per request.
+     * Whether the snapshot layer is on for this request (the `snapshotsenabled` setting). Memoized
+     * per request.
      *
      * @return bool
      */
     public static function available(): bool {
         if (self::$availablememo === null) {
-            global $DB;
-            $dbman = $DB->get_manager();
-            self::$availablememo = config::snapshots_enabled()
-                && $dbman->table_exists(self::TABLE)
-                && $dbman->table_exists('local_datacurso_heatmap_crev');
+            self::$availablememo = config::snapshots_enabled();
         }
         return self::$availablememo;
     }
@@ -605,28 +600,15 @@ final class snapshot {
     }
 
     /**
-     * Whether the snapshot table itself exists, regardless of the kill switch: deletion paths
-     * (course_deleted, privacy erasure) must clean rows up even while `snapshotsenabled=0`.
-     *
-     * @return bool
-     */
-    private static function table_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists(self::TABLE);
-    }
-
-    /**
      * Remove every snapshot row AND the revision row of a course (course_deleted observer, and
-     * privacy delete_data_for_all_users_in_context). A clean no-op before the schema exists.
+     * privacy delete_data_for_all_users_in_context).
      *
      * @param int $courseid Course ID.
      * @return void
      */
     public static function purge_course(int $courseid): void {
         global $DB;
-        if (self::table_ready()) {
-            $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
-        }
+        $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         course_revision::delete($courseid);
         self::$memo = [];
     }
@@ -634,16 +616,13 @@ final class snapshot {
     /**
      * Drop every snapshot row of a course and bump its datarev (privacy per-user erasure): the
      * aggregates the rows were built from just changed, so nothing persisted may be served again.
-     * A clean no-op before the schema exists.
      *
      * @param int $courseid Course ID.
      * @return void
      */
     public static function invalidate_course(int $courseid): void {
         global $DB;
-        if (self::table_ready()) {
-            $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
-        }
+        $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         course_revision::bump([$courseid]);
         self::$memo = [];
     }

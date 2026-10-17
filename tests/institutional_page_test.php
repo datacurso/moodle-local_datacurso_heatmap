@@ -126,9 +126,6 @@ final class institutional_page_test extends \advanced_testcase {
     public function test_pending_on_first_view_dedupes_the_adhoc(): void {
         global $DB;
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $this->setAdminUser();
 
@@ -149,9 +146,6 @@ final class institutional_page_test extends \advanced_testcase {
      */
     public function test_own_courses_are_paginated_at_fifty(): void {
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $this->seed_courses((int) $category->id, 60);
         $this->setAdminUser();
@@ -178,9 +172,6 @@ final class institutional_page_test extends \advanced_testcase {
      */
     public function test_status_filter_narrows_the_course_list(): void {
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $this->seed_course((int) $category->id, 'active', 20, 10);
         $this->seed_course((int) $category->id, 'privacy');
@@ -251,9 +242,6 @@ final class institutional_page_test extends \advanced_testcase {
      */
     public function test_own_courses_suppress_a_course_under_the_current_k(): void {
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         // Built while k was 5 (population 7 >= 5, so status was "active" and it entered the sums).
         $this->seed_course((int) $category->id, 'active', 7, 5);
@@ -293,9 +281,6 @@ final class institutional_page_test extends \advanced_testcase {
     public function test_reads_are_the_same_for_sixty_and_two_hundred_courses(): void {
         global $DB;
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $warmup = $this->getDataGenerator()->create_category();
         $small = $this->getDataGenerator()->create_category();
         $big = $this->getDataGenerator()->create_category();
@@ -331,9 +316,6 @@ final class institutional_page_test extends \advanced_testcase {
     public function test_capability_matrix_manager_allowed_teacher_denied(): void {
         global $DB;
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('viewinstitutional lands in db/access.php with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $context = \context_coursecat::instance($category->id);
 
@@ -393,9 +375,6 @@ final class institutional_page_test extends \advanced_testcase {
      */
     public function test_freshness_follows_an_old_aggregation(): void {
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $this->seed_course((int) $category->id, 'active');
         rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
@@ -413,9 +392,6 @@ final class institutional_page_test extends \advanced_testcase {
      */
     public function test_freshness_is_unknown_without_a_recorded_aggregation(): void {
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $this->seed_course((int) $category->id, 'active');
         rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
@@ -440,9 +416,6 @@ final class institutional_page_test extends \advanced_testcase {
      */
     public function test_names_are_plain_text(): void {
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category(['name' => 'I+D & Calidad']);
         $child = $this->getDataGenerator()->create_category(['name' => 'Q&A', 'parent' => $category->id]);
         $course = $this->seed_course((int) $category->id, 'active');

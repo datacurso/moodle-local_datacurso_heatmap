@@ -167,10 +167,6 @@ final class calendar {
     private static function grid_payload_uncached(\stdClass $course, int $start, int $end, int $groupid): array {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_hourly')) {
-            return ['available' => false, 'suppressed' => false, 'population' => 0];
-        }
-
         $population = count(population::trackable_userids($course->id, $groupid));
         if ($population < config::min_cohort_size()) {
             return ['available' => true, 'suppressed' => true, 'population' => $population];
@@ -263,10 +259,6 @@ final class calendar {
         global $DB;
 
         $empty = ['available' => false, 'suppressed' => false, 'population' => 0, 'days' => []];
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            return $empty;
-        }
-
         $trackable = population::trackable_userids($course->id, $groupid);
         $population = count($trackable);
         if ($population < config::min_cohort_size()) {

@@ -692,27 +692,6 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * With the state schema absent, run() no-ops instead of fataling.
-     */
-    public function test_run_noops_gracefully_without_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datacurso_heatmap_state');
-        $this->assertTrue($dbman->table_exists($table));
-        $dbman->drop_table($table);
-
-        try {
-            $this->assertFalse(aggregator::run(time() + 5));
-        } finally {
-            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
-            // cannot undo drop_table(): without restoring it here, every later test in this same
-            // process would find the table permanently gone, regardless of file/method order.
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
-        }
-    }
-
-    /**
      * Recreate a plugin table from db/install.xml after a test intentionally dropped it to
      * exercise a schema-absent fallback path. See the docblock on the call site for why this is
      * necessary: DDL (DROP/CREATE TABLE) implicitly commits on MySQL/MariaDB, so it survives the
@@ -809,48 +788,6 @@ final class aggregator_test extends \advanced_testcase {
             ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'text']
         );
         $this->assertSame(6, (int) $textrow->rage);
-    }
-
-    /**
-     * Pre-upgrade site: `element_kind` does not exist yet ({@see config::frustration_schema_ready()}
-     * is false). The frustkind merge must stay a clean no-op (no query against a missing column),
-     * while the rest of stage_raw (clicks/seconds/maxscroll, and the daily table itself, which
-     * already carries rageclicks/deadclicks already) keeps working exactly as before.
-     */
-    public function test_frustkind_merge_noops_without_element_kind_column(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $logstable = new \xmldb_table('local_datacurso_heatmap_logs');
-        $elementkindfield = new \xmldb_field('element_kind');
-        $frustkindtable = new \xmldb_table('local_datacurso_heatmap_frustkind');
-        $this->assertTrue($dbman->field_exists($logstable, $elementkindfield));
-        $dbman->drop_field($logstable, $elementkindfield);
-        $this->assertTrue($dbman->table_exists($frustkindtable));
-        $dbman->drop_table($frustkindtable);
-
-        try {
-            $this->assertFalse(config::frustration_schema_ready());
-            $course = $this->getDataGenerator()->create_course();
-            $user = $this->getDataGenerator()->create_user();
-            $old = time() - self::SAFETY_MARGIN - 100;
-            $this->create_raw_logs($course, $user, [$old, $old], 'click');
-
-            $this->assertTrue(aggregator::run(time() + 5));
-
-            $daily = $DB->get_record(
-                'local_datacurso_heatmap_daily',
-                ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
-            );
-            $this->assertSame(2, (int) $daily->clicks, 'Ordinary aggregation must be unaffected.');
-        } finally {
-            // Same DDL-implicit-commit concern as test_run_noops_gracefully_without_schema():
-            // restore both before any later test in this process runs. restore_table_from_install_xml()
-            // only recreates a fully-dropped table, so the field this test dropped (the table
-            // itself was never dropped) is restored separately, from the same install.xml source.
-            $this->restore_field_from_install_xml('local_datacurso_heatmap_logs', 'element_kind');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_frustkind');
-        }
     }
 
     /**

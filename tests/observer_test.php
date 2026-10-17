@@ -121,43 +121,6 @@ final class observer_test extends \advanced_testcase {
     }
 
     /**
-     * On a pre-upgrade site without the daily/hourly schema, the observer still removes logs.
-     */
-    public function test_course_deleted_noops_gracefully_without_daily_hourly_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $dbman = $DB->get_manager();
-        $dailytable = new \xmldb_table('local_datacurso_heatmap_daily');
-        $hourlytable = new \xmldb_table('local_datacurso_heatmap_hourly');
-        $dbman->drop_table($dailytable);
-        $dbman->drop_table($hourlytable);
-
-        try {
-            $generator = $this->getDataGenerator();
-            $student = $generator->create_user();
-            $course = $generator->create_course();
-            $this->create_log($course->id, $student->id);
-            $event = \core\event\course_deleted::create([
-                'objectid' => $course->id,
-                'courseid' => $course->id,
-                'context' => \context_course::instance($course->id),
-                'other' => ['fullname' => $course->fullname],
-            ]);
-            $this->assertTrue(delete_course($course, false));
-
-            observer::course_deleted($event);
-
-            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
-        } finally {
-            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
-            // cannot undo drop_table(): restore both tables so later tests are unaffected.
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_hourly');
-        }
-    }
-
-    /**
      * Real course deletion dispatches the registered observer and preserves other courses.
      */
     public function test_delete_course_removes_only_its_interactions(): void {
@@ -252,33 +215,6 @@ final class observer_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $othercourse->id]));
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $othercourse->id]));
-    }
-
-    /**
-     * Without the snapshot schema (pre-bump live site), course deletion still works.
-     */
-    public function test_course_deleted_noops_gracefully_without_snapshot_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $dbman = $DB->get_manager();
-        foreach (['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev'] as $name) {
-            $dbman->drop_table(new \xmldb_table($name));
-        }
-
-        try {
-            $generator = $this->getDataGenerator();
-            $student = $generator->create_user();
-            $course = $generator->create_course();
-            $this->create_log($course->id, $student->id);
-
-            $this->assertTrue(delete_course($course, false));
-
-            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
-        } finally {
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_snap');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_crev');
-        }
     }
 
     /**

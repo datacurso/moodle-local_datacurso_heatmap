@@ -219,13 +219,6 @@ final class intervention {
         if (!$trackable) {
             return [];
         }
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            // Pre-P0-upgrade site: no aggregate to check reach against, so nobody can be said to
-            // have "not viewed" it from this data source. Safer to return no candidates than a
-            // false positive for every trackable user.
-            return [];
-        }
-
         // Same pattern as report::compute_matrix(): no `userid IN (...)` (an unbounded trackable
         // population would exceed MSSQL's ~2100-parameter limit and Oracle's 1000-item IN limit).
         // Filter by courseid/cmid/day range only and intersect with the trackable population in
@@ -396,10 +389,6 @@ final class intervention {
     private static function check_rate_limits(int $courseid, int $cmid, string $criterion): void {
         global $DB, $USER;
 
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_interventions')) {
-            return;
-        }
-
         $cooldownsince = time() - config::intervention_cooldown_seconds();
         $recent = $DB->record_exists_select(
             'local_datacurso_heatmap_interventions',
@@ -432,9 +421,6 @@ final class intervention {
      */
     public static function history_for_course(int $courseid): array {
         global $DB;
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_interventions')) {
-            return [];
-        }
         $records = $DB->get_records_select(
             'local_datacurso_heatmap_interventions',
             'courseid = :courseid AND closedat IS NOT NULL',

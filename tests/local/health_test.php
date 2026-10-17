@@ -234,28 +234,6 @@ final class health_test extends \advanced_testcase {
     }
 
     /**
-     * With the schema absent, summary() degrades gracefully.
-     */
-    public function test_summary_degrades_gracefully_without_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $table = new \xmldb_table('local_datacurso_heatmap_state');
-        $dbman->drop_table($table);
-
-        try {
-            $summary = health::summary();
-
-            $this->assertFalse($summary['available']);
-            $this->assertContains('schemapending', $summary['warnings']);
-        } finally {
-            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
-            // cannot undo drop_table(): restore it so later tests in this process are unaffected.
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_state');
-        }
-    }
-
-    /**
      * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
      */
     private function restore_table_from_install_xml(string $tablename): void {

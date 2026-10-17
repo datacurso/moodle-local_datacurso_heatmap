@@ -52,13 +52,6 @@ final class health_panel implements \renderable, \templatable {
     public function export_for_template(\renderer_base $output): array {
         $summary = $this->summary;
 
-        if (!$summary['available']) {
-            return [
-                'available' => false,
-                'schemapendingmessage' => get_string('health:warning:schemapending', 'local_datacurso_heatmap'),
-            ];
-        }
-
         $warningstrings = [
             'stalelag' => get_string('health:warning:stalelag', 'local_datacurso_heatmap'),
             'nologstore' => get_string('health:warning:nologstore', 'local_datacurso_heatmap'),

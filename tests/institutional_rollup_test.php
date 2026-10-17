@@ -162,9 +162,6 @@ final class institutional_rollup_test extends \advanced_testcase {
     public function test_subtree_honours_a_prohibit_on_a_subcategory(): void {
         global $DB;
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $gen = $this->getDataGenerator();
         $k = $gen->create_category();
         $k1 = $gen->create_category(['parent' => $k->id]);
@@ -191,9 +188,6 @@ final class institutional_rollup_test extends \advanced_testcase {
      */
     public function test_subtree_is_null_without_the_own_row(): void {
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $this->setAdminUser();
         $k = $this->getDataGenerator()->create_category();
 
@@ -206,9 +200,6 @@ final class institutional_rollup_test extends \advanced_testcase {
     public function test_fold_category_sums_own_courses_only(): void {
         global $DB;
         $this->resetAfterTest();
-        if (!builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $gen = $this->getDataGenerator();
         $k = $gen->create_category();
         $child = $gen->create_category(['parent' => $k->id]);

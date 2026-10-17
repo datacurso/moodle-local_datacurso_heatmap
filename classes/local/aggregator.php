@@ -29,9 +29,8 @@ namespace local_datacurso_heatmap\local;
  * calendar without ever storing per-user rows: only distinct trackable-active-user counts and
  * summed seconds, per (course, group, closed hour). Rageclicks/deadclicks fold into the same
  * raw-log merge and add a course-wide, per-element-kind breakdown into
- * `local_datacurso_heatmap_frustkind` ({@see self::merge_frustkind()}), gated by
- * {@see config::frustration_schema_ready()} so it stays a clean no-op until a site is upgraded to
- * the schema that adds it. Intervention follow-up (`close_interventions()`) is a separate stage.
+ * `local_datacurso_heatmap_frustkind` ({@see self::merge_frustkind()}). Intervention follow-up
+ * (`close_interventions()`) is a separate stage.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -67,13 +66,6 @@ final class aggregator {
      */
     public static function run(int $deadline): bool {
         global $DB;
-
-        // Pre-upgrade site: the state/daily/hourly schema does not exist yet. No-op cleanly
-        // instead of fataling cron — see
-        // the matching guard in \local_datacurso_heatmap\task\purge_logs::purge_before().
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
-            return false;
-        }
 
         $factory = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap');
         $lock = $factory->get_lock(self::LOCK_RESOURCE, 0);
@@ -385,18 +377,10 @@ final class aggregator {
      * is never closed before its own follow-up activity has actually been processed (see
      * {@see self::mark_returns()} and {@see self::close_expired_interventions()}).
      *
-     * A clean no-op on a site not yet upgraded to create `local_datacurso_heatmap_interventions`/
-     * `local_datacurso_heatmap_intrecip`, same `table_exists()`-guard convention as every other
-     * addition to this class.
-     *
      * @param int $safe Same safety-margin instant every other stage in this run uses.
      * @return void
      */
     private static function close_interventions(int $safe): void {
-        global $DB;
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_intrecip')) {
-            return;
-        }
         self::mark_returns($safe);
         self::close_expired_interventions($safe);
     }
@@ -580,30 +564,24 @@ final class aggregator {
 
         // Per-element-kind breakdown into the frustkind table: a separate GROUP BY over the SAME
         // [watermark, upper] window so both tables stay consistent with a single watermark.
-        // Guarded by frustration_schema_ready(): the `element_kind` column this query selects does
-        // not exist on a site not yet upgraded to add it (see config's own schema-ready check),
-        // and no rageclick/deadclick row can exist in this table before then either (the ingestor
-        // never persists one), so this is skipped, not merely empty, on a pre-upgrade site.
         $frustkinddeltas = [];
-        if (config::frustration_schema_ready()) {
-            [$fsql, $fparams] = consent::sql_filter('l.userid', 'dchmcsf');
-            $frustsql = "SELECT l.courseid, COALESCE(l.cmid, 0) AS cmid, $dayexpr AS day, l.element_kind AS elementkind,
-                                SUM(CASE WHEN l.event_type = 'rageclick' THEN 1 ELSE 0 END) AS rage,
-                                SUM(CASE WHEN l.event_type = 'deadclick' THEN 1 ELSE 0 END) AS dead
-                           FROM {local_datacurso_heatmap_logs} l
-                          WHERE l.id > :watermark AND l.id <= :upper
-                                AND l.event_type IN ('rageclick', 'deadclick')
-                                AND $fsql
-                       GROUP BY l.courseid, COALESCE(l.cmid, 0), $dayexpr, l.element_kind";
-            $frustrecordset = $DB->get_recordset_sql(
-                $frustsql,
-                ['watermark' => $watermark, 'upper' => $upper] + $fparams
-            );
-            foreach ($frustrecordset as $delta) {
-                $frustkinddeltas[] = $delta;
-            }
-            $frustrecordset->close();
+        [$fsql, $fparams] = consent::sql_filter('l.userid', 'dchmcsf');
+        $frustsql = "SELECT l.courseid, COALESCE(l.cmid, 0) AS cmid, $dayexpr AS day, l.element_kind AS elementkind,
+                            SUM(CASE WHEN l.event_type = 'rageclick' THEN 1 ELSE 0 END) AS rage,
+                            SUM(CASE WHEN l.event_type = 'deadclick' THEN 1 ELSE 0 END) AS dead
+                       FROM {local_datacurso_heatmap_logs} l
+                      WHERE l.id > :watermark AND l.id <= :upper
+                            AND l.event_type IN ('rageclick', 'deadclick')
+                            AND $fsql
+                   GROUP BY l.courseid, COALESCE(l.cmid, 0), $dayexpr, l.element_kind";
+        $frustrecordset = $DB->get_recordset_sql(
+            $frustsql,
+            ['watermark' => $watermark, 'upper' => $upper] + $fparams
+        );
+        foreach ($frustrecordset as $delta) {
+            $frustkinddeltas[] = $delta;
         }
+        $frustrecordset->close();
 
         $transaction = $DB->start_delegated_transaction();
         try {

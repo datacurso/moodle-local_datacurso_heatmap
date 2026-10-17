@@ -98,8 +98,6 @@ $PAGE->set_pagelayout('report');
 $PAGE->set_title(get_string('reporttitle', 'local_datacurso_heatmap'));
 $PAGE->set_heading(format_string($course->fullname));
 
-$schemaready = $DB->get_manager()->table_exists('local_datacurso_heatmap_state');
-
 $cmpdata = tab_data::load($state, 'compare', $pendingsince);
 $fnddata = tab_data::load($state, 'findings', $pendingsince);
 $caldata = tab_data::load($state, 'calendar', $pendingsince);
@@ -218,7 +216,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
 
 // Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
 // report_page replaces it with "Datos de hace X" from the oldest snapshot actually served.
-$lastrun = $schemaready ? state::get('lastrun', 0) : 0;
+$lastrun = state::get('lastrun', 0);
 $logstoreenabled = logstore::is_enabled();
 $freshnesstext = $lastrun
     ? get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $lastrun))
@@ -234,7 +232,6 @@ $template = [
     'sesskey' => sesskey(),
     'analysis' => $analysis,
     'analysissubmitted' => $analysissubmitted,
-    'schemaready' => $schemaready,
     'freshnesstext' => $freshnesstext,
     'refreshurl' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh.php'))->out(false),
     'logstorepartial' => !$logstoreenabled,

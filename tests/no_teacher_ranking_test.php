@@ -90,9 +90,6 @@ final class no_teacher_ranking_test extends \advanced_testcase {
     public function test_rendered_page_contains_no_teacher_fullname(): void {
         global $PAGE;
         $this->resetAfterTest();
-        if (!\local_datacurso_heatmap\local\institutional\builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
         $teacher = $this->getDataGenerator()->create_user(['firstname' => 'Zorglubovich', 'lastname' => 'McDistinctive']);
