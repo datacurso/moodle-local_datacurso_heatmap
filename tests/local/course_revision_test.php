@@ -129,14 +129,14 @@ final class course_revision_test extends \advanced_testcase {
 
         $method->invoke(null, $course->id, (object) [
             'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
         ], 'lastviewed', 111);
 
         // The second "concurrent" insert must not throw, and must fall back to updating the field
         // on the row the first call already created, rather than losing the write entirely.
         $method->invoke(null, $course->id, (object) [
             'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
         ], 'lastviewed', 222);
 
         $this->assertSame(
@@ -164,13 +164,13 @@ final class course_revision_test extends \advanced_testcase {
         // request's own "no row yet" read and its insert attempt.
         $DB->insert_record('local_datacurso_heatmap_crev', (object) [
             'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
         ]);
         $method = new \ReflectionMethod(course_revision::class, 'insert_or_recover');
         $method->setAccessible(true);
         $method->invoke(null, $course->id, (object) [
             'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-            'gradefp' => '', 'lastviewed' => 999, 'lastbuilt' => 0, 'timemodified' => time(),
+            'gradefp' => '', 'lastviewed' => 999, 'lastbuilt' => 0,
         ], 'lastviewed', 999);
 
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
@@ -197,7 +197,7 @@ final class course_revision_test extends \advanced_testcase {
         foreach ([111, 222] as $value) {
             $method->invoke(null, $course->id, (object) [
                 'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-                'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+                'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
             ], 'lastviewed', $value);
         }
         $transaction->allow_commit();

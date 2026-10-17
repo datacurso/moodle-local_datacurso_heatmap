@@ -119,11 +119,10 @@ function heatmap_seed_purge(int $courseid, string $prefix, bool $deleteusers): v
     $othersleft = $DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $courseid]) ||
         $DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $courseid]);
     if ($othersleft) {
-        mtrace('Notice: other students have data in this course, so the hourly and element-kind ' .
-            'aggregates (which have no user column) were kept and still include the demo activity.');
+        mtrace('Notice: other students have data in this course, so the hourly aggregates ' .
+            '(which have no user column) were kept and still include the demo activity.');
     } else {
         $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid]);
-        $DB->delete_records('local_datacurso_heatmap_frustkind', ['courseid' => $courseid]);
     }
     // Cached report payloads are rebuilt from what is left.
     \local_datacurso_heatmap\local\course_revision::bump([$courseid]);

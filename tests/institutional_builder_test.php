@@ -369,7 +369,7 @@ final class institutional_builder_test extends \advanced_testcase {
         $DB->insert_record(rollup::TABLE, (object) [
             'categoryid' => $categoryid, 'viewkey' => rollup::VIEWKEY, 'variant' => builder::timezone()->getName(),
             'windowstart' => 0, 'windowend' => 1, 'settingshash' => 'x',
-            'payload' => json_encode(['v' => 1, 'data' => rollup::zero()]), 'builtat' => time(), 'buildms' => 0,
+            'payload' => json_encode(['v' => 1, 'data' => rollup::zero()]), 'builtat' => time(),
             'lastviewed' => $lastviewed,
         ]);
     }

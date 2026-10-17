@@ -167,7 +167,6 @@ final class rollup {
      */
     public static function fold_category(int $categoryid, \DateTimeZone $tz): void {
         global $DB;
-        $started = microtime(true);
         $sql = "SELECT s.id, s.courseid, s.viewkey, s.payload
                   FROM {local_datacurso_heatmap_snap} s
                   JOIN {course} c ON c.id = s.courseid
@@ -205,7 +204,7 @@ final class rollup {
             ));
         }
         $window = viewkey::window((object) ['startdate' => 0], self::VIEWKEY, $tz);
-        self::upsert($categoryid, $tz->getName(), $window, $sums, (int) round((microtime(true) - $started) * 1000));
+        self::upsert($categoryid, $tz->getName(), $window, $sums);
     }
 
     /**
@@ -451,17 +450,16 @@ final class rollup {
      * @param string $variant Timezone name.
      * @param array{start:int,end:int} $window last30 window.
      * @param array $sums Payload data.
-     * @param int $buildms Fold duration.
      * @return void
      */
-    private static function upsert(int $categoryid, string $variant, array $window, array $sums, int $buildms): void {
+    private static function upsert(int $categoryid, string $variant, array $window, array $sums): void {
         global $DB;
         $conditions = ['categoryid' => $categoryid, 'viewkey' => self::VIEWKEY, 'variant' => $variant];
         $record = (object) ($conditions + [
             'windowstart' => $window['start'], 'windowend' => $window['end'],
             'settingshash' => snapshot::settings_hash(),
             'payload' => json_encode(['v' => 1, 'data' => $sums], JSON_PRESERVE_ZERO_FRACTION),
-            'builtat' => time(), 'buildms' => max(0, $buildms),
+            'builtat' => time(),
         ]);
         $existing = $DB->get_record(self::TABLE, $conditions, 'id');
         if ($existing) {

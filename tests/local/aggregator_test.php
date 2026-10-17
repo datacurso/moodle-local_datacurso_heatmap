@@ -61,7 +61,6 @@ final class aggregator_test extends \advanced_testcase {
                 'cmid' => $cmid,
                 'visitid' => sprintf('00000000-0000-4000-8000-%012d', self::$visitsequence),
                 'lastseq' => 1,
-                'element_selector' => $cmid === null ? '#region-main' : '#module-' . $cmid,
                 'seconds' => $measure === 'time' ? $value : 0,
                 'maxscroll' => $measure === 'scroll' ? (int) $value : 0,
                 'rageclicks' => $measure === 'rageclick' ? 1 : 0,
@@ -465,7 +464,7 @@ final class aggregator_test extends \advanced_testcase {
     }
 
     /**
-     * Only closed hours are merged; distinct active users and summed seconds are correct.
+     * Only closed hours are merged; distinct active users are correct.
      */
     public function test_hourly_distinct_and_open_hours_not_processed(): void {
         global $DB;
@@ -494,7 +493,6 @@ final class aggregator_test extends \advanced_testcase {
         );
         $this->assertNotFalse($row, 'Expected a merged row for the closed hour.');
         $this->assertSame(2, (int) $row->activeusers, 'Two distinct trackable users were active.');
-        $this->assertSame(75, (int) $row->seconds, '30 + 30 + 15 across the two users.');
         $this->assertSame($flooredsafe, state::get('wm_hour'), 'Watermark advances exactly one closed hour.');
         $this->assertFalse(
             $DB->record_exists(
@@ -531,7 +529,6 @@ final class aggregator_test extends \advanced_testcase {
             ['courseid' => $course->id, 'groupid' => 0, 'hourstart' => $hourstart]
         );
         $this->assertSame(1, (int) $row->activeusers, 'The teacher (viewreport holder) must be excluded.');
-        $this->assertSame(20, (int) $row->seconds, "Only the student's seconds count.");
     }
 
     /**
@@ -559,7 +556,6 @@ final class aggregator_test extends \advanced_testcase {
         );
         $this->assertNotFalse($grouprow, 'A per-group row must exist for the active user\'s group.');
         $this->assertSame(1, (int) $grouprow->activeusers);
-        $this->assertSame(40, (int) $grouprow->seconds);
     }
 
     /**
@@ -643,7 +639,6 @@ final class aggregator_test extends \advanced_testcase {
             'The 2-day-old closed hour must have been backfilled, not skipped past by the buggy watermark.'
         );
         $this->assertSame(1, (int) $row->activeusers);
-        $this->assertSame(25, (int) $row->seconds);
         $this->assertSame(
             1,
             state::get('hourly_backfill_seeded'),

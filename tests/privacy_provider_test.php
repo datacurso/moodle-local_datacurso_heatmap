@@ -54,7 +54,6 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             'userid' => $userid,
             'cmid' => null,
             'visitid' => sprintf('00000000-0000-4000-8000-%012d', $DB->count_records('local_datacurso_heatmap_logs') + 1),
-            'element_selector' => '#region-main',
             'maxscroll' => 75,
             'timecreated' => time(),
             'timemodified' => time(),
@@ -125,13 +124,12 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             array_keys($bytable)
         );
         $this->assertEqualsCanonicalizing(
-            ['courseid', 'userid', 'cmid', 'visitid', 'element_selector', 'seconds', 'maxscroll', 'rageclicks',
-                'deadclicks', 'timecreated', 'timemodified'],
+            ['courseid', 'userid', 'cmid', 'visitid', 'seconds', 'maxscroll', 'rageclicks', 'deadclicks',
+                'timecreated', 'timemodified'],
             array_keys($bytable['local_datacurso_heatmap_logs']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
-            ['courseid', 'cmid', 'userid', 'day', 'clicks', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks',
-                'timemodified'],
+            ['courseid', 'cmid', 'userid', 'day', 'clicks', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks'],
             array_keys($bytable['local_datacurso_heatmap_daily']->get_privacy_fields())
         );
         $this->assertEqualsCanonicalizing(
@@ -282,7 +280,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $courseid, 'groupid' => 0, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
             'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
-            'payload' => '{"v":1,"data":[]}', 'builtat' => time(), 'buildms' => 0,
+            'payload' => '{"v":1,"data":[]}', 'builtat' => time(),
         ]);
     }
 

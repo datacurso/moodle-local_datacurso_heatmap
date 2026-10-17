@@ -72,7 +72,7 @@ final class aggregator_consent_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_logs', (object) [
             'courseid' => $courseid, 'userid' => $userid, 'cmid' => $cmid,
             'visitid' => sprintf('cccccccc-cccc-4ccc-8ccc-%012d', self::$sequence), 'lastseq' => 1,
-            'element_selector' => '#region-main', 'seconds' => $type === 'time' ? 1 : 0,
+            'seconds' => $type === 'time' ? 1 : 0,
             'rageclicks' => $type === 'rageclick' ? 1 : 0, 'deadclicks' => $type === 'deadclick' ? 1 : 0,
             'timecreated' => $timestamp, 'timemodified' => $timestamp,
         ]);

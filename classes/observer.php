@@ -44,7 +44,6 @@ class observer {
         $DB->delete_records('local_datacurso_heatmap_logs', ['courseid' => $courseid]);
         $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $courseid]);
         $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid]);
-        $DB->delete_records('local_datacurso_heatmap_frustkind', ['courseid' => $courseid]);
         $interventionids = $DB->get_fieldset_select(
             'local_datacurso_heatmap_interventions',
             'id',

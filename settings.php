@@ -65,12 +65,9 @@ if ($hassiteconfig) {
         'local_datacurso_heatmap/tracktypes',
         get_string('setting:tracktypes', 'local_datacurso_heatmap'),
         get_string('setting:tracktypes_desc', 'local_datacurso_heatmap'),
-        // Frustration defaults OFF, unlike the others: it is new, and stays inert until
-        // the element_kind schema exists regardless (config::frustration_schema_ready()) -- an
-        // admin should still opt in deliberately once it becomes available.
-        ['click' => 1, 'scroll' => 1, 'time' => 1, 'frustration' => 0],
+        // Frustration defaults OFF, unlike the others: an administrator opts in deliberately.
+        ['scroll' => 1, 'time' => 1, 'frustration' => 0],
         [
-            'click' => get_string('setting:tracktypes_click', 'local_datacurso_heatmap'),
             'scroll' => get_string('setting:tracktypes_scroll', 'local_datacurso_heatmap'),
             'time' => get_string('setting:tracktypes_time', 'local_datacurso_heatmap'),
             'frustration' => get_string('setting:tracktypes_frustration', 'local_datacurso_heatmap'),

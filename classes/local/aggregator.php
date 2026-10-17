@@ -224,13 +224,11 @@ final class aggregator {
     }
 
     /**
-     * Merge one closed hour: per-course active trackable users and summed seconds, then one row
-     * for the whole course (groupid 0) plus one row per group the active users belong to.
+     * Merge one closed hour: per-course active trackable users, then one row for the whole course
+     * (groupid 0) plus one row per group the active users belong to.
      *
      * "Active" means either a visit that overlaps the hour (started before its end and was last
-     * updated after its start) or a genuine logstore course-module view in the window. Seconds
-     * are those of the visits that started in the hour, since a visit row does not split its time
-     * by hour and logstore views carry no duration. Runs inside the caller's transaction (the same one that advances `wm_hour`), so
+     * updated after its start) or a genuine logstore course-module view in the window. Runs inside the caller's transaction (the same one that advances `wm_hour`), so
      * the "one pass, exactly once" guarantee for `activeusers` holds even across a crash.
      *
      * @param int $hourstart Inclusive start of the hour (unix ts, UTC-aligned).
@@ -240,15 +238,13 @@ final class aggregator {
     private static function merge_hour(int $hourstart, int $hourend): void {
         global $DB;
 
-        $rawsql = "SELECT courseid, userid,
-                          SUM(CASE WHEN timecreated >= :start0 THEN seconds ELSE 0 END) AS seconds
+        $rawsql = "SELECT DISTINCT courseid, userid
                      FROM {local_datacurso_heatmap_logs}
-                    WHERE timemodified >= :start1 AND timecreated < :end1
-                 GROUP BY courseid, userid";
+                    WHERE timemodified >= :start1 AND timecreated < :end1";
         $activity = [];
-        $rawrecordset = $DB->get_recordset_sql($rawsql, ['start0' => $hourstart, 'start1' => $hourstart, 'end1' => $hourend]);
+        $rawrecordset = $DB->get_recordset_sql($rawsql, ['start1' => $hourstart, 'end1' => $hourend]);
         foreach ($rawrecordset as $row) {
-            $activity[(int) $row->courseid][(int) $row->userid] = (int) round((float) $row->seconds);
+            $activity[(int) $row->courseid][(int) $row->userid] = true;
         }
         $rawrecordset->close();
 
@@ -278,15 +274,13 @@ final class aggregator {
             foreach ($viewrecordset as $row) {
                 $courseid = (int) $row->courseid;
                 $userid = (int) $row->userid;
-                if (!isset($activity[$courseid][$userid])) {
-                    $activity[$courseid][$userid] = 0;
-                }
+                $activity[$courseid][$userid] = true;
             }
             $viewrecordset->close();
         }
 
-        foreach ($activity as $courseid => $userseconds) {
-            self::merge_hour_course($courseid, $hourstart, $userseconds);
+        foreach ($activity as $courseid => $users) {
+            self::merge_hour_course($courseid, $hourstart, $users);
         }
     }
 
@@ -296,10 +290,10 @@ final class aggregator {
      *
      * @param int $courseid Course ID.
      * @param int $hourstart Hour boundary (matches the row key, not the merge window).
-     * @param array<int,int> $userseconds Active userid => summed seconds this hour, unfiltered.
+     * @param array<int,true> $users Active userids this hour (as keys), unfiltered.
      * @return void
      */
-    private static function merge_hour_course(int $courseid, int $hourstart, array $userseconds): void {
+    private static function merge_hour_course(int $courseid, int $hourstart, array $users): void {
         global $DB;
 
         // A courseid from raw/logstore history can outlive the course itself (deletion never
@@ -317,11 +311,11 @@ final class aggregator {
         $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid, 'hourstart' => $hourstart]);
 
         $trackable = array_flip(population::trackable_userids($courseid, 0));
-        self::insert_hourly_row($courseid, 0, $hourstart, array_intersect_key($userseconds, $trackable));
+        self::insert_hourly_row($courseid, 0, $hourstart, array_intersect_key($users, $trackable));
 
         foreach (groups_get_all_groups($courseid) as $group) {
             $grouptrackable = array_flip(population::trackable_userids($courseid, (int) $group->id));
-            $groupactive = array_intersect_key($userseconds, $grouptrackable);
+            $groupactive = array_intersect_key($users, $grouptrackable);
             if ($groupactive) {
                 self::insert_hourly_row($courseid, (int) $group->id, $hourstart, $groupactive);
             }
@@ -354,7 +348,7 @@ final class aggregator {
      * @param int $courseid Course ID.
      * @param int $groupid Group ID, 0 for the whole course.
      * @param int $hourstart Hour boundary.
-     * @param array<int,int> $active Trackable active userid => seconds for this course/group/hour.
+     * @param array<int,true> $active Trackable active userids (as keys) for this course/group/hour.
      * @return void
      */
     private static function insert_hourly_row(int $courseid, int $groupid, int $hourstart, array $active): void {
@@ -367,7 +361,6 @@ final class aggregator {
             'groupid' => $groupid,
             'hourstart' => $hourstart,
             'activeusers' => count($active),
-            'seconds' => array_sum($active),
         ]);
     }
 
@@ -703,7 +696,6 @@ final class aggregator {
         if (!$deltas) {
             return;
         }
-        $now = time();
         foreach ($deltas as $delta) {
             $conditions = [
                 'courseid' => (int) $delta->courseid,
@@ -720,7 +712,6 @@ final class aggregator {
                     'maxscroll' => max((int) $existing->maxscroll, (int) round((float) $delta->maxscroll)),
                     'rageclicks' => $existing->rageclicks + (int) ($delta->rageclicks ?? 0),
                     'deadclicks' => $existing->deadclicks + (int) ($delta->deadclicks ?? 0),
-                    'timemodified' => $now,
                 ]);
             } else {
                 $DB->insert_record('local_datacurso_heatmap_daily', (object) array_merge($conditions, [
@@ -730,7 +721,6 @@ final class aggregator {
                     'views' => 0,
                     'rageclicks' => (int) ($delta->rageclicks ?? 0),
                     'deadclicks' => (int) ($delta->deadclicks ?? 0),
-                    'timemodified' => $now,
                 ]));
             }
         }
@@ -752,7 +742,6 @@ final class aggregator {
         if (!$deltas) {
             return;
         }
-        $now = time();
         foreach ($deltas as $delta) {
             $conditions = [
                 'courseid' => (int) $delta->courseid,
@@ -765,7 +754,6 @@ final class aggregator {
                 $DB->update_record('local_datacurso_heatmap_daily', (object) [
                     'id' => $existing->id,
                     'views' => $existing->views + (int) $delta->views,
-                    'timemodified' => $now,
                 ]);
             } else {
                 $DB->insert_record('local_datacurso_heatmap_daily', (object) array_merge($conditions, [
@@ -775,7 +763,6 @@ final class aggregator {
                     'views' => (int) $delta->views,
                     'rageclicks' => 0,
                     'deadclicks' => 0,
-                    'timemodified' => $now,
                 ]));
             }
         }

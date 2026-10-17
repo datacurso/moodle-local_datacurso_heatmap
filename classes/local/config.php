@@ -136,10 +136,10 @@ final class config {
      * 'frustration' is a category, not a single event_type value: it covers both
      * 'rageclick' and 'deadclick' raw events (see {@see \local_datacurso_heatmap\local\ingestor}).
      */
-    public const VALID_TRACK_TYPES = ['click', 'scroll', 'time', 'frustration'];
+    public const VALID_TRACK_TYPES = ['scroll', 'time', 'frustration'];
 
     /** @var string[] Types enabled while the setting was never stored: frustration is opt-in. */
-    public const DEFAULT_TRACK_TYPES = ['click', 'scroll', 'time'];
+    public const DEFAULT_TRACK_TYPES = ['scroll', 'time'];
 
     /**
      * @var string[] Closed vocabulary of coarse DOM element categories a frustration event may

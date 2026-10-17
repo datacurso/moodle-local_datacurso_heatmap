@@ -47,4 +47,56 @@ final class schema_test extends \advanced_testcase {
         $errors = $DB->get_manager()->check_database_schema($file->getStructure(), ['extratables' => false]);
         $this->assertSame([], $errors);
     }
+
+    /**
+     * Data nobody reads is not stored: the per-kind frustration table, the element selector and
+     * the columns no report, download or task reads.
+     */
+    public function test_unused_tables_and_columns_are_gone(): void {
+        global $DB;
+        $dbman = $DB->get_manager();
+        $this->assertFalse($dbman->table_exists('local_datacurso_heatmap_frustkind'));
+        $unused = [
+            'local_datacurso_heatmap_logs' => 'element_selector',
+            'local_datacurso_heatmap_hourly' => 'seconds',
+            'local_datacurso_heatmap_daily' => 'timemodified',
+            'local_datacurso_heatmap_crev' => 'timemodified',
+            'local_datacurso_heatmap_snap' => 'buildms',
+            'local_datacurso_heatmap_catsnap' => 'buildms',
+        ];
+        foreach ($unused as $table => $field) {
+            $this->assertFalse($dbman->field_exists($table, $field), "$table.$field");
+        }
+    }
+
+    /**
+     * No index is redundant: none is a leading prefix of another index or key of its table,
+     * counting the index a foreign key gets from the database layer.
+     */
+    public function test_no_redundant_indexes(): void {
+        $file = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
+        $file->loadXMLStructure();
+        foreach ($file->getStructure()->getTables() as $table) {
+            $fieldsets = [];
+            foreach ($table->getKeys() as $key) {
+                if ($key->getType() !== XMLDB_KEY_PRIMARY) {
+                    $fieldsets[$key->getName()] = $key->getFields();
+                }
+            }
+            foreach ($table->getIndexes() as $index) {
+                $fieldsets[$index->getName()] = $index->getFields();
+            }
+            foreach ($fieldsets as $name => $fields) {
+                foreach ($fieldsets as $othername => $otherfields) {
+                    if ($name !== $othername && count($fields) < count($otherfields)) {
+                        $this->assertNotSame(
+                            $fields,
+                            array_slice($otherfields, 0, count($fields)),
+                            $table->getName() . ": $name is covered by $othername"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

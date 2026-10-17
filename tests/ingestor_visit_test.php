@@ -121,7 +121,6 @@ final class ingestor_visit_test extends \advanced_testcase {
         $this->assertEquals(0, $row->rageclicks);
         $this->assertEquals(0, $row->deadclicks);
         $this->assertEquals(1, $row->lastseq);
-        $this->assertSame('#module-' . $this->activity->cmid, $row->element_selector);
         $this->assertGreaterThanOrEqual($before, (int) $row->timecreated);
         $this->assertEquals($row->timecreated, $row->timemodified);
     }
@@ -182,13 +181,12 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * A course-page summary (no activity) is accepted with the course-page selector.
+     * A course-page summary (no activity) is accepted.
      */
     public function test_course_level_summary(): void {
         $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(1, ['cmid' => null])]));
         $row = $this->rows()[0];
         $this->assertNull($row->cmid);
-        $this->assertSame('#region-main', $row->element_selector);
     }
 
     /**
