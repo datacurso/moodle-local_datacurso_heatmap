@@ -791,6 +791,7 @@ final class intervention_test extends \advanced_testcase {
      * @param int $subjectlength Subject length in characters.
      * @param int $bodylength Body length in characters.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('long_message_provider')]
     public function test_send_rejects_over_long_message(int $subjectlength, int $bodylength): void {
         global $DB;
         [$course, $activity, $teacher, $students] = $this->course_with_students(1);

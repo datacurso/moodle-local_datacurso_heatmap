@@ -60,6 +60,7 @@ final class ajax_method_guard_order_test extends \advanced_testcase {
      *
      * @dataProvider endpoint_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('endpoint_provider')]
     public function test_config_include_runs_before_method_check(string $filename): void {
         $source = $this->source($filename);
 
@@ -82,6 +83,7 @@ final class ajax_method_guard_order_test extends \advanced_testcase {
      *
      * @dataProvider endpoint_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('endpoint_provider')]
     public function test_405_response_is_unchanged(string $filename): void {
         $source = $this->source($filename);
 

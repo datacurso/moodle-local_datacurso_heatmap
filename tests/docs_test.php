@@ -63,6 +63,7 @@ final class docs_test extends \advanced_testcase {
      *
      * @dataProvider allowed_docs_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('allowed_docs_provider')]
     public function test_resolve_finds_the_requested_language_file(string $doc): void {
         $resolved = docs::resolve($doc, 'es');
         $this->assertSame('es', $resolved['lang']);
@@ -74,6 +75,7 @@ final class docs_test extends \advanced_testcase {
      *
      * @dataProvider allowed_docs_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('allowed_docs_provider')]
     public function test_resolve_falls_back_to_english_for_an_unshipped_language(string $doc): void {
         $resolved = docs::resolve($doc, 'fr');
         $this->assertSame('en', $resolved['lang']);
@@ -85,6 +87,7 @@ final class docs_test extends \advanced_testcase {
      *
      * @dataProvider allowed_docs_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('allowed_docs_provider')]
     public function test_render_renders_the_disclaimer(string $doc): void {
         $rendered = docs::render($doc, 'en');
         $this->assertStringContainsString('legal advice', $rendered['html']);

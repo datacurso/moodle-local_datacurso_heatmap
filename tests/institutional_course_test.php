@@ -85,6 +85,7 @@ final class institutional_course_test extends \advanced_testcase {
      * @param int $active Active users.
      * @param string $expected Expected status.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('status_provider')]
     public function test_status_table(
         bool $tracked,
         bool $inperiod,
