@@ -29,7 +29,7 @@
  *
  * @module     local_datacurso_heatmap/availability_setting
  * @copyright  2026 DataCurso
- * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /**

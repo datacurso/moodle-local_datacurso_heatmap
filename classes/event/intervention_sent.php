@@ -41,6 +41,25 @@ final class intervention_sent extends \core\event\base {
     }
 
     /**
+     * The intervention row is not part of course backups: its id is not mapped on restore.
+     *
+     * @return array
+     */
+    public static function get_objectid_mapping(): array {
+        return ['db' => 'local_datacurso_heatmap_interventions', 'restore' => self::NOT_MAPPED];
+    }
+
+    /**
+     * The target activity maps to the restored course module; the criterion and the headcount
+     * are plain values.
+     *
+     * @return array
+     */
+    public static function get_other_mapping(): array {
+        return ['cmid' => ['db' => 'course_modules', 'restore' => 'course_module']];
+    }
+
+    /**
      * Localized event name.
      *
      * @return string
