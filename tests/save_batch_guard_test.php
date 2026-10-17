@@ -33,7 +33,9 @@ namespace local_datacurso_heatmap;
  * @covers \local_datacurso_heatmap\local\ingestor
  */
 final class save_batch_guard_test extends \advanced_testcase {
-    /** The READ_ONLY_SESSION constant must be defined before config.php is required. */
+    /**
+     * The READ_ONLY_SESSION constant must be defined before config.php is required.
+     */
     public function test_read_only_session_defined_before_config_include(): void {
         $source = $this->source();
         $defineposition = strpos($source, "define('READ_ONLY_SESSION', true)");
@@ -47,7 +49,9 @@ final class save_batch_guard_test extends \advanced_testcase {
         );
     }
 
-    /** Sesskey must still be validated before the session lock is released. */
+    /**
+     * Sesskey must still be validated before the session lock is released.
+     */
     public function test_sesskey_validated_before_write_close(): void {
         $source = $this->source();
         $sesskeyposition = strpos($source, 'require_sesskey()');
@@ -61,7 +65,9 @@ final class save_batch_guard_test extends \advanced_testcase {
         );
     }
 
-    /** require_login() must also run before the session lock is released. */
+    /**
+     * require_login() must also run before the session lock is released.
+     */
     public function test_login_validated_before_write_close(): void {
         $source = $this->source();
         $loginposition = strpos($source, 'require_login(');

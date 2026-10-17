@@ -100,6 +100,8 @@ final class report_page implements \renderable, \templatable {
     private array $extra;
 
     /**
+     * Constructor.
+     *
      * @param \stdClass $course Course record.
      * @param string $metric Selected metric (validated/normalized by the caller).
      * @param string $cohort Selected cohort: all|high|risk.

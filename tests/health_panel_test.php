@@ -25,7 +25,9 @@ namespace local_datacurso_heatmap\output;
  * @covers \local_datacurso_heatmap\output\health_panel
  */
 final class health_panel_test extends \advanced_testcase {
-    /** A full summary (schema present) exports rows, and skips notices/warnings that don't apply. */
+    /**
+     * A full summary (schema present) exports rows, and skips notices/warnings that don't apply.
+     */
     public function test_available_summary_exports_rows_without_warnings(): void {
         $summary = $this->base_summary();
 
@@ -40,7 +42,9 @@ final class health_panel_test extends \advanced_testcase {
         $this->assertContains(get_string('health:label:aggretentiondays', 'local_datacurso_heatmap'), $labels);
     }
 
-    /** Warning identifiers are turned into their matching localized message, in order. */
+    /**
+     * Warning identifiers are turned into their matching localized message, in order.
+     */
     public function test_warnings_are_localized_in_order(): void {
         $summary = $this->base_summary();
         $summary['warnings'] = ['stalelag', 'nologstore'];
@@ -53,7 +57,9 @@ final class health_panel_test extends \advanced_testcase {
         ], $context['warnings']);
     }
 
-    /** An unrecognized warning identifier still renders (falls back to the raw code), never fatals. */
+    /**
+     * An unrecognized warning identifier still renders (falls back to the raw code), never fatals.
+     */
     public function test_unknown_warning_code_falls_back_to_raw_string(): void {
         $summary = $this->base_summary();
         $summary['warnings'] = ['somefuturewarning'];
@@ -63,7 +69,9 @@ final class health_panel_test extends \advanced_testcase {
         $this->assertSame([['message' => 'somefuturewarning']], $context['warnings']);
     }
 
-    /** Backfill-in-progress and retention-recommendation notices both surface when applicable. */
+    /**
+     * Backfill-in-progress and retention-recommendation notices both surface when applicable.
+     */
     public function test_notices_surface_when_applicable(): void {
         $summary = $this->base_summary();
         $summary['backfillinprogress'] = true;
@@ -103,7 +111,9 @@ final class health_panel_test extends \advanced_testcase {
         );
     }
 
-    /** A never-run lag/purge/lastrun value renders the "Never" placeholder, not an empty string. */
+    /**
+     * A never-run lag/purge/lastrun value renders the "Never" placeholder, not an empty string.
+     */
     public function test_never_run_values_render_placeholder(): void {
         $summary = $this->base_summary();
         $summary['lastrun'] = 0;
@@ -114,14 +124,16 @@ final class health_panel_test extends \advanced_testcase {
         $context = (new health_panel($summary))->export_for_template($this->get_renderer());
 
         $never = get_string('health:value:never', 'local_datacurso_heatmap');
-        $byLabel = array_combine(array_column($context['rows'], 'label'), array_column($context['rows'], 'value'));
-        $this->assertSame($never, $byLabel[get_string('health:label:lastrun', 'local_datacurso_heatmap')]);
-        $this->assertSame($never, $byLabel[get_string('health:label:lastpurge', 'local_datacurso_heatmap')]);
-        $this->assertSame($never, $byLabel[get_string('health:label:rawlag', 'local_datacurso_heatmap')]);
-        $this->assertSame($never, $byLabel[get_string('health:label:loglag', 'local_datacurso_heatmap')]);
+        $bylabel = array_combine(array_column($context['rows'], 'label'), array_column($context['rows'], 'value'));
+        $this->assertSame($never, $bylabel[get_string('health:label:lastrun', 'local_datacurso_heatmap')]);
+        $this->assertSame($never, $bylabel[get_string('health:label:lastpurge', 'local_datacurso_heatmap')]);
+        $this->assertSame($never, $bylabel[get_string('health:label:rawlag', 'local_datacurso_heatmap')]);
+        $this->assertSame($never, $bylabel[get_string('health:label:loglag', 'local_datacurso_heatmap')]);
     }
 
-    /** A pre-upgrade site (schema absent) exports only the pending-schema message, no rows. */
+    /**
+     * A pre-upgrade site (schema absent) exports only the pending-schema message, no rows.
+     */
     public function test_unavailable_summary_exports_schema_pending_only(): void {
         $summary = [
             'available' => false,
@@ -145,7 +157,9 @@ final class health_panel_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('rows', $context);
     }
 
-    /** A minimal, fully-populated "everything healthy" summary, matching health::summary()'s shape. */
+    /**
+     * A minimal, fully-populated "everything healthy" summary, matching health::summary()'s shape.
+     */
     private function base_summary(): array {
         return [
             'available' => true,
@@ -162,7 +176,11 @@ final class health_panel_test extends \advanced_testcase {
         ];
     }
 
-    /** @return \renderer_base A renderer instance; export_for_template() never actually uses it. */
+    /**
+     * Get a renderer instance.
+     *
+     * @return \renderer_base A renderer instance; export_for_template() never actually uses it.
+     */
     private function get_renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('local_datacurso_heatmap');

@@ -38,6 +38,8 @@ final class heatmap_pdf extends \pdf {
     private string $footergenerated;
 
     /**
+     * Constructor.
+     *
      * @param string $footerlabel The document's own identifying label for the footer.
      * @param string $footergenerated Generated-at text for the footer.
      * @param mixed ...$args Forwarded verbatim to {@see \pdf::__construct()}.

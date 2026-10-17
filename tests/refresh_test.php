@@ -28,7 +28,9 @@ use local_datacurso_heatmap\task\aggregate_now_adhoc;
  * @covers \local_datacurso_heatmap\local\refresh
  */
 final class refresh_test extends \advanced_testcase {
-    /** A request within the throttle window queues the global adhoc aggregation. */
+    /**
+     * A request within the throttle window queues the global adhoc aggregation.
+     */
     public function test_refresh_within_limit_is_queued(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -42,7 +44,9 @@ final class refresh_test extends \advanced_testcase {
         $this->assertNotEmpty(\core\task\manager::get_adhoc_tasks(aggregate_now_adhoc::class));
     }
 
-    /** A second request inside the throttle window is rejected with a retry time. */
+    /**
+     * A second request inside the throttle window is rejected with a retry time.
+     */
     public function test_refresh_throttled(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -61,7 +65,9 @@ final class refresh_test extends \advanced_testcase {
         $this->assertCount(count($before), \core\task\manager::get_adhoc_tasks(aggregate_now_adhoc::class));
     }
 
-    /** The throttle is per-course: a second course is never blocked by the first's request. */
+    /**
+     * The throttle is per-course: a second course is never blocked by the first's request.
+     */
     public function test_refresh_throttle_is_per_course(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -78,7 +84,9 @@ final class refresh_test extends \advanced_testcase {
         $this->assertTrue($result['queued']);
     }
 
-    /** Report-snapshots: an accepted refresh marks the course dirty without faking a data change. */
+    /**
+     * Report-snapshots: an accepted refresh marks the course dirty without faking a data change.
+     */
     public function test_refresh_marks_course_dirty_without_bumping_datarev(): void {
         global $DB;
         $this->resetAfterTest();
@@ -94,7 +102,9 @@ final class refresh_test extends \advanced_testcase {
         $this->assertSame(1, (int) $row->datarev);
     }
 
-    /** A throttled refresh does not even touch the dirty flag (same throttle, reused). */
+    /**
+     * A throttled refresh does not even touch the dirty flag (same throttle, reused).
+     */
     public function test_throttled_refresh_does_not_mark_dirty(): void {
         global $DB;
         $this->resetAfterTest();
@@ -109,7 +119,9 @@ final class refresh_test extends \advanced_testcase {
         $this->assertSame(0, (int) $DB->get_field('local_datacurso_heatmap_crev', 'dirty', ['courseid' => $course->id]));
     }
 
-    /** A disabled course's refresh request is rejected and nothing is queued. */
+    /**
+     * A disabled course's refresh request is rejected and nothing is queued.
+     */
     public function test_refresh_rejected_for_disabled_course(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -127,7 +139,9 @@ final class refresh_test extends \advanced_testcase {
         }
     }
 
-    /** Without the capability, the request is rejected and nothing is queued. */
+    /**
+     * Without the capability, the request is rejected and nothing is queued.
+     */
     public function test_capability_required(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

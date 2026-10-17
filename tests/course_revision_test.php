@@ -36,7 +36,9 @@ final class course_revision_test extends \advanced_testcase {
         course_revision::reset_cache();
     }
 
-    /** bump() inserts a fresh row at datarev=1 the first time, then increments on every call after. */
+    /**
+     * bump() inserts a fresh row at datarev=1 the first time, then increments on every call after.
+     */
     public function test_bump_inserts_then_increments(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -49,7 +51,9 @@ final class course_revision_test extends \advanced_testcase {
         $this->assertSame(3, course_revision::get($course->id)->datarev);
     }
 
-    /** bump() only touches the courses it was given, never a sibling course. */
+    /**
+     * bump() only touches the courses it was given, never a sibling course.
+     */
     public function test_bump_only_touches_given_courses(): void {
         $this->resetAfterTest();
         $coursea = $this->getDataGenerator()->create_course();
@@ -61,7 +65,9 @@ final class course_revision_test extends \advanced_testcase {
         $this->assertSame(0, course_revision::get($courseb->id)->datarev);
     }
 
-    /** clear_dirty_if() clears dirty/lastbuilt only when the datarev it read is still current. */
+    /**
+     * clear_dirty_if() clears dirty/lastbuilt only when the datarev it read is still current.
+     */
     public function test_clear_dirty_if_compare_and_clear_race(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -81,7 +87,9 @@ final class course_revision_test extends \advanced_testcase {
         $this->assertSame(0, (int) course_revision::get($course->id)->dirty);
     }
 
-    /** touch_viewed() writes lastviewed once, then throttles a second call within the same hour. */
+    /**
+     * touch_viewed() writes lastviewed once, then throttles a second call within the same hour.
+     */
     public function test_touch_viewed_throttles_to_once_per_hour(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -205,7 +213,9 @@ final class course_revision_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $other->id]));
     }
 
-    /** A grade change flips the fingerprint and bumps datarev; no change leaves it untouched. */
+    /**
+     * A grade change flips the fingerprint and bumps datarev; no change leaves it untouched.
+     */
     public function test_sync_grade_fingerprints_bumps_only_on_actual_grade_change(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -234,7 +244,9 @@ final class course_revision_test extends \advanced_testcase {
         $this->assertGreaterThan($afterfirst, course_revision::get($course->id)->datarev);
     }
 
-    /** get() on a course never written returns an always-dirty, datarev=0 default, never a fatal. */
+    /**
+     * get() on a course never written returns an always-dirty, datarev=0 default, never a fatal.
+     */
     public function test_get_unknown_course_returns_dirty_default(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();

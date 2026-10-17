@@ -38,6 +38,8 @@ final class exporter_test extends \advanced_testcase {
     }
 
     /**
+     * Create a course and the plugin renderer.
+     *
      * @return array{0: \stdClass, 1: \renderer_base} [course, plugin renderer].
      */
     private function course_and_renderer(): array {

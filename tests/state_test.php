@@ -25,14 +25,18 @@ namespace local_datacurso_heatmap\local;
  * @covers \local_datacurso_heatmap\local\state
  */
 final class state_test extends \advanced_testcase {
-    /** A name that was never written returns the caller's default. */
+    /**
+     * A name that was never written returns the caller's default.
+     */
     public function test_get_returns_default_when_unset(): void {
         $this->resetAfterTest();
         $this->assertSame(-1, state::get('wm_rawid', -1));
         $this->assertSame(0, state::get('wm_rawid'));
     }
 
-    /** set() then get() round-trips the exact value, including on an update of an existing row. */
+    /**
+     * set() then get() round-trips the exact value, including on an update of an existing row.
+     */
     public function test_set_then_get_roundtrip(): void {
         $this->resetAfterTest();
         state::set('wm_rawid', 42);
@@ -42,7 +46,9 @@ final class state_test extends \advanced_testcase {
         $this->assertSame(99, state::get('wm_rawid'));
     }
 
-    /** Two independently named rows do not interfere with each other. */
+    /**
+     * Two independently named rows do not interfere with each other.
+     */
     public function test_names_are_independent(): void {
         $this->resetAfterTest();
         state::set('wm_rawid', 5);
@@ -51,7 +57,9 @@ final class state_test extends \advanced_testcase {
         $this->assertSame(7, state::get('wm_logid'));
     }
 
-    /** increment() on a name that does not exist yet creates it starting from the delta. */
+    /**
+     * increment() on a name that does not exist yet creates it starting from the delta.
+     */
     public function test_increment_creates_row_starting_from_delta(): void {
         global $DB;
         $this->resetAfterTest();
@@ -79,7 +87,9 @@ final class state_test extends \advanced_testcase {
         $this->assertSame(25, state::get('aggrevision'));
     }
 
-    /** increment() returns the post-increment value, not the delta or the pre-increment value. */
+    /**
+     * increment() returns the post-increment value, not the delta or the pre-increment value.
+     */
     public function test_increment_return_value_is_the_new_total(): void {
         $this->resetAfterTest();
         state::set('lastpurgerows', 100);

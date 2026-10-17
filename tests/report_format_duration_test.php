@@ -30,7 +30,9 @@ defined('MOODLE_INTERNAL') || die();
  * @covers \local_datacurso_heatmap\local\report::format_duration
  */
 final class report_format_duration_test extends \advanced_testcase {
-    /** A zero-second duration must never render as core's "now"/"ahora". */
+    /**
+     * A zero-second duration must never render as core's "now"/"ahora".
+     */
     public function test_zero_seconds_never_reads_as_now(): void {
         $this->resetAfterTest();
 
@@ -40,14 +42,18 @@ final class report_format_duration_test extends \advanced_testcase {
         $this->assertStringNotContainsString('now', strtolower($result));
     }
 
-    /** A negative duration (defensive clamp) is treated the same as zero. */
+    /**
+     * A negative duration (defensive clamp) is treated the same as zero.
+     */
     public function test_negative_seconds_is_clamped_to_zero(): void {
         $this->resetAfterTest();
 
         $this->assertSame(report::format_duration(0), report::format_duration(-5));
     }
 
-    /** A real, positive duration still delegates to core format_time() as before. */
+    /**
+     * A real, positive duration still delegates to core format_time() as before.
+     */
     public function test_positive_duration_delegates_to_format_time(): void {
         $this->resetAfterTest();
 

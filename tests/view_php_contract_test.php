@@ -39,7 +39,9 @@ final class view_php_contract_test extends \basic_testcase {
         'local_datacurso_heatmap_view_cohort_meta',
     ];
 
-    /** view.php source. */
+    /**
+     * view.php source.
+     */
     private function source(): string {
         return file_get_contents(__DIR__ . '/../view.php');
     }

@@ -39,7 +39,9 @@ final class snapshot_consent_test extends \advanced_testcase {
         parent::tearDown();
     }
 
-    /** The hash changes when the gate turns on, on a mode change and on a new policy version. */
+    /**
+     * The hash changes when the gate turns on, on a mode change and on a new policy version.
+     */
     public function test_hash_follows_fingerprint(): void {
         $this->resetAfterTest();
         $off = snapshot::settings_hash();

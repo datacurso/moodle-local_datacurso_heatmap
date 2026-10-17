@@ -37,7 +37,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         course_revision::reset_cache();
     }
 
-    /** A missing course is a clean no-op: no fatal, nothing written. */
+    /**
+     * A missing course is a clean no-op: no fatal, nothing written.
+     */
     public function test_missing_course_is_a_noop(): void {
         global $DB;
         $this->resetAfterTest();
@@ -49,7 +51,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
-    /** Availability: a queued build for a since-disabled course no-ops instead of building or requeuing. */
+    /**
+     * Availability: a queued build for a since-disabled course no-ops instead of building or requeuing.
+     */
     public function test_bundle_mode_noops_for_disabled_course(): void {
         global $DB;
         $this->resetAfterTest();
@@ -66,7 +70,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertEmpty(\core\task\manager::get_adhoc_tasks(snapshot_build_adhoc::class));
     }
 
-    /** Bundle mode rebuilds the whole standard groupid=0 bundle via snapshot_builder. */
+    /**
+     * Bundle mode rebuilds the whole standard groupid=0 bundle via snapshot_builder.
+     */
     public function test_bundle_mode_builds_the_whole_bundle(): void {
         global $DB;
         $this->resetAfterTest();
@@ -79,7 +85,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertSame(10, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** Custom mode rebuilds and persists exactly the one requested key, nothing more. */
+    /**
+     * Custom mode rebuilds and persists exactly the one requested key, nothing more.
+     */
     public function test_custom_mode_persists_exactly_one_key(): void {
         global $DB;
         $this->resetAfterTest();
@@ -98,7 +106,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertSame('matrix:c:20260101-20260110', $row->viewkey);
     }
 
-    /** Custom mode persists the WHOLE matrix bundle, the same shape snapshot::fetch() reads back. */
+    /**
+     * Custom mode persists the WHOLE matrix bundle, the same shape snapshot::fetch() reads back.
+     */
     public function test_custom_mode_matrix_persists_the_cohort_bundle(): void {
         global $DB;
         $this->resetAfterTest();
@@ -117,7 +127,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertSame('UTC', $row->variant);
     }
 
-    /** The window-less cohortmeta key is rebuilt as `cohortmeta:-` with a 0/0 window. */
+    /**
+     * The window-less cohortmeta key is rebuilt as `cohortmeta:-` with a 0/0 window.
+     */
     public function test_custom_mode_cohortmeta_uses_the_windowless_key(): void {
         global $DB;
         $this->resetAfterTest();
@@ -137,7 +149,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('userids', json_decode($row->payload, true)['data']['high']);
     }
 
-    /** Findings are built in the QUEUED language, and stored under that `tz|lang` variant. */
+    /**
+     * Findings are built in the QUEUED language, and stored under that `tz|lang` variant.
+     */
     public function test_custom_mode_findings_uses_the_queued_language_variant(): void {
         global $DB;
         $this->resetAfterTest();
@@ -154,7 +168,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertSame('UTC|en', $row->variant);
     }
 
-    /** With every compute slot busy, the build re-queues itself (attempt 1) instead of vanishing. */
+    /**
+     * With every compute slot busy, the build re-queues itself (attempt 1) instead of vanishing.
+     */
     public function test_slots_busy_requeues_with_attempt_counter(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
@@ -181,7 +197,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertSame(1, (int) json_decode(reset($queued)->customdata)->attempt);
     }
 
-    /** With the kill switch off, a task queued earlier is a clean no-op. */
+    /**
+     * With the kill switch off, a task queued earlier is a clean no-op.
+     */
     public function test_kill_switch_makes_task_a_noop(): void {
         global $DB;
         $this->resetAfterTest();
@@ -196,7 +214,9 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
-    /** A malformed/missing viewkey in custom mode is a no-op, never a fatal. */
+    /**
+     * A malformed/missing viewkey in custom mode is a no-op, never a fatal.
+     */
     public function test_custom_mode_without_viewkey_is_a_noop(): void {
         global $DB;
         $this->resetAfterTest();

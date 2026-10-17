@@ -495,7 +495,9 @@ final class findings_test extends \advanced_testcase {
         );
     }
 
-    /** Raw log rows for {@see self::test_high_frustration_fires_once_aggregated_from_raw_events()}. */
+    /**
+     * Raw log rows for {@see self::test_high_frustration_fires_once_aggregated_from_raw_events()}.
+     */
     private function insert_raw_logs(
         int $courseid,
         int $userid,

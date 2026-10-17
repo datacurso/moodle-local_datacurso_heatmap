@@ -82,7 +82,9 @@ final class ingestor_consent_test extends \advanced_testcase {
         ];
     }
 
-    /** A non-consented user in required mode is rejected with errornoconsent and nothing is stored. */
+    /**
+     * A non-consented user in required mode is rejected with errornoconsent and nothing is stored.
+     */
     public function test_required_mode_rejects_without_consent(): void {
         global $DB;
         $this->enable_consent('required', (int) $this->version->get('policyid'));
@@ -95,14 +97,18 @@ final class ingestor_consent_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
-    /** An accepted user is stored as usual. */
+    /**
+     * An accepted user is stored as usual.
+     */
     public function test_required_mode_accepts_with_consent(): void {
         $this->accept_policy($this->version->get('id'), (int) $this->student->id);
         $this->enable_consent('required', (int) $this->version->get('policyid'));
         $this->assertSame(1, ingestor::save_batch((int) $this->course->id, [$this->event()]));
     }
 
-    /** Objection mode: silence is trackable, an objection is not. */
+    /**
+     * Objection mode: silence is trackable, an objection is not.
+     */
     public function test_objection_mode(): void {
         $this->enable_consent('objection', (int) $this->version->get('policyid'));
         $this->assertSame(1, ingestor::save_batch((int) $this->course->id, [$this->event()]));
@@ -112,14 +118,18 @@ final class ingestor_consent_test extends \advanced_testcase {
         ingestor::save_batch((int) $this->course->id, [$this->event()]);
     }
 
-    /** Global off keeps its silent precedence over the consent gate. */
+    /**
+     * Global off keeps its silent precedence over the consent gate.
+     */
     public function test_global_off_precedence(): void {
         set_config('enabled', 0, 'local_datacurso_heatmap');
         $this->enable_consent('required', (int) $this->version->get('policyid'));
         $this->assertSame(0, ingestor::save_batch((int) $this->course->id, [$this->event()]));
     }
 
-    /** Availability is reported before consent. */
+    /**
+     * Availability is reported before consent.
+     */
     public function test_availability_precedence(): void {
         $this->enable_consent('required', (int) $this->version->get('policyid'));
         set_config('coursemode', 'hide', 'local_datacurso_heatmap');

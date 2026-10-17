@@ -62,7 +62,9 @@ final class events_registration_test extends \advanced_testcase {
         ));
     }
 
-    /** The consent observers are registered in exactly one file, callable and non-internal. */
+    /**
+     * The consent observers are registered in exactly one file, callable and non-internal.
+     */
     public function test_consent_observers_registered_once(): void {
         $dir = __DIR__ . '/../db/';
         $live = $this->consent_entries($this->load($dir . 'events.php'));
@@ -81,7 +83,9 @@ final class events_registration_test extends \advanced_testcase {
         $this->assertSame(self::CONSENT_EVENTS, $names);
     }
 
-    /** The pending file, while it exists, is a full superset of the live file. */
+    /**
+     * The pending file, while it exists, is a full superset of the live file.
+     */
     public function test_pending_file_is_full_copy(): void {
         $dir = __DIR__ . '/../db/';
         if (!file_exists($dir . 'events.php.pending')) {

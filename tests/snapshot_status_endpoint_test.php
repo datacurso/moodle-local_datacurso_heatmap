@@ -68,6 +68,8 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
     }
 
     /**
+     * Validation rejects a key outside the established pattern.
+     *
      * @dataProvider bad_key_provider
      */
     public function test_validate_rejects_a_key_outside_the_established_pattern(string $badkey): void {
@@ -76,6 +78,8 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
     }
 
     /**
+     * Keys that do not match the established pattern.
+     *
      * @return array<string, array{0: string}>
      */
     public static function bad_key_provider(): array {

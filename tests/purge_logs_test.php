@@ -60,7 +60,9 @@ final class purge_logs_test extends \advanced_testcase {
         return $ids;
     }
 
-    /** Mark every currently-inserted raw row as already merged, by both watermarks. */
+    /**
+     * Mark every currently-inserted raw row as already merged, by both watermarks.
+     */
     private function mark_everything_aggregated(): void {
         global $DB;
         $maxid = (int) ($DB->get_field_sql('SELECT MAX(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
@@ -68,7 +70,9 @@ final class purge_logs_test extends \advanced_testcase {
         state::set('wm_hour', self::FAR_FUTURE);
     }
 
-    /** Records exactly at the cutoff are retained, once already aggregated. */
+    /**
+     * Records exactly at the cutoff are retained, once already aggregated.
+     */
     public function test_purge_before_preserves_cutoff_and_recent_data(): void {
         global $DB;
         $this->resetAfterTest();
@@ -83,7 +87,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertSame(0, $task->purge_before($cutoff));
     }
 
-    /** More than one deletion batch is fully removed without skipping rows. */
+    /**
+     * More than one deletion batch is fully removed without skipping rows.
+     */
     public function test_purge_before_deletes_multiple_batches(): void {
         global $DB;
         $this->resetAfterTest();
@@ -96,7 +102,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $cutoff]));
     }
 
-    /** A row old enough by the clock, but above the raw watermark, survives: not yet aggregated. */
+    /**
+     * A row old enough by the clock, but above the raw watermark, survives: not yet aggregated.
+     */
     public function test_purge_before_respects_raw_watermark(): void {
         global $DB;
         $this->resetAfterTest();
@@ -114,7 +122,9 @@ final class purge_logs_test extends \advanced_testcase {
         );
     }
 
-    /** A row old enough by the clock and id, but not yet inside a closed hour, also survives. */
+    /**
+     * A row old enough by the clock and id, but not yet inside a closed hour, also survives.
+     */
     public function test_purge_before_respects_hourly_watermark(): void {
         global $DB;
         $this->resetAfterTest();
@@ -130,7 +140,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $ids[0]]));
     }
 
-    /** With neither watermark ever set (fresh state rows), nothing is purged yet. */
+    /**
+     * With neither watermark ever set (fresh state rows), nothing is purged yet.
+     */
     public function test_purge_before_purges_nothing_before_first_aggregator_run(): void {
         global $DB;
         $this->resetAfterTest();
@@ -140,8 +152,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
-    /** With the state/daily/hourly schema absent, purge_before() falls back to a plain,
-     *  unconditional time-based purge so tonight's cron does not fatal pre-upgrade. */
+    /**
+     * With the state/daily/hourly schema absent, purge_before() falls back to a plain,  unconditional time-based purge so tonight's cron does not fatal pre-upgrade.
+     */
     public function test_purge_before_falls_back_without_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -169,7 +182,9 @@ final class purge_logs_test extends \advanced_testcase {
         }
     }
 
-    /** The scheduled task uses a safe default without admin configuration. */
+    /**
+     * The scheduled task uses a safe default without admin configuration.
+     */
     public function test_execute_defaults_to_fourteen_days(): void {
         global $DB;
         $this->resetAfterTest();
@@ -183,7 +198,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $now - 13 * DAYSECS]));
     }
 
-    /** An administrator-configured retention window is honoured by the scheduled task. */
+    /**
+     * An administrator-configured retention window is honoured by the scheduled task.
+     */
     public function test_execute_honours_configured_retention(): void {
         global $DB;
         $this->resetAfterTest();
@@ -197,7 +214,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $now - 29 * DAYSECS]));
     }
 
-    /** An out-of-range configured retention window is clamped before it is used. */
+    /**
+     * An out-of-range configured retention window is clamped before it is used.
+     */
     public function test_execute_clamps_out_of_range_retention(): void {
         global $DB;
         $this->resetAfterTest();
@@ -215,7 +234,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['timecreated' => $kept]));
     }
 
-    /** Daily aggregates older than aggretentiondays are purged; recent ones survive. */
+    /**
+     * Daily aggregates older than aggretentiondays are purged; recent ones survive.
+     */
     public function test_execute_purges_stale_daily_aggregates(): void {
         global $DB;
         $this->resetAfterTest();
@@ -266,7 +287,9 @@ final class purge_logs_test extends \advanced_testcase {
         }
     }
 
-    /** No daily row deleted, or a retention that covers the 360-day window: no bump at all. */
+    /**
+     * No daily row deleted, or a retention that covers the 360-day window: no bump at all.
+     */
     public function test_execute_does_not_bump_revisions_without_a_relevant_purge(): void {
         global $DB;
         $this->resetAfterTest();
@@ -292,7 +315,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
     }
 
-    /** Hourly aggregates older than aggretentiondays are purged the same way. */
+    /**
+     * Hourly aggregates older than aggretentiondays are purged the same way.
+     */
     public function test_execute_purges_stale_hourly_aggregates(): void {
         global $DB;
         $this->resetAfterTest();
@@ -314,7 +339,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_hourly', ['hourstart' => $now - 10 * DAYSECS]));
     }
 
-    /** execute() records purge bookkeeping in state, for the health panel. */
+    /**
+     * execute() records purge bookkeeping in state, for the health panel.
+     */
     public function test_execute_updates_purge_state(): void {
         $this->resetAfterTest();
         $before = time();
@@ -324,8 +351,9 @@ final class purge_logs_test extends \advanced_testcase {
         $this->assertGreaterThanOrEqual($before, state::get('lastpurge'));
     }
 
-    /** With the state/daily/hourly schema absent, execute() still purges raw logs by clock time
-     *  alone and never touches state. */
+    /**
+     * With the state/daily/hourly schema absent, execute() still purges raw logs by clock time  alone and never touches state.
+     */
     public function test_execute_falls_back_without_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -352,7 +380,9 @@ final class purge_logs_test extends \advanced_testcase {
         }
     }
 
-    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    /**
+     * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
         $dbman = $DB->get_manager();

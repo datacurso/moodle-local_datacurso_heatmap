@@ -34,6 +34,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /** Insert raw interaction log rows with controlled timestamps and event type. */
     /**
+     * @var int Monotonic eventid suffix shared by every generated record.
+     *
      * `eventid` used to be `$index + 1` local to THIS call's own `$timestamps` array, so
      * two calls for the same user (e.g. one rageclick batch then one deadclick batch, or the same
      * user appearing in a later call) produced the exact same eventid values and collided on the
@@ -72,7 +74,9 @@ final class aggregator_test extends \advanced_testcase {
         $DB->insert_records('local_datacurso_heatmap_logs', $records);
     }
 
-    /** Insert a standard-logstore row with sane defaults, overridable per scenario. */
+    /**
+     * Insert a standard-logstore row with sane defaults, overridable per scenario.
+     */
     private function insert_logstore_row(array $overrides): int {
         global $DB;
         $record = array_merge([
@@ -100,7 +104,9 @@ final class aggregator_test extends \advanced_testcase {
         return $DB->insert_record('logstore_standard_log', $record);
     }
 
-    /** Report-snapshots: a raw-log merge bumps datarev for exactly the courses it touched. */
+    /**
+     * Report-snapshots: a raw-log merge bumps datarev for exactly the courses it touched.
+     */
     public function test_raw_merge_bumps_only_touched_courses(): void {
         global $DB;
         $this->resetAfterTest();
@@ -125,7 +131,9 @@ final class aggregator_test extends \advanced_testcase {
         );
     }
 
-    /** Report-snapshots: a logstore-views merge bumps the viewed course only. */
+    /**
+     * Report-snapshots: a logstore-views merge bumps the viewed course only.
+     */
     public function test_logstore_merge_bumps_only_touched_course(): void {
         global $DB;
         $this->resetAfterTest();
@@ -147,7 +155,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $other->id]));
     }
 
-    /** Report-snapshots: an hourly merge bumps its course, and a snapshot of course A stays fresh. */
+    /**
+     * Report-snapshots: an hourly merge bumps its course, and a snapshot of course A stays fresh.
+     */
     public function test_merge_on_course_b_keeps_course_a_snapshot_fresh(): void {
         global $DB;
         $this->resetAfterTest();
@@ -195,7 +205,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertFalse(snapshot::served()['matrix:last30']['stale']);
     }
 
-    /** Report-snapshots: a run with the snapshot layer on prebuilds a recently viewed, dirty course. */
+    /**
+     * Report-snapshots: a run with the snapshot layer on prebuilds a recently viewed, dirty course.
+     */
     public function test_run_prebuilds_recently_viewed_dirty_course(): void {
         global $DB;
         $this->resetAfterTest();
@@ -213,7 +225,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(0, (int) $DB->get_field('local_datacurso_heatmap_crev', 'dirty', ['courseid' => $course->id]));
     }
 
-    /** Report-snapshots kill switch: no prebuild at all, and the aggregation itself is unchanged. */
+    /**
+     * Report-snapshots kill switch: no prebuild at all, and the aggregation itself is unchanged.
+     */
     public function test_run_with_kill_switch_never_prebuilds(): void {
         global $DB;
         $this->resetAfterTest();
@@ -231,7 +245,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
-    /** Re-running the aggregator over an already-merged range never double-counts. */
+    /**
+     * Re-running the aggregator over an already-merged range never double-counts.
+     */
     public function test_rerun_same_batch_no_double_count(): void {
         global $DB;
         $this->resetAfterTest();
@@ -256,7 +272,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(5, (int) $daily->clicks);
     }
 
-    /** A row newer than the safety margin is left unmerged and does not advance the watermark. */
+    /**
+     * A row newer than the safety margin is left unmerged and does not advance the watermark.
+     */
     public function test_out_of_order_within_margin_skipped(): void {
         global $DB;
         $this->resetAfterTest();
@@ -269,7 +287,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
     }
 
-    /** Once a skipped row ages past the safety margin, the next run merges it exactly once. */
+    /**
+     * Once a skipped row ages past the safety margin, the next run merges it exactly once.
+     */
     public function test_out_of_order_picked_up_next_run(): void {
         global $DB;
         $this->resetAfterTest();
@@ -303,7 +323,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(1, (int) $daily->clicks);
     }
 
-    /** Only genuine, non-anonymous, non-logged-in-as course_module views from a real course count. */
+    /**
+     * Only genuine, non-anonymous, non-logged-in-as course_module views from a real course count.
+     */
     public function test_logstore_filters(): void {
         global $DB;
         $this->resetAfterTest();
@@ -352,13 +374,17 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame($lastid, state::get('wm_logid'));
     }
 
-    /** The report never queries the logstore directly: only aggregates and cache. */
+    /**
+     * The report never queries the logstore directly: only aggregates and cache.
+     */
     public function test_report_never_queries_logstore(): void {
         $source = file_get_contents(__DIR__ . '/../classes/local/report.php');
         $this->assertStringNotContainsString('logstore_standard_log', $source);
     }
 
-    /** With the standard logstore disabled, its stage cleanly no-ops instead of erroring. */
+    /**
+     * With the standard logstore disabled, its stage cleanly no-ops instead of erroring.
+     */
     public function test_logstore_disabled_partial_notice(): void {
         global $DB;
         $this->resetAfterTest();
@@ -377,7 +403,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
     }
 
-    /** A shorter logstore retention than the requested range is detected for the partial notice. */
+    /**
+     * A shorter logstore retention than the requested range is detected for the partial notice.
+     */
     public function test_logstore_lifetime_shorter_than_range(): void {
         $this->resetAfterTest();
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
@@ -390,7 +418,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertTrue(logstore::covers_days(3650), '0 means never deleted: any range is covered.');
     }
 
-    /** Backfill from a zero watermark makes bounded progress per run and completes over several. */
+    /**
+     * Backfill from a zero watermark makes bounded progress per run and completes over several.
+     */
     public function test_backfill_spans_multiple_runs(): void {
         global $DB;
         $this->resetAfterTest();
@@ -435,7 +465,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(2500, (int) $daily->clicks);
     }
 
-    /** Only closed hours are merged; distinct active users and summed seconds are correct. */
+    /**
+     * Only closed hours are merged; distinct active users and summed seconds are correct.
+     */
     public function test_hourly_distinct_and_open_hours_not_processed(): void {
         global $DB;
         $this->resetAfterTest();
@@ -474,7 +506,9 @@ final class aggregator_test extends \advanced_testcase {
         );
     }
 
-    /** A teacher's activity is excluded from the hourly active-user count. */
+    /**
+     * A teacher's activity is excluded from the hourly active-user count.
+     */
     public function test_hourly_excludes_viewreport_holders(): void {
         global $DB;
         $this->resetAfterTest();
@@ -501,7 +535,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(20, (int) $row->seconds, "Only the student's seconds count.");
     }
 
-    /** A per-group row is written for the group a trackable active user belongs to. */
+    /**
+     * A per-group row is written for the group a trackable active user belongs to.
+     */
     public function test_hourly_writes_per_group_row(): void {
         global $DB;
         $this->resetAfterTest();
@@ -616,7 +652,9 @@ final class aggregator_test extends \advanced_testcase {
         );
     }
 
-    /** The one-time hourly backfill correction never fires twice, even across separate runs. */
+    /**
+     * The one-time hourly backfill correction never fires twice, even across separate runs.
+     */
     public function test_hourly_backfill_seeding_is_one_time_only(): void {
         global $DB;
         $this->resetAfterTest();
@@ -645,7 +683,9 @@ final class aggregator_test extends \advanced_testcase {
         );
     }
 
-    /** With the state schema absent, run() no-ops instead of fataling. */
+    /**
+     * With the state schema absent, run() no-ops instead of fataling.
+     */
     public function test_run_noops_gracefully_without_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -842,7 +882,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['interventionid' => $interventionid]));
     }
 
-    /** A recipient's return is marked while the window is still open, but nothing closes yet. */
+    /**
+     * A recipient's return is marked while the window is still open, but nothing closes yet.
+     */
     public function test_intrecip_marked_returned_without_closing_when_window_still_open(): void {
         global $DB;
         $this->resetAfterTest();
@@ -877,7 +919,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertNull($intervention->closedat);
     }
 
-    /** No post-intervention activity at all: the window still closes (returnedcount 0), never stalls forever. */
+    /**
+     * No post-intervention activity at all: the window still closes (returnedcount 0), never stalls forever.
+     */
     public function test_close_interventions_with_no_return_activity_closes_with_zero_returned(): void {
         global $DB;
         $this->resetAfterTest();
@@ -912,7 +956,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(0, (int) $intervention->returnedcount);
     }
 
-    /** Availability: a disabled course's logstore views are skipped by stage_log, others still merge. */
+    /**
+     * Availability: a disabled course's logstore views are skipped by stage_log, others still merge.
+     */
     public function test_disabled_course_skipped_by_stage_log(): void {
         global $DB;
         $this->resetAfterTest();
@@ -943,7 +989,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertGreaterThan(0, state::get('wm_logid', 0));
     }
 
-    /** Availability: a disabled course's raw 'time' activity is excluded from the hourly merge. */
+    /**
+     * Availability: a disabled course's raw 'time' activity is excluded from the hourly merge.
+     */
     public function test_disabled_course_skipped_by_merge_hour_logstore_half(): void {
         global $DB;
         $this->resetAfterTest();
@@ -974,7 +1022,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertGreaterThan($hourstart, state::get('wm_hour', 0));
     }
 
-    /** Availability: raw rows for a disabled course are still merged by stage_raw. */
+    /**
+     * Availability: raw rows for a disabled course are still merged by stage_raw.
+     */
     public function test_disabled_course_raw_rows_still_merged(): void {
         global $DB;
         $this->resetAfterTest();
@@ -992,7 +1042,9 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $disabled->id]));
     }
 
-    /** Availability: re-enabling a course after it was disabled resumes tracking without a backfill gap. */
+    /**
+     * Availability: re-enabling a course after it was disabled resumes tracking without a backfill gap.
+     */
     public function test_reenabled_course_resumes_without_backfill(): void {
         global $DB;
         $this->resetAfterTest();

@@ -19,6 +19,8 @@ namespace local_datacurso_heatmap;
 use local_datacurso_heatmap\output\unavailable_notice;
 
 /**
+ * Tests for unavailable_notice.
+ *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later

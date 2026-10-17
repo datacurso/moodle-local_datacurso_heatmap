@@ -33,7 +33,9 @@ final class tab_data_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Course with one page and one student with a view today, as admin. */
+    /**
+     * Course with one page and one student with a view today, as admin.
+     */
     private function course(): array {
         global $DB;
         $this->resetAfterTest();

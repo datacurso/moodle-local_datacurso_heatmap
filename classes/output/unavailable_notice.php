@@ -32,6 +32,8 @@ final class unavailable_notice implements \renderable, \templatable {
     private bool $canconfigure;
 
     /**
+     * Constructor.
+     *
      * @param bool $canconfigure True to include the settings link (site:config holders only).
      */
     public function __construct(bool $canconfigure) {

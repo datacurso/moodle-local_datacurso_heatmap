@@ -29,7 +29,9 @@ namespace local_datacurso_heatmap;
  * @covers \local_datacurso_heatmap\local\availability
  */
 final class snapshot_status_guard_test extends \advanced_testcase {
-    /** availability::require_enabled() must run after require_sesskey() and before the status lookup. */
+    /**
+     * availability::require_enabled() must run after require_sesskey() and before the status lookup.
+     */
     public function test_availability_checked_after_sesskey_before_status_lookup(): void {
         $source = $this->source();
         $sesskeyposition = strpos($source, 'require_sesskey()');

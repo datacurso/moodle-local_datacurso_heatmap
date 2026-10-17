@@ -93,13 +93,17 @@ final class group_scope_test extends \advanced_testcase {
         parent::tearDown();
     }
 
-    /** Recent window covering the inserted daily rows. */
+    /**
+     * Recent window covering the inserted daily rows.
+     */
     private function window(): array {
         $now = time();
         return [$now - 2 * DAYSECS, $now + DAYSECS];
     }
 
-    /** Assert $fn throws errornogroupaccess (never returns data). */
+    /**
+     * Assert $fn throws errornogroupaccess (never returns data).
+     */
     private function assert_no_group_access(callable $fn, string $label): void {
         try {
             $result = $fn();

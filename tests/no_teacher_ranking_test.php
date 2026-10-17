@@ -24,11 +24,12 @@ use local_datacurso_heatmap\output\institutional_page;
  * Institutional view policy guard:
  * nothing under classes/local/institutional, institutional.php, institutional_page.php or the
  * institutional templates may ever read teacher identity, and no rendered page may print one.
+ * This is a source and output policy guard, not a unit test of one class.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @coversNothing This is a source and output policy guard, not a unit test of one class.
+ * @coversNothing
  */
 final class no_teacher_ranking_test extends \advanced_testcase {
     /** @var string[] Forbidden patterns: any of these reading teacher/contact identity. */
@@ -36,7 +37,9 @@ final class no_teacher_ranking_test extends \advanced_testcase {
         'get_role_users', 'course_contacts', 'role_assignments', 'editingteacher', 'get_course_contacts',
     ];
 
-    /** Every institutional source and template file this change owns. */
+    /**
+     * Every institutional source and template file this change owns.
+     */
     private function institutional_files(): array {
         $root = __DIR__ . '/..';
         return array_merge(

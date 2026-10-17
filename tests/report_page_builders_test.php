@@ -37,13 +37,17 @@ final class report_page_builders_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Renderer for the builders. */
+    /**
+     * Renderer for the builders.
+     */
     private function renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('local_datacurso_heatmap');
     }
 
-    /** Course with data on one page, plus a representative $extra like view.php builds. */
+    /**
+     * Course with data on one page, plus a representative $extra like view.php builds.
+     */
     private function fixture(): array {
         global $DB;
         $this->resetAfterTest();

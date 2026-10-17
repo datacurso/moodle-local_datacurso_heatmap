@@ -37,7 +37,9 @@ final class snapshot_test extends \advanced_testcase {
         return viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
     }
 
-    /** A fresh persisted row is served without ever invoking $compute again. */
+    /**
+     * A fresh persisted row is served without ever invoking $compute again.
+     */
     public function test_fresh_hit_never_recomputes(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -61,7 +63,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame($first, $second, 'codec round-trip must preserve the exact structure');
     }
 
-    /** The JSON codec round-trips floats and integer-keyed arrays exactly. */
+    /**
+     * The JSON codec round-trips floats and integer-keyed arrays exactly.
+     */
     public function test_codec_round_trip_preserves_floats_and_int_keys(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -75,7 +79,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertIsInt(array_key_first($result['metrics']));
     }
 
-    /** A datarev mismatch is treated as stale: served immediately, plus exactly one adhoc queued. */
+    /**
+     * A datarev mismatch is treated as stale: served immediately, plus exactly one adhoc queued.
+     */
     public function test_datarev_mismatch_is_stale_and_queues_one_adhoc(): void {
         global $DB;
         $this->resetAfterTest();
@@ -102,7 +108,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
     }
 
-    /** A cacherev mismatch is treated as stale, same as a datarev mismatch. */
+    /**
+     * A cacherev mismatch is treated as stale, same as a datarev mismatch.
+     */
     public function test_cacherev_mismatch_is_stale(): void {
         global $DB;
         $this->resetAfterTest();
@@ -122,7 +130,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(0, $calls);
     }
 
-    /** A window shift (e.g. midnight rollover) makes an otherwise-fresh row stale. */
+    /**
+     * A window shift (e.g. midnight rollover) makes an otherwise-fresh row stale.
+     */
     public function test_window_mismatch_is_stale(): void {
         global $DB;
         $this->resetAfterTest();
@@ -180,7 +190,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
     }
 
-    /** A settingshash mismatch (e.g. a threshold changed) is treated as stale. */
+    /**
+     * A settingshash mismatch (e.g. a threshold changed) is treated as stale.
+     */
     public function test_settingshash_mismatch_is_stale(): void {
         global $DB;
         $this->resetAfterTest();
@@ -199,7 +211,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(0, $calls);
     }
 
-    /** A missing row with a free slot computes inline and persists a row. */
+    /**
+     * A missing row with a free slot computes inline and persists a row.
+     */
     public function test_missing_with_free_slot_computes_and_persists(): void {
         global $DB;
         $this->resetAfterTest();
@@ -219,7 +233,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** With every compute slot busy, a missing row queues an adhoc build and throws pending. */
+    /**
+     * With every compute slot busy, a missing row queues an adhoc build and throws pending.
+     */
     public function test_missing_with_slots_busy_queues_adhoc_and_throws_pending(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
@@ -251,7 +267,9 @@ final class snapshot_test extends \advanced_testcase {
         }
     }
 
-    /** A custom range over 31 days always goes adhoc, never inline, even with a free slot. */
+    /**
+     * A custom range over 31 days always goes adhoc, never inline, even with a free slot.
+     */
     public function test_custom_range_over_31_days_always_goes_adhoc(): void {
         global $DB;
         $this->resetAfterTest();
@@ -276,7 +294,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
     }
 
-    /** With the kill switch off, snapshot::fetch() is a pure passthrough: zero rows ever written. */
+    /**
+     * With the kill switch off, snapshot::fetch() is a pure passthrough: zero rows ever written.
+     */
     public function test_kill_switch_disabled_is_pure_passthrough(): void {
         global $DB;
         $this->resetAfterTest();
@@ -296,7 +316,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
-    /** The window-less cohortmeta kind is stored and found again as `cohortmeta:-` (0/0 window). */
+    /**
+     * The window-less cohortmeta kind is stored and found again as `cohortmeta:-` (0/0 window).
+     */
     public function test_cohortmeta_uses_the_windowless_key(): void {
         global $DB;
         $this->resetAfterTest();
@@ -314,7 +336,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(0, $calls);
     }
 
-    /** cohorts::meta() is routed through the snapshot layer and never persists userids. */
+    /**
+     * cohorts::meta() is routed through the snapshot layer and never persists userids.
+     */
     public function test_cohorts_meta_is_snapshot_backed_without_userids(): void {
         global $DB;
         $this->resetAfterTest();
@@ -328,7 +352,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame($meta, json_decode($row->payload, true)['data']);
     }
 
-    /** Within one request, the same key is served from the request memo: one read, one compute. */
+    /**
+     * Within one request, the same key is served from the request memo: one read, one compute.
+     */
     public function test_request_memo_serves_repeat_fetches(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -346,7 +372,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame($first, $second);
     }
 
-    /** A nested fetch inside an inline compute never needs a second slot, nor throws pending. */
+    /**
+     * A nested fetch inside an inline compute never needs a second slot, nor throws pending.
+     */
     public function test_nested_fetch_inside_inline_compute_needs_no_second_slot(): void {
         global $DB;
         $this->resetAfterTest();
@@ -378,7 +406,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** Kill switch: report::matrix() takes the legacy path and writes no snapshot row. */
+    /**
+     * Kill switch: report::matrix() takes the legacy path and writes no snapshot row.
+     */
     public function test_kill_switch_report_matrix_writes_no_rows(): void {
         global $DB;
         $this->resetAfterTest();
@@ -395,7 +425,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap'));
     }
 
-    /** In build mode, fetch() is a direct passthrough with no lock/adhoc/persist side effects. */
+    /**
+     * In build mode, fetch() is a direct passthrough with no lock/adhoc/persist side effects.
+     */
     public function test_building_mode_bypasses_locks_and_persistence(): void {
         global $DB;
         $this->resetAfterTest();
@@ -466,7 +498,9 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(1, (int) reset($rows)->datarev, 'the second write updated the row in place');
     }
 
-    /** persist() still works normally outside any transaction (every real call site's shape). */
+    /**
+     * persist() still works normally outside any transaction (every real call site's shape).
+     */
     public function test_persist_works_outside_a_transaction(): void {
         global $DB;
         $this->resetAfterTest();

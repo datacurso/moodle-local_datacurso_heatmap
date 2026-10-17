@@ -29,6 +29,8 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class document {
     /**
+     * Constructor.
+     *
      * @param string $title Document title (PDF header block / xlsx core property).
      * @param array<int, array{label: string, value: string}> $headerlines The header block: course,
      *      tab, period, compare range, cohort, group, metric, sort, freshness, generated-at, tz,
@@ -41,9 +43,13 @@ final class document {
      *      passes the category name here instead, since it has no single course to fall back to.
      */
     public function __construct(
+        /** @var string Document title (PDF header block / xlsx core property). */
         public readonly string $title,
+        /** @var array<int, array{label: string, value: string}> The header block, in display order. */
         public readonly array $headerlines,
+        /** @var section[] Content sections/sheets, in render order. */
         public readonly array $sections,
+        /** @var string The PDF footer's own identifying label ('' falls back to the course line). */
         public readonly string $footerlabel = '',
     ) {
     }

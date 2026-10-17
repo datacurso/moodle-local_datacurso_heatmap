@@ -55,6 +55,8 @@ final class ajax_method_guard_order_test extends \advanced_testcase {
     }
 
     /**
+     * Moodle config is included before the request method check.
+     *
      * @dataProvider endpoint_provider
      */
     public function test_config_include_runs_before_method_check(string $filename): void {
@@ -75,6 +77,8 @@ final class ajax_method_guard_order_test extends \advanced_testcase {
     }
 
     /**
+     * The 405 response body and headers stay unchanged.
+     *
      * @dataProvider endpoint_provider
      */
     public function test_405_response_is_unchanged(string $filename): void {

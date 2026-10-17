@@ -27,7 +27,9 @@ defined('MOODLE_INTERNAL') || die();
  * @covers \local_datacurso_heatmap\local\compute_guard
  */
 final class compute_guard_test extends \advanced_testcase {
-    /** With every global slot already held, run() returns null instead of computing. */
+    /**
+     * With every global slot already held, run() returns null instead of computing.
+     */
     public function test_returns_null_when_all_slots_busy(): void {
         global $CFG;
         $this->resetAfterTest();
@@ -58,7 +60,9 @@ final class compute_guard_test extends \advanced_testcase {
         }
     }
 
-    /** With a free slot and no competing single-flight lock, run() actually computes and returns. */
+    /**
+     * With a free slot and no competing single-flight lock, run() actually computes and returns.
+     */
     public function test_computes_and_returns_when_slot_and_key_free(): void {
         $this->resetAfterTest();
         set_config('computeslots', 2, 'local_datacurso_heatmap');
@@ -68,7 +72,9 @@ final class compute_guard_test extends \advanced_testcase {
         $this->assertSame('computed-value', $result);
     }
 
-    /** Two callers racing the SAME key: only one computes, the other is turned away with null. */
+    /**
+     * Two callers racing the SAME key: only one computes, the other is turned away with null.
+     */
     public function test_per_key_single_flight_turns_away_a_concurrent_same_key_caller(): void {
         global $CFG;
         $this->resetAfterTest();
@@ -96,7 +102,9 @@ final class compute_guard_test extends \advanced_testcase {
         $externallock->release();
     }
 
-    /** A DIFFERENT key is unaffected by another key's lock being held. */
+    /**
+     * A DIFFERENT key is unaffected by another key's lock being held.
+     */
     public function test_different_keys_do_not_contend(): void {
         $this->resetAfterTest();
         set_config('computeslots', 2, 'local_datacurso_heatmap');
@@ -111,7 +119,9 @@ final class compute_guard_test extends \advanced_testcase {
         $externallock->release();
     }
 
-    /** Both locks are released even when the callable throws, so a later call is not stuck locked. */
+    /**
+     * Both locks are released even when the callable throws, so a later call is not stuck locked.
+     */
     public function test_locks_released_on_exception(): void {
         $this->resetAfterTest();
         set_config('computeslots', 2, 'local_datacurso_heatmap');

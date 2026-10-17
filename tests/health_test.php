@@ -51,7 +51,9 @@ final class health_test extends \advanced_testcase {
         );
     }
 
-    /** A recently-run task with logstore enabled produces no warnings. */
+    /**
+     * A recently-run task with logstore enabled produces no warnings.
+     */
     public function test_healthy_state_has_no_warnings(): void {
         $this->resetAfterTest();
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
@@ -67,7 +69,9 @@ final class health_test extends \advanced_testcase {
         $this->assertLessThan(300, $summary['rawlag']);
     }
 
-    /** A stale task and a disabled logstore are both flagged with actionable identifiers. */
+    /**
+     * A stale task and a disabled logstore are both flagged with actionable identifiers.
+     */
     public function test_degraded_state_flags_stale_lag_and_missing_logstore(): void {
         $this->resetAfterTest();
         set_config('enabled_stores', '', 'tool_log');
@@ -100,7 +104,9 @@ final class health_test extends \advanced_testcase {
         $this->assertNotNull($summary['rawtsnonewevents']);
     }
 
-    /** The task never having run at all (while enabled) IS the severe, actionable `stalelag`. */
+    /**
+     * The task never having run at all (while enabled) IS the severe, actionable `stalelag`.
+     */
     public function test_task_never_run_while_enabled_is_stalelag(): void {
         $this->resetAfterTest();
         $this->mark_aggregate_task(0, false);
@@ -110,7 +116,9 @@ final class health_test extends \advanced_testcase {
         $this->assertContains('stalelag', $summary['warnings']);
     }
 
-    /** An admin-disabled task is an explicit choice, not a broken cron: no `stalelag` warning. */
+    /**
+     * An admin-disabled task is an explicit choice, not a broken cron: no `stalelag` warning.
+     */
     public function test_disabled_task_is_not_flagged_as_stale(): void {
         $this->resetAfterTest();
         $this->mark_aggregate_task(0, true);
@@ -120,7 +128,9 @@ final class health_test extends \advanced_testcase {
         $this->assertNotContains('stalelag', $summary['warnings']);
     }
 
-    /** Backfill in progress is reported as a percentage strictly between 0 and 100. */
+    /**
+     * Backfill in progress is reported as a percentage strictly between 0 and 100.
+     */
     public function test_backfill_in_progress_reports_percentage(): void {
         global $DB;
         $this->resetAfterTest();
@@ -146,7 +156,9 @@ final class health_test extends \advanced_testcase {
         $this->assertLessThan(100, $summary['backfillpercent']);
     }
 
-    /** A site still on the old 90-day default is told to lower it to the new default. */
+    /**
+     * A site still on the old 90-day default is told to lower it to the new default.
+     */
     public function test_retention_recommendation_shown_when_above_new_default(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 90, 'local_datacurso_heatmap');
@@ -157,7 +169,9 @@ final class health_test extends \advanced_testcase {
         $this->assertSame((string) config::DEFAULT_RETENTION_DAYS, $summary['retentionrecommendation']);
     }
 
-    /** A site already at (or below) the new default gets no recommendation. */
+    /**
+     * A site already at (or below) the new default gets no recommendation.
+     */
     public function test_no_retention_recommendation_at_new_default(): void {
         $this->resetAfterTest();
         set_config('retentiondays', config::DEFAULT_RETENTION_DAYS, 'local_datacurso_heatmap');
@@ -167,7 +181,9 @@ final class health_test extends \advanced_testcase {
         $this->assertNull($summary['retentionrecommendation']);
     }
 
-    /** With the schema absent, summary() degrades gracefully. */
+    /**
+     * With the schema absent, summary() degrades gracefully.
+     */
     public function test_summary_degrades_gracefully_without_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -187,7 +203,9 @@ final class health_test extends \advanced_testcase {
         }
     }
 
-    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    /**
+     * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
         $dbman = $DB->get_manager();

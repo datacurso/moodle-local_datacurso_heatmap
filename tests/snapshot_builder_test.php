@@ -34,7 +34,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** build_course() persists every bundle key: 4 matrix, 3 findings, calgrid, caltrend, cohortmeta. */
+    /**
+     * build_course() persists every bundle key: 4 matrix, 3 findings, calgrid, caltrend, cohortmeta.
+     */
     public function test_build_course_persists_every_bundle_key(): void {
         global $DB;
         $this->resetAfterTest();
@@ -56,7 +58,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertCount(10, $rows);
     }
 
-    /** A built row's payload is byte-identical to what the kill-switch (uncached) path computes. */
+    /**
+     * A built row's payload is byte-identical to what the kill-switch (uncached) path computes.
+     */
     public function test_built_payload_matches_kill_switch_compute_equivalence(): void {
         global $DB;
         $this->resetAfterTest();
@@ -81,7 +85,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         }
     }
 
-    /** Equivalence also holds with real enrolled students, activity and a course grade split. */
+    /**
+     * Equivalence also holds with real enrolled students, activity and a course grade split.
+     */
     public function test_built_bundle_matches_legacy_with_real_cohorts(): void {
         global $CFG, $DB;
         require_once($CFG->libdir . '/gradelib.php');
@@ -124,7 +130,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertNotEmpty($stored['all']['metrics']);
     }
 
-    /** After a build, every cohort's report::matrix() read is served from the row: zero computes. */
+    /**
+     * After a build, every cohort's report::matrix() read is served from the row: zero computes.
+     */
     public function test_built_row_serves_every_cohort_without_computing(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -140,7 +148,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertSame(0, snapshot::computecount());
     }
 
-    /** A calgrid row stores the raw hourly payload, never a rendered (timezone-bound) grid. */
+    /**
+     * A calgrid row stores the raw hourly payload, never a rendered (timezone-bound) grid.
+     */
     public function test_calgrid_row_stores_raw_hours_not_a_grid(): void {
         global $DB;
         $this->resetAfterTest();
@@ -158,7 +168,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('grid', $data);
     }
 
-    /** With every compute slot busy, build_course() yields (it holds one slot for the bundle). */
+    /**
+     * With every compute slot busy, build_course() yields (it holds one slot for the bundle).
+     */
     public function test_build_course_yields_when_no_slot_is_free(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
@@ -179,7 +191,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** build_course() returns false (does nothing) when another build already holds the lock. */
+    /**
+     * build_course() returns false (does nothing) when another build already holds the lock.
+     */
     public function test_build_course_yields_to_an_existing_lock(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
@@ -199,7 +213,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $held->release();
     }
 
-    /** run_stage() only prebuilds courses viewed within the keepdays window (the prebuild gate). */
+    /**
+     * run_stage() only prebuilds courses viewed within the keepdays window (the prebuild gate).
+     */
     public function test_run_stage_skips_courses_not_recently_viewed(): void {
         global $DB;
         $this->resetAfterTest();
@@ -217,7 +233,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $unviewed->id]));
     }
 
-    /** Availability: run_stage() never prebuilds a course disabled after it was last viewed. */
+    /**
+     * Availability: run_stage() never prebuilds a course disabled after it was last viewed.
+     */
     public function test_run_stage_skips_disabled_course(): void {
         global $DB;
         $this->resetAfterTest();
@@ -237,7 +255,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertGreaterThan(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $enabled->id]));
     }
 
-    /** run_stage() stops starting new courses once the deadline has already passed. */
+    /**
+     * run_stage() stops starting new courses once the deadline has already passed.
+     */
     public function test_run_stage_stops_at_deadline(): void {
         global $DB;
         $this->resetAfterTest();
@@ -251,7 +271,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** cleanup purges custom-range rows older than 1 day. */
+    /**
+     * cleanup purges custom-range rows older than 1 day.
+     */
     public function test_run_stage_cleans_up_old_custom_rows(): void {
         global $DB;
         $this->resetAfterTest();
@@ -270,7 +292,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         ));
     }
 
-    /** cleanup removes every row of a course unviewed for 2x keepdays. */
+    /**
+     * cleanup removes every row of a course unviewed for 2x keepdays.
+     */
     public function test_run_stage_cleans_up_rows_of_long_unviewed_courses(): void {
         global $DB;
         $this->resetAfterTest();
@@ -318,7 +342,9 @@ final class snapshot_builder_test extends \advanced_testcase {
     // ---- build_single_key(): shared single-key rebuild (fix/pending-inline extracted this out of
     // snapshot_build_adhoc so snapshot::status() can reuse the exact same rebuild inline on-request). ----
 
-    /** A malformed/missing viewkey is a clean no-op: false, nothing persisted. */
+    /**
+     * A malformed/missing viewkey is a clean no-op: false, nothing persisted.
+     */
     public function test_build_single_key_without_a_viewkey_is_a_noop(): void {
         global $DB;
         $this->resetAfterTest();
@@ -330,7 +356,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** A valid key with a free slot is computed and persisted, returning true. */
+    /**
+     * A valid key with a free slot is computed and persisted, returning true.
+     */
     public function test_build_single_key_persists_and_returns_true(): void {
         global $DB;
         $this->resetAfterTest();
@@ -342,7 +370,9 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** With every compute slot busy, build_single_key() returns null (the caller decides what to do). */
+    /**
+     * With every compute slot busy, build_single_key() returns null (the caller decides what to do).
+     */
     public function test_build_single_key_returns_null_when_no_slot_is_free(): void {
         global $DB, $CFG;
         $this->resetAfterTest();

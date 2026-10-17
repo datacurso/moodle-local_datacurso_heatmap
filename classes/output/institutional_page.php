@@ -60,6 +60,8 @@ final class institutional_page implements \renderable, \templatable {
     private string $statusfilter;
 
     /**
+     * Constructor.
+     *
      * @param \core_course_category $category Category to view (id 0 for the site).
      * @param int $userid Viewer id.
      * @param int $page Zero-based own-course page (clamped to >= 0).

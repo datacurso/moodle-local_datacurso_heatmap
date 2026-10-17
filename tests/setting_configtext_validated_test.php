@@ -68,7 +68,9 @@ final class setting_configtext_validated_test extends \advanced_testcase {
         );
     }
 
-    /** A value the validator accepts is written through to config normally. */
+    /**
+     * A value the validator accepts is written through to config normally.
+     */
     public function test_accepted_value_is_saved(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 14, 'local_datacurso_heatmap');
@@ -80,7 +82,11 @@ final class setting_configtext_validated_test extends \advanced_testcase {
         $this->assertEquals(400, get_config('local_datacurso_heatmap', 'aggretentiondays'));
     }
 
-    /** @return setting_configtext_validated As wired in settings.php for aggretentiondays. */
+    /**
+     * Build the aggregate retention setting.
+     *
+     * @return setting_configtext_validated As wired in settings.php for aggretentiondays.
+     */
     private function make_aggretentiondays_setting(): setting_configtext_validated {
         return new setting_configtext_validated(
             'local_datacurso_heatmap/aggretentiondays',

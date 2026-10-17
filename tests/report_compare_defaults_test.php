@@ -29,7 +29,9 @@ defined('MOODLE_INTERNAL') || die();
  * @covers \local_datacurso_heatmap\local\report::default_compare_range
  */
 final class report_compare_defaults_test extends \advanced_testcase {
-    /** A 25-day range gets a 25-day "before" range ending the day before it starts. */
+    /**
+     * A 25-day range gets a 25-day "before" range ending the day before it starts.
+     */
     public function test_default_range_is_the_equal_length_period_right_before_the_current_one(): void {
         $this->resetAfterTest();
 
@@ -39,7 +41,9 @@ final class report_compare_defaults_test extends \advanced_testcase {
         $this->assertSame('2026-08-31', $default['to']);
     }
 
-    /** A single-day range gets a single-day "before" range: the day right before it. */
+    /**
+     * A single-day range gets a single-day "before" range: the day right before it.
+     */
     public function test_default_range_for_a_single_day_current_range(): void {
         $this->resetAfterTest();
 
@@ -49,7 +53,9 @@ final class report_compare_defaults_test extends \advanced_testcase {
         $this->assertSame('2026-09-24', $default['to']);
     }
 
-    /** The default range never overlaps the current one and always passes validation cleanly. */
+    /**
+     * The default range never overlaps the current one and always passes validation cleanly.
+     */
     public function test_default_range_never_overlaps_the_current_range(): void {
         $this->resetAfterTest();
 

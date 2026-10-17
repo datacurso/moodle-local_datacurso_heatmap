@@ -34,6 +34,8 @@ final class snapshot_pending extends \moodle_exception {
     public array $keys;
 
     /**
+     * Constructor.
+     *
      * @param string[] $keys Full viewkeys the caller should poll via {@see snapshot::status()}.
      */
     public function __construct(array $keys) {

@@ -89,7 +89,9 @@ final class observer_test extends \advanced_testcase {
         ]);
     }
 
-    /** Course deletion cascades to daily and hourly aggregates, scoped to that course only. */
+    /**
+     * Course deletion cascades to daily and hourly aggregates, scoped to that course only.
+     */
     public function test_course_deleted_cascades_to_daily_and_hourly(): void {
         global $DB;
         $this->resetAfterTest();
@@ -118,7 +120,9 @@ final class observer_test extends \advanced_testcase {
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_hourly', ['courseid' => $othercourse->id]));
     }
 
-    /** On a pre-upgrade site without the daily/hourly schema, the observer still removes logs. */
+    /**
+     * On a pre-upgrade site without the daily/hourly schema, the observer still removes logs.
+     */
     public function test_course_deleted_noops_gracefully_without_daily_hourly_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -153,7 +157,9 @@ final class observer_test extends \advanced_testcase {
         }
     }
 
-    /** Real course deletion dispatches the registered observer and preserves other courses. */
+    /**
+     * Real course deletion dispatches the registered observer and preserves other courses.
+     */
     public function test_delete_course_removes_only_its_interactions(): void {
         global $DB;
         $this->resetAfterTest();
@@ -176,7 +182,9 @@ final class observer_test extends \advanced_testcase {
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
-    /** The observer remains safe to retry without a live course/context lookup. */
+    /**
+     * The observer remains safe to retry without a live course/context lookup.
+     */
     public function test_course_deleted_observer_is_idempotent_after_context_removal(): void {
         global $DB;
         $this->resetAfterTest();
@@ -217,7 +225,9 @@ final class observer_test extends \advanced_testcase {
         ]);
     }
 
-    /** Report-snapshots: course deletion also removes its snapshot and revision rows, only its own. */
+    /**
+     * Report-snapshots: course deletion also removes its snapshot and revision rows, only its own.
+     */
     public function test_course_deleted_cascades_to_snapshots_and_revision(): void {
         global $DB;
         $this->resetAfterTest();
@@ -244,7 +254,9 @@ final class observer_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $othercourse->id]));
     }
 
-    /** Without the snapshot schema (pre-bump live site), course deletion still works. */
+    /**
+     * Without the snapshot schema (pre-bump live site), course deletion still works.
+     */
     public function test_course_deleted_noops_gracefully_without_snapshot_schema(): void {
         global $DB;
         $this->resetAfterTest();
@@ -269,7 +281,9 @@ final class observer_test extends \advanced_testcase {
         }
     }
 
-    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    /**
+     * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
         $dbman = $DB->get_manager();

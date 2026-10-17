@@ -37,7 +37,9 @@ final class snapshot_status_test extends \advanced_testcase {
         course_revision::reset_cache();
     }
 
-    /** ready=true only once every requested key has a matching, fresh, just-built row. */
+    /**
+     * ready=true only once every requested key has a matching, fresh, just-built row.
+     */
     public function test_ready_true_only_when_every_key_is_fresh_and_recent(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -51,7 +53,9 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertSame(0, $result['retryafter']);
     }
 
-    /** A row built BEFORE the poll's own `since` is not "ready" yet, even though it is fresh. */
+    /**
+     * A row built BEFORE the poll's own `since` is not "ready" yet, even though it is fresh.
+     */
     public function test_ready_false_when_row_predates_since(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -64,7 +68,9 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertSame(5, $result['retryafter']);
     }
 
-    /** A missing row (never built) is not ready. */
+    /**
+     * A missing row (never built) is not ready.
+     */
     public function test_ready_false_when_row_missing(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -74,7 +80,9 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertFalse($result['ready']);
     }
 
-    /** Several keys: ready only when ALL of them are; one missing key keeps the poll going. */
+    /**
+     * Several keys: ready only when ALL of them are; one missing key keeps the poll going.
+     */
     public function test_ready_requires_every_key(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -89,7 +97,9 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertSame(['success' => true, 'ready' => false, 'retryafter' => 5], $partial);
     }
 
-    /** A datarev bump after the build makes the row not-ready again (it is stale now). */
+    /**
+     * A datarev bump after the build makes the row not-ready again (it is stale now).
+     */
     public function test_ready_false_after_datarev_bump(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -102,7 +112,9 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertFalse($result['ready']);
     }
 
-    /** With the snapshot layer unavailable, status() degrades to "always ready" (never hangs polling). */
+    /**
+     * With the snapshot layer unavailable, status() degrades to "always ready" (never hangs polling).
+     */
     public function test_unavailable_layer_reports_ready(): void {
         $this->resetAfterTest();
         set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
@@ -150,7 +162,9 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** At most ONE key is built inline per poll request, even when several keys are missing. */
+    /**
+     * At most ONE key is built inline per poll request, even when several keys are missing.
+     */
     public function test_at_most_one_key_is_built_inline_per_poll(): void {
         global $DB;
         $this->resetAfterTest();
@@ -170,7 +184,9 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** With every compute slot busy, a MISSING row is left alone: ready=false, retryafter=5 as today. */
+    /**
+     * With every compute slot busy, a MISSING row is left alone: ready=false, retryafter=5 as today.
+     */
     public function test_missing_row_stays_pending_when_no_slot_is_free(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
@@ -193,8 +209,9 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
 
-    /** A STALE row (exists, wrong datarev) is served as-is by fetch() and is left alone by status():
-     *  no inline rebuild is attempted for it here, only for a genuinely MISSING row. */
+    /**
+     * A STALE row (exists, wrong datarev) is served as-is by fetch() and is left alone by status():  no inline rebuild is attempted for it here, only for a genuinely MISSING row.
+     */
     public function test_stale_row_is_not_rebuilt_inline_by_a_poll(): void {
         global $DB;
         $this->resetAfterTest();

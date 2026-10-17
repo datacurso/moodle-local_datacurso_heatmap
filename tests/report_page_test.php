@@ -50,7 +50,9 @@ final class report_page_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
-    /** Minimal $extra a real view.php would supply, enough for export_for_template() not to warn. */
+    /**
+     * Minimal $extra a real view.php would supply, enough for export_for_template() not to warn.
+     */
     private function base_extra(int $start, int $end): array {
         return [
             'start' => $start,
@@ -62,7 +64,9 @@ final class report_page_test extends \advanced_testcase {
         ];
     }
 
-    /** One finding struct, matching {@see \local_datacurso_heatmap\local\findings::build()}'s shape. */
+    /**
+     * One finding struct, matching {@see \local_datacurso_heatmap\local\findings::build()}'s shape.
+     */
     private function finding(string $type, ?int $cmid, string $text, ?int $sectionid = null): array {
         return [
             'type' => $type,
@@ -264,7 +268,9 @@ final class report_page_test extends \advanced_testcase {
         $this->assertNotContains(2, $sectionnums, 'A section with zero trackable activities must be hidden entirely.');
     }
 
-    /** A section holding only a non-trackable cm (a label has no view page) is hidden too. */
+    /**
+     * A section holding only a non-trackable cm (a label has no view page) is hidden too.
+     */
     public function test_section_with_only_a_label_is_hidden(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -608,7 +614,9 @@ final class report_page_test extends \advanced_testcase {
         $this->assertStringNotContainsString('5', $compare['suppressedmessage']);
     }
 
-    /** Both suppression lang strings take the minimum as {$a}, in every shipped language. */
+    /**
+     * Both suppression lang strings take the minimum as {$a}, in every shipped language.
+     */
     public function test_suppression_lang_strings_take_the_minimum_as_a_parameter(): void {
         $manager = get_string_manager();
         foreach (['en', 'es'] as $lang) {
@@ -708,7 +716,9 @@ final class report_page_test extends \advanced_testcase {
         $this->assertNotSame('', $calendar['trendchart'], 'The trend chart must be pre-rendered HTML, not left for the template to build.');
     }
 
-    /** A suppressed (below k-anonymity) trend never renders a chart, even with days available. */
+    /**
+     * A suppressed (below k-anonymity) trend never renders a chart, even with days available.
+     */
     public function test_calendar_trend_is_hidden_when_suppressed(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -728,7 +738,11 @@ final class report_page_test extends \advanced_testcase {
         $this->assertSame('', $context['calendar']['trendchart']);
     }
 
-    /** @return \renderer_base A renderer instance; used to render the calendar's own trend chart. */
+    /**
+     * Get a renderer instance.
+     *
+     * @return \renderer_base A renderer instance; used to render the calendar's own trend chart.
+     */
     private function get_renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('local_datacurso_heatmap');

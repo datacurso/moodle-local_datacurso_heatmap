@@ -34,6 +34,8 @@ final class health_panel implements \renderable, \templatable {
     private array $summary;
 
     /**
+     * Constructor.
+     *
      * @param array $summary Return value of {@see \local_datacurso_heatmap\local\health::summary()}.
      */
     public function __construct(array $summary) {

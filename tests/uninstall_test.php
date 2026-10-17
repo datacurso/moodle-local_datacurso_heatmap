@@ -32,14 +32,18 @@ use local_datacurso_heatmap\local\digest;
  * @covers ::xmldb_local_datacurso_heatmap_uninstall
  */
 final class uninstall_test extends \advanced_testcase {
-    /** Load the uninstall step function once per process. */
+    /**
+     * Load the uninstall step function once per process.
+     */
     public static function setUpBeforeClass(): void {
         global $CFG;
         require_once($CFG->dirroot . '/local/datacurso_heatmap/db/uninstall.php');
         parent::setUpBeforeClass();
     }
 
-    /** The digest-week marker preference is deleted for every user who has one. */
+    /**
+     * The digest-week marker preference is deleted for every user who has one.
+     */
     public function test_uninstall_deletes_digest_week_preference_for_every_user(): void {
         global $DB;
         $this->resetAfterTest();
@@ -56,7 +60,9 @@ final class uninstall_test extends \advanced_testcase {
         $this->assertSame('keep-me', get_user_preferences('some_other_plugin_pref', null, $usera));
     }
 
-    /** Uninstalling on a site where nobody has the preference yet must not error. */
+    /**
+     * Uninstalling on a site where nobody has the preference yet must not error.
+     */
     public function test_uninstall_is_safe_with_no_preferences_set(): void {
         $this->resetAfterTest();
         $this->assertTrue(\xmldb_local_datacurso_heatmap_uninstall());

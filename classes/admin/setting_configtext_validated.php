@@ -35,6 +35,8 @@ final class setting_configtext_validated extends \admin_setting_configtext {
     private $validator;
 
     /**
+     * Constructor.
+     *
      * @param string $name Setting name (e.g. 'local_datacurso_heatmap/aggretentiondays').
      * @param string $visiblename Localized label.
      * @param string $description Localized help text.
