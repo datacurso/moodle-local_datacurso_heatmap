@@ -112,7 +112,7 @@ Managers get an aggregated view per category, and a site-wide one in *Site admin
 
 It is built to avoid ranking people. Courses are listed by name only, can only be filtered by status, and a course with too few students shows its status without numbers. Reach counts enrolments, not people.
 
-The view is built at night and the first time a category is opened. You can turn it off in the General tab.
+The view is built at night and the first time a category is opened. Only courses with tracking on and activity in the last 60 days are computed; the rest show their status (not tracked, out of period or no activity) without numbers, and courses with no activity do not count towards participation or mean reach. You can turn it off in the General tab.
 
 ## Exports
 

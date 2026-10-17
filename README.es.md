@@ -112,7 +112,7 @@ Los gestores tienen una vista agregada por categoría, y una de todo el sitio en
 
 Está pensada para no clasificar personas. Los cursos se listan solo por nombre, se filtran solo por estado, y un curso con pocos estudiantes muestra su estado sin números. El alcance cuenta matrículas, no personas.
 
-La vista se construye de noche y la primera vez que se abre una categoría. Se puede desactivar en la pestaña General.
+La vista se construye de noche y la primera vez que se abre una categoría. Solo se calculan los cursos con seguimiento y con actividad en los últimos 60 días; los demás muestran su estado (sin seguimiento, fuera de período o sin actividad) sin números, y los cursos sin actividad no cuentan en la participación ni en el alcance promedio. Se puede desactivar en la pestaña General.
 
 ## Exportaciones
 
