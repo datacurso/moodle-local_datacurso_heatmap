@@ -80,8 +80,11 @@ final class findings_test extends \advanced_testcase {
         $this->assertCount(1, $shallow, 'The median (20%) is below the 40% threshold: exactly one finding.');
         $this->assertSame(20.0, $shallow[0]['value'], 'The median must be computed over all three students, not one.');
         $this->assertStringContainsString('20%', $shallow[0]['text']);
-        $this->assertStringNotContainsString('{$a', $shallow[0]['text'],
-            'The rendered text must never leak a literal unresolved placeholder like "{$a->pct}%".');
+        $this->assertStringNotContainsString(
+            '{$a',
+            $shallow[0]['text'],
+            'The rendered text must never leak a literal unresolved placeholder like "{$a->pct}%".'
+        );
     }
 
     /**
@@ -134,8 +137,11 @@ final class findings_test extends \advanced_testcase {
         $findings = findings::compute($course, time() - 60, time() + 60);
 
         $shallow = array_filter($findings, fn(array $finding): bool => $finding['type'] === findings::TYPE_SHALLOW_READ);
-        $this->assertSame([], array_values($shallow),
-            'Zero scroll ROWS (no tracking signal at all) must never be read as a genuine 0% median.');
+        $this->assertSame(
+            [],
+            array_values($shallow),
+            'Zero scroll ROWS (no tracking signal at all) must never be read as a genuine 0% median.'
+        );
     }
 
     /**
@@ -169,8 +175,11 @@ final class findings_test extends \advanced_testcase {
             $findings,
             fn(array $finding): bool => $finding['type'] === findings::TYPE_SHALLOW_READ
         ));
-        $this->assertSame([], $shallow,
-            'Only 2 students have real scroll data, below the k=3 floor: no finding, even though 5 daily rows exist.');
+        $this->assertSame(
+            [],
+            $shallow,
+            'Only 2 students have real scroll data, below the k=3 floor: no finding, even though 5 daily rows exist.'
+        );
     }
 
     /**
@@ -204,9 +213,12 @@ final class findings_test extends \advanced_testcase {
             fn(array $finding): bool => $finding['type'] === findings::TYPE_SHALLOW_READ
         ));
         $this->assertCount(1, $shallow);
-        $this->assertSame(20.0, $shallow[0]['value'],
+        $this->assertSame(
+            20.0,
+            $shallow[0]['value'],
             'The median must be computed over the 3 real data points only (10, 20, 90 -> 20), ' .
-            'never dragged down by the 2 no-data placeholders.');
+            'never dragged down by the 2 no-data placeholders.'
+        );
     }
 
     /**
@@ -249,8 +261,11 @@ final class findings_test extends \advanced_testcase {
         ));
         $this->assertCount(1, $gaps);
         $this->assertSame($activity->cmid, $gaps[0]['cmid']);
-        $this->assertStringNotContainsString('now', $gaps[0]['text'],
-            'A zero-second average must render as an explicit zero duration, never as "now".');
+        $this->assertStringNotContainsString(
+            'now',
+            $gaps[0]['text'],
+            'A zero-second average must render as an explicit zero duration, never as "now".'
+        );
         $this->assertStringContainsString(get_string('duration:zero', 'local_datacurso_heatmap'), $gaps[0]['text']);
     }
 
@@ -290,8 +305,11 @@ final class findings_test extends \advanced_testcase {
         ));
 
         $this->assertCount(1, $drops);
-        $this->assertSame(0, $drops[0]['cmid'],
-            'A section-level finding is not tied to a single activity: cmid must be 0, never null.');
+        $this->assertSame(
+            0,
+            $drops[0]['cmid'],
+            'A section-level finding is not tied to a single activity: cmid must be 0, never null.'
+        );
         // Fix (this test was RED): course_map::build()'s own `sections` list includes section 0
         // (the "General"/topic-0 section), so with the activity in section NUMBER 1, its section
         // is at array index 1, not 0 -- asserting against index 0 compared the wrong section's id.
@@ -470,13 +488,22 @@ final class findings_test extends \advanced_testcase {
         ));
         $this->assertCount(1, $high);
         $this->assertSame($activity->cmid, $high[0]['cmid']);
-        $this->assertSame(3.0, $high[0]['value'],
-            'Denominator must be 6 contributing students (18/6=3.0), not 5 clicking-only students (18/5=3.6).');
+        $this->assertSame(
+            3.0,
+            $high[0]['value'],
+            'Denominator must be 6 contributing students (18/6=3.0), not 5 clicking-only students (18/5=3.6).'
+        );
     }
 
     /** Raw log rows for {@see self::test_high_frustration_fires_once_aggregated_from_raw_events()}. */
-    private function insert_raw_logs(int $courseid, int $userid, int $cmid, string $eventtype, float $value,
-            array $timestamps): void {
+    private function insert_raw_logs(
+        int $courseid,
+        int $userid,
+        int $cmid,
+        string $eventtype,
+        float $value,
+        array $timestamps
+    ): void {
         global $DB;
         static $sequence = 0;
         $records = [];

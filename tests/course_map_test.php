@@ -120,7 +120,9 @@ final class course_map_test extends \advanced_testcase {
         ]);
         $delegated = get_fast_modinfo($course)->get_section_info_by_component('mod_subsection', $subsection->id);
         $nestedpage = $this->getDataGenerator()->create_module(
-            'page', ['course' => $course->id, 'section' => $delegated->sectionnum]);
+            'page',
+            ['course' => $course->id, 'section' => $delegated->sectionnum]
+        );
 
         $map = course_map::build($course);
 
@@ -164,7 +166,9 @@ final class course_map_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course(['format' => 'topics', 'numsections' => 1]);
         $hidden = $this->getDataGenerator()->create_module(
-            'page', ['course' => $course->id, 'section' => 1, 'visible' => 0]);
+            'page',
+            ['course' => $course->id, 'section' => 1, 'visible' => 0]
+        );
         $restricted = $this->getDataGenerator()->create_module('page', [
             'course' => $course->id,
             'section' => 1,

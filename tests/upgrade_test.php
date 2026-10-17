@@ -123,8 +123,11 @@ final class upgrade_test extends \advanced_testcase {
         $this->assertTrue(\xmldb_local_datacurso_heatmap_upgrade(2026100300));
 
         $this->assertTrue($dbman->table_exists($table), 'the step must recreate catsnap.');
-        $this->assertSame([], $this->schema_errors(),
-            'the recreated table must match install.xml exactly: fields, keys and indexes.');
+        $this->assertSame(
+            [],
+            $this->schema_errors(),
+            'the recreated table must match install.xml exactly: fields, keys and indexes.'
+        );
         $this->assertEquals(2026100400, get_config('local_datacurso_heatmap', 'version'));
     }
 

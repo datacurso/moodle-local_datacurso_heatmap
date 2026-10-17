@@ -117,8 +117,12 @@ final class group_scope_test extends \advanced_testcase {
         $this->assert_no_group_access(fn() => report::matrix($this->course, $start, $end, 0, 'high'), 'report::matrix high');
         $this->assert_no_group_access(fn() => report::matrix_bundle($this->course, $start, $end, 0), 'report::matrix_bundle');
         $this->assert_no_group_access(
-            fn() => report::compare($this->course, ['start' => $start - 10 * DAYSECS, 'end' => $start - 5 * DAYSECS],
-                ['start' => $start, 'end' => $end], 0),
+            fn() => report::compare(
+                $this->course,
+                ['start' => $start - 10 * DAYSECS, 'end' => $start - 5 * DAYSECS],
+                ['start' => $start, 'end' => $end],
+                0
+            ),
             'report::compare'
         );
     }
@@ -131,8 +135,12 @@ final class group_scope_test extends \advanced_testcase {
         $this->assert_no_group_access(fn() => calendar::daily_trend($this->course, $start, $end, 0), 'calendar::daily_trend');
         $this->assert_no_group_access(fn() => findings::compute($this->course, $start, $end, 0), 'findings::compute');
         $this->assert_no_group_access(
-            fn() => findings::trend($this->course, ['start' => $start - 10 * DAYSECS, 'end' => $start - 5 * DAYSECS],
-                ['start' => $start, 'end' => $end], 0),
+            fn() => findings::trend(
+                $this->course,
+                ['start' => $start - 10 * DAYSECS, 'end' => $start - 5 * DAYSECS],
+                ['start' => $start, 'end' => $end],
+                0
+            ),
             'findings::trend'
         );
         $this->assert_no_group_access(fn() => cohorts::meta((int) $this->course->id, 0), 'cohorts::meta');
@@ -143,7 +151,8 @@ final class group_scope_test extends \advanced_testcase {
         $this->setUser($this->teacher);
         [$start, $end] = $this->window();
         $this->assert_no_group_access(
-            fn() => report::matrix($this->course, $start, $end, (int) $this->group->id), 'foreign group matrix'
+            fn() => report::matrix($this->course, $start, $end, (int) $this->group->id),
+            'foreign group matrix'
         );
     }
 
@@ -203,7 +212,8 @@ final class group_scope_test extends \advanced_testcase {
             'rawfindings' => [], 'rawtrendfindings' => [], 'rawcalendar' => null, 'rawcompare' => null,
         ]);
         $this->assert_no_group_access(
-            fn() => $page->map_context($PAGE->get_renderer('local_datacurso_heatmap')), 'map_context without mapnoaccess'
+            fn() => $page->map_context($PAGE->get_renderer('local_datacurso_heatmap')),
+            'map_context without mapnoaccess'
         );
     }
 

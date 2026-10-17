@@ -119,8 +119,11 @@ final class aggregator_consent_test extends \advanced_testcase {
 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['userid' => $declined->id]));
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['userid' => $accepted->id]));
-        $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_daily', 'views',
-            ['userid' => $accepted->id, 'cmid' => $page->cmid]));
+        $this->assertSame(1, (int) $DB->get_field(
+            'local_datacurso_heatmap_daily',
+            'views',
+            ['userid' => $accepted->id, 'cmid' => $page->cmid]
+        ));
         $this->assertGreaterThan(0, state::get('wm_rawid', 0));
         $this->assertGreaterThan(0, state::get('wm_logid', 0));
     }

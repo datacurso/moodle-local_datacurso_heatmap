@@ -289,8 +289,12 @@ final class config {
      * @return int Clamped retention window in days.
      */
     public static function retention_days(): int {
-        return self::clamped_int('retentiondays', self::DEFAULT_RETENTION_DAYS, self::MIN_RETENTION_DAYS,
-            self::MAX_RETENTION_DAYS);
+        return self::clamped_int(
+            'retentiondays',
+            self::DEFAULT_RETENTION_DAYS,
+            self::MIN_RETENTION_DAYS,
+            self::MAX_RETENTION_DAYS
+        );
     }
 
     /**
@@ -299,8 +303,12 @@ final class config {
      * @return int Clamped flush interval in seconds.
      */
     public static function flush_interval(): int {
-        return self::clamped_int('flushinterval', self::DEFAULT_FLUSH_INTERVAL, self::MIN_FLUSH_INTERVAL,
-            self::MAX_FLUSH_INTERVAL);
+        return self::clamped_int(
+            'flushinterval',
+            self::DEFAULT_FLUSH_INTERVAL,
+            self::MIN_FLUSH_INTERVAL,
+            self::MAX_FLUSH_INTERVAL
+        );
     }
 
     /**
@@ -309,8 +317,12 @@ final class config {
      * @return int Clamped idle timeout in seconds.
      */
     public static function idle_timeout(): int {
-        return self::clamped_int('idletimeout', self::DEFAULT_IDLE_TIMEOUT, self::MIN_IDLE_TIMEOUT,
-            self::MAX_IDLE_TIMEOUT);
+        return self::clamped_int(
+            'idletimeout',
+            self::DEFAULT_IDLE_TIMEOUT,
+            self::MIN_IDLE_TIMEOUT,
+            self::MAX_IDLE_TIMEOUT
+        );
     }
 
     /**
@@ -380,8 +392,12 @@ final class config {
      * @return int Clamped aggregate retention window in days.
      */
     public static function aggretentiondays(): int {
-        $value = self::clamped_int('aggretentiondays', self::DEFAULT_AGGREGATE_RETENTION_DAYS,
-            self::MIN_AGGREGATE_RETENTION_DAYS, self::MAX_AGGREGATE_RETENTION_DAYS);
+        $value = self::clamped_int(
+            'aggretentiondays',
+            self::DEFAULT_AGGREGATE_RETENTION_DAYS,
+            self::MIN_AGGREGATE_RETENTION_DAYS,
+            self::MAX_AGGREGATE_RETENTION_DAYS
+        );
         return max($value, self::retention_days());
     }
 
@@ -391,8 +407,12 @@ final class config {
      * @return int Clamped batch size.
      */
     public static function aggregate_batch(): int {
-        return self::clamped_int('aggregatebatch', self::DEFAULT_AGGREGATE_BATCH,
-            self::MIN_AGGREGATE_BATCH, self::MAX_AGGREGATE_BATCH);
+        return self::clamped_int(
+            'aggregatebatch',
+            self::DEFAULT_AGGREGATE_BATCH,
+            self::MIN_AGGREGATE_BATCH,
+            self::MAX_AGGREGATE_BATCH
+        );
     }
 
     /**
@@ -401,8 +421,12 @@ final class config {
      * @return int Clamped time limit in seconds.
      */
     public static function aggregate_timelimit(): int {
-        return self::clamped_int('aggregatetimelimit', self::DEFAULT_AGGREGATE_TIMELIMIT,
-            self::MIN_AGGREGATE_TIMELIMIT, self::MAX_AGGREGATE_TIMELIMIT);
+        return self::clamped_int(
+            'aggregatetimelimit',
+            self::DEFAULT_AGGREGATE_TIMELIMIT,
+            self::MIN_AGGREGATE_TIMELIMIT,
+            self::MAX_AGGREGATE_TIMELIMIT
+        );
     }
 
     /**
@@ -413,8 +437,12 @@ final class config {
      * @return int Clamped percentage (0-100).
      */
     public static function cohort_high_pct(): int {
-        return self::clamped_int('cohorthighpct', self::DEFAULT_COHORT_HIGH_PCT,
-            self::MIN_COHORT_PCT, self::MAX_COHORT_PCT);
+        return self::clamped_int(
+            'cohorthighpct',
+            self::DEFAULT_COHORT_HIGH_PCT,
+            self::MIN_COHORT_PCT,
+            self::MAX_COHORT_PCT
+        );
     }
 
     /**
@@ -424,8 +452,12 @@ final class config {
      * @return int Clamped percentage (0-100).
      */
     public static function cohort_risk_pct(): int {
-        return self::clamped_int('cohortriskpct', self::DEFAULT_COHORT_RISK_PCT,
-            self::MIN_COHORT_PCT, self::MAX_COHORT_PCT);
+        return self::clamped_int(
+            'cohortriskpct',
+            self::DEFAULT_COHORT_RISK_PCT,
+            self::MIN_COHORT_PCT,
+            self::MAX_COHORT_PCT
+        );
     }
 
     /**
@@ -435,8 +467,12 @@ final class config {
      * @return int Clamped minimum size.
      */
     public static function min_cohort_size(): int {
-        return self::clamped_int('mincohortsize', self::DEFAULT_MIN_COHORT_SIZE,
-            self::MIN_COHORT_SIZE, self::MAX_COHORT_SIZE);
+        return self::clamped_int(
+            'mincohortsize',
+            self::DEFAULT_MIN_COHORT_SIZE,
+            self::MIN_COHORT_SIZE,
+            self::MAX_COHORT_SIZE
+        );
     }
 
     /**
@@ -445,8 +481,12 @@ final class config {
      * @return int Clamped recipient cap.
      */
     public static function intervention_max_recipients(): int {
-        return self::clamped_int('interventionmaxrecipients', self::DEFAULT_INTERVENTION_MAX_RECIPIENTS,
-            self::MIN_INTERVENTION_MAX_RECIPIENTS, self::MAX_INTERVENTION_MAX_RECIPIENTS);
+        return self::clamped_int(
+            'interventionmaxrecipients',
+            self::DEFAULT_INTERVENTION_MAX_RECIPIENTS,
+            self::MIN_INTERVENTION_MAX_RECIPIENTS,
+            self::MAX_INTERVENTION_MAX_RECIPIENTS
+        );
     }
 
     /**
@@ -455,8 +495,12 @@ final class config {
      * @return int Clamped cooldown in seconds.
      */
     public static function intervention_cooldown_seconds(): int {
-        return self::clamped_int('interventioncooldown', self::DEFAULT_INTERVENTION_COOLDOWN_SECONDS,
-            self::MIN_INTERVENTION_COOLDOWN_SECONDS, self::MAX_INTERVENTION_COOLDOWN_SECONDS);
+        return self::clamped_int(
+            'interventioncooldown',
+            self::DEFAULT_INTERVENTION_COOLDOWN_SECONDS,
+            self::MIN_INTERVENTION_COOLDOWN_SECONDS,
+            self::MAX_INTERVENTION_COOLDOWN_SECONDS
+        );
     }
 
     /**
@@ -466,8 +510,12 @@ final class config {
      * @return int Clamped daily send cap.
      */
     public static function intervention_max_per_day(): int {
-        return self::clamped_int('interventionmaxperday', self::DEFAULT_INTERVENTION_MAX_PER_DAY,
-            self::MIN_INTERVENTION_MAX_PER_DAY, self::MAX_INTERVENTION_MAX_PER_DAY);
+        return self::clamped_int(
+            'interventionmaxperday',
+            self::DEFAULT_INTERVENTION_MAX_PER_DAY,
+            self::MIN_INTERVENTION_MAX_PER_DAY,
+            self::MAX_INTERVENTION_MAX_PER_DAY
+        );
     }
 
     /**
@@ -492,8 +540,12 @@ final class config {
      * @return int Clamped slot count (1-8).
      */
     public static function compute_slots(): int {
-        return self::clamped_int('computeslots', self::DEFAULT_COMPUTE_SLOTS,
-            self::MIN_COMPUTE_SLOTS, self::MAX_COMPUTE_SLOTS);
+        return self::clamped_int(
+            'computeslots',
+            self::DEFAULT_COMPUTE_SLOTS,
+            self::MIN_COMPUTE_SLOTS,
+            self::MAX_COMPUTE_SLOTS
+        );
     }
 
     /**
@@ -504,8 +556,12 @@ final class config {
      * @return int Clamped keepdays.
      */
     public static function snapshot_keepdays(): int {
-        return self::clamped_int('snapshotkeepdays', self::DEFAULT_SNAPSHOT_KEEPDAYS,
-            self::MIN_SNAPSHOT_KEEPDAYS, self::MAX_SNAPSHOT_KEEPDAYS);
+        return self::clamped_int(
+            'snapshotkeepdays',
+            self::DEFAULT_SNAPSHOT_KEEPDAYS,
+            self::MIN_SNAPSHOT_KEEPDAYS,
+            self::MAX_SNAPSHOT_KEEPDAYS
+        );
     }
 
     /**

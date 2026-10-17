@@ -158,7 +158,12 @@ final class snapshot_status_test extends \advanced_testcase {
         $timezone = new \DateTimeZone('UTC');
 
         $result = snapshot::status(
-            $course->id, 0, ['matrix:last30', 'findings:last30'], time() - 5, $timezone, 'en'
+            $course->id,
+            0,
+            ['matrix:last30', 'findings:last30'],
+            time() - 5,
+            $timezone,
+            'en'
         );
 
         $this->assertFalse($result['ready'], 'the second key is still missing: not ready yet');

@@ -68,8 +68,8 @@ final class ajax_method_guard_order_test extends \advanced_testcase {
         $this->assertLessThan(
             $methodcheckposition,
             $configposition,
-            "config.php must be included before the POST-only method check in $filename, ".
-            'so phpcs MoodleInternal.MoodleInternalGlobalState no longer flags a global-state '.
+            "config.php must be included before the POST-only method check in $filename, " .
+            'so phpcs MoodleInternal.MoodleInternalGlobalState no longer flags a global-state ' .
             'change ahead of the Moodle bootstrap'
         );
     }
@@ -80,10 +80,16 @@ final class ajax_method_guard_order_test extends \advanced_testcase {
     public function test_405_response_is_unchanged(string $filename): void {
         $source = $this->source($filename);
 
-        $this->assertStringContainsString("http_response_code(405);", $source,
-            "$filename must still return HTTP 405 for a non-POST request");
-        $this->assertStringContainsString("header('Allow: POST');", $source,
-            "$filename must still send the Allow: POST header");
+        $this->assertStringContainsString(
+            "http_response_code(405);",
+            $source,
+            "$filename must still return HTTP 405 for a non-POST request"
+        );
+        $this->assertStringContainsString(
+            "header('Allow: POST');",
+            $source,
+            "$filename must still send the Allow: POST header"
+        );
         $this->assertStringContainsString(
             "echo json_encode(['success' => false, 'errorcode' => 'methodnotallowed']);",
             $source,

@@ -276,8 +276,11 @@ final class report_page_test extends \advanced_testcase {
         $context = $page->export_for_template($this->get_renderer());
 
         $sectionnums = array_map(fn(array $section): int => $section['num'], $context['sections']);
-        $this->assertNotContains(1, $sectionnums,
-            'A section with only a non-trackable cm (no view page) carries no heat signal and must be hidden.');
+        $this->assertNotContains(
+            1,
+            $sectionnums,
+            'A section with only a non-trackable cm (no view page) carries no heat signal and must be hidden.'
+        );
     }
 
     /**
@@ -637,8 +640,11 @@ final class report_page_test extends \advanced_testcase {
         $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
             ->export_for_template($this->get_renderer());
 
-        $this->assertStringNotContainsString('&', $context['datajson'],
-            'A raw "&" inside an inline <script> payload is unnecessary risk; JSON_HEX_AMP must escape it.');
+        $this->assertStringNotContainsString(
+            '&',
+            $context['datajson'],
+            'A raw "&" inside an inline <script> payload is unnecessary risk; JSON_HEX_AMP must escape it.'
+        );
         $decoded = json_decode($context['datajson'], true);
         $this->assertNotNull($decoded, 'The escaping must still produce valid, decodable JSON.');
         $names = array_column($decoded['cms'] ?? [], 'name');
@@ -646,8 +652,11 @@ final class report_page_test extends \advanced_testcase {
         // this ever reaches json_encode(), so the round-tripped name carries that spelled-out
         // entity, not the original bare "&" -- the escaping must still be reversible to exactly
         // what format_string() produced.
-        $this->assertContains('Tutoriales &amp; Videos', $names,
-            'The escaping must be reversible: decoding must yield the formatted name back intact.');
+        $this->assertContains(
+            'Tutoriales &amp; Videos',
+            $names,
+            'The escaping must be reversible: decoding must yield the formatted name back intact.'
+        );
     }
 
     /**

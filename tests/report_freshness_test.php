@@ -49,8 +49,14 @@ final class report_freshness_test extends \advanced_testcase {
     private function serve_fresh_snapshot(): \stdClass {
         $course = $this->getDataGenerator()->create_course();
         $window = viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0,
-            fn() => ['population' => 5, 'suppressed' => false, 'metrics' => []]);
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 5, 'suppressed' => false, 'metrics' => []]
+        );
         return $course;
     }
 

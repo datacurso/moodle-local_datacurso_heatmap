@@ -56,8 +56,10 @@ final class events_registration_test extends \advanced_testcase {
      * @return array
      */
     private function consent_entries(array $observers): array {
-        return array_values(array_filter($observers,
-            fn($o) => in_array($o['eventname'], self::CONSENT_EVENTS, true)));
+        return array_values(array_filter(
+            $observers,
+            fn($o) => in_array($o['eventname'], self::CONSENT_EVENTS, true)
+        ));
     }
 
     /** The consent observers are registered in exactly one file, callable and non-internal. */

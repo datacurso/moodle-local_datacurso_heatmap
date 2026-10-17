@@ -288,10 +288,16 @@ final class legacy_adoption_test extends \advanced_testcase {
         }
         // Role capabilities, including the category and course overrides, keep their permission.
         $legacylike = $DB->sql_like('capability', ':p');
-        $this->assertSame(0, $DB->count_records_select('role_capabilities', $legacylike,
-            ['p' => 'local/datcursoheatmap:%']));
-        $this->assertSame($fixture['rolecapcount'], $DB->count_records_select('role_capabilities', $legacylike,
-            ['p' => 'local/datacurso_heatmap:%']));
+        $this->assertSame(0, $DB->count_records_select(
+            'role_capabilities',
+            $legacylike,
+            ['p' => 'local/datcursoheatmap:%']
+        ));
+        $this->assertSame($fixture['rolecapcount'], $DB->count_records_select(
+            'role_capabilities',
+            $legacylike,
+            ['p' => 'local/datacurso_heatmap:%']
+        ));
         $this->assertEquals(CAP_PROHIBIT, $DB->get_field('role_capabilities', 'permission', [
             'contextid' => $fixture['catcontextid'], 'roleid' => $fixture['teacherrole'],
             'capability' => 'local/datacurso_heatmap:viewreport']));
@@ -301,20 +307,31 @@ final class legacy_adoption_test extends \advanced_testcase {
 
         // Message provider row kept (same id), message preferences renamed.
         $this->assertSame(0, $DB->count_records('message_providers', ['component' => self::LEGACY]));
-        $this->assertEquals($fixture['providerid'], $DB->get_field('message_providers', 'id',
-            ['component' => self::CURRENT, 'name' => 'intervention']));
-        $this->assertSame('popup,email', get_config('message',
-            'message_provider_local_datacurso_heatmap_intervention_enabled'));
+        $this->assertEquals($fixture['providerid'], $DB->get_field(
+            'message_providers',
+            'id',
+            ['component' => self::CURRENT, 'name' => 'intervention']
+        ));
+        $this->assertSame('popup,email', get_config(
+            'message',
+            'message_provider_local_datacurso_heatmap_intervention_enabled'
+        ));
         $this->assertSame('1', get_config('message', 'email_provider_local_datacurso_heatmap_intervention_locked'));
         $this->assertFalse(get_config('message', 'message_provider_local_datcursoheatmap_intervention_enabled'));
         $this->assertSame('popup', $DB->get_field('user_preferences', 'value', ['userid' => $fixture['userid'],
             'name' => 'message_provider_local_datacurso_heatmap_intervention_enabled']));
-        $this->assertFalse($DB->record_exists('user_preferences',
-            ['name' => 'message_provider_local_datcursoheatmap_intervention_enabled']));
+        $this->assertFalse($DB->record_exists(
+            'user_preferences',
+            ['name' => 'message_provider_local_datcursoheatmap_intervention_enabled']
+        ));
 
         // Tasks: classname and component renamed, schedule customisation and last run kept.
-        $purge = $DB->get_record('task_scheduled',
-            ['classname' => '\\local_datacurso_heatmap\\task\\purge_logs'], '*', MUST_EXIST);
+        $purge = $DB->get_record(
+            'task_scheduled',
+            ['classname' => '\\local_datacurso_heatmap\\task\\purge_logs'],
+            '*',
+            MUST_EXIST
+        );
         $this->assertSame(self::CURRENT, $purge->component);
         $this->assertEquals(1, $purge->customised);
         $this->assertSame('7', $purge->minute);
@@ -331,8 +348,11 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame(self::ADHOC_DATA, $adhoc->customdata);
 
         // History is left alone.
-        $this->assertSame(self::LEGACY, $DB->get_field('logstore_standard_log', 'component',
-            ['id' => $fixture['logid']]));
+        $this->assertSame(self::LEGACY, $DB->get_field(
+            'logstore_standard_log',
+            'component',
+            ['id' => $fixture['logid']]
+        ));
     }
 
     /**
@@ -346,10 +366,16 @@ final class legacy_adoption_test extends \advanced_testcase {
         foreach (self::TABLES as $short) {
             $this->assertSame($rows, $DB->count_records(self::LEGACY . '_' . $short), "legacy rows of $short");
         }
-        $this->assertSame('2026092900', $DB->get_field('config_plugins', 'value',
-            ['plugin' => self::LEGACY, 'name' => 'version']));
-        $this->assertSame('45', $DB->get_field('config_plugins', 'value',
-            ['plugin' => self::LEGACY, 'name' => 'flushinterval']));
+        $this->assertSame('2026092900', $DB->get_field(
+            'config_plugins',
+            'value',
+            ['plugin' => self::LEGACY, 'name' => 'version']
+        ));
+        $this->assertSame('45', $DB->get_field(
+            'config_plugins',
+            'value',
+            ['plugin' => self::LEGACY, 'name' => 'flushinterval']
+        ));
         $this->assertSame(4, $DB->count_records('capabilities', ['component' => self::LEGACY]));
         $this->assertSame(0, $DB->count_records('capabilities', ['component' => self::CURRENT]));
     }
@@ -448,15 +474,25 @@ final class legacy_adoption_test extends \advanced_testcase {
         $DB->insert_record('role_capabilities', (object) ['contextid' => $coursecontext->id, 'roleid' => $studentrole,
             'capability' => 'local/datcursoheatmap:track', 'permission' => CAP_PREVENT,
             'timemodified' => time(), 'modifierid' => 2]);
-        $rolecapcount = $DB->count_records_select('role_capabilities',
-            $DB->sql_like('capability', ':p'), ['p' => 'local/datcursoheatmap:%']);
+        $rolecapcount = $DB->count_records_select(
+            'role_capabilities',
+            $DB->sql_like('capability', ':p'),
+            ['p' => 'local/datcursoheatmap:%']
+        );
 
         // Message provider and preferences.
-        $providerid = $DB->get_field('message_providers', 'id', ['component' => self::CURRENT, 'name' => 'intervention'],
-            MUST_EXIST);
+        $providerid = $DB->get_field(
+            'message_providers',
+            'id',
+            ['component' => self::CURRENT, 'name' => 'intervention'],
+            MUST_EXIST
+        );
         $DB->set_field('message_providers', 'component', self::LEGACY, ['id' => $providerid]);
-        $DB->delete_records_select('config_plugins', "plugin = 'message' AND " . $DB->sql_like('name', ':p'),
-            ['p' => '%' . $DB->sql_like_escape('provider_' . self::CURRENT . '_') . '%']);
+        $DB->delete_records_select(
+            'config_plugins',
+            "plugin = 'message' AND " . $DB->sql_like('name', ':p'),
+            ['p' => '%' . $DB->sql_like_escape('provider_' . self::CURRENT . '_') . '%']
+        );
         \cache_helper::invalidate_by_definition('core', 'config', [], 'message');
         set_config('message_provider_local_datcursoheatmap_intervention_enabled', 'popup,email', 'message');
         set_config('email_provider_local_datcursoheatmap_intervention_locked', '1', 'message');
@@ -512,8 +548,10 @@ final class legacy_adoption_test extends \advanced_testcase {
     /** @return string[] Legacy plugin tables that still exist. */
     private function legacy_tables(): array {
         global $DB;
-        return array_values(array_filter($DB->get_tables(false),
-            fn(string $t): bool => str_starts_with($t, self::LEGACY . '_')));
+        return array_values(array_filter(
+            $DB->get_tables(false),
+            fn(string $t): bool => str_starts_with($t, self::LEGACY . '_')
+        ));
     }
 
     /** @return array check_database_schema() errors of the plugin tables against install.xml. */

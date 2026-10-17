@@ -63,8 +63,10 @@ final class view_php_contract_test extends \basic_testcase {
     }
 
     public function test_helpers_moved_to_filters_context(): void {
-        foreach (['period_context', 'preset_url', 'range_bounds', 'cohort_options', 'group_options',
-                'comparerange_context', 'hidden_fields', 'reset_url', 'tabfilters', 'pending', 'cohort_meta'] as $method) {
+        foreach (
+            ['period_context', 'preset_url', 'range_bounds', 'cohort_options', 'group_options',
+                'comparerange_context', 'hidden_fields', 'reset_url', 'tabfilters', 'pending', 'cohort_meta'] as $method
+        ) {
             $this->assertTrue(method_exists(output\filters_context::class, $method), $method);
             $this->assertTrue((new \ReflectionMethod(output\filters_context::class, $method))->isStatic(), $method);
         }

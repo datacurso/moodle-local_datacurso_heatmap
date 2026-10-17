@@ -46,9 +46,11 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertTrue($ok);
         $rows = $DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $course->id], '', 'viewkey');
         $keys = array_keys($rows);
-        foreach (['matrix:start180', 'matrix:last30', 'matrix:last7', 'matrix:prev30',
+        foreach (
+            ['matrix:start180', 'matrix:last30', 'matrix:last7', 'matrix:prev30',
                   'findings:start180', 'findings:last30', 'findings:last7',
-                  'calgrid:last30', 'caltrend:last30', 'cohortmeta:-'] as $expected) {
+                  'calgrid:last30', 'caltrend:last30', 'cohortmeta:-'] as $expected
+        ) {
             $this->assertContains($expected, $keys, "missing bundle key $expected");
         }
         $this->assertCount(10, $rows);
@@ -262,8 +264,10 @@ final class snapshot_builder_test extends \advanced_testcase {
 
         snapshot_builder::run_stage(time() + 60);
 
-        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap',
-            ['courseid' => $course->id, 'viewkey' => 'matrix:c:20260101-20260105']));
+        $this->assertSame(0, $DB->count_records(
+            'local_datacurso_heatmap_snap',
+            ['courseid' => $course->id, 'viewkey' => 'matrix:c:20260101-20260105']
+        ));
     }
 
     /** cleanup removes every row of a course unviewed for 2x keepdays. */

@@ -124,8 +124,10 @@ final class aggregator {
                 try {
                     snapshot_builder::run_stage($deadline);
                 } catch (\Throwable $exception) {
-                    debugging('local_datacurso_heatmap: snapshot prebuild stage failed: ' . $exception->getMessage(),
-                        DEBUG_DEVELOPER);
+                    debugging(
+                        'local_datacurso_heatmap: snapshot prebuild stage failed: ' . $exception->getMessage(),
+                        DEBUG_DEVELOPER
+                    );
                 }
             }
 
@@ -536,7 +538,8 @@ final class aggregator {
         $rows = $DB->get_records_sql(
             'SELECT id FROM {local_datacurso_heatmap_logs} WHERE id > :watermark AND timecreated <= :safe ORDER BY id ASC',
             ['watermark' => $watermark, 'safe' => $safe],
-            0, config::aggregate_batch()
+            0,
+            config::aggregate_batch()
         );
         if (!$rows) {
             // Either nothing new, or every candidate row is still inside the safety margin: leave
@@ -643,7 +646,8 @@ final class aggregator {
         $rows = $DB->get_records_sql(
             'SELECT id FROM {logstore_standard_log} WHERE id > :watermark AND timecreated <= :safe ORDER BY id ASC',
             ['watermark' => $watermark, 'safe' => $safe],
-            0, config::aggregate_batch()
+            0,
+            config::aggregate_batch()
         );
         if (!$rows) {
             return false;

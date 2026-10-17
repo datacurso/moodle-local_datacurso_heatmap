@@ -304,8 +304,11 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->create_snapshot($othercourse->id);
         \local_datacurso_heatmap\local\course_revision::bump([$course->id]);
 
-        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap',
-            [\context_course::instance($course->id)->id]));
+        provider::delete_data_for_user(new approved_contextlist(
+            $student,
+            'local_datacurso_heatmap',
+            [\context_course::instance($course->id)->id]
+        ));
 
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
         $this->assertSame(2, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
@@ -325,19 +328,38 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->create_daily($course->id, $student->id);
         foreach ([$course->id, $othercourse->id] as $courseid) {
             foreach (['inst:last30', 'inst:prev30'] as $viewkey) {
-                \local_datacurso_heatmap\local\snapshot::persist((int) $courseid, 0, $viewkey, 'UTC', 0, 1, 0, 0, 'x',
-                    ['status' => 'active']);
+                \local_datacurso_heatmap\local\snapshot::persist(
+                    (int) $courseid,
+                    0,
+                    $viewkey,
+                    'UTC',
+                    0,
+                    1,
+                    0,
+                    0,
+                    'x',
+                    ['status' => 'active']
+                );
             }
         }
 
-        provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap',
-            [\context_course::instance($course->id)->id]));
+        provider::delete_data_for_user(new approved_contextlist(
+            $student,
+            'local_datacurso_heatmap',
+            [\context_course::instance($course->id)->id]
+        ));
 
         $inst = $DB->sql_like('viewkey', ':p');
-        $this->assertSame(0, $DB->count_records_select('local_datacurso_heatmap_snap', "courseid = :c AND $inst",
-            ['c' => $course->id, 'p' => 'inst:%']));
-        $this->assertSame(2, $DB->count_records_select('local_datacurso_heatmap_snap', "courseid = :c AND $inst",
-            ['c' => $othercourse->id, 'p' => 'inst:%']));
+        $this->assertSame(0, $DB->count_records_select(
+            'local_datacurso_heatmap_snap',
+            "courseid = :c AND $inst",
+            ['c' => $course->id, 'p' => 'inst:%']
+        ));
+        $this->assertSame(2, $DB->count_records_select(
+            'local_datacurso_heatmap_snap',
+            "courseid = :c AND $inst",
+            ['c' => $othercourse->id, 'p' => 'inst:%']
+        ));
     }
 
     /** Report-snapshots: bulk erasure in one course invalidates that course's snapshots too. */
@@ -586,8 +608,14 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     }
 
     /** Create one intervention row, owned by the given sender. */
-    private function create_intervention(int $courseid, int $cmid, int $senderid, int $recipientcount = 3,
-            ?int $returnedcount = null, ?int $closedat = null): \stdClass {
+    private function create_intervention(
+        int $courseid,
+        int $cmid,
+        int $senderid,
+        int $recipientcount = 3,
+        ?int $returnedcount = null,
+        ?int $closedat = null
+    ): \stdClass {
         global $DB;
         $record = (object) [
             'courseid' => $courseid,
@@ -705,13 +733,17 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
         provider::delete_data_for_user(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
         $this->assertSame('0', $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $intervention->id]));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]),
-            'Deleting the SENDER must never touch an unrelated recipient row.');
+        $this->assertTrue(
+            $DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]),
+            'Deleting the SENDER must never touch an unrelated recipient row.'
+        );
 
         provider::delete_data_for_user(new approved_contextlist($student, 'local_datacurso_heatmap', [$context->id]));
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $recipient->id]));
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]),
-            'The intervention row itself is never deleted, only the recipient identity within it.');
+        $this->assertTrue(
+            $DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $intervention->id]),
+            'The intervention row itself is never deleted, only the recipient identity within it.'
+        );
     }
 
     /** Bulk erasure (course-scoped) applies the same anonymize-sender / delete-recipient split. */
@@ -752,8 +784,10 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['id' => $kept->id]));
         // The intervention rows stay as aggregates, but no longer name their sender.
         $this->assertSame('0', $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $intervention->id]));
-        $this->assertSame((string) $teacher->id,
-            $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $otherintervention->id]));
+        $this->assertSame(
+            (string) $teacher->id,
+            $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $otherintervention->id])
+        );
     }
 
     /** get_users_in_context() finds both the sender and any still-open recipients. */
@@ -938,8 +972,11 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     public function test_delete_data_for_user_covers_every_table(): void {
         [$users, $courses] = $this->seed_matrix();
 
-        provider::delete_data_for_user(new approved_contextlist($users[0], 'local_datacurso_heatmap',
-            [\context_course::instance($courses[0]->id)->id]));
+        provider::delete_data_for_user(new approved_contextlist(
+            $users[0],
+            'local_datacurso_heatmap',
+            [\context_course::instance($courses[0]->id)->id]
+        ));
 
         $this->assertEquals([
             'logs' => $this->labels([[$courses[0], $users[1]], [$courses[1], $users[0]], [$courses[1], $users[1]]]),
@@ -955,8 +992,11 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
     public function test_delete_data_for_users_covers_every_table(): void {
         [$users, $courses] = $this->seed_matrix();
 
-        provider::delete_data_for_users(new approved_userlist(\context_course::instance($courses[1]->id),
-            'local_datacurso_heatmap', [$users[1]->id]));
+        provider::delete_data_for_users(new approved_userlist(
+            \context_course::instance($courses[1]->id),
+            'local_datacurso_heatmap',
+            [$users[1]->id]
+        ));
 
         $this->assertEquals([
             'logs' => $this->labels([[$courses[0], $users[0]], [$courses[0], $users[1]], [$courses[1], $users[0]]]),
@@ -998,8 +1038,11 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertCount(1, $data->interventions);
 
         provider::delete_data_for_user(new approved_contextlist($teacher, 'local_datacurso_heatmap', [$context->id]));
-        $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid',
-            ['id' => $intervention->id]));
+        $this->assertSame('0', (string) $DB->get_field(
+            'local_datacurso_heatmap_interventions',
+            'senderid',
+            ['id' => $intervention->id]
+        ));
         $this->assertEmpty(provider::get_contexts_for_userid($teacher->id)->get_contextids());
     }
 
@@ -1008,11 +1051,17 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         global $DB;
         [$teacher, $course, $intervention] = $this->seed_sender_only();
 
-        provider::delete_data_for_users(new approved_userlist(\context_course::instance($course->id),
-            'local_datacurso_heatmap', [$teacher->id]));
+        provider::delete_data_for_users(new approved_userlist(
+            \context_course::instance($course->id),
+            'local_datacurso_heatmap',
+            [$teacher->id]
+        ));
 
-        $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid',
-            ['id' => $intervention->id]));
+        $this->assertSame('0', (string) $DB->get_field(
+            'local_datacurso_heatmap_interventions',
+            'senderid',
+            ['id' => $intervention->id]
+        ));
     }
 
     /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */

@@ -40,8 +40,11 @@ final class save_batch_guard_test extends \advanced_testcase {
         $configposition = strpos($source, "require_once(__DIR__ . '/../../../config.php')");
         $this->assertNotFalse($defineposition, 'READ_ONLY_SESSION must be defined in save_batch.php');
         $this->assertNotFalse($configposition, 'save_batch.php must include config.php');
-        $this->assertLessThan($configposition, $defineposition,
-            'READ_ONLY_SESSION must be defined before config.php is included');
+        $this->assertLessThan(
+            $configposition,
+            $defineposition,
+            'READ_ONLY_SESSION must be defined before config.php is included'
+        );
     }
 
     /** Sesskey must still be validated before the session lock is released. */
@@ -51,8 +54,11 @@ final class save_batch_guard_test extends \advanced_testcase {
         $writecloseposition = strpos($source, '\core\session\manager::write_close()');
         $this->assertNotFalse($sesskeyposition, 'save_batch.php must call require_sesskey()');
         $this->assertNotFalse($writecloseposition, 'save_batch.php must call write_close()');
-        $this->assertLessThan($writecloseposition, $sesskeyposition,
-            'require_sesskey() must run before the session lock is released');
+        $this->assertLessThan(
+            $writecloseposition,
+            $sesskeyposition,
+            'require_sesskey() must run before the session lock is released'
+        );
     }
 
     /** require_login() must also run before the session lock is released. */
@@ -61,8 +67,11 @@ final class save_batch_guard_test extends \advanced_testcase {
         $loginposition = strpos($source, 'require_login(');
         $writecloseposition = strpos($source, '\core\session\manager::write_close()');
         $this->assertNotFalse($loginposition, 'save_batch.php must call require_login()');
-        $this->assertLessThan($writecloseposition, $loginposition,
-            'require_login() must run before the session lock is released');
+        $this->assertLessThan(
+            $writecloseposition,
+            $loginposition,
+            'require_login() must run before the session lock is released'
+        );
     }
 
     /**

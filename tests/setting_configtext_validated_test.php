@@ -62,8 +62,10 @@ final class setting_configtext_validated_test extends \advanced_testcase {
         $error = $setting->write_setting('5');
 
         $this->assertNotSame('', $error);
-        $this->assertEquals(config::DEFAULT_AGGREGATE_RETENTION_DAYS,
-            get_config('local_datacurso_heatmap', 'aggretentiondays'));
+        $this->assertEquals(
+            config::DEFAULT_AGGREGATE_RETENTION_DAYS,
+            get_config('local_datacurso_heatmap', 'aggretentiondays')
+        );
     }
 
     /** A value the validator accepts is written through to config normally. */

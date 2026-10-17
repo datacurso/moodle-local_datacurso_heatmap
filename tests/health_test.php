@@ -37,10 +37,18 @@ final class health_test extends \advanced_testcase {
      */
     private function mark_aggregate_task(int $lastruntime, bool $disabled = false): void {
         global $DB;
-        $DB->set_field('task_scheduled', 'lastruntime', $lastruntime,
-            ['classname' => '\\local_datacurso_heatmap\\task\\aggregate_task']);
-        $DB->set_field('task_scheduled', 'disabled', $disabled ? 1 : 0,
-            ['classname' => '\\local_datacurso_heatmap\\task\\aggregate_task']);
+        $DB->set_field(
+            'task_scheduled',
+            'lastruntime',
+            $lastruntime,
+            ['classname' => '\\local_datacurso_heatmap\\task\\aggregate_task']
+        );
+        $DB->set_field(
+            'task_scheduled',
+            'disabled',
+            $disabled ? 1 : 0,
+            ['classname' => '\\local_datacurso_heatmap\\task\\aggregate_task']
+        );
     }
 
     /** A recently-run task with logstore enabled produces no warnings. */

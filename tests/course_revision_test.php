@@ -133,10 +133,16 @@ final class course_revision_test extends \advanced_testcase {
             'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
         ], 'lastviewed', 222);
 
-        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]),
-            'The race must never leave two rows for the same course.');
-        $this->assertSame(222, (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed', ['courseid' => $course->id]),
-            'The losing insert must recover by updating the winner\'s row.');
+        $this->assertSame(
+            1,
+            $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]),
+            'The race must never leave two rows for the same course.'
+        );
+        $this->assertSame(
+            222,
+            (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed', ['courseid' => $course->id]),
+            'The losing insert must recover by updating the winner\'s row.'
+        );
     }
 
     /**
@@ -191,8 +197,11 @@ final class course_revision_test extends \advanced_testcase {
         $transaction->allow_commit();
 
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
-        $this->assertSame(222, (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed',
-            ['courseid' => $course->id]));
+        $this->assertSame(222, (int) $DB->get_field(
+            'local_datacurso_heatmap_crev',
+            'lastviewed',
+            ['courseid' => $course->id]
+        ));
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $other->id]));
     }
 

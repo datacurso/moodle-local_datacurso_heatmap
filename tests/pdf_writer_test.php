@@ -81,7 +81,16 @@ final class pdf_writer_test extends \basic_testcase {
         }
 
         $calendar = new section(
-            'calendar', 'Calendario', $columns, $rows, 1, null, null, false, [], 4.5
+            'calendar',
+            'Calendario',
+            $columns,
+            $rows,
+            1,
+            null,
+            null,
+            false,
+            [],
+            4.5
         );
         return new document('Calendario - Demo', $headerlines, [$calendar]);
     }
@@ -160,7 +169,8 @@ final class pdf_writer_test extends \basic_testcase {
         $total = substr_count($bytes, $headerfill);
         $this->assertGreaterThanOrEqual($pagecount, $total, 'the header fill must appear at least once per page');
         $this->assertSame(
-            0, $total % $pagecount,
+            0,
+            $total % $pagecount,
             'the header fill must recur the SAME number of times on every page (a real repeat, not a one-off)'
         );
     }
@@ -202,7 +212,8 @@ final class pdf_writer_test extends \basic_testcase {
         $shortheight = $method->invoke(null, $pdf, $shortsection, $shortwidths);
 
         $this->assertGreaterThan(
-            $shortheight, $wrappedheight,
+            $shortheight,
+            $wrappedheight,
             'a 3-line-wrapped header label must compute a TALLER header row height than a 1-line one, ' .
             'never the same fixed height that would draw over the row below it'
         );

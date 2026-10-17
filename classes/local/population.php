@@ -143,7 +143,11 @@ final class population {
         }
 
         [$viewreportsql, $viewreportparams] = get_enrolled_sql(
-            $context, 'local/datacurso_heatmap:viewreport', $groupid, true);
+            $context,
+            'local/datacurso_heatmap:viewreport',
+            $groupid,
+            true
+        );
         $viewreport = array_map('intval', $DB->get_fieldset_sql($viewreportsql, $viewreportparams));
 
         $excluded = array_diff($declined, $viewreport);

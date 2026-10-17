@@ -106,8 +106,11 @@ final class population_test extends \advanced_testcase {
         enrol_get_plugin('manual')->unenrol_user($manual, $student->id);
 
         $stillcached = population::trackable_userids($course->id);
-        $this->assertContains((int) $student->id, $stillcached,
-            'Memoized result must not reflect the unenrolment yet.');
+        $this->assertContains(
+            (int) $student->id,
+            $stillcached,
+            'Memoized result must not reflect the unenrolment yet.'
+        );
 
         population::reset_cache();
         $fresh = population::trackable_userids($course->id);

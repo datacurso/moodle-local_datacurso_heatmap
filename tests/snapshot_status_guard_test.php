@@ -41,10 +41,16 @@ final class snapshot_status_guard_test extends \advanced_testcase {
         $this->assertNotFalse($sesskeyposition, 'snapshot_status.php must call require_sesskey()');
         $this->assertNotFalse($availabilityposition, 'snapshot_status.php must call availability::require_enabled()');
         $this->assertNotFalse($statusposition, 'snapshot_status.php must call snapshot::status()');
-        $this->assertLessThan($availabilityposition, $sesskeyposition,
-            'require_sesskey() must run before the availability check');
-        $this->assertLessThan($statusposition, $availabilityposition,
-            'availability::require_enabled() must run before the status lookup');
+        $this->assertLessThan(
+            $availabilityposition,
+            $sesskeyposition,
+            'require_sesskey() must run before the availability check'
+        );
+        $this->assertLessThan(
+            $statusposition,
+            $availabilityposition,
+            'availability::require_enabled() must run before the status lookup'
+        );
     }
 
     /**
@@ -67,12 +73,21 @@ final class snapshot_status_guard_test extends \advanced_testcase {
         $this->assertNotFalse($writeclosepositon, 'snapshot_status.php must call \core\session\manager::write_close()');
         $this->assertNotFalse($availabilityposition, 'snapshot_status.php must call availability::require_enabled()');
         $this->assertNotFalse($statusposition, 'snapshot_status.php must call snapshot::status()');
-        $this->assertLessThan($writeclosepositon, $sesskeyposition,
-            'require_sesskey() must run before the session write lock is released');
-        $this->assertLessThan($availabilityposition, $writeclosepositon,
-            'the session write lock must be released before the availability check');
-        $this->assertLessThan($statusposition, $writeclosepositon,
-            'the session write lock must be released before the (possibly inline-building) status lookup');
+        $this->assertLessThan(
+            $writeclosepositon,
+            $sesskeyposition,
+            'require_sesskey() must run before the session write lock is released'
+        );
+        $this->assertLessThan(
+            $availabilityposition,
+            $writeclosepositon,
+            'the session write lock must be released before the availability check'
+        );
+        $this->assertLessThan(
+            $statusposition,
+            $writeclosepositon,
+            'the session write lock must be released before the (possibly inline-building) status lookup'
+        );
     }
 
     /**

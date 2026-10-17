@@ -44,8 +44,15 @@ final class aggregator_test extends \advanced_testcase {
      */
     private static int $eventidsequence = 0;
 
-    private function create_raw_logs(\stdClass $course, \stdClass $user, array $timestamps,
-            string $eventtype = 'click', ?int $cmid = null, float $value = 1.0, ?string $elementkind = null): void {
+    private function create_raw_logs(
+        \stdClass $course,
+        \stdClass $user,
+        array $timestamps,
+        string $eventtype = 'click',
+        ?int $cmid = null,
+        float $value = 1.0,
+        ?string $elementkind = null
+    ): void {
         global $DB;
         $records = [];
         foreach ($timestamps as $timestamp) {
@@ -107,10 +114,15 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 5));
 
-        $this->assertGreaterThanOrEqual(1,
-            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $touched->id]));
-        $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $untouched->id]),
-            'A course with no new data must keep its datarev (its snapshots stay fresh).');
+        $this->assertGreaterThanOrEqual(
+            1,
+            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $touched->id])
+        );
+        $this->assertSame(
+            1,
+            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $untouched->id]),
+            'A course with no new data must keep its datarev (its snapshots stay fresh).'
+        );
     }
 
     /** Report-snapshots: a logstore-views merge bumps the viewed course only. */
@@ -149,8 +161,14 @@ final class aggregator_test extends \advanced_testcase {
         // Persist a fresh course-A snapshot row.
         $timezone = \core_date::get_user_timezone_object();
         $window = viewkey::window($coursea, 'last30', $timezone);
-        snapshot::fetch('matrix', $coursea, $window['start'], $window['end'], 0,
-            fn() => ['all' => ['population' => 0, 'suppressed' => false, 'metrics' => []]]);
+        snapshot::fetch(
+            'matrix',
+            $coursea,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['all' => ['population' => 0, 'suppressed' => false, 'metrics' => []]]
+        );
         $datareva = (int) course_revision::get($coursea->id)->datarev;
 
         $safe = time() - self::SAFETY_MARGIN;
@@ -161,8 +179,11 @@ final class aggregator_test extends \advanced_testcase {
 
         course_revision::reset_cache();
         $this->assertSame($datareva, (int) course_revision::get($coursea->id)->datarev);
-        $this->assertGreaterThanOrEqual(2, (int) course_revision::get($courseb->id)->datarev,
-            'raw + hourly merges each bump course B');
+        $this->assertGreaterThanOrEqual(
+            2,
+            (int) course_revision::get($courseb->id)->datarev,
+            'raw + hourly merges each bump course B'
+        );
 
         snapshot::reset_request_state();
         $calls = 0;
@@ -220,14 +241,18 @@ final class aggregator_test extends \advanced_testcase {
         $this->create_raw_logs($course, $user, [$old, $old, $old, $old, $old]);
 
         $this->assertTrue(aggregator::run(time() + 5));
-        $daily = $DB->get_record('local_datacurso_heatmap_daily',
-            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]);
+        $daily = $DB->get_record(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
+        );
         $this->assertSame(5, (int) $daily->clicks);
 
         // Re-run with no new data: nothing left to merge, no double counting.
         $this->assertFalse(aggregator::run(time() + 5));
-        $daily = $DB->get_record('local_datacurso_heatmap_daily',
-            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]);
+        $daily = $DB->get_record(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
+        );
         $this->assertSame(5, (int) $daily->clicks);
     }
 
@@ -254,19 +279,27 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertFalse(aggregator::run(time() + 5));
 
         // Simulate the row aging past the safety margin (rather than sleeping in a test).
-        $DB->set_field('local_datacurso_heatmap_logs', 'timecreated', time() - self::SAFETY_MARGIN - 1,
-            ['courseid' => $course->id]);
+        $DB->set_field(
+            'local_datacurso_heatmap_logs',
+            'timecreated',
+            time() - self::SAFETY_MARGIN - 1,
+            ['courseid' => $course->id]
+        );
 
         $this->assertTrue(aggregator::run(time() + 5));
-        $daily = $DB->get_record('local_datacurso_heatmap_daily',
-            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]);
+        $daily = $DB->get_record(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
+        );
         $this->assertSame(1, (int) $daily->clicks);
         $this->assertGreaterThan(0, state::get('wm_rawid'));
 
         // Re-running again must not merge it a second time.
         $this->assertFalse(aggregator::run(time() + 5));
-        $daily = $DB->get_record('local_datacurso_heatmap_daily',
-            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]);
+        $daily = $DB->get_record(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
+        );
         $this->assertSame(1, (int) $daily->clicks);
     }
 
@@ -308,8 +341,10 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 5));
 
-        $daily = $DB->get_record('local_datacurso_heatmap_daily',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'userid' => $viewer->id]);
+        $daily = $DB->get_record(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'userid' => $viewer->id]
+        );
         $this->assertSame(1, (int) $daily->views, 'Only the genuine view should be counted.');
         // The watermark still advances past every row in the batch, matching or not. `id` is an
         // opaque auto-increment value (PHPUnit deliberately jumps it between tests), so compare
@@ -372,7 +407,9 @@ final class aggregator_test extends \advanced_testcase {
         // and a production table need not start at 1 either), so every boundary below is asserted
         // relative to the actually-allocated starting id rather than a hardcoded row count.
         $firstid = (int) $DB->get_field_sql(
-            'SELECT MIN(id) FROM {local_datacurso_heatmap_logs} WHERE courseid = ?', [$course->id]);
+            'SELECT MIN(id) FROM {local_datacurso_heatmap_logs} WHERE courseid = ?',
+            [$course->id]
+        );
 
         // A deadline already in the past forces exactly one bounded batch per call, mirroring one
         // cron tick each: this is what makes the progression observable across runs.
@@ -391,8 +428,10 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame($firstid + 2499, state::get('wm_rawid'));
         $this->assertSame(1, state::get('backfilldone'));
 
-        $daily = $DB->get_record('local_datacurso_heatmap_daily',
-            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]);
+        $daily = $DB->get_record(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
+        );
         $this->assertSame(2500, (int) $daily->clicks);
     }
 
@@ -418,15 +457,21 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 5));
 
-        $row = $DB->get_record('local_datacurso_heatmap_hourly',
-            ['courseid' => $course->id, 'groupid' => 0, 'hourstart' => $hourstart]);
+        $row = $DB->get_record(
+            'local_datacurso_heatmap_hourly',
+            ['courseid' => $course->id, 'groupid' => 0, 'hourstart' => $hourstart]
+        );
         $this->assertNotFalse($row, 'Expected a merged row for the closed hour.');
         $this->assertSame(2, (int) $row->activeusers, 'Two distinct trackable users were active.');
         $this->assertSame(75, (int) $row->seconds, '30 + 30 + 15 across the two users.');
         $this->assertSame($flooredsafe, state::get('wm_hour'), 'Watermark advances exactly one closed hour.');
-        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_hourly',
-            ['courseid' => $course->id, 'hourstart' => $flooredsafe]),
-            'The still-open next hour must not have been processed yet.');
+        $this->assertFalse(
+            $DB->record_exists(
+                'local_datacurso_heatmap_hourly',
+                ['courseid' => $course->id, 'hourstart' => $flooredsafe]
+            ),
+            'The still-open next hour must not have been processed yet.'
+        );
     }
 
     /** A teacher's activity is excluded from the hourly active-user count. */
@@ -448,8 +493,10 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 5));
 
-        $row = $DB->get_record('local_datacurso_heatmap_hourly',
-            ['courseid' => $course->id, 'groupid' => 0, 'hourstart' => $hourstart]);
+        $row = $DB->get_record(
+            'local_datacurso_heatmap_hourly',
+            ['courseid' => $course->id, 'groupid' => 0, 'hourstart' => $hourstart]
+        );
         $this->assertSame(1, (int) $row->activeusers, 'The teacher (viewreport holder) must be excluded.');
         $this->assertSame(20, (int) $row->seconds, "Only the student's seconds count.");
     }
@@ -471,8 +518,10 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 5));
 
-        $grouprow = $DB->get_record('local_datacurso_heatmap_hourly',
-            ['courseid' => $course->id, 'groupid' => $groupa->id, 'hourstart' => $hourstart]);
+        $grouprow = $DB->get_record(
+            'local_datacurso_heatmap_hourly',
+            ['courseid' => $course->id, 'groupid' => $groupa->id, 'hourstart' => $hourstart]
+        );
         $this->assertNotFalse($grouprow, 'A per-group row must exist for the active user\'s group.');
         $this->assertSame(1, (int) $grouprow->activeusers);
         $this->assertSame(40, (int) $grouprow->seconds);
@@ -509,11 +558,16 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 5), 'The run must progress, not stall, on the dead course.');
 
-        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_hourly', ['courseid' => $deletedcourseid]),
-            'A deleted course has no trackable population: no hourly row should be written for it.');
+        $this->assertFalse(
+            $DB->record_exists('local_datacurso_heatmap_hourly', ['courseid' => $deletedcourseid]),
+            'A deleted course has no trackable population: no hourly row should be written for it.'
+        );
         $flooredsafe = intdiv($safe, HOURSECS) * HOURSECS;
-        $this->assertSame($flooredsafe, state::get('wm_hour'),
-            'The watermark must advance past the dead-course hour, not stall on it.');
+        $this->assertSame(
+            $flooredsafe,
+            state::get('wm_hour'),
+            'The watermark must advance past the dead-course hour, not stall on it.'
+        );
     }
 
     /**
@@ -545,14 +599,21 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 30));
 
-        $row = $DB->get_record('local_datacurso_heatmap_hourly',
-            ['courseid' => $course->id, 'groupid' => 0, 'hourstart' => $oldhour]);
-        $this->assertNotFalse($row,
-            'The 2-day-old closed hour must have been backfilled, not skipped past by the buggy watermark.');
+        $row = $DB->get_record(
+            'local_datacurso_heatmap_hourly',
+            ['courseid' => $course->id, 'groupid' => 0, 'hourstart' => $oldhour]
+        );
+        $this->assertNotFalse(
+            $row,
+            'The 2-day-old closed hour must have been backfilled, not skipped past by the buggy watermark.'
+        );
         $this->assertSame(1, (int) $row->activeusers);
         $this->assertSame(25, (int) $row->seconds);
-        $this->assertSame(1, state::get('hourly_backfill_seeded'),
-            'The one-time correction flag must be set so this never rewinds the watermark again.');
+        $this->assertSame(
+            1,
+            state::get('hourly_backfill_seeded'),
+            'The one-time correction flag must be set so this never rewinds the watermark again.'
+        );
     }
 
     /** The one-time hourly backfill correction never fires twice, even across separate runs. */
@@ -577,8 +638,11 @@ final class aggregator_test extends \advanced_testcase {
 
         aggregator::run(time() + 30);
 
-        $this->assertSame($currenthour, state::get('wm_hour'),
-            'A second run must not re-seed the watermark once the one-time flag is set.');
+        $this->assertSame(
+            $currenthour,
+            state::get('wm_hour'),
+            'A second run must not re-seed the watermark once the one-time flag is set.'
+        );
     }
 
     /** With the state schema absent, run() no-ops instead of fataling. */
@@ -635,15 +699,19 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 5));
 
-        $daily = $DB->get_record('local_datacurso_heatmap_daily',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'userid' => $user->id]);
+        $daily = $DB->get_record(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'userid' => $user->id]
+        );
         $this->assertSame(3, (int) $daily->rageclicks);
         $this->assertSame(2, (int) $daily->deadclicks);
 
         // Re-running must not double-count, exactly like clicks/seconds/maxscroll.
         $this->assertFalse(aggregator::run(time() + 5));
-        $daily = $DB->get_record('local_datacurso_heatmap_daily',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'userid' => $user->id]);
+        $daily = $DB->get_record(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'userid' => $user->id]
+        );
         $this->assertSame(3, (int) $daily->rageclicks);
         $this->assertSame(2, (int) $daily->deadclicks);
     }
@@ -670,22 +738,28 @@ final class aggregator_test extends \advanced_testcase {
 
         $this->assertTrue(aggregator::run(time() + 5));
 
-        $textrow = $DB->get_record('local_datacurso_heatmap_frustkind',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'text']);
+        $textrow = $DB->get_record(
+            'local_datacurso_heatmap_frustkind',
+            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'text']
+        );
         $this->assertNotFalse($textrow);
         $this->assertSame(6, (int) $textrow->rage, 'Both students\' rage-clicks on "text" are summed, no per-user breakdown.');
         $this->assertSame(0, (int) $textrow->dead);
 
-        $buttonrow = $DB->get_record('local_datacurso_heatmap_frustkind',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'button']);
+        $buttonrow = $DB->get_record(
+            'local_datacurso_heatmap_frustkind',
+            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'button']
+        );
         $this->assertNotFalse($buttonrow);
         $this->assertSame(0, (int) $buttonrow->rage);
         $this->assertSame(1, (int) $buttonrow->dead);
 
         // Idempotent, same as daily.
         $this->assertFalse(aggregator::run(time() + 5));
-        $textrow = $DB->get_record('local_datacurso_heatmap_frustkind',
-            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'text']);
+        $textrow = $DB->get_record(
+            'local_datacurso_heatmap_frustkind',
+            ['courseid' => $course->id, 'cmid' => $cm->cmid, 'elementkind' => 'text']
+        );
         $this->assertSame(6, (int) $textrow->rage);
     }
 
@@ -716,8 +790,10 @@ final class aggregator_test extends \advanced_testcase {
 
             $this->assertTrue(aggregator::run(time() + 5));
 
-            $daily = $DB->get_record('local_datacurso_heatmap_daily',
-                ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]);
+            $daily = $DB->get_record(
+                'local_datacurso_heatmap_daily',
+                ['courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id]
+            );
             $this->assertSame(2, (int) $daily->clicks, 'Ordinary aggregation must be unaffected.');
         } finally {
             // Same DDL-implicit-commit concern as test_run_noops_gracefully_without_schema():
@@ -792,7 +868,8 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertTrue(aggregator::run(time() + 5));
 
         $recipient = $DB->get_record(
-            'local_datacurso_heatmap_intrecip', ['interventionid' => $interventionid, 'userid' => $student->id]
+            'local_datacurso_heatmap_intrecip',
+            ['interventionid' => $interventionid, 'userid' => $student->id]
         );
         $this->assertNotFalse($recipient, 'The window is still open: intrecip must not be purged yet.');
         $this->assertNotNull($recipient->returnedat);

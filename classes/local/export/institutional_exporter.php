@@ -319,7 +319,13 @@ final class institutional_exporter {
         }
         $emptytext = $rows ? null : get_string('nodata', 'local_datacurso_heatmap');
         return new section(
-            'subcategories', get_string('export:inst:sheet:subcategories', 'local_datacurso_heatmap'), $columns, $rows, 1, null, $emptytext
+            'subcategories',
+            get_string('export:inst:sheet:subcategories', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            null,
+            $emptytext
         );
     }
 
@@ -402,10 +408,17 @@ final class institutional_exporter {
             }
         }
         $emptytext = $rows ? null : get_string(
-            $kpis['fewdata'] ? 'inst:fewdata' : 'nodata', 'local_datacurso_heatmap'
+            $kpis['fewdata'] ? 'inst:fewdata' : 'nodata',
+            'local_datacurso_heatmap'
         );
         return new section(
-            'coldactivities', get_string('export:inst:sheet:coldactivities', 'local_datacurso_heatmap'), $columns, $rows, 1, null, $emptytext
+            'coldactivities',
+            get_string('export:inst:sheet:coldactivities', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            null,
+            $emptytext
         );
     }
 

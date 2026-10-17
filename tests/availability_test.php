@@ -205,8 +205,11 @@ final class availability_test extends \advanced_testcase {
         foreach ($candidates as $courseid) {
             $category = $courseid === $incategoryid ? $incategory->category : $outcategory->category;
             $expected = availability::is_enabled($courseid, (int) $category);
-            $this->assertSame($expected, in_array($courseid, $matched, true),
-                "Parity mismatch for course $courseid, cmode=$cmode kmode=$kmode");
+            $this->assertSame(
+                $expected,
+                in_array($courseid, $matched, true),
+                "Parity mismatch for course $courseid, cmode=$cmode kmode=$kmode"
+            );
         }
     }
 

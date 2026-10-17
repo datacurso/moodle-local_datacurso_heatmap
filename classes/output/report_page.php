@@ -163,10 +163,17 @@ final class report_page implements \renderable, \templatable {
         // own lastrun-based fallback text unchanged.
         $context += self::freshness();
 
-        unset($this->extra['rawfindings'], $this->extra['rawtrendfindings'],
-            $this->extra['rawcalendar'], $this->extra['rawcalendartrend'],
-            $this->extra['rawcompare'], $this->extra['calfilters'],
-            $this->extra['calpending'], $this->extra['pendingsince'], $this->extra['calnoaccess']);
+        unset(
+            $this->extra['rawfindings'],
+            $this->extra['rawtrendfindings'],
+            $this->extra['rawcalendar'],
+            $this->extra['rawcalendartrend'],
+            $this->extra['rawcompare'],
+            $this->extra['calfilters'],
+            $this->extra['calpending'],
+            $this->extra['pendingsince'],
+            $this->extra['calnoaccess']
+        );
 
         // `mapfilters`/`cmpfilters`/`fndfilters` (view.php) stay in `$this->extra` and merge in
         // via the `+` below, unchanged -- report.mustache/compare.mustache/findings.mustache are
@@ -300,7 +307,8 @@ final class report_page implements \renderable, \templatable {
         // holder, the same conservative "only the people who can act on it see it" choice this
         // report already makes for the refresh control.
         $canintervene = has_capability(
-            'local/datacurso_heatmap:intervene', \context_course::instance($this->course->id)
+            'local/datacurso_heatmap:intervene',
+            \context_course::instance($this->course->id)
         );
         $interventionhistorybycmid = $canintervene ? intervention::history_for_course($this->course->id) : [];
 
@@ -535,7 +543,9 @@ final class report_page implements \renderable, \templatable {
                     'interventioncooldown' => get_string('intervention:errorcooldown', 'local_datacurso_heatmap'),
                     'toomanyinterventionstoday' => get_string('intervention:errortoomanytoday', 'local_datacurso_heatmap'),
                     'toomanyinterventionrecipients' => get_string(
-                        'intervention:errortoomanyrecipients', 'local_datacurso_heatmap', config::intervention_max_recipients()
+                        'intervention:errortoomanyrecipients',
+                        'local_datacurso_heatmap',
+                        config::intervention_max_recipients()
                     ),
                     'nointerventionrecipients' => get_string('intervention:errornorecipients', 'local_datacurso_heatmap'),
                 ] : [],
@@ -671,8 +681,10 @@ final class report_page implements \renderable, \templatable {
      * @return ?array{text: string} Null, or the ready-to-render note text.
      */
     public static function privacy_note(int $courseid, int $groupid): ?array {
-        if (!class_exists(\local_datacurso_heatmap\local\consent::class)
-                || !\local_datacurso_heatmap\local\consent::is_active()) {
+        if (
+            !class_exists(\local_datacurso_heatmap\local\consent::class)
+                || !\local_datacurso_heatmap\local\consent::is_active()
+        ) {
             return null;
         }
         $excluded = \local_datacurso_heatmap\local\population::excluded_count($courseid, $groupid);
@@ -916,7 +928,9 @@ final class report_page implements \renderable, \templatable {
         if ($raw['suppressed']) {
             return ['available' => true, 'suppressed' => true, 'isdatemode' => false, 'rows' => [],
                 'suppressedmessage' => get_string(
-                    'calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size()
+                    'calendar:suppressed',
+                    'local_datacurso_heatmap',
+                    config::min_cohort_size()
                 ),
                 'hours' => [], 'timezone' => '', 'population' => $raw['population'],
                 'populationsingular' => $raw['population'] === 1,

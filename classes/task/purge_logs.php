@@ -134,10 +134,15 @@ class purge_logs extends \core\task\scheduled_task {
 
         $deleted = 0;
         do {
-            $records = $DB->get_records_select('local_datacurso_heatmap_logs',
+            $records = $DB->get_records_select(
+                'local_datacurso_heatmap_logs',
                 'timecreated < :cutoff AND id <= :wmrawid',
                 ['cutoff' => $safecutoff, 'wmrawid' => $wmrawid],
-                'timecreated ASC, id ASC', 'id', 0, self::DELETE_BATCH_SIZE);
+                'timecreated ASC, id ASC',
+                'id',
+                0,
+                self::DELETE_BATCH_SIZE
+            );
             if (!$records) {
                 break;
             }
@@ -161,8 +166,15 @@ class purge_logs extends \core\task\scheduled_task {
         global $DB;
         $deleted = 0;
         do {
-            $records = $DB->get_records_select($table, "$column < :cutoff", ['cutoff' => $cutoff],
-                "$column ASC, id ASC", 'id', 0, self::DELETE_BATCH_SIZE);
+            $records = $DB->get_records_select(
+                $table,
+                "$column < :cutoff",
+                ['cutoff' => $cutoff],
+                "$column ASC, id ASC",
+                'id',
+                0,
+                self::DELETE_BATCH_SIZE
+            );
             if (!$records) {
                 break;
             }

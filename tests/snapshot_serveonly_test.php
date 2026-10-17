@@ -103,8 +103,14 @@ final class snapshot_serveonly_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0,
-            fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]
+        );
         course_revision::bump([$course->id]);
         snapshot::reset_request_state();
         snapshot::set_serveonly(true);

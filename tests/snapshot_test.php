@@ -132,8 +132,12 @@ final class snapshot_test extends \advanced_testcase {
 
         // Directly corrupt the stored window to simulate "yesterday's last30" (same viewkey id,
         // different concrete window).
-        $DB->set_field('local_datacurso_heatmap_snap', 'windowstart', $window['start'] - DAYSECS,
-            ['courseid' => $course->id, 'viewkey' => 'matrix:last30']);
+        $DB->set_field(
+            'local_datacurso_heatmap_snap',
+            'windowstart',
+            $window['start'] - DAYSECS,
+            ['courseid' => $course->id, 'viewkey' => 'matrix:last30']
+        );
         snapshot::reset_request_state();
 
         $calls = 0;
@@ -202,8 +206,14 @@ final class snapshot_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
-        $result = snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0,
-            fn() => ['population' => 4, 'suppressed' => false, 'metrics' => []]);
+        $result = snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 4, 'suppressed' => false, 'metrics' => []]
+        );
 
         $this->assertSame(4, $result['population']);
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
@@ -344,12 +354,24 @@ final class snapshot_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
-        $result = snapshot::fetch('findings', $course, $window['start'], $window['end'], 0,
+        $result = snapshot::fetch(
+            'findings',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
             function () use ($course, $window) {
-                $inner = snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0,
-                    fn() => ['all' => ['population' => 7]]);
+                $inner = snapshot::fetch(
+                    'matrix',
+                    $course,
+                    $window['start'],
+                    $window['end'],
+                    0,
+                    fn() => ['all' => ['population' => 7]]
+                );
                 return ['fromnested' => $inner['all']['population']];
-            });
+            }
+        );
 
         $this->assertSame(['fromnested' => 7], $result);
         // Only the outer key is persisted; the nested one was computed directly.
@@ -382,8 +404,14 @@ final class snapshot_test extends \advanced_testcase {
 
         snapshot::set_building(true);
         try {
-            $result = snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0,
-                fn() => ['population' => 3, 'suppressed' => false, 'metrics' => []]);
+            $result = snapshot::fetch(
+                'matrix',
+                $course,
+                $window['start'],
+                $window['end'],
+                0,
+                fn() => ['population' => 3, 'suppressed' => false, 'metrics' => []]
+            );
         } finally {
             snapshot::set_building(false);
         }
@@ -407,10 +435,30 @@ final class snapshot_test extends \advanced_testcase {
 
         $transaction = $DB->start_delegated_transaction();
         $this->assertTrue($DB->is_transaction_started());
-        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
-            ['population' => 1, 'suppressed' => false, 'metrics' => []]);
-        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 1, 0, 'x',
-            ['population' => 2, 'suppressed' => false, 'metrics' => []]);
+        snapshot::persist(
+            $course->id,
+            0,
+            'matrix:last30',
+            'UTC',
+            $window['start'],
+            $window['end'],
+            0,
+            0,
+            'x',
+            ['population' => 1, 'suppressed' => false, 'metrics' => []]
+        );
+        snapshot::persist(
+            $course->id,
+            0,
+            'matrix:last30',
+            'UTC',
+            $window['start'],
+            $window['end'],
+            1,
+            0,
+            'x',
+            ['population' => 2, 'suppressed' => false, 'metrics' => []]
+        );
         $transaction->allow_commit();
 
         $rows = $DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]);
@@ -425,8 +473,18 @@ final class snapshot_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
 
-        snapshot::persist($course->id, 0, 'matrix:last30', 'UTC', $window['start'], $window['end'], 0, 0, 'x',
-            ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::persist(
+            $course->id,
+            0,
+            'matrix:last30',
+            'UTC',
+            $window['start'],
+            $window['end'],
+            0,
+            0,
+            'x',
+            ['population' => 1, 'suppressed' => false, 'metrics' => []]
+        );
 
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }

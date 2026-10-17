@@ -113,7 +113,7 @@ if ($options['grades-only'] || $options['views-only']) {
     if ($options['views-only']) {
         heatmap_seed_views_only($courseid, $prefix);
     }
-} elseif ($scale > 0) {
+} else if ($scale > 0) {
     heatmap_seed_scale_demo($courseid, $context, $scale, (int) $options['seed']);
 } else {
     heatmap_seed_default_demo($courseid, $course, $context, $prefix, (int) $options['seed'], (int) $options['users']);
@@ -317,9 +317,11 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
     $userids = array_map('intval', array_keys($users));
 
     [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
-    $DB->delete_records_select('logstore_standard_log',
+    $DB->delete_records_select(
+        'logstore_standard_log',
         "courseid = :courseid AND origin = 'cli' AND eventname = :eventname AND userid $insql",
-        $inparams + ['courseid' => $courseid, 'eventname' => '\\core\\event\\course_module_viewed']);
+        $inparams + ['courseid' => $courseid, 'eventname' => '\\core\\event\\course_module_viewed']
+    );
 
     [$insql2, $inparams2] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
     $sql = "SELECT id, userid, cmid, timecreated
@@ -331,7 +333,7 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
     $modinfo = get_fast_modinfo($course);
     $buffer = [];
     $total = 0;
-    $flush = function() use (&$buffer, $DB) {
+    $flush = function () use (&$buffer, $DB) {
         if ($buffer) {
             $DB->insert_records('logstore_standard_log', $buffer);
             $buffer = [];
@@ -389,21 +391,27 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
  * @param int $requestedusers Requested demo student count (clamped to 1-99).
  * @return void
  */
-function heatmap_seed_default_demo(int $courseid, \stdClass $course, \context_course $context, string $prefix,
-        int $seedvalue, int $requestedusers): void {
+function heatmap_seed_default_demo(
+    int $courseid,
+    \stdClass $course,
+    \context_course $context,
+    string $prefix,
+    int $seedvalue,
+    int $requestedusers
+): void {
     global $DB, $CFG;
 
     mt_srand($seedvalue);
     $total = max(1, min(99, $requestedusers));
 
-$firstnames = ['Ana', 'Luis', 'Camila', 'Mateo', 'Valentina', 'Santiago', 'Lucía', 'Diego', 'Sofía', 'Martín',
+    $firstnames = ['Ana', 'Luis', 'Camila', 'Mateo', 'Valentina', 'Santiago', 'Lucía', 'Diego', 'Sofía', 'Martín',
     'Isabella', 'Tomás', 'Mariana', 'Joaquín', 'Paula', 'Nicolás', 'Daniela', 'Sebastián', 'Gabriela', 'Andrés'];
-$lastnames = ['Gómez', 'Rodríguez', 'López', 'Martínez', 'Pérez', 'García', 'Sánchez', 'Romero', 'Torres', 'Díaz',
+    $lastnames = ['Gómez', 'Rodríguez', 'López', 'Martínez', 'Pérez', 'García', 'Sánchez', 'Romero', 'Torres', 'Díaz',
     'Herrera', 'Castro', 'Vargas', 'Rojas', 'Morales', 'Ortiz', 'Silva', 'Medina', 'Ríos', 'Suárez'];
 
-// Profiles: [label, share of modules visited, clicks per visit, seconds per visit, scroll range, age buckets].
-// Age buckets (days ago): recent 0-29 (default report window), older 30-89, expired 90-120 (purged at retention 90).
-$profiles = [
+    // Profiles: [label, share of modules visited, clicks per visit, seconds per visit, scroll range, age buckets].
+    // Age buckets (days ago): recent 0-29 (default report window), older 30-89, expired 90-120 (purged at retention 90).
+    $profiles = [
     'muy_activo' => ['modules' => 0.9, 'visits' => [4, 9], 'secs' => [120, 900], 'scroll' => [75, 100],
         'ages' => ['recent' => 0.7, 'older' => 0.2, 'expired' => 0.1]],
     'promedio' => ['modules' => 0.55, 'visits' => [2, 5], 'secs' => [60, 420], 'scroll' => [40, 85],
@@ -412,29 +420,29 @@ $profiles = [
         'ages' => ['recent' => 0.5, 'older' => 0.35, 'expired' => 0.15]],
     'abandono' => ['modules' => 0.4, 'visits' => [1, 4], 'secs' => [30, 300], 'scroll' => [20, 70],
         'ages' => ['recent' => 0.0, 'older' => 0.4, 'expired' => 0.6]],
-];
-$plan = [];
-for ($i = 1; $i <= $total; $i++) {
-    $plan[$i] = heatmap_seed_profile_for_index($i);
-}
+    ];
+    $plan = [];
+    for ($i = 1; $i <= $total; $i++) {
+        $plan[$i] = heatmap_seed_profile_for_index($i);
+    }
 
-// Users, enrolment and two groups.
-$manual = enrol_get_plugin('manual');
-$instance = $DB->get_record('enrol', ['courseid' => $courseid, 'enrol' => 'manual'], '*', MUST_EXIST);
-$studentrole = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
-$groupids = [];
-foreach (['A' => 'Grupo Demo A', 'B' => 'Grupo Demo B'] as $key => $name) {
-    $idnumber = 'hm_demo_group_' . $key;
-    $groupids[$key] = $DB->get_field('groups', 'id', ['courseid' => $courseid, 'idnumber' => $idnumber]) ?:
+    // Users, enrolment and two groups.
+    $manual = enrol_get_plugin('manual');
+    $instance = $DB->get_record('enrol', ['courseid' => $courseid, 'enrol' => 'manual'], '*', MUST_EXIST);
+    $studentrole = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+    $groupids = [];
+    foreach (['A' => 'Grupo Demo A', 'B' => 'Grupo Demo B'] as $key => $name) {
+        $idnumber = 'hm_demo_group_' . $key;
+        $groupids[$key] = $DB->get_field('groups', 'id', ['courseid' => $courseid, 'idnumber' => $idnumber]) ?:
         groups_create_group((object) ['courseid' => $courseid, 'name' => $name, 'idnumber' => $idnumber]);
-}
+    }
 
-$users = [];
-for ($i = 1; $i <= $total; $i++) {
-    $username = $prefix . sprintf('%02d', $i);
-    $userid = $DB->get_field('user', 'id', ['username' => $username, 'deleted' => 0]);
-    if (!$userid) {
-        $userid = user_create_user((object) [
+    $users = [];
+    for ($i = 1; $i <= $total; $i++) {
+        $username = $prefix . sprintf('%02d', $i);
+        $userid = $DB->get_field('user', 'id', ['username' => $username, 'deleted' => 0]);
+        if (!$userid) {
+            $userid = user_create_user((object) [
             'username' => $username,
             'auth' => 'manual',
             'password' => random_string(24) . 'Aa1!',
@@ -443,52 +451,52 @@ for ($i = 1; $i <= $total; $i++) {
             'email' => $username . '@example.invalid',
             'confirmed' => 1,
             'mnethostid' => $CFG->mnet_localhost_id,
-        ]);
+            ]);
+        }
+        if (!is_enrolled($context, $userid)) {
+            $manual->enrol_user($instance, $userid, $studentrole);
+        }
+        // Alternate so both groups mix every profile; only the section focus differs.
+        $group = $i % 2 ? 'A' : 'B';
+        groups_remove_member($groupids[$group === 'A' ? 'B' : 'A'], $userid);
+        groups_add_member($groupids[$group], $userid);
+        $users[$i] = ['id' => (int) $userid, 'profile' => $plan[$i], 'group' => $group];
     }
-    if (!is_enrolled($context, $userid)) {
-        $manual->enrol_user($instance, $userid, $studentrole);
-    }
-    // Alternate so both groups mix every profile; only the section focus differs.
-    $group = $i % 2 ? 'A' : 'B';
-    groups_remove_member($groupids[$group === 'A' ? 'B' : 'A'], $userid);
-    groups_add_member($groupids[$group], $userid);
-    $users[$i] = ['id' => (int) $userid, 'profile' => $plan[$i], 'group' => $group];
-}
 
-// Task 1.17: course total grade per profile via the gradebook API (idempotent on rerun).
-heatmap_seed_apply_course_grades($courseid, $users, $total);
+    // Task 1.17: course total grade per profile via the gradebook API (idempotent on rerun).
+    heatmap_seed_apply_course_grades($courseid, $users, $total);
 
-// Module popularity: earlier sections hotter, a spike on exams, some deliberately cold modules.
-$cms = [];
-foreach (get_fast_modinfo($course)->get_cms() as $cm) {
-    if (!$cm->visible || $cm->deletioninprogress) {
-        continue;
+    // Module popularity: earlier sections hotter, a spike on exams, some deliberately cold modules.
+    $cms = [];
+    foreach (get_fast_modinfo($course)->get_cms() as $cm) {
+        if (!$cm->visible || $cm->deletioninprogress) {
+            continue;
+        }
+        $weight = max(0.15, 1.0 - 0.18 * $cm->sectionnum);
+        if (preg_match('/examen|quiz/i', $cm->name)) {
+            $weight = min(1.0, $weight + 0.45);
+        }
+        if (preg_match('/autoevaluaci|reflexi|presentaci/i', $cm->name)) {
+            $weight = 0.0; // Cold on purpose: never visited.
+        }
+        $cms[$cm->id] = ['weight' => $weight, 'section' => (int) $cm->sectionnum];
     }
-    $weight = max(0.15, 1.0 - 0.18 * $cm->sectionnum);
-    if (preg_match('/examen|quiz/i', $cm->name)) {
-        $weight = min(1.0, $weight + 0.45);
-    }
-    if (preg_match('/autoevaluaci|reflexi|presentaci/i', $cm->name)) {
-        $weight = 0.0; // Cold on purpose: never visited.
-    }
-    $cms[$cm->id] = ['weight' => $weight, 'section' => (int) $cm->sectionnum];
-}
 
-$rand = fn(array $range): int => mt_rand($range[0], $range[1]);
-$pickage = function(array $ages) use ($rand): int {
-    $r = mt_rand() / mt_getrandmax();
-    if ($r < $ages['recent']) {
-        return $rand([0, 29]);
-    }
-    return $r < $ages['recent'] + $ages['older'] ? $rand([30, 89]) : $rand([91, 120]);
-};
-$now = time();
-$records = [];
-$summary = ['recent' => 0, 'older' => 0, 'expired' => 0];
-$event = function(int $userid, ?int $cmid, string $type, float $value, int $time) use ($courseid, &$records, &$summary, $now) {
-    $age = ($now - $time) / DAYSECS;
-    $summary[$age < 30 ? 'recent' : ($age < 90 ? 'older' : 'expired')]++;
-    $records[] = (object) [
+    $rand = fn(array $range): int => mt_rand($range[0], $range[1]);
+    $pickage = function (array $ages) use ($rand): int {
+        $r = mt_rand() / mt_getrandmax();
+        if ($r < $ages['recent']) {
+            return $rand([0, 29]);
+        }
+        return $r < $ages['recent'] + $ages['older'] ? $rand([30, 89]) : $rand([91, 120]);
+    };
+    $now = time();
+    $records = [];
+    $summary = ['recent' => 0, 'older' => 0, 'expired' => 0];
+    $event = function (int $userid, ?int $cmid, string $type, float $value, int $time) use ($courseid, &$records, &$summary, $now) {
+        $age = ($now - $time) / DAYSECS;
+        $summary[$age < 30 ? 'recent' : ($age < 90 ? 'older' : 'expired')]++;
+        $records[] = (object) [
         'courseid' => $courseid,
         'userid' => $userid,
         'cmid' => $cmid,
@@ -497,59 +505,63 @@ $event = function(int $userid, ?int $cmid, string $type, float $value, int $time
         'element_selector' => $cmid === null ? '#region-main' : '#module-' . $cmid,
         'value' => round($value, 2),
         'timecreated' => $time,
-    ];
-};
+        ];
+    };
 
-foreach ($users as $user) {
-    $p = $profiles[$user['profile']];
-    foreach ($cms as $cmid => $cm) {
-        $weight = $cm['weight'];
-        if ($user['group'] === 'B' && $cm['section'] === 3) {
-            $weight = min(1.0, $weight + 0.5); // Group B focuses on the labs section.
-        }
-        if (mt_rand() / mt_getrandmax() > $weight * $p['modules']) {
-            continue;
-        }
-        $visits = $rand($p['visits']);
-        for ($v = 0; $v < $visits; $v++) {
-            $time = $now - $pickage($p['ages']) * DAYSECS - mt_rand(0, DAYSECS - 1);
-            $event($user['id'], $cmid, 'click', 1, $time);
-            // Time is stored in chunks of at most 60 s, like the tracker samples it.
-            $secs = $rand($p['secs']);
-            for ($t = 0; $secs > 0; $t++) {
-                $chunk = min(60, $secs);
-                $event($user['id'], $cmid, 'time', $chunk, $time + 60 * ($t + 1));
-                $secs -= $chunk;
+    foreach ($users as $user) {
+        $p = $profiles[$user['profile']];
+        foreach ($cms as $cmid => $cm) {
+            $weight = $cm['weight'];
+            if ($user['group'] === 'B' && $cm['section'] === 3) {
+                $weight = min(1.0, $weight + 0.5); // Group B focuses on the labs section.
+            }
+            if (mt_rand() / mt_getrandmax() > $weight * $p['modules']) {
+                continue;
+            }
+            $visits = $rand($p['visits']);
+            for ($v = 0; $v < $visits; $v++) {
+                $time = $now - $pickage($p['ages']) * DAYSECS - mt_rand(0, DAYSECS - 1);
+                $event($user['id'], $cmid, 'click', 1, $time);
+                // Time is stored in chunks of at most 60 s, like the tracker samples it.
+                $secs = $rand($p['secs']);
+                for ($t = 0; $secs > 0; $t++) {
+                    $chunk = min(60, $secs);
+                    $event($user['id'], $cmid, 'time', $chunk, $time + 60 * ($t + 1));
+                    $secs -= $chunk;
+                }
             }
         }
+        // Course page itself: scroll depth and some time on the course view.
+        $sessions = $rand([2, 8]);
+        for ($s = 0; $s < $sessions; $s++) {
+            $time = $now - $pickage($p['ages']) * DAYSECS - mt_rand(0, DAYSECS - 1);
+            $event($user['id'], null, 'scroll', $rand($p['scroll']), $time);
+            $event($user['id'], null, 'time', $rand([10, 60]), $time + 30);
+        }
     }
-    // Course page itself: scroll depth and some time on the course view.
-    $sessions = $rand([2, 8]);
-    for ($s = 0; $s < $sessions; $s++) {
-        $time = $now - $pickage($p['ages']) * DAYSECS - mt_rand(0, DAYSECS - 1);
-        $event($user['id'], null, 'scroll', $rand($p['scroll']), $time);
-        $event($user['id'], null, 'time', $rand([10, 60]), $time + 30);
+
+    $transaction = $DB->start_delegated_transaction();
+    foreach (array_chunk($records, 1000) as $chunk) {
+        $DB->insert_records('local_datacurso_heatmap_logs', $chunk);
     }
-}
+    $transaction->allow_commit();
 
-$transaction = $DB->start_delegated_transaction();
-foreach (array_chunk($records, 1000) as $chunk) {
-    $DB->insert_records('local_datacurso_heatmap_logs', $chunk);
-}
-$transaction->allow_commit();
+    cli_writeln("Course $courseid ({$course->fullname}): " . count($users) . ' demo students, ' . count($records) . ' events.');
+    cli_writeln(sprintf(
+        '  last 0-29 days: %d | 30-89 days: %d | 90-120 days (purged at retention 90): %d',
+        $summary['recent'],
+        $summary['older'],
+        $summary['expired']
+    ));
+    $counts = array_count_values(array_column($users, 'profile'));
+    foreach ($counts as $profile => $n) {
+        cli_writeln("  profile $profile: $n");
+    }
+    cli_writeln("  groups: Grupo Demo A (id {$groupids['A']}), Grupo Demo B (id {$groupids['B']})");
 
-cli_writeln("Course $courseid ({$course->fullname}): " . count($users) . ' demo students, ' . count($records) . ' events.');
-cli_writeln(sprintf('  last 0-29 days: %d | 30-89 days: %d | 90-120 days (purged at retention 90): %d',
-    $summary['recent'], $summary['older'], $summary['expired']));
-$counts = array_count_values(array_column($users, 'profile'));
-foreach ($counts as $profile => $n) {
-    cli_writeln("  profile $profile: $n");
-}
-cli_writeln("  groups: Grupo Demo A (id {$groupids['A']}), Grupo Demo B (id {$groupids['B']})");
-
-// Task 1.17 (coordinator finding #1): correlate "alcance" (logstore-only per DD21) with the
-// telemetry just seeded, so it isn't 0 on every activity for a freshly seeded demo course.
-heatmap_seed_views_only($courseid, $prefix);
+    // Task 1.17 (coordinator finding #1): correlate "alcance" (logstore-only per DD21) with the
+    // telemetry just seeded, so it isn't 0 on every activity for a freshly seeded demo course.
+    heatmap_seed_views_only($courseid, $prefix);
 }
 
 /**
@@ -631,13 +643,13 @@ function heatmap_seed_scale_demo(int $courseid, \context_course $context, int $s
     $rawbuffer = [];
     $logbuffer = [];
 
-    $flushraw = function() use (&$rawbuffer, $DB) {
+    $flushraw = function () use (&$rawbuffer, $DB) {
         if ($rawbuffer) {
             $DB->insert_records('local_datacurso_heatmap_logs', $rawbuffer);
             $rawbuffer = [];
         }
     };
-    $flushlog = function() use (&$logbuffer, $DB) {
+    $flushlog = function () use (&$logbuffer, $DB) {
         if ($logbuffer) {
             $DB->insert_records('logstore_standard_log', $logbuffer);
             $logbuffer = [];

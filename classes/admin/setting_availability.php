@@ -176,7 +176,7 @@ final class setting_availability extends \admin_setting {
             return $ids;
         }
         $table = $this->kind === 'course' ? 'course' : 'course_categories';
-        list($insql, $inparams) = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
+        [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
         $ids = array_map('intval', $DB->get_fieldset_select($table, 'id', "id $insql", $inparams));
         sort($ids);
         return $ids;
@@ -219,11 +219,13 @@ final class setting_availability extends \admin_setting {
         }
 
         $options = [];
-        foreach ([
+        foreach (
+            [
             'all' => 'ok',
             'hide' => 'hide',
             'only' => 'only',
-        ] as $optionmode => $tone) {
+            ] as $optionmode => $tone
+        ) {
             $options[] = [
                 'mode' => $optionmode,
                 'tone' => $tone,

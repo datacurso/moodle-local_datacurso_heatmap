@@ -108,8 +108,14 @@ final class calendar {
             'population' => (int) $payload['population'],
             'timezone' => $timezone->getName(),
             'mode' => 'date',
-            'grid' => self::build_date_grid($rows, (int) $payload['start'], (int) $payload['end'], $timezone,
-                (int) $payload['coveredfrom'], $coveredto),
+            'grid' => self::build_date_grid(
+                $rows,
+                (int) $payload['start'],
+                (int) $payload['end'],
+                $timezone,
+                (int) $payload['coveredfrom'],
+                $coveredto
+            ),
         ];
     }
 
@@ -140,8 +146,14 @@ final class calendar {
         if (!snapshot::available() && !snapshot::building()) {
             return self::grid_payload_uncached($course, $start, $end, $groupid);
         }
-        return snapshot::fetch('calgrid', $course, $start, $end, $groupid,
-            fn() => self::grid_payload_uncached($course, $start, $end, $groupid));
+        return snapshot::fetch(
+            'calgrid',
+            $course,
+            $start,
+            $end,
+            $groupid,
+            fn() => self::grid_payload_uncached($course, $start, $end, $groupid)
+        );
     }
 
     /**
@@ -228,8 +240,14 @@ final class calendar {
         if (!snapshot::available() && !snapshot::building()) {
             return self::daily_trend_uncached($course, $start, $end, $groupid);
         }
-        return snapshot::fetch('caltrend', $course, $start, $end, $groupid,
-            fn() => self::daily_trend_uncached($course, $start, $end, $groupid));
+        return snapshot::fetch(
+            'caltrend',
+            $course,
+            $start,
+            $end,
+            $groupid,
+            fn() => self::daily_trend_uncached($course, $start, $end, $groupid)
+        );
     }
 
     /**
@@ -320,8 +338,14 @@ final class calendar {
      * @param int $coveredto Aggregation watermark: hours at or after it are not aggregated yet.
      * @return array List of {date: 'Y-m-d', dow: int, cells: {hour: int, nodata: bool, count: int}[]}.
      */
-    private static function build_date_grid(iterable $rows, int $start, int $end, \DateTimeZone $timezone,
-            int $coveredfrom = 0, int $coveredto = 0): array {
+    private static function build_date_grid(
+        iterable $rows,
+        int $start,
+        int $end,
+        \DateTimeZone $timezone,
+        int $coveredfrom = 0,
+        int $coveredto = 0
+    ): array {
         $bydate = [];
         foreach ($rows as $row) {
             $moment = (new \DateTimeImmutable('@' . $row->hourstart))->setTimezone($timezone);

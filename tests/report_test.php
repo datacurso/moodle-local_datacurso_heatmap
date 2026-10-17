@@ -426,10 +426,16 @@ final class report_test extends \advanced_testcase {
 
         $this->assertFalse($matrix['suppressed']);
         $this->assertSame(3, $matrix['population']);
-        $this->assertSame(3, $matrix['metrics'][$activity->cmid]['reach'],
-            'All three students must be counted, not just one surviving a first-column key collision.');
-        $this->assertSame(9, $matrix['metrics'][$activity->cmid]['views'],
-            'Views must be the SUM across all three students (2 + 3 + 4), not one student\'s value.');
+        $this->assertSame(
+            3,
+            $matrix['metrics'][$activity->cmid]['reach'],
+            'All three students must be counted, not just one surviving a first-column key collision.'
+        );
+        $this->assertSame(
+            9,
+            $matrix['metrics'][$activity->cmid]['views'],
+            'Views must be the SUM across all three students (2 + 3 + 4), not one student\'s value.'
+        );
     }
 
     /**
@@ -478,10 +484,16 @@ final class report_test extends \advanced_testcase {
             $matrix = report::matrix($course, time() - 60, time() + 60);
 
             $this->assertFalse($matrix['suppressed']);
-            $this->assertSame(3, $matrix['metrics'][$activity->cmid]['reach'],
-                'All three students must be counted, not just one surviving a first-column key collision.');
-            $this->assertSame(array_sum($clickcounts), $matrix['metrics'][$activity->cmid]['clicks'],
-                'Clicks must be the SUM across all three students (1 + 2 + 3), not one student\'s value.');
+            $this->assertSame(
+                3,
+                $matrix['metrics'][$activity->cmid]['reach'],
+                'All three students must be counted, not just one surviving a first-column key collision.'
+            );
+            $this->assertSame(
+                array_sum($clickcounts),
+                $matrix['metrics'][$activity->cmid]['clicks'],
+                'Clicks must be the SUM across all three students (1 + 2 + 3), not one student\'s value.'
+            );
         } finally {
             $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
@@ -529,8 +541,11 @@ final class report_test extends \advanced_testcase {
 
             $this->assertFalse($matrix['suppressed']);
             $this->assertSame(1001, $matrix['population']);
-            $this->assertSame(1, $matrix['metrics'][$activity->cmid]['clicks'],
-                'The last-created student\'s click must survive, regardless of which 1000-id chunk they fall in.');
+            $this->assertSame(
+                1,
+                $matrix['metrics'][$activity->cmid]['clicks'],
+                'The last-created student\'s click must survive, regardless of which 1000-id chunk they fall in.'
+            );
         } finally {
             $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }
@@ -573,8 +588,11 @@ final class report_test extends \advanced_testcase {
             $bundle = report::matrix_bundle($course, time() - 60, time() + 60);
 
             $this->assertSame(1001, $bundle['all']['population']);
-            $this->assertSame(1, $bundle['all']['metrics'][$activity->cmid]['clicks'],
-                'The last-created student\'s click must survive the chunked union query.');
+            $this->assertSame(
+                1,
+                $bundle['all']['metrics'][$activity->cmid]['clicks'],
+                'The last-created student\'s click must survive the chunked union query.'
+            );
         } finally {
             $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
         }

@@ -180,7 +180,6 @@ final class xlsx_writer {
                 $row++;
             }
         }
-
     }
 
     /**

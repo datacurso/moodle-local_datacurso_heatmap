@@ -108,8 +108,10 @@ final class purge_logs_test extends \advanced_testcase {
         $deleted = (new purge_logs())->purge_before($cutoff);
 
         $this->assertSame(1, $deleted);
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $ids[1]]),
-            'The not-yet-aggregated row above the raw watermark must survive purge.');
+        $this->assertTrue(
+            $DB->record_exists('local_datacurso_heatmap_logs', ['id' => $ids[1]]),
+            'The not-yet-aggregated row above the raw watermark must survive purge.'
+        );
     }
 
     /** A row old enough by the clock and id, but not yet inside a closed hour, also survives. */

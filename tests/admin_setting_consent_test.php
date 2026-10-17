@@ -80,7 +80,9 @@ final class admin_setting_consent_test extends \advanced_testcase {
     public function test_switch_write_refuses_below_required_version(): void {
         global $CFG;
         $setting = new setting_consent_switch(
-            'local_datacurso_heatmap/consentenabled', 'Habilitar', 'desc'
+            'local_datacurso_heatmap/consentenabled',
+            'Habilitar',
+            'desc'
         );
 
         set_config('version', consent::REQUIRED_VERSION - 1, 'local_datacurso_heatmap');

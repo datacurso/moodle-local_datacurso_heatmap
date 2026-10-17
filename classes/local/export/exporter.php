@@ -296,8 +296,16 @@ final class exporter {
         $legend = self::legend_with_nodata($ctx['legendswatches'] ?? []);
 
         $mapsection = new section(
-            'map', get_string('export:sheet:map', 'local_datacurso_heatmap'),
-            $columns, $rows, 1, [1, 2], $emptytext, false, $legend, 0.0,
+            'map',
+            get_string('export:sheet:map', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            [1, 2],
+            $emptytext,
+            false,
+            $legend,
+            0.0,
             (string) ($ctx['legendunit'] ?? '')
         );
 
@@ -434,8 +442,16 @@ final class exporter {
 
         $legend = self::legend_with_nodata($ctx['legendswatches'] ?? []);
         $calendarsection = new section(
-            'calendar', get_string('export:sheet:calendar', 'local_datacurso_heatmap'),
-            $columns, $rows, 1, [1, 1], $emptytext, false, $legend, 4.6,
+            'calendar',
+            get_string('export:sheet:calendar', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            [1, 1],
+            $emptytext,
+            false,
+            $legend,
+            4.6,
             (string) ($ctx['legendunit'] ?? get_string('unitlabel:calendar:date', 'local_datacurso_heatmap'))
         );
 
@@ -462,14 +478,24 @@ final class exporter {
         ];
         if ($rawtrend === null || empty($rawtrend['available'])) {
             return new section(
-                'trend', get_string('export:sheet:trend', 'local_datacurso_heatmap'), $columns, [],
-                1, null, get_string('nodata', 'local_datacurso_heatmap')
+                'trend',
+                get_string('export:sheet:trend', 'local_datacurso_heatmap'),
+                $columns,
+                [],
+                1,
+                null,
+                get_string('nodata', 'local_datacurso_heatmap')
             );
         }
         if (!empty($rawtrend['suppressed'])) {
             return new section(
-                'trend', get_string('export:sheet:trend', 'local_datacurso_heatmap'), $columns, [],
-                1, null, get_string('calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size())
+                'trend',
+                get_string('export:sheet:trend', 'local_datacurso_heatmap'),
+                $columns,
+                [],
+                1,
+                null,
+                get_string('calendar:suppressed', 'local_datacurso_heatmap', config::min_cohort_size())
             );
         }
         $rows = array_map(
@@ -565,7 +591,13 @@ final class exporter {
             $sections[] = self::compare_kpi_section($ctx['kpi'] ?? []);
         }
         $sections[] = new section(
-            'compare', get_string('export:sheet:compare', 'local_datacurso_heatmap'), $columns, $rows, 1, [1, 3], $emptytext
+            'compare',
+            get_string('export:sheet:compare', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            [1, 3],
+            $emptytext
         );
         $sections[] = self::filtros_section($headerlines);
 
@@ -717,7 +749,13 @@ final class exporter {
         }
 
         $findingssection = new section(
-            'findings', get_string('export:sheet:findings', 'local_datacurso_heatmap'), $columns, $rows, 1, null, $emptytext
+            'findings',
+            get_string('export:sheet:findings', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            null,
+            $emptytext
         );
 
         return new document(

@@ -587,8 +587,14 @@ final class report {
             throw new \moodle_exception('invaliddates', 'local_datacurso_heatmap');
         }
         self::require_group_scope($course, $groupid);
-        return snapshot::fetch('matrix', $course, $start, $end, $groupid,
-            fn() => self::matrix_bundle_uncached($course, $start, $end, $groupid));
+        return snapshot::fetch(
+            'matrix',
+            $course,
+            $start,
+            $end,
+            $groupid,
+            fn() => self::matrix_bundle_uncached($course, $start, $end, $groupid)
+        );
     }
 
     /**
@@ -1025,7 +1031,9 @@ final class report {
             foreach ($sets as $name => $set) {
                 if (isset($set[$userid])) {
                     $result[$name][$cmid] = self::add_record_to_metrics(
-                        $result[$name][$cmid] ?? self::empty_metrics(), $record, $frustration
+                        $result[$name][$cmid] ?? self::empty_metrics(),
+                        $record,
+                        $frustration
                     );
                 }
             }

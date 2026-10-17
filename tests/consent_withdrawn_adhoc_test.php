@@ -115,8 +115,10 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
         $this->assertSame(0, $this->rows((int) $gone->id));
         $this->assertSame(2, $this->rows((int) $kept->id));
         foreach ([$a, $b] as $course) {
-            $this->assertGreaterThanOrEqual(1,
-                (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
+            $this->assertGreaterThanOrEqual(
+                1,
+                (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id])
+            );
         }
     }
 
@@ -153,8 +155,10 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
         $this->run_task((int) $user->id);
 
         $this->assertSame(2, $this->rows((int) $user->id));
-        $this->assertGreaterThanOrEqual(1,
-            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id]));
+        $this->assertGreaterThanOrEqual(
+            1,
+            (int) $DB->get_field('local_datacurso_heatmap_crev', 'datarev', ['courseid' => $course->id])
+        );
     }
 
     /** Re-accepted before cron ran: nothing is deleted. */

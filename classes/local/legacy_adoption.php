@@ -110,8 +110,10 @@ final class legacy_adoption {
             return self::new_tables_empty($DB, $dbman) ? self::RESULT_FRESH : self::RESULT_NOOP;
         }
         foreach (self::TABLES as $short) {
-            if ($dbman->table_exists(self::legacy_table($short)) && $dbman->table_exists(self::table($short))
-                    && $DB->record_exists(self::table($short), [])) {
+            if (
+                $dbman->table_exists(self::legacy_table($short)) && $dbman->table_exists(self::table($short))
+                    && $DB->record_exists(self::table($short), [])
+            ) {
                 throw self::guard_failure('table ' . self::table($short) . ' already has rows while ' .
                     self::legacy_table($short) . ' exists; refusing to merge them');
             }
@@ -247,12 +249,19 @@ final class legacy_adoption {
     private static function migrate_role_capabilities(moodle_database $db): void {
         $select = $db->sql_like('capability', ':prefix');
         $params = ['prefix' => $db->sql_like_escape(self::legacy_capability_prefix()) . '%'];
-        $rows = $db->get_recordset_select('role_capabilities', $select, $params, 'id',
-            'id, contextid, roleid, capability');
+        $rows = $db->get_recordset_select(
+            'role_capabilities',
+            $select,
+            $params,
+            'id',
+            'id, contextid, roleid, capability'
+        );
         foreach ($rows as $row) {
             $newname = self::new_capability($row->capability);
-            if ($db->record_exists('role_capabilities', ['contextid' => $row->contextid, 'roleid' => $row->roleid,
-                    'capability' => $newname])) {
+            if (
+                $db->record_exists('role_capabilities', ['contextid' => $row->contextid, 'roleid' => $row->roleid,
+                    'capability' => $newname])
+            ) {
                 $db->delete_records('role_capabilities', ['id' => $row->id]);
                 continue;
             }
@@ -299,8 +308,13 @@ final class legacy_adoption {
         }
         self::invalidate_config('message');
 
-        $rows = $db->get_recordset_select('user_preferences', $db->sql_like('name', ':pattern'), $params, 'id',
-            'id, userid, name');
+        $rows = $db->get_recordset_select(
+            'user_preferences',
+            $db->sql_like('name', ':pattern'),
+            $params,
+            'id',
+            'id, userid, name'
+        );
         foreach ($rows as $row) {
             $newname = str_replace($legacy, $new, $row->name);
             if ($db->record_exists('user_preferences', ['userid' => $row->userid, 'name' => $newname])) {
@@ -486,8 +500,11 @@ final class legacy_adoption {
         $frustkind->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
         $frustkind->add_key('courseid', XMLDB_KEY_FOREIGN, ['courseid'], 'course', ['id']);
         $frustkind->add_key('cmid', XMLDB_KEY_FOREIGN, ['cmid'], 'course_modules', ['id']);
-        $frustkind->add_index('courseid-cmid-day-elementkind', XMLDB_INDEX_UNIQUE,
-            ['courseid', 'cmid', 'day', 'elementkind']);
+        $frustkind->add_index(
+            'courseid-cmid-day-elementkind',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'cmid', 'day', 'elementkind']
+        );
         $frustkind->add_index('day', XMLDB_INDEX_NOTUNIQUE, ['day']);
         if (!$dbman->table_exists($frustkind)) {
             $dbman->create_table($frustkind);
@@ -540,8 +557,11 @@ final class legacy_adoption {
     private static function reorder_daily_covering_index(database_manager $dbman): void {
         $daily = new xmldb_table(self::table('daily'));
 
-        $oldcombined = new xmldb_index('courseid-cmid-userid-day', XMLDB_INDEX_UNIQUE,
-            ['courseid', 'cmid', 'userid', 'day']);
+        $oldcombined = new xmldb_index(
+            'courseid-cmid-userid-day',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'cmid', 'userid', 'day']
+        );
         if ($dbman->index_exists($daily, $oldcombined)) {
             $dbman->drop_index($daily, $oldcombined);
         }
@@ -551,8 +571,11 @@ final class legacy_adoption {
             $dbman->drop_index($daily, $olddayonly);
         }
 
-        $newcombined = new xmldb_index('courseid-day-cmid-userid', XMLDB_INDEX_UNIQUE,
-            ['courseid', 'day', 'cmid', 'userid']);
+        $newcombined = new xmldb_index(
+            'courseid-day-cmid-userid',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'day', 'cmid', 'userid']
+        );
         if (!$dbman->index_exists($daily, $newcombined)) {
             $dbman->add_index($daily, $newcombined);
         }
@@ -582,8 +605,11 @@ final class legacy_adoption {
         $snap->add_field('buildms', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $snap->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
         $snap->add_key('courseid', XMLDB_KEY_FOREIGN, ['courseid'], 'course', ['id']);
-        $snap->add_index('courseid-groupid-viewkey-variant', XMLDB_INDEX_UNIQUE,
-            ['courseid', 'groupid', 'viewkey', 'variant']);
+        $snap->add_index(
+            'courseid-groupid-viewkey-variant',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'groupid', 'viewkey', 'variant']
+        );
         $snap->add_index('builtat', XMLDB_INDEX_NOTUNIQUE, ['builtat']);
         if (!$dbman->table_exists($snap)) {
             $dbman->create_table($snap);
@@ -672,7 +698,11 @@ final class legacy_adoption {
      * @return \moodle_exception
      */
     private static function guard_failure(string $reason): \moodle_exception {
-        return new \moodle_exception('generalexceptionmessage', 'error', '',
-            self::COMPONENT . ' cannot adopt the legacy ' . self::LEGACY . ' install: ' . $reason);
+        return new \moodle_exception(
+            'generalexceptionmessage',
+            'error',
+            '',
+            self::COMPONENT . ' cannot adopt the legacy ' . self::LEGACY . ' install: ' . $reason
+        );
     }
 }

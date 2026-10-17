@@ -264,10 +264,15 @@ class provider implements
         $lastid = 0;
         $page = 1;
         do {
-            $records = $DB->get_records_select('local_datacurso_heatmap_logs',
+            $records = $DB->get_records_select(
+                'local_datacurso_heatmap_logs',
                 'courseid = :courseid AND userid = :userid AND id > :lastid',
                 ['courseid' => $context->instanceid, 'userid' => $userid, 'lastid' => $lastid],
-                'id ASC', '*', 0, self::EXPORT_BATCH_SIZE);
+                'id ASC',
+                '*',
+                0,
+                self::EXPORT_BATCH_SIZE
+            );
             if (!$records) {
                 break;
             }
@@ -300,10 +305,15 @@ class provider implements
         $lastid = 0;
         $page = 1;
         do {
-            $records = $DB->get_records_select(self::DAILY_TABLE,
+            $records = $DB->get_records_select(
+                self::DAILY_TABLE,
                 'courseid = :courseid AND userid = :userid AND id > :lastid',
                 ['courseid' => $context->instanceid, 'userid' => $userid, 'lastid' => $lastid],
-                'id ASC', '*', 0, self::EXPORT_BATCH_SIZE);
+                'id ASC',
+                '*',
+                0,
+                self::EXPORT_BATCH_SIZE
+            );
             if (!$records) {
                 break;
             }
@@ -423,7 +433,10 @@ class provider implements
         }
         if (self::interventions_tables_exist()) {
             $interventionids = $DB->get_fieldset_select(
-                self::INTERVENTIONS_TABLE, 'id', 'courseid = :courseid', ['courseid' => $context->instanceid]
+                self::INTERVENTIONS_TABLE,
+                'id',
+                'courseid = :courseid',
+                ['courseid' => $context->instanceid]
             );
             if ($interventionids) {
                 $DB->delete_records_list(self::INTRECIP_TABLE, 'interventionid', $interventionids);
@@ -465,25 +478,33 @@ class provider implements
         if ($context->contextlevel !== CONTEXT_COURSE) {
             return;
         }
-        $userlist->add_from_sql('userid',
+        $userlist->add_from_sql(
+            'userid',
             'SELECT DISTINCT userid FROM {local_datacurso_heatmap_logs} WHERE courseid = :courseid',
-            ['courseid' => $context->instanceid]);
+            ['courseid' => $context->instanceid]
+        );
         if (self::daily_table_exists()) {
-            $userlist->add_from_sql('userid',
+            $userlist->add_from_sql(
+                'userid',
                 'SELECT DISTINCT userid FROM {' . self::DAILY_TABLE . '} WHERE courseid = :courseid',
-                ['courseid' => $context->instanceid]);
+                ['courseid' => $context->instanceid]
+            );
         }
         if (self::interventions_tables_exist()) {
-            $userlist->add_from_sql('userid',
+            $userlist->add_from_sql(
+                'userid',
                 'SELECT DISTINCT senderid AS userid FROM {' . self::INTERVENTIONS_TABLE . '}
                   WHERE courseid = :courseid AND senderid <> 0',
-                ['courseid' => $context->instanceid]);
-            $userlist->add_from_sql('userid',
+                ['courseid' => $context->instanceid]
+            );
+            $userlist->add_from_sql(
+                'userid',
                 'SELECT DISTINCT ir.userid
                    FROM {' . self::INTRECIP_TABLE . '} ir
                    JOIN {' . self::INTERVENTIONS_TABLE . '} iv ON iv.id = ir.interventionid
                   WHERE iv.courseid = :courseid',
-                ['courseid' => $context->instanceid]);
+                ['courseid' => $context->instanceid]
+            );
         }
     }
 
