@@ -150,7 +150,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
         $today = $now - ($now % DAYSECS);
         $beforeday = $today - (2 * DAYSECS);
 
-        // "dropped": both students reached it BEFORE (100% reach), neither reaches it AFTER (0%
+        // Note: "dropped": both students reached it BEFORE (100% reach), neither reaches it AFTER (0%
         // reach) -- a 100pp drop, comfortably past the 20pp threshold.
         foreach ([$studenta, $studentb] as $student) {
             $DB->insert_record('local_datacurso_heatmap_daily', (object) [
@@ -159,7 +159,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
                 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
             ]);
         }
-        // "steady": reached by both students in BOTH periods -- 0pp drop.
+        // Note: "steady": reached by both students in BOTH periods -- 0pp drop.
         foreach ([$beforeday, $today] as $day) {
             foreach ([$studenta, $studentb] as $student) {
                 $DB->insert_record('local_datacurso_heatmap_daily', (object) [

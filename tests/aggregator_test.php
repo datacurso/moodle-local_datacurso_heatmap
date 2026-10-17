@@ -441,7 +441,7 @@ final class aggregator_test extends \advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $old = time() - self::SAFETY_MARGIN - 100;
         $this->create_raw_logs($course, $user, array_fill(0, 2500, $old));
-        // `id` is an opaque auto-increment value (PHPUnit deliberately jumps it between tests,
+        // Note: `id` is an opaque auto-increment value (PHPUnit deliberately jumps it between tests,
         // and a production table need not start at 1 either), so every boundary below is asserted
         // relative to the actually-allocated starting id rather than a hardcoded row count.
         $firstid = (int) $DB->get_field_sql(
@@ -490,9 +490,9 @@ final class aggregator_test extends \advanced_testcase {
         $hourstart = $flooredsafe - HOURSECS;
         state::set('wm_hour', $hourstart);
 
-        // user1: two 'time' events in the closed hour (30s each = 60s).
+        // User1: two 'time' events in the closed hour (30s each = 60s).
         $this->create_raw_logs($course, $user1, [$hourstart + 10, $hourstart + 20], 'time', null, 30.0);
-        // user2: one 'time' event in the same closed hour (15s).
+        // User2: one 'time' event in the same closed hour (15s).
         $this->create_raw_logs($course, $user2, [$hourstart + 30], 'time', null, 15.0);
 
         $this->assertTrue(aggregator::run(time() + 5));

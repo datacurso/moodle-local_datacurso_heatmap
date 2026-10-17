@@ -117,7 +117,8 @@ function local_datacurso_heatmap_extend_navigation_course(
 }
 
 /**
- * Add the institutional view to a category's own settings navigation. Off entirely while the kill switch is off, or for anyone without
+ * Add the institutional view to a category's own settings navigation. Off entirely while the kill switch is off, or
+ * for anyone without
  * {@see \local_datacurso_heatmap\local\institutional\rollup::CAPABILITY} in that category context
  * -- which, until the release commit registers the capability, is nobody: {@see has_capability()}
  * returns false for an unknown capability, so this node stays hidden pre-release without any extra

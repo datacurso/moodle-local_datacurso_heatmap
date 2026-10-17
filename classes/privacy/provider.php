@@ -357,7 +357,7 @@ class provider implements
                 'cmid' => (int) $record->cmid,
                 'criterion' => $record->criterion,
                 'criteriondata' => $record->criteriondata,
-                // get_records() returns raw DB values: MySQL/MariaDB hand these back as PHP strings
+                // Note: get_records() returns raw DB values: MySQL/MariaDB hand these back as PHP strings
                 // for integer columns, so exported data would carry '3' instead of 3. Cast
                 // explicitly, same convention as every other numeric field this plugin reads out of
                 // the database (e.g. report::fold_matrix_rows()).
@@ -385,7 +385,7 @@ class provider implements
      */
     private static function export_intrecip(\context $context, int $userid): void {
         global $DB;
-        // ir.id must be the leading (and unique) column: get_records_sql() keys its result array
+        // Note: ir.id must be the leading (and unique) column: get_records_sql() keys its result array
         // on the first selected column, and ir.returnedat is null for every still-open row, so
         // keying on it would silently collapse two or more open recipients into one row.
         $sql = 'SELECT ir.id, ir.returnedat, iv.cmid, iv.criterion, iv.timecreated

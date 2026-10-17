@@ -47,7 +47,7 @@ try {
     $course = get_course($courseid);
     require_login($course, false, null, false, true);
     require_sesskey();
-    // fix/pending-inline: release the session write lock BEFORE any capability check or the
+    // Pending-inline fix: release the session write lock BEFORE any capability check or the
     // (possibly multi-second) inline build below. This endpoint never writes to $SESSION, so
     // holding the lock only serialises every other request from the same user (another tab poll,
     // a page load) behind this one -- reproducing the exact "stuck" symptom this branch fixes.

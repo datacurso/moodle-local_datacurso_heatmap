@@ -218,7 +218,10 @@ final class institutional_page implements \renderable, \templatable {
                 'id' => $child['id'],
                 'name' => $child['name'],
                 'kpis' => $this->kpis_context(rollup::kpis($child['sums'], $k)),
-                'url' => (new \moodle_url('/local/datacurso_heatmap/institutional.php', ['categoryid' => $child['id']]))->out(false),
+                'url' => (new \moodle_url(
+                    '/local/datacurso_heatmap/institutional.php',
+                    ['categoryid' => $child['id']],
+                ))->out(false),
             ];
         }
         return $rows;

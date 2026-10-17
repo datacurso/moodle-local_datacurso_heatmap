@@ -30,7 +30,7 @@
  */
 
 require_once(__DIR__ . '/../../config.php');
-require_once($CFG->libdir . '/filelib.php'); // send_file() below.
+require_once($CFG->libdir . '/filelib.php'); // Needed by send_file() below.
 
 use local_datacurso_heatmap\local\export\request;
 use local_datacurso_heatmap\local\view_state;
@@ -50,7 +50,10 @@ $course = get_course($courseid);
 require_login($course);
 $context = context_course::instance($courseid);
 
-$PAGE->set_url(new moodle_url('/local/datacurso_heatmap/export.php', ['courseid' => $courseid, 'tab' => $tab, 'format' => $format]));
+$PAGE->set_url(new moodle_url(
+    '/local/datacurso_heatmap/export.php',
+    ['courseid' => $courseid, 'tab' => $tab, 'format' => $format],
+));
 $PAGE->set_context($context);
 
 $result = request::handle($course, $tab, $format);

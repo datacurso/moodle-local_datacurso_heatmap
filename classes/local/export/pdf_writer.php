@@ -57,7 +57,7 @@ final class pdf_writer {
      * @return void
      */
     public static function write(document $document, string $path): void {
-        // \pdf (TCPDF wrapper) is a legacy global core never autoloads; pull it in explicitly,
+        // Note: \pdf (TCPDF wrapper) is a legacy global core never autoloads; pull it in explicitly,
         // same convention as {@see workbook::require_core_library()}.
         global $CFG;
         require_once($CFG->libdir . '/pdflib.php');

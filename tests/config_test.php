@@ -131,7 +131,8 @@ final class config_test extends \advanced_testcase {
     }
 
     /**
-     * aggregate_batch and aggregate_timelimit are read and clamped like the other integer  settings, defaulting to the P0 batching design values when unset.
+     * aggregate_batch and aggregate_timelimit are read and clamped like the other integer settings, defaulting to the
+     * P0 batching design values when unset.
      */
     public function test_aggregate_batch_and_timelimit_clamped(): void {
         $this->resetAfterTest();

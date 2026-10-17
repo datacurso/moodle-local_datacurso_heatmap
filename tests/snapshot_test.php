@@ -91,7 +91,14 @@ final class snapshot_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []],
+        );
 
         course_revision::bump([$course->id]);
         snapshot::reset_request_state();
@@ -104,12 +111,25 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertSame(0, $calls, 'stale must serve the OLD payload, not recompute inline');
         $this->assertSame(1, $result['population']);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(
+            1,
+            $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']),
+        );
 
         // A second stale hit for the SAME key must not queue a second adhoc task (dedupe).
         snapshot::reset_request_state();
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 3, 'suppressed' => false, 'metrics' => []]);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 3, 'suppressed' => false, 'metrics' => []],
+        );
+        $this->assertCount(
+            1,
+            $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']),
+        );
     }
 
     /**
@@ -120,7 +140,14 @@ final class snapshot_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []],
+        );
 
         $DB->set_field('course', 'cacherev', ((int) $course->cacherev) + 1, ['id' => $course->id]);
         $course = get_course($course->id);
@@ -142,7 +169,14 @@ final class snapshot_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []],
+        );
 
         // Directly corrupt the stored window to simulate "yesterday's last30" (same viewkey id,
         // different concrete window).
@@ -191,7 +225,10 @@ final class snapshot_test extends \advanced_testcase {
         $this->assertSame(0, $calls, 'a v1 row is served, not recomputed inline');
         $this->assertSame([['type' => 'v1']], $result);
         $this->assertTrue(snapshot::served()['findings:last30']['stale']);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(
+            1,
+            $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']),
+        );
     }
 
     /**
@@ -202,7 +239,14 @@ final class snapshot_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $window = $this->last30_window($course);
-        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []]);
+        snapshot::fetch(
+            'matrix',
+            $course,
+            $window['start'],
+            $window['end'],
+            0,
+            fn() => ['population' => 1, 'suppressed' => false, 'metrics' => []],
+        );
 
         $DB->set_field('local_datacurso_heatmap_snap', 'settingshash', 'deadbeef', ['courseid' => $course->id]);
         snapshot::reset_request_state();
@@ -265,7 +309,10 @@ final class snapshot_test extends \advanced_testcase {
             }
             $this->assertTrue($threw);
             $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
-            $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
+            $this->assertCount(
+                1,
+                $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']),
+            );
         } finally {
             $held->release();
         }
@@ -295,7 +342,10 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertTrue($threw);
         $this->assertSame(0, $calls);
-        $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
+        $this->assertCount(
+            1,
+            $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']),
+        );
     }
 
     /**
@@ -336,7 +386,10 @@ final class snapshot_test extends \advanced_testcase {
             return [];
         });
 
-        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'viewkey' => 'cohortmeta:-']));
+        $this->assertTrue($DB->record_exists(
+            'local_datacurso_heatmap_snap',
+            ['courseid' => $course->id, 'viewkey' => 'cohortmeta:-'],
+        ));
         $this->assertSame(0, $calls);
     }
 

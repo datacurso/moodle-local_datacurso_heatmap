@@ -120,7 +120,7 @@ final class intervention {
             throw new \moodle_exception('invalidinterventiontarget', 'local_datacurso_heatmap');
         }
 
-        // report::group_filter() enforces the exact same "separate groups + no accessallgroups"
+        // Note: report::group_filter() enforces the exact same "separate groups + no accessallgroups"
         // restriction the report itself already applies, and throws on a group id the teacher
         // cannot see -- reused here rather than re-implemented.
         $filter = report::group_filter($course, $groupid);

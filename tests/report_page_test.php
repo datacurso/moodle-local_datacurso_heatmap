@@ -101,7 +101,11 @@ final class report_page_test extends \advanced_testcase {
             $this->finding('coldactivity', (int) $pageb->cmid, 'Low recent activity: 4 views, 17% of the course median (23.0).'),
         ];
         $extra['rawtrendfindings'] = [
-            $this->finding('trend', (int) $pagea->cmid, 'Reach dropped 24 percentage points, from 60% to 36%, between the two selected ranges.'),
+            $this->finding(
+                'trend',
+                (int) $pagea->cmid,
+                'Reach dropped 24 percentage points, from 60% to 36%, between the two selected ranges.',
+            ),
         ];
 
         $page = new report_page($course, 'alcance', 'all', 0, $extra);
@@ -468,7 +472,8 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * "Same colour = same meaning regardless of the dates": the "tiempo" metric's colour bucket must depend ONLY on its own fixed, absolute
+     * "Same colour = same meaning regardless of the dates": the "tiempo" metric's colour bucket must depend ONLY on
+     * its own fixed, absolute
      * minute thresholds -- never on the current range's own observed maximum. Two cms with the SAME
      * real average time must land in the SAME bucket, even though one of them shares the page with
      * a much busier cm that would previously have pulled the range's own maximum (and therefore
@@ -487,13 +492,13 @@ final class report_page_test extends \advanced_testcase {
         $now = time();
         $day = $now - ($now % DAYSECS);
 
-        // "quiet": one student, 6 real minutes on task (falls in the "5-15 min" bucket, #3).
+        // Note: "quiet": one student, 6 real minutes on task (falls in the "5-15 min" bucket, #3).
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $quiet->cmid, 'userid' => $student->id, 'day' => $day,
             'clicks' => 0, 'seconds' => 6 * 60, 'maxscroll' => 0, 'views' => 1,
             'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
         ]);
-        // "busy": same student, a much longer 200 real minutes on task -- large enough that the OLD
+        // Note: "busy": same student, a much longer 200 real minutes on task -- large enough that the OLD
         // range-relative normalisation would have pulled "quiet"'s own level/bucket down.
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $busy->cmid, 'userid' => $student->id, 'day' => $day,
@@ -509,7 +514,7 @@ final class report_page_test extends \advanced_testcase {
         foreach ($context['sections'][0]['children'] as $child) {
             $cms[$child['cmid']] = $child;
         }
-        // currentlevelbucket reflects the currently selected metric ('tiempo' here). Under the OLD
+        // Note: currentlevelbucket reflects the currently selected metric ('tiempo' here). Under the OLD
         // range-relative normalisation, 6 minutes next to a 200-minute cm would have quantized to
         // bucket 1 (roughly 3% of the range's own observed maximum); the fixed scale instead always
         // reads 6 real minutes as the "5-15 min" bucket -- bucket #3 now that
@@ -708,7 +713,11 @@ final class report_page_test extends \advanced_testcase {
         $this->assertCount(6, $calendar['legendswatches'], 'The calendar legend must have 6 buckets.');
         $this->assertSame([1, 2, 3, 4, 5, 6], array_column($calendar['legendswatches'], 'bucket'));
         $this->assertTrue($calendar['hastrend']);
-        $this->assertNotSame('', $calendar['trendchart'], 'The trend chart must be pre-rendered HTML, not left for the template to build.');
+        $this->assertNotSame(
+            '',
+            $calendar['trendchart'],
+            'The trend chart must be pre-rendered HTML, not left for the template to build.',
+        );
     }
 
     /**
@@ -719,7 +728,14 @@ final class report_page_test extends \advanced_testcase {
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
 
-        $rawcalendar = ['available' => true, 'suppressed' => true, 'population' => 2, 'timezone' => '', 'mode' => 'date', 'grid' => []];
+        $rawcalendar = [
+            'available' => true,
+            'suppressed' => true,
+            'population' => 2,
+            'timezone' => '',
+            'mode' => 'date',
+            'grid' => [],
+        ];
         $rawcalendartrend = ['available' => true, 'suppressed' => true, 'population' => 2, 'days' => []];
 
         $extra = $this->base_extra(time() - 60, time() + 60);

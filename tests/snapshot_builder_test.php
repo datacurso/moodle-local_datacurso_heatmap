@@ -222,7 +222,7 @@ final class snapshot_builder_test extends \advanced_testcase {
         $unviewed = $this->getDataGenerator()->create_course();
         course_revision::bump([$viewed->id, $unviewed->id]);
         course_revision::touch_viewed($viewed->id);
-        // $unviewed has datarev/dirty but no lastviewed at all: never a prebuild candidate.
+        // Note: $unviewed has datarev/dirty but no lastviewed at all: never a prebuild candidate.
 
         $built = snapshot_builder::run_stage(time() + 60);
 
@@ -337,8 +337,8 @@ final class snapshot_builder_test extends \advanced_testcase {
         $this->assertSame(['inst:last30', 'inst:prev30'], $left);
     }
 
-    // ---- build_single_key(): shared single-key rebuild (fix/pending-inline extracted this out of
-    // snapshot_build_adhoc so snapshot::status() can reuse the exact same rebuild inline on-request). ----
+    // Section: build_single_key(): shared single-key rebuild (fix/pending-inline extracted this out of
+    // snapshot_build_adhoc so snapshot::status() can reuse the exact same rebuild inline on-request).
 
     /**
      * A malformed/missing viewkey is a clean no-op: false, nothing persisted.

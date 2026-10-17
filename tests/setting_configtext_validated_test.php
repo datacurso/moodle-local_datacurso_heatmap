@@ -21,7 +21,8 @@ use local_datacurso_heatmap\local\config;
 /**
  * Wires an arbitrary validator into a plain {@see \admin_setting_configtext}, since core's own
  * class has no `set_validate_function()` (unlike admin_setting_configselect/configduration).
- * Used to finally connect {@see config::validate_aggretentiondays()} -- documented from the start, but never actually called from any admin_setting until this class existed.
+ * Used to finally connect {@see config::validate_aggretentiondays()} -- documented from the start, but never actually
+ * called from any admin_setting until this class existed.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -50,7 +51,8 @@ final class setting_configtext_validated_test extends \advanced_testcase {
      * `aggretentiondays` is a real, registered admin_setting (settings.php), so a fresh
      * site already has `admin_apply_default_settings()`'s own default (365,
      * {@see config::DEFAULT_AGGREGATE_RETENTION_DAYS}) written to config from install -- this test
-     * predates that registration ever actually running through PHPUnit and assumed "never written to config" meant `get_config()` returns false/unset. The
+     * predates that registration ever actually running through PHPUnit and assumed "never written to config" meant
+     * `get_config()` returns false/unset. The
      * correct assertion is that a rejected write leaves the value exactly where it already was
      * (the real default), never advancing to the rejected one.
      */

@@ -178,7 +178,7 @@ final class report_page implements \renderable, \templatable {
             $this->extra['calnoaccess']
         );
 
-        // `mapfilters`/`cmpfilters`/`fndfilters` (view.php) stay in `$this->extra` and merge in
+        // Note: `mapfilters`/`cmpfilters`/`fndfilters` (view.php) stay in `$this->extra` and merge in
         // via the `+` below, unchanged -- report.mustache/compare.mustache/findings.mustache are
         // all included UNSCOPED (this class's own top level IS their own template's root context),
         // unlike calendar.mustache above. map_context() already returned its own `mapfilters`
@@ -609,7 +609,8 @@ final class report_page implements \renderable, \templatable {
         // `findingscount` above are kept unchanged for report.mustache's own sidebar tab-count
         // badge, which reads them directly.
         $findingsgroups = [];
-        foreach (['high' => 'finding:group:high', 'warn' => 'finding:group:warn', 'info' => 'finding:group:info'] as $severity => $stringkey) {
+        $severitygroups = ['high' => 'finding:group:high', 'warn' => 'finding:group:warn', 'info' => 'finding:group:info'];
+        foreach ($severitygroups as $severity => $stringkey) {
             $groupfindings = array_values(array_filter(
                 $context['findings'],
                 fn(array $finding): bool => $finding['severity'] === $severity
@@ -795,7 +796,7 @@ final class report_page implements \renderable, \templatable {
             // checked FIRST, before cmid is ever read as "course page".
             $sectionid = $finding['sectionid'] ?? null;
 
-            // cmid 0 is the course page itself for every finding type EXCEPT a section-level one
+            // Note: cmid 0 is the course page itself for every finding type EXCEPT a section-level one
             // (see above) -- that is the only remaining "no cm to resolve a name from" case,
             // alongside a genuinely null cmid (a course-wide finding with no section id either).
             // Without this branch, a trend finding about the course page would fall through to
@@ -1565,7 +1566,7 @@ final class report_page implements \renderable, \templatable {
             }
         }
 
-        // "reach > 0" is NOT a valid "has scroll data" signal -- an activity can be opened by
+        // Note: "reach > 0" is NOT a valid "has scroll data" signal -- an activity can be opened by
         // everyone and still carry zero real scroll samples (a quiz page, or any view too short to
         // cross the tracker's depth>0 threshold). Per the same reasoning already applied in
         // {@see \local_datacurso_heatmap\local\findings::shallow_read()}:
@@ -1674,7 +1675,7 @@ final class report_page implements \renderable, \templatable {
             case 'tiempo':
                 $timereach = (int) ($row['timereach'] ?? 0);
                 $value = $timereach > 0 ? (float) $row['seconds'] / $timereach : 0.0;
-                // report::format_duration(), never raw format_time(), so a
+                // Note: report::format_duration(), never raw format_time(), so a
                 // genuine zero average (no reach at all, or every contributing student's time
                 // rounds to 0s) never displays as core's "now" -- exactly the
                 // "...versus now for at-risk students" bug this call site produced for the cohort

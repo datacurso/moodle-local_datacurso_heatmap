@@ -220,7 +220,10 @@ final class institutional_page_test extends \advanced_testcase {
 
         $this->assertSame(1, $data['coursescount']);
         $row = $data['courses'][0];
-        $this->assertFalse($row['aggregable'], 'population < current k must suppress the row even though its stored status is aggregable');
+        $this->assertFalse(
+            $row['aggregable'],
+            'population < current k must suppress the row even though its stored status is aggregable',
+        );
         $this->assertNull($row['population']);
         $this->assertNull($row['activeusers']);
         $this->assertNull($row['reachpct']);

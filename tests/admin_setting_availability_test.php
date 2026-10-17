@@ -156,7 +156,7 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $error = $setting->write_setting(['mode' => 'hide', 'ids' => [SITEID, $course->id, 999999]]);
 
         $this->assertSame('', $error);
-        // parse_ids() always returns ints; the generator's course id is not guaranteed to already
+        // Note: parse_ids() always returns ints; the generator's course id is not guaranteed to already
         // be one.
         $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datacurso_heatmap', 'courseids')));
     }
@@ -174,7 +174,7 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
         $this->assertSame('', $error);
         $this->assertSame('only', get_config('local_datacurso_heatmap', 'coursemode'));
-        // parse_ids() always returns ints; the generator's course id is not guaranteed to already
+        // Note: parse_ids() always returns ints; the generator's course id is not guaranteed to already
         // be one.
         $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datacurso_heatmap', 'courseids')));
 
@@ -195,7 +195,7 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $error = $setting->write_setting(['mode' => 'all', 'ids' => [$course->id]]);
 
         $this->assertSame('', $error);
-        // parse_ids() always returns ints; the generator's course id is not guaranteed to already
+        // Note: parse_ids() always returns ints; the generator's course id is not guaranteed to already
         // be one.
         $this->assertSame([(int) $course->id], config::parse_ids((string) get_config('local_datacurso_heatmap', 'courseids')));
     }

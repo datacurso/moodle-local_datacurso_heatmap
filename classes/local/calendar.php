@@ -133,7 +133,8 @@ final class calendar {
      */
     public static function grid_payload(\stdClass $course, int $start, int $end, int $groupid = 0): array {
         // Report-snapshots: clamp BEFORE routing through snapshot::fetch(), never inside the
-        // uncached compute closure -- fetch()'s own custom-range classification (a custom range over MAX_INLINE_CUSTOM_DAYS always goes adhoc) must see the SAME
+        // uncached compute closure -- fetch()'s own custom-range classification (a custom range over
+        // MAX_INLINE_CUSTOM_DAYS always goes adhoc) must see the SAME
         // bounded window this method actually builds, or a raw caller skipping view.php's own
         // clamp (report::MAX_CALENDAR_RANGE_DAYS) would get routed to "always adhoc" for a range
         // that is, once clamped, well within the inline-compute limit.
@@ -292,7 +293,7 @@ final class calendar {
         $numdays = (int) round(($end - $start) / DAYSECS);
         $aligned = $start - ($start % DAYSECS);
 
-        // `day` is midnight UTC (see aggregator::stage_daily()'s own $dayexpr), so days are keyed
+        // Note: `day` is midnight UTC (see aggregator::stage_daily()'s own $dayexpr), so days are keyed
         // and iterated in UTC here too, same convention every other daily-table reader in this
         // plugin already relies on -- never re-derived per the teacher's own timezone, which the
         // hourly-based grid above (a DIFFERENT table) already handles separately.

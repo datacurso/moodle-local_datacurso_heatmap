@@ -20,7 +20,7 @@ defined('MOODLE_INTERNAL') || die();
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
-// {@see \MoodleExcelWorkbook} is a legacy global core never autoloads (no PSR-4 namespace, no
+// Note: {@see \MoodleExcelWorkbook} is a legacy global core never autoloads (no PSR-4 namespace, no
 // classmap entry) -- and unlike a plain `new \pdf(...)` call, `extends \MoodleExcelWorkbook`
 // below needs the parent class to exist at CLASS-DECLARATION time, when this file is first
 // included, not merely by the time a method runs. It must therefore be required here, at file

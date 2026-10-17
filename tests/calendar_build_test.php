@@ -183,11 +183,21 @@ final class calendar_build_test extends \advanced_testcase {
         $timezone = \core_date::get_user_timezone_object();
         $today = new \DateTimeImmutable('today', $timezone);
 
-        $result31 = calendar::build($course, $today->modify('-30 days')->getTimestamp(), $today->modify('+1 day')->getTimestamp(), 0);
+        $result31 = calendar::build(
+            $course,
+            $today->modify('-30 days')->getTimestamp(),
+            $today->modify('+1 day')->getTimestamp(),
+            0,
+        );
         $this->assertSame('date', $result31['mode']);
         $this->assertCount(31, $result31['grid']);
 
-        $result32 = calendar::build($course, $today->modify('-31 days')->getTimestamp(), $today->modify('+1 day')->getTimestamp(), 0);
+        $result32 = calendar::build(
+            $course,
+            $today->modify('-31 days')->getTimestamp(),
+            $today->modify('+1 day')->getTimestamp(),
+            0,
+        );
         $this->assertSame('date', $result32['mode']);
         $this->assertCount(31, $result32['grid']);
     }

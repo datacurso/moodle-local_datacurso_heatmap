@@ -171,7 +171,8 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     $summary = implode(' · ', array_values(array_filter([
         $periodctx['rangelabel'],
         $tab['cohort'] !== null ? $cohortlabels[$tab['cohort']] : null,
-        ($groupctx['hasgroups'] && $tab['group']['groupid'] && $groupctx['selectedname'] !== null) ? $groupctx['selectedname'] : null,
+        ($groupctx['hasgroups'] && $tab['group']['groupid'] && $groupctx['selectedname'] !== null)
+            ? $groupctx['selectedname'] : null,
     ], fn($value) => $value !== null && $value !== '')));
     $comparectx = null;
     if ($tabname === 'compare') {
