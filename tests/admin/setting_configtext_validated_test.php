@@ -36,8 +36,7 @@ final class setting_configtext_validated_test extends \advanced_testcase {
      * Moodle's normal PHPUnit bootstrap. Without this, PHP's autoloader fails to declare
      * `local_datacurso_heatmap\admin\setting_configtext_validated` at all (its parent class is
      * missing at declaration time), which surfaced simply as "Class ... not found", not as a
-     * parent-class error. Same convention {@see \local_datacurso_heatmap\local\upgrade_test} already
-     * uses for upgradelib.php.
+     * parent-class error.
      */
     public static function setUpBeforeClass(): void {
         global $CFG;

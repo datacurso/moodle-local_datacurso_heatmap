@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap;
 
 /**
- * 1.0.1 release metadata (version.php).
+ * 1.0.2 release metadata (version.php).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -26,16 +26,16 @@ namespace local_datacurso_heatmap;
  */
 final class version_test extends \advanced_testcase {
     /**
-     * version.php declares a stable 1.0.1 release, supported on Moodle 4.5 and 5.1.
+     * version.php declares a stable 1.0.2 release, supported on Moodle 4.5 and 5.1.
      */
-    public function test_version_declares_stable_1_0_1_release(): void {
+    public function test_version_declares_stable_1_0_2_release(): void {
         $plugin = new \stdClass();
         require(\core_component::get_component_directory('local_datacurso_heatmap') . '/version.php');
 
         $this->assertSame('local_datacurso_heatmap', $plugin->component);
-        $this->assertSame('1.0.1', $plugin->release);
+        $this->assertSame('1.0.2', $plugin->release);
         $this->assertSame(MATURITY_STABLE, $plugin->maturity);
-        $this->assertSame(2026100501, $plugin->version);
+        $this->assertSame(2026101700, $plugin->version);
         $this->assertSame(2024100700, $plugin->requires);
         $this->assertSame([405, 501], $plugin->supported);
     }

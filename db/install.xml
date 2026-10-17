@@ -147,7 +147,7 @@
       <!-- No separate index on userid alone: the KEY userid foreign key above already gets a
            supporting index on that column from the DB layer, and an XMLDB index with the exact
            same field set as an existing key is rejected as a coding_exception, same gotcha
-           already documented for local_datacurso_heatmap_daily's userid key in db/upgrade.php. -->
+           as for local_datacurso_heatmap_daily's userid key. -->
     </TABLE>
     <TABLE NAME="local_datacurso_heatmap_snap" COMMENT="Prebuilt report payloads (matrix/findings/calendar/cohort meta) per course, group, window and variant, so a page view never runs the heavy aggregate queries (report-snapshots, 2026092900). Holds only k-anonymous aggregates, never userids">
       <FIELDS>

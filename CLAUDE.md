@@ -19,9 +19,10 @@ students; administrators get an institutional view by category.
 - Moodle coding style, Moodle APIs, `$DB` with `{table}` names. Minimum Moodle 4.5
   (`2024100700`), supported up to 5.1. No APIs deprecated in 4.x (use the hooks API).
 - Strict TDD: a failing test first.
-- Any change to `db/install.xml`, `db/upgrade.php`, capabilities, tasks, caches, messages,
-  events or services needs a `version.php` bump and its upgrade step in the same change.
-  Settings and language strings do not.
+- The schema lives only in `db/install.xml`; there is no `db/upgrade.php` and no upgrade steps.
+  A schema change needs a `version.php` bump and a reinstall of the plugin (existing sites do
+  not get schema changes on upgrade). Changes to capabilities, tasks, caches, messages, events
+  or services need a `version.php` bump. Settings and language strings do not.
 - Language strings go to both `lang/en` and `lang/es` (neutral Spanish); a test checks parity.
 - AMD modules: edit `amd/src/*.js` and rebuild from the Moodle root with
   `npx grunt amd --root=local/datacurso_heatmap` (Node 22). Commit the `.min.js` together with
