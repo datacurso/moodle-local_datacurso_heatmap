@@ -53,6 +53,12 @@ final class aggregator {
     /** @var int Follow-up window length, in seconds, before an open intervention closes. */
     private const INTERVENTION_FOLLOWUP_SECONDS = 7 * DAYSECS;
 
+    /** @var int Rows read or written per statement by the batch merge. */
+    private const CHUNK = 500;
+
+    /** @var string[] Daily columns a merge adds to. */
+    private const DAILY_SUMS = ['clicks', 'seconds', 'views', 'rageclicks', 'deadclicks'];
+
     /**
      * Run one aggregation cycle: merge raw-log and logstore deltas until there is nothing left to
      * merge before the safety margin, or the deadline is reached, whichever comes first.
@@ -95,7 +101,6 @@ final class aggregator {
             // to merge before the safety margin: that is precisely "caught up", i.e. backfill (or
             // steady-state catch-up) reached the present as far as the safety margin allows.
             $caughtup = !$progress;
-            state::set('backfilldone', $caughtup ? 1 : 0);
 
             $hourlyprogress = self::stage_hourly($safe, $mergedeadline);
             $merged = $merged || $hourlyprogress;
@@ -106,8 +111,11 @@ final class aggregator {
             if ($merged) {
                 state::increment('aggrevision', 1);
             }
-            state::set('lastrun', time());
-            state::set('lastrunduration', time() - $start);
+            state::set_many([
+                'backfilldone' => $caughtup ? 1 : 0,
+                'lastrun' => time(),
+                'lastrunduration' => time() - $start,
+            ]);
 
             if ($snapshots) {
                 // Prebuild snapshots for recently viewed, dirty courses in whatever budget is left.
@@ -519,8 +527,7 @@ final class aggregator {
     private static function stage_raw(int $safe): bool {
         global $DB;
 
-        $wmts = state::get('wm_rawts', 0);
-        $wmid = state::get('wm_rawid', 0);
+        ['wm_rawts' => $wmts, 'wm_rawid' => $wmid] = state::get_many(['wm_rawts', 'wm_rawid']);
         [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsr');
         $rows = $DB->get_records_sql(
             "SELECT id, courseid, COALESCE(cmid, 0) AS cmid, userid, seconds, maxscroll, rageclicks, deadclicks,
@@ -542,38 +549,38 @@ final class aggregator {
         $last = end($rows);
 
         $deltas = [];
+        $merged = [];
         foreach ($rows as $row) {
+            if (
+                (float) $row->seconds != (float) $row->mergedseconds || (int) $row->rageclicks !== (int) $row->mergedrage ||
+                    (int) $row->deadclicks !== (int) $row->mergeddead
+            ) {
+                $merged[(int) $row->id] = [
+                    'mergedseconds' => (float) $row->seconds,
+                    'mergedrage' => (int) $row->rageclicks,
+                    'mergeddead' => (int) $row->deadclicks,
+                ];
+            }
             if (!(int) $row->allowed) {
                 continue;
             }
             $day = (int) $row->timemodified - ((int) $row->timemodified % DAYSECS);
-            $key = $row->courseid . '|' . $row->cmid . '|' . $row->userid . '|' . $day;
-            $delta = $deltas[$key] ?? (object) [
-                'courseid' => (int) $row->courseid, 'cmid' => (int) $row->cmid, 'userid' => (int) $row->userid,
-                'day' => $day, 'clicks' => 0, 'seconds' => 0.0, 'maxscroll' => 0, 'rageclicks' => 0, 'deadclicks' => 0,
-            ];
-            $delta->seconds += max(0.0, (float) $row->seconds - (float) $row->mergedseconds);
-            $delta->maxscroll = max($delta->maxscroll, (int) $row->maxscroll);
-            $delta->rageclicks += max(0, (int) $row->rageclicks - (int) $row->mergedrage);
-            $delta->deadclicks += max(0, (int) $row->deadclicks - (int) $row->mergeddead);
-            $deltas[$key] = $delta;
+            self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $day, [
+                'seconds' => max(0.0, (float) $row->seconds - (float) $row->mergedseconds),
+                'maxscroll' => (int) $row->maxscroll,
+                'rageclicks' => max(0, (int) $row->rageclicks - (int) $row->mergedrage),
+                'deadclicks' => max(0, (int) $row->deadclicks - (int) $row->mergeddead),
+            ]);
         }
-        $deltas = array_values($deltas);
 
         $transaction = $DB->start_delegated_transaction();
         try {
             self::merge_daily($deltas);
-            foreach ($rows as $row) {
-                $DB->update_record('local_datacurso_heatmap_logs', (object) [
-                    'id' => $row->id,
-                    'mergedseconds' => $row->seconds,
-                    'mergedrage' => $row->rageclicks,
-                    'mergeddead' => $row->deadclicks,
-                ]);
+            foreach (array_chunk($merged, self::CHUNK, true) as $chunk) {
+                self::update_by_id('local_datacurso_heatmap_logs', $chunk);
             }
             course_revision::bump(self::courseids_of($deltas));
-            state::set('wm_rawts', (int) $last->timemodified);
-            state::set('wm_rawid', (int) $last->id);
+            state::set_many(['wm_rawts' => (int) $last->timemodified, 'wm_rawid' => (int) $last->id]);
             $transaction->allow_commit();
         } catch (\Throwable $exception) {
             $transaction->rollback($exception);
@@ -606,13 +613,15 @@ final class aggregator {
             return false;
         }
 
-        $watermark = state::get('wm_logid', 0);
+        ['wm_logid' => $watermark, 'wm_logts' => $watermarkts] = state::get_many(['wm_logid', 'wm_logts']);
         // See stage_raw()'s matching comment: bound the batch by ROW COUNT, not by an absolute
         // "watermark + batch" id ceiling, since logstore ids are equally opaque auto-increment
         // values that need not start near 0 (hit directly by this plugin's own PHPUnit run, whose
         // test framework deliberately jumps every table's auto_increment far ahead between tests).
         $rows = $DB->get_records_sql(
-            'SELECT id FROM {logstore_standard_log} WHERE id > :watermark AND timecreated <= :safe ORDER BY id ASC',
+            'SELECT id, timecreated FROM {logstore_standard_log}
+              WHERE id > :watermark AND timecreated <= :safe
+           ORDER BY id ASC',
             ['watermark' => $watermark, 'safe' => $safe],
             0,
             config::aggregate_batch()
@@ -621,6 +630,7 @@ final class aggregator {
             return false;
         }
         $upper = (int) max(array_keys($rows));
+        $uppertimecreated = (int) $rows[$upper]->timecreated;
 
         // Availability: the watermark's own boundary query above is NEVER filtered -- only the
         // delta rows actually merged below are. Excluded events are therefore
@@ -655,23 +665,21 @@ final class aggregator {
 
         $deltas = [];
         $recordset = $DB->get_recordset_sql($sql, $params);
-        foreach ($recordset as $delta) {
-            $deltas[] = $delta;
+        foreach ($recordset as $row) {
+            self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, (int) $row->day, [
+                'views' => (int) $row->views,
+            ]);
         }
         $recordset->close();
 
         // The watermark always advances to $upper's own timecreated, whether or not the batch
         // contained any matching (view) rows — see the class-level note above on why the
         // watermark's progress must not depend on content filters matching anything.
-        $uppertimecreated = (int) $DB->get_field('logstore_standard_log', 'timecreated', ['id' => $upper]);
-        $watermarktimecreated = max(state::get('wm_logts', 0), $uppertimecreated);
-
         $transaction = $DB->start_delegated_transaction();
         try {
-            self::merge_views($deltas);
+            self::merge_daily($deltas);
             course_revision::bump(self::courseids_of($deltas));
-            state::set('wm_logid', $upper);
-            state::set('wm_logts', $watermarktimecreated);
+            state::set_many(['wm_logid' => $upper, 'wm_logts' => max($watermarkts, $uppertimecreated)]);
             $transaction->allow_commit();
         } catch (\Throwable $exception) {
             $transaction->rollback($exception);
@@ -680,15 +688,39 @@ final class aggregator {
     }
 
     /**
-     * Apply per-(course, cm, user, day) daily deltas: increment sum columns, take the max for
-     * scroll depth, insert a fresh row when this is the first activity for that key.
+     * Add one contribution to the per-(course, cm, user, day) delta it belongs to.
      *
-     * Runs entirely inside the caller's transaction, and the batch is bounded by
-     * {@see config::aggregate_batch()}, so a plain select-then-update-or-insert per key (rather
-     * than a single cross-DB upsert, which Moodle's DML layer has no portable primitive for) is
-     * both correct and cheap: at most one extra round trip per distinct key in the batch.
+     * @param array<string,\stdClass> $deltas Deltas keyed by course, cm, user and day; updated in place.
+     * @param int $courseid Course id.
+     * @param int $cmid Course module id, 0 for the course page.
+     * @param int $userid User id.
+     * @param int $day Midnight UTC of the day.
+     * @param array<string,int|float> $values Sum columns to add, and maxscroll to keep the maximum of.
+     * @return void
+     */
+    private static function add_delta(array &$deltas, int $courseid, int $cmid, int $userid, int $day, array $values): void {
+        $key = $courseid . '|' . $cmid . '|' . $userid . '|' . $day;
+        if (!isset($deltas[$key])) {
+            $deltas[$key] = (object) ['courseid' => $courseid, 'cmid' => $cmid, 'userid' => $userid, 'day' => $day,
+                'clicks' => 0, 'seconds' => 0.0, 'maxscroll' => 0, 'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0];
+        }
+        $delta = $deltas[$key];
+        foreach (self::DAILY_SUMS as $column) {
+            $delta->$column += $values[$column] ?? 0;
+        }
+        $delta->maxscroll = max($delta->maxscroll, (int) ($values['maxscroll'] ?? 0));
+    }
+
+    /**
+     * Apply per-(course, cm, user, day) deltas to the daily aggregates by batch: sum columns add
+     * up, scroll depth keeps the maximum, and a key seen for the first time gets a new row.
      *
-     * @param \stdClass[] $deltas One row per (courseid, cmid, userid, day).
+     * The existing rows are read with one query per chunk of users, the new keys are inserted in
+     * bulk and the existing rows are updated with one statement per chunk. Runs inside the
+     * caller's transaction; only the aggregation writes this table, under its own lock, so the new
+     * values can be computed from the rows just read.
+     *
+     * @param array<string,\stdClass> $deltas Deltas built by {@see self::add_delta()}.
      * @return void
      */
     private static function merge_daily(array $deltas): void {
@@ -696,75 +728,85 @@ final class aggregator {
         if (!$deltas) {
             return;
         }
+        $courseids = [];
+        $userids = [];
+        $minday = PHP_INT_MAX;
+        $maxday = 0;
         foreach ($deltas as $delta) {
-            $conditions = [
-                'courseid' => (int) $delta->courseid,
-                'cmid' => (int) $delta->cmid,
-                'userid' => (int) $delta->userid,
-                'day' => (int) $delta->day,
-            ];
-            $existing = $DB->get_record('local_datacurso_heatmap_daily', $conditions);
-            if ($existing) {
-                $DB->update_record('local_datacurso_heatmap_daily', (object) [
-                    'id' => $existing->id,
-                    'clicks' => $existing->clicks + (int) $delta->clicks,
-                    'seconds' => $existing->seconds + (int) round((float) $delta->seconds),
-                    'maxscroll' => max((int) $existing->maxscroll, (int) round((float) $delta->maxscroll)),
-                    'rageclicks' => $existing->rageclicks + (int) ($delta->rageclicks ?? 0),
-                    'deadclicks' => $existing->deadclicks + (int) ($delta->deadclicks ?? 0),
-                ]);
-            } else {
-                $DB->insert_record('local_datacurso_heatmap_daily', (object) array_merge($conditions, [
-                    'clicks' => (int) $delta->clicks,
-                    'seconds' => (int) round((float) $delta->seconds),
-                    'maxscroll' => (int) round((float) $delta->maxscroll),
-                    'views' => 0,
-                    'rageclicks' => (int) ($delta->rageclicks ?? 0),
-                    'deadclicks' => (int) ($delta->deadclicks ?? 0),
-                ]));
+            $courseids[$delta->courseid] = $delta->courseid;
+            $userids[$delta->userid] = $delta->userid;
+            $minday = min($minday, $delta->day);
+            $maxday = max($maxday, $delta->day);
+        }
+
+        $existing = [];
+        [$coursesql, $courseparams] = $DB->get_in_or_equal(array_values($courseids), SQL_PARAMS_NAMED, 'mcourse');
+        foreach (array_chunk(array_values($userids), self::CHUNK) as $chunk) {
+            [$usersql, $userparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'muser');
+            $recordset = $DB->get_recordset_select(
+                'local_datacurso_heatmap_daily',
+                "courseid $coursesql AND userid $usersql AND day >= :minday AND day <= :maxday",
+                $courseparams + $userparams + ['minday' => $minday, 'maxday' => $maxday],
+                '',
+                'id, courseid, cmid, userid, day, ' . implode(', ', self::DAILY_SUMS) . ', maxscroll'
+            );
+            foreach ($recordset as $row) {
+                $key = $row->courseid . '|' . $row->cmid . '|' . $row->userid . '|' . $row->day;
+                if (isset($deltas[$key])) {
+                    $existing[$key] = $row;
+                }
             }
+            $recordset->close();
+        }
+
+        $inserts = [];
+        $updates = [];
+        foreach ($deltas as $key => $delta) {
+            $row = $existing[$key] ?? null;
+            $values = ['maxscroll' => max($row ? (int) $row->maxscroll : 0, $delta->maxscroll)];
+            foreach (self::DAILY_SUMS as $column) {
+                $values[$column] = ($row ? (int) $row->$column : 0) + (int) round((float) $delta->$column);
+            }
+            if ($row) {
+                $updates[(int) $row->id] = $values;
+            } else {
+                $inserts[] = (object) (['courseid' => $delta->courseid, 'cmid' => $delta->cmid,
+                    'userid' => $delta->userid, 'day' => $delta->day] + $values);
+            }
+        }
+        foreach (array_chunk($inserts, self::CHUNK) as $chunk) {
+            $DB->insert_records('local_datacurso_heatmap_daily', $chunk);
+        }
+        foreach (array_chunk($updates, self::CHUNK, true) as $chunk) {
+            self::update_by_id('local_datacurso_heatmap_daily', $chunk);
         }
     }
 
     /**
-     * Apply per-(course, cm, user, day) view-count deltas from the logstore onto daily aggregates.
+     * Update several rows of one table with a single statement: each column is set from a CASE
+     * on the row id. Every value is numeric and written as a literal, never user input.
      *
-     * Separate from {@see self::merge_daily()} because its source rows never carry
-     * seconds/maxscroll (those come only from this plugin's own visit rows), so this merge
-     * only ever touches the `views` column and only inserts a bare row when a course was viewed
-     * with no other own-telemetry that day.
-     *
-     * @param \stdClass[] $deltas One row per (courseid, cmid, userid, day).
+     * @param string $table Table name, without prefix.
+     * @param array<int,array<string,int|float>> $rows Row id => column => new value; every row
+     *      carries the same columns.
      * @return void
      */
-    private static function merge_views(array $deltas): void {
+    private static function update_by_id(string $table, array $rows): void {
         global $DB;
-        if (!$deltas) {
+        if (!$rows) {
             return;
         }
-        foreach ($deltas as $delta) {
-            $conditions = [
-                'courseid' => (int) $delta->courseid,
-                'cmid' => (int) $delta->cmid,
-                'userid' => (int) $delta->userid,
-                'day' => (int) $delta->day,
-            ];
-            $existing = $DB->get_record('local_datacurso_heatmap_daily', $conditions);
-            if ($existing) {
-                $DB->update_record('local_datacurso_heatmap_daily', (object) [
-                    'id' => $existing->id,
-                    'views' => $existing->views + (int) $delta->views,
-                ]);
-            } else {
-                $DB->insert_record('local_datacurso_heatmap_daily', (object) array_merge($conditions, [
-                    'clicks' => 0,
-                    'seconds' => 0,
-                    'maxscroll' => 0,
-                    'views' => (int) $delta->views,
-                    'rageclicks' => 0,
-                    'deadclicks' => 0,
-                ]));
+        $sets = [];
+        foreach (array_keys(reset($rows)) as $column) {
+            $cases = '';
+            foreach ($rows as $id => $values) {
+                $value = $values[$column];
+                $literal = is_int($value) ? (string) $value : sprintf('%.2F', $value);
+                $cases .= ' WHEN ' . (int) $id . ' THEN ' . $literal;
             }
+            $sets[] = "$column = CASE id$cases END";
         }
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($rows), SQL_PARAMS_NAMED, 'updid');
+        $DB->execute('UPDATE {' . $table . '} SET ' . implode(', ', $sets) . " WHERE id $insql", $params);
     }
 }
