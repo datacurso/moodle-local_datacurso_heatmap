@@ -87,15 +87,21 @@ function fixture() {
             sections: [
                 {
                     id: 3, name: 'Week 2', children: [
-                        {iscm: true, issection: false, name: 'Reading', detail: {reachpct: 80, reachcount: 8, hasavgtimetext: true, avgtimeduration: '2 mins'}},
-                        {iscm: true, issection: false, name: 'Quiz', detail: {reachpct: 0, reachcount: 0}},
+                        {iscm: true, issection: false, cmid: 11},
+                        {iscm: true, issection: false, cmid: 12},
                         {
                             iscm: false, issection: true, id: 31, name: 'Nested', children: [
-                                {iscm: true, issection: false, name: 'Nested activity', detail: {reachpct: 50, reachcount: 5}},
+                                {iscm: true, issection: false, cmid: 13},
                             ],
                         },
                     ],
                 },
+            ],
+            // Each activity travels once, here; the sections tree above references it by cmid.
+            cms: [
+                {cmid: 11, name: 'Reading', detail: {reachpct: 80, reachcount: 8, hasavgtimetext: true, avgtimeduration: '2 mins'}},
+                {cmid: 12, name: 'Quiz', detail: {reachpct: 0, reachcount: 0}},
+                {cmid: 13, name: 'Nested activity', detail: {reachpct: 50, reachcount: 5}},
             ],
             coursepage: {
                 name: 'Course page',

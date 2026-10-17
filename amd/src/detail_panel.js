@@ -42,11 +42,15 @@ const readIsland = root => {
     if (!island) {
         return null;
     }
-    try {
-        return JSON.parse(island.textContent);
-    } catch (exception) {
-        return null;
+    if (island.dchmParsed === undefined) {
+        // Parsed once per page: every module reading the island shares this one result.
+        try {
+            island.dchmParsed = JSON.parse(island.textContent);
+        } catch (exception) {
+            island.dchmParsed = null;
+        }
     }
+    return island.dchmParsed;
 };
 
 /**
@@ -149,6 +153,7 @@ export const init = () => {
 
     const backdrop = root.querySelector('[data-region="detail-backdrop"]');
     const data = readIsland(root) || {};
+    const cmsbyid = new Map((Array.isArray(data.cms) ? data.cms : []).map(cm => [String(cm.cmid), cm]));
     const nodatalabel = (data.labels && data.labels.nodata) || '—';
     const strings = data.detailstrings || {};
 
@@ -436,7 +441,9 @@ export const init = () => {
         }
 
         const activities = (Array.isArray(section.children) ? section.children : [])
-            .filter(child => child && child.iscm);
+            .filter(child => child && child.iscm)
+            .map(child => cmsbyid.get(String(child.cmid)))
+            .filter(activity => activity);
         if (cards) {
             cards.innerHTML = '';
             activities.forEach(activity => {
