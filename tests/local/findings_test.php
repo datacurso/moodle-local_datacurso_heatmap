@@ -123,6 +123,38 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
+     * H08: a trend finding names the two ranges it compares, so it never contradicts a detail panel
+     * that shows another period.
+     */
+    public function test_trend_text_names_both_ranges(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 2, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $today = intdiv(time(), DAYSECS) * DAYSECS;
+        for ($i = 0; $i < 10; $i++) {
+            $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+            foreach ($i < 4 ? [$today - 10 * DAYSECS, $today] : [$today - 10 * DAYSECS] as $day) {
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                    'courseid' => $course->id, 'cmid' => $activity->cmid, 'userid' => $student->id,
+                    'day' => $day, 'views' => 1, 'timemodified' => time(),
+                ]);
+            }
+        }
+        $before = ['start' => $today - 11 * DAYSECS, 'end' => $today - 9 * DAYSECS];
+        $after = ['start' => $today, 'end' => $today + DAYSECS];
+
+        $trend = findings::trend($course, $before, $after);
+
+        $format = get_string('strftimedateshort', 'langconfig');
+        $this->assertStringContainsString(userdate($before['start'], $format), $trend[0]['text']);
+        $this->assertStringContainsString(userdate($after['start'], $format), $trend[0]['text']);
+        $this->assertStringNotContainsString('two selected ranges', $trend[0]['text']);
+    }
+
+    /**
      * Trend severity cases: 100% before, so the drop is 100 - 10 * reached points.
      *
      * @return array

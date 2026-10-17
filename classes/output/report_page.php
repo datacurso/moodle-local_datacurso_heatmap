@@ -376,6 +376,11 @@ final class report_page implements \renderable, \templatable {
         $singlecm = (!$hidemap && $map['singlecmid'] !== null) ? ($cms[$map['singlecmid']] ?? null) : null;
 
         $cohortsdata = $cohortbuckets;
+        // H08: the detail panel shows the map's period; say so, since a finding may describe another.
+        $periodnote = get_string('detail:periodnote', 'local_datacurso_heatmap', (object) [
+            'from' => userdate($start, get_string('strftimedateshort', 'langconfig')),
+            'to' => userdate(max($start, $end - DAYSECS), get_string('strftimedateshort', 'langconfig')),
+        ]);
 
         $context = [
             'courseid' => $this->course->id,
@@ -480,6 +485,7 @@ final class report_page implements \renderable, \templatable {
                     'sectionnotyet' => get_string('detail:sectionnotyet', 'local_datacurso_heatmap', '{count}'),
                     'sectionactivitiesheading' => get_string('detail:sectionactivitiesheading', 'local_datacurso_heatmap'),
                     'intervenesent' => get_string('intervention:sentbutton', 'local_datacurso_heatmap'),
+                    'periodnote' => $periodnote,
                 ],
                 // Request context for the intervention modal: the map tab's OWN group/date
                 // selection -- view.php's own `$template['from']`/`['to']` ARE the map
@@ -538,6 +544,7 @@ final class report_page implements \renderable, \templatable {
         ];
 
         $context['mapnoaccess'] = $mapnoaccess;
+        $context['detailperiodnote'] = $periodnote;
         // H10: say it when the map is empty because consent leaves students out.
         $consentnote = $mapnoaccess ? null : self::privacy_note((int) $this->course->id, $this->groupid);
         $context['consentemptytext'] = !empty($consentnote['emptyreport'])

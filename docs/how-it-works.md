@@ -305,7 +305,7 @@ Almost everything after the click depends on Moodle's scheduled tasks. If cron s
 
 ## Known limits
 
-- **Days are UTC days.** Daily totals are stored per UTC day. The edges of a period chosen in another timezone are rounded to whole UTC days, and the daily trend is labelled by UTC date. The 7x24 calendar is the exception: it uses hourly totals and shows them in the viewer's timezone.
+- **Days are UTC days.** Daily totals are stored per UTC day. The edges of a period chosen in another timezone are rounded to whole UTC days, and the daily trend is labelled by UTC date. Activity per hour is the exception: it uses hourly totals and shows them in the viewer's timezone.
 - **Only activity pages are tracked.** The tracker is added only to pages whose page type starts with `mod-` and that belong to an activity. The course page, the dashboard and other pages are not tracked.
 - **No JavaScript, no tracker signals.** If JavaScript is off or the script is blocked, there are no clicks, time, scroll or frustration data for that student. Views still come from Moodle's standard log, so reach still counts them.
 - **Views need the standard log.** If `logstore_standard` is disabled, views are not recorded and the report says the data is partial.

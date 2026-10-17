@@ -40,6 +40,9 @@
         </button>
     </div>
 
+    {{#detailperiodnote}}
+    <p class="small text-muted local-datacurso-heatmap-detail-period" data-region="detail-period">{{detailperiodnote}}</p>
+    {{/detailperiodnote}}
     <section class="local-datacurso-heatmap-detail-summary" aria-labelledby="datacurso-heatmap-detail-summary-heading">
         <h4 class="h6" id="datacurso-heatmap-detail-summary-heading">{{#str}}detail:summaryheading, local_datacurso_heatmap{{/str}}</h4>
         <div class="local-datacurso-heatmap-detail-cards" data-region="detail-cards"></div>
