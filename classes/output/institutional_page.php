@@ -90,7 +90,7 @@ final class institutional_page implements \renderable, \templatable {
                 ? $this->category->get_formatted_name(['escape' => false])
                 : get_string('inst:title', 'local_datacurso_heatmap'),
             'title' => get_string('inst:title', 'local_datacurso_heatmap'),
-            'policy' => get_string('inst:policy', 'local_datacurso_heatmap'),
+            'policy' => get_string('inst:policy', 'local_datacurso_heatmap', config::min_cohort_size()),
             'statusfilter' => $this->statusfilter,
             'page' => $this->page,
         ];
@@ -184,7 +184,9 @@ final class institutional_page implements \renderable, \templatable {
             'meanreach' => $kpis['meanreach'],
             'noactivity' => $kpis['noactivity'],
             'cold' => $kpis['cold'],
+            'cms' => $kpis['cms'],
             'coldpct' => $kpis['coldpct'],
+            'fewdata' => $kpis['fewdata'],
             'aggregable' => $kpis['aggregable'],
             'entering' => $kpis['entering'],
             'leaving' => $kpis['leaving'],
@@ -193,14 +195,18 @@ final class institutional_page implements \renderable, \templatable {
     }
 
     /**
-     * The status legend, in evaluation order (R2), each with its localized label.
+     * The status legend, in evaluation order (R2), each with its localized label and explanation.
      *
      * @return array[]
      */
     private function legend_context(): array {
         $legend = [];
         foreach (course_stats::STATUSES as $status) {
-            $legend[] = ['status' => $status, 'label' => self::status_label($status)];
+            $legend[] = [
+                'status' => $status,
+                'label' => self::status_label($status),
+                'help' => get_string('inst:statushelp:' . $status, 'local_datacurso_heatmap'),
+            ];
         }
         return $legend;
     }

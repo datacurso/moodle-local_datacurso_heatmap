@@ -28,7 +28,7 @@
         "exportformid": "institutional-exportform",
         "exporturl": "/local/datacurso_heatmap/institutional_export.php",
         "exportdisabled": false,
-        "legend": [{"status": "active", "label": "Activo"}]
+        "legend": [{"status": "active", "label": "Activo", "help": "Curso con seguimiento y con actividad."}]
     }
 }}
 <aside class="local-datacurso-heatmap-infobar local-datacurso-heatmap-institutional-sidebar" data-region="institutional-sidebar"
@@ -63,7 +63,9 @@
     <section class="local-datacurso-heatmap-sidebar-section" data-region="institutional-legend-section">
         <div class="local-datacurso-heatmap-institutional-legend" data-region="institutional-legend" role="group">
             {{#legend}}
-            <span class="local-datacurso-heatmap-institutional-legend-item" data-status="{{status}}">{{label}}</span>
+            <p class="local-datacurso-heatmap-institutional-legend-item small mb-1" data-status="{{status}}">
+                <strong>{{label}}</strong>: {{help}}
+            </p>
             {{/legend}}
         </div>
     </section>
