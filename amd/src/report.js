@@ -103,12 +103,49 @@ const DEFAULT_MAX_FAILURES = 6;
  */
 const isTransientStatus = status => typeof status === 'number' && status >= 500;
 
+/** @var {number} Most keys the status endpoint accepts in one poll (snapshot_status_endpoint::MAX_KEYS). */
+const MAX_KEYS_PER_POLL = 10;
+
+/**
+ * Group the pending blocks that wait on the same group and render time, so each group is polled
+ * once with the union of its keys (at most {@link MAX_KEYS_PER_POLL} keys per poll).
+ *
+ * @param {Array<HTMLElement>} blocks Pending blocks not wired yet.
+ * @return {Array<{groupid: string, since: string, keys: Array<string>, blocks: Array<HTMLElement>}>}
+ */
+const groupPendingBlocks = blocks => {
+    const groups = [];
+    blocks.forEach(block => {
+        const keys = (block.dataset.keys || '').split(',').filter(key => key !== '');
+        if (!keys.length) {
+            return;
+        }
+        const groupid = block.dataset.groupid || '0';
+        const since = block.dataset.since || '0';
+        let group = groups.find(candidate => candidate.groupid === groupid && candidate.since === since
+            && new Set([...candidate.keys, ...keys]).size <= MAX_KEYS_PER_POLL);
+        if (!group) {
+            group = {groupid, since, keys: [], blocks: []};
+            groups.push(group);
+        }
+        keys.forEach(key => {
+            if (!group.keys.includes(key)) {
+                group.keys.push(key);
+            }
+        });
+        group.blocks.push(block);
+    });
+    return groups;
+};
+
 /**
  * Poll every "Calculando…" tab block until its
  * snapshot is ready, then reload the page so the tab renders the freshly built data. Each block
  * (`[data-region="snapshot-pending"]`, templates/snapshot_pending.mustache) carries its own
  * group, the page-render timestamp and the full viewkeys it waits for, since every tab has its own
- * filters. The endpoint (ajax/snapshot_status.php) answers exactly {success, ready, retryafter}.
+ * filters. Blocks that share a group and render time are polled together, once, with the union of
+ * their keys, so a page with several pending tabs makes one request per poll instead of one per
+ * tab. The endpoint (ajax/snapshot_status.php) answers exactly {success, ready, retryafter}.
  *
  * Three distinct outcomes per poll, never conflated:
  * - A well-formed `{success:true}` answer (ready or not) is the server's own word: honoured as-is,
@@ -119,7 +156,7 @@ const isTransientStatus = status => typeof status === 'number' && status >= 500;
  *   502 page -- or a 5xx status) backs off (5s -> 10s -> 20s, capped) instead of either hammering the
  *   endpoint or silently spinning forever; too many in a row gives up early, same as maxtries.
  * Either giveUp() path shows the timeout text AND a "Reintentar" button (templates/
- * snapshot_pending.mustache) that resets and restarts polling from scratch.
+ * snapshot_pending.mustache) on every block of the group; any of them restarts polling from scratch.
  *
  * @param {Object} config {endpoint, courseid, sesskey, interval (ms), maxtries, maxfailures, labels: {timeout}}.
  */
@@ -127,35 +164,40 @@ export const initPending = config => {
     if (!config || !config.endpoint) {
         return;
     }
-    const blocks = Array.from(document.querySelectorAll('[data-region="snapshot-pending"]'));
+    const blocks = Array.from(document.querySelectorAll('[data-region="snapshot-pending"]'))
+        .filter(block => !block.dataset.pendingInitialised);
     const interval = config.interval || 5000;
     const maxtries = config.maxtries || 36;
     const maxfailures = config.maxfailures || DEFAULT_MAX_FAILURES;
     const labels = config.labels || {};
 
     blocks.forEach(block => {
-        if (block.dataset.pendingInitialised) {
-            return;
-        }
         block.dataset.pendingInitialised = '1';
-        const keys = (block.dataset.keys || '').split(',').filter(key => key !== '');
-        if (!keys.length) {
-            return;
-        }
-        const text = block.querySelector('[data-region="snapshot-pending-text"]');
-        const retry = block.querySelector('[data-region="snapshot-pending-retry"]');
-        const originaltext = text ? text.textContent : '';
+    });
+
+    groupPendingBlocks(blocks).forEach(group => {
+        const parts = group.blocks.map(block => {
+            const text = block.querySelector('[data-region="snapshot-pending-text"]');
+            return {
+                block,
+                text,
+                retry: block.querySelector('[data-region="snapshot-pending-retry"]'),
+                originaltext: text ? text.textContent : '',
+            };
+        });
         let tries = 0;
         let failures = 0;
 
         const giveUp = () => {
-            block.dataset.pendingState = 'timeout';
-            if (text) {
-                text.textContent = labels.timeout || '';
-            }
-            if (retry) {
-                retry.hidden = false;
-            }
+            parts.forEach(({block, text, retry}) => {
+                block.dataset.pendingState = 'timeout';
+                if (text) {
+                    text.textContent = labels.timeout || '';
+                }
+                if (retry) {
+                    retry.hidden = false;
+                }
+            });
         };
 
         const poll = async() => {
@@ -165,11 +207,11 @@ export const initPending = config => {
             try {
                 const body = new URLSearchParams({
                     courseid: String(config.courseid),
-                    groupid: block.dataset.groupid || '0',
-                    since: block.dataset.since || '0',
+                    groupid: group.groupid,
+                    since: group.since,
                     sesskey: config.sesskey,
                 });
-                keys.forEach(key => body.append('keys[]', key));
+                group.keys.forEach(key => body.append('keys[]', key));
                 const response = await fetch(config.endpoint, {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -228,18 +270,25 @@ export const initPending = config => {
             setTimeout(poll, delay);
         };
 
-        if (retry) {
+        parts.forEach(({retry}) => {
+            if (!retry) {
+                return;
+            }
             retry.addEventListener('click', () => {
-                retry.hidden = true;
+                parts.forEach(part => {
+                    if (part.retry) {
+                        part.retry.hidden = true;
+                    }
+                    part.block.dataset.pendingState = 'pending';
+                    if (part.text) {
+                        part.text.textContent = part.originaltext;
+                    }
+                });
                 tries = 0;
                 failures = 0;
-                block.dataset.pendingState = 'pending';
-                if (text) {
-                    text.textContent = originaltext;
-                }
                 return poll();
             });
-        }
+        });
 
         setTimeout(poll, interval);
     });

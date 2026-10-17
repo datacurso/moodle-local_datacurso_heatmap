@@ -348,6 +348,38 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(fx.timers[0].delay, 5000);
     });
 
+    test(`${implementation}: blocks waiting on the same group share ONE poll with every key`, async() => {
+        const fx = pendingFixture([
+            {groupid: '0', since: '1', keys: 'matrix:last30,findings:last30'},
+            {groupid: '0', since: '1', keys: 'calgrid:last30,matrix:last30'},
+            {groupid: '4', since: '1', keys: 'matrix:last30'},
+        ]);
+        const exportsobj = loadPending(fx, async() => ({ok: true, json: async() => ({success: true, ready: false, retryafter: 5})}));
+        exportsobj.initPending(pendingconfig);
+        assert.equal(fx.timers.length, 2, 'one poll chain per distinct group, not per block');
+
+        await fx.tick();
+        await fx.tick();
+        const sent = fx.requests.map(request => [request.options.body.get('groupid'), request.options.body.getAll('keys[]')]);
+        assert.deepEqual(sent, [
+            ['0', ['matrix:last30', 'findings:last30', 'calgrid:last30']],
+            ['4', ['matrix:last30']],
+        ]);
+    });
+
+    test(`${implementation}: a shared poll that gives up updates every block it serves`, async() => {
+        const fx = pendingFixture([
+            {groupid: '0', since: '1', keys: 'matrix:last30'},
+            {groupid: '0', since: '1', keys: 'calgrid:last30'},
+        ]);
+        const exportsobj = loadPending(fx, async() => ({ok: false, status: 403, json: async() => ({success: false})}));
+        exportsobj.initPending(pendingconfig);
+        await fx.tick();
+        assert.equal(fx.nodes[0].text.textContent, pendingconfig.labels.timeout);
+        assert.equal(fx.nodes[1].text.textContent, pendingconfig.labels.timeout);
+        assert.equal(fx.nodes[1].retry.hidden, false);
+    });
+
     test(`${implementation}: initPending is a no-op without pending blocks and never wires a block twice`, async() => {
         const empty = pendingFixture([]);
         loadPending(empty, async() => ({ok: true, json: async() => ({})})).initPending(pendingconfig);

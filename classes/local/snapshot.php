@@ -323,14 +323,12 @@ final class snapshot {
         $course = $DB->get_record('course', ['id' => $courseid]);
         $settingshash = self::settings_hash();
         $triedinlinebuild = false;
+        $rows = self::freshness_rows($courseid, $groupid, $keys);
 
         foreach ($keys as $fullkey) {
             [$kind] = explode(':', $fullkey, 2);
             $variant = self::variant($kind, $timezone, $lang);
-            $conditions = [
-                'courseid' => $courseid, 'groupid' => $groupid, 'viewkey' => $fullkey, 'variant' => $variant,
-            ];
-            $row = $DB->get_record(self::TABLE, $conditions);
+            $row = $rows[$fullkey . '|' . $variant] ?? false;
             if (self::row_is_fresh($row, $since, $crev, $course, $settingshash)) {
                 continue;
             }
@@ -340,7 +338,7 @@ final class snapshot {
                 // poll request must never itself turn into a second stampede of heavy computes.
                 $triedinlinebuild = true;
                 if (self::build_one_now($course, $groupid, $fullkey, $timezone, $lang)) {
-                    $row = $DB->get_record(self::TABLE, $conditions);
+                    $row = self::freshness_rows($courseid, $groupid, [$fullkey])[$fullkey . '|' . $variant] ?? false;
                     if (self::row_is_fresh($row, $since, $crev, $course, $settingshash)) {
                         continue;
                     }
@@ -349,6 +347,33 @@ final class snapshot {
             return ['success' => true, 'ready' => false, 'retryafter' => 5];
         }
         return ['success' => true, 'ready' => true, 'retryafter' => 0];
+    }
+
+    /**
+     * The freshness fields of the rows of some viewkeys, in one query and without their payloads
+     * (a payload can weigh up to 1 MB; a poll only needs to know whether the row is current).
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID.
+     * @param string[] $keys Full viewkeys.
+     * @return array<string,\stdClass> Keyed by "viewkey|variant".
+     */
+    private static function freshness_rows(int $courseid, int $groupid, array $keys): array {
+        global $DB;
+        [$insql, $params] = $DB->get_in_or_equal(array_values(array_unique($keys)), SQL_PARAMS_NAMED, 'snapkey');
+        $records = $DB->get_recordset_select(
+            self::TABLE,
+            "courseid = :courseid AND groupid = :groupid AND viewkey $insql",
+            $params + ['courseid' => $courseid, 'groupid' => $groupid],
+            '',
+            'id, viewkey, variant, builtat, datarev, cacherev, settingshash'
+        );
+        $rows = [];
+        foreach ($records as $record) {
+            $rows[$record->viewkey . '|' . $record->variant] = $record;
+        }
+        $records->close();
+        return $rows;
     }
 
     /**

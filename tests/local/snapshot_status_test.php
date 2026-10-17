@@ -96,6 +96,30 @@ final class snapshot_status_test extends \advanced_testcase {
     }
 
     /**
+     * A poll reads the freshness of every key in one query, without the payloads (R11): asking
+     * about three fresh keys costs the same reads as asking about one.
+     */
+    public function test_poll_reads_do_not_grow_with_the_number_of_keys(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $timezone = new \DateTimeZone('UTC');
+        $since = time() - 60;
+        snapshot_builder::build_course($course, $timezone);
+        snapshot::status($course->id, 0, ['matrix:last30'], $since, $timezone, 'en');
+
+        $before = $DB->perf_get_reads();
+        snapshot::status($course->id, 0, ['matrix:last30'], $since, $timezone, 'en');
+        $one = $DB->perf_get_reads() - $before;
+        $before = $DB->perf_get_reads();
+        $result = snapshot::status($course->id, 0, ['matrix:last30', 'findings:last30', 'cohortmeta:-'], $since, $timezone, 'en');
+        $three = $DB->perf_get_reads() - $before;
+
+        $this->assertTrue($result['ready']);
+        $this->assertSame($one, $three);
+    }
+
+    /**
      * A datarev bump after the build makes the row not-ready again (it is stale now).
      */
     public function test_ready_false_after_datarev_bump(): void {
