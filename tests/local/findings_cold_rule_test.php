@@ -33,10 +33,10 @@ final class findings_cold_rule_test extends \advanced_testcase {
     }
 
     /**
-     * RULE_VERSION is part of every settings hash: extracting the helper must not bump it.
+     * RULE_VERSION is part of every settings hash: 3 since every finding shares one severity rule.
      */
     public function test_rule_version_unchanged(): void {
-        $this->assertSame(2, findings::RULE_VERSION);
+        $this->assertSame(3, findings::RULE_VERSION);
     }
 
     /**
@@ -108,7 +108,7 @@ final class findings_cold_rule_test extends \advanced_testcase {
 
         $expected = [[
             'type' => 'coldactivity',
-            'ruleversion' => 2,
+            'ruleversion' => findings::RULE_VERSION,
             'cmid' => $cms[2],
             'cohort' => null,
             'metric' => 'alcance',
