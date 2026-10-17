@@ -24,8 +24,17 @@ namespace local_datacurso_heatmap\local;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class ingestor {
-    /** @var int Maximum events in one request. The client queue agrees on this same value. */
+    /** @var int Maximum events in one request of the event format sent by earlier tracker versions. */
     public const MAX_BATCH_SIZE = 100;
+
+    /** @var int Maximum visit summaries in one request. The client keeps no more than this pending. */
+    public const MAX_VISITS = 20;
+
+    /** @var int Maximum frustration readings carried by one visit summary. */
+    public const MAX_VISIT_FRUSTRATION = 20;
+
+    /** @var string Pattern of a client-generated UUID. */
+    private const UUID_PATTERN = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i';
 
     /**
      * @var int Maximum accepted 'time' event value, in seconds.
@@ -100,17 +109,130 @@ final class ingestor {
      * Browser events are untrusted telemetry, not evidence of attendance.
      * A shared Moodle lock plus a unique key makes beacon/fetch retries safe.
      *
+     * This is the event format of earlier tracker versions, still accepted so a browser with the
+     * previous script cached keeps working. The current tracker sends {@see self::save_visits()}.
+     *
      * @param int $courseid Course being tracked.
      * @param array $events JSON-decoded list of event arrays.
      * @return int Number of newly inserted events, excluding duplicates.
      */
     public static function save_batch(int $courseid, array $events): int {
-        global $DB, $USER;
-
         self::require_tracking_access($courseid);
         if (!array_is_list($events) || count($events) > self::MAX_BATCH_SIZE) {
             throw new \invalid_parameter_exception('Invalid event batch.');
         }
+        return self::store($courseid, $events);
+    }
+
+    /**
+     * Save a list of per-visit summaries sent by the browser tracker.
+     *
+     * Each summary covers one segment of one page visit: the active seconds measured in that
+     * segment, the deepest scroll reached so far (or null when it did not grow) and, only when
+     * frustration capture is on, its rage and dead click readings. A summary is stored as the
+     * same 'time', 'scroll', 'rageclick' and 'deadclick' rows the event format produces, so stored
+     * data and aggregation stay unchanged. Row identifiers derive from the visit and segment, so a
+     * resent segment (a retry, or a beacon followed by the next visit's resend) is stored once.
+     *
+     * @param int $courseid Course being tracked.
+     * @param array $visits JSON-decoded list of visit summaries.
+     * @return int Number of newly inserted rows, excluding duplicates.
+     */
+    public static function save_visits(int $courseid, array $visits): int {
+        self::require_tracking_access($courseid);
+        if (!array_is_list($visits) || count($visits) > self::MAX_VISITS) {
+            throw new \invalid_parameter_exception('Invalid visit list.');
+        }
+        $events = [];
+        foreach ($visits as $visit) {
+            array_push($events, ...self::visit_events($visit));
+        }
+        return self::store($courseid, $events);
+    }
+
+    /**
+     * Expand one untrusted visit summary into event arrays, validating its own structure.
+     *
+     * The returned events still go through {@see self::validate_event()} like any other event.
+     *
+     * @param mixed $visit Untrusted decoded summary.
+     * @return array[] Event arrays, possibly empty.
+     */
+    private static function visit_events($visit): array {
+        if (
+            !is_array($visit) || !isset($visit['visitid'], $visit['seq']) ||
+                !array_key_exists('seconds', $visit) || !array_key_exists('cmid', $visit) ||
+                !is_string($visit['visitid']) || !preg_match(self::UUID_PATTERN, $visit['visitid']) ||
+                !is_int($visit['seq']) || $visit['seq'] < 1 ||
+                (!is_int($visit['seconds']) && !is_float($visit['seconds'])) ||
+                $visit['seconds'] < 0 || $visit['seconds'] > self::MAX_TIME_VALUE ||
+                (isset($visit['scroll']) && !is_int($visit['scroll']) && !is_float($visit['scroll'])) ||
+                (isset($visit['frustration']) && (!is_array($visit['frustration']) ||
+                    !array_is_list($visit['frustration']) ||
+                    count($visit['frustration']) > self::MAX_VISIT_FRUSTRATION))
+        ) {
+            throw new \invalid_parameter_exception('Invalid heatmap visit.');
+        }
+
+        $events = [];
+        $add = function (string $slot, string $type, $value, ?string $kind = null) use (&$events, $visit): void {
+            $event = [
+                'eventid' => self::visit_eventid($visit['visitid'], $visit['seq'], $slot),
+                'event_type' => $type,
+                'cmid' => $visit['cmid'],
+                'value' => $value,
+            ];
+            if ($kind !== null) {
+                $event['element_kind'] = $kind;
+            }
+            $events[] = $event;
+        };
+        if ($visit['seconds'] >= 0.01) {
+            $add('time', 'time', $visit['seconds']);
+        }
+        if (isset($visit['scroll'])) {
+            $add('scroll', 'scroll', $visit['scroll']);
+        }
+        foreach ($visit['frustration'] ?? [] as $index => $reading) {
+            if (
+                !is_array($reading) || !isset($reading['event_type'], $reading['value'], $reading['element_kind']) ||
+                    !in_array($reading['event_type'], ['rageclick', 'deadclick'], true) ||
+                    !is_string($reading['element_kind'])
+            ) {
+                throw new \invalid_parameter_exception('Invalid heatmap visit.');
+            }
+            $add('frustration-' . $index, $reading['event_type'], $reading['value'], $reading['element_kind']);
+        }
+        return $events;
+    }
+
+    /**
+     * Derive a stable, per-visit row identifier in UUID form (version 5 layout).
+     *
+     * @param string $visitid Client visit UUID.
+     * @param int $seq Segment number within the visit.
+     * @param string $slot Row slot within the segment ('time', 'scroll', 'frustration-N').
+     * @return string Lowercase UUID string.
+     */
+    private static function visit_eventid(string $visitid, int $seq, string $slot): string {
+        $hash = sha1(strtolower($visitid) . '|' . $seq . '|' . $slot);
+        $variant = dechex((hexdec($hash[16]) & 0x3) | 0x8);
+        return substr($hash, 0, 8) . '-' . substr($hash, 8, 4) . '-5' . substr($hash, 13, 3) . '-' .
+            $variant . substr($hash, 17, 3) . '-' . substr($hash, 20, 12);
+    }
+
+    /**
+     * Validate and persist a list of untrusted event arrays for the current user.
+     *
+     * The caller has already checked tracking access and the list's shape and size.
+     *
+     * @param int $courseid Course being tracked.
+     * @param array[] $events Untrusted event arrays.
+     * @return int Number of newly inserted events, excluding duplicates.
+     */
+    private static function store(int $courseid, array $events): int {
+        global $DB, $USER;
+
         if (!$events) {
             return 0;
         }
@@ -274,10 +396,7 @@ final class ingestor {
         if (
             !is_array($event) || !isset($event['eventid'], $event['event_type'], $event['value']) ||
                 !array_key_exists('cmid', $event) || !is_string($event['eventid']) ||
-                !preg_match(
-                    '/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i',
-                    $event['eventid']
-                ) ||
+                !preg_match(self::UUID_PATTERN, $event['eventid']) ||
                 !is_string($event['event_type']) || !array_key_exists($event['event_type'], self::EVENT_CATEGORY) ||
                 (!is_int($event['value']) && !is_float($event['value'])) || !is_finite((float) $event['value'])
         ) {

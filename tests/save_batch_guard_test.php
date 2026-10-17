@@ -81,6 +81,17 @@ final class save_batch_guard_test extends \advanced_testcase {
     }
 
     /**
+     * The endpoint takes the per-visit summaries and still takes the older event list.
+     */
+    public function test_visit_summaries_and_legacy_events_are_routed(): void {
+        $source = $this->source();
+        $this->assertStringContainsString("optional_param('visits', null, PARAM_RAW)", $source);
+        $this->assertStringContainsString('ingestor::save_visits($courseid, $items)', $source);
+        $this->assertStringContainsString("required_param('events', PARAM_RAW)", $source);
+        $this->assertStringContainsString('ingestor::save_batch($courseid, $items)', $source);
+    }
+
+    /**
      * Read the endpoint's source once.
      *
      * @return string Raw PHP source of ajax/save_batch.php.
