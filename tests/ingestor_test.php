@@ -415,6 +415,30 @@ final class ingestor_test extends \advanced_testcase {
     }
 
     /**
+     * The per-minute limit counts the student's events in every course: being enrolled in many
+     * courses does not multiply it.
+     */
+    public function test_rate_limit_counts_every_course(): void {
+        global $DB;
+
+        set_config('ratelimit', 60, 'local_datacurso_heatmap');
+        $other = $this->getDataGenerator()->create_course();
+        $records = [];
+        for ($number = 1; $number <= 60; $number++) {
+            $record = $this->event($number);
+            $record['courseid'] = $other->id;
+            $record['userid'] = $this->student->id;
+            $record['timecreated'] = time();
+            $records[] = (object) $record;
+        }
+        $DB->insert_records('local_datacurso_heatmap_logs', $records);
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('errorratelimit', 'local_datacurso_heatmap'));
+        ingestor::save_batch($this->course->id, [$this->event(61)]);
+    }
+
+    /**
      * An event type an administrator has disabled is dropped, not stored, even mid-batch.
      */
     public function test_disabled_track_type_is_dropped(): void {

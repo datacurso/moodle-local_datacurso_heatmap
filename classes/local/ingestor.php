@@ -293,10 +293,11 @@ final class ingestor {
                 return 0;
             }
 
+            // Per user across every course: enrolment in many courses must not multiply the limit.
             $recent = $DB->count_records_select(
                 'local_datacurso_heatmap_logs',
-                'courseid = :courseid AND userid = :userid AND timecreated >= :since',
-                ['courseid' => $courseid, 'userid' => $USER->id, 'since' => $now - MINSECS]
+                'userid = :userid AND timecreated >= :since',
+                ['userid' => $USER->id, 'since' => $now - MINSECS]
             );
             if ($recent + count($records) > \local_datacurso_heatmap\local\config::rate_limit()) {
                 throw new \moodle_exception('errorratelimit', 'local_datacurso_heatmap');
