@@ -17,26 +17,30 @@
 /**
  * Development only: seed synthetic students and heatmap telemetry into one course.
  *
+ * Refuses to run unless the site has developer debugging on. The cli/ folder is left out of
+ * release archives (see .gitattributes).
+ *
  * Default mode creates (or reuses) users hm_demo_01..NN, enrols them as students, splits them
- * into two alternating groups (B focuses on section 3) and inserts events honouring the same
- * invariants the ingestor enforces (click value 1 with a cmid, time chunks 0.01-60 s, scroll
- * 0-100, canonical selectors). Events are spread over 0-120 days so retention settings can be
- * exercised.
+ * into two alternating groups (B focuses on section 3) and inserts the rows the tracker produces:
+ * per activity visit, one 'time' row (active seconds) and one 'scroll' row (deepest scroll), on
+ * the activity's canonical selector, never on the course page. Events are spread over 0-120 days
+ * so retention settings can be exercised, and each visit also gets its course_module_viewed row
+ * in the standard log.
  *
- * `--scale=N` switches to a bulk, bounded-memory generator sized for the P0 performance budget
- * (D14): N=1 creates ~500 hm_demo_* students and ~5,000,000 raw interaction rows over 90 days,
- * inserted in chronological, ~5000-row batches so ids stay monotonic with timecreated (required
- * for the aggregator's PK-range batching to behave like it would on a real, growing site), plus
- * ~1,300,000 course_module_viewed rows in the standard logstore, restricted to hm_demo_* users
- * only. `--aggregate` runs the incremental aggregator to convergence afterwards (or on its own,
- * after the default generator), printing each batch's duration. Both flags require the P0
- * aggregation schema (`local_datacurso_heatmap_daily`/`_state`) to already exist; on a site that has
- * not gone through that upgrade yet they refuse to run with a clear message instead of fataling.
+ * `--scale=N` or `--students=N` switches to a bulk, bounded-memory generator sized for the
+ * performance budget: N=1 is ~500 hm_demo_* students and ~5,000,000 raw rows over 90 days, plus
+ * ~1,300,000 course_module_viewed rows in the standard log; `--students` and `--days` choose a
+ * smaller (or larger) load at the same per-student daily rate. `--aggregate` runs the incremental
+ * aggregator to convergence after seeding, or on its own without seeding anything.
  *
- * Usage:
+ * `--purge` removes everything the script generated in the course; add `--delete-users` to also
+ * delete the demo accounts that are no longer enrolled anywhere.
+ *
+ * Usage (the plugin lives in public/local/datacurso_heatmap on Moodle 5.1 and later):
  *   php local/datacurso_heatmap/cli/seed_demo.php --courseid=15 --confirm
- *   php local/datacurso_heatmap/cli/seed_demo.php --courseid=15 --purge --confirm
+ *   php local/datacurso_heatmap/cli/seed_demo.php --courseid=15 --students=50 --days=30 --confirm
  *   php local/datacurso_heatmap/cli/seed_demo.php --courseid=15 --scale=1 --aggregate --confirm
+ *   php local/datacurso_heatmap/cli/seed_demo.php --courseid=15 --purge --delete-users --confirm
  *
  * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
@@ -50,29 +54,36 @@ require_once($CFG->libdir . '/clilib.php');
 require_once(__DIR__ . '/seed_demo_lib.php');
 
 [$options, $unrecognised] = cli_get_params(
-    ['courseid' => 0, 'users' => 20, 'purge' => false, 'confirm' => false, 'seed' => 2026, 'help' => false,
-        'scale' => 0, 'aggregate' => false, 'grades-only' => false, 'views-only' => false],
+    ['courseid' => 0, 'users' => 20, 'purge' => false, 'delete-users' => false, 'confirm' => false, 'seed' => 2026,
+        'help' => false, 'scale' => 0, 'students' => 0, 'days' => 90, 'aggregate' => false, 'grades-only' => false,
+        'views-only' => false],
     ['h' => 'help']
 );
 
 if ($options['help'] || !$options['courseid'] || !$options['confirm']) {
-    cli_writeln("Seed synthetic heatmap data (DEVELOPMENT ONLY).
+    cli_writeln("Seed synthetic heatmap data (DEVELOPMENT ONLY: requires developer debugging).
 Options:
   --courseid=INT  Target course (required)
-  --users=INT     Number of demo students (default 20, max 99), ignored when --scale is set
-  --purge         Delete heatmap logs of hm_demo_* users in the course and exit
+  --users=INT     Number of demo students of the default generator (default 20, max 99)
   --seed=INT      Random seed for reproducible data (default 2026)
   --scale=INT     Bulk generator instead of the default: N=1 is ~500 students / ~5M raw rows /
-                  ~1.3M logstore views over 90 days. Requires the P0 aggregation schema.
-  --aggregate     Run the incremental aggregator to convergence after seeding (or on its own).
-                  Requires the P0 aggregation schema.
+                  ~1.3M standard log views over 90 days.
+  --students=INT  Bulk generator with this many students instead of 500 x N.
+  --days=INT      Days of history for the bulk generator (default 90, max 365).
+  --aggregate     Run the incremental aggregator to convergence. On its own it seeds nothing.
   --grades-only   Only (re)write course-total grades (via the gradebook API) for hm_demo_* users
                   already enrolled in the course; inserts no telemetry, creates no users/groups.
-  --views-only    Only (re)write course_module_viewed logstore rows for hm_demo_* users already
-                  enrolled in the course, derived from their existing telemetry (one view per
-                  recorded visit); idempotent, never duplicates telemetry or touches real users.
+  --views-only    Only (re)write course_module_viewed standard log rows for hm_demo_* users
+                  already enrolled in the course, one per recorded visit; idempotent.
+  --purge         Remove everything this script generated in the course: raw events, daily
+                  aggregates, standard log rows, enrolments and demo groups.
+  --delete-users  With --purge, also delete the demo accounts left without any enrolment.
   --confirm       Required, writes to the database");
     exit(0);
+}
+
+if (!heatmap_seed_is_development_site()) {
+    cli_error('This script is for development sites only: enable developer debugging first.');
 }
 
 $courseid = (int) $options['courseid'];
@@ -80,45 +91,34 @@ $course = get_course($courseid);
 $context = context_course::instance($courseid);
 $prefix = 'hm_demo_';
 
-$demousers = $DB->get_records_select('user', $DB->sql_like('username', ':p'), ['p' => $prefix . '%'], 'username', 'id, username');
-
-if ($options['purge']) {
-    if ($demousers) {
-        [$insql, $params] = $DB->get_in_or_equal(array_keys($demousers), SQL_PARAMS_NAMED);
-        $params['courseid'] = $courseid;
-        $count = $DB->count_records_select('local_datacurso_heatmap_logs', "courseid = :courseid AND userid $insql", $params);
-        $DB->delete_records_select('local_datacurso_heatmap_logs', "courseid = :courseid AND userid $insql", $params);
-        cli_writeln("Deleted $count demo events from course $courseid.");
-    } else {
-        cli_writeln('No demo users found.');
-    }
-    exit(0);
+switch (heatmap_seed_mode($options)) {
+    case 'purge':
+        heatmap_seed_purge($courseid, $prefix, (bool) $options['delete-users']);
+        exit(0);
+    case 'partial':
+        if ($options['grades-only']) {
+            heatmap_seed_grades_only($courseid, $prefix);
+        }
+        if ($options['views-only']) {
+            heatmap_seed_views_only($courseid, $prefix);
+        }
+        break;
+    case 'scale':
+        heatmap_seed_scale_demo(
+            $courseid,
+            $context,
+            (int) $options['scale'],
+            (int) $options['seed'],
+            max(0, (int) $options['students']),
+            (int) $options['days']
+        );
+        break;
+    case 'default':
+        heatmap_seed_default_demo($courseid, $course, $context, $prefix, (int) $options['seed'], (int) $options['users']);
+        break;
 }
 
-$scale = max(0, (int) $options['scale']);
-$aggregaterequested = (bool) $options['aggregate'];
-
-if (($scale > 0 || $aggregaterequested) && !heatmap_seed_schema_ready()) {
-    cli_writeln('Error: --scale and --aggregate require the P0 aggregation schema ' .
-        '(local_datacurso_heatmap_daily/_state), which is not installed on this site yet. ' .
-        'Run without these options until the plugin has been upgraded.');
-    exit(1);
-}
-
-if ($options['grades-only'] || $options['views-only']) {
-    if ($options['grades-only']) {
-        heatmap_seed_grades_only($courseid, $prefix);
-    }
-    if ($options['views-only']) {
-        heatmap_seed_views_only($courseid, $prefix);
-    }
-} else if ($scale > 0) {
-    heatmap_seed_scale_demo($courseid, $context, $scale, (int) $options['seed']);
-} else {
-    heatmap_seed_default_demo($courseid, $course, $context, $prefix, (int) $options['seed'], (int) $options['users']);
-}
-
-if ($aggregaterequested) {
+if ($options['aggregate']) {
     heatmap_seed_run_aggregate_to_convergence();
 }
 

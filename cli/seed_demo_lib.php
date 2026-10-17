@@ -17,6 +17,9 @@
 /**
  * Development only: functions behind cli/seed_demo.php, kept apart so they can be tested.
  *
+ * Progress goes through mtrace(), which writes to the console from the command line and to the
+ * output buffer under PHPUnit.
+ *
  * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -31,14 +34,138 @@ require_once($CFG->dirroot . '/user/lib.php');
 require_once($CFG->dirroot . '/group/lib.php');
 
 /**
- * Whether the P0 aggregation schema this script's bulk/aggregate options depend on exists.
+ * Whether this site is a development site: the script refuses to run anywhere else.
  *
- * @return bool True once `local_datacurso_heatmap_daily` and `local_datacurso_heatmap_state` exist.
+ * Same rule as Moodle's own test course generator: developer debugging must be on.
+ *
+ * @return bool
  */
-function heatmap_seed_schema_ready(): bool {
+function heatmap_seed_is_development_site(): bool {
+    global $CFG;
+    return !empty($CFG->debugdeveloper);
+}
+
+/**
+ * What one invocation does, from its options.
+ *
+ * @param array $options Parsed command line options.
+ * @return string purge, partial (--grades-only/--views-only), scale, default, or none (only
+ *      --aggregate: aggregate what is already there, seed nothing).
+ */
+function heatmap_seed_mode(array $options): string {
+    if (!empty($options['purge'])) {
+        return 'purge';
+    }
+    if (!empty($options['grades-only']) || !empty($options['views-only'])) {
+        return 'partial';
+    }
+    if ((int) ($options['scale'] ?? 0) > 0 || (int) ($options['students'] ?? 0) > 0) {
+        return 'scale';
+    }
+    return empty($options['aggregate']) ? 'default' : 'none';
+}
+
+/**
+ * Remove everything this script generated in one course.
+ *
+ * Deletes the demo students' raw interactions, daily aggregates, standard log rows and follow-up
+ * recipient rows in the course, unenrols them and deletes the demo groups. The hourly and
+ * per-element-kind aggregates have no user column: they are deleted only when no other student
+ * has data left in the course, otherwise a notice says they still include the demo activity.
+ * Optionally deletes the demo accounts that are no longer enrolled anywhere.
+ *
+ * @param int $courseid Target course.
+ * @param string $prefix Demo username prefix.
+ * @param bool $deleteusers Also delete the demo accounts left without any enrolment.
+ * @return void
+ */
+function heatmap_seed_purge(int $courseid, string $prefix, bool $deleteusers): void {
     global $DB;
-    $dbman = $DB->get_manager();
-    return $dbman->table_exists('local_datacurso_heatmap_daily') && $dbman->table_exists('local_datacurso_heatmap_state');
+
+    $demousers = $DB->get_records_select(
+        'user',
+        $DB->sql_like('username', ':p') . ' AND deleted = 0',
+        ['p' => $prefix . '%'],
+        'username',
+        '*'
+    );
+    if (!$demousers) {
+        mtrace('No demo users found.');
+        return;
+    }
+    $userids = array_map('intval', array_keys($demousers));
+
+    $deleted = [];
+    foreach (array_chunk($userids, 500) as $chunk) {
+        [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED);
+        $params['courseid'] = $courseid;
+        foreach (['local_datacurso_heatmap_logs', 'local_datacurso_heatmap_daily', 'logstore_standard_log'] as $table) {
+            $where = "courseid = :courseid AND userid $insql";
+            $deleted[$table] = ($deleted[$table] ?? 0) + $DB->count_records_select($table, $where, $params);
+            $DB->delete_records_select($table, $where, $params);
+        }
+        $DB->delete_records_select(
+            'local_datacurso_heatmap_intrecip',
+            "userid $insql AND interventionid IN (
+                SELECT id FROM {local_datacurso_heatmap_interventions} WHERE courseid = :courseid
+            )",
+            $params
+        );
+    }
+    mtrace("Deleted {$deleted['local_datacurso_heatmap_logs']} raw events, " .
+        "{$deleted['local_datacurso_heatmap_daily']} daily rows and " .
+        "{$deleted['logstore_standard_log']} standard log rows of demo users in course $courseid.");
+
+    $othersleft = $DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $courseid]) ||
+        $DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $courseid]);
+    if ($othersleft) {
+        mtrace('Notice: other students have data in this course, so the hourly and element-kind ' .
+            'aggregates (which have no user column) were kept and still include the demo activity.');
+    } else {
+        $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid]);
+        $DB->delete_records('local_datacurso_heatmap_frustkind', ['courseid' => $courseid]);
+    }
+    // Cached report payloads are rebuilt from what is left.
+    \local_datacurso_heatmap\local\course_revision::bump([$courseid]);
+
+    $unenrolled = 0;
+    foreach (enrol_get_instances($courseid, false) as $instance) {
+        $plugin = enrol_get_plugin($instance->enrol);
+        if (!$plugin) {
+            continue;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        $params['enrolid'] = $instance->id;
+        $enrolled = $DB->get_fieldset_select('user_enrolments', 'userid', "enrolid = :enrolid AND userid $insql", $params);
+        foreach ($enrolled as $userid) {
+            $plugin->unenrol_user($instance, (int) $userid);
+            $unenrolled++;
+        }
+    }
+    $groups = $DB->get_records_select(
+        'groups',
+        'courseid = :courseid AND ' . $DB->sql_like('idnumber', ':g'),
+        ['courseid' => $courseid, 'g' => 'hm_demo_group_%']
+    );
+    foreach ($groups as $group) {
+        groups_delete_group($group);
+    }
+    mtrace("Unenrolled $unenrolled demo enrolment(s) and deleted " . count($groups) . ' demo group(s).');
+
+    if (!$deleteusers) {
+        return;
+    }
+    $removed = 0;
+    $kept = 0;
+    foreach ($demousers as $user) {
+        if ($DB->record_exists('user_enrolments', ['userid' => $user->id])) {
+            $kept++;
+            continue;
+        }
+        delete_user($user);
+        $removed++;
+    }
+    mtrace("Deleted $removed demo account(s)" . ($kept ? "; kept $kept still enrolled in other courses." : '.'));
 }
 
 /**
@@ -55,9 +182,9 @@ function heatmap_seed_run_aggregate_to_convergence(): void {
         $progressed = \local_datacurso_heatmap\local\aggregator::run(time() + 55);
         $duration = round(microtime(true) - $started, 2);
         $batch++;
-        cli_writeln("  aggregate batch $batch: " . ($progressed ? 'merged data' : 'no progress') . " in {$duration}s");
+        mtrace("  aggregate batch $batch: " . ($progressed ? 'merged data' : 'no progress') . " in {$duration}s");
     } while ($progressed);
-    cli_writeln("Aggregation converged after $batch batch(es).");
+    mtrace("Aggregation converged after $batch batch(es).");
 }
 
 /**
@@ -94,7 +221,7 @@ function heatmap_seed_apply_course_grades(int $courseid, array $users, int $tota
 
     $courseitem = \grade_item::fetch_course_item($courseid);
     if (!$courseitem) {
-        cli_writeln('Warning: no course grade item found; skipping demo grade seeding.');
+        mtrace('Warning: no course grade item found; skipping demo grade seeding.');
         return;
     }
 
@@ -132,7 +259,7 @@ function heatmap_seed_apply_course_grades(int $courseid, array $users, int $tota
         $courseitem->update_final_grade($userid, $finalgrade, 'local_datacurso_heatmap');
         $graded++;
     }
-    cli_writeln("  course grades: $graded student(s) graded via gradebook API, " .
+    mtrace("  course grades: $graded student(s) graded via gradebook API, " .
         "$cleared left/cleared without a grade.");
 }
 
@@ -157,7 +284,7 @@ function heatmap_seed_grades_only(int $courseid, string $prefix): void {
     $rows = $DB->get_records_sql($sql, ['courseid' => $courseid, 'p' => $prefix . '%']);
 
     if (!$rows) {
-        cli_writeln("No {$prefix}* users enrolled in course $courseid; nothing to grade. " .
+        mtrace("No {$prefix}* users enrolled in course $courseid; nothing to grade. " .
             "Run the default seeder (without --grades-only) first.");
         return;
     }
@@ -175,21 +302,22 @@ function heatmap_seed_grades_only(int $courseid, string $prefix): void {
     ksort($users);
 
     if (!$users) {
-        cli_writeln("Enrolled {$prefix}* users in course $courseid don't match the indexed " .
+        mtrace("Enrolled {$prefix}* users in course $courseid don't match the indexed " .
             "username pattern (e.g. --scale users); nothing to grade.");
         return;
     }
 
     heatmap_seed_apply_course_grades($courseid, $users, $maxi);
-    cli_writeln("Grades-only: processed " . count($users) . " demo user(s) in course $courseid.");
+    mtrace("Grades-only: processed " . count($users) . " demo user(s) in course $courseid.");
 }
 
 /**
  * `--views-only`: (re)write `\core\event\course_module_viewed` logstore rows for hm_demo_* users
  * already enrolled in the course, one per already-recorded telemetry "visit" (a visit is marked
- * by exactly one 'click' row per (user, cmid) in `local_datacurso_heatmap_logs`, see
- * {@see heatmap_seed_default_demo()}), at that visit's own timestamp so ages/retention still line
- * up. This is what feeds `report::matrix()`'s `views` column (DD21: alcance always comes from the
+ * by exactly one 'scroll' row per (user, cmid) in `local_datacurso_heatmap_logs`, see
+ * {@see heatmap_seed_default_demo()}; data seeded by earlier versions marks it with a 'click'
+ * row), at that visit's own timestamp so ages/retention still line up. This is what feeds
+ * `report::matrix()`'s `views` column (DD21: alcance always comes from the
  * logstore), which is otherwise always 0 for demo courses since the tracker's own click/time/
  * scroll events never touch the logstore.
  *
@@ -215,7 +343,7 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
                   WHERE $like AND u.deleted = 0";
     $users = $DB->get_records_sql($userssql, ['courseid' => $courseid, 'p' => $prefix . '%']);
     if (!$users) {
-        cli_writeln("No {$prefix}* users enrolled in course $courseid; nothing to view-seed. " .
+        mtrace("No {$prefix}* users enrolled in course $courseid; nothing to view-seed. " .
             "Run the default seeder (without --views-only) first.");
         return;
     }
@@ -231,7 +359,8 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
     [$insql2, $inparams2] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
     $sql = "SELECT id, userid, cmid, timecreated
               FROM {local_datacurso_heatmap_logs}
-             WHERE courseid = :courseid AND cmid IS NOT NULL AND event_type = 'click' AND userid $insql2";
+             WHERE courseid = :courseid AND cmid IS NOT NULL AND event_type IN ('scroll', 'click')
+                   AND userid $insql2";
     $visits = $DB->get_recordset_sql($sql, $inparams2 + ['courseid' => $courseid]);
 
     $course = get_course($courseid);
@@ -280,13 +409,17 @@ function heatmap_seed_views_only(int $courseid, string $prefix): void {
     $visits->close();
     $flush();
 
-    cli_writeln("  views: inserted $total course_module_viewed logstore row(s) for $courseid " .
+    mtrace("  views: inserted $total course_module_viewed logstore row(s) for $courseid " .
         '(' . count($userids) . " demo user(s)).");
 }
 
 /**
- * Default demo generator: a small, profile-based population with realistic engagement spread,
- * unchanged in behaviour from before `--scale`/`--aggregate` were added.
+ * Default demo generator: a small, profile-based population with realistic engagement spread.
+ *
+ * Rows have the shape the tracker produces: each visit to an activity is one visit summary,
+ * stored as one 'time' row (active seconds, at most one hour) and one 'scroll' row (deepest
+ * scroll), both on the activity's canonical selector. Nothing is recorded on the course page
+ * itself and there are no click rows: the current tracker sends neither.
  *
  * @param int $courseid Target course.
  * @param \stdClass $course Course record.
@@ -314,7 +447,7 @@ function heatmap_seed_default_demo(
     $lastnames = ['Gómez', 'Rodríguez', 'López', 'Martínez', 'Pérez', 'García', 'Sánchez', 'Romero', 'Torres', 'Díaz',
     'Herrera', 'Castro', 'Vargas', 'Rojas', 'Morales', 'Ortiz', 'Silva', 'Medina', 'Ríos', 'Suárez'];
 
-    // Profiles: [label, share of modules visited, clicks per visit, seconds per visit, scroll range, age buckets].
+    // Profiles: [label, share of modules visited, visits per module, seconds per visit, scroll range, age buckets].
     // Age buckets (days ago): recent 0-29 (default report window), older 30-89, expired 90-120 (purged at retention 90).
     $profiles = [
     'muy_activo' => ['modules' => 0.9, 'visits' => [4, 9], 'secs' => [120, 900], 'scroll' => [75, 100],
@@ -398,7 +531,7 @@ function heatmap_seed_default_demo(
     $now = time();
     $records = [];
     $summary = ['recent' => 0, 'older' => 0, 'expired' => 0];
-    $event = function (int $userid, ?int $cmid, string $type, float $value, int $time) use ($courseid, &$records, &$summary, $now) {
+    $event = function (int $userid, int $cmid, string $type, float $value, int $time) use ($courseid, &$records, &$summary, $now) {
         $age = ($now - $time) / DAYSECS;
         $summary[$age < 30 ? 'recent' : ($age < 90 ? 'older' : 'expired')]++;
         $records[] = (object) [
@@ -407,7 +540,7 @@ function heatmap_seed_default_demo(
         'cmid' => $cmid,
         'eventid' => \core\uuid::generate(),
         'event_type' => $type,
-        'element_selector' => $cmid === null ? '#region-main' : '#module-' . $cmid,
+        'element_selector' => '#module-' . $cmid,
         'value' => round($value, 2),
         'timecreated' => $time,
         ];
@@ -425,23 +558,12 @@ function heatmap_seed_default_demo(
             }
             $visits = $rand($p['visits']);
             for ($v = 0; $v < $visits; $v++) {
+                // One visit summary: its active seconds and its deepest scroll.
                 $time = $now - $pickage($p['ages']) * DAYSECS - mt_rand(0, DAYSECS - 1);
-                $event($user['id'], $cmid, 'click', 1, $time);
-                // Time is stored in chunks of at most 60 s, like the tracker samples it.
                 $secs = $rand($p['secs']);
-                for ($t = 0; $secs > 0; $t++) {
-                    $chunk = min(60, $secs);
-                    $event($user['id'], $cmid, 'time', $chunk, $time + 60 * ($t + 1));
-                    $secs -= $chunk;
-                }
+                $event($user['id'], $cmid, 'time', min(3600, $secs), $time + $secs);
+                $event($user['id'], $cmid, 'scroll', $rand($p['scroll']), $time + $secs);
             }
-        }
-        // Course page itself: scroll depth and some time on the course view.
-        $sessions = $rand([2, 8]);
-        for ($s = 0; $s < $sessions; $s++) {
-            $time = $now - $pickage($p['ages']) * DAYSECS - mt_rand(0, DAYSECS - 1);
-            $event($user['id'], null, 'scroll', $rand($p['scroll']), $time);
-            $event($user['id'], null, 'time', $rand([10, 60]), $time + 30);
         }
     }
 
@@ -451,8 +573,8 @@ function heatmap_seed_default_demo(
     }
     $transaction->allow_commit();
 
-    cli_writeln("Course $courseid ({$course->fullname}): " . count($users) . ' demo students, ' . count($records) . ' events.');
-    cli_writeln(sprintf(
+    mtrace("Course $courseid ({$course->fullname}): " . count($users) . ' demo students, ' . count($records) . ' events.');
+    mtrace(sprintf(
         '  last 0-29 days: %d | 30-89 days: %d | 90-120 days (purged at retention 90): %d',
         $summary['recent'],
         $summary['older'],
@@ -460,9 +582,9 @@ function heatmap_seed_default_demo(
     ));
     $counts = array_count_values(array_column($users, 'profile'));
     foreach ($counts as $profile => $n) {
-        cli_writeln("  profile $profile: $n");
+        mtrace("  profile $profile: $n");
     }
-    cli_writeln("  groups: Grupo Demo A (id {$groupids['A']}), Grupo Demo B (id {$groupids['B']})");
+    mtrace("  groups: Grupo Demo A (id {$groupids['A']}), Grupo Demo B (id {$groupids['B']})");
 
     // Task 1.17 (coordinator finding #1): correlate "alcance" (logstore-only per DD21) with the
     // telemetry just seeded, so it isn't 0 on every activity for a freshly seeded demo course.
@@ -472,9 +594,10 @@ function heatmap_seed_default_demo(
 /**
  * Bulk, bounded-memory demo generator for the P0 performance budget (D14).
  *
- * Generates a fixed ~10,000 raw rows and ~2,600 logstore views per user regardless of `$scale`
- * (500 users and 5,000,000 rows both scale linearly with N, so the per-user rate stays constant),
- * spread evenly over the last {@see SCALE_DAYS} days. Both raw rows and logstore rows are
+ * Generates ~10,000 raw rows and ~2,600 logstore views per student over 90 days (the per-student
+ * daily rate stays constant), for 500 x `$scale` students unless `$students` asks for another
+ * number, over `$days` days. Raw rows are per-activity 'time' and 'scroll' rows, the shape the
+ * tracker produces. Both raw rows and logstore rows are
  * generated and inserted one day at a time, oldest day first, flushing every
  * {@see SCALE_INSERT_BATCH} rows: this keeps memory bounded (never more than one batch's worth of
  * rows is held at once) and keeps `local_datacurso_heatmap_logs` ids roughly monotonic with
@@ -484,24 +607,34 @@ function heatmap_seed_default_demo(
  * @param \context_course $context Course context.
  * @param int $scale Scale factor N (1 = ~500 users / ~5M raw rows / ~1.3M logstore views).
  * @param int $seedvalue Random seed for reproducibility.
+ * @param int $students Number of students instead of 500 x N; 0 keeps the reference size.
+ * @param int $days Days of history to spread the rows over (1-365).
  * @return void
  */
-function heatmap_seed_scale_demo(int $courseid, \context_course $context, int $scale, int $seedvalue): void {
+function heatmap_seed_scale_demo(
+    int $courseid,
+    \context_course $context,
+    int $scale,
+    int $seedvalue,
+    int $students = 0,
+    int $days = 90
+): void {
     global $DB, $CFG;
 
     // Local, not class/file constants: PHP does not allow `const` inside a function body.
     $scalebaseusers = 500;
-    $scaledays = 90;
+    $referencedays = 90;
+    $scaledays = max(1, min(365, $days));
     $scaleinsertbatch = 5000;
     $scalerawrowsperuser = 10000;
     $scaleviewsperuser = 2600;
 
     mt_srand($seedvalue);
     $course = get_course($courseid);
-    $totalusers = $scalebaseusers * $scale;
+    $totalusers = $students > 0 ? $students : $scalebaseusers * max(1, $scale);
     $prefix = 'hm_demo_';
 
-    cli_writeln("Scale mode: creating/reusing $totalusers demo students in course $courseid...");
+    mtrace("Scale mode: creating/reusing $totalusers demo students in course $courseid...");
     $manual = enrol_get_plugin('manual');
     $instance = $DB->get_record('enrol', ['courseid' => $courseid, 'enrol' => 'manual'], '*', MUST_EXIST);
     $studentrole = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
@@ -537,12 +670,12 @@ function heatmap_seed_scale_demo(int $courseid, \context_course $context, int $s
         }
     }
     if (!$cmids) {
-        cli_writeln('Warning: course has no visible activities; raw rows will only target the course page.');
+        mtrace('Warning: course has no visible activities; no rows will be generated.');
     }
 
     $now = time();
-    $rowsperday = (int) ceil(($scalerawrowsperuser * count($userids)) / $scaledays);
-    $viewsperday = (int) ceil(($scaleviewsperuser * count($userids)) / $scaledays);
+    $rowsperday = (int) ceil(($scalerawrowsperuser * count($userids)) / $referencedays);
+    $viewsperday = (int) ceil(($scaleviewsperuser * count($userids)) / $referencedays);
     $totalrows = 0;
     $totalviews = 0;
     $rawbuffer = [];
@@ -570,8 +703,8 @@ function heatmap_seed_scale_demo(int $courseid, \context_course $context, int $s
             $userid = $userids[array_rand($userids)];
             $cmid = $cmids[array_rand($cmids)];
             $time = $daystart + mt_rand(0, DAYSECS - 1);
-            $type = (mt_rand(0, 1) === 0) ? 'click' : 'time';
-            $value = $type === 'click' ? 1 : mt_rand(1, 60);
+            $type = (mt_rand(0, 1) === 0) ? 'scroll' : 'time';
+            $value = $type === 'scroll' ? mt_rand(0, 100) : mt_rand(5, 900);
             $rawbuffer[] = (object) [
                 'courseid' => $courseid,
                 'userid' => $userid,
@@ -623,6 +756,6 @@ function heatmap_seed_scale_demo(int $courseid, \context_course $context, int $s
     $flushraw();
     $flushlog();
 
-    cli_writeln("Course $courseid ({$course->fullname}): " . count($userids) . " demo students, " .
+    mtrace("Course $courseid ({$course->fullname}): " . count($userids) . " demo students, " .
         "$totalrows raw events, $totalviews logstore views over $scaledays days.");
 }
