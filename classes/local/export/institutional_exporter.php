@@ -378,7 +378,15 @@ final class institutional_exporter {
             ];
         }
         $emptytext = $rows ? null : get_string('nodata', 'local_datacurso_heatmap');
-        return new section('courses', get_string('export:inst:sheet:courses', 'local_datacurso_heatmap'), $columns, $rows, 1, null, $emptytext);
+        return new section(
+            'courses',
+            get_string('export:inst:sheet:courses', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            null,
+            $emptytext,
+        );
     }
 
     /**

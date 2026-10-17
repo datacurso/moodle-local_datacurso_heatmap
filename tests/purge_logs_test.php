@@ -131,7 +131,7 @@ final class purge_logs_test extends \advanced_testcase {
         $cutoff = time();
         $ids = $this->create_logs([$cutoff - 100]);
         state::set('wm_rawid', $ids[0]);
-        // stage_hourly has not reached this row's hour yet.
+        // Note: stage_hourly has not reached this row's hour yet.
         state::set('wm_hour', $cutoff - 200);
 
         $deleted = (new purge_logs())->purge_before($cutoff);
@@ -153,7 +153,8 @@ final class purge_logs_test extends \advanced_testcase {
     }
 
     /**
-     * With the state/daily/hourly schema absent, purge_before() falls back to a plain,  unconditional time-based purge so tonight's cron does not fatal pre-upgrade.
+     * With the state/daily/hourly schema absent, purge_before() falls back to a plain, unconditional time-based purge
+     * so tonight's cron does not fatal pre-upgrade.
      */
     public function test_purge_before_falls_back_without_schema(): void {
         global $DB;
@@ -221,7 +222,7 @@ final class purge_logs_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         set_config('retentiondays', 0, 'local_datacurso_heatmap');
-        // execute() reads its own clock, later than this one: model cron running a few seconds after setup.
+        // Note: execute() reads its own clock, later than this one: model cron running a few seconds after setup.
         $now = time() - 5;
         // The kept row sits an hour inside the clamped 1-day window, not on its edge, so the clock
         // advancing before execute() cannot purge it; an unclamped 0-day window still would.

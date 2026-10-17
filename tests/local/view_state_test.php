@@ -117,7 +117,7 @@ final class view_state_test extends \advanced_testcase {
     }
 
     public function test_present_but_empty_prefixed_param_does_not_fall_back_to_legacy(): void {
-        // optional_param('mapfrom', $legacyfrom) returns '' when mapfrom is present but empty.
+        // Note: optional_param('mapfrom', $legacyfrom) returns '' when mapfrom is present but empty.
         $course = $this->course(10);
         $state = view_state::from_array($course, [
             'from' => $this->day(-9), 'to' => $this->day(-2), 'mapfrom' => '', 'mapto' => '',

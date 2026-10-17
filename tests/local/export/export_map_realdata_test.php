@@ -79,7 +79,7 @@ final class export_map_realdata_test extends \advanced_testcase {
         $populated = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Actividad con datos']);
         $empty = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Actividad sin datos']);
 
-        // >= 6 students, all viewing the populated activity (never the empty one), so alcance for
+        // At least 6 students, all viewing the populated activity (never the empty one), so alcance for
         // the populated cm is a clean 100% (reach 6 / population 6) -- deterministic bucket 6, the
         // top of METRIC_THRESHOLDS['alcance'] (>= 80 => bucket 6) -- while the empty cm gets ZERO
         // daily rows at all (genuine "no data", never a recorded zero).

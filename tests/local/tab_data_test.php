@@ -93,7 +93,7 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertSame('', $loaded['raw']['error']);
         $this->assertArrayHasKey('before', $loaded['raw']['compare']);
         $this->assertArrayHasKey('after', $loaded['raw']['compare']);
-        // view.php passes the tab's OWN period as range A ("before" in report::compare()'s keys).
+        // Note: view.php passes the tab's OWN period as range A ("before" in report::compare()'s keys).
         $this->assertSame(2, $loaded['raw']['compare']['rows'][$cmid]['before']['views']);
         $this->assertArrayNotHasKey('trend', $loaded['raw'], 'Trend findings belong to the findings tab.');
     }

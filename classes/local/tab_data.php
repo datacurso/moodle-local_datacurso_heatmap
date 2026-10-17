@@ -169,7 +169,7 @@ final class tab_data {
         }
         $cohort = $resolved['cohort'];
         if ($cohort !== 'all') {
-            // findings::compute() has no cohort parameter: the cohort narrows the SAME computed set
+            // Note: findings::compute() has no cohort parameter: the cohort narrows the SAME computed set
             // to the findings relevant to it; a cohort-agnostic finding (null) always stays.
             $raw['findings'] = array_values(array_filter($raw['findings'], function (array $finding) use ($cohort): bool {
                 return $finding['cohort'] === null || $finding['cohort'] === $cohort;

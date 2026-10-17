@@ -63,7 +63,10 @@ final class snapshot_serveonly_test extends \advanced_testcase {
         } finally {
             $this->assertSame(0, $calls, 'serve-only must never invoke $compute inline');
             $this->assertSame(0, snapshot::computecount());
-            $this->assertCount(1, $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']));
+            $this->assertCount(
+                1,
+                $DB->get_records('task_adhoc', ['classname' => '\\local_datacurso_heatmap\\task\\snapshot_build_adhoc']),
+            );
         }
     }
 

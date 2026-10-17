@@ -84,7 +84,8 @@ final class worksheet extends \MoodleExcelWorksheet {
     }
 
     /**
-     * Merge one row's cells from column 0 to $lastcol into a single cell, WITHOUT wrapping: the header/legend-caption lines used to sit alone in narrow column A, wrapping onto
+     * Merge one row's cells from column 0 to $lastcol into a single cell, WITHOUT wrapping: the header/legend-caption
+     * lines used to sit alone in narrow column A, wrapping onto
      * several lines and making every row absurdly tall. Merging lets the same text occupy the
      * table's own full width on one line instead.
      *
@@ -97,7 +98,8 @@ final class worksheet extends \MoodleExcelWorksheet {
             return;
         }
         $this->merge_cells($row, 0, $row, $lastcol);
-        $range = Coordinate::stringFromColumnIndex(1) . ($row + 1) . ':' . Coordinate::stringFromColumnIndex($lastcol + 1) . ($row + 1);
+        $range = Coordinate::stringFromColumnIndex(1) . ($row + 1) . ':'
+            . Coordinate::stringFromColumnIndex($lastcol + 1) . ($row + 1);
         $this->worksheet->getStyle($range)->getAlignment()->setWrapText(false);
     }
 }

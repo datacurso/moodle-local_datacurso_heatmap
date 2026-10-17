@@ -39,7 +39,12 @@ final class availability_test extends \advanced_testcase {
      * @dataProvider evaluate_matrix_provider
      */
     public function test_evaluate_matrix(string $cmode, string $kmode, bool $inc, bool $ink, bool $expected): void {
-        $rules = ['cmode' => $cmode, 'cids' => $cmode === 'all' ? [] : [1], 'kmode' => $kmode, 'kids' => $kmode === 'all' ? [] : [1]];
+        $rules = [
+            'cmode' => $cmode,
+            'cids' => $cmode === 'all' ? [] : [1],
+            'kmode' => $kmode,
+            'kids' => $kmode === 'all' ? [] : [1],
+        ];
         $this->assertSame($expected, availability::evaluate($inc, $ink, $rules));
     }
 
@@ -316,7 +321,7 @@ final class availability_test extends \advanced_testcase {
 
         $result = availability::filter_courseids([$enabled->id, $disabled->id]);
 
-        // filter_courseids() always returns ints (see its own array_map('intval', ...)); the
+        // Note: filter_courseids() always returns ints (see its own array_map('intval', ...)); the
         // generator's course ids are not guaranteed to already be ints, so cast before comparing.
         $this->assertContains((int) $enabled->id, $result);
         $this->assertNotContains((int) $disabled->id, $result);

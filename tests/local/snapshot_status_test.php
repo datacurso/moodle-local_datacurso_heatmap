@@ -124,7 +124,7 @@ final class snapshot_status_test extends \advanced_testcase {
         $this->assertTrue($result['ready']);
     }
 
-    // ---- fix/pending-inline: a MISSING key gets one inline build attempt right here. ----
+    // Section, pending-inline fix: a MISSING key gets one inline build attempt right here.
 
     /**
      * A MISSING row within the inline window (<=31 days), with a free compute slot: status() builds
@@ -208,7 +208,8 @@ final class snapshot_status_test extends \advanced_testcase {
     }
 
     /**
-     * A STALE row (exists, wrong datarev) is served as-is by fetch() and is left alone by status():  no inline rebuild is attempted for it here, only for a genuinely MISSING row.
+     * A STALE row (exists, wrong datarev) is served as-is by fetch() and is left alone by status(): no inline rebuild
+     * is attempted for it here, only for a genuinely MISSING row.
      */
     public function test_stale_row_is_not_rebuilt_inline_by_a_poll(): void {
         global $DB;

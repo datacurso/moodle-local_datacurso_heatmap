@@ -849,7 +849,7 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $users = new userlist($context, 'local_datacurso_heatmap');
         provider::get_users_in_context($users);
 
-        // assertContains() does a strict in_array() check, and $teacher->id/$student->id
+        // Note: assertContains() does a strict in_array() check, and $teacher->id/$student->id
         // come back from the data generator as numeric STRINGS (Moodle's user table id is not
         // cast to int the way get_users_in_context()'s own SQL-derived ids are -- add_from_sql()'s
         // wrapper query selects `u.id` fresh from {user} via get_records_sql(), whose array KEYS

@@ -367,7 +367,7 @@ final class legacy_adoption_test extends \advanced_testcase {
         // Every task the current db/tasks.php declares, once: the two migrated legacy rows plus any
         // task added after the rename (0.9.0: weekly_digest_task), which the new install registered.
         $tasks = [];
-        include(__DIR__ . '/../db/tasks.php');
+        include(__DIR__ . '/../../db/tasks.php');
         $this->assertSame(count($tasks), $DB->count_records('task_scheduled', ['component' => self::CURRENT]));
         $this->assertSame(0, $DB->count_records('task_scheduled', ['component' => self::LEGACY]));
         $adhoc = $DB->get_record('task_adhoc', ['id' => $fixture['adhocid']], '*', MUST_EXIST);

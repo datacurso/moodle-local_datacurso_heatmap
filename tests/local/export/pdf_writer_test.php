@@ -124,7 +124,7 @@ final class pdf_writer_test extends \basic_testcase {
         pdf_writer::write($this->build_calendar_document(), $path);
         $bytes = file_get_contents($path);
 
-        // "freesans" is a Unicode TrueType font (needed for Spanish accents): TCPDF always shows
+        // Note: "freesans" is a Unicode TrueType font (needed for Spanish accents): TCPDF always shows
         // its glyphs through Identity-H 2-byte codes, never literal ASCII bytes, so a level's own
         // word ("Alto") cannot be grepped directly even uncompressed. What CAN be verified
         // directly in the plain-text PDF syntax: (a) the exact fixed heat-6 fill colour this cell

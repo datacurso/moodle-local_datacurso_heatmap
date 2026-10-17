@@ -117,7 +117,7 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_heat_cell_numformat_is_applied_after_write_number(): void {
-        // write_number() itself sets FORMAT_GENERAL -- the real '0%' format
+        // Note: write_number() itself sets FORMAT_GENERAL -- the real '0%' format
         // must still win, applied AFTER it via worksheet::set_number_format().
         $path = $this->temp_path();
         xlsx_writer::write($this->build_document(), $path);
@@ -146,7 +146,7 @@ final class xlsx_writer_test extends \basic_testcase {
         $reloaded = IOFactory::load($path);
         $sheet = $reloaded->getSheetByName('Mapa');
 
-        // freeze=[1,2] -> column-header row now sits AFTER the legend (item 4: rows 0-3 header
+        // Note: freeze=[1,2] -> column-header row now sits AFTER the legend (item 4: rows 0-3 header
         // lines, 4 blank, 5-7 legend caption+swatches+labels, 8 column header), so the pane
         // splits at column C, spreadsheet row 10.
         $this->assertSame('C10', $sheet->getFreezePane());

@@ -276,7 +276,7 @@ final class digest_test extends \advanced_testcase {
         $this->assertNull(digest::collect('2026-W40', 0, time() + 60));
         $this->assertSame([(int) $teacher->id], $this->queued_send_userids());
 
-        $source = file_get_contents(__DIR__ . '/../classes/local/digest.php');
+        $source = file_get_contents(__DIR__ . '/../../classes/local/digest.php');
         $this->assertDoesNotMatchRegularExpression('/userid\s+(\$|IN\b)/i', $source);
     }
 

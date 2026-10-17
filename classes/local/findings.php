@@ -129,7 +129,7 @@ final class findings {
             );
         }
 
-        // {@see self::low_scroll()} previously bypassed every cache (it queries the daily
+        // Note: {@see self::low_scroll()} previously bypassed every cache (it queries the daily
         // table directly, not via {@see report::matrix()}), so it re-ran its full per-(cmid,
         // userid) scan on every single page render. Wrapping the whole computed list -- not just
         // low_scroll() -- in the same MUC 'reportdata' cache {@see report::matrix()} already uses,
@@ -362,7 +362,7 @@ final class findings {
                 self::severity($highavg - $riskavg, $highavg * self::COHORT_GAP_RATIO),
                 ['cohortgap', 'readingdifficulty'],
                 get_string('finding:cohortgap', 'local_datacurso_heatmap', (object) [
-                    // format_time() returns "now" for 0 seconds (an elapsed-since-instant reading,
+                    // Note: format_time() returns "now" for 0 seconds (an elapsed-since-instant reading,
                     // not a duration), which would misread as "…versus now for at-risk
                     // students" whenever a cohort's average rounded to zero -- a normal, real data
                     // point here, not the current moment. report::format_duration() is this
@@ -425,7 +425,7 @@ final class findings {
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
                        AND cmid $cminsql
               GROUP BY cmid, userid";
-        // get_recordset_sql(), not get_records_sql(): the latter keys its return array by the
+        // Note: get_recordset_sql(), not get_records_sql(): the latter keys its return array by the
         // first selected column ("cmid"), which is not unique here (grouped by cmid AND userid) --
         // get_records_sql() would silently keep only one user's row per cm.
         $rowset = $DB->get_recordset_sql($sql, $params);
@@ -438,7 +438,7 @@ final class findings {
             }
             $maxscroll = (float) $row->maxscroll;
             if ($maxscroll <= 0.0) {
-                // amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
+                // Note: amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
                 // `peakdepth > sentdepth` (sentdepth starts at 0), so the tracker can NEVER send a
                 // genuine scroll depth of 0 -- a stored maxscroll of exactly 0 here is always
                 // merge_daily()'s own "no scroll event this day" SQL default (MAX(CASE WHEN

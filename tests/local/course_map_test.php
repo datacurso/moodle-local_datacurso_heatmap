@@ -84,7 +84,8 @@ final class course_map_test extends \advanced_testcase {
     }
 
     /**
-     * format_onetopic's tabbed presentation is a rendering choice; the underlying map is the same flat-section shape — the report's own template decides how to draw tabs.
+     * format_onetopic's tabbed presentation is a rendering choice; the underlying map is the same flat-section shape
+     * — the report's own template decides how to draw tabs.
      */
     public function test_onetopic_format_flat_sections(): void {
         $this->skip_unless_format_installed('onetopic');

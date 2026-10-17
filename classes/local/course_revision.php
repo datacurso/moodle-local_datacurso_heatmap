@@ -91,7 +91,7 @@ final class course_revision {
         if (!$row) {
             return self::$cache[$courseid] = $default;
         }
-        // $DB->get_record() returns every column as a string; cast the numeric ones back to int so
+        // Note: $DB->get_record() returns every column as a string; cast the numeric ones back to int so
         // callers (and strict === comparisons in {@see snapshot}) get the types this docblock promises.
         $row->courseid = (int) $row->courseid;
         $row->datarev = (int) $row->datarev;

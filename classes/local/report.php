@@ -25,7 +25,8 @@ namespace local_datacurso_heatmap\local;
  */
 final class report {
     /**
-     * @var int Max span (inclusive days) for the calendar + daily-trend chart. The weekly-averaged fallback mode is gone ({@see \local_datacurso_heatmap\local\calendar}),
+     * @var int Max span (inclusive days) for the calendar + daily-trend chart. The weekly-averaged fallback mode is
+     *     gone ({@see \local_datacurso_heatmap\local\calendar}),
      * so this is now a hard ceiling enforced by clamping (never throwing, see {@see self::date_filters()}),
      * not merely the point where the view used to switch rendering mode.
      */
@@ -89,7 +90,8 @@ final class report {
     }
 
     /**
-     * Format a duration in seconds as a short human string, handling zero explicitly: core {@see format_time()} returns the localized word for "just now" (en:
+     * Format a duration in seconds as a short human string, handling zero explicitly: core {@see format_time()}
+     * returns the localized word for "just now" (en:
      * "now", es: "ahora") for 0 seconds, which reads as a timestamp ("this just happened"), not as
      * a genuine zero-length DURATION -- exactly the wrong meaning everywhere this plugin displays
      * an average/total ACTIVE TIME (course map cells, before/after compare, detail-panel cards,
@@ -180,7 +182,8 @@ final class report {
      *
      * @param string $from Current range's inclusive "from" date (already normalized ISO date).
      * @param string $to Current range's inclusive "to" date (already normalized ISO date).
-     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep ({@see self::MAX_COMPARE_RANGE_DAYS} per period); a current range
+     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep ({@see
+     *     self::MAX_COMPARE_RANGE_DAYS} per period); a current range
      *                      longer than this (already clamped upstream in the ordinary flow, but
      *                      defended here too) clamps the compare-with period to the same ceiling.
      * @return array Same shape as {@see self::date_filters()}: normalized dates and half-open
@@ -197,7 +200,8 @@ final class report {
     }
 
     /**
-     * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar: "Últimos 7/30/90 días" plus "Todo el curso" (the course's own start date
+     * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar: "Últimos 7/30/90 días" plus
+     * "Todo el curso" (the course's own start date
      * through today), each already run through {@see self::date_filters()} so every preset is
      * guaranteed well-formed and within the 366-day span that method enforces. The caller (view.php)
      * marks a preset "active" by comparing its own `from`/`to` against the CURRENT request's
@@ -430,7 +434,7 @@ final class report {
                   FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
-        // get_recordset_sql(), not get_records_sql(): the latter keys its return array by the first
+        // Note: get_recordset_sql(), not get_records_sql(): the latter keys its return array by the first
         // selected column ("cmid"), which is not unique here (grouped by cmid AND userid) -- same
         // bugfix already applied to compute_matrix() below.
         $recordset = $DB->get_recordset_sql($sql, $params);
@@ -724,7 +728,7 @@ final class report {
                   FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
-        // get_records_sql() keys its return array by the first selected column, which must be
+        // Note: get_records_sql() keys its return array by the first selected column, which must be
         // unique across the whole resultset or Moodle silently drops every row but the last one
         // sharing that key (with only a debugging() warning, never a fatal) -- `cmid` is NOT
         // unique here (this query groups by cmid AND userid), so on any course with more than one
@@ -862,7 +866,7 @@ final class report {
             if ($frustration > 0) {
                 $byrow[$cmid]['frustrated']++;
             }
-            // `reach` above (views/seconds/clicks only) is the engagement-reach denominator used by
+            // Note: `reach` above (views/seconds/clicks only) is the engagement-reach denominator used by
             // lowreach/cohortgap/dropoff/regression — it must stay that way, since a student who
             // ONLY rage/dead-clicks never had "time on task" to average. The High Frustration
             // finding, though, needs its own denominator: a student whose only signal on this
@@ -1177,7 +1181,13 @@ final class report {
      * @param string $cohort One of 'all', 'high', 'risk'.
      * @return array{before: array, after: array, rows: array}
      */
-    public static function compare(\stdClass $course, array $rangea, array $rangeb, int $groupid = 0, string $cohort = 'all'): array {
+    public static function compare(
+        \stdClass $course,
+        array $rangea,
+        array $rangeb,
+        int $groupid = 0,
+        string $cohort = 'all',
+    ): array {
         self::validate_compare_ranges($rangea, $rangeb);
 
         $before = self::matrix($course, $rangea['start'], $rangea['end'], $groupid, $cohort);

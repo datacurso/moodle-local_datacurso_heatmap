@@ -307,7 +307,14 @@ final class snapshot {
      * @param string $lang Current language, for the findings variant.
      * @return array{success: bool, ready: bool, retryafter: int}
      */
-    public static function status(int $courseid, int $groupid, array $keys, int $since, \DateTimeZone $timezone, string $lang): array {
+    public static function status(
+        int $courseid,
+        int $groupid,
+        array $keys,
+        int $since,
+        \DateTimeZone $timezone,
+        string $lang,
+    ): array {
         if (!self::available() || !$keys) {
             return ['success' => true, 'ready' => true, 'retryafter' => 0];
         }
@@ -376,7 +383,13 @@ final class snapshot {
      * @param string $lang Current language, for the findings variant.
      * @return bool True only if the key was actually computed and persisted this call.
      */
-    private static function build_one_now(\stdClass $course, int $groupid, string $fullkey, \DateTimeZone $timezone, string $lang): bool {
+    private static function build_one_now(
+        \stdClass $course,
+        int $groupid,
+        string $fullkey,
+        \DateTimeZone $timezone,
+        string $lang,
+    ): bool {
         if (!str_contains($fullkey, ':')) {
             return false;
         }
@@ -406,7 +419,13 @@ final class snapshot {
      * @param string $fullkey The full "kind:id" key that triggered this (used only in single-key mode).
      * @return void
      */
-    private static function queue_adhoc(int $courseid, int $groupid, \DateTimeZone $timezone, bool $usebundle, string $fullkey): void {
+    private static function queue_adhoc(
+        int $courseid,
+        int $groupid,
+        \DateTimeZone $timezone,
+        bool $usebundle,
+        string $fullkey,
+    ): void {
         $task = new \local_datacurso_heatmap\task\snapshot_build_adhoc();
         $task->set_custom_data([
             'courseid' => $courseid,

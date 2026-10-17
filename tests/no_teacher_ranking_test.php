@@ -111,7 +111,10 @@ final class no_teacher_ranking_test extends \advanced_testcase {
 
         $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
             ->export_for_template($PAGE->get_renderer('core'));
-        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template('local_datacurso_heatmap/institutional', $data);
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
+            'local_datacurso_heatmap/institutional',
+            $data,
+        );
 
         $this->assertStringNotContainsString('Zorglubovich', $html);
         $this->assertStringNotContainsString('McDistinctive', $html);

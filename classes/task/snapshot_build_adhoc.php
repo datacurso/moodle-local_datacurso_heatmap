@@ -116,7 +116,13 @@ class snapshot_build_adhoc extends \core\task\adhoc_task {
      * @param string $lang Language for the findings variant (its `text` is localized).
      * @return void
      */
-    private function build_single_key(\stdClass $course, int $groupid, \DateTimeZone $timezone, ?string $fullkey, string $lang): void {
+    private function build_single_key(
+        \stdClass $course,
+        int $groupid,
+        \DateTimeZone $timezone,
+        ?string $fullkey,
+        string $lang,
+    ): void {
         $result = snapshot_builder::build_single_key($course, $groupid, $timezone, $fullkey, $lang);
         if ($result === null) {
             // Every slot busy (or this exact key is already being computed elsewhere).

@@ -138,7 +138,10 @@ final class exporter {
 
         $lines = [
             ['label' => get_string('export:filter:course', 'local_datacurso_heatmap'), 'value' => names::course($course)],
-            ['label' => get_string('export:filter:tab', 'local_datacurso_heatmap'), 'value' => get_string('tab:' . $tab, 'local_datacurso_heatmap')],
+            [
+                'label' => get_string('export:filter:tab', 'local_datacurso_heatmap'),
+                'value' => get_string('tab:' . $tab, 'local_datacurso_heatmap'),
+            ],
         ];
 
         $period = ($dates['from'] ?? '') . ' → ' . ($dates['to'] ?? '');
@@ -192,7 +195,10 @@ final class exporter {
 
         $fresh = report_page::freshness();
         if (!empty($fresh['freshnesstext'])) {
-            $lines[] = ['label' => get_string('export:filter:freshness', 'local_datacurso_heatmap'), 'value' => $fresh['freshnesstext']];
+            $lines[] = [
+                'label' => get_string('export:filter:freshness', 'local_datacurso_heatmap'),
+                'value' => $fresh['freshnesstext'],
+            ];
         }
         global $USER;
         $lines[] = [
@@ -203,7 +209,10 @@ final class exporter {
             'label' => get_string('export:filter:generated', 'local_datacurso_heatmap'),
             'value' => userdate(time()) . ' (' . \core_date::get_user_timezone_object()->getName() . ')',
         ];
-        $lines[] = ['label' => get_string('export:filter:privacy', 'local_datacurso_heatmap'), 'value' => (string) config::min_cohort_size()];
+        $lines[] = [
+            'label' => get_string('export:filter:privacy', 'local_datacurso_heatmap'),
+            'value' => (string) config::min_cohort_size(),
+        ];
 
         // Student-consent change: the SAME teacher-facing exclusion note that
         // renders on screen, folded into the Filtros sheet -- null (nothing added) when the switch
@@ -244,7 +253,7 @@ final class exporter {
         $headerlines = self::header_lines($state, 'map');
         $ctx = $reportpage->map_context($output);
 
-        // map_context() catches snapshot_pending itself (its own "Calculando..." state) and
+        // Note: map_context() catches snapshot_pending itself (its own "Calculando..." state) and
         // returns `mappending` rather than throwing -- re-raise it here so request::handle() gets
         // the SAME "redirect to pending" contract every other tab already has.
         if (!empty($ctx['mappending'])) {
@@ -356,9 +365,15 @@ final class exporter {
      *      never re-deriving or hiding the number itself.
      * @return cell[]
      */
-    private static function map_cm_row(array $cm, array $metricnames, string $sectionname, int $indent, string $currentmetric): array {
+    private static function map_cm_row(
+        array $cm,
+        array $metricnames,
+        string $sectionname,
+        int $indent,
+        string $currentmetric,
+    ): array {
         $row = [cell::text($sectionname), cell::text((string) ($cm['name'] ?? ''), false, $indent)];
-        // report_page::map_context() flattens `metrics` from an assoc map (keyed by metric name)
+        // Note: report_page::map_context() flattens `metrics` from an assoc map (keyed by metric name)
         // into a numeric LIST of `['name' => $name] + $entry` (server-rendered "current" triple
         // support, no-JS first paint) -- accept either shape here so a lookup by metric name never
         // silently misses regardless of which one $cm actually carries.
@@ -498,7 +513,10 @@ final class exporter {
             );
         }
         $rows = array_map(
-            fn(array $day): array => [cell::text((string) $day['date']), cell::number((string) $day['count'], (float) $day['count'])],
+            fn(array $day): array => [
+                cell::text((string) $day['date']),
+                cell::number((string) $day['count'], (float) $day['count']),
+            ],
             $rawtrend['days'] ?? []
         );
         return new section('trend', get_string('export:sheet:trend', 'local_datacurso_heatmap'), $columns, $rows);
@@ -710,7 +728,12 @@ final class exporter {
             // Actividad ~40 (was 28); Hallazgo ~60 WITH wrap (was 50, no wrap --
             // a 60-char-wide column of unwrapped prose just runs off the edge of the sheet).
             ['label' => get_string('export:col:activity', 'local_datacurso_heatmap'), 'width' => 40.0, 'weight' => 2.2],
-            ['label' => get_string('export:col:finding', 'local_datacurso_heatmap'), 'width' => 60.0, 'weight' => 3.5, 'wrap' => true],
+            [
+                'label' => get_string('export:col:finding', 'local_datacurso_heatmap'),
+                'width' => 60.0,
+                'weight' => 3.5,
+                'wrap' => true,
+            ],
             ['label' => get_string('export:col:causes', 'local_datacurso_heatmap'), 'width' => 30.0, 'weight' => 2.2],
         ];
 
