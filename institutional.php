@@ -30,7 +30,7 @@
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/../../config.php');
 
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\output\institutional_page;
