@@ -634,6 +634,36 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * H18: during the wait after a send, the detail panel's button is disabled and says when the
+     * next send is possible, and the history shows the open intervention with its returns so far.
+     */
+    public function test_intervene_button_announces_the_wait_and_history_shows_open_sends(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => $page->cmid, 'criterion' => 'notviewed', 'criteriondata' => '{}',
+            'senderid' => 2, 'recipientcount' => 2, 'returnedcount' => null, 'timecreated' => time(), 'closedat' => null,
+        ]);
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->export_for_template($this->get_renderer());
+        $cms = array_column(json_decode($context['datajson'], true)['cms'], null, 'cmid');
+        $detail = $cms[(int) $page->cmid]['detail'];
+
+        $this->assertTrue($detail['showintervene']);
+        $this->assertTrue($detail['intervenedisabled']);
+        $this->assertStringContainsString('send again', $detail['intervenetext']);
+        $this->assertCount(1, $detail['interventionhistory']);
+        $this->assertStringContainsString('so far', $detail['interventionhistory'][0]);
+    }
+
+    /**
      * R10: each activity travels once in the page data. The sections tree only references its
      * activities by cmid; the full entries live in `cms`.
      */

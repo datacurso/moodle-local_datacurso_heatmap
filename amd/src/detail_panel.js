@@ -305,6 +305,8 @@ export const init = () => {
         // alone, since capability is not something this module can check on its own).
         if (detail.showintervene && intervenesection && intervenebutton) {
             intervenebutton.textContent = detail.intervenetext || '';
+            // The wait between sends is announced on the button itself.
+            intervenebutton.disabled = Boolean(detail.intervenedisabled);
             intervenebutton.hidden = false;
             intervenesection.hidden = false;
         } else {
@@ -502,7 +504,7 @@ export const init = () => {
     if (intervenebutton) {
         intervenebutton.addEventListener('click', () => {
             const detail = (currentcm && currentcm.detail) || {};
-            if (!detail.showintervene) {
+            if (!detail.showintervene || detail.intervenedisabled) {
                 return;
             }
             // A DOM CustomEvent, dispatched on the shared report root -- same decoupled wiring
@@ -519,6 +521,21 @@ export const init = () => {
             }));
         });
     }
+    // A send just went out (amd/src/intervention_modal.js): confirm it on the button and keep it
+    // disabled until the wait is over, so the panel never invites a second send.
+    root.addEventListener('dchm:intervened', event => {
+        const sent = (event && event.detail) || {};
+        if (!currentcm || String(currentcm.cmid) !== String(sent.cmid) || !intervenebutton) {
+            return;
+        }
+        const detail = currentcm.detail || {};
+        detail.intervenedisabled = true;
+        detail.intervenetext = (strings.intervenesent || '')
+            .replace('{count}', String(sent.sent || 0))
+            .replace('{date}', sent.nextallowedtext || '');
+        intervenebutton.textContent = detail.intervenetext;
+        intervenebutton.disabled = true;
+    });
     if (closebutton) {
         closebutton.addEventListener('click', close);
     }

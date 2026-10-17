@@ -68,6 +68,7 @@ try {
         $body
     );
 
+    $result['nextallowedtext'] = userdate($result['nextallowed'], get_string('strftimedatetimeshort', 'langconfig'));
     echo json_encode(['success' => true] + $result);
 } catch (\required_capability_exception $exception) {
     http_response_code(403);
