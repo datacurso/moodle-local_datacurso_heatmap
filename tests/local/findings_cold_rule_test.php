@@ -33,10 +33,10 @@ final class findings_cold_rule_test extends \advanced_testcase {
     }
 
     /**
-     * RULE_VERSION is part of every settings hash: 3 since every finding shares one severity rule.
+     * RULE_VERSION is part of every settings hash: 4 since comparison findings name their ranges.
      */
     public function test_rule_version_unchanged(): void {
-        $this->assertSame(3, findings::RULE_VERSION);
+        $this->assertSame(4, findings::RULE_VERSION);
     }
 
     /**

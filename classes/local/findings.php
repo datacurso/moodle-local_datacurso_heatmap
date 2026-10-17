@@ -62,8 +62,9 @@ final class findings {
      * rule/threshold change here automatically invalidates every persisted findings snapshot.
      * 2: adds {@see self::TYPE_MATERIAL_SKIPPED}; v1 rows are served stale while they rebuild.
      * 3: one severity rule for every finding ({@see self::severity()}).
+     * 4: comparison findings name the two ranges they compare.
      */
-    public const RULE_VERSION = 3;
+    public const RULE_VERSION = 4;
 
     /** @var string[] Course-module types treated as "expects full reading" (spec/Low Scroll Depth). */
     private const READING_MODNAMES = ['page', 'book'];
@@ -281,6 +282,8 @@ final class findings {
                 get_string('finding:sectiondrop', 'local_datacurso_heatmap', (object) [
                     'section' => $section['name'], 'droppp' => round($droppp),
                     'before' => round($priorpct), 'after' => round($curpct),
+                    'beforerange' => self::range_label($start - $length, $start),
+                    'afterrange' => self::range_label($start, $end),
                 ]),
                 (int) $section['id']
             );
@@ -873,6 +876,8 @@ final class findings {
                     ['trendshift'],
                     get_string('finding:trend' . $direction, 'local_datacurso_heatmap', (object) [
                         'droppp' => round(abs($deltapp)), 'before' => round($pcta), 'after' => round($pctb),
+                        'beforerange' => self::range_label($rangea['start'], $rangea['end']),
+                        'afterrange' => self::range_label($rangeb['start'], $rangeb['end']),
                     ])
                 );
             }
@@ -933,6 +938,22 @@ final class findings {
             return (float) $values[$mid];
         }
         return ((float) $values[$mid - 1] + (float) $values[$mid]) / 2.0;
+    }
+
+    /**
+     * A short date range label for a half-open window, e.g. "1/09/26 – 10/09/26", so a comparison
+     * finding always names the periods it compares (H08).
+     *
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @return string
+     */
+    private static function range_label(int $start, int $end): string {
+        $format = get_string('strftimedateshort', 'langconfig');
+        return get_string('period:rangeshort', 'local_datacurso_heatmap', (object) [
+            'from' => userdate($start, $format),
+            'to' => userdate(max($start, $end - DAYSECS), $format),
+        ]);
     }
 
     /**

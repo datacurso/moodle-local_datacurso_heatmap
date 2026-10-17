@@ -79,8 +79,8 @@ final class filters_context {
      * @param array $dates Tab's own resolved {@see report::date_filters()} result.
      * @param array $allparams Every tab's own currently-resolved param name => value.
      * @param int $courseid Course id.
-     * @return array{periodpresets: array, rangelabel: string, allcapped: bool, rangeclamped: bool,
-     *               clampednotice: string}
+     * @return array{periodpresets: array, rangelabel: string, maxnote: string, allcapped: bool,
+     *               rangeclamped: bool, clampednotice: string}
      */
     public static function period_context(
         string $prefix,
@@ -157,6 +157,10 @@ final class filters_context {
         return [
             'periodpresets' => $periodpresets,
             'rangelabel' => $rangelabel,
+            // H11: each tab has its own maximum span; say it instead of changing numbers silently.
+            'maxnote' => !empty($dates['maxdays'])
+                ? get_string('period:tabmax', 'local_datacurso_heatmap', (int) $dates['maxdays'])
+                : '',
             'allcapped' => !empty($presets['all']['capped']),
             'rangeclamped' => $rangeclamped,
             'clampednotice' => $clampednotice,

@@ -305,7 +305,7 @@ Casi todo lo que pasa después del clic depende de las tareas programadas de Moo
 
 ## Límites conocidos
 
-- **Los días son días UTC.** Los totales diarios se guardan por día UTC. Los bordes de un período elegido en otra zona horaria se redondean a días UTC completos, y la tendencia diaria se rotula con la fecha UTC. El calendario 7×24 es la excepción: usa totales por hora y los muestra en la zona horaria de quien mira.
+- **Los días son días UTC.** Los totales diarios se guardan por día UTC. Los bordes de un período elegido en otra zona horaria se redondean a días UTC completos, y la tendencia diaria se rotula con la fecha UTC. La actividad por hora es la excepción: usa totales por hora y los muestra en la zona horaria de quien mira.
 - **Solo se rastrean las páginas de actividad.** El tracker se agrega solo en páginas cuyo tipo de página empieza con `mod-` y que pertenecen a una actividad. La página del curso, el área personal y las demás páginas no se rastrean.
 - **Sin JavaScript no hay señales del tracker.** Si JavaScript está desactivado o el script está bloqueado, no hay datos de clics, tiempo, scroll ni frustración de ese estudiante. Las vistas igual vienen del log estándar de Moodle, así que el alcance las sigue contando.
 - **Las vistas necesitan el log estándar.** Si `logstore_standard` está deshabilitado, no se registran vistas y el reporte avisa que los datos son parciales.
