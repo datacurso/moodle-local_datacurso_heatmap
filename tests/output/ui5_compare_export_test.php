@@ -95,7 +95,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
                 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
             ]);
         }
-        // The course page (cmid 0) too, so a row with no real cm also gets exported.
+        // Old course page rows (cmid 0) never become a compare row.
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => 0, 'userid' => $student->id,
             'day' => $today, 'clicks' => 0, 'seconds' => 10, 'maxscroll' => 0, 'views' => 1,
@@ -123,9 +123,7 @@ final class ui5_compare_export_test extends \advanced_testcase {
         $this->assertTrue($activityrow['hassectionname']);
         $this->assertNotSame('', $activityrow['sectionname']);
 
-        $this->assertArrayHasKey(0, $rowsbycmid);
-        $this->assertFalse($rowsbycmid[0]['hassectionname'], 'The course page has no section of its own.');
-        $this->assertNull($rowsbycmid[0]['sectionname']);
+        $this->assertArrayNotHasKey(0, $rowsbycmid);
     }
 
     /**

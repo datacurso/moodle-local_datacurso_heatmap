@@ -86,7 +86,7 @@ export const init = () => {
         cells[index].setAttribute('aria-pressed', 'true');
         const cmid = cells[index].dataset.cmid;
         // `type: 'cm'` lets amd/src/detail_panel.js's single
-        // `dchm:select` handler branch between an activity, a section and the course page, without
+        // `dchm:select` handler branch between an activity and a section, without
         // guessing from whichever fields happen to be present in `detail`.
         root.dispatchEvent(new CustomEvent('dchm:select', {detail: {type: 'cm', cmid, cm: cms.get(cmid) || null}}));
     };

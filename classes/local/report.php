@@ -607,7 +607,9 @@ final class report {
         $result = $seed ?: array_fill_keys(array_keys($sets), []);
         foreach ($records as $record) {
             $cmid = (int) $record->cmid;
-            if ($cmid && !isset($modinfo->cms[$cmid])) {
+            // A cmid gone from modinfo is dropped, and so is the course page (cmid 0): the browser
+            // tracker only runs on activity pages, so it is never a row of the report.
+            if (!isset($modinfo->cms[$cmid])) {
                 continue;
             }
             $userid = (int) $record->userid;

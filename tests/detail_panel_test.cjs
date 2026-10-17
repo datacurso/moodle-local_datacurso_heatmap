@@ -81,9 +81,8 @@ function fixture() {
                 sectionnotyet: '{count} actividades sin visitas todavía.',
             },
             // The exact same tree
-            // {@see \local_datacurso_heatmap\output\report_page::export_sections()} builds, plus the
-            // course page's own detail payload -- both read by amd/src/detail_panel.js's
-            // `openSection()`/`openCoursePage()`.
+            // {@see \local_datacurso_heatmap\output\report_page::island_sections()} builds, read by
+            // amd/src/detail_panel.js's `openSection()`.
             sections: [
                 {
                     id: 3, name: 'Week 2', children: [
@@ -103,10 +102,6 @@ function fixture() {
                 {cmid: 12, name: 'Quiz', detail: {reachpct: 0, reachcount: 0}},
                 {cmid: 13, name: 'Nested activity', detail: {reachpct: 50, reachcount: 5}},
             ],
-            coursepage: {
-                name: 'Course page',
-                detail: {reachpct: 70, reachcount: 7, reachpopulation: 10},
-            },
         }),
     };
     const title = {textContent: ''};
@@ -533,42 +528,6 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         panelListeners.keydown.forEach(fn => fn({key: 'Tab', shiftKey: true, preventDefault: () => { prevented = true; }}));
         assert.equal(prevented, true);
         assert.equal(closebutton.focused, true, 'Shift+Tab from the first element must wrap to the last');
-    });
-
-    test(`${implementation}: a coursepage dchm:select event opens the panel with the course page's own name/detail`, () => {
-        const {root, panel, title, cards} = run();
-        root.fire('dchm:select', {detail: {type: 'coursepage', id: 0}});
-        assert.equal(panel.hidden, false);
-        assert.equal(title.textContent, 'Course page');
-        assert.equal(cards._children.length, 3, 'reach/avgtime/scroll cards, same grid as any cm');
-    });
-
-    test(`${implementation}: no-ops on a coursepage event when the island carries no coursepage data`, () => {
-        const fx = fixture();
-        fx.root.querySelector = selector => {
-            if (selector.includes('dchm-data')) {
-                return {textContent: JSON.stringify({labels: {}, detailstrings: {}})};
-            }
-            if (selector.includes('detail-backdrop')) {
-                return fx.backdrop;
-            }
-            if (selector.includes('detail-panel')) {
-                return fx.panel;
-            }
-            return null;
-        };
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(fx.document);
-        } else {
-            const context = {document: fx.document, console};
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
-        exportsobj.init();
-        assert.doesNotThrow(() => fx.root.fire('dchm:select', {detail: {type: 'coursepage', id: 0}}));
-        assert.equal(fx.panel.hidden, true);
     });
 
     test(`${implementation}: a section dchm:select event opens the panel with the section's name, ` +

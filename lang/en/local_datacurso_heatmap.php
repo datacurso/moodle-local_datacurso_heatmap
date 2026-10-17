@@ -70,7 +70,6 @@ $string['compare:submit'] = 'Compare';
 $string['compare:summary'] = 'Comparing {$a->currentfrom} – {$a->currentto} with {$a->comparefrom} – {$a->compareto}.';
 $string['compare:suppressed'] = 'Fewer than {$a} contributing students in one of the two ranges: the comparison is hidden to protect their privacy.';
 $string['coursemap'] = 'Course activity map';
-$string['coursepage'] = 'Course page';
 $string['datacurso_heatmap:intervene'] = 'Send follow-up interventions to students';
 $string['datacurso_heatmap:track'] = 'Record own course interactions';
 $string['datacurso_heatmap:viewinstitutional'] = 'View the institutional view';

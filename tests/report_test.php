@@ -69,6 +69,31 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
+     * H16: the browser tracker only runs on activity pages, so the course page (cmid 0) is never a
+     * map row, a compare row or a finding target, even if old rows for it exist.
+     */
+    public function test_matrix_has_no_course_page_row(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        foreach ([0, (int) $page->cmid] as $cmid) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id,
+                'day' => intdiv(time(), DAYSECS) * DAYSECS - DAYSECS, 'seconds' => 60, 'views' => 1,
+                'timemodified' => time(),
+            ]);
+        }
+
+        $matrix = report::matrix($course, time() - 7 * DAYSECS, time() + DAYSECS);
+
+        $this->assertSame([(int) $page->cmid], array_keys($matrix['metrics']));
+    }
+
+    /**
      * H16/R14: one reach share formula, clamped to 0-100 and 0 without a population.
      */
     public function test_reach_share_is_one_clamped_formula(): void {

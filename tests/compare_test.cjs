@@ -184,16 +184,12 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(cell.scrolledIntoView, 1);
     });
 
-    test(`${implementation}: clicking the course-page row (cmid 0) dispatches dchm:select with type ` +
-        "'coursepage', never a map-cell jump", () => {
+    test(`${implementation}: there is no course-page row any more: a cmid 0 row opens nothing`, () => {
         const row = makeRow(0, -14.3);
         const {document, dispatched} = fixture({rows: [row]});
         load(document).init();
         row.fire('click');
-        assert.equal(dispatched.length, 1);
-        assert.equal(dispatched[0].type, 'dchm:select');
-        assert.equal(dispatched[0].detail.type, 'coursepage');
-        assert.equal(dispatched[0].detail.id, 0);
+        assert.equal(dispatched.length, 0);
     });
 
     test(`${implementation}: a row whose cmid has no matching map cell does not throw`, () => {

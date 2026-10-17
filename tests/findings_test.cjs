@@ -137,16 +137,12 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.doesNotThrow(() => card.button.listeners.click.forEach(fn => fn()));
     });
 
-    test(`${implementation}: a course-page finding (cmid 0) dispatches dchm:select with type ` +
-        "'coursepage', never a map-cell jump", () => {
+    test(`${implementation}: there is no course-page detail any more: a cmid 0 card opens nothing`, () => {
         const card = makeCard({cmid: 0});
         const {document, dispatched} = fixture([card], null);
         load(document).init();
-        card.button.listeners.click.forEach(fn => fn());
-        assert.equal(dispatched.length, 1);
-        assert.equal(dispatched[0].type, 'dchm:select');
-        assert.equal(dispatched[0].detail.type, 'coursepage');
-        assert.equal(dispatched[0].detail.id, 0);
+        (card.button.listeners.click || []).forEach(fn => fn());
+        assert.equal(dispatched.length, 0);
     });
 
     test(`${implementation}: a section finding (no cmid, section id) dispatches dchm:select with ` +

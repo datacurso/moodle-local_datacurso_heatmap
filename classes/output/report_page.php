@@ -320,11 +320,9 @@ final class report_page implements \renderable, \templatable {
         $rawfindings = $this->extra['rawfindings'] ?? [];
         $findingsbycmid = [];
         foreach ($rawfindings as $finding) {
-            // Tech debt fix: a section-level finding (e.g. TYPE_SECTION_DROP) now carries `cmid` =>
-            // 0 (see {@see \local_datacurso_heatmap\local\findings::build()}'s own docblock for why),
-            // never null, but it is still not about the course page -- its own `sectionid` key
-            // says so -- and must not leak into the course page's own detail-panel findings list.
-            if ($finding['cmid'] !== null && ($finding['sectionid'] ?? null) === null) {
+            // A section-level finding (e.g. TYPE_SECTION_DROP) carries `cmid` => 0 and its own
+            // `sectionid`: it belongs to no activity's detail panel.
+            if ($finding['cmid'] && ($finding['sectionid'] ?? null) === null) {
                 $findingsbycmid[$finding['cmid']][] = $finding['text'];
             }
         }
@@ -366,29 +364,6 @@ final class report_page implements \renderable, \templatable {
                 $cms[$cmid] = $exported;
             }
         }
-
-        // The course page itself (cmid 0) is not part of course_map's cms tree (it has no view
-        // page/name of its own) but can carry its own aggregate. A course-page finding needs a
-        // detail panel of its own, "Página del curso",
-        // and this is the SAME shape {@see self::export_detail()} already builds for a real cm --
-        // amd/src/detail_panel.js reuses its own, single `open()` renderer for both, keyed off the
-        // `type: 'coursepage'` the `dchm:select` event now carries (never a real map cell, since
-        // course_map's own tree has no cmid-0 entry to click).
-        $coursepagedetail = $hidemap ? null : $this->export_detail(
-            0,
-            $matrix['metrics'][0] ?? null,
-            $population,
-            $hasfrustration,
-            $highmatrix,
-            $riskmatrix,
-            $cohortcompareavailable,
-            $comparerows[0] ?? null,
-            $findingsbycmid[0] ?? [],
-            // The course page (cmid 0) is not a valid intervention target
-            // ({@see \local_datacurso_heatmap\local\intervention::candidates()} requires a real cm).
-            false,
-            []
-        );
 
         // An empty section (or one holding only non-trackable cms, e.g. labels, which have no view
         // page and so can never carry heat data -- course_map::add_cm()'s own 'trackable' flag
@@ -502,13 +477,6 @@ final class report_page implements \renderable, \templatable {
                     // section's activities instead of one activity's own population.
                     'sectionnotyet' => get_string('detail:sectionnotyet', 'local_datacurso_heatmap', '{count}'),
                     'sectionactivitiesheading' => get_string('detail:sectionactivitiesheading', 'local_datacurso_heatmap'),
-                ],
-                // The course page's own detail-panel payload, same shape
-                // {@see self::export_detail()} builds for a real cm -- null when the whole map is
-                // suppressed, same as `cms` above being empty in that case.
-                'coursepage' => $hidemap ? null : [
-                    'name' => get_string('coursepage', 'local_datacurso_heatmap'),
-                    'detail' => $coursepagedetail,
                 ],
                 // Request context for the intervention modal: the map tab's OWN group/date
                 // selection -- view.php's own `$template['from']`/`['to']` ARE the map
@@ -775,28 +743,10 @@ final class report_page implements \renderable, \templatable {
     private function export_findings(array $rawfindings, \course_modinfo $modinfo): array {
         return array_map(function (array $finding) use ($modinfo): array {
             $cmid = $finding['cmid'];
-            // A section-level finding (e.g. TYPE_SECTION_DROP) carries its own `sectionid` (see
-            // {@see \local_datacurso_heatmap\local\findings::build()}), and its `cmid` is 0 by that
-            // same struct's convention ("not tied to a single activity") -- NOT the course-page
-            // sentinel cmid 0 means for every other finding type. A non-null sectionid is therefore
-            // checked FIRST, before cmid is ever read as "course page".
+            // A section-level finding (e.g. TYPE_SECTION_DROP) carries its own `sectionid` and
+            // `cmid` 0 ("not tied to a single activity"); a course-wide one has a null cmid.
             $sectionid = $finding['sectionid'] ?? null;
-
-            // Note: cmid 0 is the course page itself for every finding type EXCEPT a section-level one
-            // (see above) -- that is the only remaining "no cm to resolve a name from" case,
-            // alongside a genuinely null cmid (a course-wide finding with no section id either).
-            // Without this branch, a trend finding about the course page would fall through to
-            // isset($modinfo->cms[0]) (always false, cmid 0 is never a real course module) and
-            // silently render with no name at all.
-            if ($sectionid !== null) {
-                $name = null;
-            } else if ($cmid === null) {
-                $name = null;
-            } else if ($cmid === 0) {
-                $name = get_string('coursepage', 'local_datacurso_heatmap');
-            } else {
-                $name = isset($modinfo->cms[$cmid]) ? names::cm($modinfo->cms[$cmid]) : null;
-            }
+            $name = ($sectionid === null && $cmid && isset($modinfo->cms[$cmid])) ? names::cm($modinfo->cms[$cmid]) : null;
 
             return [
                 'type' => $finding['type'],
@@ -1064,20 +1014,16 @@ final class report_page implements \renderable, \templatable {
         if (!$suppressed) {
             $modinfo = get_fast_modinfo($this->course);
             foreach ($raw['rows'] as $cmid => $row) {
-                $name = ($cmid && isset($modinfo->cms[$cmid]))
-                    ? names::cm($modinfo->cms[$cmid])
-                    : get_string('coursepage', 'local_datacurso_heatmap');
-
-                // A real cm's own section name (course page/an unresolvable cm just gets none,
-                // never a crash -- {@see \core_course\cm_info::get_section_info()} can return null
-                // for an orphaned cm on a badly-restored course).
-                $sectionname = null;
-                if ($cmid && isset($modinfo->cms[$cmid])) {
-                    $sectioninfo = $modinfo->cms[$cmid]->get_section_info();
-                    if ($sectioninfo) {
-                        $sectionname = names::section($this->course, $sectioninfo);
-                    }
+                if (!isset($modinfo->cms[$cmid])) {
+                    continue;
                 }
+                $name = names::cm($modinfo->cms[$cmid]);
+
+                // The cm's own section name (none, never a crash, when
+                // {@see \core_course\cm_info::get_section_info()} returns null for an orphaned cm
+                // on a badly-restored course).
+                $sectioninfo = $modinfo->cms[$cmid]->get_section_info();
+                $sectionname = $sectioninfo ? names::section($this->course, $sectioninfo) : null;
 
                 $beforereach = (int) ($row['before']['reach'] ?? 0);
                 $afterreach = (int) ($row['after']['reach'] ?? 0);
