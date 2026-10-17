@@ -90,7 +90,7 @@ Un interruptor general (`consentenabled`) viene desactivado. Mientras está desa
 
 ### 2.3 Necesidad frente a alternativas menos invasivas
 
-**[COMPLETAR]** Explicá por qué hace falta un seguimiento a nivel de actividad para los fines declarados, en lugar de usar solo los informes de finalización y de registros que Moodle ya trae.
+**[COMPLETAR]** Explique por qué hace falta un seguimiento a nivel de actividad para los fines declarados, en lugar de usar solo los informes de finalización y de registros que Moodle ya trae.
 
 ---
 

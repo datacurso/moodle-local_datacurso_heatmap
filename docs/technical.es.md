@@ -292,7 +292,7 @@ Derivado del código: en cada segmento, como máximo una fila `time` y como máx
 
 ### Estimación de almacenamiento
 
-Es una estimación hecha con los tamaños por fila medidos arriba. Reemplazá los datos de entrada por los tuyos.
+Es una estimación hecha con los tamaños por fila medidos arriba. Reemplace los datos de entrada por los suyos.
 
 ```
 eventos crudos = estudiantes x horas activas por día x filas por hora de estudiante x días de retención x 417 B
