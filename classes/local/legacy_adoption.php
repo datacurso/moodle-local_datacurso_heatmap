@@ -18,7 +18,6 @@ namespace local_datacurso_heatmap\local;
 
 use database_manager;
 use moodle_database;
-use xmldb_field;
 use xmldb_index;
 use xmldb_table;
 
@@ -38,7 +37,8 @@ require_once($CFG->libdir . '/ddllib.php');
  * 0. Preflight guards, before any DDL (MySQL DDL implicitly commits, so nothing can be rolled
  *    back once a table is renamed): the legacy plugin directory must be gone, and no new table
  *    may hold rows while its legacy twin exists.
- * 1. Tables: each legacy table replaces its empty new twin (drop new, rename legacy).
+ * 1. Tables: each legacy table replaces its empty new twin (drop new, rename legacy), except the
+ *    ones in {@see self::DROPPED}, whose legacy rows no longer fit the current schema.
  * 2. Replay the legacy upgrade steps the legacy install never reached (idempotent helpers).
  * 3. One DML transaction: config, capabilities, role capabilities, message provider, message
  *    preferences, scheduled/adhoc tasks. Retention defaults are evaluated right after the config
@@ -65,6 +65,16 @@ final class legacy_adoption {
 
     /** @var string[] Short names of the plugin tables. */
     public const TABLES = ['logs', 'daily', 'hourly', 'state', 'frustkind', 'interventions', 'intrecip', 'snap', 'crev'];
+
+    /**
+     * @var string[] Legacy tables dropped instead of adopted.
+     *
+     * The legacy raw log holds one row per browser event, while the current table holds one row
+     * per visit. Raw rows only live until they are aggregated (14 days by default) and the
+     * adopted daily table already holds what was merged, so only events from the last few
+     * minutes before the move are lost.
+     */
+    public const DROPPED = ['logs'];
 
     /** @var string Nothing legacy found, new plugin tables empty. */
     public const RESULT_FRESH = 'fresh';
@@ -123,6 +133,10 @@ final class legacy_adoption {
         foreach (self::TABLES as $short) {
             $legacy = new xmldb_table(self::legacy_table($short));
             if (!$dbman->table_exists($legacy)) {
+                continue;
+            }
+            if (in_array($short, self::DROPPED, true)) {
+                $dbman->drop_table($legacy);
                 continue;
             }
             $new = new xmldb_table(self::table($short));
@@ -470,19 +484,14 @@ final class legacy_adoption {
     }
 
     /**
-     * Legacy 2026092700: add logs.element_kind, the daily `day` purge index, and the frustkind,
-     * interventions and intrecip tables. Every addition is guarded.
+     * Legacy 2026092700: add the daily `day` purge index, and the frustkind, interventions and
+     * intrecip tables. Every addition is guarded. (The legacy step also added logs.element_kind;
+     * the legacy raw log is no longer adopted, see {@see self::DROPPED}.)
      *
      * @param database_manager $dbman Manager bound to the current DB connection.
      * @return void
      */
     private static function add_frustration_and_intervention_schema(database_manager $dbman): void {
-        $logs = new xmldb_table(self::table('logs'));
-        $elementkind = new xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, null, null, null);
-        if ($dbman->table_exists($logs) && !$dbman->field_exists($logs, $elementkind)) {
-            $dbman->add_field($logs, $elementkind);
-        }
-
         $daily = new xmldb_table(self::table('daily'));
         $dailydayindex = new xmldb_index('day', XMLDB_INDEX_NOTUNIQUE, ['day']);
         if (!$dbman->index_exists($daily, $dailydayindex)) {

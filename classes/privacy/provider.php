@@ -86,12 +86,14 @@ class provider implements
             'courseid' => 'privacy:metadata:logs:courseid',
             'userid' => 'privacy:metadata:logs:userid',
             'cmid' => 'privacy:metadata:logs:cmid',
-            'eventid' => 'privacy:metadata:logs:eventid',
-            'event_type' => 'privacy:metadata:logs:event_type',
+            'visitid' => 'privacy:metadata:logs:visitid',
             'element_selector' => 'privacy:metadata:logs:element_selector',
-            'value' => 'privacy:metadata:logs:value',
+            'seconds' => 'privacy:metadata:logs:seconds',
+            'maxscroll' => 'privacy:metadata:logs:maxscroll',
+            'rageclicks' => 'privacy:metadata:logs:rageclicks',
+            'deadclicks' => 'privacy:metadata:logs:deadclicks',
             'timecreated' => 'privacy:metadata:logs:timecreated',
-            'element_kind' => 'privacy:metadata:logs:element_kind',
+            'timemodified' => 'privacy:metadata:logs:timemodified',
         ], 'privacy:metadata:logs');
 
         $collection->add_database_table(self::DAILY_TABLE, [
@@ -215,7 +217,10 @@ class provider implements
     }
 
     /**
-     * Export one course context's raw-log rows for one user, paginated.
+     * Export one course context's visit rows for one user, paginated.
+     *
+     * The aggregation bookkeeping (merged counters, last applied segment) is left out: it only
+     * repeats the measured values.
      *
      * @param \context $context Course context.
      * @param int $userid User whose rows are exported.
@@ -238,16 +243,17 @@ class provider implements
             if (!$records) {
                 break;
             }
-            $events = [];
+            $visits = [];
             foreach ($records as $record) {
                 $lastid = (int) $record->id;
-                unset($record->id);
+                unset($record->id, $record->lastseq, $record->mergedseconds, $record->mergedrage, $record->mergeddead);
                 $record->timecreated = transform::datetime($record->timecreated);
-                $events[] = $record;
+                $record->timemodified = transform::datetime($record->timemodified);
+                $visits[] = $record;
             }
             writer::with_context($context)->export_data([
                 get_string('privacy:export:logs', 'local_datacurso_heatmap'), (string) $page,
-            ], (object) ['events' => $events]);
+            ], (object) ['visits' => $visits]);
             $page++;
         } while (count($records) === self::EXPORT_BATCH_SIZE);
     }

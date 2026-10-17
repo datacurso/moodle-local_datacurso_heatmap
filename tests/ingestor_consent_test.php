@@ -68,14 +68,14 @@ final class ingestor_consent_test extends \advanced_testcase {
     }
 
     /**
-     * One valid click event.
+     * One valid time event.
      *
      * @return array
      */
     private function event(): array {
         return [
             'eventid' => 'dddddddd-dddd-4ddd-8ddd-000000000001',
-            'event_type' => 'click',
+            'event_type' => 'time',
             'cmid' => (int) $this->activity->cmid,
             'element_selector' => '#module-' . $this->activity->cmid,
             'value' => 1,

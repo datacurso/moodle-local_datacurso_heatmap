@@ -134,17 +134,16 @@ final class health_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $user = $this->getDataGenerator()->create_user();
-        $ids = [];
+        $oldest = time() - 1000;
         for ($i = 0; $i < 10; $i++) {
-            $ids[] = $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+            $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id, 'userid' => $user->id, 'cmid' => null,
-                'eventid' => sprintf('00000000-0000-4000-8000-%012d', $i + 1),
-                'event_type' => 'click', 'element_selector' => '#x', 'value' => 1,
-                'timecreated' => time() - 1000,
+                'visitid' => sprintf('00000000-0000-4000-8000-%012d', $i + 1),
+                'element_selector' => '#x', 'seconds' => 1,
+                'timecreated' => $oldest + $i * 10, 'timemodified' => $oldest + $i * 10,
             ]);
         }
-        sort($ids);
-        state::set('wm_rawid', (int) $ids[4]);
+        state::set('wm_rawts', $oldest + 40);
         state::set('backfilldone', 0);
 
         $summary = health::summary();
@@ -171,23 +170,24 @@ final class health_test extends \advanced_testcase {
     }
 
     /**
-     * The merge lag is only a lag while raw events wait to be merged: an old watermark with
-     * nothing pending reads as zero, one pending event brings the real lag back.
+     * The merge lag is only a lag while visits wait to be merged: an old watermark with nothing
+     * pending reads as zero, one pending visit brings the real lag back.
      */
     public function test_raw_lag_only_counts_while_events_are_pending(): void {
         $this->resetAfterTest();
+        global $DB;
         $ids = $this->insert_logs(2);
         state::set('wm_rawid', max($ids));
-        state::set('wm_rawts', time() - 2 * HOURSECS);
+        state::set('wm_rawts', (int) $DB->get_field_sql('SELECT MAX(timemodified) FROM {local_datacurso_heatmap_logs}'));
 
         $this->assertSame(0, health::summary()['rawlag']);
 
         state::set('wm_rawid', min($ids));
-        $this->assertGreaterThanOrEqual(2 * HOURSECS, health::summary()['rawlag']);
+        $this->assertGreaterThanOrEqual(1000, health::summary()['rawlag']);
     }
 
     /**
-     * Insert raw event rows.
+     * Insert visit rows, all last updated 1000 seconds ago.
      *
      * @param int $count Number of rows.
      * @return int[] Inserted ids, ascending.
@@ -195,13 +195,14 @@ final class health_test extends \advanced_testcase {
     private function insert_logs(int $count): array {
         global $DB;
         $course = $this->getDataGenerator()->create_course();
+        $timestamp = time() - 1000;
         $ids = [];
         for ($i = 0; $i < $count; $i++) {
             $ids[] = (int) $DB->insert_record('local_datacurso_heatmap_logs', (object) [
                 'courseid' => $course->id, 'userid' => 2, 'cmid' => null,
-                'eventid' => sprintf('00000000-0000-4000-8000-%012d', $i + 1),
-                'event_type' => 'click', 'element_selector' => '#x', 'value' => 1,
-                'timecreated' => time() - 1000,
+                'visitid' => sprintf('00000000-0000-4000-8000-%012d', $i + 1),
+                'element_selector' => '#x', 'seconds' => 1,
+                'timecreated' => $timestamp, 'timemodified' => $timestamp,
             ]);
         }
         sort($ids);

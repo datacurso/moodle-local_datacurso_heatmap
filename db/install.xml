@@ -3,18 +3,24 @@
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
-    <TABLE NAME="local_datacurso_heatmap_logs" COMMENT="Batched student interactions with canonical course activity identifiers">
+    <TABLE NAME="local_datacurso_heatmap_logs" COMMENT="One row per page visit: active time, deepest scroll and optional frustration counts, updated in place as the visit reports new segments">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="eventid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Client UUID used only for retry deduplication"/>
-        <FIELD NAME="event_type" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="click, scroll or time"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NULL = course page"/>
+        <FIELD NAME="visitid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Client visit UUID; an event of the previous tracker format keeps its own event UUID here"/>
+        <FIELD NAME="lastseq" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Highest visit segment applied; a resent segment at or below it changes nothing"/>
         <FIELD NAME="element_selector" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Server-derived canonical selector, never arbitrary DOM content"/>
-        <FIELD NAME="value" TYPE="number" LENGTH="10" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Server receipt time"/>
-        <FIELD NAME="element_kind" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Closed-vocabulary DOM element category for rageclick/deadclick events (spec P3); NULL for click/scroll/time"/>
+        <FIELD NAME="seconds" TYPE="number" LENGTH="10" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Active seconds measured in the visit"/>
+        <FIELD NAME="maxscroll" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Deepest scroll percentage reached, 0-100"/>
+        <FIELD NAME="rageclicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="deadclicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="mergedseconds" TYPE="number" LENGTH="10" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Seconds already folded into the daily aggregates"/>
+        <FIELD NAME="mergedrage" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Rage clicks already folded into the daily aggregates"/>
+        <FIELD NAME="mergeddead" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Dead clicks already folded into the daily aggregates"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Server receipt time of the first segment"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Server receipt time of the last applied segment; drives the aggregation watermark"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -23,11 +29,8 @@
         <KEY NAME="cmid" TYPE="foreign" FIELDS="cmid" REFTABLE="course_modules" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="userid-eventid" UNIQUE="true" FIELDS="userid, eventid"/>
-        <INDEX NAME="courseid-timecreated" UNIQUE="false" FIELDS="courseid, timecreated"/>
-        <INDEX NAME="courseid-cmid-timecreated" UNIQUE="false" FIELDS="courseid, cmid, timecreated"/>
-        <INDEX NAME="courseid-userid-timecreated" UNIQUE="false" FIELDS="courseid, userid, timecreated"/>
-        <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
+        <INDEX NAME="userid-visitid" UNIQUE="true" FIELDS="userid, visitid" COMMENT="One row per visit; lookup of the visit a segment updates"/>
+        <INDEX NAME="timemodified" UNIQUE="false" FIELDS="timemodified" COMMENT="Aggregation watermark, hourly fold and retention purge"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="local_datacurso_heatmap_daily" COMMENT="Per-user daily aggregates merged incrementally from raw logs and the standard logstore">

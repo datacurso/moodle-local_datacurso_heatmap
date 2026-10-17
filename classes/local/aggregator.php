@@ -17,20 +17,21 @@
 namespace local_datacurso_heatmap\local;
 
 /**
- * Merges raw interaction events and standard-logstore views into the daily aggregate table.
+ * Merges stored visits and standard-logstore views into the daily aggregate table.
  *
- * Both the scheduled task and the "actualizar ahora" ad-hoc task call {@see self::run()}. The
- * merge is watermark-driven (`wm_rawid`, `wm_logid` in {@see state}) and idempotent: re-running
- * over an already-merged range is a guaranteed no-op because the watermark, once advanced, is
- * never re-processed. Every merge and its watermark advance happen inside the same delegated
- * transaction, which is what makes that guarantee hold even if a run is interrupted.
+ * Both the scheduled task and the "actualizar ahora" ad-hoc task call {@see self::run()}.
  *
- * The raw-log and logstore stages feed {@see self::stage_hourly()}, which folds into the 7x24
- * calendar without ever storing per-user rows: only distinct trackable-active-user counts and
- * summed seconds, per (course, group, closed hour). Rageclicks/deadclicks fold into the same
- * raw-log merge and add a course-wide, per-element-kind breakdown into
- * `local_datacurso_heatmap_frustkind` ({@see self::merge_frustkind()}). Intervention follow-up
- * (`close_interventions()`) is a separate stage.
+ * A visit row is updated in place while the visit goes on, so the visit stage
+ * ({@see self::stage_raw()}) walks rows by last update (`wm_rawts`, then `wm_rawid` for rows
+ * updated in the same second) and folds only what each row gained since it was last merged: the
+ * row keeps its merged counters (`mergedseconds`, `mergedrage`, `mergeddead`). Rerunning over a
+ * merged row adds nothing, and an update after the merge moves the row past the watermark again.
+ * The logstore stage is watermark-driven by id (`wm_logid`). Every merge and its watermark advance
+ * happen inside the same delegated transaction, so an interrupted run never double counts.
+ *
+ * Both stages feed {@see self::stage_hourly()}, which folds into the 7x24 calendar without ever
+ * storing per-user rows: only distinct trackable-active-user counts per (course, group, closed
+ * hour). Intervention follow-up (`close_interventions()`) is a separate stage.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -226,9 +227,10 @@ final class aggregator {
      * Merge one closed hour: per-course active trackable users and summed seconds, then one row
      * for the whole course (groupid 0) plus one row per group the active users belong to.
      *
-     * "Active" means either a raw interaction row (any type) or a genuine logstore course-module
-     * view in the window; seconds are summed only from raw 'time' rows, since logstore views carry
-     * no duration. Runs inside the caller's transaction (the same one that advances `wm_hour`), so
+     * "Active" means either a visit that overlaps the hour (started before its end and was last
+     * updated after its start) or a genuine logstore course-module view in the window. Seconds
+     * are those of the visits that started in the hour, since a visit row does not split its time
+     * by hour and logstore views carry no duration. Runs inside the caller's transaction (the same one that advances `wm_hour`), so
      * the "one pass, exactly once" guarantee for `activeusers` holds even across a crash.
      *
      * @param int $hourstart Inclusive start of the hour (unix ts, UTC-aligned).
@@ -239,12 +241,12 @@ final class aggregator {
         global $DB;
 
         $rawsql = "SELECT courseid, userid,
-                          SUM(CASE WHEN event_type = 'time' THEN value ELSE 0 END) AS seconds
+                          SUM(CASE WHEN timecreated >= :start0 THEN seconds ELSE 0 END) AS seconds
                      FROM {local_datacurso_heatmap_logs}
-                    WHERE timecreated >= :start1 AND timecreated < :end1
+                    WHERE timemodified >= :start1 AND timecreated < :end1
                  GROUP BY courseid, userid";
         $activity = [];
-        $rawrecordset = $DB->get_recordset_sql($rawsql, ['start1' => $hourstart, 'end1' => $hourend]);
+        $rawrecordset = $DB->get_recordset_sql($rawsql, ['start0' => $hourstart, 'start1' => $hourstart, 'end1' => $hourend]);
         foreach ($rawrecordset as $row) {
             $activity[(int) $row->courseid][(int) $row->userid] = (int) round((float) $row->seconds);
         }
@@ -418,7 +420,7 @@ final class aggregator {
             // An intervention about one activity counts a return only on that activity; one not
             // tied to a single activity (cmid 0) keeps counting any activity in the course.
             $cmid = (int) $row->cmid;
-            $rawwhere = 'courseid = :courseid AND userid = :userid AND timecreated > :sent AND timecreated <= :safe';
+            $rawwhere = 'courseid = :courseid AND userid = :userid AND timemodified > :sent AND timemodified <= :safe';
             $rawparams = ['courseid' => $row->courseid, 'userid' => $row->userid, 'sent' => $row->timecreated, 'safe' => $safe];
             if ($cmid > 0) {
                 $rawwhere .= ' AND cmid = :cmid';
@@ -508,25 +510,34 @@ final class aggregator {
     }
 
     /**
-     * Merge one bounded batch of not-yet-processed raw interaction events into daily aggregates.
+     * Merge one bounded batch of visit rows updated since the last run into the daily aggregates.
      *
-     * @param int $safe Rows with timecreated after this are left for a future run.
+     * Rows are taken in (timemodified, id) order after the watermark, up to the safety margin.
+     * Each row contributes what it gained since its last merge, on the UTC day of its last update,
+     * and its merged counters are then set to the values just read. A row the ingestor updates
+     * meanwhile gets a newer timemodified, so its remaining gain is picked up by a later run.
+     *
+     * Consent: the merged delta skips excluded users, but their rows are still marked merged and
+     * the watermark still passes them, so they are skipped for good.
+     *
+     * @param int $safe Rows last updated after this are left for a future run.
      * @return bool True if a batch was found and merged.
      */
     private static function stage_raw(int $safe): bool {
         global $DB;
 
-        $watermark = state::get('wm_rawid', 0);
-        // The batch boundary must be bounded by ROW COUNT, not by an absolute "watermark + batch"
-        // id ceiling: `id` is an opaque auto-increment value that need not start near 0 or be
-        // densely packed (a table recreated after a purge, or — as hit during this gate's own
-        // PHPUnit run — a test environment that deliberately jumps auto_increment way ahead
-        // between tests). A fixed id ceiling can silently exclude every row in the table forever,
-        // since the watermark then never advances. Ordering by id and limiting by row count finds
-        // the batch boundary correctly regardless of where ids start.
+        $wmts = state::get('wm_rawts', 0);
+        $wmid = state::get('wm_rawid', 0);
+        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsr');
         $rows = $DB->get_records_sql(
-            'SELECT id FROM {local_datacurso_heatmap_logs} WHERE id > :watermark AND timecreated <= :safe ORDER BY id ASC',
-            ['watermark' => $watermark, 'safe' => $safe],
+            "SELECT id, courseid, COALESCE(cmid, 0) AS cmid, userid, seconds, maxscroll, rageclicks, deadclicks,
+                    mergedseconds, mergedrage, mergeddead, timemodified,
+                    CASE WHEN $csql THEN 1 ELSE 0 END AS allowed
+               FROM {local_datacurso_heatmap_logs}
+              WHERE (timemodified > :wmts1 OR (timemodified = :wmts2 AND id > :wmid))
+                    AND timemodified <= :safe
+           ORDER BY timemodified ASC, id ASC",
+            ['wmts1' => $wmts, 'wmts2' => $wmts, 'wmid' => $wmid, 'safe' => $safe] + $cparams,
             0,
             config::aggregate_batch()
         );
@@ -535,60 +546,41 @@ final class aggregator {
             // the watermark untouched, it will be picked up once those rows age past it.
             return false;
         }
-        $upper = (int) max(array_keys($rows));
+        $last = end($rows);
 
-        // Consent: like availability in stage_log, only the merged delta rows are filtered, never
-        // the watermark boundary above, so an excluded user's events are skipped past for good.
-        [$csql, $cparams] = consent::sql_filter('l.userid', 'dchmcsr');
-        $dayexpr = '(l.timecreated - ' . $DB->sql_modulo('l.timecreated', DAYSECS) . ')';
-        $sql = "SELECT l.courseid, COALESCE(l.cmid, 0) AS cmid, l.userid, $dayexpr AS day,
-                       SUM(CASE WHEN l.event_type = 'click' THEN 1 ELSE 0 END) AS clicks,
-                       SUM(CASE WHEN l.event_type = 'time' THEN l.value ELSE 0 END) AS seconds,
-                       MAX(CASE WHEN l.event_type = 'scroll' THEN l.value ELSE 0 END) AS maxscroll,
-                       SUM(CASE WHEN l.event_type = 'rageclick' THEN 1 ELSE 0 END) AS rageclicks,
-                       SUM(CASE WHEN l.event_type = 'deadclick' THEN 1 ELSE 0 END) AS deadclicks,
-                       MAX(l.timecreated) AS maxtimecreated
-                  FROM {local_datacurso_heatmap_logs} l
-                 WHERE l.id > :watermark AND l.id <= :upper
-                       AND $csql
-              GROUP BY l.courseid, COALESCE(l.cmid, 0), l.userid, $dayexpr";
         $deltas = [];
-        $maxtimecreated = state::get('wm_rawts', 0);
-        $recordset = $DB->get_recordset_sql($sql, ['watermark' => $watermark, 'upper' => $upper] + $cparams);
-        foreach ($recordset as $delta) {
-            $deltas[] = $delta;
-            $maxtimecreated = max($maxtimecreated, (int) $delta->maxtimecreated);
+        foreach ($rows as $row) {
+            if (!(int) $row->allowed) {
+                continue;
+            }
+            $day = (int) $row->timemodified - ((int) $row->timemodified % DAYSECS);
+            $key = $row->courseid . '|' . $row->cmid . '|' . $row->userid . '|' . $day;
+            $delta = $deltas[$key] ?? (object) [
+                'courseid' => (int) $row->courseid, 'cmid' => (int) $row->cmid, 'userid' => (int) $row->userid,
+                'day' => $day, 'clicks' => 0, 'seconds' => 0.0, 'maxscroll' => 0, 'rageclicks' => 0, 'deadclicks' => 0,
+            ];
+            $delta->seconds += max(0.0, (float) $row->seconds - (float) $row->mergedseconds);
+            $delta->maxscroll = max($delta->maxscroll, (int) $row->maxscroll);
+            $delta->rageclicks += max(0, (int) $row->rageclicks - (int) $row->mergedrage);
+            $delta->deadclicks += max(0, (int) $row->deadclicks - (int) $row->mergeddead);
+            $deltas[$key] = $delta;
         }
-        $recordset->close();
-
-        // Per-element-kind breakdown into the frustkind table: a separate GROUP BY over the SAME
-        // [watermark, upper] window so both tables stay consistent with a single watermark.
-        $frustkinddeltas = [];
-        [$fsql, $fparams] = consent::sql_filter('l.userid', 'dchmcsf');
-        $frustsql = "SELECT l.courseid, COALESCE(l.cmid, 0) AS cmid, $dayexpr AS day, l.element_kind AS elementkind,
-                            SUM(CASE WHEN l.event_type = 'rageclick' THEN 1 ELSE 0 END) AS rage,
-                            SUM(CASE WHEN l.event_type = 'deadclick' THEN 1 ELSE 0 END) AS dead
-                       FROM {local_datacurso_heatmap_logs} l
-                      WHERE l.id > :watermark AND l.id <= :upper
-                            AND l.event_type IN ('rageclick', 'deadclick')
-                            AND $fsql
-                   GROUP BY l.courseid, COALESCE(l.cmid, 0), $dayexpr, l.element_kind";
-        $frustrecordset = $DB->get_recordset_sql(
-            $frustsql,
-            ['watermark' => $watermark, 'upper' => $upper] + $fparams
-        );
-        foreach ($frustrecordset as $delta) {
-            $frustkinddeltas[] = $delta;
-        }
-        $frustrecordset->close();
+        $deltas = array_values($deltas);
 
         $transaction = $DB->start_delegated_transaction();
         try {
             self::merge_daily($deltas);
-            self::merge_frustkind($frustkinddeltas);
+            foreach ($rows as $row) {
+                $DB->update_record('local_datacurso_heatmap_logs', (object) [
+                    'id' => $row->id,
+                    'mergedseconds' => $row->seconds,
+                    'mergedrage' => $row->rageclicks,
+                    'mergeddead' => $row->deadclicks,
+                ]);
+            }
             course_revision::bump(self::courseids_of($deltas));
-            state::set('wm_rawid', $upper);
-            state::set('wm_rawts', $maxtimecreated);
+            state::set('wm_rawts', (int) $last->timemodified);
+            state::set('wm_rawid', (int) $last->id);
             $transaction->allow_commit();
         } catch (\Throwable $exception) {
             $transaction->rollback($exception);
@@ -745,49 +737,10 @@ final class aggregator {
     }
 
     /**
-     * Apply per-(course, cm, day, elementkind) rage/dead-click deltas onto the frustkind table,
-     * deliberately without userid: only a course-wide breakdown by closed-vocabulary element kind,
-     * never per-student.
-     *
-     * Same select-then-update-or-insert shape as {@see self::merge_daily()}, for the same reason:
-     * cross-DB, no portable upsert primitive, and the batch is already bounded.
-     *
-     * @param \stdClass[] $deltas One row per (courseid, cmid, day, elementkind).
-     * @return void
-     */
-    private static function merge_frustkind(array $deltas): void {
-        global $DB;
-        if (!$deltas) {
-            return;
-        }
-        foreach ($deltas as $delta) {
-            $conditions = [
-                'courseid' => (int) $delta->courseid,
-                'cmid' => (int) $delta->cmid,
-                'day' => (int) $delta->day,
-                'elementkind' => $delta->elementkind,
-            ];
-            $existing = $DB->get_record('local_datacurso_heatmap_frustkind', $conditions);
-            if ($existing) {
-                $DB->update_record('local_datacurso_heatmap_frustkind', (object) [
-                    'id' => $existing->id,
-                    'rage' => $existing->rage + (int) $delta->rage,
-                    'dead' => $existing->dead + (int) $delta->dead,
-                ]);
-            } else {
-                $DB->insert_record('local_datacurso_heatmap_frustkind', (object) array_merge($conditions, [
-                    'rage' => (int) $delta->rage,
-                    'dead' => (int) $delta->dead,
-                ]));
-            }
-        }
-    }
-
-    /**
      * Apply per-(course, cm, user, day) view-count deltas from the logstore onto daily aggregates.
      *
      * Separate from {@see self::merge_daily()} because its source rows never carry
-     * clicks/seconds/maxscroll (those come only from this plugin's own raw log), so this merge
+     * seconds/maxscroll (those come only from this plugin's own visit rows), so this merge
      * only ever touches the `views` column and only inserts a bare row when a course was viewed
      * with no other own-telemetry that day.
      *

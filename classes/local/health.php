@@ -68,8 +68,12 @@ final class health {
         $now = time();
         $wmrawts = state::get('wm_rawts', 0);
         $wmlogts = state::get('wm_logts', 0);
-        // Only a lag while raw events wait to be merged; with nothing pending the data is current.
-        $rawpending = $DB->record_exists_select('local_datacurso_heatmap_logs', 'id > :id', ['id' => state::get('wm_rawid', 0)]);
+        // Only a lag while visits wait to be merged; with nothing pending the data is current.
+        $rawpending = $DB->record_exists_select(
+            'local_datacurso_heatmap_logs',
+            'timemodified > :wmts1 OR (timemodified = :wmts2 AND id > :wmid)',
+            ['wmts1' => $wmrawts, 'wmts2' => $wmrawts, 'wmid' => state::get('wm_rawid', 0)]
+        );
         $rawlag = $wmrawts > 0 ? ($rawpending ? max(0, $now - $wmrawts) : 0) : null;
         $loglag = $wmlogts > 0 ? max(0, $now - $wmlogts) : null;
 
@@ -165,7 +169,8 @@ final class health {
     }
 
     /**
-     * Estimate backfill completion as (watermark - min id) / (max id - min id), per design.
+     * Estimate backfill completion from the visits' last update times: (watermark - oldest) /
+     * (newest - oldest).
      *
      * @param bool $backfilldone Whether the aggregator itself already declared backfill complete.
      * @return array{0: bool, 1: int} [in-progress flag, percent complete 0-100].
@@ -175,14 +180,17 @@ final class health {
         if ($backfilldone) {
             return [false, 100];
         }
-        $minid = (int) ($DB->get_field_sql('SELECT MIN(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
-        $maxid = (int) ($DB->get_field_sql('SELECT MAX(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
-        if ($maxid <= $minid) {
-            // Nothing to backfill (empty or single-row table).
+        $range = $DB->get_record_sql(
+            'SELECT MIN(timemodified) AS oldest, MAX(timemodified) AS newest FROM {local_datacurso_heatmap_logs}'
+        );
+        $oldest = (int) ($range->oldest ?? 0);
+        $newest = (int) ($range->newest ?? 0);
+        if ($newest <= $oldest) {
+            // Nothing to backfill (empty table, or every visit updated in the same second).
             return [false, 100];
         }
-        $wmrawid = state::get('wm_rawid', 0);
-        $percent = (int) round((($wmrawid - $minid) / ($maxid - $minid)) * 100);
+        $wmrawts = state::get('wm_rawts', 0);
+        $percent = (int) round((($wmrawts - $oldest) / ($newest - $oldest)) * 100);
         $percent = max(0, min(100, $percent));
         return [$percent < 100, $percent];
     }

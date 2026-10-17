@@ -38,11 +38,11 @@ final class observer_test extends \advanced_testcase {
             'courseid' => $courseid,
             'userid' => $userid,
             'cmid' => null,
-            'eventid' => sprintf('00000000-0000-4000-8000-%012d', $courseid),
-            'event_type' => 'scroll',
-            'element_selector' => 'course-content',
-            'value' => 25,
+            'visitid' => sprintf('00000000-0000-4000-8000-%012d', $courseid),
+            'element_selector' => '#region-main',
+            'maxscroll' => 25,
             'timecreated' => time(),
+            'timemodified' => time(),
         ]);
     }
 

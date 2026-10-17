@@ -510,7 +510,7 @@ final class findings_test extends \advanced_testcase {
             // views/seconds/clicks, never rage/dead alone, toward reach) plus 3 rage-clicks: 5
             // students x 3 = 15 total rage events over reach=5 -> average exactly 3.0, meeting
             // findings::HIGH_FRUSTRATION_AVG's "at least" threshold.
-            $this->insert_raw_logs($course->id, $student->id, $activity->cmid, 'click', 1, [$old]);
+            $this->insert_raw_logs($course->id, $student->id, $activity->cmid, 'time', 1, [$old]);
             $this->insert_raw_logs($course->id, $student->id, $activity->cmid, 'rageclick', 5, [$old, $old, $old]);
         }
 
@@ -552,7 +552,7 @@ final class findings_test extends \advanced_testcase {
         foreach (range(1, 5) as $i) {
             $student = $this->getDataGenerator()->create_user();
             $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-            $this->insert_raw_logs($course->id, $student->id, $activity->cmid, 'click', 1, [$old]);
+            $this->insert_raw_logs($course->id, $student->id, $activity->cmid, 'time', 1, [$old]);
             $this->insert_raw_logs($course->id, $student->id, $activity->cmid, 'rageclick', 5, [$old, $old, $old]);
         }
         // Sixth student: frustration-only, no click/view/seconds signal at all.
@@ -596,12 +596,15 @@ final class findings_test extends \advanced_testcase {
                 'courseid' => $courseid,
                 'userid' => $userid,
                 'cmid' => $cmid,
-                'eventid' => sprintf('00000000-0000-4000-8000-%012d', $sequence),
-                'event_type' => $eventtype,
+                'visitid' => sprintf('00000000-0000-4000-8000-%012d', $sequence),
+                'lastseq' => 1,
                 'element_selector' => '#module-' . $cmid,
-                'value' => $value,
+                'seconds' => $eventtype === 'time' ? $value : 0,
+                'maxscroll' => $eventtype === 'scroll' ? (int) $value : 0,
+                'rageclicks' => $eventtype === 'rageclick' ? 1 : 0,
+                'deadclicks' => $eventtype === 'deadclick' ? 1 : 0,
                 'timecreated' => $timestamp,
-                'element_kind' => $eventtype === 'rageclick' ? 'text' : null,
+                'timemodified' => $timestamp,
             ];
         }
         $DB->insert_records('local_datacurso_heatmap_logs', $records);

@@ -112,7 +112,9 @@ final class legacy_adoption_test extends \advanced_testcase {
     }
 
     /**
-     * 0.6.0: all 9 tables adopted with their rows, every registration row moved, no replay.
+     * 0.6.0: every table adopted with its rows except the raw log, which is dropped (its legacy
+     * one-row-per-event format does not fit the current one-row-per-visit table); every
+     * registration row moved, no replay.
      */
     public function test_adopts_060_install(): void {
         global $DB;
@@ -125,7 +127,8 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame(legacy_adoption::RESULT_ADOPTED, legacy_adoption::run());
 
         foreach (self::TABLES as $short) {
-            $this->assertSame(3, $DB->count_records(self::CURRENT . '_' . $short), "rows of $short");
+            $expected = in_array($short, legacy_adoption::DROPPED, true) ? 0 : 3;
+            $this->assertSame($expected, $DB->count_records(self::CURRENT . '_' . $short), "rows of $short");
         }
         $this->assertSame([], $this->legacy_tables());
         $this->assertSame([], $this->schema_errors());
@@ -155,7 +158,8 @@ final class legacy_adoption_test extends \advanced_testcase {
         $this->assertSame(legacy_adoption::RESULT_ADOPTED, legacy_adoption::run());
 
         foreach ($seven as $short) {
-            $this->assertSame(2, $DB->count_records(self::CURRENT . '_' . $short), "rows of $short");
+            $expected = in_array($short, legacy_adoption::DROPPED, true) ? 0 : 2;
+            $this->assertSame($expected, $DB->count_records(self::CURRENT . '_' . $short), "rows of $short");
         }
         $this->assertSame(0, $DB->count_records(self::CURRENT . '_snap'));
         $this->assertSame(0, $DB->count_records(self::CURRENT . '_crev'));
@@ -168,21 +172,17 @@ final class legacy_adoption_test extends \advanced_testcase {
     }
 
     /**
-     * Pre-0.5.0 (2026092500): only logs, without element_kind; every legacy helper is replayed.
+     * Pre-0.5.0 (2026092500): only the raw log, which is dropped; every legacy helper is replayed.
      */
     public function test_adopts_pre_050_install(): void {
         global $DB;
         $this->resetAfterTest();
-        $dbman = $DB->get_manager();
-        $this->make_legacy_tables(['logs'], 0);
-        $dbman->drop_field(new \xmldb_table(self::LEGACY . '_logs'), new \xmldb_field('element_kind'));
-        $this->fill_table(self::LEGACY . '_logs', 'logs', 4);
+        $this->make_legacy_tables(['logs'], 4);
         $fixture = $this->make_legacy_registration(2026092500, ['flushinterval' => 20]);
 
         $this->assertSame(legacy_adoption::RESULT_ADOPTED, legacy_adoption::run());
 
-        $this->assertSame(4, $DB->count_records(self::CURRENT . '_logs'));
-        $this->assertTrue($dbman->field_exists(self::CURRENT . '_logs', 'element_kind'));
+        $this->assertSame(0, $DB->count_records(self::CURRENT . '_logs'));
         // Watermarks seeded by the replayed seeding helper.
         $this->assertTrue($DB->record_exists(self::CURRENT . '_state', ['name' => 'wm_rawid']));
         $this->assertSame(11, $DB->count_records(self::CURRENT . '_state'));
@@ -206,7 +206,7 @@ final class legacy_adoption_test extends \advanced_testcase {
 
         $this->assertSame(legacy_adoption::RESULT_ADOPTED, legacy_adoption::run());
 
-        $this->assertSame(2, $DB->count_records(self::CURRENT . '_logs'));
+        $this->assertSame(0, $DB->count_records(self::CURRENT . '_logs'));
         $this->assertSame(2, $DB->count_records(self::CURRENT . '_daily'));
         $this->assertSame(11, $DB->count_records(self::CURRENT . '_state'));
         $this->assertFalse(get_config(self::CURRENT, 'retentiondays'));
@@ -231,7 +231,8 @@ final class legacy_adoption_test extends \advanced_testcase {
 
         $this->assertSame($snapshot, $this->registration_snapshot());
         foreach (self::TABLES as $short) {
-            $this->assertSame(2, $DB->count_records(self::CURRENT . '_' . $short), "rows of $short");
+            $expected = in_array($short, legacy_adoption::DROPPED, true) ? 0 : 2;
+            $this->assertSame($expected, $DB->count_records(self::CURRENT . '_' . $short), "rows of $short");
         }
         $this->assert_registration_adopted($fixture);
     }
@@ -632,10 +633,6 @@ final class legacy_adoption_test extends \advanced_testcase {
             if (!$dbman->table_exists($new)) {
                 $dbman->create_table($structure->getTable($new->getName()));
             }
-        }
-        $logs = new \xmldb_table(self::CURRENT . '_logs');
-        if (!$dbman->field_exists($logs, 'element_kind')) {
-            $dbman->add_field($logs, $structure->getTable(self::CURRENT . '_logs')->getField('element_kind'));
         }
     }
 }

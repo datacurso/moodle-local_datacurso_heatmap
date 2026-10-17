@@ -104,22 +104,30 @@ final class ingestor {
     }
 
     /**
-     * Save a fully validated batch. Identity and receipt time are server-owned.
+     * Save a batch of events in the format of earlier tracker versions.
      *
-     * Browser events are untrusted telemetry, not evidence of attendance.
-     * A shared Moodle lock plus a unique key makes beacon/fetch retries safe.
+     * Still accepted so a browser with the previous script cached keeps working. The current
+     * tracker sends {@see self::save_visits()}. Each event is stored as a one-segment visit keyed by
+     * its own event id, so a retried event is stored once.
      *
-     * This is the event format of earlier tracker versions, still accepted so a browser with the
-     * previous script cached keeps working. The current tracker sends {@see self::save_visits()}.
+     * Browser events are untrusted telemetry, not evidence of attendance. Identity and receipt
+     * time are server-owned.
      *
      * @param int $courseid Course being tracked.
      * @param array $events JSON-decoded list of event arrays.
-     * @return int Number of newly inserted events, excluding duplicates.
+     * @return int Number of visit rows created or updated.
      */
     public static function save_batch(int $courseid, array $events): int {
         self::require_tracking_access($courseid);
         if (!array_is_list($events) || count($events) > self::MAX_BATCH_SIZE) {
             throw new \invalid_parameter_exception('Invalid event batch.');
+        }
+        foreach ($events as $index => $event) {
+            if (is_array($event)) {
+                // An event is the first and only segment of its own visit.
+                $events[$index]['seq'] = 1;
+                $events[$index]['slot'] = 'event';
+            }
         }
         return self::store($courseid, $events);
     }
@@ -129,14 +137,14 @@ final class ingestor {
      *
      * Each summary covers one segment of one page visit: the active seconds measured in that
      * segment, the deepest scroll reached so far (or null when it did not grow) and, only when
-     * frustration capture is on, its rage and dead click readings. A summary is stored as the
-     * same 'time', 'scroll', 'rageclick' and 'deadclick' rows the event format produces, so stored
-     * data and aggregation stay unchanged. Row identifiers derive from the visit and segment, so a
-     * resent segment (a retry, or a beacon followed by the next visit's resend) is stored once.
+     * frustration capture is on, its rage and dead click readings. A visit is stored as one row:
+     * its first segment creates the row and later segments update it in place. A segment at or
+     * below the visit's last applied segment (a retry, or a beacon followed by the next visit's
+     * resend) changes nothing.
      *
      * @param int $courseid Course being tracked.
      * @param array $visits JSON-decoded list of visit summaries.
-     * @return int Number of newly inserted rows, excluding duplicates.
+     * @return int Number of visit rows created or updated.
      */
     public static function save_visits(int $courseid, array $visits): int {
         self::require_tracking_access($courseid);
@@ -153,7 +161,8 @@ final class ingestor {
     /**
      * Expand one untrusted visit summary into event arrays, validating its own structure.
      *
-     * The returned events still go through {@see self::validate_event()} like any other event.
+     * The returned events still go through {@see self::validate_event()} like any other event;
+     * their `eventid` is the visit id and `seq` the segment number.
      *
      * @param mixed $visit Untrusted decoded summary.
      * @return array[] Event arrays, possibly empty.
@@ -177,7 +186,9 @@ final class ingestor {
         $events = [];
         $add = function (string $slot, string $type, $value, ?string $kind = null) use (&$events, $visit): void {
             $event = [
-                'eventid' => self::visit_eventid($visit['visitid'], $visit['seq'], $slot),
+                'eventid' => $visit['visitid'],
+                'seq' => $visit['seq'],
+                'slot' => $slot,
                 'event_type' => $type,
                 'cmid' => $visit['cmid'],
                 'value' => $value,
@@ -207,28 +218,14 @@ final class ingestor {
     }
 
     /**
-     * Derive a stable, per-visit row identifier in UUID form (version 5 layout).
+     * Validate a list of untrusted events and fold them into one row per visit for the current user.
      *
-     * @param string $visitid Client visit UUID.
-     * @param int $seq Segment number within the visit.
-     * @param string $slot Row slot within the segment ('time', 'scroll', 'frustration-N').
-     * @return string Lowercase UUID string.
-     */
-    private static function visit_eventid(string $visitid, int $seq, string $slot): string {
-        $hash = sha1(strtolower($visitid) . '|' . $seq . '|' . $slot);
-        $variant = dechex((hexdec($hash[16]) & 0x3) | 0x8);
-        return substr($hash, 0, 8) . '-' . substr($hash, 8, 4) . '-5' . substr($hash, 13, 3) . '-' .
-            $variant . substr($hash, 17, 3) . '-' . substr($hash, 20, 12);
-    }
-
-    /**
-     * Validate and persist a list of untrusted event arrays for the current user.
-     *
-     * The caller has already checked tracking access and the list's shape and size.
+     * The caller has already checked tracking access and the list's shape and size. Each event
+     * carries its visit (`eventid`), segment (`seq`) and slot within the segment.
      *
      * @param int $courseid Course being tracked.
      * @param array[] $events Untrusted event arrays.
-     * @return int Number of newly inserted events, excluding duplicates.
+     * @return int Number of visit rows created or updated.
      */
     private static function store(int $courseid, array $events): int {
         global $DB, $USER;
@@ -246,23 +243,8 @@ final class ingestor {
         \local_datacurso_heatmap\local\trackable::require_trackable((int) $USER->id, $courseid);
 
         $now = time();
-        $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();
-        $trackedtypes = \local_datacurso_heatmap\local\config::track_types();
-        $records = [];
-        foreach ($events as $event) {
-            // Validate structure even for a disabled type, so a malformed batch is never
-            // partially accepted just because one of its events is currently untracked.
-            $record = self::validate_event($event, $courseid, (int) $USER->id, $now, $modules);
-            $category = self::EVENT_CATEGORY[$record->event_type] ?? $record->event_type;
-            if (!in_array($category, $trackedtypes, true)) {
-                // Dropped: cached client JS may still send a type an administrator disabled.
-                continue;
-            }
-            $record->element_kind = $record->elementkind;
-            unset($record->elementkind);
-            $records[$record->eventid] = $record;
-        }
-        if (!$records) {
+        $visits = self::fold_segments($courseid, $events);
+        if (!$visits) {
             return 0;
         }
 
@@ -273,112 +255,257 @@ final class ingestor {
         }
 
         try {
-            [$insql, $params] = $DB->get_in_or_equal(array_keys($records), SQL_PARAMS_NAMED, 'event');
-            $params['userid'] = $USER->id;
-            $existing = $DB->get_fieldset_select(
-                'local_datacurso_heatmap_logs',
-                'eventid',
-                "userid = :userid AND eventid $insql",
-                $params
-            );
-            foreach ($existing as $eventid) {
-                unset($records[$eventid]);
-            }
-            if (!$records) {
+            $changes = self::apply_to_stored($visits, (int) $USER->id);
+            if (!$changes) {
                 return 0;
             }
 
-            $records = self::cap_time_to_elapsed($records, (int) $USER->id, $now);
-            if (!$records) {
+            $changes = self::cap_time_to_elapsed($changes, (int) $USER->id, $now);
+            if (!$changes) {
                 return 0;
             }
 
             // Per user across every course: enrolment in many courses must not multiply the limit.
             $recent = $DB->count_records_select(
                 'local_datacurso_heatmap_logs',
-                'userid = :userid AND timecreated >= :since',
+                'userid = :userid AND timemodified >= :since',
                 ['userid' => $USER->id, 'since' => $now - MINSECS]
             );
-            if ($recent + count($records) > \local_datacurso_heatmap\local\config::rate_limit()) {
+            if ($recent + count($changes) > \local_datacurso_heatmap\local\config::rate_limit()) {
                 throw new \moodle_exception('errorratelimit', 'local_datacurso_heatmap');
             }
 
             $transaction = $DB->start_delegated_transaction();
             try {
-                $DB->insert_records('local_datacurso_heatmap_logs', array_values($records));
+                self::write_changes($changes, $courseid, (int) $USER->id, $now);
                 $transaction->allow_commit();
             } catch (\Throwable $exception) {
                 // Rollback rethrows, before the outer finally releases our ingestion lock.
                 $transaction->rollback($exception);
             }
-            return count($records);
+            return count($changes);
         } finally {
             $lock->release();
         }
     }
 
     /**
-     * Trim reported 'time' so a user's total never exceeds the real time that has elapsed.
+     * Validate every event and fold the tracked ones into per-visit segment totals.
+     *
+     * An event type the administrator disabled is dropped (cached client JS may still send it),
+     * but its structure is still validated, so a malformed batch is never partially accepted. A
+     * slot repeated within the request counts once.
+     *
+     * @param int $courseid Validated course.
+     * @param array[] $events Untrusted event arrays carrying `seq` and `slot`.
+     * @return array<string,array> Visit id => ['cmid' => ?int, 'segments' => [seq => totals]].
+     */
+    private static function fold_segments(int $courseid, array $events): array {
+        global $USER;
+
+        $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();
+        $trackedtypes = \local_datacurso_heatmap\local\config::track_types();
+        $visits = [];
+        $seen = [];
+        foreach ($events as $event) {
+            $record = self::validate_event($event, $modules);
+            $category = self::EVENT_CATEGORY[$record->event_type];
+            if (!in_array($category, $trackedtypes, true) || $record->event_type === 'click') {
+                // Dropped: a disabled type, or a click from a cached script. A visit row carries
+                // no click count.
+                continue;
+            }
+            $key = $record->visitid . '|' . $event['seq'] . '|' . ($event['slot'] ?? 'event');
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+
+            if (!isset($visits[$record->visitid])) {
+                $visits[$record->visitid] = ['cmid' => $record->cmid, 'segments' => []];
+            } else if ($visits[$record->visitid]['cmid'] !== $record->cmid) {
+                throw new \invalid_parameter_exception('Invalid heatmap visit.');
+            }
+            $seq = (int) $event['seq'];
+            $segment = $visits[$record->visitid]['segments'][$seq] ??
+                ['seconds' => 0.0, 'scroll' => 0, 'rageclicks' => 0, 'deadclicks' => 0];
+            if ($record->event_type === 'time') {
+                $segment['seconds'] += $record->value;
+            } else if ($record->event_type === 'scroll') {
+                $segment['scroll'] = max($segment['scroll'], (int) round($record->value));
+            } else if ($record->event_type === 'rageclick') {
+                $segment['rageclicks']++;
+            } else {
+                $segment['deadclicks']++;
+            }
+            $visits[$record->visitid]['segments'][$seq] = $segment;
+        }
+        return $visits;
+    }
+
+    /**
+     * Compare folded visits with their stored rows and keep only what is new.
+     *
+     * Must run under the per-user ingestion lock.
+     *
+     * @param array<string,array> $visits Output of {@see self::fold_segments()}.
+     * @param int $userid Authenticated user.
+     * @return array<string,\stdClass> Visit id => change (existing row id or 0, cmid, increments, new lastseq).
+     */
+    private static function apply_to_stored(array $visits, int $userid): array {
+        global $DB;
+
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($visits), SQL_PARAMS_NAMED, 'visit');
+        $params['userid'] = $userid;
+        $stored = [];
+        $rows = $DB->get_records_select(
+            'local_datacurso_heatmap_logs',
+            "userid = :userid AND visitid $insql",
+            $params,
+            '',
+            'id, visitid, cmid, lastseq, seconds, maxscroll, rageclicks, deadclicks'
+        );
+        foreach ($rows as $row) {
+            $stored[$row->visitid] = $row;
+        }
+
+        $changes = [];
+        foreach ($visits as $visitid => $visit) {
+            $row = $stored[$visitid] ?? null;
+            if ($row && ($row->cmid === null ? null : (int) $row->cmid) !== $visit['cmid']) {
+                throw new \invalid_parameter_exception('Invalid heatmap visit.');
+            }
+            $lastseq = $row ? (int) $row->lastseq : 0;
+            ksort($visit['segments']);
+            $change = (object) ['row' => $row, 'cmid' => $visit['cmid'], 'seconds' => 0.0, 'scroll' => 0,
+                'rageclicks' => 0, 'deadclicks' => 0, 'lastseq' => $lastseq];
+            foreach ($visit['segments'] as $seq => $segment) {
+                if ($seq <= $lastseq) {
+                    continue;
+                }
+                $change->seconds += $segment['seconds'];
+                $change->scroll = max($change->scroll, $segment['scroll']);
+                $change->rageclicks += $segment['rageclicks'];
+                $change->deadclicks += $segment['deadclicks'];
+                $change->lastseq = $seq;
+            }
+            if ($change->lastseq > $lastseq) {
+                $changes[$visitid] = $change;
+            }
+        }
+        return $changes;
+    }
+
+    /**
+     * Insert the new visit rows and update the existing ones in place.
+     *
+     * Only the measured fields are written on an update, never the merged counters the
+     * aggregation owns, so a concurrent aggregation run cannot lose either side's write.
+     *
+     * @param array<string,\stdClass> $changes Output of {@see self::apply_to_stored()}, time already capped.
+     * @param int $courseid Course being tracked.
+     * @param int $userid Authenticated user.
+     * @param int $now Server receipt time.
+     * @return void
+     */
+    private static function write_changes(array $changes, int $courseid, int $userid, int $now): void {
+        global $DB;
+
+        $inserts = [];
+        foreach ($changes as $visitid => $change) {
+            $row = $change->row;
+            if ($row) {
+                $DB->update_record('local_datacurso_heatmap_logs', (object) [
+                    'id' => $row->id,
+                    'lastseq' => $change->lastseq,
+                    'seconds' => round((float) $row->seconds + $change->seconds, 2),
+                    'maxscroll' => max((int) $row->maxscroll, $change->scroll),
+                    'rageclicks' => (int) $row->rageclicks + $change->rageclicks,
+                    'deadclicks' => (int) $row->deadclicks + $change->deadclicks,
+                    'timemodified' => $now,
+                ]);
+                continue;
+            }
+            $inserts[] = (object) [
+                'courseid' => $courseid,
+                'userid' => $userid,
+                'cmid' => $change->cmid,
+                'visitid' => $visitid,
+                'lastseq' => $change->lastseq,
+                // Never persist arbitrary selectors, text, URLs, form fields or coordinates.
+                'element_selector' => $change->cmid === null ? '#region-main' : '#module-' . $change->cmid,
+                'seconds' => round($change->seconds, 2),
+                'maxscroll' => $change->scroll,
+                'rageclicks' => $change->rageclicks,
+                'deadclicks' => $change->deadclicks,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ];
+        }
+        if ($inserts) {
+            $DB->insert_records('local_datacurso_heatmap_logs', $inserts);
+        }
+    }
+
+    /**
+     * Trim reported time so a user's total never exceeds the real time that has elapsed.
      *
      * The browser only accrues time while its tab is visible and focused, so one person can never
      * be active for longer than the wall-clock time between two reports, across every course.
-     * The budget is the time since the latest of: the user's last accepted 'time' report, the
+     * The budget is the time since the latest of: the user's last accepted time report, the
      * current login, or one hour ago ({@see self::MAX_TIME_VALUE}), plus a small grace for
-     * network jitter. Rows are trimmed in batch order; a row left with nothing is dropped.
+     * network jitter. Visits are trimmed in request order; a visit left with nothing new is dropped.
      *
-     * Must run under the per-user ingestion lock, after duplicate events were removed.
+     * Must run under the per-user ingestion lock, after already applied segments were removed.
      *
-     * @param \stdClass[] $records Validated records keyed by eventid.
+     * @param array<string,\stdClass> $changes Pending changes keyed by visit id.
      * @param int $userid Authenticated user.
      * @param int $now Server receipt time.
-     * @return \stdClass[] Records with 'time' values trimmed to the budget.
+     * @return array<string,\stdClass> Changes with their time trimmed to the budget.
      */
-    private static function cap_time_to_elapsed(array $records, int $userid, int $now): array {
+    private static function cap_time_to_elapsed(array $changes, int $userid, int $now): array {
         global $DB, $USER;
 
         $hastime = false;
-        foreach ($records as $record) {
-            $hastime = $hastime || $record->event_type === 'time';
+        foreach ($changes as $change) {
+            $hastime = $hastime || $change->seconds > 0;
         }
         if (!$hastime) {
-            return $records;
+            return $changes;
         }
 
         $lastreport = (int) $DB->get_field_sql(
-            "SELECT MAX(timecreated)
+            "SELECT MAX(timemodified)
                FROM {local_datacurso_heatmap_logs}
-              WHERE userid = :userid AND event_type = :eventtype",
-            ['userid' => $userid, 'eventtype' => 'time']
+              WHERE userid = :userid AND seconds > 0",
+            ['userid' => $userid]
         );
         $since = max($lastreport, (int) ($USER->currentlogin ?? 0), $now - self::MAX_TIME_VALUE);
         $budget = max(0, $now - $since) + self::ELAPSED_GRACE_SECONDS;
 
-        foreach ($records as $eventid => $record) {
-            if ($record->event_type !== 'time') {
+        foreach ($changes as $visitid => $change) {
+            if ($change->seconds <= 0) {
                 continue;
             }
-            $value = round(min((float) $record->value, $budget), 2);
-            if ($value < 0.01) {
-                unset($records[$eventid]);
-                continue;
+            $value = round(min($change->seconds, $budget), 2);
+            $change->seconds = $value < 0.01 ? 0.0 : $value;
+            $budget -= $change->seconds;
+            if (!$change->seconds && !$change->scroll && !$change->rageclicks && !$change->deadclicks) {
+                // Only time was new, and none of it fits the budget.
+                unset($changes[$visitid]);
             }
-            $record->value = $value;
-            $budget -= $value;
         }
-        return $records;
+        return $changes;
     }
 
     /**
      * Validate an event before writing anything, discarding arbitrary DOM data.
      *
      * @param mixed $event Untrusted decoded event.
-     * @param int $courseid Validated course.
-     * @param int $userid Authenticated user.
-     * @param int $now Server receipt time.
      * @param \cm_info[] $modules Course module information for this student.
-     * @return \stdClass Safe record.
+     * @return \stdClass Safe record: visitid, cmid, event_type and value.
      */
-    private static function validate_event($event, int $courseid, int $userid, int $now, array $modules): \stdClass {
+    private static function validate_event($event, array $modules): \stdClass {
         if (
             !is_array($event) || !isset($event['eventid'], $event['event_type'], $event['value']) ||
                 !array_key_exists('cmid', $event) || !is_string($event['eventid']) ||
@@ -411,9 +538,9 @@ final class ingestor {
             throw new \invalid_parameter_exception('Invalid heatmap activity.');
         }
 
-        // Closed Vocabulary Enforcement: only for frustration events, and only this
-        // coarse category -- never a selector, DOM path or text content -- is ever accepted.
-        $elementkind = null;
+        // Closed Vocabulary Enforcement: only for frustration events, and only this coarse
+        // category -- never a selector, DOM path or text content -- is accepted. It is checked as
+        // part of the input contract; a visit row stores only the counts.
         if ($isfrustration) {
             if (
                 !isset($event['element_kind']) || !is_string($event['element_kind']) ||
@@ -421,7 +548,6 @@ final class ingestor {
             ) {
                 throw new \invalid_parameter_exception('Invalid heatmap element kind.');
             }
-            $elementkind = $event['element_kind'];
         } else if (array_key_exists('element_kind', $event) && $event['element_kind'] !== null) {
             // A non-frustration event carrying an element kind is malformed, not merely ignorable.
             throw new \invalid_parameter_exception('Invalid heatmap element kind.');
@@ -440,18 +566,10 @@ final class ingestor {
         }
 
         return (object) [
-            'courseid' => $courseid,
-            'userid' => $userid,
+            'visitid' => strtolower($event['eventid']),
             'cmid' => $cmid,
-            'eventid' => strtolower($event['eventid']),
             'event_type' => $event['event_type'],
-            // Never persist arbitrary selectors, text, URLs, form fields or coordinates.
-            'element_selector' => $cmid === null ? '#region-main' : '#module-' . $cmid,
             'value' => round($value, 2),
-            'timecreated' => $now,
-            // Not a DB column: a temporary carrier for the (possibly null) validated element
-            // kind, which save_batch() moves to the real `element_kind` column.
-            'elementkind' => $elementkind,
         ];
     }
 }

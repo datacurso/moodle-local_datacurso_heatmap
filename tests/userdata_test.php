@@ -73,8 +73,8 @@ final class userdata_test extends \advanced_testcase {
         self::$sequence++;
         $DB->insert_record('local_datacurso_heatmap_logs', (object) [
             'courseid' => $courseid, 'userid' => $userid, 'cmid' => null,
-            'eventid' => sprintf('bbbbbbbb-bbbb-4bbb-8bbb-%012d', self::$sequence),
-            'event_type' => 'click', 'element_selector' => '#region-main', 'value' => 1, 'timecreated' => time(),
+            'visitid' => sprintf('bbbbbbbb-bbbb-4bbb-8bbb-%012d', self::$sequence),
+            'element_selector' => '#region-main', 'seconds' => 1, 'timecreated' => time(), 'timemodified' => time(),
         ]);
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $courseid, 'cmid' => 0, 'userid' => $userid, 'day' => 86400 * self::$sequence,

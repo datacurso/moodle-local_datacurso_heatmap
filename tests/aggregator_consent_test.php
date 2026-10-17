@@ -57,23 +57,24 @@ final class aggregator_consent_test extends \advanced_testcase {
     }
 
     /**
-     * Insert raw log rows.
+     * Insert one stored visit that measured one second of time, or one rage or dead click.
      *
      * @param int $courseid Course id.
      * @param int $userid User id.
-     * @param string $type Event type.
+     * @param string $type 'time', 'rageclick' or 'deadclick'.
      * @param ?int $cmid Module id.
-     * @param ?string $kind Element kind.
      * @return void
      */
-    private function raw(int $courseid, int $userid, string $type = 'click', ?int $cmid = null, ?string $kind = null): void {
+    private function raw(int $courseid, int $userid, string $type = 'time', ?int $cmid = null): void {
         global $DB;
         self::$sequence++;
+        $timestamp = time() - self::SAFETY_MARGIN - 100;
         $DB->insert_record('local_datacurso_heatmap_logs', (object) [
             'courseid' => $courseid, 'userid' => $userid, 'cmid' => $cmid,
-            'eventid' => sprintf('cccccccc-cccc-4ccc-8ccc-%012d', self::$sequence),
-            'event_type' => $type, 'element_selector' => '#region-main', 'value' => 1,
-            'timecreated' => time() - self::SAFETY_MARGIN - 100, 'element_kind' => $kind,
+            'visitid' => sprintf('cccccccc-cccc-4ccc-8ccc-%012d', self::$sequence), 'lastseq' => 1,
+            'element_selector' => '#region-main', 'seconds' => $type === 'time' ? 1 : 0,
+            'rageclicks' => $type === 'rageclick' ? 1 : 0, 'deadclicks' => $type === 'deadclick' ? 1 : 0,
+            'timecreated' => $timestamp, 'timemodified' => $timestamp,
         ]);
     }
 
@@ -131,9 +132,9 @@ final class aggregator_consent_test extends \advanced_testcase {
     }
 
     /**
-     * The per-element-kind frustration breakdown excludes the declined user too.
+     * The frustration counts of a declined user are never merged either.
      */
-    public function test_frustkind_excludes_declined_user(): void {
+    public function test_frustration_excludes_declined_user(): void {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -143,10 +144,10 @@ final class aggregator_consent_test extends \advanced_testcase {
         $this->decline_policy($version->get('id'), (int) $declined->id);
         $this->enable_consent('objection', (int) $version->get('policyid'));
 
-        $this->raw((int) $course->id, (int) $declined->id, 'rageclick', (int) $page->cmid, 'button');
+        $this->raw((int) $course->id, (int) $declined->id, 'rageclick', (int) $page->cmid);
         aggregator::run(time() + 5);
 
-        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_frustkind', ['courseid' => $course->id]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
     }
 
     /**
@@ -169,6 +170,6 @@ final class aggregator_consent_test extends \advanced_testcase {
         $this->raw((int) $course->id, (int) $user->id);
         aggregator::run(time() + 5);
 
-        $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_daily', 'clicks', ['userid' => $user->id]));
+        $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_daily', 'seconds', ['userid' => $user->id]));
     }
 }
