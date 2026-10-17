@@ -89,9 +89,9 @@ final class setting_consent_legacy extends setting_cards {
         $data = (string) $data;
         $previous = (string) $this->config_read($this->name);
 
-        if ($previous === 'done') {
-            // The consentlegacydone flag is already set: the card renders disabled, so no further
-            // write should ever reach here in normal use, but fail closed if it somehow does.
+        if (config::consent_legacy_done()) {
+            // The purge already finished: the card renders disabled, so no further write should
+            // ever reach here in normal use, but fail closed if it somehow does.
             return '';
         }
 

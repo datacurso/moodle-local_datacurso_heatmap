@@ -166,6 +166,22 @@ final class admin_setting_consent_test extends \advanced_testcase {
         $this->assertCount(1, $tasks, 'exactly one purge task must be queued on the delete transition');
     }
 
+    /**
+     * Once the purge finished (consentlegacydone set) the choice is final: a later write is ignored
+     * and never queues another purge (R29: the old guard compared against a value never stored).
+     */
+    public function test_legacy_choice_is_frozen_once_the_purge_is_done(): void {
+        set_config('consentlegacy', 'delete', 'local_datacurso_heatmap');
+        set_config('consentlegacydone', time(), 'local_datacurso_heatmap');
+
+        $setting = new setting_consent_legacy('local_datacurso_heatmap/consentlegacy', 'Datos existentes', 'desc');
+        $this->assertSame('', $setting->write_setting('keep'));
+
+        $this->assertSame('delete', get_config('local_datacurso_heatmap', 'consentlegacy'));
+        $tasks = \core\task\manager::get_adhoc_tasks('local_datacurso_heatmap\\task\\consent_legacy_purge_adhoc');
+        $this->assertCount(0, $tasks);
+    }
+
     public function test_legacy_keep_never_queues_a_purge(): void {
         $setting = new setting_consent_legacy('local_datacurso_heatmap/consentlegacy', 'Datos existentes', 'desc');
         $error = $setting->write_setting('keep');
