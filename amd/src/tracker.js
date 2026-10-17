@@ -32,6 +32,8 @@ const IDLE = 30000; // Fallback when the server does not send config.idle.
 const MAX_PENDING = 20; // Unacknowledged summary segments kept; the server accepts the same number per request.
 const MAX_READINGS = 20; // Frustration readings per segment; the server enforces the same bound.
 const MAX_SECONDS = 3600; // A segment's active time is capped at one hour.
+const STORAGE_PREFIX = 'local_datacurso_heatmap/pending/'; // Then <userid>/<courseid>/<visitid>.
+const MAX_STORED_AGE = 7 * 24 * 3600 * 1000; // Unsent summaries older than a week are dropped.
 const MOVE_THROTTLE = 1000; // Mouse movement marks activity at most once per second.
 const FRUSTRATION_WINDOW = 1000; // Rage-click burst window: "<1 second".
 const RAGE_MIN_CLICKS = 3; // Rage-click detection threshold.
@@ -311,8 +313,102 @@ export const init = config => {
         return wire;
     };
 
+    // Pending segments are mirrored in the browser's storage, keyed by user, course and visit, so
+    // a visit whose tab closed while offline is sent on the next visit to the course. Storage is
+    // optional: blocked, full or private-mode storage only loses that safety net.
+    const userid = Number.isInteger(config.userid) && config.userid > 0 ? config.userid : null;
+    const storageprefix = STORAGE_PREFIX + userid + '/' + config.courseid + '/';
+    const storagekey = storageprefix + visitid;
+    const storage = (() => {
+        if (!userid) {
+            return null;
+        }
+        try {
+            return window.localStorage || null;
+        } catch {
+            return null;
+        }
+    })();
+
+    const persist = () => {
+        if (!storage) {
+            return;
+        }
+        try {
+            if (pending.length) {
+                const segments = pending.map(segment => ({...summary(segment), sent: segment.sent}));
+                storage.setItem(storagekey, JSON.stringify({updated: Date.now(), segments}));
+            } else {
+                storage.removeItem(storagekey);
+            }
+        } catch {
+            // Storage is a best-effort safety net only.
+        }
+    };
+
+    const validSegment = segment => segment !== null && typeof segment === 'object' &&
+        typeof segment.visitid === 'string' && Number.isInteger(segment.seq) && segment.seq > 0 &&
+        Number.isFinite(segment.seconds);
+
+    // Adopt the segments other visits of this user and course left behind. A segment that was
+    // transmitted (or whose visit stopped updating long ago) is frozen and safe to resend: the
+    // server stores it once. Anything still open in a live tab stays with that tab.
+    const claimStored = () => {
+        if (!storage) {
+            return;
+        }
+        try {
+            const keys = [];
+            for (let index = 0; index < storage.length; index++) {
+                const key = storage.key(index);
+                if (typeof key === 'string' && key.startsWith(storageprefix) && key !== storagekey) {
+                    keys.push(key);
+                }
+            }
+            keys.forEach(key => {
+                let entry = null;
+                try {
+                    entry = JSON.parse(storage.getItem(key));
+                } catch {
+                    entry = null;
+                }
+                const segments = entry && Array.isArray(entry.segments) ? entry.segments.filter(validSegment) : [];
+                const age = entry ? Date.now() - entry.updated : NaN;
+                if (!segments.length || !Number.isFinite(age) || age > MAX_STORED_AGE) {
+                    storage.removeItem(key);
+                    return;
+                }
+                const settled = age > 2 * interval;
+                const keep = [];
+                segments.forEach(segment => {
+                    if ((segment.sent || settled) && pending.length < MAX_PENDING) {
+                        pending.push({
+                            visitid: segment.visitid,
+                            seq: segment.seq,
+                            cmid: Number.isInteger(segment.cmid) ? segment.cmid : null,
+                            seconds: segment.seconds,
+                            scroll: Number.isFinite(segment.scroll) ? segment.scroll : null,
+                            frustration: Array.isArray(segment.frustration) ? segment.frustration : [],
+                            sent: true,
+                        });
+                    } else {
+                        keep.push(segment);
+                    }
+                });
+                if (keep.length) {
+                    storage.setItem(key, JSON.stringify({updated: entry.updated, segments: keep}));
+                } else {
+                    storage.removeItem(key);
+                }
+            });
+        } catch {
+            // Storage is a best-effort safety net only.
+        }
+    };
+
     const discard = batch => {
         pending = pending.filter(segment => !batch.includes(segment));
+        persist();
     };
 
     const flush = async (leaving = false) => {
@@ -320,6 +416,7 @@ export const init = config => {
             return;
         }
         seal();
+        persist();
         if (!pending.length || (!leaving && busy)) {
             return;
         }
@@ -328,6 +425,11 @@ export const init = config => {
         batch.forEach(segment => {
             segment.sent = true;
         });
+        persist();
+        if (leaving && navigator.onLine === false) {
+            // A beacon queued while offline is lost: keep the segments for the next visit.
+            return;
+        }
         const body = new URLSearchParams({
             courseid: String(config.courseid),
             sesskey: config.sesskey,
@@ -364,6 +466,7 @@ export const init = config => {
                 if ([401, 403].includes(response.status)) {
                     stopped = true;
                     pending = [];
+                    persist();
                 }
             }
         } catch {
@@ -426,4 +529,9 @@ export const init = config => {
     window.setInterval(() => {
         void flush();
     }, interval);
+
+    claimStored();
+    if (pending.length) {
+        void flush();
+    }
 };
