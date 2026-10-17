@@ -100,7 +100,7 @@ Longer work continues in ad hoc tasks, and the **Refresh now** button in the rep
 The course report has four tabs, each with its own filters:
 
 - **Course map**: every section and activity coloured by reach, time, scroll depth or frustration. Clicking an activity opens a detail panel.
-- **7x24 calendar**: active students per hour for each date, plus a daily trend.
+- **Activity per hour**: active students per hour for each date, plus a daily trend. Hours before the oldest kept data are marked as outside the available period.
 - **Before / after**: each activity in the current period against the previous or a custom period.
 - **Findings**: rule-based observations such as cold activities, drops in a section, shallow reading, high frustration, gaps between grade levels and submissions made without viewing the material. Each one lists possible causes.
 

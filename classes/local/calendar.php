@@ -352,6 +352,9 @@ final class calendar {
                 $cells[] = [
                     'hour' => $hour,
                     'nodata' => $count === null && !$covered,
+                    // Before the first kept hour: the data was never rebuilt (raw events are only
+                    // kept for the retention period), which is not the same as "no activity yet".
+                    'outofperiod' => $count === null && $coveredfrom > 0 && $hourstart < $coveredfrom,
                     'count' => $count ?? 0,
                 ];
             }
