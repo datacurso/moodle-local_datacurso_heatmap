@@ -54,7 +54,7 @@ Cuando un estudiante rechaza o retira su aceptación, una tarea en segundo plano
 
 En la misma pestaña hay enlaces a un modelo de aviso de consentimiento y a una plantilla de DPIA, en inglés y en español. Son plantillas, no asesoría legal.
 
-Los grupos y las cohortes con menos estudiantes que el **Tamaño mínimo de cohorte/grupo** (5 por defecto) no se muestran. Esto vale para el mapa, la comparación entre cohortes, el calendario, la comparación antes/después y los cursos de la vista institucional. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
+Los grupos y los niveles de calificación con menos estudiantes que el **Tamaño mínimo de grupo** (5 por defecto) no se muestran. Esto vale para el mapa, la comparación entre niveles de calificación, el calendario, la comparación antes/después y los cursos de la vista institucional. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
 
 El plugin implementa la Privacy API de Moodle: la exportación y el borrado de datos funcionan con las solicitudes de datos estándar.
 
@@ -79,7 +79,7 @@ La página está en *Administración del sitio > Extensiones > Extensiones local
 - **Disponibilidad**: active o desactive el mapa de calor por curso y por categoría. La regla del curso tiene prioridad sobre la de su categoría. En un curso desactivado no se registra nada y el reporte muestra un aviso. Los datos existentes se conservan.
 - **Privacidad**: el consentimiento, como se explica arriba.
 - **Retención y rendimiento**: los eventos crudos se conservan 14 días y los agregados diarios y horarios 365 días. Los agregados nunca pueden conservarse menos tiempo que los eventos crudos. Acá también están el tamaño de lote y el tiempo máximo de la agregación, las instantáneas del reporte, cuántas vistas del reporte se pueden calcular a la vez (2) y durante cuántos días se preparan por adelantado los cursos vistos hace poco (14).
-- **Cohortes**: los umbrales de nota de la cohorte de notas altas (80% del rango de notas del curso o más) y de la cohorte en riesgo (menos de 60%), y el tamaño mínimo de cohorte/grupo.
+- **Niveles de calificación**: los umbrales de nota del nivel de notas altas (80% del rango de notas del curso o más) y del nivel en riesgo (menos de 60%), y el tamaño mínimo de grupo. El filtro del reporte se llama "Nivel de calificación" para no confundirlo con las cohortes del sitio.
 - **Salud de datos**: cantidad de filas, las últimas corridas de agregación y de purga, atraso, progreso del backfill y avisos, por ejemplo cuando el cron no está corriendo.
 
 Los límites de los mensajes de seguimiento no tienen pantalla de configuración. Por defecto son 200 destinatarios por mensaje, un mensaje por actividad por día y 10 mensajes por docente por curso por día. Se pueden cambiar con `admin/cli/cfg.php --component=local_datacurso_heatmap` y los nombres `interventionmaxrecipients`, `interventioncooldown` (en segundos) e `interventionmaxperday`.
@@ -102,7 +102,7 @@ El reporte del curso tiene cuatro pestañas, cada una con sus propios filtros:
 - **Mapa del curso**: cada sección y actividad coloreada según alcance, tiempo, profundidad de scroll o frustración. Al hacer clic en una actividad se abre un panel de detalle.
 - **Calendario 7×24**: estudiantes activos por hora para cada fecha, más una tendencia diaria.
 - **Antes / después**: cada actividad en el período actual contra el anterior o contra un período a elección.
-- **Hallazgos**: observaciones basadas en reglas, como actividades frías, caídas en una sección, lectura superficial, frustración alta, brechas entre cohortes y entregas hechas sin ver el material. Cada una trae posibles causas.
+- **Hallazgos**: observaciones basadas en reglas, como actividades frías, caídas en una sección, lectura superficial, frustración alta, brechas entre niveles de calificación y entregas hechas sin ver el material. Cada una trae posibles causas.
 
 El reporte también tiene una tarjeta de análisis con IA. Esta versión no incluye ningún proveedor de IA, así que el botón muestra un mensaje que dice que el análisis todavía no está disponible.
 
