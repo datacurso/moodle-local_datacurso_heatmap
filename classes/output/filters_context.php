@@ -433,7 +433,7 @@ final class filters_context {
             // (export.php's own `tab` param mirrors this partial's `tabname`, never `prefix`).
             'exporturl' => (new \moodle_url(
                 '/local/datacurso_heatmap/export.php',
-                ['courseid' => $courseid, 'tab' => $tabname]
+                ['courseid' => $courseid, 'tab' => $tabname, 'sesskey' => sesskey()]
             ))->out(false),
             'exportdisabled' => $exportdisabled,
             'cmpsort' => $cmpsort,

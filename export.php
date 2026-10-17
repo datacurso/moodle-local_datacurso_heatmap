@@ -18,9 +18,10 @@
  * Excel/PDF export of the active heatmap tab (report-export change), byte-for-byte matching
  * view.php's own {@see \local_datacurso_heatmap\local\view_state} for the same querystring.
  *
- * Security mirrors view.php exactly: require_login(), the viewreport capability, and
+ * Security mirrors view.php: require_login(), the viewreport capability, and
  * {@see \local_datacurso_heatmap\local\availability::require_enabled()} -- all BEFORE anything is
- * read. Everything past that point (group-scope gate, serve-only building, the actual file) lives
+ * read, plus the session key, since a download builds data and logs an event (the download
+ * buttons post to a URL that carries it). Everything past that point (group-scope gate, serve-only building, the actual file) lives
  * in {@see \local_datacurso_heatmap\local\export\request::handle()}, so it can be exercised without
  * a real HTTP request.
  *
@@ -48,6 +49,8 @@ if (!in_array($format, ['xlsx', 'pdf'], true)) {
 
 $course = get_course($courseid);
 require_login($course);
+// A download builds report data and logs an event: never on a request forged from another site.
+require_sesskey();
 $context = context_course::instance($courseid);
 
 $PAGE->set_url(new moodle_url(

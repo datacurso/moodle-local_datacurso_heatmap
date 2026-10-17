@@ -143,7 +143,63 @@ final class pages_test extends \advanced_testcase {
             'courseid' => $this->course->id,
             'tab' => 'map',
             'format' => 'xlsx',
+        ]);
+    }
+
+    /**
+     * A download with a forged session key is refused: it builds data and logs an event.
+     */
+    public function test_export_requires_sesskey(): void {
+        $this->setUser($this->teacher);
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('invalidsesskey', 'error'));
+        $this->run_endpoint('export.php', [
+            'courseid' => $this->course->id,
+            'tab' => 'map',
+            'format' => 'xlsx',
+            'sesskey' => 'forged',
         ], 'GET', false);
+    }
+
+    /**
+     * The report's download buttons post to an export URL that carries the session key.
+     */
+    public function test_view_export_buttons_post_with_sesskey(): void {
+        $this->setUser($this->teacher);
+
+        $response = $this->run_endpoint('view.php', ['courseid' => $this->course->id], 'GET', false);
+
+        $this->assertMatchesRegularExpression(
+            '~formaction="[^"]*/local/datacurso_heatmap/export\.php\?[^"]*sesskey=' . sesskey() . '[^"]*" formmethod="post"~',
+            $response['raw']
+        );
+        $this->assertStringNotContainsString('formmethod="get"', $response['raw']);
+    }
+
+    /**
+     * An institutional download with a forged session key is refused.
+     */
+    public function test_institutional_export_requires_sesskey(): void {
+        $this->setAdminUser();
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('invalidsesskey', 'error'));
+        $this->run_endpoint('institutional_export.php', ['format' => 'xlsx', 'sesskey' => 'forged'], 'GET', false);
+    }
+
+    /**
+     * The institutional download buttons post to an export URL that carries the session key.
+     */
+    public function test_institutional_export_buttons_post_with_sesskey(): void {
+        $this->setAdminUser();
+
+        $response = $this->run_endpoint('institutional.php', [], 'GET', false);
+
+        $this->assertMatchesRegularExpression(
+            '~formaction="[^"]*/local/datacurso_heatmap/institutional_export\.php\?sesskey=' . sesskey() . '" formmethod="post"~',
+            $response['raw']
+        );
     }
 
     /**
@@ -174,7 +230,7 @@ final class pages_test extends \advanced_testcase {
         $this->setUser($this->teacher);
 
         $this->expectException(\required_capability_exception::class);
-        $this->run_endpoint('institutional_export.php', ['format' => 'xlsx'], 'GET', false);
+        $this->run_endpoint('institutional_export.php', ['format' => 'xlsx']);
     }
 
     /**
