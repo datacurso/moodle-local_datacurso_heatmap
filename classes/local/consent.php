@@ -231,10 +231,12 @@ final class consent {
      *
      * @param string $field Fully-qualified userid column, e.g. 'l.userid'.
      * @param string $prefix Alias and named-parameter prefix, unique per call site in one query.
+     * @param bool $preview Build the filter of the configured mode and policy even while the gate
+     *      is off (what saving the gate would do), for counts shown before saving.
      * @return array{0:string,1:array} [SQL fragment, params].
      */
-    public static function sql_filter(string $field, string $prefix = 'dchmcs'): array {
-        if (!self::is_active()) {
+    public static function sql_filter(string $field, string $prefix = 'dchmcs', bool $preview = false): array {
+        if (!$preview && !self::is_active()) {
             return ['1=1', []];
         }
         $mode = self::mode();

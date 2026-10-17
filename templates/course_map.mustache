@@ -24,6 +24,7 @@
     {
         "suppressed": false,
         "suppressedmessage": "",
+        "consentemptytext": "",
         "issections": true,
         "issingle": false,
         "sections": [],
@@ -33,6 +34,9 @@
 <section class="local-datacurso-heatmap-map" data-region="course-map" aria-label="{{#str}}coursemap, local_datacurso_heatmap{{/str}}">
     {{#mappending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/mappending}}
     {{^mappending}}
+    {{#consentemptytext}}
+        <p class="alert alert-info" role="status" data-region="map-consent-empty">{{consentemptytext}}</p>
+    {{/consentemptytext}}
     {{#suppressed}}
         <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
     {{/suppressed}}
