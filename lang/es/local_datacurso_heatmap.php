@@ -313,6 +313,7 @@ Notamos que todavía no ha abierto "{$a->activity}" en {$a->course}. Si necesita
 $string['intervention:defaultsubject'] = 'Seguimiento de {$a}';
 $string['intervention:errorcooldown'] = 'Ya se envió una intervención para esta actividad hace poco. Podrá enviar de nuevo cuando termine la espera indicada en el botón.';
 $string['intervention:errornorecipients'] = 'Ningún estudiante seleccionado sigue cumpliendo este criterio.';
+$string['intervention:errortoolong'] = 'El asunto o el mensaje es demasiado largo. Acórtelo y vuelva a enviar.';
 $string['intervention:errortoomanyrecipients'] = 'Un solo envío no puede tener más de {$a} destinatarios.';
 $string['intervention:errortoomanytoday'] = 'Alcanzaste el límite diario de intervenciones para este curso.';
 $string['intervention:history'] = 'Enviado el {$a->date}: {$a->recipientcount} contactados, {$a->returnedcount} volvieron a la actividad';
@@ -332,6 +333,7 @@ $string['intervention:sentsuccess'] = 'Enviado a {count} estudiante(s).';
 $string['intervention:subjectlabel'] = 'Asunto';
 $string['intervention:waitbutton'] = 'Mensaje ya enviado: podrá enviar de nuevo a partir del {$a}';
 $string['interventioncooldown'] = 'Ya se envió una intervención para esta actividad y este criterio hace poco. Inténtelo de nuevo más tarde.';
+$string['interventionmessagetoolong'] = 'El asunto puede tener como máximo {$a->subject} caracteres y el mensaje como máximo {$a->body}.';
 $string['invalidcomparerange'] = 'Elija dos rangos de comparación que no se superpongan, cada uno con fecha de inicio y fin válidas.';
 $string['invaliddates'] = 'Elija fechas válidas en formato AAAA-MM-DD, en orden y con un intervalo máximo de 366 días.';
 $string['invalidgroup'] = 'No tiene acceso al grupo seleccionado.';

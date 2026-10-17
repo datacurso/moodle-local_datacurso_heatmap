@@ -381,6 +381,43 @@ final class ajax_endpoints_test extends \advanced_testcase {
     }
 
     /**
+     * Send intervention: an internal error code is never disclosed; the client gets a closed list.
+     */
+    public function test_send_intervention_hides_internal_error_codes(): void {
+        $this->setUser($this->teacher);
+        $params = ['from' => '2026-13-45'] + $this->criterion_params() + [
+            'subject' => 'Reminder',
+            'body' => 'Please open the activity.',
+            'userids' => [$this->student->id],
+        ];
+
+        $response = $this->run_endpoint('ajax/send_intervention.php', $params);
+
+        $this->assertSame(400, $response['status']);
+        $this->assertSame(['success' => false, 'errorcode' => 'invalidrequest'], $response['body']);
+    }
+
+    /**
+     * Send intervention: an over-long message is rejected with its own code and nothing is sent.
+     */
+    public function test_send_intervention_rejects_long_message(): void {
+        global $DB;
+        $this->setUser($this->teacher);
+        $sink = $this->redirectMessages();
+
+        $response = $this->run_endpoint('ajax/send_intervention.php', $this->criterion_params() + [
+            'subject' => 'Reminder',
+            'body' => str_repeat('a', 4001),
+            'userids' => [$this->student->id],
+        ]);
+
+        $this->assertSame(400, $response['status']);
+        $this->assertSame('interventionmessagetoolong', $response['body']['errorcode']);
+        $this->assertSame(0, $sink->count());
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_interventions'));
+    }
+
+    /**
      * Send intervention: a student cannot send anything.
      */
     public function test_send_intervention_denied_for_student(): void {
