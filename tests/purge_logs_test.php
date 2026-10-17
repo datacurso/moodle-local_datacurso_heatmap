@@ -244,6 +244,8 @@ final class purge_logs_test extends \advanced_testcase {
         $other = $this->getDataGenerator()->create_course();
         $user = $this->getDataGenerator()->create_user();
         \local_datacurso_heatmap\local\course_revision::bump([$course->id, $other->id]);
+        // Viewed courses: their revision rows are not inactive.
+        $DB->set_field('local_datacurso_heatmap_crev', 'lastviewed', time());
         $now = time();
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => 0, 'userid' => $user->id,
@@ -267,6 +269,7 @@ final class purge_logs_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $user = $this->getDataGenerator()->create_user();
         \local_datacurso_heatmap\local\course_revision::bump([$course->id]);
+        $DB->set_field('local_datacurso_heatmap_crev', 'lastviewed', time());
 
         // Nothing old enough to purge under a short retention.
         set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
@@ -308,6 +311,125 @@ final class purge_logs_test extends \advanced_testcase {
 
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_hourly'));
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_hourly', ['hourstart' => $now - 10 * DAYSECS]));
+    }
+
+    /**
+     * Follow-up messages older than the aggregate retention are deleted with their recipients;
+     * recent ones are kept.
+     */
+    public function test_execute_purges_followups_past_aggregate_retention(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $ids = [];
+        foreach ([40, 10] as $age) {
+            $ids[$age] = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+                'courseid' => $course->id, 'cmid' => 0, 'criterion' => 'test', 'criteriondata' => '{}',
+                'senderid' => 2, 'recipientcount' => 1, 'returnedcount' => 0,
+                'timecreated' => time() - $age * DAYSECS, 'closedat' => time() - ($age - 7) * DAYSECS,
+            ]);
+            $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
+                'interventionid' => $ids[$age], 'userid' => $student->id,
+            ]);
+        }
+
+        (new purge_logs())->execute();
+
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $ids[40]]));
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_intrecip', ['interventionid' => $ids[40]]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_interventions', ['id' => $ids[10]]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_intrecip', ['interventionid' => $ids[10]]));
+    }
+
+    /**
+     * Snapshots, course revisions and category rollups of courses or categories that no longer
+     * exist are deleted.
+     */
+    public function test_execute_purges_rows_of_deleted_courses_and_categories(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $gone = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course}') + 1000;
+        $gonecategory = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course_categories}') + 1000;
+        foreach ([(int) $course->id, $gone] as $courseid) {
+            $this->insert_snapshot($courseid);
+            $this->insert_revision($courseid, time());
+        }
+        foreach ([(int) $course->category, $gonecategory] as $categoryid) {
+            $DB->insert_record('local_datacurso_heatmap_catsnap', (object) [
+                'categoryid' => $categoryid, 'viewkey' => 'last30', 'variant' => 'UTC', 'windowstart' => 0,
+                'windowend' => 1, 'settingshash' => 'x', 'payload' => '{}', 'builtat' => time(), 'lastviewed' => time(),
+            ]);
+        }
+
+        (new purge_logs())->execute();
+
+        $this->assertSame([(int) $course->id], array_map('intval', $DB->get_fieldset_select(
+            'local_datacurso_heatmap_snap', 'courseid', '1 = 1'
+        )));
+        $this->assertSame([(int) $course->id], array_map('intval', $DB->get_fieldset_select(
+            'local_datacurso_heatmap_crev', 'courseid', '1 = 1'
+        )));
+        $this->assertSame([(int) $course->category], array_map('intval', $DB->get_fieldset_select(
+            'local_datacurso_heatmap_catsnap', 'categoryid', '1 = 1'
+        )));
+    }
+
+    /**
+     * The revision row of a course nobody viewed for twice the snapshot lifetime is deleted once
+     * the course has no snapshot left; a course that still has snapshots, or was viewed recently,
+     * keeps it.
+     */
+    public function test_execute_purges_revisions_of_inactive_courses(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $old = time() - (2 * config::snapshot_keepdays() + 1) * DAYSECS;
+        $inactive = $this->getDataGenerator()->create_course();
+        $withsnapshot = $this->getDataGenerator()->create_course();
+        $recent = $this->getDataGenerator()->create_course();
+        $this->insert_revision((int) $inactive->id, $old);
+        $this->insert_revision((int) $withsnapshot->id, $old);
+        $this->insert_snapshot((int) $withsnapshot->id, 'inst:last30');
+        $this->insert_revision((int) $recent->id, time());
+
+        (new purge_logs())->execute();
+
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_crev', ['courseid' => $inactive->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_crev', ['courseid' => $withsnapshot->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_crev', ['courseid' => $recent->id]));
+    }
+
+    /**
+     * Insert one snapshot row.
+     *
+     * @param int $courseid Course id.
+     * @param string $viewkey View key.
+     * @return void
+     */
+    private function insert_snapshot(int $courseid, string $viewkey = 'matrix:last30'): void {
+        global $DB;
+        $DB->insert_record('local_datacurso_heatmap_snap', (object) [
+            'courseid' => $courseid, 'groupid' => 0, 'viewkey' => $viewkey, 'variant' => 'UTC',
+            'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
+            'payload' => '{"v":1,"data":[]}', 'builtat' => time(),
+        ]);
+    }
+
+    /**
+     * Insert one course revision row.
+     *
+     * @param int $courseid Course id.
+     * @param int $lastviewed Last report view.
+     * @return void
+     */
+    private function insert_revision(int $courseid, int $lastviewed): void {
+        global $DB;
+        $DB->insert_record('local_datacurso_heatmap_crev', (object) [
+            'courseid' => $courseid, 'datarev' => 1, 'dirty' => 0, 'gradefp' => '',
+            'lastviewed' => $lastviewed, 'lastbuilt' => 0,
+        ]);
     }
 
     /**
