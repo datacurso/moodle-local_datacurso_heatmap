@@ -145,6 +145,9 @@ final class config {
      */
     public const VALID_TRACK_TYPES = ['click', 'scroll', 'time', 'frustration'];
 
+    /** @var string[] Types enabled while the setting was never stored: frustration is opt-in. */
+    public const DEFAULT_TRACK_TYPES = ['click', 'scroll', 'time'];
+
     /**
      * @var string[] Closed vocabulary of coarse DOM element categories a frustration event may
      * report.
@@ -335,7 +338,8 @@ final class config {
     /**
      * Event types currently enabled for tracking and ingestion.
      *
-     * An unset setting means every known type is enabled. A setting explicitly saved with no
+     * An unset setting means {@see self::DEFAULT_TRACK_TYPES}, the same as the setting's own
+     * default: frustration stays off until an administrator turns it on. A setting explicitly saved with no
      * checkbox selected means no type is enabled, which is not the same as unset.
      *
      * 'frustration' is additionally suppressed whenever {@see self::frustration_schema_ready()}
@@ -350,7 +354,7 @@ final class config {
     public static function track_types(): array {
         $stored = get_config(self::COMPONENT, 'tracktypes');
         if ($stored === false) {
-            $types = self::VALID_TRACK_TYPES;
+            $types = self::DEFAULT_TRACK_TYPES;
         } else if ($stored === '') {
             $types = [];
         } else {

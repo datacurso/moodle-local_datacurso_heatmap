@@ -46,6 +46,31 @@ final class config_test extends \advanced_testcase {
     }
 
     /**
+     * Frustration capture stays off when the setting was never stored, even with its schema present.
+     */
+    public function test_frustration_off_by_default_with_schema(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('local_datacurso_heatmap_logs');
+        $field = new \xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, false, false, null, 'value');
+        $addedhere = false;
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            $addedhere = true;
+        }
+        try {
+            unset_config('tracktypes', 'local_datacurso_heatmap');
+            $this->assertTrue(config::frustration_schema_ready());
+            $this->assertNotContains('frustration', config::track_types());
+        } finally {
+            if ($addedhere) {
+                $dbman->drop_field($table, $field);
+            }
+        }
+    }
+
+    /**
      * The global kill switch reads the stored checkbox value.
      */
     public function test_enabled_reads_stored_value(): void {
