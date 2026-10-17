@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased
+
+**Compatibility note:** This version is compatible from **Moodle 4.5** to **Moodle 5.1**.
+
+### Changed
+
+- The tracker sends one summary per visit (active time and deepest scroll) instead of one event per gesture, and keeps unsent summaries in the browser to send them on the next visit
+- Mouse movement now counts as activity for active time
+- The report no longer has a row for the course page: only activities are measured
+- Comparison changes show both points and percent, for example "from 75 % to 35 % (−40 points, −53 %)", biggest drop first
+- Every finding uses the same severity rule
+- The grade filter is called "Grade level" instead of "Cohort", and the calendar tab "Activity per hour", with hours outside the available period marked
+- Findings, details and each tab name the period they cover
+- Follow-up messages ask for confirmation, announce the wait before the next one and show who came back to the activity
+- The report and its settings explain how student consent works
+- The institutional view only computes tracked courses with data, and its texts were completed and corrected
+- Spanish texts use a neutral register
+- Faster report pages: each activity is sent once in the page data, pending views are polled once per group, and the health panel estimates row counts
+- The development seed script only runs on sites with developer debugging, creates realistic data, accepts smaller loads and can remove everything it created
+- The README states the PHP versions each Moodle release supports
+
+### Fixed
+
+- "Log in as" sessions are never tracked as the impersonated student
+- Follow-up message recipients respect the minimum group size
+- Reported active time can no longer exceed the real elapsed time
+- Average time only counts students the tracker measured
+- A page that fits the screen counts as fully read, the map shows the median scroll, and metrics without data show "no data"
+- Course, activity, category and group names are no longer escaped twice
+- An intervention return only counts on the activity of the message
+- The frustration card counts frustrated students and averages over them, and frustration capture stays off until enabled
+- The existing-data choice in the privacy settings is frozen once its purge is done
+- A teacher without a group in a separate-groups course no longer triggers a whole-course calculation by polling the report
+- The per-minute event limit applies to each student across all courses, not per course
+- Follow-up messages have a length limit (subject 255 characters, message 4000), and the send endpoint only returns known error codes
+
+### Security
+
+- Report and institutional downloads require the session key, so a link from another site cannot trigger them
+
+### Removed
+
+- Runtime checks and fallbacks for tables and columns the plugin always installs
+- The CI workflow is left out of release archives
+
 ## 1.0.1
 
 - Privacy: erasing a whole course now also removes the sender from the follow-up messages sent in it. Before, the teacher's user id stayed on those rows. The rows themselves stay, because they only hold counts.
