@@ -18,8 +18,6 @@ namespace local_datacurso_heatmap;
 
 use local_datacurso_heatmap\local\docs;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Tests for the admin-only docs viewer (student-consent change, task 2): access control, the
  * doc-key whitelist, and rendering.

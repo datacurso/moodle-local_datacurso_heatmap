@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Detects whether the standard logstore reader is available, and for how long.
  *

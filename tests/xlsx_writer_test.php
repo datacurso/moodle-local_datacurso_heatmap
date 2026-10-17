@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -47,6 +45,11 @@ final class xlsx_writer_test extends \basic_testcase {
         parent::tearDown();
     }
 
+    /**
+     * Reserve a temporary output path.
+     *
+     * @return string
+     */
     private function temp_path(): string {
         $path = sys_get_temp_dir() . '/dchm_xlsx_' . uniqid() . '.xlsx';
         $this->tempfiles[] = $path;

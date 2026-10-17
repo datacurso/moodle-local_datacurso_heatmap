@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Report export: {@see snapshot::set_serveonly()} must never let a MISSING view be
  * computed inline, however short the window, and must still queue exactly one adhoc rebuild.
@@ -34,6 +32,12 @@ final class snapshot_serveonly_test extends \advanced_testcase {
         course_revision::reset_cache();
     }
 
+    /**
+     * Resolve the last 30 days window for a course.
+     *
+     * @param \stdClass $course Course record.
+     * @return array
+     */
     private function last30_window(\stdClass $course): array {
         return viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
     }

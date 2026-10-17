@@ -43,6 +43,11 @@ final class availability_test extends \advanced_testcase {
         $this->assertSame($expected, availability::evaluate($inc, $ink, $rules));
     }
 
+    /**
+     * Cases for the availability evaluation matrix.
+     *
+     * @return array
+     */
     public static function evaluate_matrix_provider(): array {
         $cases = [];
         foreach (['all', 'hide', 'only'] as $cmode) {
@@ -223,6 +228,11 @@ final class availability_test extends \advanced_testcase {
         }
     }
 
+    /**
+     * Cases comparing the SQL filter with the PHP evaluation.
+     *
+     * @return array
+     */
     public static function sql_filter_parity_provider(): array {
         $cases = [];
         $i = 0;

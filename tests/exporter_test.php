@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\report_page;
@@ -51,6 +49,14 @@ final class exporter_test extends \advanced_testcase {
         return [$course, $renderer];
     }
 
+    /**
+     * Build the report page for one tab.
+     *
+     * @param \stdClass $course Course record.
+     * @param view_state $state View state.
+     * @param string $tab Tab name.
+     * @return report_page
+     */
     private function report_page_for(\stdClass $course, view_state $state, string $tab): report_page {
         $tabinfo = $state->tab($tab);
         return new report_page($course, $state->metric(), $tabinfo['cohort'] ?? 'all', (int) $tabinfo['group']['groupid'], [

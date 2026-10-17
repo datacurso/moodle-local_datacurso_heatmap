@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * One neutral, format-agnostic table cell (design: Interfaces). Immutable value object built only
  * through its own named factories, never `new` directly, so a caller can never construct a

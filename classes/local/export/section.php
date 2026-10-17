@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * One neutral, format-agnostic table (design: Interfaces) -- one per xlsx sheet, or one per PDF
  * table block. {@see xlsx_writer} and {@see pdf_writer} both render the SAME section unchanged,

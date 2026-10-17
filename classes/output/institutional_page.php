@@ -22,8 +22,6 @@ use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\state;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Institutional view page (institutional-view R1-R11): builds the template context for
  * `institutional.mustache` from one {@see rollup::subtree()} read and one paginated own-course

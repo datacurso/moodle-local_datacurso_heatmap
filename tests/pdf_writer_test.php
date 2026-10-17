@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * {@see pdf_writer} produces a real PDF file via {@see \pdf} (TCPDF) primitives:
  * `%PDF` header, the 31x24 calendar grid fitting on page 1, and every level shown as TEXT
@@ -42,6 +40,11 @@ final class pdf_writer_test extends \basic_testcase {
         parent::tearDown();
     }
 
+    /**
+     * Reserve a temporary output path.
+     *
+     * @return string
+     */
     private function temp_path(): string {
         $path = sys_get_temp_dir() . '/dchm_pdf_' . uniqid() . '.pdf';
         $this->tempfiles[] = $path;

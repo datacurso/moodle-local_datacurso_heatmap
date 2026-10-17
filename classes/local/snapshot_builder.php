@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Prebuild the standard snapshot bundle for one course, and drive the bounded cron prebuild stage
  * (design: snapshot_builder.php).

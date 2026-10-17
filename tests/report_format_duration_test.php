@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Core format_time(0) returns the localized word for "just
  * now" ("now" / "ahora"), which is the wrong reading everywhere this plugin formats a genuine

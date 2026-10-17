@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Thrown by {@see snapshot::fetch()} when a view is missing AND cannot be computed right now
  * (every compute slot busy, the per-key single-flight lost, or the range is too long to compute

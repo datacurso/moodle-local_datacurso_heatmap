@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Report snapshot read/write path (design: snapshot.php).
  *
@@ -33,6 +31,12 @@ final class snapshot_test extends \advanced_testcase {
         course_revision::reset_cache();
     }
 
+    /**
+     * Resolve the last 30 days window for a course.
+     *
+     * @param \stdClass $course Course record.
+     * @return array
+     */
     private function last30_window(\stdClass $course): array {
         return viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
     }

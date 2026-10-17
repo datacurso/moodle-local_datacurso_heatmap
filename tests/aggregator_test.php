@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Idempotent, watermark-driven merge of raw-log and logstore deltas into daily aggregates.
  *
@@ -32,7 +30,6 @@ final class aggregator_test extends \advanced_testcase {
     /** @var int Safety margin the aggregator uses (must match aggregator::SAFETY_MARGIN_SECONDS). */
     private const SAFETY_MARGIN = 300;
 
-    /** Insert raw interaction log rows with controlled timestamps and event type. */
     /**
      * @var int Monotonic eventid suffix shared by every generated record.
      *
@@ -46,6 +43,17 @@ final class aggregator_test extends \advanced_testcase {
      */
     private static int $eventidsequence = 0;
 
+    /**
+     * Insert raw interaction log rows with controlled timestamps and event type.
+     *
+     * @param \stdClass $course Course record.
+     * @param \stdClass $user User record.
+     * @param int[] $timestamps One row per timestamp.
+     * @param string $eventtype Event type.
+     * @param int|null $cmid Course module id, or null for the course page.
+     * @param float $value Event value.
+     * @param string|null $elementkind Element kind for frustration events.
+     */
     private function create_raw_logs(
         \stdClass $course,
         \stdClass $user,

@@ -36,7 +36,7 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->resetAfterTest();
     }
 
-    // -- validate() -----------------------------------------------------------------------------
+    // Tests for validate().
 
     public function test_validate_accepts_a_well_formed_request(): void {
         $this->expectNotToPerformAssertions();
@@ -114,7 +114,7 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         snapshot_status_endpoint::validate([42], 0, 0);
     }
 
-    // -- error_response(): 401 --------------------------------------------------------------------
+    // Tests for error_response(): 401.
 
     public function test_require_login_session_timeout_maps_to_401(): void {
         [$status, $body] = snapshot_status_endpoint::error_response(new \require_login_session_timeout_exception());
@@ -130,7 +130,7 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->assertSame('requirelogin', $body['errorcode']);
     }
 
-    // -- error_response(): 403 --------------------------------------------------------------------
+    // Tests for error_response(): 403.
 
     public function test_required_capability_maps_to_403(): void {
         $context = \context_system::instance();
@@ -162,7 +162,7 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->assertSame('invalidsesskey', $body['errorcode']);
     }
 
-    // -- error_response(): 400 --------------------------------------------------------------------
+    // Tests for error_response(): 400.
 
     public function test_invalid_parameter_exception_maps_to_400(): void {
         $exception = new \invalid_parameter_exception('bad param');
@@ -192,7 +192,7 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->assertSame('invalidrequest', $body['errorcode']);
     }
 
-    // -- error_response(): 500 --------------------------------------------------------------------
+    // Tests for error_response(): 500.
 
     public function test_an_unmapped_moodle_exception_falls_back_to_500(): void {
         $exception = new \moodle_exception('generalexceptionmessage', 'error', '', 'boom');

@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * A tiny {@see \pdf} (Moodle's TCPDF wrapper) subclass whose ONLY job is a custom {@see self::Footer()}
  * ("Página X de Y", the document's own identifying label

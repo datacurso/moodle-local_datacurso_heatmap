@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\event;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Fired once a teacher/manager sends a follow-up intervention, strictly AFTER the
  * intervention/intrecip rows are committed and outside any DB transaction -- see {@see \local_datacurso_heatmap\local\intervention::send()}.

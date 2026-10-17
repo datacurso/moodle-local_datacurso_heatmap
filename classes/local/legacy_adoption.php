@@ -90,8 +90,8 @@ final class legacy_adoption {
 
     /**
      * Adopt a legacy install, given where (if anywhere) the legacy plugin directory is.
+     * Test seam for the old-directory guard; production code calls {@see run()}.
      *
-     * @internal Test seam for the old-directory guard; production code calls {@see run()}.
      * @param string|null $legacydirectory Legacy plugin directory on disk, null when absent.
      * @return string One of the RESULT_* constants.
      * @throws \moodle_exception When a guard fails; the database is left untouched.

@@ -37,6 +37,7 @@ namespace local_datacurso_heatmap;
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @coversNothing
  */
 final class ajax_method_guard_order_test extends \advanced_testcase {
     /**

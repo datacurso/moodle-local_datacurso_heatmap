@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Single source of truth for admin-configurable per-course/per-category heatmap availability.
  *

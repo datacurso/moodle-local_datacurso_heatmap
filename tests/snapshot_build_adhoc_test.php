@@ -20,8 +20,6 @@ use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\snapshot;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Off-request snapshot rebuild task (design: snapshot_build_adhoc.php).
  *

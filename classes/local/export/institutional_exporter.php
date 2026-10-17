@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 use local_datacurso_heatmap\event\institutional_exported;
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;

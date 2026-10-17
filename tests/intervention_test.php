@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Intervention candidate resolution, server-side revalidation and anti-spam limits.
  *

@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Merges raw interaction events and standard-logstore views into the daily aggregate table.
  *

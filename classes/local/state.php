@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Named watermarks and run bookkeeping for the aggregation task, backed by one row per name.
  *

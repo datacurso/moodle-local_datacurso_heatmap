@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Grade-based cohorts: "high" and "at risk" buckets of the trackable population, computed over
  * the course's own aggregate grade item.

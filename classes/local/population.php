@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * The trackable population of a course (or one of its groups): enrolled holders of the
  * `track` capability, minus anyone who also holds `viewreport`.

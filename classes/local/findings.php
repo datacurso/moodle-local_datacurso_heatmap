@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Deterministic finding rules: every rule is plain SQL/PHP over
  * {@see \local_datacurso_heatmap\local\report}'s aggregate queries — never raw logs or the

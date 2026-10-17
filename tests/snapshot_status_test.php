@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * {@see snapshot::status()}: the logic backing ajax/snapshot_status.php (design: "The logic lives
  * in snapshot::status() for testability" -- the ajax script itself is a thin

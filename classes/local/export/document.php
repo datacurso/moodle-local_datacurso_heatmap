@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * The neutral, format-agnostic export result (design: Interfaces): produced once by
  * {@see exporter::build()}, then rendered unchanged by either {@see xlsx_writer} or

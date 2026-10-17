@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * The Before/After tab must default to the previous period of equal
  * length immediately before the current range, rather than showing only a validation error the

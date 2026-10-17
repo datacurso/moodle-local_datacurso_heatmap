@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * 7x24 activity calendar: reads only from
  * `local_datacurso_heatmap_hourly`, which never carries userids — this class deals purely in
