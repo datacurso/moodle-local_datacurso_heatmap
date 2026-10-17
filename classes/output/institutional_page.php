@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\state;
 
 /**
@@ -84,7 +85,9 @@ final class institutional_page implements \renderable, \templatable {
         $categoryid = (int) $this->category->id;
         $base = [
             'categoryid' => $categoryid,
-            'categoryname' => $categoryid ? $this->category->get_formatted_name() : get_string('inst:title', 'local_datacurso_heatmap'),
+            'categoryname' => $categoryid
+                ? $this->category->get_formatted_name(['escape' => false])
+                : get_string('inst:title', 'local_datacurso_heatmap'),
             'title' => get_string('inst:title', 'local_datacurso_heatmap'),
             'policy' => get_string('inst:policy', 'local_datacurso_heatmap'),
             'statusfilter' => $this->statusfilter,
@@ -311,7 +314,7 @@ final class institutional_page implements \renderable, \templatable {
         $aggregable = in_array($status, course_stats::AGGREGABLE, true) && (int) ($data['population'] ?? 0) >= $k;
         return [
             'id' => (int) $record->id,
-            'fullname' => format_string($record->fullname),
+            'fullname' => names::course($record),
             'status' => $status,
             'statuslabel' => self::status_label($status),
             'aggregable' => $aggregable,

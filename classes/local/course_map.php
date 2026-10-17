@@ -118,7 +118,7 @@ final class course_map {
         return [
             'id' => (int) $section->id,
             'num' => (int) $section->sectionnum,
-            'name' => get_section_name($course, $section),
+            'name' => names::section($course, $section),
             'visible' => (bool) $section->visible,
             'children' => $children,
         ];
@@ -141,7 +141,7 @@ final class course_map {
             return;
         }
         $cms[$cm->id] = [
-            'name' => $cm->get_formatted_name(),
+            'name' => names::cm($cm),
             'modname' => $cm->modname,
             'iconurl' => (string) $cm->get_icon_url(),
             'visible' => (bool) $cm->visible,

@@ -727,4 +727,19 @@ final class intervention_test extends \advanced_testcase {
         $this->assertCount(1, $candidates);
         $this->assertSame((int) $notviewed->id, $candidates[0]['id']);
     }
+
+    /**
+     * The default subject and body are plain text: the message is sent as FORMAT_PLAIN.
+     */
+    public function test_default_texts_are_plain_text(): void {
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'I+D & Calidad']);
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Q&A']);
+
+        $texts = intervention::default_texts($course, (int) $activity->cmid);
+
+        $this->assertStringContainsString('Q&A', $texts['subject']);
+        $this->assertStringContainsString('Q&A', $texts['body']);
+        $this->assertStringContainsString('I+D & Calidad', $texts['body']);
+        $this->assertStringNotContainsString('&amp;', $texts['subject'] . $texts['body']);
+    }
 }

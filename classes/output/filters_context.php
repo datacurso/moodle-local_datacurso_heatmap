@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\output;
 
 use local_datacurso_heatmap\local\cohorts;
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot_pending;
 
@@ -221,7 +222,7 @@ final class filters_context {
         }
         $selectedname = null;
         foreach ($groupfilter['groups'] as $group) {
-            $name = format_string($group->name, true, ['context' => $context]);
+            $name = names::plain((string) $group->name, $context);
             $options[] = [
                 'value' => (int) $group->id,
                 'label' => $name,

@@ -149,6 +149,26 @@ final class intervention {
     }
 
     /**
+     * Default subject and body offered to the teacher, as plain text (the message is sent as
+     * FORMAT_PLAIN and its HTML version is escaped once with s()).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Target course module id.
+     * @return array{subject: string, body: string}
+     */
+    public static function default_texts(\stdClass $course, int $cmid): array {
+        $modinfo = get_fast_modinfo($course);
+        $activityname = isset($modinfo->cms[$cmid]) ? names::cm($modinfo->cms[$cmid]) : '';
+        return [
+            'subject' => get_string('intervention:defaultsubject', 'local_datacurso_heatmap', $activityname),
+            'body' => get_string('intervention:defaultbody', 'local_datacurso_heatmap', (object) [
+                'activity' => $activityname,
+                'course' => names::course($course),
+            ]),
+        ];
+    }
+
+    /**
      * Dispatch to the one rule matching a criterion id (see class docblock: a pure switch so a
      * future criterion is additive).
      *

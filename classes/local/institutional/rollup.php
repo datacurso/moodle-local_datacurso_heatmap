@@ -16,6 +16,7 @@
 
 namespace local_datacurso_heatmap\local\institutional;
 
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\local\viewkey;
@@ -420,7 +421,7 @@ final class rollup {
                     $sums = self::add($sums, $other->data);
                 }
             }
-            $name = format_string($row->name, true, ['context' => \context_coursecat::instance($id)]);
+            $name = names::plain((string) $row->name, \context_coursecat::instance($id));
             $children[] = ['id' => $id, 'name' => $name, 'sums' => $sums];
         }
         \core_collator::asort_array_of_arrays_by_key($children, 'name');

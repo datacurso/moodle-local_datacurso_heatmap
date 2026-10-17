@@ -383,4 +383,30 @@ final class institutional_page_test extends \advanced_testcase {
         global $PAGE;
         return $PAGE->get_renderer('core');
     }
+
+    /**
+     * Category and course names are escaped once by the template, never twice.
+     */
+    public function test_names_are_plain_text(): void {
+        $this->resetAfterTest();
+        if (!builder::schema_ready()) {
+            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
+        }
+        $category = $this->getDataGenerator()->create_category(['name' => 'I+D & Calidad']);
+        $child = $this->getDataGenerator()->create_category(['name' => 'Q&A', 'parent' => $category->id]);
+        $course = $this->seed_course((int) $category->id, 'active');
+        $this->seed_course((int) $child->id, 'active');
+        update_course((object) ['id' => $course->id, 'fullname' => 'Física & Química']);
+        $tz = \core_date::get_server_timezone_object();
+        rollup::fold_category((int) $child->id, $tz);
+        rollup::fold_category((int) $category->id, $tz);
+        $this->setAdminUser();
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2, 0))
+            ->export_for_template($this->renderer());
+
+        $this->assertSame('I+D & Calidad', $data['categoryname']);
+        $this->assertSame(['Q&A'], array_column($data['children'], 'name'));
+        $this->assertSame('Física & Química', $data['courses'][0]['fullname']);
+    }
 }

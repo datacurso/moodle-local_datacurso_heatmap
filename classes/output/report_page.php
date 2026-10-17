@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\cohorts;
 use local_datacurso_heatmap\local\course_map;
 use local_datacurso_heatmap\local\intervention;
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
@@ -807,7 +808,7 @@ final class report_page implements \renderable, \templatable {
             } else if ($cmid === 0) {
                 $name = get_string('coursepage', 'local_datacurso_heatmap');
             } else {
-                $name = isset($modinfo->cms[$cmid]) ? $modinfo->cms[$cmid]->get_formatted_name() : null;
+                $name = isset($modinfo->cms[$cmid]) ? names::cm($modinfo->cms[$cmid]) : null;
             }
 
             return [
@@ -1077,7 +1078,7 @@ final class report_page implements \renderable, \templatable {
             $modinfo = get_fast_modinfo($this->course);
             foreach ($raw['rows'] as $cmid => $row) {
                 $name = ($cmid && isset($modinfo->cms[$cmid]))
-                    ? $modinfo->cms[$cmid]->get_formatted_name()
+                    ? names::cm($modinfo->cms[$cmid])
                     : get_string('coursepage', 'local_datacurso_heatmap');
 
                 // A real cm's own section name (course page/an unresolvable cm just gets none,
@@ -1087,7 +1088,7 @@ final class report_page implements \renderable, \templatable {
                 if ($cmid && isset($modinfo->cms[$cmid])) {
                     $sectioninfo = $modinfo->cms[$cmid]->get_section_info();
                     if ($sectioninfo) {
-                        $sectionname = \get_section_name($this->course, $sectioninfo);
+                        $sectionname = names::section($this->course, $sectioninfo);
                     }
                 }
 
