@@ -25,11 +25,15 @@ namespace local_datacurso_heatmap;
  */
 class observer {
     /**
-     * Erase course logs and aggregates immediately instead of leaving data undiscoverable by the
-     * Privacy API.
+     * Erase a deleted course's data instead of leaving it undiscoverable by the Privacy API.
      *
      * The course and its context no longer exist when this event is dispatched.
      * Use the event object ID, not a context lookup or the current user's course.
+     *
+     * The visits, daily and hourly rows can be millions for a course with a lot of activity, so
+     * they are deleted in bounded batches by a background task
+     * ({@see \local_datacurso_heatmap\task\course_data_purge_adhoc}) instead of one statement
+     * inside the course deletion. The small tables are cleared here.
      *
      * `local_datacurso_heatmap_intrecip` has no courseid of its own (design), so its rows are
      * deleted via the interventions they belong to, in the same pass as the interventions
@@ -41,9 +45,7 @@ class observer {
     public static function course_deleted(\core\event\course_deleted $event): void {
         global $DB;
         $courseid = (int) $event->objectid;
-        $DB->delete_records('local_datacurso_heatmap_logs', ['courseid' => $courseid]);
-        $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $courseid]);
-        $DB->delete_records('local_datacurso_heatmap_hourly', ['courseid' => $courseid]);
+        \local_datacurso_heatmap\task\course_data_purge_adhoc::queue($courseid);
         $interventionids = $DB->get_fieldset_select(
             'local_datacurso_heatmap_interventions',
             'id',
