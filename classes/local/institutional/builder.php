@@ -36,9 +36,9 @@ use local_datacurso_heatmap\task\institutional_build_adhoc;
  * inst row and is counted by the fold through its cheap status
  * ({@see course_stats::quick_payload()}). Candidate courses are read in courseid order,
  * {@see config::institutional_batch()} at a time; a run stops at its deadline or when no compute
- * slot is free and continues through a deduped {@see institutional_build_adhoc}. A course whose two inst rows are fresh is skipped. Once the
- * scope is complete its categories are folded into catsnap, and the nightly run purges the rows
- * of deleted or long-unviewed categories. The page itself never computes.
+ * slot is free and continues through a deduped {@see institutional_build_adhoc}. A course whose
+ * two inst rows are fresh is skipped. Once the scope is complete its categories are folded into
+ * catsnap, and the nightly run purges the rows of deleted or long-unviewed categories. The page itself never computes.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
