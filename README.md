@@ -54,7 +54,7 @@ When a student declines or withdraws, their heatmap data is deleted by a backgro
 
 The same tab links to a model consent notice and a DPIA template, in English and Spanish. They are templates, not legal advice.
 
-Groups and cohorts with fewer students than the **Minimum cohort/group size** (5 by default) are not shown. This applies to the map, the cohort comparison, the calendar, the before/after comparison and the courses of the institutional view. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
+Groups and grade levels with fewer students than the **Minimum group size** (5 by default) are not shown. This applies to the map, the grade level comparison, the calendar, the before/after comparison and the courses of the institutional view. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
 
 The plugin implements the Moodle Privacy API: data export and deletion work through the standard data requests.
 
@@ -79,7 +79,7 @@ The settings page is in *Site administration > Plugins > Local plugins > DataCur
 - **Availability**: turn the heatmap on or off per course and per category. A course rule wins over its category rule. In a disabled course nothing is tracked and the report shows a notice. Existing data is kept.
 - **Privacy**: consent, as described above.
 - **Retention & performance**: raw events are kept 14 days and daily and hourly aggregates 365 days. Aggregates can never be kept for less time than raw events. This tab also has the aggregation batch size and time budget, report snapshots, how many report views can be calculated at the same time (2), and for how many days recently viewed courses are prepared in advance (14).
-- **Cohorts**: the grade thresholds for the high grades cohort (80% of the course grade range and above) and the at-risk cohort (below 60%), and the minimum cohort/group size.
+- **Grade levels**: the grade thresholds for the high grades level (80% of the course grade range and above) and the at-risk level (below 60%), and the minimum group size. The report filter is called "Grade level" so it is not confused with site cohorts.
 - **Data health**: row counts, the last aggregation and purge runs, lag, backfill progress and warnings, for example when cron is not running.
 
 The follow-up message limits have no settings page. The defaults are 200 recipients per message, one message per activity per day and 10 messages per teacher per course per day. You can change them with `admin/cli/cfg.php --component=local_datacurso_heatmap` and the names `interventionmaxrecipients`, `interventioncooldown` (seconds) and `interventionmaxperday`.
@@ -102,7 +102,7 @@ The course report has four tabs, each with its own filters:
 - **Course map**: every section and activity coloured by reach, time, scroll depth or frustration. Clicking an activity opens a detail panel.
 - **7x24 calendar**: active students per hour for each date, plus a daily trend.
 - **Before / after**: each activity in the current period against the previous or a custom period.
-- **Findings**: rule-based observations such as cold activities, drops in a section, shallow reading, high frustration, gaps between cohorts and submissions made without viewing the material. Each one lists possible causes.
+- **Findings**: rule-based observations such as cold activities, drops in a section, shallow reading, high frustration, gaps between grade levels and submissions made without viewing the material. Each one lists possible causes.
 
 The report also has an AI analysis card. This release ships no AI provider, so the button shows a message saying the analysis is not available yet.
 
