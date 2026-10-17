@@ -1100,12 +1100,14 @@ final class report_page implements \renderable, \templatable {
 
                 $beforeseconds = (float) ($row['before']['seconds'] ?? 0);
                 $afterseconds = (float) ($row['after']['seconds'] ?? 0);
-                if ($beforereach > 0) {
-                    $timebeforesum += $beforeseconds / $beforereach;
+                $beforetimereach = (int) ($row['before']['timereach'] ?? 0);
+                $aftertimereach = (int) ($row['after']['timereach'] ?? 0);
+                if ($beforetimereach > 0) {
+                    $timebeforesum += $beforeseconds / $beforetimereach;
                     $timebeforecount++;
                 }
-                if ($afterreach > 0) {
-                    $timeaftersum += $afterseconds / $afterreach;
+                if ($aftertimereach > 0) {
+                    $timeaftersum += $afterseconds / $aftertimereach;
                     $timeaftercount++;
                 }
 
@@ -1245,7 +1247,7 @@ final class report_page implements \renderable, \templatable {
         $metrics = [];
         $row = $matrixrows[$cmid] ?? null;
         foreach ($metricoptions as $metricname) {
-            if ($row === null) {
+            if ($row === null || self::metric_unmeasured($metricname, $row)) {
                 $metrics[$metricname] = ['nodata' => true, 'value' => 0, 'level' => 0, 'levelbucket' => 0, 'display' => '—'];
                 continue;
             }
@@ -1479,8 +1481,9 @@ final class report_page implements \renderable, \templatable {
         // reads as core's "now" (item 3 bugfix).
         $avgtimetext = null;
         $avgtimeduration = null;
-        if ($reach > 0) {
-            $avgseconds = (int) round((float) ($row['seconds'] ?? 0) / $reach);
+        $timereach = (int) ($row['timereach'] ?? 0);
+        if ($timereach > 0) {
+            $avgseconds = (int) round((float) ($row['seconds'] ?? 0) / $timereach);
             $avgtimeduration = report::format_duration($avgseconds);
             $avgtimetext = get_string('detail:avgtime', 'local_datacurso_heatmap', $avgtimeduration);
         }
@@ -1531,7 +1534,7 @@ final class report_page implements \renderable, \templatable {
         $hightimetext = null;
         $risktimetext = null;
         if ($cohortcompareavailable) {
-            $zerorow = ['reach' => 0, 'seconds' => 0.0];
+            $zerorow = ['reach' => 0, 'timereach' => 0, 'seconds' => 0.0];
             $highrow = $highmatrix['metrics'][$cmid] ?? $zerorow;
             $riskrow = $riskmatrix['metrics'][$cmid] ?? $zerorow;
             $highreachpct = $highmatrix['population'] > 0
@@ -1620,6 +1623,23 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * Whether a metric was never measured for a matrix row, so it must read "no data" rather
+     * than a misleading zero.
+     *
+     * @param string $metricname Metric name.
+     * @param array $row One {@see report::matrix()} `metrics[cmid]` row.
+     * @return bool True when the row carries no measurement for this metric.
+     */
+    private static function metric_unmeasured(string $metricname, array $row): bool {
+        switch ($metricname) {
+            case 'tiempo':
+                return (int) ($row['timereach'] ?? 0) === 0;
+            default:
+                return false;
+        }
+    }
+
+    /**
      * Read the raw display value for one metric out of one matrix row, formatted with its unit
      * (raw seconds/counts read as unlabelled numbers).
      *
@@ -1628,9 +1648,9 @@ final class report_page implements \renderable, \templatable {
      * never the raw class-wide total: `row['seconds']` from {@see report::fold_matrix_rows()} is
      * a SUM across every student who touched the cm, which grows with class size and is not
      * meaningful to a teacher on its own (the same "raw total is unlabelled/misleading without
-     * knowing the class size" reasoning `alcance` already applies below) — dividing by `reach`
-     * (distinct students who touched the cm at all) turns it into the same per-(cmid,userid)
-     * average the matrix query itself already carries. `alcance` is expressed as a share of
+     * knowing the class size" reasoning `alcance` already applies below) — dividing by
+     * `timereach` (distinct students the browser tracker actually measured) turns it into a
+     * real average per measured student. `alcance` is expressed as a share of
      * the trackable population — `reach` over `$population` — since a raw logstore-view total is
      * not meaningful to a teacher without knowing the class size; its underlying DATA SOURCE is
      * still the logstore-derived `views`/`reach` signal only -- this is a formatting change, not a
@@ -1645,8 +1665,8 @@ final class report_page implements \renderable, \templatable {
     private static function metric_value(string $metricname, array $row, int $population): array {
         switch ($metricname) {
             case 'tiempo':
-                $reach = (int) ($row['reach'] ?? 0);
-                $value = $reach > 0 ? (float) $row['seconds'] / $reach : 0.0;
+                $timereach = (int) ($row['timereach'] ?? 0);
+                $value = $timereach > 0 ? (float) $row['seconds'] / $timereach : 0.0;
                 // report::format_duration(), never raw format_time(), so a
                 // genuine zero average (no reach at all, or every contributing student's time
                 // rounds to 0s) never displays as core's "now" -- exactly the

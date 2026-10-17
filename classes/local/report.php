@@ -38,6 +38,12 @@ final class report {
     public const MAX_COMPARE_RANGE_DAYS = 90;
 
     /**
+     * @var int Shape version of a {@see self::matrix()} row: part of every matrix cache key, so
+     * cached rows of an older shape are never served. Bump snapshot::FORMAT along with it.
+     */
+    public const MATRIX_FORMAT = 2;
+
+    /**
      * @var array<string,array> Per-request memoization of {@see self::matrix()} results, keyed by
      * the exact same cache key {@see self::matrix()} uses for the MUC `reportdata` cache (course,
      * range, group, cohort, aggrevision) -- so it never needs its own invalidation logic, it simply
@@ -635,7 +641,7 @@ final class report {
         }
 
         $cachekey = sha1(json_encode([
-            'matrix', $course->id, $start, $end, $groupid, $cohort, state::get('aggrevision', 0),
+            'matrix', self::MATRIX_FORMAT, $course->id, $start, $end, $groupid, $cohort, state::get('aggrevision', 0),
         ]));
         // Check the per-request static cache before ever touching the MUC 'reportdata'
         // cache backend -- matrix() is called several times per page render (course map,
@@ -833,8 +839,7 @@ final class report {
                 continue;
             }
             if (!isset($byrow[$cmid])) {
-                $byrow[$cmid] = ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'clicks' => 0,
-                    'frustration' => 0, 'reach' => 0, 'frustrationreach' => 0];
+                $byrow[$cmid] = self::empty_metrics();
             }
             $views = (int) $record->views;
             $seconds = (float) $record->seconds;
@@ -847,6 +852,9 @@ final class report {
             $byrow[$cmid]['frustration'] += $frustration;
             if ($views > 0 || $seconds > 0 || $clicks > 0) {
                 $byrow[$cmid]['reach']++;
+            }
+            if (self::tracker_measured($seconds, $clicks, (float) $record->maxscroll, $frustration)) {
+                $byrow[$cmid]['timereach']++;
             }
             // `reach` above (views/seconds/clicks only) is the engagement-reach denominator used by
             // lowreach/cohortgap/dropoff/regression — it must stay that way, since a student who
@@ -1042,14 +1050,34 @@ final class report {
     }
 
     /**
+     * Whether the browser tracker measured a student on an activity at all.
+     *
+     * Time, clicks, scroll and frustration only come from the tracker; a logstore view alone
+     * does not (a file or link opens without the tracker ever running), so a view-only student
+     * has no measured time and must not pull an average time down.
+     *
+     * @param float $seconds Active seconds.
+     * @param int $clicks Clicks.
+     * @param float $maxscroll Deepest scroll.
+     * @param int $frustration Rage plus dead clicks.
+     * @return bool
+     */
+    private static function tracker_measured(float $seconds, int $clicks, float $maxscroll, int $frustration): bool {
+        return $seconds > 0 || $clicks > 0 || $maxscroll > 0 || $frustration > 0;
+    }
+
+    /**
      * A zeroed per-cmid metrics entry, the shape {@see self::fold_matrix_rows_multi()} accumulates into.
      *
+     * `timereach` counts the students the browser tracker actually measured
+     * ({@see self::tracker_measured()}): the only valid denominator for an average time.
+     *
      * @return array{views: int, seconds: float, scroll: float, clicks: int, frustration: int,
-     *      reach: int, frustrationreach: int}
+     *      reach: int, timereach: int, frustrationreach: int}
      */
     private static function empty_metrics(): array {
         return ['views' => 0, 'seconds' => 0.0, 'scroll' => 0.0, 'clicks' => 0,
-            'frustration' => 0, 'reach' => 0, 'frustrationreach' => 0];
+            'frustration' => 0, 'reach' => 0, 'timereach' => 0, 'frustrationreach' => 0];
     }
 
     /**
@@ -1071,6 +1099,7 @@ final class report {
         $entry['clicks'] += $clicks;
         $entry['frustration'] += $frustration;
         $entry['reach'] += $hasactivity ? 1 : 0;
+        $entry['timereach'] += self::tracker_measured($seconds, $clicks, (float) $record->maxscroll, $frustration) ? 1 : 0;
         $entry['frustrationreach'] += ($hasactivity || $frustration > 0) ? 1 : 0;
         return $entry;
     }
