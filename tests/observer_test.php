@@ -16,6 +16,8 @@
 
 namespace local_datacurso_heatmap;
 
+use local_datacurso_heatmap\task\course_data_purge_adhoc;
+
 /**
  * Verify that course deletion cannot orphan personal interaction data.
  *
@@ -23,6 +25,7 @@ namespace local_datacurso_heatmap;
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \local_datacurso_heatmap\observer
+ * @covers \local_datacurso_heatmap\task\course_data_purge_adhoc
  */
 final class observer_test extends \advanced_testcase {
     /**
@@ -88,7 +91,8 @@ final class observer_test extends \advanced_testcase {
     }
 
     /**
-     * Course deletion cascades to daily and hourly aggregates, scoped to that course only.
+     * Course deletion cascades to daily and hourly aggregates, scoped to that course only, once the
+     * background purge has run.
      */
     public function test_course_deleted_cascades_to_daily_and_hourly(): void {
         global $DB;
@@ -111,6 +115,7 @@ final class observer_test extends \advanced_testcase {
         $this->assertTrue(delete_course($course, false));
 
         observer::course_deleted($event);
+        $this->runAdhocTasks(course_data_purge_adhoc::class);
 
         $this->assertEquals(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
         $this->assertEquals(0, $DB->count_records('local_datacurso_heatmap_hourly', ['courseid' => $course->id]));
@@ -136,6 +141,7 @@ final class observer_test extends \advanced_testcase {
         $contextid = \context_course::instance($course->id)->id;
 
         $this->assertTrue(delete_course($course, false));
+        $this->runAdhocTasks(course_data_purge_adhoc::class);
 
         $this->assertFalse($DB->record_exists('context', ['id' => $contextid]));
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
@@ -166,9 +172,67 @@ final class observer_test extends \advanced_testcase {
 
         observer::course_deleted($event);
         observer::course_deleted($event);
+        $this->assertSame(1, $DB->count_records('task_adhoc', ['classname' => '\\' . course_data_purge_adhoc::class]));
+        $this->runAdhocTasks(course_data_purge_adhoc::class);
 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $kept]));
+    }
+
+    /**
+     * Deleting a course never deletes its visits and daily rows inside the deletion itself: the
+     * observer only queues the background purge, so the deletion page does not wait for it and no
+     * single statement holds the tables locked.
+     */
+    public function test_course_deleted_defers_the_bulk_purge(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $student = $generator->create_user();
+        $course = $generator->create_course();
+        $this->create_log($course->id, $student->id);
+        $this->create_daily($course->id, $student->id);
+
+        $this->assertTrue(delete_course($course, false));
+
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $tasks = \core\task\manager::get_adhoc_tasks(course_data_purge_adhoc::class);
+        $this->assertCount(1, $tasks);
+        $this->assertEquals($course->id, reset($tasks)->get_custom_data()->courseid);
+    }
+
+    /**
+     * The purge deletes by bounded batches and stops at its deadline; the task queues itself
+     * again until nothing of the course is left.
+     */
+    public function test_purge_runs_in_batches_until_done(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $other = $generator->create_course();
+        for ($i = 0; $i < 5; $i++) {
+            $this->create_daily($course->id, (int) $generator->create_user()->id);
+        }
+        $this->create_daily($other->id, (int) $generator->create_user()->id);
+
+        // A deadline already passed still deletes one batch, then reports that work is left.
+        $this->assertFalse(course_data_purge_adhoc::purge((int) $course->id, time() - 1, 2));
+        $this->assertSame(3, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $this->assertTrue(course_data_purge_adhoc::purge((int) $course->id, time() + 60, 2));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $other->id]));
+
+        // The task requeues itself while work is left: the visits go in the first batch, the
+        // daily row is left for the next run.
+        $this->create_log((int) $course->id, (int) $generator->create_user()->id);
+        $this->create_daily($course->id, (int) $generator->create_user()->id);
+        $task = new course_data_purge_adhoc();
+        $task->set_custom_data(['courseid' => (int) $course->id, 'deadline' => -1]);
+        $task->execute();
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(course_data_purge_adhoc::class));
     }
 
     /**
