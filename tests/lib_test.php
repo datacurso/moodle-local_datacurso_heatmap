@@ -151,6 +151,30 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * An administrator using "Log in as" a student never queues the tracker.
+     */
+    public function test_tracker_not_injected_while_logged_in_as_student(): void {
+        global $PAGE, $COURSE;
+        [$course, $pagemod, $student] = $this->prepare();
+        $this->setAdminUser();
+        \core\session\manager::loginas($student->id, \context_course::instance($course->id));
+        $modinfo = get_fast_modinfo($course);
+        $cm = $modinfo->get_cm($pagemod->cmid);
+
+        $PAGE = new \moodle_page();
+        $PAGE->set_context(\context_module::instance($cm->id));
+        $PAGE->set_pagelayout('incourse');
+        $PAGE->set_pagetype('mod-page-view');
+        $PAGE->set_cm($cm, $course);
+        $COURSE = $course;
+
+        local_datacurso_heatmap_inject_tracker();
+
+        $this->assertTrue(\core\session\manager::is_loggedinas());
+        $this->assertNotContains('local_datacurso_heatmap/tracker', $this->queued_amd_modules($PAGE->requires));
+    }
+
+    /**
      * A disabled course never queues the tracker, even though every other gate would pass.
      */
     public function test_tracker_not_injected_for_disabled_course(): void {
