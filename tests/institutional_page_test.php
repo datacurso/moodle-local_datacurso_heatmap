@@ -212,6 +212,34 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
+     * A category whose totals are under the minimum group size still lists its subcategories:
+     * otherwise their courses can only be reached by typing the URL.
+     */
+    public function test_few_data_category_still_links_its_subcategories(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $parent = $generator->create_category(['name' => 'Parent few']);
+        $child = $generator->create_category(['name' => 'Child few', 'parent' => $parent->id]);
+        $generator->create_course(['category' => $parent->id]);
+        $generator->create_course(['category' => $child->id]);
+        $tz = \core_date::get_server_timezone_object();
+        rollup::fold_category((int) $child->id, $tz);
+        rollup::fold_category((int) $parent->id, $tz);
+        $this->setAdminUser();
+
+        $data = (new institutional_page(\core_course_category::get((int) $parent->id), 2))
+            ->export_for_template($this->renderer());
+        $this->assertTrue($data['fewdata']);
+        $this->assertTrue($data['haschildren']);
+
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')
+            ->render_from_template('local_datacurso_heatmap/institutional', $data);
+        $this->assertStringContainsString('data-categoryid="' . $child->id . '"', $html);
+        $this->assertStringContainsString('Child few', $html);
+    }
+
+    /**
      * H23: the policy note names the current k, the cold KPI carries its activity total, and every
      * legend status comes with its explanation.
      */
