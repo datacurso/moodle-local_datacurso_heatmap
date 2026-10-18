@@ -177,11 +177,23 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('calnoaccess', $full);
     }
 
+    public function test_findings_badge_counts_trend_only_findings(): void {
+        [$course, $extra] = $this->fixture();
+        $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->findings_context([], $extra['rawtrendfindings'], get_fast_modinfo($course));
+        $this->assertSame(1, $findings['findingscount']);
+        $this->assertSame(
+            $findings['findingscount'],
+            array_sum(array_column($findings['findingsgroups'], 'count'))
+        );
+    }
+
     public function test_findings_context_groups_by_severity(): void {
         [$course, $extra] = $this->fixture();
         $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
             ->findings_context($extra['rawfindings'], $extra['rawtrendfindings'], get_fast_modinfo($course));
-        $this->assertSame(1, $findings['findingscount']);
+        // The tab badge counts every finding the tab shows: one severity card plus one trend card.
+        $this->assertSame(2, $findings['findingscount']);
         $this->assertTrue($findings['hasfindings']);
         $this->assertTrue($findings['hastrendfindings']);
         $this->assertSame(['warn', 'trend'], array_column($findings['findingsgroups'], 'key'));

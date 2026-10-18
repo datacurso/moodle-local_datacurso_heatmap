@@ -189,3 +189,9 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
             'the button (not the <li>) must be the one wired for activation.');
     });
 }
+
+test('the Findings tab badge shows whenever any finding group (trend included) is shown', () => {
+    const report = fs.readFileSync(path.join(plugin, 'templates/report.mustache'), 'utf8');
+    assert.match(report,
+        /\{\{#hasfindingsgroups\}\}<span class="badge badge-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindingsgroups\}\}/);
+});
