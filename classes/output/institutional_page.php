@@ -203,11 +203,12 @@ final class institutional_page implements \renderable, \templatable {
 
     /**
      * A 30-day change in percentage points, signed like the compare tab: "+2.0 points", "−9.5 points".
+     * Public so the institutional export writes the same wording as the page.
      *
      * @param float $points Change in percentage points.
      * @return string
      */
-    private static function trend_points(float $points): string {
+    public static function trend_points(float $points): string {
         $value = format_float(abs($points), 1);
         $signed = $points > 0 ? '+' . $value : ($points < 0 ? '−' . $value : $value);
         return get_string('inst:trendpoints', 'local_datacurso_heatmap', $signed);

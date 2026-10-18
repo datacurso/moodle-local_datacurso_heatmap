@@ -24,6 +24,7 @@ use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\snapshot_pending;
 use local_datacurso_heatmap\local\viewkey;
+use local_datacurso_heatmap\output\institutional_page;
 
 /**
  * The institutional export (institutional-view spec "export (MODIFIED) / Institutional export"):
@@ -263,7 +264,7 @@ final class institutional_exporter {
             $rows[] = [
                 cell::text(get_string('inst:kpi:trend', 'local_datacurso_heatmap'), true),
                 cell::delta(
-                    ($kpis['trend']['participation'] >= 0 ? '+' : '') . $kpis['trend']['participation'] . 'pp',
+                    institutional_page::trend_points((float) $kpis['trend']['participation']),
                     (float) $kpis['trend']['participation'],
                     $kpis['trend']['participation'] > 0 ? true : ($kpis['trend']['participation'] < 0 ? false : null)
                 ),
