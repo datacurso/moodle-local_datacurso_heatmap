@@ -307,6 +307,7 @@ $string['inst:statushelp:notracked'] = 'El mapa de calor está desactivado para 
 $string['inst:statushelp:outofperiod'] = 'Curso oculto, o que en el período todavía no había empezado o ya había terminado.';
 $string['inst:statushelp:privacy'] = 'Por debajo del tamaño mínimo de grupo porque algunos estudiantes no dieron su consentimiento: sus cifras no se muestran.';
 $string['inst:title'] = 'Vista institucional';
+$string['inst:trendpoints'] = '{$a} puntos';
 $string['intervention:bodylabel'] = 'Mensaje';
 $string['intervention:defaultbody'] = 'Hola,
 Notamos que todavía no ha abierto "{$a->activity}" en {$a->course}. Si necesita ayuda para llegar a ella, escríbanos.';

@@ -212,6 +212,28 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
+     * The 30-day trend reads in points, like the rest of the plugin ("−9.5 points"), not a raw
+     * "-9.5pp" glued in the template.
+     */
+    public function test_trend_is_shown_in_signed_points(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $page = new institutional_page(\core_course_category::get((int) $category->id), 2);
+        $method = new \ReflectionMethod($page, 'kpis_context');
+        $method->setAccessible(true);
+        $kpis = ['participation' => 50.0, 'meanreach' => 40.0, 'noactivity' => 0, 'cold' => 0, 'cms' => 4,
+            'coldpct' => 0.0, 'fewdata' => false, 'aggregable' => 1, 'entering' => 0, 'leaving' => 0,
+            'trend' => ['participation' => -9.5, 'meanreach' => 2.0, 'noactivity' => 0, 'cold' => 0]];
+        $context = $method->invoke($page, $kpis);
+        $this->assertSame(get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(9.5, 1)),
+            $context['trend']['participationtext']);
+        $this->assertSame(get_string('inst:trendpoints', 'local_datacurso_heatmap', '+' . format_float(2.0, 1)),
+            $context['trend']['meanreachtext']);
+        $template = file_get_contents(__DIR__ . '/../templates/institutional.mustache');
+        $this->assertStringNotContainsString('}}pp<', $template);
+    }
+
+    /**
      * A category whose totals are under the minimum group size still lists its subcategories:
      * otherwise their courses can only be reached by typing the URL.
      */
