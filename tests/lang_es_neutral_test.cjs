@@ -9,12 +9,15 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.resolve(__dirname, '../lang/es/local_datacurso_heatmap.php'), 'utf8');
 
+// A plain `\b` never matches after an accented letter ("revisá " has no word boundary without the
+// `u` flag), so the words are delimited by "not a letter" with Unicode-aware lookarounds.
+const word = (alternatives) => new RegExp('(?<!\\p{L})(' + alternatives + ')(?!\\p{L})', 'iu');
 const markers = [
     // Voseo imperatives and present tense.
-    /\b(obtené|volvé|aplicá|probá|elegí|escribí|consultá|activá|activalo|recargá|marcá|avisame|esperá|revisá|guardá)\b/i,
-    /\b(recibís|podés|pertenecés|tenés|necesitás|deshabilitás|usás|querés|sabés|sos|abriste)\b/i,
+    word('obtené|volvé|aplicá|probá|elegí|escribí|consultá|activá|activalo|recargá|marcá|avisame|esperá|revisá|guardá|considerá|controlá'),
+    word('recibís|podés|pertenecés|tenés|necesitás|deshabilitás|usás|querés|sabés|sos|abriste'),
     // Informal second person and regional words.
-    /\b(vos|tu|tus|te|puedas|acá)\b/i,
+    word('vos|tu|tus|te|puedas|acá'),
 ];
 
 test('the Spanish pack has no voseo nor informal second person', () => {
