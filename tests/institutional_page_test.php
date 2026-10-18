@@ -225,10 +225,10 @@ final class institutional_page_test extends \advanced_testcase {
             'coldpct' => 0.0, 'fewdata' => false, 'aggregable' => 1, 'entering' => 0, 'leaving' => 0,
             'trend' => ['participation' => -9.5, 'meanreach' => 2.0, 'noactivity' => 0, 'cold' => 0]];
         $context = $method->invoke($page, $kpis);
-        $this->assertSame(get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(9.5, 1)),
-            $context['trend']['participationtext']);
-        $this->assertSame(get_string('inst:trendpoints', 'local_datacurso_heatmap', '+' . format_float(2.0, 1)),
-            $context['trend']['meanreachtext']);
+        $down = get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(9.5, 1));
+        $up = get_string('inst:trendpoints', 'local_datacurso_heatmap', '+' . format_float(2.0, 1));
+        $this->assertSame($down, $context['trend']['participationtext']);
+        $this->assertSame($up, $context['trend']['meanreachtext']);
         $template = file_get_contents(__DIR__ . '/../templates/institutional.mustache');
         $this->assertStringNotContainsString('}}pp<', $template);
     }
