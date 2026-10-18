@@ -1223,6 +1223,21 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     min-width: 10rem;
 }
 
+/* Long durations ("3 horas 28 minutos") kept on one line pushed the table far past the middle
+   column and hid the reach change behind a horizontal scroll: the time cell wraps, one value per
+   line, and the numeric headers may wrap too. */
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-time {
+    white-space: normal;
+}
+
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-value {
+    display: block;
+}
+
+.local-datacurso-heatmap-compare-table thead .local-datacurso-heatmap-num {
+    white-space: normal;
+}
+
 .local-datacurso-heatmap-compare-table th[scope="row"] {
     white-space: normal;
     overflow-wrap: break-word;

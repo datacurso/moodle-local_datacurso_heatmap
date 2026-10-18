@@ -110,7 +110,7 @@
                                     <th scope="row" data-label="{{#str}}compare:column:activity, local_datacurso_heatmap{{/str}}">{{name}}</th>
                                     <td data-label="{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
                                     <td class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}">{{beforeviews}} &rarr; {{afterviews}}</td>
-                                    <td class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}">{{beforeseconds}} &rarr; {{afterseconds}}</td>
+                                    <td class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}"><span class="local-datacurso-heatmap-compare-value">{{beforeseconds}}&nbsp;&rarr;</span> <span class="local-datacurso-heatmap-compare-value">{{afterseconds}}</span></td>
                                     <td class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-change {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}"
                                         data-label="{{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}">
                                         {{#deltaup}}<span aria-hidden="true">&uarr;</span>{{/deltaup}}{{#deltadown}}<span aria-hidden="true">&darr;</span>{{/deltadown}}
