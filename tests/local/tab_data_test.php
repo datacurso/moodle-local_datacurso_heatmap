@@ -146,7 +146,7 @@ final class tab_data_test extends \advanced_testcase {
         $compare = $state->compare()['dates'];
         report::reset_request_cache();
         $this->assertEquals(findings::compute($course, $fnd['start'], $fnd['end'], 0), $loaded['raw']['findings']);
-        // findings::trend() takes the EARLIER range first: the default comparison range precedes the tab's own.
+        // Findings::trend() takes the EARLIER range first: the default comparison range precedes the tab's own.
         $this->assertLessThan($cmp['start'], $compare['start']);
         $this->assertEquals(findings::trend(
             $course,
