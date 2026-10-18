@@ -1528,15 +1528,19 @@ final class report_page implements \renderable, \templatable {
         if ($intervenedisabled) {
             $intervenetext = get_string('intervention:waitbutton', 'local_datacurso_heatmap', self::short_datetime($nextallowed));
         } else if ($showintervene) {
-            $intervenetext = get_string('intervention:sendbutton', 'local_datacurso_heatmap', $notyet);
+            $intervenetext = get_string(
+                $notyet === 1 ? 'intervention:sendbuttonone' : 'intervention:sendbutton',
+                'local_datacurso_heatmap',
+                $notyet
+            );
         }
         $interventionhistory = array_map(
             fn(array $entry): string => get_string(
                 !empty($entry['open']) ? 'intervention:historyopen' : 'intervention:history',
                 'local_datacurso_heatmap',
                 (object) [
-                    'recipientcount' => $entry['recipientcount'],
-                    'returnedcount' => $entry['returnedcount'],
+                    'contacted' => self::counted('intervention:contacted', (int) $entry['recipientcount']),
+                    'returned' => self::counted('intervention:returned', (int) $entry['returnedcount']),
                     'date' => self::short_datetime((int) ($entry['timecreated'] ?? 0)),
                 ]
             ),
@@ -1706,6 +1710,18 @@ final class report_page implements \renderable, \templatable {
             default:
                 return false;
         }
+    }
+
+    /**
+     * A count with its noun phrase in the right number: the `<key>one` string for exactly one,
+     * the `<key>` string otherwise.
+     *
+     * @param string $key Base string identifier; `<key>one` holds the singular form.
+     * @param int $count The count.
+     * @return string
+     */
+    private static function counted(string $key, int $count): string {
+        return get_string($count === 1 ? $key . 'one' : $key, 'local_datacurso_heatmap', $count);
     }
 
     /**
