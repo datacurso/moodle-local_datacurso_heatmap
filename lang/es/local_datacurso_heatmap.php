@@ -207,7 +207,6 @@ $string['export:unapplied'] = 'Aplique los cambios de filtro antes de descargar.
 $string['export:xlsx'] = 'Excel';
 $string['export:xlsxlabel'] = 'Descargar como Excel';
 $string['filtercard:showing'] = 'Mostrando';
-$string['filterssummary'] = 'Mostrando: {$a}';
 $string['finding:cause:accessissue'] = 'una posible restricción de acceso o un problema técnico';
 $string['finding:cause:cohortgap'] = 'una diferencia de ritmo o de acompañamiento entre grupos de estudiantes';
 $string['finding:cause:contentchange'] = 'un cambio reciente en el contenido o la disponibilidad de la sección';

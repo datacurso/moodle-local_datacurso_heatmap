@@ -340,9 +340,8 @@ final class filters_context {
      * @param string $fromval Tab's own resolved "from" date (custom-range input default).
      * @param string $toval Tab's own resolved "to" date (custom-range input default).
      * @param string $reseturl {@see self::reset_url()} result.
-     * @param string $summaryjoined Already period/cohort/group-joined "Mostrando: ..." text (without
-     *                              the "Mostrando: " prefix itself, added by the `filterssummary`
-     *                              language string).
+     * @param string $summaryjoined Already period/cohort/group-joined summary text, shown as is under
+     *                              the card's "Showing" heading (no prefix of its own).
      * @param ?array $cohortctx {options, available, needsupdate}, or null when this tab has no cohort
      *                          control at all.
      * @param ?array $groupctx {@see self::group_options()} result, or null.
@@ -417,7 +416,8 @@ final class filters_context {
             'frommax' => $rangebounds['frommax'] ?? '',
             'tomax' => $rangebounds['tomax'] ?? '',
             'periodname' => $prefix . 'periodpick',
-            'summarytext' => get_string('filterssummary', 'local_datacurso_heatmap', $summaryjoined),
+            // The card's own "Showing" heading already introduces it: no second "Showing:" prefix.
+            'summarytext' => $summaryjoined,
             'reseturl' => $reseturl,
             'hascohort' => $cohortctx !== null,
             'hasgroups' => false,
