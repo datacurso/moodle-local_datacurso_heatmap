@@ -434,6 +434,55 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * Call the private detail builder with a grade-level comparison where each side may or may
+     * not have measured time.
+     *
+     * @param array $highrow The high-grade group's row for the cm.
+     * @param array $riskrow The at-risk group's row for the cm.
+     * @return array The detail payload.
+     */
+    private function detail_with_grade_rows(array $highrow, array $riskrow): array {
+        $course = $this->getDataGenerator()->create_course();
+        $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $method = new \ReflectionMethod(report_page::class, 'export_detail');
+        $method->setAccessible(true);
+        return $method->invoke(
+            $page,
+            $cmid,
+            null,
+            10,
+            false,
+            ['population' => 5, 'metrics' => [$cmid => $highrow]],
+            ['population' => 5, 'metrics' => [$cmid => $riskrow]],
+            true,
+            null,
+            []
+        );
+    }
+
+    /**
+     * A grade group with no measured time must read "no data", never "0 mins", in the comparison.
+     */
+    public function test_grade_comparison_says_no_data_for_a_group_without_measured_time(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $notime = ['reach' => 2, 'timereach' => 0, 'seconds' => 0.0];
+        $measured = ['reach' => 3, 'timereach' => 3, 'seconds' => 540.0];
+
+        $oneside = $this->detail_with_grade_rows($measured, $notime);
+        $this->assertTrue($oneside['hascohorttext']);
+        $this->assertStringContainsString('3 mins', $oneside['cohorttext']);
+        $this->assertStringContainsString('no data', $oneside['cohorttext']);
+        $this->assertStringNotContainsString('0 min', $oneside['cohorttext']);
+
+        $bothsides = $this->detail_with_grade_rows($notime, $notime);
+        $this->assertTrue($bothsides['hascohorttext']);
+        $this->assertStringContainsString('No data', $bothsides['cohorttext']);
+        $this->assertStringNotContainsString('0 min', $bothsides['cohorttext']);
+    }
+
+    /**
      * A finding naming this cm's activity must show up in that cm's own `detail.findings`
      * list (plain text, already localized -- the same string {@see self::export_findings()} shows
      * on the Hallazgos tab), so the detail panel and the findings tab never disagree.

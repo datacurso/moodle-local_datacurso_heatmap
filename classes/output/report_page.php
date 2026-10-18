@@ -1584,9 +1584,18 @@ final class report_page implements \renderable, \templatable {
                 ? (int) round(min(100, ($riskrow['reach'] ?? 0) / $riskmatrix['population'] * 100)) : 0;
             [, $hightimetext] = self::metric_value('tiempo', $highrow, $highmatrix['population']);
             [, $risktimetext] = self::metric_value('tiempo', $riskrow, $riskmatrix['population']);
-            $cohorttext = get_string('detail:cohortcompare', 'local_datacurso_heatmap', (object) [
-                'high' => $hightimetext, 'risk' => $risktimetext,
-            ]);
+            // A group nobody measured time for has no average at all: say "no data", never "0 mins".
+            $highmeasured = (int) ($highrow['timereach'] ?? 0) > 0;
+            $riskmeasured = (int) ($riskrow['timereach'] ?? 0) > 0;
+            if (!$highmeasured && !$riskmeasured) {
+                $cohorttext = get_string('detail:gradecomparenotime', 'local_datacurso_heatmap');
+            } else {
+                $nodata = get_string('detail:gradegroupnotime', 'local_datacurso_heatmap');
+                $cohorttext = get_string('detail:cohortcompare', 'local_datacurso_heatmap', (object) [
+                    'high' => $highmeasured ? $hightimetext : $nodata,
+                    'risk' => $riskmeasured ? $risktimetext : $nodata,
+                ]);
+            }
         } else {
             $cohorthiddentext = get_string('detail:cohorthidden', 'local_datacurso_heatmap');
         }
