@@ -501,6 +501,8 @@ export const init = config => {
         lastsample = performance.now();
         if (visible) {
             lastactivity = lastsample;
+            // A page opened in a background tab is only on screen from now on.
+            measureFit();
         } else {
             void flush(true);
         }
@@ -513,6 +515,8 @@ export const init = config => {
         lastsample = performance.now();
         lastactivity = lastsample;
         visible = document.visibilityState === 'visible';
+        // A page opened in an unfocused window is only being read from now on.
+        measureFit();
     });
     // pagehide works with the back/forward cache, unlike an unconditional beforeunload listener.
     window.addEventListener('pagehide', () => {

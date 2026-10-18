@@ -285,6 +285,28 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.deepEqual(h.allVisits().map(v => v.scroll), [100]);
     });
 
+    test(name + ': a page that fits the viewport, opened in a background tab, counts as fully read once shown', async () => {
+        const h = harness(code, amd);
+        h.document.scrollingElement.scrollHeight = 800;
+        h.document.visibilityState = 'hidden';
+        h.init({cmid: 11});
+        h.document.visibilityState = 'visible';
+        h.event('document', 'visibilitychange');
+        await h.tick(20000);
+        assert.ok(h.allVisits().some(v => v.scroll === 100), 'the full-view reading is sent');
+    });
+
+    test(name + ': a page that fits the viewport, opened in an unfocused window, counts as fully read once focused', async () => {
+        const h = harness(code, amd);
+        h.document.scrollingElement.scrollHeight = 800;
+        h.document.hasFocus = () => false;
+        h.init({cmid: 11});
+        h.document.hasFocus = () => true;
+        h.event('window', 'focus');
+        await h.tick(20000);
+        assert.ok(h.allVisits().some(v => v.scroll === 100), 'the full-view reading is sent');
+    });
+
     test(name + ': a long page that is never scrolled sends no scroll reading', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11});
