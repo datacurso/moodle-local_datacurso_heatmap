@@ -65,8 +65,21 @@ final class periods_test extends \advanced_testcase {
         $periodctx = filters_context::period_context('cal', 'calendar', $presets, $labels, $dates, [], 2);
 
         $context = filters_context::tabfilters(
-            'cal', 'calendar', 'https://example.com/view.php', 2, [], $periodctx, '', '',
-            'https://example.com/reset', '27 Aug – 25 Sep · All participants', null, null, false, null, false
+            'cal',
+            'calendar',
+            'https://example.com/view.php',
+            2,
+            [],
+            $periodctx,
+            '',
+            '',
+            'https://example.com/reset',
+            '27 Aug – 25 Sep · All participants',
+            null,
+            null,
+            false,
+            null,
+            false
         );
 
         $this->assertSame('27 Aug – 25 Sep · All participants', $context['summarytext']);
