@@ -585,17 +585,17 @@ final class report_page implements \renderable, \templatable {
         // a fragile regex over localized text.
         $context['findings'] = $this->export_findings($rawfindings, $modinfo);
         $context['hasfindings'] = (bool) $context['findings'];
-        $context['findingscount'] = count($context['findings']);
         $context['trendfindings'] = $this->export_findings($rawtrendfindings, $modinfo);
+        // The tab badge counts every card the tab shows, the before/after trend cards included.
+        $context['findingscount'] = count($context['findings']) + count($context['trendfindings']);
         $context['hastrendfindings'] = (bool) $context['trendfindings'];
         // Cards grouped by severity into three named sections plus a fourth for the before/after
         // trend cards, each rendered with
         // the SAME card markup (templates/findings.mustache now has one loop, not two near-
         // duplicate `<ul>` blocks). A group with zero cards is simply never added here (never
         // rendered-but-empty in the template): findings.mustache's own `hasfindingsgroups` mirrors
-        // `hasfindings` for the whole-tab empty state. `findings`/`trendfindings`/`hasfindings`/
-        // `findingscount` above are kept unchanged for report.mustache's own sidebar tab-count
-        // badge, which reads them directly.
+        // `hasfindings` for the whole-tab empty state. report.mustache's tab badge shows
+        // `findingscount` whenever `hasfindingsgroups` is true, so trend-only tabs get one too.
         $findingsgroups = [];
         $severitygroups = ['high' => 'finding:group:high', 'warn' => 'finding:group:warn', 'info' => 'finding:group:info'];
         foreach ($severitygroups as $severity => $stringkey) {
