@@ -53,6 +53,26 @@ final class periods_test extends \advanced_testcase {
     }
 
     /**
+     * The filter card already has its "Showing" heading: the summary under it must not repeat
+     * "Showing:" again.
+     */
+    public function test_filter_card_summary_does_not_repeat_the_heading(): void {
+        $this->resetAfterTest();
+        $dates = report::date_filters('', '', report::MAX_CALENDAR_RANGE_DAYS);
+        $range = ['from' => 'a', 'to' => 'b'];
+        $presets = ['7' => $range, '30' => $range, 'all' => $range];
+        $labels = ['7' => '7', '30' => '30', 'all' => 'all'];
+        $periodctx = filters_context::period_context('cal', 'calendar', $presets, $labels, $dates, [], 2);
+
+        $context = filters_context::tabfilters(
+            'cal', 'calendar', 'https://example.com/view.php', 2, [], $periodctx, '', '',
+            'https://example.com/reset', '27 Aug – 25 Sep · All participants', null, null, false, null, false
+        );
+
+        $this->assertSame('27 Aug – 25 Sep · All participants', $context['summarytext']);
+    }
+
+    /**
      * H08: the detail panel says which period its figures cover (the map's), since a finding can
      * describe another one.
      */
