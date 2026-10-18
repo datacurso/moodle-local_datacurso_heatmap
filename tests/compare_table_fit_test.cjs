@@ -1,0 +1,55 @@
+/* Compare table width: at a desktop width the middle column is only ~550px wide, and long
+   durations ("3 horas 28 minutos -> 13 minutos 31 segundos") kept on one line pushed the table to
+   ~770px, hiding the reach change column (the one that matters) behind a horizontal scroll.
+   The time cell must let each value wrap, one value per line, and the column headers must wrap. */
+'use strict';
+
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const plugin = path.resolve(__dirname, '..');
+const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const mustache = fs.readFileSync(path.join(plugin, 'templates/compare.mustache'), 'utf8');
+
+/**
+ * Declarations of the rule whose selector list contains exactly `selector`.
+ *
+ * @param {string} selector
+ * @returns {string}
+ */
+function ruleBody(selector) {
+    for (const chunk of css.split('}')) {
+        const brace = chunk.indexOf('{');
+        if (brace === -1) {
+            continue;
+        }
+        const selectors = chunk.slice(0, brace).split(',').map(s => s.trim().replace(/\s+/g, ' '));
+        if (selectors.includes(selector)) {
+            return chunk.slice(brace + 1);
+        }
+    }
+    assert.fail(`expected a CSS rule for "${selector}"`);
+    return '';
+}
+
+test('the time cell renders each value in its own span', () => {
+    const cell = mustache.match(/<td[^>]*compare:column:seconds[^>]*>([\s\S]*?)<\/td>/);
+    assert.ok(cell, 'time cell found');
+    assert.match(cell[0], /local-datacurso-heatmap-compare-time/);
+    const values = cell[1].match(/class="local-datacurso-heatmap-compare-value"/g) || [];
+    assert.equal(values.length, 2, 'before and after values each in their own span');
+});
+
+test('the time column wraps, one value per line', () => {
+    assert.match(ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-time'),
+        /white-space:\s*normal/);
+    assert.match(ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-value'),
+        /display:\s*block/);
+});
+
+test('numeric column headers may wrap (beats the nowrap of .local-datacurso-heatmap-num)', () => {
+    assert.match(ruleBody('.local-datacurso-heatmap-compare-table thead .local-datacurso-heatmap-num'),
+        /white-space:\s*normal/);
+});
