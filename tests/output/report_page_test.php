@@ -483,6 +483,47 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * One contacted student, one who came back and one still pending must read in the singular,
+     * in English and in Spanish ("1 contactado", never "1 contactados").
+     */
+    public function test_intervention_texts_use_the_singular_for_one_student(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $method = new \ReflectionMethod(report_page::class, 'export_detail');
+        $method->setAccessible(true);
+        $history = [
+            ['open' => false, 'recipientcount' => 1, 'returnedcount' => 1, 'timecreated' => time() - DAYSECS],
+            ['open' => true, 'recipientcount' => 3, 'returnedcount' => 2, 'timecreated' => time() - HOURSECS],
+        ];
+        $empty = ['population' => 0, 'metrics' => []];
+        $detail = fn(): array => $method->invoke($page, $cmid, null, 1, false, $empty, $empty, false, null, [], true, $history);
+
+        $en = $detail();
+        $this->assertStringContainsString('the 1 student who has not', $en['intervenetext']);
+        $this->assertStringContainsString('1 contacted, 1 came back', $en['interventionhistory'][0]);
+        $this->assertStringContainsString('3 contacted, 2 came back', $en['interventionhistory'][1]);
+
+        $dir = $CFG->langotherroot . '/es';
+        make_writable_directory($dir);
+        file_put_contents($dir . '/langconfig.php', "<?php\n\$string['thislanguage'] = 'Español';\n"
+            . "\$string['thislanguageint'] = 'Spanish';\n\$string['parentlanguage'] = '';\n");
+        get_string_manager()->reset_caches(true);
+        force_current_language('es');
+        try {
+            $es = $detail();
+        } finally {
+            force_current_language('');
+        }
+        $this->assertStringContainsString('al estudiante que aún no abre', $es['intervenetext']);
+        $this->assertStringContainsString('1 contactado, 1 volvió a la actividad', $es['interventionhistory'][0]);
+        $this->assertStringContainsString('3 contactados, 2 volvieron a la actividad', $es['interventionhistory'][1]);
+    }
+
+    /**
      * A finding naming this cm's activity must show up in that cm's own `detail.findings`
      * list (plain text, already localized -- the same string {@see self::export_findings()} shows
      * on the Hallazgos tab), so the detail panel and the findings tab never disagree.
