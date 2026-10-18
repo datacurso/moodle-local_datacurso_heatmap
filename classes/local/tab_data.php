@@ -113,13 +113,11 @@ final class tab_data {
             $dates = $resolved['dates'];
             $groupid = (int) $resolved['group']['groupid'];
             try {
-                $raw['compare'] = report::compare(
-                    $state->course(),
+                [$before, $after] = self::chronological(
                     ['start' => $dates['start'], 'end' => $dates['end']],
-                    ['start' => $compare['dates']['start'], 'end' => $compare['dates']['end']],
-                    $groupid,
-                    $resolved['cohort']
+                    ['start' => $compare['dates']['start'], 'end' => $compare['dates']['end']]
                 );
+                $raw['compare'] = report::compare($state->course(), $before, $after, $groupid, $resolved['cohort']);
             } catch (snapshot_pending $exception) {
                 // One of the two ranges is still being built: "Calculando…", never the
                 // invalid-range error. Caught BEFORE moodle_exception, which it extends.
@@ -183,13 +181,11 @@ final class tab_data {
                     ['start' => $cmp['dates']['start'], 'end' => $cmp['dates']['end']],
                     ['start' => $compare['dates']['start'], 'end' => $compare['dates']['end']]
                 );
-                $raw['trend'] = findings::trend(
-                    $course,
+                [$before, $after] = self::chronological(
                     ['start' => $cmp['dates']['start'], 'end' => $cmp['dates']['end']],
-                    ['start' => $compare['dates']['start'], 'end' => $compare['dates']['end']],
-                    $cmpgroupid,
-                    $cmp['cohort']
+                    ['start' => $compare['dates']['start'], 'end' => $compare['dates']['end']]
                 );
+                $raw['trend'] = findings::trend($course, $before, $after, $cmpgroupid, $cmp['cohort']);
             } catch (snapshot_pending $exception) {
                 // The trend's keys belong to the COMPARE tab's group: the poll must ask for that
                 // group, so they only merge into a pending context of the same group. When the
@@ -206,6 +202,19 @@ final class tab_data {
             }
         }
         return ['raw' => $raw, 'pending' => $pending, 'noaccess' => false];
+    }
+
+    /**
+     * Order the compare tab's own period and its comparison range in time: the earlier one is
+     * "before" and the later one "after", whichever of the two the teacher chose. The ranges never
+     * overlap ({@see report::validate_compare_ranges()}), so their start dates decide.
+     *
+     * @param array{start:int,end:int} $tabrange The compare tab's own period.
+     * @param array{start:int,end:int} $comparerange The range it is compared with.
+     * @return array{0: array{start:int,end:int}, 1: array{start:int,end:int}} Earlier range, later range.
+     */
+    private static function chronological(array $tabrange, array $comparerange): array {
+        return $comparerange['start'] < $tabrange['start'] ? [$comparerange, $tabrange] : [$tabrange, $comparerange];
     }
 
     /**

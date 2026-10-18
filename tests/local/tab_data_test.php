@@ -93,9 +93,23 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertSame('', $loaded['raw']['error']);
         $this->assertArrayHasKey('before', $loaded['raw']['compare']);
         $this->assertArrayHasKey('after', $loaded['raw']['compare']);
-        // Note: view.php passes the tab's OWN period as range A ("before" in report::compare()'s keys).
-        $this->assertSame(2, $loaded['raw']['compare']['rows'][$cmid]['before']['views']);
+        // The default comparison range is the period BEFORE the tab's own one: today's view is "after".
+        $this->assertSame(2, $loaded['raw']['compare']['rows'][$cmid]['after']['views']);
+        $this->assertNull($loaded['raw']['compare']['rows'][$cmid]['before']);
+        $this->assertGreaterThan(0, $loaded['raw']['compare']['rows'][$cmid]['deltareachpp']);
         $this->assertArrayNotHasKey('trend', $loaded['raw'], 'Trend findings belong to the findings tab.');
+    }
+
+    public function test_compare_later_custom_range_is_the_after_side(): void {
+        [$course, $cmid] = $this->course();
+        $state = view_state::from_array($course, [
+            'cmpfrom' => $this->day(-9), 'cmpto' => $this->day(-7),
+            'comparefrom' => $this->day(-2), 'compareto' => $this->day(0),
+        ]);
+        $loaded = tab_data::load($state, 'compare', time());
+        $this->assertSame('', $loaded['raw']['error']);
+        $this->assertSame(2, $loaded['raw']['compare']['rows'][$cmid]['after']['views']);
+        $this->assertNull($loaded['raw']['compare']['rows'][$cmid]['before']);
     }
 
     public function test_compare_submitted_overlap_is_an_error_not_data(): void {
@@ -132,13 +146,42 @@ final class tab_data_test extends \advanced_testcase {
         $compare = $state->compare()['dates'];
         report::reset_request_cache();
         $this->assertEquals(findings::compute($course, $fnd['start'], $fnd['end'], 0), $loaded['raw']['findings']);
+        // findings::trend() takes the EARLIER range first: the default comparison range precedes the tab's own.
+        $this->assertLessThan($cmp['start'], $compare['start']);
         $this->assertEquals(findings::trend(
             $course,
-            ['start' => $cmp['start'], 'end' => $cmp['end']],
             ['start' => $compare['start'], 'end' => $compare['end']],
+            ['start' => $cmp['start'], 'end' => $cmp['end']],
             0,
             'all'
         ), $loaded['raw']['trend']);
+    }
+
+    public function test_findings_trend_reports_a_rise_when_the_current_period_has_more_reach(): void {
+        global $DB;
+        [$course, $cmid] = $this->course();
+        $generator = $this->getDataGenerator();
+        $other = $generator->create_user();
+        $generator->enrol_user($other->id, $course->id, 'student');
+        $today = time() - (time() % DAYSECS);
+        // Current period (last 7 days): both students; previous period: only the second one.
+        foreach ([[$other->id, $today], [$other->id, $today - 9 * DAYSECS]] as [$userid, $day]) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $userid, 'day' => $day,
+                'clicks' => 0, 'seconds' => 10, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0,
+                'deadclicks' => 0, 'timemodified' => time(),
+            ]);
+        }
+        $state = view_state::from_array($course, ['cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0)]);
+        $loaded = tab_data::load($state, 'findings', time());
+        $this->assertCount(1, $loaded['raw']['trend']);
+        $finding = $loaded['raw']['trend'][0];
+        $this->assertEquals(100, $finding['value'], 'The value is the later (current) period.');
+        $this->assertEquals(50, $finding['baseline'], 'The baseline is the earlier period.');
+        $expected = get_string('finding:trendup', 'local_datacurso_heatmap', (object) [
+            'droppp' => 50, 'before' => 50, 'after' => 100, 'beforerange' => '@@', 'afterrange' => '@@',
+        ]);
+        $this->assertStringStartsWith(explode('@@', $expected)[0], $finding['text']);
     }
 
     public function test_findings_cohort_filter_keeps_agnostic_and_matching_only(): void {
