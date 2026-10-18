@@ -22,3 +22,23 @@ test('the template marks out-of-period cells and says so', () => {
     assert.match(template, /data-outofperiod-text=/);
     assert.match(template, /\{\{#hasoutofperiod\}\}/);
 });
+
+test('the period subtitle adds no period after a range that may end in an abbreviation', () => {
+    // "Del 19 sept. al 18 oct." + "." read "oct.." and "Mostrando Del" read mid-sentence.
+    for (const lang of ['en', 'es']) {
+        const line = read(`lang/${lang}/local_datacurso_heatmap.php`).split('\n')
+            .find((l) => l.startsWith("$string['calendar:subtitle']"));
+        assert.ok(line, lang);
+        assert.match(line, /: \{\$a\}';$/, `${lang}: "<label>: {$a}" with no trailing period`);
+    }
+});
+
+test('the date column is wide enough for "Sáb 19 sept."', () => {
+    const css = read('styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = css.match(/\.local-datacurso-heatmap-calendar-table th\[scope="row"\]\s*\{([^}]*)\}/);
+    assert.ok(rule);
+    const width = parseFloat((rule[1].match(/width:\s*([\d.]+)rem/) || [])[1]);
+    assert.ok(width >= 5.5, `row header width ${width}rem`);
+    const head = css.match(/\.local-datacurso-heatmap-calendar-table thead th:first-child\s*\{([^}]*)\}/);
+    assert.equal(parseFloat(head[1].match(/width:\s*([\d.]+)rem/)[1]), width, 'header matches the rows');
+});

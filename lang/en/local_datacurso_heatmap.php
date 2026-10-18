@@ -40,7 +40,7 @@ $string['calendar:populationone'] = '1 contributing student.';
 $string['calendar:statusformat'] = '{day} {hour}:00, {value} active students';
 $string['calendar:statusnodata'] = '{day} {hour}:00, no data';
 $string['calendar:statusoutofperiod'] = '{day} {hour}:00, outside the available period';
-$string['calendar:subtitle'] = 'Showing {$a}.';
+$string['calendar:subtitle'] = 'Showing: {$a}';
 $string['calendar:subtitle2'] = 'Active students each hour of the day (warmer = more activity).';
 $string['calendar:suppressed'] = 'Fewer than {$a} contributing students: the calendar is hidden to protect their privacy.';
 $string['calendar:timezone'] = 'Times shown in your own timezone ({$a}).';

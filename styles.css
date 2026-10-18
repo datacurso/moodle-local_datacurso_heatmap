@@ -1028,14 +1028,14 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 .local-datacurso-heatmap-calendar-table th[scope="row"] {
     text-align: left;
     white-space: nowrap;
-    width: 4.5rem;
+    width: 5.5rem;
     padding: .3rem .4rem;
     text-overflow: ellipsis;
     font-weight: 600;
 }
 
 .local-datacurso-heatmap-calendar-table thead th:first-child {
-    width: 4.5rem;
+    width: 5.5rem;
 }
 
 .local-datacurso-heatmap-calendar-table thead th {
