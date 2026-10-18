@@ -236,8 +236,9 @@ final class aggregator {
      * (groupid 0) plus one row per group the active users belong to.
      *
      * "Active" means either a visit that overlaps the hour (started before its end and was last
-     * updated after its start) or a genuine logstore course-module view in the window. Runs inside the caller's transaction (the same one that advances `wm_hour`), so
-     * the "one pass, exactly once" guarantee for `activeusers` holds even across a crash.
+     * updated after its start) or a genuine logstore course-module view in the window. Runs
+     * inside the caller's transaction (the same one that advances `wm_hour`), so the "one pass,
+     * exactly once" guarantee for `activeusers` holds even across a crash.
      *
      * @param int $hourstart Inclusive start of the hour (unix ts, UTC-aligned).
      * @param int $hourend Exclusive end of the hour.

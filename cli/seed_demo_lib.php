@@ -528,7 +528,18 @@ function heatmap_seed_default_demo(
     $now = time();
     $records = [];
     $summary = ['recent' => 0, 'older' => 0, 'expired' => 0];
-    $addvisit = function (int $userid, int $cmid, int $seconds, int $scroll, int $start) use ($courseid, &$records, &$summary, $now) {
+    $addvisit = function (
+        int $userid,
+        int $cmid,
+        int $seconds,
+        int $scroll,
+        int $start
+    ) use (
+        $courseid,
+        &$records,
+        &$summary,
+        $now
+    ) {
         $age = ($now - $start) / DAYSECS;
         $summary[$age < 30 ? 'recent' : ($age < 90 ? 'older' : 'expired')]++;
         $records[] = (object) [

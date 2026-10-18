@@ -26,9 +26,9 @@ use local_datacurso_heatmap\local\state;
  * Two-tier retention: a visit row is purged only once BOTH the aggregator's visit watermark
  * (`wm_rawts`/`wm_rawid`, by last update) and its hourly watermark (`wm_hour`) confirm the row
  * has already been merged, so a visit that has not yet reached `_daily` or `_hourly` is never
- * deleted purely because it is old by clock time. Retention counts from the visit's last update. Daily/hourly aggregates are purged separately, by
- * {@see config::aggretentiondays()}, since they summarize data and are kept far longer than the
- * raw events they were built from.
+ * deleted purely because it is old by clock time. Retention counts from the visit's last update.
+ * Daily/hourly aggregates are purged separately, by {@see config::aggretentiondays()}, since they
+ * summarize data and are kept far longer than the visits they were built from.
  *
  * The same retention applies to follow-up messages and their recipients. Snapshots, course
  * revisions and category rollups of courses or categories that no longer exist are deleted, and so

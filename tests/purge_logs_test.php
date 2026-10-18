@@ -367,13 +367,19 @@ final class purge_logs_test extends \advanced_testcase {
         (new purge_logs())->execute();
 
         $this->assertSame([(int) $course->id], array_map('intval', $DB->get_fieldset_select(
-            'local_datacurso_heatmap_snap', 'courseid', '1 = 1'
+            'local_datacurso_heatmap_snap',
+            'courseid',
+            '1 = 1'
         )));
         $this->assertSame([(int) $course->id], array_map('intval', $DB->get_fieldset_select(
-            'local_datacurso_heatmap_crev', 'courseid', '1 = 1'
+            'local_datacurso_heatmap_crev',
+            'courseid',
+            '1 = 1'
         )));
         $this->assertSame([(int) $course->category], array_map('intval', $DB->get_fieldset_select(
-            'local_datacurso_heatmap_catsnap', 'categoryid', '1 = 1'
+            'local_datacurso_heatmap_catsnap',
+            'categoryid',
+            '1 = 1'
         )));
     }
 

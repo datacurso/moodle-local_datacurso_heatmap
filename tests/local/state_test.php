@@ -123,8 +123,10 @@ final class state_test extends \advanced_testcase {
         $this->resetAfterTest();
         state::set('wm_rawts', 5);
         state::set_many(['wm_rawts' => 10, 'wm_rawid' => 20]);
-        $this->assertSame(['wm_rawts' => 10, 'wm_rawid' => 20, 'missing' => 7],
-            state::get_many(['wm_rawts', 'wm_rawid', 'missing'], 7));
+        $this->assertSame(
+            ['wm_rawts' => 10, 'wm_rawid' => 20, 'missing' => 7],
+            state::get_many(['wm_rawts', 'wm_rawid', 'missing'], 7)
+        );
         state::set_many([]);
         $this->assertSame(10, state::get('wm_rawts'));
     }
