@@ -1597,9 +1597,13 @@ final class report_page implements \renderable, \templatable {
             $deltapp = round($comparerow['deltareachpp'], 1);
             $trenddeltapp = $deltapp;
             if ($deltapp > 0) {
-                $trendtext = get_string('detail:trendup', 'local_datacurso_heatmap', $deltapp);
+                $trendtext = get_string('detail:trendup', 'local_datacurso_heatmap', format_float($deltapp, 1, true, true));
             } else if ($deltapp < 0) {
-                $trendtext = get_string('detail:trenddown', 'local_datacurso_heatmap', abs($deltapp));
+                $trendtext = get_string(
+                    'detail:trenddown',
+                    'local_datacurso_heatmap',
+                    format_float(abs($deltapp), 1, true, true)
+                );
             }
         }
 

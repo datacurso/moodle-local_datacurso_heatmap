@@ -394,6 +394,46 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * The detail panel's trend must use the locale's decimal separator ("9,5"), like every other
+     * number on the page, never a hard-coded dot ("9.5").
+     */
+    public function test_detail_trend_uses_the_locale_decimal_separator(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->get_mocked_string_manager()->mock_string('decsep', 'langconfig', ',');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+
+        $side = ['suppressed' => false, 'population' => 20, 'metrics' => []];
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawcompare'] = ['before' => $side, 'after' => $side, 'rows' => [
+            $cmid => [
+                'before' => ['reach' => 10, 'views' => 10, 'seconds' => 0, 'timereach' => 0],
+                'after' => ['reach' => 8, 'views' => 8, 'seconds' => 0, 'timereach' => 0],
+                'deltareachpp' => -9.5,
+            ],
+        ]];
+        $page = new report_page($course, 'alcance', 'all', 0, $extra);
+        try {
+            $context = $page->export_for_template($this->get_renderer());
+        } finally {
+            // The mocked string manager is a process-wide singleton: restore the real one so the
+            // comma separator never leaks into later tests.
+            unset($CFG->config_php_settings['customstringmanager']);
+            get_string_manager(true);
+        }
+
+        $detail = $context['sections'][0]['children'][0]['detail'];
+        $this->assertTrue($detail['hastrendtext']);
+        $this->assertStringContainsString('9,5', $detail['trendtext']);
+        $this->assertStringNotContainsString('9.5', $detail['trendtext']);
+    }
+
+    /**
      * A finding naming this cm's activity must show up in that cm's own `detail.findings`
      * list (plain text, already localized -- the same string {@see self::export_findings()} shows
      * on the Hallazgos tab), so the detail panel and the findings tab never disagree.
