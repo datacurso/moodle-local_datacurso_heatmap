@@ -41,7 +41,7 @@
         "kpis": {
             "participation": 62.5, "meanreach": 58.2, "noactivity": 3, "cold": 4, "coldpct": 10.0,
             "aggregable": 12, "cms": 40, "fewdata": false, "entering": 1, "leaving": 0,
-            "trend": {"participation": 2.1, "meanreach": 1.4, "noactivity": -1, "cold": 1, "courses": 10}
+            "trend": {"participation": 2.1, "meanreach": 1.4, "noactivity": -1, "cold": 1, "courses": 10, "participationtext": "+2.1 points", "meanreachtext": "+1.4 points"}
         },
         "legend": [{"status": "active", "label": "Activo", "help": "Curso con seguimiento y con actividad."}],
         "haschildren": true,
@@ -108,8 +108,8 @@
                     <div class="local-datacurso-heatmap-institutional-trend" data-region="institutional-trend">
                         <h4>{{#str}}inst:kpi:trend, local_datacurso_heatmap{{/str}}</h4>
                         <ul>
-                            <li data-region="trend-participation">{{#str}}inst:kpi:participation, local_datacurso_heatmap{{/str}}: {{participation}}pp</li>
-                            <li data-region="trend-meanreach">{{#str}}inst:kpi:meanreach, local_datacurso_heatmap{{/str}}: {{meanreach}}pp</li>
+                            <li data-region="trend-participation">{{#str}}inst:kpi:participation, local_datacurso_heatmap{{/str}}: {{participationtext}}</li>
+                            <li data-region="trend-meanreach">{{#str}}inst:kpi:meanreach, local_datacurso_heatmap{{/str}}: {{meanreachtext}}</li>
                             <li data-region="trend-entering">{{#str}}inst:entering, local_datacurso_heatmap{{/str}}: {{kpis.entering}}</li>
                             <li data-region="trend-leaving">{{#str}}inst:leaving, local_datacurso_heatmap{{/str}}: {{kpis.leaving}}</li>
                         </ul>

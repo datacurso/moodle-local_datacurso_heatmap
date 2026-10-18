@@ -194,8 +194,23 @@ final class institutional_page implements \renderable, \templatable {
             'aggregable' => $kpis['aggregable'],
             'entering' => $kpis['entering'],
             'leaving' => $kpis['leaving'],
-            'trend' => $kpis['trend'],
+            'trend' => $kpis['trend'] === null ? null : $kpis['trend'] + [
+                'participationtext' => self::trend_points((float) $kpis['trend']['participation']),
+                'meanreachtext' => self::trend_points((float) $kpis['trend']['meanreach']),
+            ],
         ];
+    }
+
+    /**
+     * A 30-day change in percentage points, signed like the compare tab: "+2.0 points", "−9.5 points".
+     *
+     * @param float $points Change in percentage points.
+     * @return string
+     */
+    private static function trend_points(float $points): string {
+        $value = format_float(abs($points), 1);
+        $signed = $points > 0 ? '+' . $value : ($points < 0 ? '−' . $value : $value);
+        return get_string('inst:trendpoints', 'local_datacurso_heatmap', $signed);
     }
 
     /**

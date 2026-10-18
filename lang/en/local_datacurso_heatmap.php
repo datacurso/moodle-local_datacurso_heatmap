@@ -307,6 +307,7 @@ $string['inst:statushelp:notracked'] = 'The heatmap is turned off for this cours
 $string['inst:statushelp:outofperiod'] = 'Hidden course, or a course that had not started or had already ended in the period.';
 $string['inst:statushelp:privacy'] = 'Under the minimum group size because some students did not give consent: its figures are not shown.';
 $string['inst:title'] = 'Institutional view';
+$string['inst:trendpoints'] = '{$a} points';
 $string['intervention:bodylabel'] = 'Message';
 $string['intervention:defaultbody'] = 'Hi,
 I noticed you haven\'t opened "{$a->activity}" yet in {$a->course}. Let me know if you need any help getting to it.';
