@@ -124,6 +124,27 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
+     * The 30-day trend in the export reads in points, like the page ("+40.0 points"), never "pp".
+     */
+    public function test_summary_trend_reads_in_points_like_the_page(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $trendlabel = get_string('inst:kpi:trend', 'local_datacurso_heatmap');
+        $trendrows = array_values(array_filter(
+            $document->sections[0]->rows,
+            fn(array $row): bool => $row[0]->text === $trendlabel
+        ));
+        $this->assertCount(1, $trendrows);
+        $this->assertStringNotContainsString('pp', $trendrows[0][1]->text);
+        $this->assertSame(get_string('inst:trendpoints', 'local_datacurso_heatmap', '+40.0'), $trendrows[0][1]->text);
+    }
+
+    /**
      * R7: a category total under k shows "pocos datos" in the summary, never a number.
      */
     public function test_summary_shows_fewdata_under_k(): void {
