@@ -21,7 +21,7 @@ use local_datacurso_heatmap\local\consent;
 defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../lib.php');
-require_once(__DIR__ . '/consent_fixtures.php');
+require_once(__DIR__ . '/fixtures/consent_fixtures.php');
 
 /**
  * Tracker injection under the consent gate.

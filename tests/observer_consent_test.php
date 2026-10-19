@@ -21,7 +21,7 @@ use local_datacurso_heatmap\task\consent_withdrawn_adhoc;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/consent_fixtures.php');
+require_once(__DIR__ . '/fixtures/consent_fixtures.php');
 
 /**
  * The tool_policy acceptance observer: queues one deduplicated withdrawal task.

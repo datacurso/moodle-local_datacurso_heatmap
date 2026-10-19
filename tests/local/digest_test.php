@@ -18,7 +18,7 @@ namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/digest_fixtures.php');
+require_once(__DIR__ . '/../fixtures/digest_fixtures.php');
 
 /**
  * Weekly digest: week key, ranking, message shape, recipients and bounded collection.

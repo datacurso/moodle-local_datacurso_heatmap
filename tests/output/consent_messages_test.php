@@ -1,0 +1,135 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\output;
+
+use local_datacurso_heatmap\local\consent;
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\userdata;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../fixtures/consent_fixtures.php');
+
+/**
+ * Consent messages (H10, H22): the report says when consent leaves students out, and the
+ * existing-data card counts the affected students before the gate is saved.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datacurso_heatmap\output\report_page
+ * @covers \local_datacurso_heatmap\local\userdata
+ */
+final class consent_messages_test extends \advanced_testcase {
+    use \local_datacurso_heatmap\consent_fixtures;
+
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        population::reset_cache();
+        consent::reset_cache();
+        report::reset_request_cache();
+    }
+
+    protected function tearDown(): void {
+        population::reset_cache();
+        consent::reset_cache();
+        parent::tearDown();
+    }
+
+    /**
+     * With "Requires authorisation" and nobody accepted yet, the note names the cause and the map
+     * says it is empty because of consent, instead of an unexplained grid of dashes.
+     */
+    public function test_required_mode_explains_an_empty_report(): void {
+        $this->setAdminUser();
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        for ($i = 0; $i < 6; $i++) {
+            $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+
+        $note = report_page::privacy_note((int) $course->id, 0);
+
+        $this->assertNotNull($note);
+        $this->assertSame(get_string('privacy:excluded:required', 'local_datacurso_heatmap', 6), $note['text']);
+        $this->assertTrue($note['emptyreport']);
+
+        $page = new report_page($course, 'alcance', 'all', 0, [
+            'start' => time() - 60, 'end' => time() + 60, 'rawfindings' => [], 'rawtrendfindings' => [],
+            'rawcalendar' => null, 'rawcompare' => null,
+        ]);
+        $map = $page->map_context($this->renderer());
+        $this->assertSame(get_string('consent:emptyreport', 'local_datacurso_heatmap'), $map['consentemptytext']);
+    }
+
+    /**
+     * With "Notice + objection", the note says the left-out students objected.
+     */
+    public function test_objection_mode_note_names_the_objection(): void {
+        $this->setAdminUser();
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+        $course = $this->getDataGenerator()->create_course();
+        $students = [];
+        for ($i = 0; $i < 8; $i++) {
+            $students[] = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        $this->decline_policy((int) $version->get('id'), (int) $students[0]->id);
+        $this->decline_policy((int) $version->get('id'), (int) $students[1]->id);
+        population::reset_cache();
+
+        $note = report_page::privacy_note((int) $course->id, 0);
+
+        $this->assertSame(get_string('privacy:excluded:objection:few', 'local_datacurso_heatmap', 5), $note['text']);
+        $this->assertFalse($note['emptyreport']);
+    }
+
+    /**
+     * H22: while the gate is still off, the existing-data card already counts the students the
+     * configured mode would leave out, instead of 0.
+     */
+    public function test_affected_count_is_known_before_the_gate_is_saved(): void {
+        global $DB;
+        $course = $this->getDataGenerator()->create_course();
+        foreach ([1, 2] as $index) {
+            $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => 0, 'userid' => $student->id, 'day' => $index * DAYSECS,
+                'views' => 1, 'timemodified' => time(),
+            ]);
+        }
+        set_config('consentmode', 'required', 'local_datacurso_heatmap');
+        consent::reset_cache();
+
+        $this->assertFalse(consent::is_active());
+        $this->assertSame(2, userdata::count_not_consented_users());
+    }
+
+    /**
+     * A renderer.
+     *
+     * @return \renderer_base
+     */
+    private function renderer(): \renderer_base {
+        global $PAGE;
+        return $PAGE->get_renderer('core');
+    }
+}

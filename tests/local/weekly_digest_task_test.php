@@ -21,7 +21,7 @@ use local_datacurso_heatmap\task\weekly_digest_task;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/digest_fixtures.php');
+require_once(__DIR__ . '/../fixtures/digest_fixtures.php');
 
 /**
  * Weekly digest scheduling: guards, bounded collection and continuation.

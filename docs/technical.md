@@ -280,7 +280,7 @@ Derived from the code:
 
 - With the default flush interval of 60 s, each open activity page sends **at most one backup request per minute**, and only when something new was measured, plus one on leaving or hiding the page. A visit shorter than the interval sends a single request, on leaving.
 - With no interaction, time stops accruing after the idle timeout, so a page left open stops sending.
-- The tests check one request per backup tick, one beacon on hide and one request carrying every pending segment on leaving (`tests/tracker_test.cjs`).
+- The tests check one request per backup tick, one beacon on hide and one request carrying every pending segment on leaving (`tests/js/tracker_test.cjs`).
 
 This was not observed in a real browser.
 
