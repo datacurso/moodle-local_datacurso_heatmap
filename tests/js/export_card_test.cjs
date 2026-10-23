@@ -77,8 +77,9 @@ test('templates/exportcard.mustache defines the export card', () => {
 
 test('both export buttons carry form="{{formid}}" plus formaction/formmethod=post, never the form\'s own action', () => {
     // POST keeps the export URL's own query (courseid, tab, sesskey); a GET submission would drop it.
-    const buttonpattern =
-        /<button type="submit" name="format" value="(xlsx|pdf)" form="\{\{formid\}\}" formaction="\{\{exporturl\}\}" formmethod="post"/g;
+    // The form attribute is guarded so a standalone example without a form stays valid HTML.
+    const buttonpattern = new RegExp('<button type="submit" name="format" value="(xlsx|pdf)" ' +
+        '\\{\\{#formid\\}\\}form="\\{\\{formid\\}\\}"\\{\\{/formid\\}\\} formaction="\\{\\{exporturl\\}\\}" formmethod="post"', 'g');
     const matches = [...exportcard.matchAll(buttonpattern)].map(match => match[1]);
     assert.deepEqual(matches.sort(), ['pdf', 'xlsx']);
 });

@@ -23,13 +23,13 @@
 
     The buttons are not inside the tab's filter form. Each one names that form through the HTML
     form attribute, so a download always uses the filters already applied, never unapplied
-    edits. The buttons are disabled while the view is still being calculated or when the user
+    edits. The form is rendered by the sidebar, so a standalone card has no formid and the
+    attribute is left out. The buttons are disabled while the view is still being calculated or when the user
     has no group data for it, with a short note that says why.
 
     Example context (json):
     {
         "tabname": "map",
-        "formid": "dchm-map-filters-form",
         "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map&sesskey=example",
         "exportdisabled": false
     }
@@ -37,13 +37,13 @@
 <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="export-card">
     <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}export:heading, local_datacurso_heatmap{{/str}}</p>
     <div class="local-datacurso-heatmap-exportbuttons" data-region="export-buttons">
-        <button type="submit" name="format" value="xlsx" form="{{formid}}" formaction="{{exporturl}}" formmethod="post"
+        <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
             class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
             data-format="xlsx" aria-label="{{#str}}export:xlsxlabel, local_datacurso_heatmap{{/str}}"
             {{#exportdisabled}}disabled{{/exportdisabled}}>
             <i class="fa fa-file-excel" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
         </button>
-        <button type="submit" name="format" value="pdf" form="{{formid}}" formaction="{{exporturl}}" formmethod="post"
+        <button type="submit" name="format" value="pdf" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
             class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
             data-format="pdf" aria-label="{{#str}}export:pdflabel, local_datacurso_heatmap{{/str}}"
             {{#exportdisabled}}disabled{{/exportdisabled}}>
