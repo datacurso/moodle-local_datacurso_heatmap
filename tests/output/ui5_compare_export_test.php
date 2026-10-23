@@ -49,6 +49,9 @@ final class ui5_compare_export_test extends \advanced_testcase {
 
     /**
      * Minimal $extra a real view.php would supply.
+     *
+     * @param int $start Window start timestamp.
+     * @param int $end Window end timestamp.
      */
     private function base_extra(int $start, int $end): array {
         return [

@@ -50,7 +50,8 @@ final class exporter {
      * Append a "— Sin datos" (localized) entry to a set of heat-level legend swatches, so the
      * compact {@see self::NODATA_SYMBOL} cell glyph is explained once per table (item 3/4).
      *
-     * @param array{bucket: int, rangelabel: string}[] $swatches Raw legend_swatches()-shaped entries.
+     * @param array $swatches Raw legend_swatches()-shaped entries.
+     *      Shape: array{bucket: int, rangelabel: string}[].
      * @return array<int, array{level: int, text: string}>
      */
     private static function legend_with_nodata(array $swatches): array {
@@ -228,7 +229,8 @@ final class exporter {
     /**
      * Build a "Filtros" section from the document's own header lines.
      *
-     * @param array<int, array{label: string, value: string}> $headerlines Header lines.
+     * @param array $headerlines Header lines.
+     *      Shape: array<int, array{label: string, value: string}>.
      * @return section
      */
     private static function filtros_section(array $headerlines): section {
@@ -248,6 +250,10 @@ final class exporter {
     /**
      * MAP tab: report_page::map_context() already fetches through report::matrix(), and
      * throws {@see snapshot_pending} the same way the page itself would (uncaught here).
+     *
+     * @param view_state $state Validated view state.
+     * @param report_page $reportpage Report page renderable.
+     * @param \renderer_base $output Renderer used to build the map context.
      */
     private static function build_map(view_state $state, report_page $reportpage, \renderer_base $output): document {
         $headerlines = self::header_lines($state, 'map');
@@ -416,6 +422,9 @@ final class exporter {
      * CALENDAR tab: {@see tab_data::load()} supplies the raw grid/trend (calendar IS handled
      * by tab_data), fed into report_page::calendar_context() for the SAME shaping the page uses;
      * the Tendencia sheet is built directly from the raw trend days (never from a rendered chart).
+     *
+     * @param view_state $state Validated view state.
+     * @param report_page $reportpage Report page renderable.
      */
     private static function build_calendar(view_state $state, report_page $reportpage): document {
         $headerlines = self::header_lines($state, 'calendar');
@@ -527,6 +536,9 @@ final class exporter {
      * report_page::compare_context() -- rows already in the SAME order view_state::cmpsort()
      * would have the client sort them in (client-only sort is applied server-side here, since a
      * downloaded file has no JS to do it).
+     *
+     * @param view_state $state Validated view state.
+     * @param report_page $reportpage Report page renderable.
      */
     private static function build_compare(view_state $state, report_page $reportpage): document {
         $headerlines = self::header_lines($state, 'compare');
@@ -706,6 +718,9 @@ final class exporter {
      * FINDINGS tab: raw findings + trend from {@see tab_data::load()} (the before/after
      * trend's own pending state surfaces HERE, since its cards render on this tab), shaped by
      * report_page::findings_context() into the SAME severity-grouped order the page shows.
+     *
+     * @param view_state $state Validated view state.
+     * @param report_page $reportpage Report page renderable.
      */
     private static function build_findings(view_state $state, report_page $reportpage): document {
         $headerlines = self::header_lines($state, 'findings');
@@ -759,7 +774,7 @@ final class exporter {
                 }
             }
             if (!$rows) {
-                // The page's own empty state (`finding:empty`, {@see templates/findings.mustache}),
+                // The page's own empty state (`finding:empty`, templates/findings.mustache),
                 // never the generic "nodata" (which is the map/calendar tab's own wording).
                 $emptytext = get_string('finding:empty', 'local_datacurso_heatmap');
             }

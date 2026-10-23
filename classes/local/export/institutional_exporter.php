@@ -446,7 +446,8 @@ final class institutional_exporter {
      * "Filtros": the document's own header lines as a plain label/value list, same pattern as the
      * course exports' own {@see exporter}'s filtros section.
      *
-     * @param array<int, array{label: string, value: string}> $headerlines Header lines.
+     * @param array $headerlines Header lines.
+     *      Shape: array<int, array{label: string, value: string}>.
      * @return section
      */
     private static function filtros_section(array $headerlines): section {

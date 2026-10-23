@@ -264,7 +264,8 @@ final class snapshot_builder {
      *
      * @param string $kind One of 'matrix', 'findings', 'calgrid', 'caltrend', 'cohortmeta'.
      * @param \stdClass $course Course record.
-     * @param array{start:int,end:int} $window Resolved window.
+     * @param array $window Resolved window.
+     *      Shape: array{start:int,end:int}.
      * @param int $groupid Group ID.
      * @return ?array The computed data, or null for an unrecognized kind.
      */
@@ -295,7 +296,8 @@ final class snapshot_builder {
      * @param string $id Relative viewkey id ('-' for the id-less cohortmeta key).
      * @param \DateTimeZone $timezone Explicit build timezone.
      * @param ?string $lang Current language, only meaningful for findings.
-     * @param array{start:int,end:int} $window The window this data was computed for.
+     * @param array $window The window this data was computed for.
+     *      Shape: array{start:int,end:int}.
      * @param int $datarev Course datarev read at the start of the build.
      * @param int $cacherev Course cacherev read at the start of the build.
      * @param string $settingshash Current settings hash.

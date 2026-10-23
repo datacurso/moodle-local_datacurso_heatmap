@@ -103,6 +103,9 @@ final class group_scope_test extends \advanced_testcase {
 
     /**
      * Assert $fn throws errornogroupaccess (never returns data).
+     *
+     * @param callable $fn Call expected to throw.
+     * @param string $label Label used in the failure message.
      */
     private function assert_no_group_access(callable $fn, string $label): void {
         try {

@@ -19,8 +19,8 @@ namespace local_datacurso_heatmap\local;
 /**
  * Deterministic finding rules: every rule is plain SQL/PHP over
  * {@see \local_datacurso_heatmap\local\report}'s aggregate queries — never raw logs or the
- * logstore live — and every rule is self-contained: the AI layer ({@see
- * \local_datacurso_heatmap\ai\datacurso_provider}) only narrates/prioritizes these structs, it is
+ * logstore live — and every rule is self-contained: the AI layer
+ * ({@see \local_datacurso_heatmap\ai\datacurso_provider}) only narrates/prioritizes these structs, it is
  * never required for a finding to exist.
  *
  * Every rule is gated by k-anonymity ({@see config::min_cohort_size()}, default 5): a
@@ -202,7 +202,8 @@ final class findings {
      * views. The rule applies only when the population reaches k, there are at least 2 cms and the
      * median is above 0; otherwise nothing is cold.
      *
-     * @param array<int,int> $views Views per trackable cmid, in the order the result should keep.
+     * @param array $views Views per trackable cmid, in the order the result should keep.
+     *      Shape: array<int,int>.
      * @param int $population Trackable population of the course for the same window.
      * @return array{median: float, cold: array<int,float>} The median (0.0 when the rule does not
      *      apply) and the cold cmids mapped to their unrounded pct of the median.
@@ -267,7 +268,7 @@ final class findings {
             $out[] = self::build(
                 self::TYPE_SECTION_DROP,
                 // Tech debt fix: a section-level finding is not tied to a single activity, same
-                // convention {@see db/install.xml}'s own local_datacurso_heatmap_interventions.cmid
+                // convention db/install.xml's own local_datacurso_heatmap_interventions.cmid
                 // already uses ("0 = not tied to a single activity") -- never null, which this
                 // struct still reserves for "no target at all" on OTHER finding types. The actual
                 // target is `$sectionid` below; {@see \local_datacurso_heatmap\output\report_page}
@@ -594,8 +595,10 @@ final class findings {
     /**
      * Keep only trackable submitters, and only targets whose submitters meet k-anonymity.
      *
-     * @param array<int,array<int,int>> $submissions Target cmid => userid => first submission time.
-     * @param array<int,mixed> $trackable Userid-keyed trackable set.
+     * @param array $submissions Target cmid => userid => first submission time.
+     *      Shape: array<int,array<int,int>>.
+     * @param array $trackable Userid-keyed trackable set.
+     *      Shape: array<int,mixed>.
      * @param array $targets {@see self::material_targets()} result.
      * @param int $k Minimum cohort size.
      * @return array [qualifying submissions, userid-keyed union of submitters, material cmid-keyed
@@ -622,9 +625,12 @@ final class findings {
      * by the UTC day of their first submission. A submitter with no eligible material (all of it
      * added after the submission) is not counted at all.
      *
-     * @param array<int,int> $users Userid => first submission time.
-     * @param array<int,int> $material Material cmid => time added.
-     * @param array<int,array<int,int>> $views Userid => material cmid => first viewed day.
+     * @param array $users Userid => first submission time.
+     *      Shape: array<int,int>.
+     * @param array $material Material cmid => time added.
+     *      Shape: array<int,int>.
+     * @param array $views Userid => material cmid => first viewed day.
+     *      Shape: array<int,array<int,int>>.
      * @return int[] [total, skipped].
      */
     private static function skipped_ratio(array $users, array $material, array $views): array {
@@ -837,8 +843,10 @@ final class findings {
      * deterministic rule).
      *
      * @param \stdClass $course Course record.
-     * @param array{start:int,end:int} $rangea Earlier range.
-     * @param array{start:int,end:int} $rangeb Later range.
+     * @param array $rangea Earlier range.
+     *      Shape: array{start:int,end:int}.
+     * @param array $rangeb Later range.
+     *      Shape: array{start:int,end:int}.
      * @param int $groupid Requested group ID.
      * @param string $cohort One of 'all', 'high', 'risk'.
      * @return array Finding structs.

@@ -779,7 +779,7 @@ final class report_page implements \renderable, \templatable {
                 // A section-level finding's `cmid` (0, by that struct's own convention) is not a
                 // real per-cm target -- `sectionid` is -- so `hascmid` must stay false for it, or
                 // the template/JS would render+wire it as a data-cmid="0" card (the COURSE PAGE's
-                // own target, {@see amd/src/findings.js}'s `activate()`) instead of a section one.
+                // own target, amd/src/findings.js's `activate()`) instead of a section one.
                 'cmid' => $sectionid !== null ? null : $finding['cmid'],
                 'hascmid' => $sectionid === null && $finding['cmid'] !== null,
                 'sectionid' => $sectionid,

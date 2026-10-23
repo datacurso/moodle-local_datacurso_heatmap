@@ -192,7 +192,7 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
-     * {@see amd/src/tracker.js}'s sample() only ever enqueues a 'scroll' event when
+     * amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
      * `peakdepth > sentdepth` (which starts at 0), so a stored `maxscroll` of exactly 0 can NEVER
      * be a genuine recorded scroll depth -- it is always merge_daily()'s own "no scroll event this
      * day" SQL default. Before the fix, {@see findings::low_scroll()} treated that default as a
@@ -353,8 +353,8 @@ final class findings_test extends \advanced_testcase {
     /**
      * Tech debt fix: {@see findings::section_drop()} must include a real `sectionid` in its
      * struct (never resolved downstream by regex-matching the localized `text`), and its `cmid`
-     * must be 0 (the plugin's own "not tied to a single activity" convention, {@see
-     * db/install.xml}'s local_datacurso_heatmap_interventions.cmid), never null -- a section-level
+     * must be 0 (the plugin's own "not tied to a single activity" convention,
+     * db/install.xml's local_datacurso_heatmap_interventions.cmid), never null -- a section-level
      * finding is not "no target", it just has no SINGLE-cm target.
      *
      * One activity in section 1: the student reached it in the prior (yesterday) window but not
@@ -414,6 +414,12 @@ final class findings_test extends \advanced_testcase {
      * Insert a daily row for {@see self::test_section_drop_carries_sectionid_and_cmid_zero()}: a
      * `$views` of 1 gives the row a real reach (views > 0), 0 gives it zero reach without the row
      * being absent entirely.
+     *
+     * @param int $courseid Course id.
+     * @param int $userid User id.
+     * @param int $cmid Course module id.
+     * @param int $day Midnight UTC of the day.
+     * @param int $views View count.
      */
     private function insert_daily_row(int $courseid, int $userid, int $cmid, int $day, int $views): void {
         global $DB;
@@ -578,6 +584,13 @@ final class findings_test extends \advanced_testcase {
 
     /**
      * Raw log rows for {@see self::test_high_frustration_fires_once_aggregated_from_raw_events()}.
+     *
+     * @param int $courseid Course id.
+     * @param int $userid User id.
+     * @param int $cmid Course module id.
+     * @param string $eventtype Raw event type.
+     * @param float $value Event value.
+     * @param array $timestamps Event timestamps, one row each.
      */
     private function insert_raw_logs(
         int $courseid,

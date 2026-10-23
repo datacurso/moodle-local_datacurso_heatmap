@@ -74,6 +74,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Insert a standard-logstore row with sane defaults, overridable per scenario.
+     *
+     * @param array $overrides Column values overriding the defaults.
      */
     private function insert_logstore_row(array $overrides): int {
         global $DB;
@@ -682,6 +684,8 @@ final class aggregator_test extends \advanced_testcase {
      * exercise a schema-absent fallback path. See the docblock on the call site for why this is
      * necessary: DDL (DROP/CREATE TABLE) implicitly commits on MySQL/MariaDB, so it survives the
      * transaction rollback PHPUnit otherwise relies on for test isolation.
+     *
+     * @param string $tablename Table name, without prefix.
      */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
@@ -1021,6 +1025,9 @@ final class aggregator_test extends \advanced_testcase {
      * Recreate a single dropped field on an existing table from db/install.xml, mirroring
      * {@see self::restore_table_from_install_xml()} for the "dropped a field, not the whole
      * table" case.
+     *
+     * @param string $tablename Table name, without prefix.
+     * @param string $fieldname Field to recreate.
      */
     private function restore_field_from_install_xml(string $tablename, string $fieldname): void {
         global $DB;

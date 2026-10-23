@@ -209,8 +209,10 @@ final class tab_data {
      * "before" and the later one "after", whichever of the two the teacher chose. The ranges never
      * overlap ({@see report::validate_compare_ranges()}), so their start dates decide.
      *
-     * @param array{start:int,end:int} $tabrange The compare tab's own period.
-     * @param array{start:int,end:int} $comparerange The range it is compared with.
+     * @param array $tabrange The compare tab's own period.
+     *      Shape: array{start:int,end:int}.
+     * @param array $comparerange The range it is compared with.
+     *      Shape: array{start:int,end:int}.
      * @return array{0: array{start:int,end:int}, 1: array{start:int,end:int}} Earlier range, later range.
      */
     private static function chronological(array $tabrange, array $comparerange): array {

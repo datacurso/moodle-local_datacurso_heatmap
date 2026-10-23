@@ -421,7 +421,8 @@ final class rollup {
      * The direct subcategory rows of a subtree: each permitted child with its permitted-subtree sums.
      *
      * @param int $rootid Subtree root (0 for the site).
-     * @param array<int,\stdClass> $permitted Permitted rows keyed by categoryid.
+     * @param array $permitted Permitted rows keyed by categoryid.
+     *      Shape: array<int,\stdClass>.
      * @return array[] Sorted by name.
      */
     private static function children(int $rootid, array $permitted): array {
@@ -448,7 +449,8 @@ final class rollup {
      *
      * @param int $categoryid Category id.
      * @param string $variant Timezone name.
-     * @param array{start:int,end:int} $window last30 window.
+     * @param array $window last30 window.
+     *      Shape: array{start:int,end:int}.
      * @param array $sums Payload data.
      * @return void
      */

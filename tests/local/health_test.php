@@ -32,6 +32,9 @@ final class health_test extends \advanced_testcase {
      * install ships this row with `lastruntime = 0`, which {@see health::summary()} now correctly
      * reads as "never ran while enabled" -- exactly why every test that wants a HEALTHY task must
      * set this explicitly, rather than relying on the previous data-lag-only heuristic.
+     *
+     * @param int $lastruntime Last run time to record.
+     * @param bool $disabled Whether the task is disabled.
      */
     private function mark_aggregate_task(int $lastruntime, bool $disabled = false): void {
         global $DB;
@@ -236,6 +239,8 @@ final class health_test extends \advanced_testcase {
 
     /**
      * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     *
+     * @param string $tablename Table name, without prefix.
      */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;

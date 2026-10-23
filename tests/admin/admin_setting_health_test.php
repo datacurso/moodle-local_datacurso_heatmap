@@ -123,6 +123,8 @@ final class admin_setting_health_test extends \advanced_testcase {
 
     /**
      * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     *
+     * @param string $tablename Table name, without prefix.
      */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;

@@ -227,7 +227,8 @@ final class builder {
      * Expand root categories to themselves plus every descendant, from the category paths.
      *
      * @param int[] $roots Root category ids.
-     * @param array<int,string> $paths Category id => path ("/1/5/9").
+     * @param array $paths Category id => path ("/1/5/9").
+     *      Shape: array<int,string>.
      * @return int[] Ascending ids.
      */
     public static function expand(array $roots, array $paths): array {
@@ -261,7 +262,8 @@ final class builder {
      * Categories in the nightly gate: viewed, or under a viewed category, since $since.
      *
      * @param int $since Unix time.
-     * @param array<int,string> $paths Category id => path.
+     * @param array $paths Category id => path.
+     *      Shape: array<int,string>.
      * @return int[]
      */
     private static function gated(int $since, array $paths): array {
@@ -386,8 +388,10 @@ final class builder {
      * Whether one stored inst row matches the expected revisions and window.
      *
      * @param \stdClass $row Snapshot row.
-     * @param array{datarev:int,cacherev:int,settingshash:string} $expected Current values.
-     * @param array{start:int,end:int} $window Current window.
+     * @param array $expected Current values.
+     *      Shape: array{datarev:int,cacherev:int,settingshash:string}.
+     * @param array $window Current window.
+     *      Shape: array{start:int,end:int}.
      * @return bool
      */
     private static function row_matches(\stdClass $row, array $expected, array $window): bool {

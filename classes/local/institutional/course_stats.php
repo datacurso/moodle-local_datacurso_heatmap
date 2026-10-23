@@ -126,7 +126,8 @@ final class course_stats {
      * status alone and never enters a numeric total (R03).
      *
      * @param \stdClass $course Course record (id, category, visible, startdate, enddate).
-     * @param array{start:int,end:int} $window Half-open window.
+     * @param array $window Half-open window.
+     *      Shape: array{start:int,end:int}.
      * @return array{status:string}
      */
     public static function quick_payload(\stdClass $course, array $window): array {
@@ -140,7 +141,8 @@ final class course_stats {
      * SQL matching the courses whose {@see self::quick_payload()} status is $status.
      *
      * @param string $status One of {@see self::STATUSES}.
-     * @param array{start:int,end:int} $window Half-open window.
+     * @param array $window Half-open window.
+     *      Shape: array{start:int,end:int}.
      * @param string $alias Course table alias.
      * @return array{0:string,1:array} [SQL fragment, named params].
      */
@@ -184,7 +186,8 @@ final class course_stats {
      * Whether a course is visible and running at some point of a window.
      *
      * @param \stdClass $course Course record (visible, startdate, enddate).
-     * @param array{start:int,end:int} $window Half-open window.
+     * @param array $window Half-open window.
+     *      Shape: array{start:int,end:int}.
      * @return bool
      */
     public static function in_period(\stdClass $course, array $window): bool {
@@ -229,7 +232,8 @@ final class course_stats {
      * (`day > start - 1 day AND day < end`), so cold parity with the findings holds by construction.
      *
      * @param \stdClass $course Course record.
-     * @param array<string,array{start:int,end:int}> $windows Window id => window.
+     * @param array $windows Window id => window.
+     *      Shape: array<string,array{start:int,end:int}>.
      * @param int[] $ids Trackable user ids.
      * @return array<string,array{views: array<int,int>, active: int}>
      */
@@ -267,7 +271,8 @@ final class course_stats {
      * course page) counts toward activity only.
      *
      * @param iterable $records Scan rows (cmid, userid, {l,p}{rows,views,seconds,clicks}).
-     * @param array<int,int> $trackable Trackable userids as a hash set.
+     * @param array $trackable Trackable userids as a hash set.
+     *      Shape: array<int,int>.
      * @param array $knowncms Current modinfo cms keyed by cmid.
      * @return array<string,array{views: array<int,int>, active: int}>
      */
@@ -316,7 +321,8 @@ final class course_stats {
      *
      * @param string $status 'noactivity' or 'active'.
      * @param int $population Trackable population.
-     * @param array{views: array<int,int>, active: int} $window Folded window.
+     * @param array $window Folded window.
+     *      Shape: array{views: array<int,int>, active: int}.
      * @param array $map Course map ({@see course_map::build()}).
      * @return array
      */
@@ -340,7 +346,8 @@ final class course_stats {
     /**
      * The stored cold list: cmid, module, name and pct of the median, capped at {@see self::MAX_COLD}.
      *
-     * @param array<int,float> $cold Cold cmid => unrounded pct.
+     * @param array $cold Cold cmid => unrounded pct.
+     *      Shape: array<int,float>.
      * @param array $cms Trackable course-map cms keyed by cmid.
      * @return array[]
      */
@@ -361,7 +368,8 @@ final class course_stats {
      * Trackable and cold cm counts per module type.
      *
      * @param array $cms Trackable course-map cms keyed by cmid.
-     * @param array<int,float> $cold Cold cmid => pct.
+     * @param array $cold Cold cmid => pct.
+     *      Shape: array<int,float>.
      * @return array<string,array{cms:int,cold:int}>
      */
     private static function bymod(array $cms, array $cold): array {

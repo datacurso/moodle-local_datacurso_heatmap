@@ -158,8 +158,8 @@ final class report {
      *
      * @param string $from Current range's inclusive "from" date (already normalized ISO date).
      * @param string $to Current range's inclusive "to" date (already normalized ISO date).
-     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep ({@see
-     *     self::MAX_COMPARE_RANGE_DAYS} per period); a current range
+     * @param int $maxdays Longest span (inclusive days) the compare-with period may keep
+     *     ({@see self::MAX_COMPARE_RANGE_DAYS} per period); a current range
      *                      longer than this (already clamped upstream in the ordinary flow, but
      *                      defended here too) clamps the compare-with period to the same ceiling.
      * @return array Same shape as {@see self::date_filters()}: normalized dates and half-open
@@ -185,8 +185,8 @@ final class report {
      * preset's own computed dates are exactly what the request already carries once a chip is
      * selected and the form auto-submits (spec item 1: "the server needs no new API").
      *
-     * "Todo el curso" is capped to the last $maxdays days (the same span {@see
-     * self::date_filters()} itself allows for this tab) when the course is older than that: the
+     * "Todo el curso" is capped to the last $maxdays days (the same span
+     * {@see self::date_filters()} itself allows for this tab) when the course is older than that: the
      * `capped` flag on that one preset lets the template explain the cap to the teacher, rather
      * than silently truncating history.
      *
@@ -563,7 +563,8 @@ final class report {
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
      * @param int $end Exclusive Unix timestamp.
-     * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
+     * @param array $sets Set name => userid-keyed hash set.
+     *      Shape: array<string,array<int,int>>.
      * @return array<string,array> Set name => per-cmid metrics, same shape as {@see self::fold_matrix_rows_multi()}.
      */
     private static function compute_matrix_multi(\stdClass $course, int $start, int $end, array $sets): array {
@@ -592,9 +593,11 @@ final class report {
      * @param iterable $records Rows with cmid, userid, clicks, seconds, maxscroll, views, rageclicks, deadclicks.
      * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
      * @param bool $hasfrustration Whether rageclicks/deadclicks columns carry real data.
-     * @param array<string,array<int,int>> $sets Set name => userid-keyed hash set.
-     * @param array<string,array> $seed Existing per-set, per-cmid metrics to accumulate into, for
+     * @param array $sets Set name => userid-keyed hash set.
+     *      Shape: array<string,array<int,int>>.
+     * @param array $seed Existing per-set, per-cmid metrics to accumulate into, for
      *      callers folding several chunked recordsets (a disjoint userid chunk each) into one result.
+     *      Shape: array<string,array>.
      * @return array<string,array> Set name => per-cmid metrics.
      */
     private static function fold_matrix_rows_multi(
@@ -665,7 +668,8 @@ final class report {
      * `scrollreach` the number of students with a scroll reading. The raw samples are dropped so
      * cached and persisted payloads stay small.
      *
-     * @param array<int, array> $metrics Per-cmid metrics from a fold.
+     * @param array $metrics Per-cmid metrics from a fold.
+     *      Shape: array<int, array>.
      * @return array<int, array> The same metrics, finalized.
      */
     private static function finalize_metrics(array $metrics): array {
@@ -719,8 +723,10 @@ final class report {
      * with every other range in this class) must not overlap. Called before any aggregation query
      * runs.
      *
-     * @param array{start:int,end:int} $rangea First range.
-     * @param array{start:int,end:int} $rangeb Second range.
+     * @param array $rangea First range.
+     *      Shape: array{start:int,end:int}.
+     * @param array $rangeb Second range.
+     *      Shape: array{start:int,end:int}.
      * @return void
      * @throws \moodle_exception If either range is invalid or the two ranges overlap.
      */
@@ -743,8 +749,10 @@ final class report {
      * activity that only existed/had data in one period still shows a directional delta.
      *
      * @param \stdClass $course Course record.
-     * @param array{start:int,end:int} $rangea Earlier range ("before").
-     * @param array{start:int,end:int} $rangeb Later range ("after").
+     * @param array $rangea Earlier range ("before").
+     *      Shape: array{start:int,end:int}.
+     * @param array $rangeb Later range ("after").
+     *      Shape: array{start:int,end:int}.
      * @param int $groupid Requested group ID; 0 = whole course.
      * @param string $cohort One of 'all', 'high', 'risk'.
      * @return array{before: array, after: array, rows: array}

@@ -82,7 +82,8 @@ final class state {
     /**
      * Write (or create) several named values with one UPDATE statement for the existing rows.
      *
-     * @param array<string,int> $values Name => new value.
+     * @param array $values Name => new value.
+     *      Shape: array<string,int>.
      * @return void
      */
     public static function set_many(array $values): void {

@@ -70,6 +70,11 @@ final class availability_test extends \advanced_testcase {
 
     /**
      * Independent re-derivation of the expected truth table, so the test does not just mirror the SUT.
+     *
+     * @param string $cmode Course card mode.
+     * @param string $kmode Category card mode.
+     * @param bool $inc Whether the course is listed in the course card.
+     * @param bool $ink Whether the course's category is listed in the category card.
      */
     private static function expected_for(string $cmode, string $kmode, bool $inc, bool $ink): bool {
         if ($inc && $cmode !== 'all') {

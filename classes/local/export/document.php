@@ -30,9 +30,10 @@ final class document {
      * Constructor.
      *
      * @param string $title Document title (PDF header block / xlsx core property).
-     * @param array<int, array{label: string, value: string}> $headerlines The header block: course,
+     * @param array $headerlines The header block: course,
      *      tab, period, compare range, cohort, group, metric, sort, freshness, generated-at, tz,
      *      privacy floor -- in display order.
+     *      Shape: array<int, array{label: string, value: string}>.
      * @param section[] $sections Content sections/sheets, in render order. The design's own
      *      "Filtros" sheet is always the LAST entry; every other section renders first.
      * @param string $footerlabel The PDF footer's own identifying label: a course

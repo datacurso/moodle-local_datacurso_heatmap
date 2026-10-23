@@ -66,6 +66,7 @@ final class setting_availability_summary extends \admin_setting {
     /**
      * Nothing is saved for this read-only setting.
      *
+     * @param mixed $data Submitted value, ignored.
      * @return string Always '' (success): nothing is ever saved under this key.
      */
     public function write_setting($data) {

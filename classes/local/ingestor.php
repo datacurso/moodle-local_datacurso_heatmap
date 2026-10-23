@@ -348,7 +348,8 @@ final class ingestor {
      *
      * Must run under the per-user ingestion lock.
      *
-     * @param array<string,array> $visits Output of {@see self::fold_segments()}.
+     * @param array $visits Output of {@see self::fold_segments()}.
+     *      Shape: array<string,array>.
      * @param int $userid Authenticated user.
      * @return array<string,\stdClass> Visit id => change (existing row id or 0, cmid, increments, new lastseq).
      */
@@ -402,7 +403,8 @@ final class ingestor {
      * Only the measured fields are written on an update, never the merged counters the
      * aggregation owns, so a concurrent aggregation run cannot lose either side's write.
      *
-     * @param array<string,\stdClass> $changes Output of {@see self::apply_to_stored()}, time already capped.
+     * @param array $changes Output of {@see self::apply_to_stored()}, time already capped.
+     *      Shape: array<string,\stdClass>.
      * @param int $courseid Course being tracked.
      * @param int $userid Authenticated user.
      * @param int $now Server receipt time.
@@ -456,7 +458,8 @@ final class ingestor {
      *
      * Must run under the per-user ingestion lock, after already applied segments were removed.
      *
-     * @param array<string,\stdClass> $changes Pending changes keyed by visit id.
+     * @param array $changes Pending changes keyed by visit id.
+     *      Shape: array<string,\stdClass>.
      * @param int $userid Authenticated user.
      * @param int $now Server receipt time.
      * @return array<string,\stdClass> Changes with their time trimmed to the budget.

@@ -299,7 +299,8 @@ final class aggregator {
      *
      * @param int $courseid Course ID.
      * @param int $hourstart Hour boundary (matches the row key, not the merge window).
-     * @param array<int,true> $users Active userids this hour (as keys), unfiltered.
+     * @param array $users Active userids this hour (as keys), unfiltered.
+     *      Shape: array<int,true>.
      * @return void
      */
     private static function merge_hour_course(int $courseid, int $hourstart, array $users): void {
@@ -357,7 +358,8 @@ final class aggregator {
      * @param int $courseid Course ID.
      * @param int $groupid Group ID, 0 for the whole course.
      * @param int $hourstart Hour boundary.
-     * @param array<int,true> $active Trackable active userids (as keys) for this course/group/hour.
+     * @param array $active Trackable active userids (as keys) for this course/group/hour.
+     *      Shape: array<int,true>.
      * @return void
      */
     private static function insert_hourly_row(int $courseid, int $groupid, int $hourstart, array $active): void {
@@ -691,12 +693,14 @@ final class aggregator {
     /**
      * Add one contribution to the per-(course, cm, user, day) delta it belongs to.
      *
-     * @param array<string,\stdClass> $deltas Deltas keyed by course, cm, user and day; updated in place.
+     * @param array $deltas Deltas keyed by course, cm, user and day; updated in place.
+     *      Shape: array<string,\stdClass>.
      * @param int $courseid Course id.
      * @param int $cmid Course module id, 0 for the course page.
      * @param int $userid User id.
      * @param int $day Midnight UTC of the day.
-     * @param array<string,int|float> $values Sum columns to add, and maxscroll to keep the maximum of.
+     * @param array $values Sum columns to add, and maxscroll to keep the maximum of.
+     *      Shape: array<string,int|float>.
      * @return void
      */
     private static function add_delta(array &$deltas, int $courseid, int $cmid, int $userid, int $day, array $values): void {
@@ -721,7 +725,8 @@ final class aggregator {
      * caller's transaction; only the aggregation writes this table, under its own lock, so the new
      * values can be computed from the rows just read.
      *
-     * @param array<string,\stdClass> $deltas Deltas built by {@see self::add_delta()}.
+     * @param array $deltas Deltas built by {@see self::add_delta()}.
+     *      Shape: array<string,\stdClass>.
      * @return void
      */
     private static function merge_daily(array $deltas): void {
@@ -788,8 +793,9 @@ final class aggregator {
      * on the row id. Every value is numeric and written as a literal, never user input.
      *
      * @param string $table Table name, without prefix.
-     * @param array<int,array<string,int|float>> $rows Row id => column => new value; every row
+     * @param array $rows Row id => column => new value; every row
      *      carries the same columns.
+     *      Shape: array<int,array<string,int|float>>.
      * @return void
      */
     private static function update_by_id(string $table, array $rows): void {

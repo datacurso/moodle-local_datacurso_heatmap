@@ -52,6 +52,9 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * Minimal $extra a real view.php would supply, enough for export_for_template() not to warn.
+     *
+     * @param int $start Window start timestamp.
+     * @param int $end Window end timestamp.
      */
     private function base_extra(int $start, int $end): array {
         return [
@@ -66,6 +69,11 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * One finding struct, matching {@see \local_datacurso_heatmap\local\findings::build()}'s shape.
+     *
+     * @param string $type Finding type.
+     * @param int|null $cmid Course module id, null for a course-level finding.
+     * @param string $text Finding text.
+     * @param int|null $sectionid Section id, or null.
      */
     private function finding(string $type, ?int $cmid, string $text, ?int $sectionid = null): array {
         return [

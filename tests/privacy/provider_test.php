@@ -574,6 +574,13 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * Create one intervention row, owned by the given sender.
+     *
+     * @param int $courseid Course id.
+     * @param int $cmid Target course module id.
+     * @param int $senderid Sender user id.
+     * @param int $recipientcount Number of recipients.
+     * @param int|null $returnedcount Recipients who returned, or null.
+     * @param int|null $closedat Close time, or null.
      */
     private function create_intervention(
         int $courseid,
@@ -601,6 +608,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * Create one intrecip row.
+     *
+     * @param int $interventionid Intervention id.
+     * @param int $userid Recipient user id.
+     * @param int|null $returnedat Return time, or null.
      */
     private function create_intrecip(int $interventionid, int $userid, ?int $returnedat = null): \stdClass {
         global $DB;
@@ -1013,6 +1024,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     *
+     * @param string $tablename Table name, without prefix.
      */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;

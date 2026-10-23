@@ -31,19 +31,22 @@ final class section {
      *
      * @param string $key Stable machine key (e.g. 'map', 'calendar', 'trend', 'compare', 'findings').
      * @param string $title Localized sheet/table title.
-     * @param array<int, array{label: string, width: float, weight: float}> $columns One entry per
+     * @param array $columns One entry per
      *      column: `width` is the xlsx column width in characters, `weight` the PDF column's
      *      relative share of the printable width.
+     *      Shape: array<int, array{label: string, width: float, weight: float}>.
      * @param cell[][] $rows Rows of cells, each row the same length as $columns.
      * @param int $headerrows Number of leading rows that are column headers (repeated on a PDF
      *      page break).
-     * @param ?array{0: int, 1: int} $freeze Zero-indexed [row, col] to freeze panes at (xlsx only);
+     * @param array|null $freeze Zero-indexed [row, col] to freeze panes at (xlsx only);
      *      null for no freeze.
+     *      Shape: array{0: int, 1: int}.
      * @param ?string $emptytext Localized message shown instead of $rows when suppressed/empty.
      * @param bool $pagebreak Whether a NEW page/sheet must start before this section (pdf only;
      *      xlsx sections are always separate sheets already).
-     * @param array<int, array{level: int, text: string}> $legend Legend lines (bucket/level plus
+     * @param array $legend Legend lines (bucket/level plus
      *      its localized range label), rendered below the table.
+     *      Shape: array<int, array{level: int, text: string}>.
      * @param float $rowheightmm PDF-only: a fixed row height in mm, overriding the writer's own
      *      wrap-based calculation. 0.0 (the default) leaves it to the writer. A dense, uniform
      *      grid (the 7x24 calendar, 31 rows x 24 hour columns) needs a smaller fixed row height to

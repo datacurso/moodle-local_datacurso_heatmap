@@ -29,8 +29,8 @@ final class intervention_test extends \advanced_testcase {
     /**
      * Bugfix: {@see population::$cache} is a process-lifetime static memoized per "courseid:groupid"
      * (see its own docblock), with no per-test invalidation. Moodle's resetAfterTest() rolls back
-     * the DB, so course ids get REUSED across tests in this same process -- {@see
-     * intervention::candidates()} calls {@see population::trackable_userids()} internally, so
+     * the DB, so course ids get REUSED across tests in this same process --
+     * {@see intervention::candidates()} calls {@see population::trackable_userids()} internally, so
      * without this reset a later test's course can reuse an earlier test's course id and silently
      * inherit its stale trackable-population list, exactly the kind of cross-test pollution
      * population_test::setUp(), report_page_test::setUp() and friends already guard against.
@@ -152,6 +152,11 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * Insert a daily aggregate row directly (bypassing the aggregator) so a student "has reach".
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Course module id.
+     * @param \stdClass $user Student record.
+     * @param int $day Midnight UTC of the day.
      */
     private function give_reach(\stdClass $course, int $cmid, \stdClass $user, int $day): void {
         global $DB;

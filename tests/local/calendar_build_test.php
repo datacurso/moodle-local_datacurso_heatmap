@@ -61,6 +61,11 @@ final class calendar_build_test extends \advanced_testcase {
 
     /**
      * Insert one hourly aggregate row.
+     *
+     * @param int $courseid Course id.
+     * @param int $groupid Group id, 0 for the whole course.
+     * @param int $hourstart Hour boundary.
+     * @param int $activeusers Active users in that hour.
      */
     private function insert_hourly(int $courseid, int $groupid, int $hourstart, int $activeusers): void {
         global $DB;
@@ -75,6 +80,10 @@ final class calendar_build_test extends \advanced_testcase {
 
     /**
      * Insert one daily aggregate row (used by {@see calendar::daily_trend()}).
+     *
+     * @param int $courseid Course id.
+     * @param int $userid User id.
+     * @param int $day Midnight UTC of the day.
      */
     private function insert_daily(int $courseid, int $userid, int $day): void {
         global $DB;

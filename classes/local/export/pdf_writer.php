@@ -243,7 +243,8 @@ final class pdf_writer {
      * printable width. A caller that passes literal mm values summing to {@see self::PAGE_WIDTH_MM}
      * (e.g. the calendar's own 25 + 24 x 10.5) gets those EXACT widths back unchanged.
      *
-     * @param array<int, array{label: string, width: float, weight: float}> $columns Section columns.
+     * @param array $columns Section columns.
+     *      Shape: array<int, array{label: string, width: float, weight: float}>.
      * @return float[] Width in mm, keyed by column index.
      */
     private static function column_widths(array $columns): array {
