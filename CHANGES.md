@@ -49,7 +49,7 @@
 ### Removed
 
 - Runtime checks and fallbacks for tables and columns the plugin always installs
-- The CI workflow is left out of release archives
+- The GitHub Actions workflow: continuous integration runs on Jenkins (`Jenkinsfile.moodleplugin`), which is left out of release archives
 - The upgrade steps file: the schema lives only in the install definition
 - Data no report read: the per-kind frustration table, the element selector, the hourly seconds, the modification times of daily and course revision rows, and the snapshot build durations
 - Redundant database indexes already covered by longer ones

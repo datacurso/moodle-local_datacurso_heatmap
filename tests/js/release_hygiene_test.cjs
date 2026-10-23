@@ -34,7 +34,7 @@ const attributes = fs.readFileSync(path.join(__dirname, '..', '..', '.gitattribu
 
 const ignored = attributes.filter(line => /\sexport-ignore$/.test(line)).map(line => line.split(/\s+/)[0]);
 
-for (const devpath of ['.github/', 'Jenkinsfile.moodleplugin', 'CLAUDE.md', 'tools/', 'cli/', 'tests/js/', 'tests/fixtures/*.json', 'tests/fixtures/*.html']) {
+for (const devpath of ['Jenkinsfile.moodleplugin', 'CLAUDE.md', 'tools/', 'cli/', 'tests/js/', 'tests/fixtures/*.json', 'tests/fixtures/*.html']) {
     test(`${devpath} is left out of release archives`, () => {
         assert.ok(ignored.includes(devpath), `${devpath} needs an export-ignore line in .gitattributes`);
     });

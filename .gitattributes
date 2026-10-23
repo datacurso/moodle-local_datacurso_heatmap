@@ -1,7 +1,6 @@
 # Files kept out of release archives (git archive, GitHub source downloads).
 .gitattributes export-ignore
 .gitignore export-ignore
-.github/ export-ignore
 Jenkinsfile.moodleplugin export-ignore
 CLAUDE.md export-ignore
 tools/ export-ignore
