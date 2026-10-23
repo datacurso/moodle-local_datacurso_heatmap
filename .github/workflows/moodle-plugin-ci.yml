@@ -1,8 +1,7 @@
 name: Moodle Plugin CI
 
+# The checks run on Jenkins (Jenkinsfile.moodleplugin); this workflow only runs on demand.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 jobs:
