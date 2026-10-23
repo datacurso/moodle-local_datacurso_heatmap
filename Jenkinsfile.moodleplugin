@@ -1,0 +1,5 @@
+@Library('moodle-ci') _
+moodlePluginCI(moodleVersions: [
+  [version: 'MOODLE_405_STABLE', dbs: ['mariadb', 'pgsql']],
+  [version: 'MOODLE_501_STABLE', dbs: ['mariadb']],
+])
