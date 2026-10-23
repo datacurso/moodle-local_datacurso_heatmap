@@ -34,9 +34,9 @@ students; administrators get an institutional view by category.
 - PHPUnit, one file at a time from the Moodle root:
   `vendor/bin/phpunit local/datacurso_heatmap/tests/<file>_test.php`
   (passing the directory prints "No tests executed").
-- Node, from the plugin root: `node --test tests/*.cjs`.
+- Node, from the plugin root: `node --test tests/js/*.cjs`.
 - Entry points (`ajax/*.php`, `view.php`, `export.php`, `institutional*.php`) are executed in
-  process by `tests/endpoint_runner.php`.
+  process by `tests/fixtures/endpoint_runner.php`.
 - Behat features live in `tests/behat/` and need a Behat-enabled site with a browser.
 - Code checks: moodle-plugin-ci `phpcs`, `phpdoc`, `phplint`, `validate`, `savepoints`,
   `mustache`.

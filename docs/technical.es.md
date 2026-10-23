@@ -280,7 +280,7 @@ Derivado del código:
 
 - Con el intervalo por defecto de 60 s, cada página de actividad abierta envía **como máximo una solicitud de respaldo por minuto**, y solo si se midió algo nuevo, más una al salir de la página u ocultarla. Una visita más corta que el intervalo envía una sola solicitud, al salir.
 - Sin interacción, el tiempo deja de sumar después del tiempo de inactividad, así que una página abandonada deja de enviar.
-- Los tests verifican una solicitud por envío de respaldo, un beacon al ocultar la página y una solicitud con todos los segmentos pendientes al salir (`tests/tracker_test.cjs`).
+- Los tests verifican una solicitud por envío de respaldo, un beacon al ocultar la página y una solicitud con todos los segmentos pendientes al salir (`tests/js/tracker_test.cjs`).
 
 Esto no se observó en un navegador real.
 

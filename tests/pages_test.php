@@ -22,7 +22,7 @@ use local_datacurso_heatmap\local\snapshot;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/endpoint_runner.php');
+require_once(__DIR__ . '/fixtures/endpoint_runner.php');
 
 /**
  * Executes the real page scripts (view.php, export.php, institutional.php,
