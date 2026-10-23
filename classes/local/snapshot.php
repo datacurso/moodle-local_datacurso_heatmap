@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Report snapshot read/write path (design: "The snapshot layer goes in at the primitive level").
  *
@@ -25,9 +23,8 @@ defined('MOODLE_INTERNAL') || die();
  * {@see \local_datacurso_heatmap\local\calendar::build()}/{@see \local_datacurso_heatmap\local\calendar::daily_trend()}
  * and {@see \local_datacurso_heatmap\local\cohorts::meta()} all route their heavy computation through
  * {@see self::fetch()}. The order is: snapshot row (DB) -> compute_guard inline -> adhoc + pending.
- * Every path is gated by {@see self::available()} (setting on AND both new tables exist, memoized
- * per request): without it, this is a pure passthrough to $compute -- exactly today's behaviour,
- * the kill switch and the pre-bump-on-a-live-site safety net.
+ * Every path is gated by {@see self::available()} (the setting, memoized per request): with the
+ * kill switch off, this is a passthrough to $compute, memoized per request.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -37,8 +34,11 @@ final class snapshot {
     /** @var string Table storing one persisted view row. */
     private const TABLE = 'local_datacurso_heatmap_snap';
 
-    /** @var int Payload envelope format version; part of {@see self::settings_hash()}. */
-    private const FORMAT = 1;
+    /**
+     * @var int Payload format version; part of {@see self::settings_hash()}. Bump it together with
+     * {@see report::MATRIX_FORMAT} whenever a persisted payload changes shape.
+     */
+    private const FORMAT = 4;
 
     /** @var int Longest custom-range span (inclusive days) computed inline; longer goes adhoc. */
     public const MAX_INLINE_CUSTOM_DAYS = 31;
@@ -122,18 +122,14 @@ final class snapshot {
     }
 
     /**
-     * Whether the snapshot layer is on for this request: the `snapshotsenabled` setting AND both
-     * `local_datacurso_heatmap_snap`/`local_datacurso_heatmap_crev` exist. Memoized per request.
+     * Whether the snapshot layer is on for this request (the `snapshotsenabled` setting). Memoized
+     * per request.
      *
      * @return bool
      */
     public static function available(): bool {
         if (self::$availablememo === null) {
-            global $DB;
-            $dbman = $DB->get_manager();
-            self::$availablememo = config::snapshots_enabled()
-                && $dbman->table_exists(self::TABLE)
-                && $dbman->table_exists('local_datacurso_heatmap_crev');
+            self::$availablememo = config::snapshots_enabled();
         }
         return self::$availablememo;
     }
@@ -195,13 +191,13 @@ final class snapshot {
      * @throws snapshot_pending When nothing can be served yet; an adhoc build has already been queued.
      */
     public static function fetch(string $kind, \stdClass $course, int $start, int $end, int $groupid, callable $compute): array {
-        if (!self::$building && !self::available()) {
-            return $compute();
-        }
-
         $memokey = self::memo_key($kind, (int) $course->id, $start, $end, $groupid);
         if (array_key_exists($memokey, self::$memo)) {
             return self::$memo[$memokey];
+        }
+        if (!self::$building && !self::available()) {
+            // Kill switch off: compute directly, still once per request.
+            return self::$memo[$memokey] = $compute();
         }
         if (self::$building || self::$nesting > 0) {
             // Build mode, or nested inside an inline compute that already holds a slot: compute
@@ -249,7 +245,6 @@ final class snapshot {
         $windowdays = (int) ceil(($end - $start) / DAYSECS);
         if (!self::$serveonly && $windowdays <= self::MAX_INLINE_CUSTOM_DAYS) {
             $lockkey = $course->id . ':' . $groupid . ':' . $fullkey . ':' . $variant;
-            $started = microtime(true);
             $result = compute_guard::run($lockkey, function () use ($compute) {
                 self::$computecount++;
                 self::$nesting++;
@@ -260,9 +255,18 @@ final class snapshot {
                 }
             });
             if ($result !== null) {
-                self::persist($course->id, $groupid, $fullkey, $variant, $start, $end,
-                    (int) $crev->datarev, (int) $course->cacherev, $settingshash, $result,
-                    (int) round((microtime(true) - $started) * 1000));
+                self::persist(
+                    $course->id,
+                    $groupid,
+                    $fullkey,
+                    $variant,
+                    $start,
+                    $end,
+                    (int) $crev->datarev,
+                    (int) $course->cacherev,
+                    $settingshash,
+                    $result
+                );
                 self::$served[$fullkey] = ['builtat' => time(), 'stale' => false];
                 return self::$memo[$memokey] = $result;
             }
@@ -296,7 +300,14 @@ final class snapshot {
      * @param string $lang Current language, for the findings variant.
      * @return array{success: bool, ready: bool, retryafter: int}
      */
-    public static function status(int $courseid, int $groupid, array $keys, int $since, \DateTimeZone $timezone, string $lang): array {
+    public static function status(
+        int $courseid,
+        int $groupid,
+        array $keys,
+        int $since,
+        \DateTimeZone $timezone,
+        string $lang,
+    ): array {
         if (!self::available() || !$keys) {
             return ['success' => true, 'ready' => true, 'retryafter' => 0];
         }
@@ -305,14 +316,12 @@ final class snapshot {
         $course = $DB->get_record('course', ['id' => $courseid]);
         $settingshash = self::settings_hash();
         $triedinlinebuild = false;
+        $rows = self::freshness_rows($courseid, $groupid, $keys);
 
         foreach ($keys as $fullkey) {
             [$kind] = explode(':', $fullkey, 2);
             $variant = self::variant($kind, $timezone, $lang);
-            $conditions = [
-                'courseid' => $courseid, 'groupid' => $groupid, 'viewkey' => $fullkey, 'variant' => $variant,
-            ];
-            $row = $DB->get_record(self::TABLE, $conditions);
+            $row = $rows[$fullkey . '|' . $variant] ?? false;
             if (self::row_is_fresh($row, $since, $crev, $course, $settingshash)) {
                 continue;
             }
@@ -322,7 +331,7 @@ final class snapshot {
                 // poll request must never itself turn into a second stampede of heavy computes.
                 $triedinlinebuild = true;
                 if (self::build_one_now($course, $groupid, $fullkey, $timezone, $lang)) {
-                    $row = $DB->get_record(self::TABLE, $conditions);
+                    $row = self::freshness_rows($courseid, $groupid, [$fullkey])[$fullkey . '|' . $variant] ?? false;
                     if (self::row_is_fresh($row, $since, $crev, $course, $settingshash)) {
                         continue;
                     }
@@ -331,6 +340,33 @@ final class snapshot {
             return ['success' => true, 'ready' => false, 'retryafter' => 5];
         }
         return ['success' => true, 'ready' => true, 'retryafter' => 0];
+    }
+
+    /**
+     * The freshness fields of the rows of some viewkeys, in one query and without their payloads
+     * (a payload can weigh up to 1 MB; a poll only needs to know whether the row is current).
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID.
+     * @param string[] $keys Full viewkeys.
+     * @return array<string,\stdClass> Keyed by "viewkey|variant".
+     */
+    private static function freshness_rows(int $courseid, int $groupid, array $keys): array {
+        global $DB;
+        [$insql, $params] = $DB->get_in_or_equal(array_values(array_unique($keys)), SQL_PARAMS_NAMED, 'snapkey');
+        $records = $DB->get_recordset_select(
+            self::TABLE,
+            "courseid = :courseid AND groupid = :groupid AND viewkey $insql",
+            $params + ['courseid' => $courseid, 'groupid' => $groupid],
+            '',
+            'id, viewkey, variant, builtat, datarev, cacherev, settingshash'
+        );
+        $rows = [];
+        foreach ($records as $record) {
+            $rows[$record->viewkey . '|' . $record->variant] = $record;
+        }
+        $records->close();
+        return $rows;
     }
 
     /**
@@ -365,7 +401,13 @@ final class snapshot {
      * @param string $lang Current language, for the findings variant.
      * @return bool True only if the key was actually computed and persisted this call.
      */
-    private static function build_one_now(\stdClass $course, int $groupid, string $fullkey, \DateTimeZone $timezone, string $lang): bool {
+    private static function build_one_now(
+        \stdClass $course,
+        int $groupid,
+        string $fullkey,
+        \DateTimeZone $timezone,
+        string $lang,
+    ): bool {
         if (!str_contains($fullkey, ':')) {
             return false;
         }
@@ -395,7 +437,13 @@ final class snapshot {
      * @param string $fullkey The full "kind:id" key that triggered this (used only in single-key mode).
      * @return void
      */
-    private static function queue_adhoc(int $courseid, int $groupid, \DateTimeZone $timezone, bool $usebundle, string $fullkey): void {
+    private static function queue_adhoc(
+        int $courseid,
+        int $groupid,
+        \DateTimeZone $timezone,
+        bool $usebundle,
+        string $fullkey,
+    ): void {
         $task = new \local_datacurso_heatmap\task\snapshot_build_adhoc();
         $task->set_custom_data([
             'courseid' => $courseid,
@@ -428,26 +476,34 @@ final class snapshot {
      * @param int $cacherev The course's cacherev at the time computation started.
      * @param string $settingshash Current settings hash.
      * @param array $data The computed result to store.
-     * @param int $buildms How long the computation took, in milliseconds (bench instrumentation).
      * @return void
      */
     public static function persist(
-        int $courseid, int $groupid, string $fullkey, string $variant,
-        int $windowstart, int $windowend, int $datarev, int $cacherev, string $settingshash, array $data,
-        int $buildms = 0
+        int $courseid,
+        int $groupid,
+        string $fullkey,
+        string $variant,
+        int $windowstart,
+        int $windowend,
+        int $datarev,
+        int $cacherev,
+        string $settingshash,
+        array $data
     ): void {
         global $DB;
         $payload = json_encode(['v' => 1, 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
         if (strlen($payload) > 1024 * 1024) {
-            debugging('local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
-                DEBUG_DEVELOPER);
+            debugging(
+                'local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
+                DEBUG_DEVELOPER
+            );
             return;
         }
         $conditions = ['courseid' => $courseid, 'groupid' => $groupid, 'viewkey' => $fullkey, 'variant' => $variant];
         $record = (object) ($conditions + [
             'windowstart' => $windowstart, 'windowend' => $windowend,
             'datarev' => $datarev, 'cacherev' => $cacherev, 'settingshash' => $settingshash,
-            'payload' => $payload, 'builtat' => time(), 'buildms' => max(0, $buildms),
+            'payload' => $payload, 'builtat' => time(),
         ]);
         $existing = $DB->get_record(self::TABLE, $conditions, 'id');
         if ($existing) {
@@ -540,28 +596,15 @@ final class snapshot {
     }
 
     /**
-     * Whether the snapshot table itself exists, regardless of the kill switch: deletion paths
-     * (course_deleted, privacy erasure) must clean rows up even while `snapshotsenabled=0`.
-     *
-     * @return bool
-     */
-    private static function table_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists(self::TABLE);
-    }
-
-    /**
      * Remove every snapshot row AND the revision row of a course (course_deleted observer, and
-     * privacy delete_data_for_all_users_in_context). A clean no-op before the schema exists.
+     * privacy delete_data_for_all_users_in_context).
      *
      * @param int $courseid Course ID.
      * @return void
      */
     public static function purge_course(int $courseid): void {
         global $DB;
-        if (self::table_ready()) {
-            $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
-        }
+        $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         course_revision::delete($courseid);
         self::$memo = [];
     }
@@ -569,16 +612,13 @@ final class snapshot {
     /**
      * Drop every snapshot row of a course and bump its datarev (privacy per-user erasure): the
      * aggregates the rows were built from just changed, so nothing persisted may be served again.
-     * A clean no-op before the schema exists.
      *
      * @param int $courseid Course ID.
      * @return void
      */
     public static function invalidate_course(int $courseid): void {
         global $DB;
-        if (self::table_ready()) {
-            $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
-        }
+        $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         course_revision::bump([$courseid]);
         self::$memo = [];
     }

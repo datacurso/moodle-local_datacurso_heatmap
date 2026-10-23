@@ -21,7 +21,7 @@ use local_datacurso_heatmap\task\consent_withdrawn_adhoc;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/consent_fixtures.php');
+require_once(__DIR__ . '/fixtures/consent_fixtures.php');
 
 /**
  * The tool_policy acceptance observer: queues one deduplicated withdrawal task.
@@ -70,7 +70,9 @@ final class observer_consent_test extends \advanced_testcase {
         return \core\task\manager::get_adhoc_tasks(consent_withdrawn_adhoc::class);
     }
 
-    /** A decline of the current version queues exactly one task, even when observed twice. */
+    /**
+     * A decline of the current version queues exactly one task, even when observed twice.
+     */
     public function test_decline_queues_once(): void {
         $this->resetAfterTest();
         $user = $this->getDataGenerator()->create_user();
@@ -86,7 +88,9 @@ final class observer_consent_test extends \advanced_testcase {
         $this->assertEquals((object) ['userid' => (int) $user->id], $task->get_custom_data());
     }
 
-    /** Acceptances, other versions and a switched-off gate queue nothing. */
+    /**
+     * Acceptances, other versions and a switched-off gate queue nothing.
+     */
     public function test_ignored_events(): void {
         $this->resetAfterTest();
         $user = $this->getDataGenerator()->create_user();
@@ -104,7 +108,9 @@ final class observer_consent_test extends \advanced_testcase {
         $this->assertCount(0, $this->queued());
     }
 
-    /** A decline of an archived (no longer current) version queues nothing. */
+    /**
+     * A decline of an archived (no longer current) version queues nothing.
+     */
     public function test_old_version_ignored(): void {
         $this->resetAfterTest();
         $user = $this->getDataGenerator()->create_user();

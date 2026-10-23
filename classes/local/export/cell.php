@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * One neutral, format-agnostic table cell (design: Interfaces). Immutable value object built only
  * through its own named factories, never `new` directly, so a caller can never construct a
@@ -35,6 +33,8 @@ defined('MOODLE_INTERNAL') || die();
  */
 final class cell {
     /**
+     * Constructor.
+     *
      * @param string $text Display text, always shown alongside colour (PDF requirement: the level
      *      is never colour-only) -- for a numeric cell this is the SAME string a page would show
      *      (e.g. "42%", "1h 05m"), never re-derived by the writer.
@@ -54,14 +54,23 @@ final class cell {
      *      "good" the way a heat bucket 1 does).
      */
     private function __construct(
+        /** @var string Display text, always shown alongside colour. */
         public readonly string $text,
+        /** @var ?float Raw numeric value, or null for a text-only cell. */
         public readonly ?float $number,
+        /** @var ?string Optional explicit number format code (xlsx only). */
         public readonly ?string $numformat,
+        /** @var int Fixed colour-scale bucket, 0 (no heat colour) to 6. */
         public readonly int $level,
+        /** @var bool True for an explicit "no data recorded" cell. */
         public readonly bool $nodata,
+        /** @var bool True for a k-anonymity-suppressed cell (never a raw value). */
         public readonly bool $suppressed,
+        /** @var bool True for a section/heading row. */
         public readonly bool $bold,
+        /** @var int Visual indent depth, 0 = none. */
         public readonly int $indent,
+        /** @var ?bool Delta direction: true (up), false (down) or null (neutral). */
         public readonly ?bool $positive = null,
     ) {
     }

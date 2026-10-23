@@ -7,7 +7,7 @@
 ## Requirements
 
 - Moodle 4.5 to 5.1.
-- PHP 8.1 to 8.4.
+- PHP: whatever your Moodle version supports, that is 8.1 to 8.3 on Moodle 4.5 and 8.2 to 8.4 on Moodle 5.0 and 5.1.
 - MySQL, MariaDB or PostgreSQL, in the versions required by your Moodle release.
 - Cron must run. Aggregation, retention, snapshots, the weekly summary and the institutional view all depend on scheduled tasks.
 - The standard log store (`logstore_standard`) should be enabled. Reach and views come from it.
@@ -54,7 +54,7 @@ When a student declines or withdraws, their heatmap data is deleted by a backgro
 
 The same tab links to a model consent notice and a DPIA template, in English and Spanish. They are templates, not legal advice.
 
-Groups and cohorts with fewer students than the **Minimum cohort/group size** (5 by default) are not shown. This applies to the map, the cohort comparison, the calendar, the before/after comparison and the courses of the institutional view. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
+Groups and grade levels with fewer students than the **Minimum group size** (5 by default) are not shown. This applies to the map, the grade level comparison, the calendar, the before/after comparison and the courses of the institutional view. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
 
 The plugin implements the Moodle Privacy API: data export and deletion work through the standard data requests.
 
@@ -79,7 +79,7 @@ The settings page is in *Site administration > Plugins > Local plugins > DataCur
 - **Availability**: turn the heatmap on or off per course and per category. A course rule wins over its category rule. In a disabled course nothing is tracked and the report shows a notice. Existing data is kept.
 - **Privacy**: consent, as described above.
 - **Retention & performance**: raw events are kept 14 days and daily and hourly aggregates 365 days. Aggregates can never be kept for less time than raw events. This tab also has the aggregation batch size and time budget, report snapshots, how many report views can be calculated at the same time (2), and for how many days recently viewed courses are prepared in advance (14).
-- **Cohorts**: the grade thresholds for the high grades cohort (80% of the course grade range and above) and the at-risk cohort (below 60%), and the minimum cohort/group size.
+- **Grade levels**: the grade thresholds for the high grades level (80% of the course grade range and above) and the at-risk level (below 60%), and the minimum group size. The report filter is called "Grade level" so it is not confused with site cohorts.
 - **Data health**: row counts, the last aggregation and purge runs, lag, backfill progress and warnings, for example when cron is not running.
 
 The follow-up message limits have no settings page. The defaults are 200 recipients per message, one message per activity per day and 10 messages per teacher per course per day. You can change them with `admin/cli/cfg.php --component=local_datacurso_heatmap` and the names `interventionmaxrecipients`, `interventioncooldown` (seconds) and `interventionmaxperday`.
@@ -100,9 +100,9 @@ Longer work continues in ad hoc tasks, and the **Refresh now** button in the rep
 The course report has four tabs, each with its own filters:
 
 - **Course map**: every section and activity coloured by reach, time, scroll depth or frustration. Clicking an activity opens a detail panel.
-- **7x24 calendar**: active students per hour for each date, plus a daily trend.
+- **Activity per hour**: active students per hour for each date, plus a daily trend. Hours before the oldest kept data are marked as outside the available period.
 - **Before / after**: each activity in the current period against the previous or a custom period.
-- **Findings**: rule-based observations such as cold activities, drops in a section, shallow reading, high frustration, gaps between cohorts and submissions made without viewing the material. Each one lists possible causes.
+- **Findings**: rule-based observations such as cold activities, drops in a section, shallow reading, high frustration, gaps between grade levels and submissions made without viewing the material. Each one lists possible causes.
 
 The report also has an AI analysis card. This release ships no AI provider, so the button shows a message saying the analysis is not available yet.
 
@@ -112,7 +112,7 @@ Managers get an aggregated view per category, and a site-wide one in *Site admin
 
 It is built to avoid ranking people. Courses are listed by name only, can only be filtered by status, and a course with too few students shows its status without numbers. Reach counts enrolments, not people.
 
-The view is built at night and the first time a category is opened. You can turn it off in the General tab.
+The view is built at night and the first time a category is opened. Only courses with tracking on and activity in the last 60 days are computed; the rest show their status (not tracked, out of period or no activity) without numbers, and courses with no activity do not count towards participation or mean reach. You can turn it off in the General tab.
 
 ## Exports
 
@@ -127,7 +127,7 @@ Every report tab has an Excel and a PDF download that matches the view on screen
 
 ## Upgrading
 
-From 0.7.0 or later: replace the plugin folder, or install the new ZIP over it, and run the upgrade. All data is kept.
+From 1.0.2 on, the plugin has no upgrade steps: its database tables are defined only at install time. A release that changes the tables, such as 1.0.2 itself, needs a reinstall: uninstall the plugin (this deletes its data), add the new folder and run the upgrade. Settings return to their defaults, so note them first. A release that does not change the tables installs over the previous one by replacing the folder and running the upgrade, keeping all data.
 
 Versions before 0.7.0 used the component name `local_datcursoheatmap`. The new install finds the old data and adopts it: tables, settings, permissions, message preferences and tasks. Do it in this order:
 

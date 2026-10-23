@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Named watermarks and run bookkeeping for the aggregation task, backed by one row per name.
  *
@@ -65,6 +63,57 @@ final class state {
     }
 
     /**
+     * Read several named values in one query.
+     *
+     * @param string[] $names Watermark/counter names.
+     * @param int $default Value returned for a name that was never written.
+     * @return array<string,int> Name => stored value, or $default.
+     */
+    public static function get_many(array $names, int $default = 0): array {
+        global $DB;
+        $stored = $DB->get_records_list(self::TABLE, 'name', $names, '', 'name, value');
+        $values = [];
+        foreach ($names as $name) {
+            $values[$name] = isset($stored[$name]) ? (int) $stored[$name]->value : $default;
+        }
+        return $values;
+    }
+
+    /**
+     * Write (or create) several named values with one UPDATE statement for the existing rows.
+     *
+     * @param array<string,int> $values Name => new value.
+     * @return void
+     */
+    public static function set_many(array $values): void {
+        global $DB;
+        if (!$values) {
+            return;
+        }
+        $existing = $DB->get_records_list(self::TABLE, 'name', array_keys($values), '', 'name, id');
+        $update = array_intersect_key($values, $existing);
+        if ($update) {
+            $cases = '';
+            $params = [];
+            $index = 0;
+            foreach ($update as $name => $value) {
+                $cases .= " WHEN :name{$index} THEN :value{$index}";
+                $params['name' . $index] = $name;
+                $params['value' . $index] = (int) $value;
+                $index++;
+            }
+            [$insql, $inparams] = $DB->get_in_or_equal(array_keys($update), SQL_PARAMS_NAMED, 'setname');
+            $DB->execute(
+                'UPDATE {' . self::TABLE . "} SET value = CASE name$cases END WHERE name $insql",
+                $params + $inparams
+            );
+        }
+        foreach (array_diff_key($values, $existing) as $name => $value) {
+            $DB->insert_record(self::TABLE, ['name' => $name, 'value' => (int) $value]);
+        }
+    }
+
+    /**
      * Atomically add a delta to a named counter, creating it at 0 first if needed.
      *
      * Uses a single `value = value + :delta` UPDATE statement inside a delegated transaction so
@@ -82,8 +131,10 @@ final class state {
         if (!$DB->record_exists(self::TABLE, ['name' => $name])) {
             $DB->insert_record(self::TABLE, ['name' => $name, 'value' => 0]);
         }
-        $DB->execute('UPDATE {' . self::TABLE . '} SET value = value + :delta WHERE name = :name',
-            ['delta' => $delta, 'name' => $name]);
+        $DB->execute(
+            'UPDATE {' . self::TABLE . '} SET value = value + :delta WHERE name = :name',
+            ['delta' => $delta, 'name' => $name]
+        );
         $newvalue = (int) $DB->get_field(self::TABLE, 'value', ['name' => $name]);
         $transaction->allow_commit();
         return $newvalue;

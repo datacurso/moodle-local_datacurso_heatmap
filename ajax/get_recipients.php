@@ -58,20 +58,21 @@ try {
 
     $range = \local_datacurso_heatmap\local\report::date_filters($from, $to);
     $candidates = \local_datacurso_heatmap\local\intervention::candidates(
-        $course, $cmid, $criterion, $range['start'], $range['end'], $groupid
+        $course,
+        $cmid,
+        $criterion,
+        $range['start'],
+        $range['end'],
+        $groupid
     );
 
-    $modinfo = get_fast_modinfo($course);
-    $activityname = isset($modinfo->cms[$cmid]) ? $modinfo->cms[$cmid]->get_formatted_name() : '';
+    $texts = \local_datacurso_heatmap\local\intervention::default_texts($course, $cmid);
 
     echo json_encode([
         'success' => true,
         'recipients' => $candidates,
-        'defaultsubject' => get_string('intervention:defaultsubject', 'local_datacurso_heatmap', $activityname),
-        'defaultbody' => get_string('intervention:defaultbody', 'local_datacurso_heatmap', (object) [
-            'activity' => $activityname,
-            'course' => format_string($course->fullname),
-        ]),
+        'defaultsubject' => $texts['subject'],
+        'defaultbody' => $texts['body'],
     ]);
 } catch (\required_capability_exception $exception) {
     http_response_code(403);

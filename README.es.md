@@ -1,14 +1,14 @@
 # DataCurso Heatmap
 
-`local_datacurso_heatmap` le muestra a los docentes cómo usan los estudiantes las actividades de un curso. Registra unas pocas señales simples en las páginas de actividad (clics, profundidad de scroll, tiempo activo y, si lo habilitás, clics de frustración), las combina con las vistas que Moodle ya registra y las convierte en un mapa del curso, un calendario por fecha y hora, una comparación antes/después y una lista de hallazgos. Los docentes ven datos agregados y los grupos chicos se ocultan. La única excepción es la lista de estudiantes que todavía no abrieron una actividad, que ven los docentes con permiso de edición cuando les envían un mensaje de seguimiento.
+`local_datacurso_heatmap` le muestra a los docentes cómo usan los estudiantes las actividades de un curso. Registra unas pocas señales simples en las páginas de actividad (clics, profundidad de scroll, tiempo activo y, si se habilitan, clics de frustración), las combina con las vistas que Moodle ya registra y las convierte en un mapa del curso, un calendario por fecha y hora, una comparación antes/después y una lista de hallazgos. Los docentes ven datos agregados y los grupos chicos se ocultan. La única excepción es la lista de estudiantes que todavía no abrieron una actividad, que ven los docentes con permiso de edición cuando les envían un mensaje de seguimiento.
 
 [Read in English](README.md)
 
 ## Requisitos
 
 - Moodle 4.5 a 5.1.
-- PHP 8.1 a 8.4.
-- MySQL, MariaDB o PostgreSQL, en las versiones que pida tu versión de Moodle.
+- PHP: el que admita su versión de Moodle, es decir, 8.1 a 8.3 en Moodle 4.5 y 8.2 a 8.4 en Moodle 5.0 y 5.1.
+- MySQL, MariaDB o PostgreSQL, en las versiones que pida su versión de Moodle.
 - El cron tiene que estar corriendo. La agregación, la retención, las instantáneas, el resumen semanal y la vista institucional dependen de tareas programadas.
 - Conviene tener habilitado el registro estándar (`logstore_standard`). El alcance y las vistas salen de ahí.
 
@@ -18,13 +18,13 @@ Probado en Moodle 4.5 con PostgreSQL 14 y PHP 8.1, Moodle 5.0 con MySQL 8.4 y PH
 
 ## Instalación
 
-Instalalo desde el ZIP en *Administración del sitio > Extensiones > Instalar complementos*. También podés descomprimirlo a mano en `local/datacurso_heatmap` (en Moodle 5.1 es `public/local/datacurso_heatmap`) y después correr la actualización desde *Administración del sitio > Notificaciones* o con `php admin/cli/upgrade.php`.
+Instálelo desde el ZIP en *Administración del sitio > Extensiones > Instalar complementos*. También puede descomprimirlo a mano en `local/datacurso_heatmap` (en Moodle 5.1 es `public/local/datacurso_heatmap`) y después ejecutar la actualización desde *Administración del sitio > Notificaciones* o con `php admin/cli/upgrade.php`.
 
 El plugin no necesita claves de API ni servicios externos.
 
 ## Qué se registra
 
-El seguimiento queda activado apenas se instala el plugin. Desde ese momento se registra a todos los estudiantes matriculados en las páginas de actividad. Si primero querés revisar la configuración, configurar el consentimiento o limitar el plugin a algunos cursos, desactivalo justo después de instalar: en *Administración del sitio > Extensiones > Extensiones locales > DataCurso Heatmap > General*, destildá **Habilitar el seguimiento**. Mientras está desactivado, el tracker no se carga y el servidor descarta todo lo que recibe.
+El seguimiento queda activado apenas se instala el plugin. Desde ese momento se registra a todos los estudiantes matriculados en las páginas de actividad. Si primero quiere revisar la configuración, configurar el consentimiento o limitar el plugin a algunos cursos, desactívelo justo después de instalar: en *Administración del sitio > Extensiones > Extensiones locales > DataCurso Heatmap > General*, desmarque **Habilitar el seguimiento**. Mientras está desactivado, el tracker no se carga y el servidor descarta todo lo que recibe.
 
 El tracker corre solo en la página propia de cada actividad (una página, un cuestionario, un foro, etc.), no en la página del curso. Registra:
 
@@ -43,18 +43,18 @@ Los eventos se envían en lotes, cada 60 segundos por defecto y cuando el estudi
 
 ## Consentimiento y privacidad
 
-La verificación de consentimiento es opcional y viene desactivada. Mientras está desactivada, se registra a todos los estudiantes que cumplen las condiciones de arriba. Para activarla necesitás la herramienta de políticas (`tool_policy`) como gestor de políticas del sitio, y una política opcional para usuarios con sesión iniciada con una versión vigente.
+La verificación de consentimiento es opcional y viene desactivada. Mientras está desactivada, se registra a todos los estudiantes que cumplen las condiciones de arriba. Para activarla se necesita la herramienta de políticas (`tool_policy`) como gestor de políticas del sitio, y una política opcional para usuarios con sesión iniciada con una versión vigente.
 
 La pestaña **Privacidad** de la configuración tiene dos modos:
 
 - **Requiere autorización**: solo se registra a los estudiantes que aceptaron la política elegida. Nadie queda registrado hasta que acepte.
 - **Aviso + oposición**: se registra a todos los estudiantes salvo a los que rechazaron la política. Los estudiantes ven la política y pueden oponerse cuando quieran.
 
-Cuando un estudiante rechaza o retira su aceptación, una tarea en segundo plano borra sus datos del mapa de calor. Podés cambiarlo para conservar los datos existentes y solo dejar de registrar actividad nueva. La primera vez que activás el consentimiento también decidís, una sola vez, qué pasa con los datos registrados hasta ese momento: conservarlos o borrar los de los estudiantes que no dieron su consentimiento. No se borra nada hasta que elijas.
+Cuando un estudiante rechaza o retira su aceptación, una tarea en segundo plano borra sus datos del mapa de calor. Se puede cambiar para conservar los datos existentes y solo dejar de registrar actividad nueva. La primera vez que se activa el consentimiento también se decide, una sola vez, qué pasa con los datos registrados hasta ese momento: conservarlos o borrar los de los estudiantes que no dieron su consentimiento. No se borra nada hasta que se elija.
 
 En la misma pestaña hay enlaces a un modelo de aviso de consentimiento y a una plantilla de DPIA, en inglés y en español. Son plantillas, no asesoría legal.
 
-Los grupos y las cohortes con menos estudiantes que el **Tamaño mínimo de cohorte/grupo** (5 por defecto) no se muestran. Esto vale para el mapa, la comparación entre cohortes, el calendario, la comparación antes/después y los cursos de la vista institucional. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
+Los grupos y los niveles de calificación con menos estudiantes que el **Tamaño mínimo de grupo** (5 por defecto) no se muestran. Esto vale para el mapa, la comparación entre niveles de calificación, el calendario, la comparación antes/después y los cursos de la vista institucional. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
 
 El plugin implementa la Privacy API de Moodle: la exportación y el borrado de datos funcionan con las solicitudes de datos estándar.
 
@@ -76,13 +76,13 @@ Los docentes abren el reporte desde el enlace **DataCurso Heatmap** en la navega
 La página está en *Administración del sitio > Extensiones > Extensiones locales > DataCurso Heatmap* y tiene seis pestañas.
 
 - **General**: el interruptor del seguimiento, los tipos de eventos registrados, cada cuánto envía eventos el navegador (60 s), el tiempo de inactividad (30 s), un límite por usuario (600 eventos por minuto), el resumen semanal para docentes y la vista institucional, cada uno con su tiempo máximo.
-- **Disponibilidad**: activá o desactivá el mapa de calor por curso y por categoría. La regla del curso tiene prioridad sobre la de su categoría. En un curso desactivado no se registra nada y el reporte muestra un aviso. Los datos existentes se conservan.
+- **Disponibilidad**: active o desactive el mapa de calor por curso y por categoría. La regla del curso tiene prioridad sobre la de su categoría. En un curso desactivado no se registra nada y el reporte muestra un aviso. Los datos existentes se conservan.
 - **Privacidad**: el consentimiento, como se explica arriba.
 - **Retención y rendimiento**: los eventos crudos se conservan 14 días y los agregados diarios y horarios 365 días. Los agregados nunca pueden conservarse menos tiempo que los eventos crudos. Acá también están el tamaño de lote y el tiempo máximo de la agregación, las instantáneas del reporte, cuántas vistas del reporte se pueden calcular a la vez (2) y durante cuántos días se preparan por adelantado los cursos vistos hace poco (14).
-- **Cohortes**: los umbrales de nota de la cohorte de notas altas (80% del rango de notas del curso o más) y de la cohorte en riesgo (menos de 60%), y el tamaño mínimo de cohorte/grupo.
+- **Niveles de calificación**: los umbrales de nota del nivel de notas altas (80% del rango de notas del curso o más) y del nivel en riesgo (menos de 60%), y el tamaño mínimo de grupo. El filtro del reporte se llama "Nivel de calificación" para no confundirlo con las cohortes del sitio.
 - **Salud de datos**: cantidad de filas, las últimas corridas de agregación y de purga, atraso, progreso del backfill y avisos, por ejemplo cuando el cron no está corriendo.
 
-Los límites de los mensajes de seguimiento no tienen pantalla de configuración. Por defecto son 200 destinatarios por mensaje, un mensaje por actividad por día y 10 mensajes por docente por curso por día. Podés cambiarlos con `admin/cli/cfg.php --component=local_datacurso_heatmap` y los nombres `interventionmaxrecipients`, `interventioncooldown` (en segundos) e `interventionmaxperday`.
+Los límites de los mensajes de seguimiento no tienen pantalla de configuración. Por defecto son 200 destinatarios por mensaje, un mensaje por actividad por día y 10 mensajes por docente por curso por día. Se pueden cambiar con `admin/cli/cfg.php --component=local_datacurso_heatmap` y los nombres `interventionmaxrecipients`, `interventioncooldown` (en segundos) e `interventionmaxperday`.
 
 ## Tareas programadas
 
@@ -100,9 +100,9 @@ El trabajo más largo sigue en tareas ad hoc, y el botón **Actualizar ahora** d
 El reporte del curso tiene cuatro pestañas, cada una con sus propios filtros:
 
 - **Mapa del curso**: cada sección y actividad coloreada según alcance, tiempo, profundidad de scroll o frustración. Al hacer clic en una actividad se abre un panel de detalle.
-- **Calendario 7×24**: estudiantes activos por hora para cada fecha, más una tendencia diaria.
+- **Actividad por hora**: estudiantes activos por hora para cada fecha, más una tendencia diaria. Las horas anteriores a los datos conservados se marcan como fuera del período disponible.
 - **Antes / después**: cada actividad en el período actual contra el anterior o contra un período a elección.
-- **Hallazgos**: observaciones basadas en reglas, como actividades frías, caídas en una sección, lectura superficial, frustración alta, brechas entre cohortes y entregas hechas sin ver el material. Cada una trae posibles causas.
+- **Hallazgos**: observaciones basadas en reglas, como actividades frías, caídas en una sección, lectura superficial, frustración alta, brechas entre niveles de calificación y entregas hechas sin ver el material. Cada una trae posibles causas.
 
 El reporte también tiene una tarjeta de análisis con IA. Esta versión no incluye ningún proveedor de IA, así que el botón muestra un mensaje que dice que el análisis todavía no está disponible.
 
@@ -112,7 +112,7 @@ Los gestores tienen una vista agregada por categoría, y una de todo el sitio en
 
 Está pensada para no clasificar personas. Los cursos se listan solo por nombre, se filtran solo por estado, y un curso con pocos estudiantes muestra su estado sin números. El alcance cuenta matrículas, no personas.
 
-La vista se construye de noche y la primera vez que se abre una categoría. Se puede desactivar en la pestaña General.
+La vista se construye de noche y la primera vez que se abre una categoría. Solo se calculan los cursos con seguimiento y con actividad en los últimos 60 días; los demás muestran su estado (sin seguimiento, fuera de período o sin actividad) sin números, y los cursos sin actividad no cuentan en la participación ni en el alcance promedio. Se puede desactivar en la pestaña General.
 
 ## Exportaciones
 
@@ -127,20 +127,20 @@ Cada pestaña del reporte tiene una descarga en Excel y en PDF que coincide con 
 
 ## Actualización
 
-Desde 0.7.0 o posterior: reemplazá la carpeta del plugin, o instalá el ZIP nuevo encima, y corré la actualización. Se conservan todos los datos.
+Desde 1.0.2, el plugin no tiene pasos de actualización: sus tablas se definen solo al instalarlo. Una versión que cambia las tablas, como la propia 1.0.2, requiere reinstalarlo: desinstale el plugin (esto borra sus datos), agregue la carpeta nueva y ejecute la actualización. La configuración vuelve a sus valores por defecto, así que anótela antes. Una versión que no cambia las tablas se instala encima de la anterior reemplazando la carpeta y ejecutando la actualización, y conserva todos los datos.
 
-Las versiones anteriores a 0.7.0 usaban el nombre de componente `local_datcursoheatmap`. La instalación nueva encuentra los datos viejos y los adopta: tablas, configuración, permisos, preferencias de mensajería y tareas. Hacelo en este orden:
+Las versiones anteriores a 0.7.0 usaban el nombre de componente `local_datcursoheatmap`. La instalación nueva encuentra los datos viejos y los adopta: tablas, configuración, permisos, preferencias de mensajería y tareas. Hágalo en este orden:
 
-1. Hacé un backup de la base de datos.
-2. Borrá la carpeta vieja `local/datcursoheatmap` (`public/local/datcursoheatmap` en Moodle 5.1). No desinstales el plugin viejo desde Moodle, porque eso borra sus tablas.
-3. Agregá la carpeta nueva `local/datacurso_heatmap`.
-4. Corré la actualización.
+1. Haga un backup de la base de datos.
+2. Borre la carpeta vieja `local/datcursoheatmap` (`public/local/datcursoheatmap` en Moodle 5.1). No desinstale el plugin viejo desde Moodle, porque eso borra sus tablas.
+3. Agregue la carpeta nueva `local/datacurso_heatmap`.
+4. Ejecute la actualización.
 
 Si la carpeta vieja sigue ahí, la instalación se detiene sin cambiar nada.
 
 ## Desinstalación
 
-Desinstalalo desde *Administración del sitio > Extensiones > Vista general de extensiones*. Moodle borra las tablas del plugin, así que se pierden todos los datos del mapa de calor. Exportá antes lo que quieras conservar. Los mensajes ya enviados a estudiantes y docentes quedan en sus mensajes de Moodle.
+Desinstálelo desde *Administración del sitio > Extensiones > Vista general de extensiones*. Moodle borra las tablas del plugin, así que se pierden todos los datos del mapa de calor. Exporte antes lo que quiera conservar. Los mensajes ya enviados a estudiantes y docentes quedan en sus mensajes de Moodle.
 
 ## Documentación
 

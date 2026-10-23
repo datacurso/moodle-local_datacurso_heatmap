@@ -22,9 +22,7 @@ namespace local_datacurso_heatmap\local;
  *
  * Personal data lives in the raw logs, the daily aggregates, the intervention sender id
  * (anonymised to 0, the row's aggregate counts are not personal) and the transitory intervention
- * recipient rows. Hourly, frustkind and snapshot rows hold no userid. Every table beyond the raw logs
- * is guarded by table_exists(), since a privacy request can run on a site that has not been
- * upgraded yet.
+ * recipient rows. Hourly and snapshot rows hold no userid.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -47,27 +45,6 @@ final class userdata {
     private const CHUNK = 500;
 
     /**
-     * Whether the daily table exists on this site.
-     *
-     * @return bool
-     */
-    public static function daily_table_exists(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists(self::DAILY_TABLE);
-    }
-
-    /**
-     * Whether both intervention tables exist on this site.
-     *
-     * @return bool
-     */
-    public static function interventions_tables_exist(): bool {
-        global $DB;
-        $dbman = $DB->get_manager();
-        return $dbman->table_exists(self::INTERVENTIONS_TABLE) && $dbman->table_exists(self::INTRECIP_TABLE);
-    }
-
-    /**
      * Erase some users' data in one course, then invalidate that course's snapshots.
      *
      * @param int[] $userids User ids.
@@ -80,33 +57,30 @@ final class userdata {
         if (!$userids) {
             return;
         }
-        $dailyexists = self::daily_table_exists();
-        $interventionsexist = self::interventions_tables_exist();
-        $interventionids = $interventionsexist
-            ? $DB->get_fieldset_select(self::INTERVENTIONS_TABLE, 'id', 'courseid = :courseid', ['courseid' => $courseid])
-            : [];
+        $interventionids = $DB->get_fieldset_select(
+            self::INTERVENTIONS_TABLE,
+            'id',
+            'courseid = :courseid',
+            ['courseid' => $courseid]
+        );
         // Bound the IN clause for databases with limits on bound parameters.
         foreach (array_chunk($userids, self::CHUNK) as $chunk) {
             [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'user');
             $params['courseid'] = $courseid;
             $DB->delete_records_select(self::LOGS_TABLE, "courseid = :courseid AND userid {$insql}", $params);
-            if ($dailyexists) {
-                $DB->delete_records_select(self::DAILY_TABLE, "courseid = :courseid AND userid {$insql}", $params);
-            }
-            if ($interventionsexist) {
-                // Sender identity is personal data: anonymise, never delete the row itself.
-                $DB->execute("UPDATE {" . self::INTERVENTIONS_TABLE . "}
-                                 SET senderid = 0
-                               WHERE courseid = :courseid AND senderid {$insql}", $params);
-                if ($interventionids) {
-                    [$ivinsql, $ivparams] = $DB->get_in_or_equal($interventionids, SQL_PARAMS_NAMED, 'iv');
-                    [$userinsql, $userparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'recipient');
-                    $DB->delete_records_select(
-                        self::INTRECIP_TABLE,
-                        "interventionid {$ivinsql} AND userid {$userinsql}",
-                        array_merge($ivparams, $userparams)
-                    );
-                }
+            $DB->delete_records_select(self::DAILY_TABLE, "courseid = :courseid AND userid {$insql}", $params);
+            // Sender identity is personal data: anonymise, never delete the row itself.
+            $DB->execute("UPDATE {" . self::INTERVENTIONS_TABLE . "}
+                             SET senderid = 0
+                           WHERE courseid = :courseid AND senderid {$insql}", $params);
+            if ($interventionids) {
+                [$ivinsql, $ivparams] = $DB->get_in_or_equal($interventionids, SQL_PARAMS_NAMED, 'iv');
+                [$userinsql, $userparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'recipient');
+                $DB->delete_records_select(
+                    self::INTRECIP_TABLE,
+                    "interventionid {$ivinsql} AND userid {$userinsql}",
+                    array_merge($ivparams, $userparams)
+                );
             }
         }
         // Nothing built from the erased rows may be served again.
@@ -124,9 +98,6 @@ final class userdata {
      */
     public static function anonymise_senders_in_course(int $courseid): void {
         global $DB;
-        if (!self::interventions_tables_exist()) {
-            return;
-        }
         $DB->execute(
             'UPDATE {' . self::INTERVENTIONS_TABLE . '} SET senderid = 0 WHERE courseid = :courseid AND senderid <> 0',
             ['courseid' => $courseid]
@@ -145,29 +116,25 @@ final class userdata {
             'SELECT DISTINCT courseid FROM {' . self::LOGS_TABLE . '} WHERE userid = :userid',
             ['userid' => $userid]
         );
-        if (self::daily_table_exists()) {
-            $dailyids = $DB->get_fieldset_sql(
-                'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE userid = :userid',
-                ['userid' => $userid]
-            );
-            $ids = array_merge($ids, $dailyids);
-        }
-        if (self::interventions_tables_exist()) {
-            $ivcourseids = $DB->get_fieldset_sql(
-                'SELECT DISTINCT iv.courseid
-                   FROM {' . self::INTERVENTIONS_TABLE . '} iv
-                   JOIN {' . self::INTRECIP_TABLE . '} ir ON ir.interventionid = iv.id
-                  WHERE ir.userid = :userid',
-                ['userid' => $userid]
-            );
-            $ids = array_merge($ids, $ivcourseids);
-            // As the sender: senderid is personal data on the intervention row itself.
-            $sentcourseids = $DB->get_fieldset_sql(
-                'SELECT DISTINCT courseid FROM {' . self::INTERVENTIONS_TABLE . '} WHERE senderid = :userid',
-                ['userid' => $userid]
-            );
-            $ids = array_merge($ids, $sentcourseids);
-        }
+        $dailyids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE userid = :userid',
+            ['userid' => $userid]
+        );
+        $ids = array_merge($ids, $dailyids);
+        $ivcourseids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT iv.courseid
+               FROM {' . self::INTERVENTIONS_TABLE . '} iv
+               JOIN {' . self::INTRECIP_TABLE . '} ir ON ir.interventionid = iv.id
+              WHERE ir.userid = :userid',
+            ['userid' => $userid]
+        );
+        $ids = array_merge($ids, $ivcourseids);
+        // As the sender: senderid is personal data on the intervention row itself.
+        $sentcourseids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT courseid FROM {' . self::INTERVENTIONS_TABLE . '} WHERE senderid = :userid',
+            ['userid' => $userid]
+        );
+        $ids = array_merge($ids, $sentcourseids);
         $ids = array_values(array_unique(array_map('intval', $ids)));
         sort($ids, SORT_NUMERIC);
         return $ids;
@@ -188,30 +155,27 @@ final class userdata {
         }
         $params = ['courseid' => $courseid] + $cparams;
         $DB->delete_records_select(self::LOGS_TABLE, "courseid = :courseid AND NOT ($csql)", $params);
-        if (self::daily_table_exists()) {
-            $DB->delete_records_select(self::DAILY_TABLE, "courseid = :courseid AND NOT ($csql)", $params);
-        }
-        if (self::interventions_tables_exist()) {
-            $DB->delete_records_select(
-                self::INTRECIP_TABLE,
-                'interventionid IN (SELECT id FROM {' . self::INTERVENTIONS_TABLE . "} WHERE courseid = :courseid)
-                 AND NOT ($csql)",
-                $params
-            );
-        }
+        $DB->delete_records_select(self::DAILY_TABLE, "courseid = :courseid AND NOT ($csql)", $params);
+        $DB->delete_records_select(
+            self::INTRECIP_TABLE,
+            'interventionid IN (SELECT id FROM {' . self::INTERVENTIONS_TABLE . "} WHERE courseid = :courseid)
+             AND NOT ($csql)",
+            $params
+        );
         snapshot::invalidate_course($courseid);
     }
 
     /**
-     * How many distinct users hold daily data the consent filter currently rejects (the legacy
-     * card's "affected students" count). 0 while the gate is off.
+     * How many distinct users hold daily data the consent filter rejects (the legacy card's
+     * "affected students" count), using the configured mode and policy even while the gate is
+     * still off, so the admin sees the real number before saving (H22).
      *
      * @return int
      */
     public static function count_not_consented_users(): int {
         global $DB;
-        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsn');
-        if ($csql === '1=1' || !self::daily_table_exists()) {
+        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsn', true);
+        if ($csql === '1=1') {
             return 0;
         }
         return (int) $DB->count_records_sql(
@@ -232,23 +196,19 @@ final class userdata {
             'SELECT DISTINCT courseid FROM {' . self::LOGS_TABLE . '} WHERE courseid > :after',
             ['after' => $after]
         );
-        if (self::daily_table_exists()) {
-            $dailyids = $DB->get_fieldset_sql(
-                'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE courseid > :after',
-                ['after' => $after]
-            );
-            $ids = array_merge($ids, $dailyids);
-        }
-        if (self::interventions_tables_exist()) {
-            $ivcourseids = $DB->get_fieldset_sql(
-                'SELECT DISTINCT iv.courseid
-                   FROM {' . self::INTERVENTIONS_TABLE . '} iv
-                   JOIN {' . self::INTRECIP_TABLE . '} ir ON ir.interventionid = iv.id
-                  WHERE iv.courseid > :after',
-                ['after' => $after]
-            );
-            $ids = array_merge($ids, $ivcourseids);
-        }
+        $dailyids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE courseid > :after',
+            ['after' => $after]
+        );
+        $ids = array_merge($ids, $dailyids);
+        $ivcourseids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT iv.courseid
+               FROM {' . self::INTERVENTIONS_TABLE . '} iv
+               JOIN {' . self::INTRECIP_TABLE . '} ir ON ir.interventionid = iv.id
+              WHERE iv.courseid > :after',
+            ['after' => $after]
+        );
+        $ids = array_merge($ids, $ivcourseids);
         $ids = array_values(array_unique(array_map('intval', $ids)));
         sort($ids, SORT_NUMERIC);
         return $ids;

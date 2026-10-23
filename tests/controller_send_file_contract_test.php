@@ -102,7 +102,8 @@ final class controller_send_file_contract_test extends \basic_testcase {
      * docs::render(), a 500 on every request).
      */
     public function test_set_context_comes_before_any_text_formatting_or_rendering(): void {
-        $formatting = '/docs::render\s*\(|format_text\s*\(|format_string\s*\(|->header\s*\(|render_from_template\s*\(|->render\s*\(/';
+        $formatting = '/docs::render\s*\(|format_text\s*\(|format_string\s*\(|->header\s*\('
+            . '|render_from_template\s*\(|->render\s*\(/';
         foreach (self::CONTROLLERS as $file) {
             // Comments are blanked out (same length, so offsets stay comparable): only code counts.
             $source = preg_replace_callback(

@@ -20,9 +20,9 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\state;
-
-defined('MOODLE_INTERNAL') || die();
+use local_datacurso_heatmap\local\viewkey;
 
 /**
  * Institutional view page (institutional-view R1-R11): builds the template context for
@@ -60,6 +60,8 @@ final class institutional_page implements \renderable, \templatable {
     private string $statusfilter;
 
     /**
+     * Constructor.
+     *
      * @param \core_course_category $category Category to view (id 0 for the site).
      * @param int $userid Viewer id.
      * @param int $page Zero-based own-course page (clamped to >= 0).
@@ -84,9 +86,11 @@ final class institutional_page implements \renderable, \templatable {
         $categoryid = (int) $this->category->id;
         $base = [
             'categoryid' => $categoryid,
-            'categoryname' => $categoryid ? $this->category->get_formatted_name() : get_string('inst:title', 'local_datacurso_heatmap'),
+            'categoryname' => $categoryid
+                ? $this->category->get_formatted_name(['escape' => false])
+                : get_string('inst:title', 'local_datacurso_heatmap'),
             'title' => get_string('inst:title', 'local_datacurso_heatmap'),
-            'policy' => get_string('inst:policy', 'local_datacurso_heatmap'),
+            'policy' => get_string('inst:policy', 'local_datacurso_heatmap', config::min_cohort_size()),
             'statusfilter' => $this->statusfilter,
             'page' => $this->page,
         ];
@@ -140,7 +144,11 @@ final class institutional_page implements \renderable, \templatable {
             'freshnesstext' => $this->freshness_text($disabled, $pending, $builtat),
             'legend' => $this->legend_context(),
             'exportformid' => 'institutional-exportform',
-            'exporturl' => (new \moodle_url('/local/datacurso_heatmap/institutional_export.php'))->out(false),
+            // The buttons post to this URL, so its own query (the session key) is kept.
+            'exporturl' => (new \moodle_url(
+                '/local/datacurso_heatmap/institutional_export.php',
+                ['sesskey' => sesskey()]
+            ))->out(false),
             'exportdisabled' => $disabled || $pending,
             'exportcategoryid' => $categoryid,
         ];
@@ -180,23 +188,45 @@ final class institutional_page implements \renderable, \templatable {
             'meanreach' => $kpis['meanreach'],
             'noactivity' => $kpis['noactivity'],
             'cold' => $kpis['cold'],
+            'cms' => $kpis['cms'],
             'coldpct' => $kpis['coldpct'],
+            'fewdata' => $kpis['fewdata'],
             'aggregable' => $kpis['aggregable'],
             'entering' => $kpis['entering'],
             'leaving' => $kpis['leaving'],
-            'trend' => $kpis['trend'],
+            'trend' => $kpis['trend'] === null ? null : $kpis['trend'] + [
+                'participationtext' => self::trend_points((float) $kpis['trend']['participation']),
+                'meanreachtext' => self::trend_points((float) $kpis['trend']['meanreach']),
+            ],
         ];
     }
 
     /**
-     * The status legend, in evaluation order (R2), each with its localized label.
+     * A 30-day change in percentage points, signed like the compare tab: "+2.0 points", "−9.5 points".
+     * Public so the institutional export writes the same wording as the page.
+     *
+     * @param float $points Change in percentage points.
+     * @return string
+     */
+    public static function trend_points(float $points): string {
+        $value = format_float(abs($points), 1);
+        $signed = $points > 0 ? '+' . $value : ($points < 0 ? '−' . $value : $value);
+        return get_string('inst:trendpoints', 'local_datacurso_heatmap', $signed);
+    }
+
+    /**
+     * The status legend, in evaluation order (R2), each with its localized label and explanation.
      *
      * @return array[]
      */
     private function legend_context(): array {
         $legend = [];
         foreach (course_stats::STATUSES as $status) {
-            $legend[] = ['status' => $status, 'label' => self::status_label($status)];
+            $legend[] = [
+                'status' => $status,
+                'label' => self::status_label($status),
+                'help' => get_string('inst:statushelp:' . $status, 'local_datacurso_heatmap'),
+            ];
         }
         return $legend;
     }
@@ -215,7 +245,10 @@ final class institutional_page implements \renderable, \templatable {
                 'id' => $child['id'],
                 'name' => $child['name'],
                 'kpis' => $this->kpis_context(rollup::kpis($child['sums'], $k)),
-                'url' => (new \moodle_url('/local/datacurso_heatmap/institutional.php', ['categoryid' => $child['id']]))->out(false),
+                'url' => (new \moodle_url(
+                    '/local/datacurso_heatmap/institutional.php',
+                    ['categoryid' => $child['id']],
+                ))->out(false),
             ];
         }
         return $rows;
@@ -256,7 +289,8 @@ final class institutional_page implements \renderable, \templatable {
                    WHERE ' . $where;
         $total = (int) $DB->count_records_sql("SELECT COUNT(c.id) $joinsql", $params);
         $records = $DB->get_records_sql(
-            "SELECT c.id, c.fullname, s.payload $joinsql ORDER BY c.fullname ASC",
+            "SELECT c.id, c.fullname, c.category, c.visible, c.startdate, c.enddate, s.payload $joinsql
+             ORDER BY c.fullname ASC",
             $params,
             $this->page * self::PER_PAGE,
             self::PER_PAGE
@@ -284,34 +318,47 @@ final class institutional_page implements \renderable, \templatable {
         ];
         $where = 'c.category = :categoryid AND c.id <> :siteid';
         if ($this->statusfilter !== '') {
-            $where .= ' AND ' . $DB->sql_like('s.payload', ':statuslike');
+            [$quicksql, $quickparams] = course_stats::quick_status_sql($this->statusfilter, $this->last30_window());
+            $where .= ' AND (' . $DB->sql_like('s.payload', ':statuslike') . " OR (s.id IS NULL AND $quicksql))";
             $params['statuslike'] = '%' . $DB->sql_like_escape('"status":"' . $this->statusfilter . '"') . '%';
+            $params += $quickparams;
         }
         return [$where, $params];
     }
 
     /**
-     * One course-list row. A missing payload (never built yet) is shown as `notracked`, the same
-     * safe default course_stats::status() would give a course with tracking off (R3: no course
-     * missing its inst rows can ever leak a number).
+     * The site-wide last30 window of the build timezone (the cheap status of a course with no inst row).
+     *
+     * @return array{start:int,end:int}
+     */
+    private function last30_window(): array {
+        return viewkey::window((object) ['startdate' => 0], 'last30', builder::timezone());
+    }
+
+    /**
+     * One course-list row. A course without inst rows (never computed: no data in the windows,
+     * or tracking off) gets its cheap status ({@see course_stats::quick_payload()}), which carries
+     * no number (R3: no course missing its inst rows can ever leak a number).
      *
      * Defence in depth: the row's own population is re-checked against the CURRENT $k here, not
      * just trusted from the status stamped on it at the last nightly build. Without this, raising
      * `mincohortsize` would keep showing numbers for an already-built course whose population now
      * falls under the new floor, until the next nightly rebuild recomputes its status.
      *
-     * @param \stdClass $record {id, fullname, payload}.
+     * @param \stdClass $record {id, fullname, category, visible, startdate, enddate, payload}.
      * @param int $k k-anonymity floor.
      * @return array
      */
     private function course_row(\stdClass $record, int $k): array {
-        $data = $record->payload ? (json_decode($record->payload, true)['data'] ?? null) : null;
+        $data = $record->payload
+            ? (json_decode($record->payload, true)['data'] ?? null)
+            : course_stats::quick_payload($record, $this->last30_window());
         $status = is_array($data) && in_array($data['status'] ?? '', course_stats::STATUSES, true)
             ? $data['status'] : 'notracked';
         $aggregable = in_array($status, course_stats::AGGREGABLE, true) && (int) ($data['population'] ?? 0) >= $k;
         return [
             'id' => (int) $record->id,
-            'fullname' => format_string($record->fullname),
+            'fullname' => names::course($record),
             'status' => $status,
             'statuslabel' => self::status_label($status),
             'aggregable' => $aggregable,

@@ -31,7 +31,7 @@
  */
 
 require_once(__DIR__ . '/../../config.php');
-require_once($CFG->libdir . '/filelib.php'); // send_file() below.
+require_once($CFG->libdir . '/filelib.php'); // Needed by send_file() below.
 
 use local_datacurso_heatmap\local\export\institutional_exporter;
 
@@ -43,9 +43,14 @@ if (!in_array($format, ['xlsx', 'pdf'], true)) {
 }
 
 require_login();
+// A download builds data and logs an event: never on a request forged from another site.
+require_sesskey();
 
 $context = $categoryid > 0 ? context_coursecat::instance($categoryid) : context_system::instance();
-$PAGE->set_url(new moodle_url('/local/datacurso_heatmap/institutional_export.php', ['categoryid' => $categoryid, 'format' => $format]));
+$PAGE->set_url(new moodle_url(
+    '/local/datacurso_heatmap/institutional_export.php',
+    ['categoryid' => $categoryid, 'format' => $format],
+));
 $PAGE->set_context($context);
 
 $result = institutional_exporter::handle($categoryid, $format);

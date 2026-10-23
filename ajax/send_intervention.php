@@ -57,21 +57,33 @@ try {
 
     $range = \local_datacurso_heatmap\local\report::date_filters($from, $to);
     $result = \local_datacurso_heatmap\local\intervention::send(
-        $course, $cmid, $criterion, $range['start'], $range['end'], $groupid, $userids, $subject, $body
+        $course,
+        $cmid,
+        $criterion,
+        $range['start'],
+        $range['end'],
+        $groupid,
+        $userids,
+        $subject,
+        $body
     );
 
+    $result['nextallowedtext'] = userdate($result['nextallowed'], get_string('strftimedatetimeshort', 'langconfig'));
     echo json_encode(['success' => true] + $result);
 } catch (\required_capability_exception $exception) {
     http_response_code(403);
     echo json_encode(['success' => false, 'errorcode' => 'accessdenied']);
 } catch (moodle_exception $exception) {
-    // Do not disclose SQL, exception messages or enrolment details; the errorcode alone lets the
-    // client show a specific, localized message (rate limit vs. empty recipient list vs. generic).
-    $retryable = in_array($exception->errorcode, [
+    // Do not disclose SQL, exception messages or enrolment details: only a closed list of codes
+    // reaches the client, each with its own localized message (rate limit, empty recipient list,
+    // message too long...); anything else is a generic invalid request.
+    $errorcode = in_array($exception->errorcode, \local_datacurso_heatmap\local\intervention::CLIENT_ERRORCODES, true)
+        ? $exception->errorcode : 'invalidrequest';
+    $retryable = in_array($errorcode, [
         'interventioncooldown', 'toomanyinterventionstoday', 'toomanyinterventionrecipients',
     ], true);
     http_response_code($retryable ? 429 : 400);
-    echo json_encode(['success' => false, 'errorcode' => $exception->errorcode]);
+    echo json_encode(['success' => false, 'errorcode' => $errorcode]);
 } catch (\Throwable $exception) {
     http_response_code(500);
     echo json_encode(['success' => false, 'errorcode' => 'sendfailed']);

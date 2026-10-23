@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Renders a neutral {@see document} into a real xlsx file. One {@see section}
  * becomes one sheet, in the SAME order {@see exporter::build()} produced them -- the caller
@@ -135,7 +133,12 @@ final class xlsx_writer {
         // swatches), never below it -- same position {@see pdf_writer::render_section()} uses.
         if ($section->legend) {
             if ($section->legendunit) {
-                $sheet->write_string($row, 0, get_string('legend:caption', 'local_datacurso_heatmap') . ' ' . $section->legendunit, ['italic' => 1]);
+                $sheet->write_string(
+                    $row,
+                    0,
+                    get_string('legend:caption', 'local_datacurso_heatmap') . ' ' . $section->legendunit,
+                    ['italic' => 1],
+                );
                 $sheet->merge_row_no_wrap($row, $lastcol);
                 $row++;
             }
@@ -180,7 +183,6 @@ final class xlsx_writer {
                 $row++;
             }
         }
-
     }
 
     /**

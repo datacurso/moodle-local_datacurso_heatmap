@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\event;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Fired once a teacher/manager successfully downloads a report export (spec: "Optional
  * report_exported event"). Read-only (`crud` 'r'): a download changes nothing, it only reads.

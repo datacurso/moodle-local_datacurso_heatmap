@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\output;
 
 use local_datacurso_heatmap\local\cohorts;
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot_pending;
 
@@ -48,7 +49,12 @@ final class filters_context {
      * @return string Absolute URL, with `#dchm-tab=<tabname>` already appended.
      */
     public static function preset_url(
-        int $courseid, array $allparams, string $prefix, string $tabname, string $from, string $to
+        int $courseid,
+        array $allparams,
+        string $prefix,
+        string $tabname,
+        string $from,
+        string $to
     ): string {
         $params = ['courseid' => $courseid];
         foreach ($allparams as $name => $value) {
@@ -73,11 +79,17 @@ final class filters_context {
      * @param array $dates Tab's own resolved {@see report::date_filters()} result.
      * @param array $allparams Every tab's own currently-resolved param name => value.
      * @param int $courseid Course id.
-     * @return array{periodpresets: array, rangelabel: string, allcapped: bool, rangeclamped: bool,
-     *               clampednotice: string}
+     * @return array{periodpresets: array, rangelabel: string, maxnote: string, allcapped: bool,
+     *               rangeclamped: bool, clampednotice: string}
      */
     public static function period_context(
-        string $prefix, string $tabname, array $presets, array $labels, array $dates, array $allparams, int $courseid
+        string $prefix,
+        string $tabname,
+        array $presets,
+        array $labels,
+        array $dates,
+        array $allparams,
+        int $courseid
     ): array {
         $periodpresets = [];
         $presetkeys = ['7', '30', 'all'];
@@ -90,7 +102,12 @@ final class filters_context {
                 'to' => $range['to'],
                 'capped' => !empty($range['capped']),
                 'href' => self::preset_url(
-                    $courseid, $allparams, $prefix, $tabname, $range['from'], $range['to']
+                    $courseid,
+                    $allparams,
+                    $prefix,
+                    $tabname,
+                    $range['from'],
+                    $range['to']
                 ),
                 // Mustache has no "is this the last item" built-in: precomputed here so the template
                 // can skip the " · " separator after the final link (templates/tabfilters.mustache).
@@ -140,6 +157,10 @@ final class filters_context {
         return [
             'periodpresets' => $periodpresets,
             'rangelabel' => $rangelabel,
+            // H11: each tab has its own maximum span; say it instead of changing numbers silently.
+            'maxnote' => !empty($dates['maxdays'])
+                ? get_string('period:tabmax', 'local_datacurso_heatmap', (int) $dates['maxdays'])
+                : '',
             'allcapped' => !empty($presets['all']['capped']),
             'rangeclamped' => $rangeclamped,
             'clampednotice' => $clampednotice,
@@ -205,7 +226,7 @@ final class filters_context {
         }
         $selectedname = null;
         foreach ($groupfilter['groups'] as $group) {
-            $name = format_string($group->name, true, ['context' => $context]);
+            $name = names::plain((string) $group->name, $context);
             $options[] = [
                 'value' => (int) $group->id,
                 'label' => $name,
@@ -319,9 +340,8 @@ final class filters_context {
      * @param string $fromval Tab's own resolved "from" date (custom-range input default).
      * @param string $toval Tab's own resolved "to" date (custom-range input default).
      * @param string $reseturl {@see self::reset_url()} result.
-     * @param string $summaryjoined Already period/cohort/group-joined "Mostrando: ..." text (without
-     *                              the "Mostrando: " prefix itself, added by the `filterssummary`
-     *                              language string).
+     * @param string $summaryjoined Already period/cohort/group-joined summary text, shown as is under
+     *                              the card's "Showing" heading (no prefix of its own).
      * @param ?array $cohortctx {options, available, needsupdate}, or null when this tab has no cohort
      *                          control at all.
      * @param ?array $groupctx {@see self::group_options()} result, or null.
@@ -396,7 +416,8 @@ final class filters_context {
             'frommax' => $rangebounds['frommax'] ?? '',
             'tomax' => $rangebounds['tomax'] ?? '',
             'periodname' => $prefix . 'periodpick',
-            'summarytext' => get_string('filterssummary', 'local_datacurso_heatmap', $summaryjoined),
+            // The card's own "Showing" heading already introduces it: no second "Showing:" prefix.
+            'summarytext' => $summaryjoined,
             'reseturl' => $reseturl,
             'hascohort' => $cohortctx !== null,
             'hasgroups' => false,
@@ -411,7 +432,8 @@ final class filters_context {
             // Report-export change: the "Descargar" card's own export.php target, one per tab
             // (export.php's own `tab` param mirrors this partial's `tabname`, never `prefix`).
             'exporturl' => (new \moodle_url(
-                '/local/datacurso_heatmap/export.php', ['courseid' => $courseid, 'tab' => $tabname]
+                '/local/datacurso_heatmap/export.php',
+                ['courseid' => $courseid, 'tab' => $tabname, 'sesskey' => sesskey()]
             ))->out(false),
             'exportdisabled' => $exportdisabled,
             'cmpsort' => $cmpsort,

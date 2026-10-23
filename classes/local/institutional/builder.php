@@ -31,12 +31,14 @@ use local_datacurso_heatmap\task\institutional_build_adhoc;
  * Bounded cron build of the institutional view.
  *
  * The nightly run builds only the subtrees of categories a manager opened within
- * {@see config::snapshot_keepdays()} (or every category once the site page was opened). Courses
- * are read in courseid order, {@see config::institutional_batch()} at a time; a run stops at its
- * deadline or when no compute slot is free and continues through a deduped
- * {@see institutional_build_adhoc}. A course whose two inst rows are fresh is skipped. Once the
- * scope is complete its categories are folded into catsnap, and the nightly run purges the rows
- * of deleted or long-unviewed categories. The page itself never computes.
+ * {@see config::snapshot_keepdays()} (or every category once the site page was opened). Only
+ * tracked courses with daily data in the two windows are computed; every other course gets no
+ * inst row and is counted by the fold through its cheap status
+ * ({@see course_stats::quick_payload()}). Candidate courses are read in courseid order,
+ * {@see config::institutional_batch()} at a time; a run stops at its deadline or when no compute
+ * slot is free and continues through a deduped {@see institutional_build_adhoc}. A course whose
+ * two inst rows are fresh is skipped. Once the scope is complete its categories are folded into
+ * catsnap, and the nightly run purges the rows of deleted or long-unviewed categories. The page itself never computes.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -86,22 +88,12 @@ final class builder {
     }
 
     /**
-     * Whether the catsnap table exists (it lands with the 0.10.0 upgrade step).
-     *
-     * @return bool
-     */
-    public static function schema_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists(rollup::TABLE);
-    }
-
-    /**
-     * Whether the institutional view is on: the setting (kill switch) and the schema.
+     * Whether the institutional view is on (the setting, a kill switch).
      *
      * @return bool
      */
     public static function available(): bool {
-        return config::institutional_enabled() && self::schema_ready();
+        return config::institutional_enabled();
     }
 
     /**
@@ -292,7 +284,7 @@ final class builder {
      */
     private static function build_courses(array $categoryids, int $after, int $deadline, \DateTimeZone $tz): ?int {
         $attempted = 0;
-        while ($page = self::course_page($categoryids, $after)) {
+        while ($page = self::course_page($categoryids, $after, $tz)) {
             foreach ($page as $course) {
                 if ($attempted > 0 && time() >= $deadline) {
                     return $after;
@@ -308,30 +300,53 @@ final class builder {
     }
 
     /**
-     * The next page of courses of the scope, in courseid order.
+     * The next page of candidate courses of the scope, in courseid order: only tracked courses
+     * with daily data in the two windows are ever computed ({@see course_stats::candidate_sql()}).
      *
      * @param int[] $categoryids Scope.
      * @param int $after Courseid cursor.
+     * @param \DateTimeZone $tz Build timezone.
      * @return \stdClass[]
      */
-    private static function course_page(array $categoryids, int $after): array {
+    private static function course_page(array $categoryids, int $after, \DateTimeZone $tz): array {
         global $DB;
         $batch = config::institutional_batch();
+        [$candsql, $candparams] = course_stats::candidate_sql($tz);
         $courses = [];
         foreach (array_chunk($categoryids, self::CHUNK) as $chunk) {
             [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'instcat');
-            $courses += $DB->get_records_select(
-                'course',
-                "category $insql AND id > :after",
-                $params + ['after' => $after],
-                'id',
-                '*',
+            $courses += $DB->get_records_sql(
+                "SELECT c.* FROM {course} c WHERE c.category $insql AND c.id > :after AND $candsql ORDER BY c.id",
+                $params + $candparams + ['after' => $after],
                 0,
                 $batch
             );
         }
         ksort($courses);
         return array_slice($courses, 0, $batch, true);
+    }
+
+    /**
+     * Drop the inst rows of the scope's courses that are no longer candidates (no data in the
+     * windows, or tracking off), so the fold counts them by their cheap status instead of a stale
+     * window.
+     *
+     * @param int[] $categoryids Scope.
+     * @param \DateTimeZone $tz Build timezone.
+     * @return void
+     */
+    private static function drop_non_candidates(array $categoryids, \DateTimeZone $tz): void {
+        global $DB;
+        [$candsql, $candparams] = course_stats::candidate_sql($tz);
+        foreach (array_chunk($categoryids, self::CHUNK) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'instdrop');
+            $DB->delete_records_select(
+                'local_datacurso_heatmap_snap',
+                $DB->sql_like('viewkey', ':kind') . " AND courseid IN (
+                    SELECT c.id FROM {course} c WHERE c.category $insql AND NOT ($candsql))",
+                $params + $candparams + ['kind' => self::KIND . ':%']
+            );
+        }
     }
 
     /**
@@ -348,10 +363,8 @@ final class builder {
         get_fast_modinfo($course);
         $cacherev = (int) $course->cacherev;
         $hash = snapshot::settings_hash();
-        $started = microtime(true);
         $stats = course_stats::build($course, $tz);
         self::$computecount++;
-        $buildms = (int) round((microtime(true) - $started) * 1000);
         foreach (course_stats::WINDOWS as $id) {
             $window = viewkey::window($course, $id, $tz);
             snapshot::persist(
@@ -364,8 +377,7 @@ final class builder {
                 $datarev,
                 $cacherev,
                 $hash,
-                $stats[$id],
-                $buildms
+                $stats[$id]
             );
         }
     }
@@ -395,6 +407,7 @@ final class builder {
      * @return void
      */
     private static function finish(?int $categoryid, array $categoryids, \DateTimeZone $tz): void {
+        self::drop_non_candidates($categoryids, $tz);
         foreach ($categoryids as $id) {
             rollup::fold_category($id, $tz);
         }

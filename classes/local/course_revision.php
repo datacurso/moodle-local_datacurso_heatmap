@@ -16,16 +16,8 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Per-course revision and dirty-tracking, backing {@see snapshot}'s freshness check.
- *
- * Every method is guarded by `table_exists('local_datacurso_heatmap_crev')`, since this schema lands
- * only with the 2026092900 upgrade savepoint: the tree is bind-mounted live before that bump, so
- * on a not-yet-upgraded site every method here is a clean no-op / safe default, exactly matching
- * this plugin's every other "new table" convention (see e.g.
- * {@see \local_datacurso_heatmap\local\aggregator::run()}'s own `wm_rawid` guard).
  *
  * `datarev` is bumped ({@see self::bump()}) whenever a merge actually changes this course's data
  * (raw/log/hourly stage, or a grade fingerprint flip) -- it is what {@see snapshot}'s freshness
@@ -59,19 +51,9 @@ final class course_revision {
     }
 
     /**
-     * Whether the crev schema exists on this site yet.
-     *
-     * @return bool True once the 2026092900 upgrade savepoint has run.
-     */
-    private static function schema_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->table_exists(self::TABLE);
-    }
-
-    /**
      * Read one course's revision row, memoized per request. Returns a synthetic, always-dirty
-     * default when the schema does not exist yet or the course has no row of its own yet -- a
-     * course with no row has never been merged/viewed, so it must never be treated as "fresh".
+     * default when the course has no row of its own yet -- a course with no row has never been
+     * merged/viewed, so it must never be treated as "fresh".
      *
      * @param int $courseid Course ID.
      * @return \stdClass Revision row with int courseid, datarev, dirty, lastviewed, lastbuilt and
@@ -85,15 +67,12 @@ final class course_revision {
             'courseid' => $courseid, 'datarev' => 0, 'dirty' => 1,
             'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
         ];
-        if (!self::schema_ready()) {
-            return self::$cache[$courseid] = $default;
-        }
         global $DB;
         $row = $DB->get_record(self::TABLE, ['courseid' => $courseid]);
         if (!$row) {
             return self::$cache[$courseid] = $default;
         }
-        // $DB->get_record() returns every column as a string; cast the numeric ones back to int so
+        // Note: $DB->get_record() returns every column as a string; cast the numeric ones back to int so
         // callers (and strict === comparisons in {@see snapshot}) get the types this docblock promises.
         $row->courseid = (int) $row->courseid;
         $row->datarev = (int) $row->datarev;
@@ -105,34 +84,42 @@ final class course_revision {
 
     /**
      * Bump one or more courses' data revision: insert a fresh row at datarev=1, or increment an
-     * existing row's datarev, and mark it dirty either way. Called INSIDE the same transaction the
-     * caller already uses to merge aggregate deltas for these courses.
+     * existing row's datarev, and mark it dirty either way, by batch (one read, one update and one
+     * bulk insert per 500 courses). Called INSIDE the same transaction the caller already uses to
+     * merge aggregate deltas for these courses.
      *
      * @param int[] $courseids Courses whose data actually changed.
      * @return void
      */
     public static function bump(array $courseids): void {
-        if (!self::schema_ready() || !$courseids) {
+        if (!$courseids) {
             return;
         }
         global $DB;
-        $now = time();
-        foreach (array_unique($courseids) as $courseid) {
-            $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id, datarev');
+        $courseids = array_values(array_unique(array_map('intval', $courseids)));
+        foreach (array_chunk($courseids, 500) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'bump');
+            $existing = array_map('intval', $DB->get_fieldset_select(self::TABLE, 'courseid', "courseid $insql", $params));
             if ($existing) {
-                $DB->update_record(self::TABLE, (object) [
-                    'id' => $existing->id,
-                    'datarev' => $existing->datarev + 1,
-                    'dirty' => 1,
-                    'timemodified' => $now,
-                ]);
-            } else {
-                $DB->insert_record(self::TABLE, (object) [
-                    'courseid' => $courseid, 'datarev' => 1, 'dirty' => 1,
-                    'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => $now,
-                ]);
+                [$exsql, $exparams] = $DB->get_in_or_equal($existing, SQL_PARAMS_NAMED, 'bumpex');
+                $DB->execute(
+                    'UPDATE {' . self::TABLE . "} SET datarev = datarev + 1, dirty = 1 WHERE courseid $exsql",
+                    $exparams
+                );
             }
-            unset(self::$cache[$courseid]);
+            $inserts = [];
+            foreach (array_diff($chunk, $existing) as $courseid) {
+                $inserts[] = (object) [
+                    'courseid' => $courseid, 'datarev' => 1, 'dirty' => 1,
+                    'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
+                ];
+            }
+            if ($inserts) {
+                $DB->insert_records(self::TABLE, $inserts);
+            }
+            foreach ($chunk as $courseid) {
+                unset(self::$cache[$courseid]);
+            }
         }
     }
 
@@ -143,14 +130,8 @@ final class course_revision {
      * @return void
      */
     public static function bump_all(): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
-        $DB->execute(
-            'UPDATE {' . self::TABLE . '} SET datarev = datarev + 1, dirty = 1, timemodified = :now',
-            ['now' => time()]
-        );
+        $DB->execute('UPDATE {' . self::TABLE . '} SET datarev = datarev + 1, dirty = 1');
         self::$cache = [];
     }
 
@@ -161,9 +142,6 @@ final class course_revision {
      * @return void
      */
     public static function delete(int $courseid): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         unset(self::$cache[$courseid]);
@@ -177,9 +155,6 @@ final class course_revision {
      * @return void
      */
     public static function mark_dirty(int $courseid): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id');
         if ($existing) {
@@ -187,7 +162,7 @@ final class course_revision {
         } else {
             self::insert_or_recover($courseid, (object) [
                 'courseid' => $courseid, 'datarev' => 0, 'dirty' => 1,
-                'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0, 'timemodified' => time(),
+                'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
             ], 'dirty', 1);
         }
         unset(self::$cache[$courseid]);
@@ -238,9 +213,6 @@ final class course_revision {
      * @return void
      */
     public static function touch_viewed(int $courseid): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $now = time();
         $existing = $DB->get_record(self::TABLE, ['courseid' => $courseid], 'id, lastviewed');
@@ -252,7 +224,7 @@ final class course_revision {
         } else {
             self::insert_or_recover($courseid, (object) [
                 'courseid' => $courseid, 'datarev' => 0, 'dirty' => 1,
-                'gradefp' => '', 'lastviewed' => $now, 'lastbuilt' => 0, 'timemodified' => $now,
+                'gradefp' => '', 'lastviewed' => $now, 'lastbuilt' => 0,
             ], 'lastviewed', $now);
         }
         unset(self::$cache[$courseid]);
@@ -270,9 +242,6 @@ final class course_revision {
      * @return void
      */
     public static function clear_dirty_if(int $courseid, int $datarev): void {
-        if (!self::schema_ready()) {
-            return;
-        }
         global $DB;
         $DB->execute(
             'UPDATE {' . self::TABLE . '} SET dirty = 0, lastbuilt = :now
@@ -296,7 +265,7 @@ final class course_revision {
      * @return void
      */
     public static function sync_grade_fingerprints(array $courseids): void {
-        if (!self::schema_ready() || !$courseids) {
+        if (!$courseids) {
             return;
         }
         global $DB;

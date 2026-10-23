@@ -20,7 +20,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 ALLOWLIST_FILES=(
     "classes/local/legacy_adoption.php"
-    "tests/legacy_adoption_test.php"
+    "tests/local/legacy_adoption_test.php"
     "tools/rename_component.sh"
     "tools/check_no_legacy_name.sh"
 )

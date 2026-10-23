@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Deterministic finding rules: every rule is plain SQL/PHP over
  * {@see \local_datacurso_heatmap\local\report}'s aggregate queries — never raw logs or the
@@ -63,8 +61,10 @@ final class findings {
      * Public: part of {@see snapshot}'s `settingshash`, so any future
      * rule/threshold change here automatically invalidates every persisted findings snapshot.
      * 2: adds {@see self::TYPE_MATERIAL_SKIPPED}; v1 rows are served stale while they rebuild.
+     * 3: one severity rule for every finding ({@see self::severity()}).
+     * 4: comparison findings name the two ranges they compare.
      */
-    public const RULE_VERSION = 2;
+    public const RULE_VERSION = 4;
 
     /** @var string[] Course-module types treated as "expects full reading" (spec/Low Scroll Depth). */
     private const READING_MODNAMES = ['page', 'book'];
@@ -112,41 +112,18 @@ final class findings {
      * @return array List of finding structs, see {@see self::build()}.
      */
     public static function compute(\stdClass $course, int $start, int $end, int $groupid = 0): array {
-        global $DB;
-
         report::require_group_scope($course, $groupid);
 
-        // Once the snapshot layer is available, it replaces this method's own MUC caching entirely
-        // -- {@see snapshot::fetch()} serves a persisted row without ever touching $compute again.
-        // Before that (pre-bump on the live site, or the kill switch off), this is the SAME
-        // MUC-cached path as before the snapshot layer existed.
-        if (snapshot::available() || snapshot::building()) {
-            return snapshot::fetch('findings', $course, $start, $end, $groupid,
-                fn() => self::compute_uncached($course, $start, $end, $groupid));
-        }
-
-        // {@see self::low_scroll()} previously bypassed every cache (it queries the daily
-        // table directly, not via {@see report::matrix()}), so it re-ran its full per-(cmid,
-        // userid) scan on every single page render. Wrapping the whole computed list -- not just
-        // low_scroll() -- in the same MUC 'reportdata' cache {@see report::matrix()} already uses,
-        // keyed the same way (course/range/group + aggrevision), means a warm render pays for this
-        // once per (course, range, group) tuple, not once per render.
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            // Pre-upgrade fallback: no aggrevision to key a cache on, same convention as
-            // report::get_data()/matrix()'s own table_exists() guard.
-            return self::compute_uncached($course, $start, $end, $groupid);
-        }
-
-        $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
-        $cachekey = sha1(json_encode(['findings', $course->id, $start, $end, $groupid, state::get('aggrevision', 0)]));
-        $cached = $cache->get($cachekey);
-        if ($cached !== false) {
-            return $cached;
-        }
-
-        $data = self::compute_uncached($course, $start, $end, $groupid);
-        $cache->set($cachekey, $data);
-        return $data;
+        // The snapshot layer is the only cache: it serves a persisted row, or computes once per
+        // request with the kill switch off.
+        return snapshot::fetch(
+            'findings',
+            $course,
+            $start,
+            $end,
+            $groupid,
+            fn() => self::compute_uncached($course, $start, $end, $groupid)
+        );
     }
 
     /**
@@ -300,11 +277,13 @@ final class findings {
                 'alcance',
                 round($curpct, 1),
                 round($priorpct, 1),
-                self::severity($droppp, self::SECTION_DROP_PP),
+                self::severity($droppp - self::SECTION_DROP_PP, self::SECTION_DROP_PP),
                 ['contentchange', 'accessissue'],
                 get_string('finding:sectiondrop', 'local_datacurso_heatmap', (object) [
                     'section' => $section['name'], 'droppp' => round($droppp),
                     'before' => round($priorpct), 'after' => round($curpct),
+                    'beforerange' => self::range_label($start - $length, $start),
+                    'afterrange' => self::range_label($start, $end),
                 ]),
                 (int) $section['id']
             );
@@ -337,11 +316,14 @@ final class findings {
                 continue;
             }
             $highrow = $high['metrics'][$cmid];
-            if ($riskrow['reach'] < config::min_cohort_size() || $highrow['reach'] < config::min_cohort_size()) {
+            // Averages only over students the tracker measured (a view-only student has no time).
+            $risktimereach = (int) ($riskrow['timereach'] ?? 0);
+            $hightimereach = (int) ($highrow['timereach'] ?? 0);
+            if ($risktimereach < config::min_cohort_size() || $hightimereach < config::min_cohort_size()) {
                 continue;
             }
-            $riskavg = $riskrow['seconds'] / $riskrow['reach'];
-            $highavg = $highrow['seconds'] / $highrow['reach'];
+            $riskavg = $riskrow['seconds'] / $risktimereach;
+            $highavg = $highrow['seconds'] / $hightimereach;
             if ($highavg <= 0 || $riskavg > $highavg * self::COHORT_GAP_RATIO) {
                 continue;
             }
@@ -352,10 +334,10 @@ final class findings {
                 'tiempo',
                 round($riskavg),
                 round($highavg),
-                self::severity($highavg - $riskavg, $highavg * self::COHORT_GAP_RATIO),
+                self::severity($highavg * self::COHORT_GAP_RATIO - $riskavg, $highavg * self::COHORT_GAP_RATIO),
                 ['cohortgap', 'readingdifficulty'],
                 get_string('finding:cohortgap', 'local_datacurso_heatmap', (object) [
-                    // format_time() returns "now" for 0 seconds (an elapsed-since-instant reading,
+                    // Note: format_time() returns "now" for 0 seconds (an elapsed-since-instant reading,
                     // not a duration), which would misread as "…versus now for at-risk
                     // students" whenever a cohort's average rounded to zero -- a normal, real data
                     // point here, not the current moment. report::format_duration() is this
@@ -384,9 +366,6 @@ final class findings {
     private static function low_scroll(\stdClass $course, int $start, int $end, int $groupid): array {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            return [];
-        }
         $map = course_map::build($course);
         $targets = array_keys(array_filter(
             $map['cms'],
@@ -401,7 +380,7 @@ final class findings {
         }
 
         // Deliberately NO `userid IN (...)` (previously hundreds of ids) -- same reasoning as
-        // {@see report::compute_matrix()}: MariaDB could pick the single-column userid
+        // {@see report::compute_matrix_multi()}: MariaDB could pick the single-column userid
         // FK-support index over (courseid, day, cmid, userid) with a large IN-list, regardless of
         // its apparent selectivity. `cmid IN (...)` stays: targets is the small list of
         // page/book activities in the course (dozens at most, never "hundreds of ids"), so it is
@@ -418,7 +397,7 @@ final class findings {
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
                        AND cmid $cminsql
               GROUP BY cmid, userid";
-        // get_recordset_sql(), not get_records_sql(): the latter keys its return array by the
+        // Note: get_recordset_sql(), not get_records_sql(): the latter keys its return array by the
         // first selected column ("cmid"), which is not unique here (grouped by cmid AND userid) --
         // get_records_sql() would silently keep only one user's row per cm.
         $rowset = $DB->get_recordset_sql($sql, $params);
@@ -431,7 +410,7 @@ final class findings {
             }
             $maxscroll = (float) $row->maxscroll;
             if ($maxscroll <= 0.0) {
-                // amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
+                // Note: amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
                 // `peakdepth > sentdepth` (sentdepth starts at 0), so the tracker can NEVER send a
                 // genuine scroll depth of 0 -- a stored maxscroll of exactly 0 here is always
                 // merge_daily()'s own "no scroll event this day" SQL default (MAX(CASE WHEN
@@ -479,7 +458,7 @@ final class findings {
      * (rageclicks/deadclicks are 0 in every daily row then), so it never fires early.
      *
      * The denominator is `metrics[cmid]['frustrationreach']`
-     * ({@see report::fold_matrix_rows()}), NOT the general `reach` (views/seconds/clicks only) used
+     * ({@see report::fold_matrix_rows_multi()}), NOT the general `reach` (views/seconds/clicks only) used
      * by every other rule in this class — a student whose only signal on this cm is a rage/dead
      * click never had a view/second/click counted, so dividing by `reach` would silently exclude
      * them from the population entirely, understating "contributing students" and skewing the
@@ -587,9 +566,6 @@ final class findings {
 
         $categoryid = isset($course->category) ? (int) $course->category : null;
         if (!availability::is_enabled((int) $course->id, $categoryid)) {
-            return null;
-        }
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
             return null;
         }
         $map = course_map::build($course);
@@ -896,10 +872,12 @@ final class findings {
                     'alcance',
                     round($pctb),
                     round($pcta),
-                    self::severity(abs($deltapp), self::TREND_PP),
+                    self::severity(abs($deltapp) - self::TREND_PP, self::TREND_PP),
                     ['trendshift'],
                     get_string('finding:trend' . $direction, 'local_datacurso_heatmap', (object) [
                         'droppp' => round(abs($deltapp)), 'before' => round($pcta), 'after' => round($pctb),
+                        'beforerange' => self::range_label($rangea['start'], $rangea['end']),
+                        'afterrange' => self::range_label($rangeb['start'], $rangeb['end']),
                     ])
                 );
             }
@@ -934,11 +912,10 @@ final class findings {
      * @return ?float Average reach share (0-100), or null.
      */
     private static function section_reach_pct(array $cmids, array $matrix): ?float {
-        $population = max(1, $matrix['population']);
         $shares = [];
         foreach ($cmids as $cmid) {
             if (isset($matrix['metrics'][$cmid])) {
-                $shares[] = $matrix['metrics'][$cmid]['reach'] / $population * 100;
+                $shares[] = report::reach_share((int) $matrix['metrics'][$cmid]['reach'], (int) $matrix['population']);
             }
         }
         if (!$shares) {
@@ -964,8 +941,27 @@ final class findings {
     }
 
     /**
-     * Map a magnitude (how far past the threshold) to a severity tier: 'info' just past the
-     * threshold, 'warn' at 1.5x, 'high' at 2x or more.
+     * A short date range label for a half-open window, e.g. "1/09/26 – 10/09/26", so a comparison
+     * finding always names the periods it compares (H08).
+     *
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @return string
+     */
+    private static function range_label(int $start, int $end): string {
+        $format = get_string('strftimedateshort', 'langconfig');
+        return get_string('period:rangeshort', 'local_datacurso_heatmap', (object) [
+            'from' => userdate($start, $format),
+            'to' => userdate(max($start, $end - DAYSECS), $format),
+        ]);
+    }
+
+    /**
+     * The one severity rule every finding uses: how far a value went past its rule's threshold,
+     * relative to that threshold. 'info' just past it, 'warn' at half the threshold beyond it
+     * (1.5x for a "more than" rule), 'high' at a whole threshold beyond it (2x) or more. Every
+     * caller passes the excess past its own threshold, never the raw size of the change, so the
+     * tiers are comparable across rules and the weekly digest ranks them fairly.
      *
      * @param float $magnitude How far past the threshold this finding is, same unit as $threshold.
      * @param float $threshold The rule's own threshold value.

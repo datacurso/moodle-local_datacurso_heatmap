@@ -1,8 +1,13 @@
 # Files kept out of release archives (git archive, GitHub source downloads).
 .gitattributes export-ignore
 .gitignore export-ignore
+.github/ export-ignore
+Jenkinsfile.moodleplugin export-ignore
 CLAUDE.md export-ignore
 tools/ export-ignore
 cli/ export-ignore
-tests/*.cjs export-ignore
-tests/fixtures/ export-ignore
+# Node tests and their JSON/HTML fixtures. The PHP fixture traits in tests/fixtures/ ship:
+# the PHPUnit tests require them.
+tests/js/ export-ignore
+tests/fixtures/*.json export-ignore
+tests/fixtures/*.html export-ignore

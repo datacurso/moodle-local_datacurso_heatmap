@@ -26,8 +26,7 @@ The plugin also reads activity views from Moodle's standard log (`logstore_stand
 A scheduled task (`classes/local/aggregator.php`) merges both sources into:
 
 - a daily table per student, activity and day (`local_datacurso_heatmap_daily`);
-- an hourly table per course and group, without user identifiers (`local_datacurso_heatmap_hourly`);
-- a daily table of frustration clicks by element category, per course and activity, without user identifiers (`local_datacurso_heatmap_frustkind`).
+- an hourly table per course and group, without user identifiers (`local_datacurso_heatmap_hourly`).
 
 These tables feed the teacher report, the rule-based findings (`classes/local/findings.php`), the weekly summary for teachers and the institutional view per category. Precomputed report views (`local_datacurso_heatmap_snap`, `local_datacurso_heatmap_catsnap`) hold aggregates only, never user identifiers.
 

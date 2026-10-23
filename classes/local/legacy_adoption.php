@@ -38,8 +38,11 @@ require_once($CFG->libdir . '/ddllib.php');
  * 0. Preflight guards, before any DDL (MySQL DDL implicitly commits, so nothing can be rolled
  *    back once a table is renamed): the legacy plugin directory must be gone, and no new table
  *    may hold rows while its legacy twin exists.
- * 1. Tables: each legacy table replaces its empty new twin (drop new, rename legacy).
- * 2. Replay the legacy upgrade steps the legacy install never reached (idempotent helpers).
+ * 1. Tables: each legacy table replaces its empty new twin (drop new, rename legacy), except the
+ *    ones in {@see self::DROPPED}, whose legacy rows no longer fit the current schema.
+ * 2. Replay the legacy upgrade steps the legacy install never reached (idempotent helpers), then
+ *    bring the adopted tables to the current schema: drop the columns and redundant indexes the
+ *    current db/install.xml no longer has.
  * 3. One DML transaction: config, capabilities, role capabilities, message provider, message
  *    preferences, scheduled/adhoc tasks. Retention defaults are evaluated right after the config
  *    move, against the migrated legacy values.
@@ -63,8 +66,40 @@ final class legacy_adoption {
     /** @var string Current frankenstyle component. */
     public const COMPONENT = 'local_datacurso_heatmap';
 
-    /** @var string[] Short names of the plugin tables. */
+    /** @var string[] Short names of the legacy plugin tables. */
     public const TABLES = ['logs', 'daily', 'hourly', 'state', 'frustkind', 'interventions', 'intrecip', 'snap', 'crev'];
+
+    /**
+     * @var string[] Legacy tables dropped instead of adopted.
+     *
+     * The legacy raw log holds one row per browser event, while the current table holds one row
+     * per visit. Raw rows only live until they are aggregated (14 days by default) and the
+     * adopted daily table already holds what was merged, so only events from the last few
+     * minutes before the move are lost. The per-kind frustration table no longer exists: no
+     * report ever read it.
+     */
+    public const DROPPED = ['logs', 'frustkind'];
+
+    /** @var array<string,string[]> Columns of adopted legacy tables that the current schema dropped. */
+    private const DROPPED_FIELDS = [
+        'daily' => ['timemodified'],
+        'hourly' => ['seconds'],
+        'snap' => ['buildms'],
+        'crev' => ['timemodified'],
+    ];
+
+    /**
+     * @var array<string,string[]> Index fields of adopted legacy tables that the current schema
+     * dropped as redundant: each was the supporting index of a foreign key already covered by a
+     * longer index starting with the same column.
+     */
+    private const DROPPED_INDEXES = [
+        'daily' => ['courseid'],
+        'hourly' => ['courseid'],
+        'snap' => ['courseid'],
+        'interventions' => ['courseid'],
+        'intrecip' => ['interventionid'],
+    ];
 
     /** @var string Nothing legacy found, new plugin tables empty. */
     public const RESULT_FRESH = 'fresh';
@@ -90,8 +125,8 @@ final class legacy_adoption {
 
     /**
      * Adopt a legacy install, given where (if anywhere) the legacy plugin directory is.
+     * Test seam for the old-directory guard; production code calls {@see run()}.
      *
-     * @internal Test seam for the old-directory guard; production code calls {@see run()}.
      * @param string|null $legacydirectory Legacy plugin directory on disk, null when absent.
      * @return string One of the RESULT_* constants.
      * @throws \moodle_exception When a guard fails; the database is left untouched.
@@ -110,8 +145,10 @@ final class legacy_adoption {
             return self::new_tables_empty($DB, $dbman) ? self::RESULT_FRESH : self::RESULT_NOOP;
         }
         foreach (self::TABLES as $short) {
-            if ($dbman->table_exists(self::legacy_table($short)) && $dbman->table_exists(self::table($short))
-                    && $DB->record_exists(self::table($short), [])) {
+            if (
+                $dbman->table_exists(self::legacy_table($short)) && $dbman->table_exists(self::table($short))
+                    && $DB->record_exists(self::table($short), [])
+            ) {
                 throw self::guard_failure('table ' . self::table($short) . ' already has rows while ' .
                     self::legacy_table($short) . ' exists; refusing to merge them');
             }
@@ -121,6 +158,10 @@ final class legacy_adoption {
         foreach (self::TABLES as $short) {
             $legacy = new xmldb_table(self::legacy_table($short));
             if (!$dbman->table_exists($legacy)) {
+                continue;
+            }
+            if (in_array($short, self::DROPPED, true)) {
+                $dbman->drop_table($legacy);
                 continue;
             }
             $new = new xmldb_table(self::table($short));
@@ -144,6 +185,7 @@ final class legacy_adoption {
         if ($legacyversion < 2026092900) {
             self::create_snapshot_tables($dbman);
         }
+        self::converge_schema($dbman);
 
         // Step 3: every registration row, in one DML transaction.
         $transaction = $DB->start_delegated_transaction();
@@ -247,12 +289,19 @@ final class legacy_adoption {
     private static function migrate_role_capabilities(moodle_database $db): void {
         $select = $db->sql_like('capability', ':prefix');
         $params = ['prefix' => $db->sql_like_escape(self::legacy_capability_prefix()) . '%'];
-        $rows = $db->get_recordset_select('role_capabilities', $select, $params, 'id',
-            'id, contextid, roleid, capability');
+        $rows = $db->get_recordset_select(
+            'role_capabilities',
+            $select,
+            $params,
+            'id',
+            'id, contextid, roleid, capability'
+        );
         foreach ($rows as $row) {
             $newname = self::new_capability($row->capability);
-            if ($db->record_exists('role_capabilities', ['contextid' => $row->contextid, 'roleid' => $row->roleid,
-                    'capability' => $newname])) {
+            if (
+                $db->record_exists('role_capabilities', ['contextid' => $row->contextid, 'roleid' => $row->roleid,
+                    'capability' => $newname])
+            ) {
                 $db->delete_records('role_capabilities', ['id' => $row->id]);
                 continue;
             }
@@ -299,8 +348,13 @@ final class legacy_adoption {
         }
         self::invalidate_config('message');
 
-        $rows = $db->get_recordset_select('user_preferences', $db->sql_like('name', ':pattern'), $params, 'id',
-            'id, userid, name');
+        $rows = $db->get_recordset_select(
+            'user_preferences',
+            $db->sql_like('name', ':pattern'),
+            $params,
+            'id',
+            'id, userid, name'
+        );
         foreach ($rows as $row) {
             $newname = str_replace($legacy, $new, $row->name);
             if ($db->record_exists('user_preferences', ['userid' => $row->userid, 'name' => $newname])) {
@@ -456,41 +510,18 @@ final class legacy_adoption {
     }
 
     /**
-     * Legacy 2026092700: add logs.element_kind, the daily `day` purge index, and the frustkind,
-     * interventions and intrecip tables. Every addition is guarded.
+     * Legacy 2026092700: add the daily `day` purge index, and the interventions and intrecip
+     * tables. Every addition is guarded. (The legacy step also added logs.element_kind and the
+     * frustkind table; neither is adopted any more, see {@see self::DROPPED}.)
      *
      * @param database_manager $dbman Manager bound to the current DB connection.
      * @return void
      */
     private static function add_frustration_and_intervention_schema(database_manager $dbman): void {
-        $logs = new xmldb_table(self::table('logs'));
-        $elementkind = new xmldb_field('element_kind', XMLDB_TYPE_CHAR, '20', null, null, null, null);
-        if ($dbman->table_exists($logs) && !$dbman->field_exists($logs, $elementkind)) {
-            $dbman->add_field($logs, $elementkind);
-        }
-
         $daily = new xmldb_table(self::table('daily'));
         $dailydayindex = new xmldb_index('day', XMLDB_INDEX_NOTUNIQUE, ['day']);
         if (!$dbman->index_exists($daily, $dailydayindex)) {
             $dbman->add_index($daily, $dailydayindex);
-        }
-
-        $frustkind = new xmldb_table(self::table('frustkind'));
-        $frustkind->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
-        $frustkind->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
-        $frustkind->add_field('cmid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
-        $frustkind->add_field('day', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
-        $frustkind->add_field('elementkind', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, null);
-        $frustkind->add_field('rage', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
-        $frustkind->add_field('dead', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
-        $frustkind->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
-        $frustkind->add_key('courseid', XMLDB_KEY_FOREIGN, ['courseid'], 'course', ['id']);
-        $frustkind->add_key('cmid', XMLDB_KEY_FOREIGN, ['cmid'], 'course_modules', ['id']);
-        $frustkind->add_index('courseid-cmid-day-elementkind', XMLDB_INDEX_UNIQUE,
-            ['courseid', 'cmid', 'day', 'elementkind']);
-        $frustkind->add_index('day', XMLDB_INDEX_NOTUNIQUE, ['day']);
-        if (!$dbman->table_exists($frustkind)) {
-            $dbman->create_table($frustkind);
         }
 
         $interventions = new xmldb_table(self::table('interventions'));
@@ -540,8 +571,11 @@ final class legacy_adoption {
     private static function reorder_daily_covering_index(database_manager $dbman): void {
         $daily = new xmldb_table(self::table('daily'));
 
-        $oldcombined = new xmldb_index('courseid-cmid-userid-day', XMLDB_INDEX_UNIQUE,
-            ['courseid', 'cmid', 'userid', 'day']);
+        $oldcombined = new xmldb_index(
+            'courseid-cmid-userid-day',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'cmid', 'userid', 'day']
+        );
         if ($dbman->index_exists($daily, $oldcombined)) {
             $dbman->drop_index($daily, $oldcombined);
         }
@@ -551,8 +585,11 @@ final class legacy_adoption {
             $dbman->drop_index($daily, $olddayonly);
         }
 
-        $newcombined = new xmldb_index('courseid-day-cmid-userid', XMLDB_INDEX_UNIQUE,
-            ['courseid', 'day', 'cmid', 'userid']);
+        $newcombined = new xmldb_index(
+            'courseid-day-cmid-userid',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'day', 'cmid', 'userid']
+        );
         if (!$dbman->index_exists($daily, $newcombined)) {
             $dbman->add_index($daily, $newcombined);
         }
@@ -582,8 +619,11 @@ final class legacy_adoption {
         $snap->add_field('buildms', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $snap->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
         $snap->add_key('courseid', XMLDB_KEY_FOREIGN, ['courseid'], 'course', ['id']);
-        $snap->add_index('courseid-groupid-viewkey-variant', XMLDB_INDEX_UNIQUE,
-            ['courseid', 'groupid', 'viewkey', 'variant']);
+        $snap->add_index(
+            'courseid-groupid-viewkey-variant',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'groupid', 'viewkey', 'variant']
+        );
         $snap->add_index('builtat', XMLDB_INDEX_NOTUNIQUE, ['builtat']);
         if (!$dbman->table_exists($snap)) {
             $dbman->create_table($snap);
@@ -603,6 +643,33 @@ final class legacy_adoption {
         $crev->add_index('lastviewed', XMLDB_INDEX_NOTUNIQUE, ['lastviewed']);
         if (!$dbman->table_exists($crev)) {
             $dbman->create_table($crev);
+        }
+    }
+
+    /**
+     * Drop the columns and redundant indexes of adopted tables that db/install.xml no longer has.
+     *
+     * Every drop is guarded, so a rerun, or a table that never had them, is a no-op.
+     *
+     * @param database_manager $dbman Manager bound to the current DB connection.
+     * @return void
+     */
+    private static function converge_schema(database_manager $dbman): void {
+        foreach (self::DROPPED_FIELDS as $short => $fields) {
+            $table = new xmldb_table(self::table($short));
+            foreach ($fields as $name) {
+                $field = new xmldb_field($name);
+                if ($dbman->field_exists($table, $field)) {
+                    $dbman->drop_field($table, $field);
+                }
+            }
+        }
+        foreach (self::DROPPED_INDEXES as $short => $fields) {
+            $table = new xmldb_table(self::table($short));
+            $index = new xmldb_index(implode('-', $fields), XMLDB_INDEX_NOTUNIQUE, $fields);
+            if ($dbman->index_exists($table, $index)) {
+                $dbman->drop_index($table, $index);
+            }
         }
     }
 
@@ -672,7 +739,11 @@ final class legacy_adoption {
      * @return \moodle_exception
      */
     private static function guard_failure(string $reason): \moodle_exception {
-        return new \moodle_exception('generalexceptionmessage', 'error', '',
-            self::COMPONENT . ' cannot adopt the legacy ' . self::LEGACY . ' install: ' . $reason);
+        return new \moodle_exception(
+            'generalexceptionmessage',
+            'error',
+            '',
+            self::COMPONENT . ' cannot adopt the legacy ' . self::LEGACY . ' install: ' . $reason
+        );
     }
 }

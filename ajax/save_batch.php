@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Same-origin POST endpoint for batched student telemetry and sendBeacon.
+ * Same-origin POST endpoint for student visit summaries (fetch and sendBeacon).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -58,19 +58,27 @@ try {
     $context = \local_datacurso_heatmap\local\ingestor::require_tracking_access($courseid);
     $PAGE->set_context($context);
 
-    $raw = required_param('events', PARAM_RAW);
+    // The current tracker sends per-visit summaries ('visits'); earlier versions, possibly still
+    // cached in a browser, send the per-gesture event list ('events').
+    $raw = optional_param('visits', null, PARAM_RAW);
+    $isvisits = $raw !== null;
+    if (!$isvisits) {
+        $raw = required_param('events', PARAM_RAW);
+    }
     if (strlen($raw) > 32768) {
         throw new invalid_parameter_exception('Event batch exceeds maximum length.');
     }
-    $events = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
-    if (!is_array($events) || !str_starts_with(ltrim($raw), '[')) {
+    $items = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+    if (!is_array($items) || !str_starts_with(ltrim($raw), '[')) {
         throw new invalid_parameter_exception('Event batch must be a JSON array.');
     }
 
     // Release Moodle's session lock only after login, sesskey and permission checks.
     // The ingestion service uses its own cross-request lock for idempotency.
     \core\session\manager::write_close();
-    $accepted = \local_datacurso_heatmap\local\ingestor::save_batch($courseid, $events);
+    $accepted = $isvisits
+        ? \local_datacurso_heatmap\local\ingestor::save_visits($courseid, $items)
+        : \local_datacurso_heatmap\local\ingestor::save_batch($courseid, $items);
     echo json_encode(['success' => true, 'accepted' => $accepted]);
 } catch (\JsonException | invalid_parameter_exception $exception) {
     http_response_code(400);

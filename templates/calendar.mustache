@@ -38,7 +38,7 @@
         "hours": [{"hour": "00"}, {"hour": "01"}],
         "rows": [
             {"dayname": "Lun 21 sep", "cells": [
-                {"hour": 0, "nodata": false, "bucket": 2, "display": "3"}
+                {"hour": 0, "nodata": false, "outofperiod": false, "bucket": 2, "display": "3"}
             ]}
         ],
         "hastrend": true,
@@ -89,7 +89,8 @@
                     once here. }}
                 <table class="local-datacurso-heatmap-calendar-table" data-region="calendar-table"
                        data-status-format="{{#str}}calendar:statusformat, local_datacurso_heatmap{{/str}}"
-                       data-nodata-text="{{#str}}calendar:statusnodata, local_datacurso_heatmap{{/str}}">
+                       data-nodata-text="{{#str}}calendar:statusnodata, local_datacurso_heatmap{{/str}}"
+                       data-outofperiod-text="{{#str}}calendar:statusoutofperiod, local_datacurso_heatmap{{/str}}">
                     <caption class="sr-only">{{#str}}calendar:heading, local_datacurso_heatmap{{/str}}</caption>
                     <thead>
                         <tr>
@@ -104,12 +105,18 @@
                                 {{! nodatalabel comes from the top-level calendar context, so the
                                     string is loaded once per request instead of once per empty
                                     cell. }}
-                                {{#cells}}<td class="{{^nodata}}local-datacurso-heatmap-calendar-cell{{/nodata}}{{#nodata}}local-datacurso-heatmap-calendar-nodata{{/nodata}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}<span class="sr-only">{{nodatalabel}}</span>—{{/nodata}}</td>{{/cells}}
+                                {{#cells}}<td class="{{^nodata}}local-datacurso-heatmap-calendar-cell{{/nodata}}{{#nodata}}local-datacurso-heatmap-calendar-nodata{{/nodata}}{{#outofperiod}} local-datacurso-heatmap-calendar-outofperiod{{/outofperiod}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}{{#outofperiod}} data-outofperiod="1"{{/outofperiod}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}{{#outofperiod}}<span class="sr-only">{{outofperiodlabel}}</span>{{/outofperiod}}{{^outofperiod}}<span class="sr-only">{{nodatalabel}}</span>—{{/outofperiod}}{{/nodata}}</td>{{/cells}}
                             </tr>
                         {{/rows}}
                     </tbody>
                 </table>
             </div>
+            {{#hasoutofperiod}}
+                <p class="small text-muted" data-region="calendar-outofperiod-note">
+                    <span class="local-datacurso-heatmap-calendar-outofperiod-sample" aria-hidden="true"></span>
+                    {{#str}}calendar:outofperiodnote, local_datacurso_heatmap{{/str}}
+                </p>
+            {{/hasoutofperiod}}
             {{#hastrend}}
                 {{! Daily trend chart below the grid. Chart.js sizes itself wrongly inside a hidden
                     container, so amd/src/tabs.js fires a window resize event when the calendar tab

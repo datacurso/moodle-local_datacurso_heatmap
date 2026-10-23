@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Prebuild the standard snapshot bundle for one course, and drive the bounded cron prebuild stage
  * (design: snapshot_builder.php).
@@ -88,7 +86,6 @@ final class snapshot_builder {
             $cacherev = (int) $course->cacherev;
             $settingshash = snapshot::settings_hash();
             $groupid = 0;
-            $started = microtime(true);
 
             snapshot::set_building(true);
             try {
@@ -97,25 +94,77 @@ final class snapshot_builder {
                     // The whole {all,high,risk} bundle (design: "Cohort dimension"), never a
                     // single-cohort slice: every later cohort read must hit this same row.
                     $data = report::matrix_bundle($course, $window['start'], $window['end'], $groupid);
-                    self::persist_one($course->id, $groupid, 'matrix', $id, $timezone, null,
-                        $window, $datarev, $cacherev, $settingshash, $data, $started);
+                    self::persist_one(
+                        $course->id,
+                        $groupid,
+                        'matrix',
+                        $id,
+                        $timezone,
+                        null,
+                        $window,
+                        $datarev,
+                        $cacherev,
+                        $settingshash,
+                        $data
+                    );
                 }
                 foreach (self::FINDINGS_KEYS as $id) {
                     $window = viewkey::window($course, $id, $timezone);
                     $data = findings::compute($course, $window['start'], $window['end'], $groupid);
-                    self::persist_one($course->id, $groupid, 'findings', $id, $timezone, current_language(),
-                        $window, $datarev, $cacherev, $settingshash, $data, $started);
+                    self::persist_one(
+                        $course->id,
+                        $groupid,
+                        'findings',
+                        $id,
+                        $timezone,
+                        current_language(),
+                        $window,
+                        $datarev,
+                        $cacherev,
+                        $settingshash,
+                        $data
+                    );
                 }
                 $window = viewkey::window($course, self::CALENDAR_KEY, $timezone);
-                self::persist_one($course->id, $groupid, 'calgrid', self::CALENDAR_KEY, $timezone, null,
-                    $window, $datarev, $cacherev, $settingshash,
-                    calendar::grid_payload($course, $window['start'], $window['end'], $groupid), $started);
-                self::persist_one($course->id, $groupid, 'caltrend', self::CALENDAR_KEY, $timezone, null,
-                    $window, $datarev, $cacherev, $settingshash,
-                    calendar::daily_trend($course, $window['start'], $window['end'], $groupid), $started);
-                self::persist_one($course->id, $groupid, 'cohortmeta', snapshot::NOWINDOW_ID, $timezone, null,
-                    ['start' => 0, 'end' => 0], $datarev, $cacherev, $settingshash,
-                    cohorts::meta($course->id, $groupid), $started);
+                self::persist_one(
+                    $course->id,
+                    $groupid,
+                    'calgrid',
+                    self::CALENDAR_KEY,
+                    $timezone,
+                    null,
+                    $window,
+                    $datarev,
+                    $cacherev,
+                    $settingshash,
+                    calendar::grid_payload($course, $window['start'], $window['end'], $groupid)
+                );
+                self::persist_one(
+                    $course->id,
+                    $groupid,
+                    'caltrend',
+                    self::CALENDAR_KEY,
+                    $timezone,
+                    null,
+                    $window,
+                    $datarev,
+                    $cacherev,
+                    $settingshash,
+                    calendar::daily_trend($course, $window['start'], $window['end'], $groupid)
+                );
+                self::persist_one(
+                    $course->id,
+                    $groupid,
+                    'cohortmeta',
+                    snapshot::NOWINDOW_ID,
+                    $timezone,
+                    null,
+                    ['start' => 0, 'end' => 0],
+                    $datarev,
+                    $cacherev,
+                    $settingshash,
+                    cohorts::meta($course->id, $groupid)
+                );
             } finally {
                 snapshot::set_building(false);
             }
@@ -145,7 +194,11 @@ final class snapshot_builder {
      *      decides whether to requeue an adhoc retry or simply report "not ready yet").
      */
     public static function build_single_key(
-        \stdClass $course, int $groupid, \DateTimeZone $timezone, ?string $fullkey, string $lang
+        \stdClass $course,
+        int $groupid,
+        \DateTimeZone $timezone,
+        ?string $fullkey,
+        string $lang
     ): ?bool {
         if (!$fullkey || !str_contains($fullkey, ':')) {
             return false;
@@ -167,9 +220,9 @@ final class snapshot_builder {
         course_revision::reset_cache();
         $crev = course_revision::get($course->id);
         $variant = snapshot::variant($kind, $timezone, $lang);
-        $started = microtime(true);
 
-        $result = compute_guard::run($course->id . ':' . $groupid . ':' . $fullkey . ':' . $variant,
+        $result = compute_guard::run(
+            $course->id . ':' . $groupid . ':' . $fullkey . ':' . $variant,
             function () use ($kind, $course, $window, $groupid, $lang) {
                 $previouslang = force_current_language($lang);
                 snapshot::set_building(true);
@@ -179,7 +232,8 @@ final class snapshot_builder {
                     snapshot::set_building(false);
                     force_current_language($previouslang);
                 }
-            });
+            }
+        );
         if ($result === null) {
             // Every slot busy (or this exact key is already being computed elsewhere).
             return null;
@@ -188,9 +242,18 @@ final class snapshot_builder {
             return false;
         }
 
-        snapshot::persist($course->id, $groupid, $fullkey, $variant,
-            $window['start'], $window['end'], (int) $crev->datarev, (int) $course->cacherev,
-            snapshot::settings_hash(), $result, (int) round((microtime(true) - $started) * 1000));
+        snapshot::persist(
+            $course->id,
+            $groupid,
+            $fullkey,
+            $variant,
+            $window['start'],
+            $window['end'],
+            (int) $crev->datarev,
+            (int) $course->cacherev,
+            snapshot::settings_hash(),
+            $result
+        );
         return true;
     }
 
@@ -237,19 +300,34 @@ final class snapshot_builder {
      * @param int $cacherev Course cacherev read at the start of the build.
      * @param string $settingshash Current settings hash.
      * @param array $data Computed payload.
-     * @param float $mark microtime(true) of the previous key's persist (or the build start); reset
-     *      here, so each row's `buildms` covers only its own computation.
      * @return void
      */
     private static function persist_one(
-        int $courseid, int $groupid, string $kind, string $id, \DateTimeZone $timezone, ?string $lang,
-        array $window, int $datarev, int $cacherev, string $settingshash, array $data, float &$mark
+        int $courseid,
+        int $groupid,
+        string $kind,
+        string $id,
+        \DateTimeZone $timezone,
+        ?string $lang,
+        array $window,
+        int $datarev,
+        int $cacherev,
+        string $settingshash,
+        array $data
     ): void {
         $variant = snapshot::variant($kind, $timezone, $lang);
-        $buildms = (int) round((microtime(true) - $mark) * 1000);
-        snapshot::persist($courseid, $groupid, $kind . ':' . $id, $variant,
-            $window['start'], $window['end'], $datarev, $cacherev, $settingshash, $data, $buildms);
-        $mark = microtime(true);
+        snapshot::persist(
+            $courseid,
+            $groupid,
+            $kind . ':' . $id,
+            $variant,
+            $window['start'],
+            $window['end'],
+            $datarev,
+            $cacherev,
+            $settingshash,
+            $data
+        );
     }
 
     /**
@@ -334,7 +412,10 @@ final class snapshot_builder {
 
         $stalefloor = time() - 2 * config::snapshot_keepdays() * DAYSECS;
         $staleids = $DB->get_fieldset_select(
-            'local_datacurso_heatmap_crev', 'courseid', 'lastviewed < :stalefloor', ['stalefloor' => $stalefloor]
+            'local_datacurso_heatmap_crev',
+            'courseid',
+            'lastviewed < :stalefloor',
+            ['stalefloor' => $stalefloor]
         );
         foreach (array_chunk($staleids, self::CLEANUP_CHUNK) as $chunk) {
             [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'stale');

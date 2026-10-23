@@ -118,8 +118,10 @@ final class registration_pending_test extends \advanced_testcase {
         $pending = $this->tables($dir . 'install.xml.pending');
         $table = 'local_datacurso_heatmap_catsnap';
 
-        $this->assertTrue(in_array($table, $live, true) xor in_array($table, $pending, true),
-            "$table must be in exactly one of install.xml / .pending.");
+        $this->assertTrue(
+            in_array($table, $live, true) xor in_array($table, $pending, true),
+            "$table must be in exactly one of install.xml / .pending."
+        );
         if ($pending) {
             $this->assertSame([], array_diff($live, $pending), 'install.xml.pending must keep every live table.');
         }

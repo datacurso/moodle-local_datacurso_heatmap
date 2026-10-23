@@ -32,45 +32,48 @@ This document is for developers and system administrators. It describes version 
 - the course module is visible to the user and not being deleted (`lib.php:67`),
 - the consent gate allows the user (`lib.php:71`).
 
-The server passes `courseid`, `cmid`, `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php:75-83`).
+The server passes `courseid`, `cmid`, `userid` (only to key the browser-side copy described below), `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php`).
 
-**What it records** (`amd/src/tracker.js`):
+**What it records** (`amd/src/tracker.js`): one summary per page visit, never a row per gesture. Clicks are not recorded.
 
-| Event type | When | Value |
-|---|---|---|
-| `click` | Every click while the page is visible (`tracker.js:321-330`) | 1 |
-| `scroll` | At a flush, if the deepest point reached went up since the last one (`tracker.js:256-259`) | Percentage of the page that has been on screen, 0 to 100 (`tracker.js:236-247`) |
-| `time` | At a flush, the whole seconds accumulated (`tracker.js:249-255`) | Seconds. Accrues only while the page is visible and focused, until `idle` ms after the last interaction (`tracker.js:220-229`), capped at 3600 per flush (`tracker.js:29`, `226`) |
-| `rageclick` | 3 or more clicks within 1000 ms on the same non-interactive element inside `#region-main`, reported once per element (`tracker.js:192-214`) | Burst size, capped at 50 |
-| `deadclick` | A click on a non-interactive element inside `#region-main` that is not part of a rage burst (`tracker.js:215-217`) | 1 |
+| Field | Meaning |
+|---|---|
+| `visitid` | Random UUID created when the page loads |
+| `seq` | Segment number within the visit, from 1 |
+| `cmid` | The activity of the page, or null |
+| `seconds` | Whole active seconds measured in this segment. Time accrues only while the page is visible and focused, until `idle` ms after the last interaction (scroll, pointer press, key, or mouse movement, counted at most once per second), and a segment holds at most 3600 |
+| `scroll` | Deepest point reached so far, as the percentage of the page that has been on screen (0 to 100), or null when it did not grow since the previous segment. A page that fits the viewport counts as 100 |
+| `frustration` | Only when the `frustration` type is enabled: at most 20 readings per segment, each a `rageclick` (3 or more clicks within 1000 ms on the same non-interactive element inside `#region-main`, value = burst size up to 50) or a `deadclick` (value 1), with an `element_kind` from a closed list |
 
-`rageclick` and `deadclick` only run when the `frustration` type is enabled and the `element_kind` column exists (`tracker.js:184`, `classes/local/config.php:340-369`). Frustration events also carry `element_kind`, one of a closed list (`config.php:157-159`).
+Without the `frustration` type the tracker has no click listener at all. Frustration only runs when the `element_kind` column exists (`classes/local/config.php`, `frustration_schema_ready()`).
 
-**When it sends.** A `setInterval` at the flush interval samples time and scroll and sends the queue (`tracker.js:365-368`). Nothing is sent when the queue is empty (`tracker.js:268`). On `visibilitychange` to hidden and on `pagehide` it sends with `navigator.sendBeacon`, falling back to `fetch` with `keepalive` (`tracker.js:278-299`, `335-359`). The queue holds at most 300 events and a request carries at most 100 (`tracker.js:27-28`, `163`, `271`). A response of 400, 401, 403 or 413 drops the batch, and 401 or 403 also stops the tracker for that page (`tracker.js:302-309`). Other failures keep the events for the next flush with the same event ids.
+**When it sends.** On `visibilitychange` to hidden and on `pagehide` it sends with `navigator.sendBeacon`, falling back to `fetch` with `keepalive`. While the page stays open, a backup send runs every flush interval, only when something new was measured. Measurements since the last send are sealed into a segment; a segment that was transmitted is never changed again and is resent unchanged until the server acknowledges it, so retries are stored once. At most 20 segments wait for acknowledgement; while the network keeps failing, new time goes into the newest untransmitted segment. Leaving the page sends every waiting segment in one request. A response of 400, 401, 403 or 413 drops the segments, and 401 or 403 also stops the tracker for that page.
 
-**Payload.** A form-encoded POST to `ajax/save_batch.php` with three fields (`tracker.js:272-276`):
+**Unsent summaries in the browser.** Waiting segments are also kept in `localStorage`, under `local_datacurso_heatmap/pending/<userid>/<courseid>/<visitid>`, and removed once acknowledged. When the page is left while the browser reports being offline, no beacon is attempted and the segments stay stored. The next visit by the same user to the same course sends them right away, with their original visit id and segment number, so a beacon that did arrive is not counted twice. Entries older than 7 days, malformed entries and entries of other users or courses are never sent; storage that is blocked, full or in private mode only loses this safety net. The stored data is the summary itself: visit id, segment, activity, seconds, scroll and, if enabled, frustration readings. Time sent after a new login is still trimmed to the real time elapsed since the user's last time report, so time from a visit in an earlier session can be partly or fully dropped; its scroll is kept.
+
+**Payload.** A form-encoded POST to `ajax/save_batch.php` with three fields:
 
 ```
 courseid=<int>
 sesskey=<string>
-events=[{"eventid":"<uuid v4>","event_type":"click","cmid":123,"element_selector":"#module-123","value":1}, ...]
+visits=[{"visitid":"<uuid v4>","seq":1,"cmid":123,"seconds":42,"scroll":87}, ...]
 ```
 
-No user id is sent.
+No user id is sent. The endpoint still accepts the per-gesture `events` field sent by earlier tracker versions, so a browser with the previous script cached keeps working.
 
 **Server checks** (`ajax/save_batch.php`, `classes/local/ingestor.php`):
 
-1. POST only, else 405 (`save_batch.php:36-42`). `Content-Length` over 65536 bytes, 413 (`save_batch.php:43-48`).
-2. `require_login`, `require_sesskey`, then `ingestor::require_tracking_access()`: not the site course, logged in, not a guest, not role-switched, not suspended or deleted, active enrolment, holds `track`, does not hold `viewreport` (`ingestor.php:73-84`).
-3. The `events` field may be at most 32768 bytes and must be a JSON array (`save_batch.php:61-68`).
-4. The session lock is released (`save_batch.php:72`).
-5. At most 100 events (`ingestor.php:28`, `100-102`). If tracking is disabled the batch is ignored and 0 is returned (`ingestor.php:106-111`). Then course availability, then consent (`ingestor.php:113`).
-6. Each event is validated: UUID event id, known type, numeric finite value, a `cmid` that is null or a visible, not-being-deleted module of the course, a selector of at most 255 characters, `element_kind` only on frustration events and only from the closed list (`ingestor.php:206-246`). Value ranges: click 1, scroll 0 to 100, time 0.01 to 3600, rageclick 3 to 50, deadclick 1 (`ingestor.php:248-256`). One invalid event rejects the whole batch.
-7. Events of a type the administrator disabled are dropped (`ingestor.php:128-132`).
-8. A per-user lock with a 2 second wait (`ingestor.php:151-155`), duplicates by `(userid, eventid)` are skipped (`ingestor.php:158-171`), and the rate limit counts the user's rows in the last 60 seconds (`ingestor.php:173-180`).
-9. Rows are inserted in one transaction. The server sets `courseid`, `userid`, `timecreated` and rebuilds `element_selector` from the cmid (`ingestor.php:182-189`, `258-272`).
+1. POST only, else 405. `Content-Length` over 65536 bytes, 413.
+2. `require_login`, `require_sesskey`, then `ingestor::require_tracking_access()`: not the site course, logged in, not a guest, not "Log in as", not role-switched, not suspended or deleted, active enrolment, holds `track`, does not hold `viewreport`.
+3. The `visits` (or `events`) field may be at most 32768 bytes and must be a JSON array.
+4. The session lock is released.
+5. At most 20 summaries (`ingestor::MAX_VISITS`), or 100 events in the older format. Each summary is checked (UUID visit id, positive integer segment, seconds 0 to 3600, numeric scroll or null, at most 20 frustration readings) and expanded into checked readings (time, scroll and frustration) of that visit and segment; an older-format event is a one-segment visit keyed by its own event id. If tracking is disabled the request is ignored and 0 is returned. Then course availability, then consent.
+6. Each reading is validated: UUID id, known type, numeric finite value, a `cmid` that is null or a visible, not-being-deleted module of the course, `element_kind` only on frustration readings and only from the closed list (checked, not stored). Value ranges: click 1, scroll 0 to 100, time 0.01 to 3600, rageclick 3 to 50, deadclick 1. One invalid summary or event rejects the whole request; segments of one visit must name the same activity.
+7. Readings of a type the administrator disabled are dropped, and so are clicks, which are no longer a track type.
+8. A per-user lock with a 2 second wait. The visit row is looked up by `(userid, visitid)`; segments at or below its `lastseq` are skipped, so a resent segment changes nothing. Reported time is trimmed to the real time elapsed since the user's last time report, and the rate limit counts the user's visit rows updated in the last 60 seconds.
+9. In one transaction, a new visit is inserted and an existing one is updated in place (time added, deepest scroll kept, frustration counts added, `lastseq` and `timemodified` moved). The server sets `courseid`, `userid`, `timecreated` and `timemodified`.
 
-Response: `{"success":true,"accepted":N}`, where N counts new rows only. Errors: 400 `invalidbatch`, 403 `accessdenied` (no reason given), 429 `retrylater` with `Retry-After: 20` for a busy lock or the rate limit, 500 `savefailed` (`save_batch.php:75-93`).
+Response: `{"success":true,"accepted":N}`, where N counts the visit rows created or updated. Errors: 400 `invalidbatch`, 403 `accessdenied` (no reason given), 429 `retrylater` with `Retry-After: 20` for a busy lock or the rate limit, 500 `savefailed`.
 
 ### (b) Moodle's standard log
 
@@ -102,12 +105,11 @@ The "submitted without material" finding reads first submissions from `{assign_s
 ```mermaid
 flowchart TD
     B["Browser tracker<br/>amd/src/tracker.js"] -->|"POST every flush interval,<br/>sendBeacon on leave"| S["ajax/save_batch.php<br/>ingestor"]
-    S --> L[("local_datacurso_heatmap_logs<br/>raw events")]
+    S --> L[("local_datacurso_heatmap_logs<br/>one row per visit")]
     LS[("logstore_standard_log<br/>course_module viewed")] --> A
     L --> A["aggregate_task every 15 min<br/>aggregator::run<br/>watermarks, 300 s margin"]
     A --> D[("daily<br/>per user, cm, UTC day")]
     A --> H[("hourly<br/>per course, group, hour")]
-    A --> F[("frustkind")]
     A --> R[("crev<br/>datarev, dirty")]
     A --> P["snapshot prebuild stage"]
     D --> P
@@ -135,7 +137,7 @@ flowchart TD
 3. **Snapshots.** `snapshot_builder::run_stage()` (`classes/local/snapshot_builder.php:265-315`) takes courses whose report was viewed within `snapshotkeepdays` and that are dirty or not built today, most dirty and most recently viewed first, syncs their grade fingerprints and builds the standard bundle for each until the deadline or until no compute slot is free. The bundle is 10 rows for group 0: `matrix` for `start180`, `last30`, `last7`, `prev30`; `findings` for `start180`, `last30`, `last7`; `calgrid`, `caltrend` and `cohortmeta` (`snapshot_builder.php:38-44`, `95-118`).
 4. **Serving.** `snapshot::fetch()` (`classes/local/snapshot.php:197-273`) serves a row when its `datarev`, `cacherev`, `settingshash` and window match. A row that no longer matches is served with its age and a rebuild is queued. A missing row is computed inline through `compute_guard` when the window is 31 days or less and a slot is free, otherwise an ad hoc build is queued and the tab shows "Calculating…". `compute_guard` holds one of `computeslots` global locks plus a per-key lock, both with timeout 0 (`classes/local/compute_guard.php:59-99`). The poll endpoint `ajax/snapshot_status.php` builds at most one missing key per poll (`snapshot.php:299-334`). Exports and the weekly summary never compute: they read in serve-only mode (`snapshot.php:59`, `classes/local/export/request.php`, `classes/local/digest.php:354-367`). The report's "Data from ... ago" label uses `state::data_current_as_of()`: the older of the oldest served snapshot's `builtat` and the aggregation's `lastrun`, or no label ("unknown") when no run is recorded (`classes/local/state.php:102-105`, `classes/output/report_page.php:716-734`). The institutional page applies the same rule to its `catsnap` build time (`classes/output/institutional_page.php:160-169`).
 5. **Institutional.** `institutional_build_task` runs at 03:15 (`db/tasks.php:60-71`). It builds per-course `inst:last30` and `inst:prev30` rows in `snap`, `institutionalbatch` courses at a time, under `institutionaltimelimit` and the shared compute slots, and continues with a deduplicated ad hoc task. When a scope is complete it folds each category into `catsnap` (`classes/local/institutional/builder.php`). The page reads `catsnap` only (`classes/output/institutional_page.php`).
-6. **Retention.** `purge_logs` deletes raw rows older than `retentiondays`, but only rows already merged: `id <= wm_rawid` and `timecreated < wm_hour` (`classes/task/purge_logs.php:119-148`). It deletes `daily`, `hourly` and `frustkind` rows older than `aggretentiondays` (`purge_logs.php:72-103`), in batches of 1000 ids.
+6. **Retention.** `purge_logs` deletes visit rows last updated more than `retentiondays` ago, but only rows already merged (at or before the `wm_rawts`/`wm_rawid` watermark and before `wm_hour`). It deletes `daily` and `hourly` rows and follow-up messages (with their recipients) older than `aggretentiondays`, snapshots, course revisions and category rollups of deleted courses and categories, and the course revision of a course not viewed for twice the snapshot lifetime once it has no snapshot left, in batches of 1000 ids (`classes/task/purge_logs.php`).
 
 ## Database tables
 
@@ -143,18 +145,17 @@ All tables are created from `db/install.xml`. Only `logs`, `daily`, `intrecip` a
 
 | Table | One row is | Key columns | Retention | Written by | Read by |
 |---|---|---|---|---|---|
-| `local_datacurso_heatmap_logs` | One accepted tracker event | `courseid`, `userid`, `cmid`, `eventid` (unique per user), `event_type`, `value`, `timecreated` (server time), `element_kind` | `retentiondays` (default 14), only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
+| `local_datacurso_heatmap_logs` | One page visit, updated in place | `courseid`, `userid`, `cmid`, `visitid` (unique per user), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, merged counters, `timecreated`, `timemodified` (server times) | `retentiondays` (default 14) after the last update, only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
 | `local_datacurso_heatmap_daily` | One user, one course module (0 = course page), one UTC day | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; unique (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (default 365) | `aggregator` | report, findings, calendar trend, institutional build, follow-ups, privacy provider |
-| `local_datacurso_heatmap_hourly` | One course or group, one closed UTC hour, with activity | `courseid`, `groupid` (0 = whole course), `hourstart`, `activeusers`, `seconds` | `aggretentiondays` | `aggregator` | 7x24 calendar |
-| `local_datacurso_heatmap_frustkind` | One course module, one UTC day, one element kind | `courseid`, `cmid`, `day`, `elementkind`, `rage`, `dead` | `aggretentiondays` | `aggregator` | Not read by any 1.0.1 report screen (only written, purged and deleted) |
+| `local_datacurso_heatmap_hourly` | One course or group, one closed UTC hour, with activity | `courseid`, `groupid` (0 = whole course), `hourstart`, `activeusers` | `aggretentiondays` | `aggregator` | 7x24 calendar |
 | `local_datacurso_heatmap_state` | One named value | `name` (unique), `value`. Names include `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Kept | aggregator, purge, digest, institutional | Same, health panel |
-| `local_datacurso_heatmap_snap` | One prebuilt view payload | `courseid`, `groupid`, `viewkey`, `variant` (timezone, or timezone and language for findings), window, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, refused above 1 MB), `builtat`, `buildms` | Custom-range rows: 1 day. Other teacher rows: deleted when the course was not viewed for 2 x `snapshotkeepdays`. `inst:*` rows: by the institutional build | `snapshot`, `snapshot_builder`, institutional builder | Report, exports, digest, institutional build |
-| `local_datacurso_heatmap_crev` | One course | `courseid` (unique), `datarev`, `dirty`, `gradefp`, `lastviewed` (written at most once per hour), `lastbuilt` | Deleted with the course | aggregator, snapshot layer, `refresh` | Snapshot layer, prebuild stage, digest |
+| `local_datacurso_heatmap_snap` | One prebuilt view payload | `courseid`, `groupid`, `viewkey`, `variant` (timezone, or timezone and language for findings), window, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, refused above 1 MB), `builtat` | Custom-range rows: 1 day. Other teacher rows: deleted when the course was not viewed for 2 x `snapshotkeepdays`. `inst:*` rows: by the institutional build | `snapshot`, `snapshot_builder`, institutional builder | Report, exports, digest, institutional build |
+| `local_datacurso_heatmap_crev` | One course | `courseid` (unique), `datarev`, `dirty`, `gradefp`, `lastviewed` (written at most once per hour), `lastbuilt` | Deleted with the course, or when the course was not viewed for 2 x `snapshotkeepdays` and has no snapshot | aggregator, snapshot layer, `refresh` | Snapshot layer, prebuild stage, digest |
 | `local_datacurso_heatmap_catsnap` | One category, one window id, one timezone | `categoryid`, `viewkey`, `variant`, window, `settingshash`, `payload`, `lastviewed` | Rows of deleted or long-unviewed categories are purged by the nightly build | `rollup` | Institutional page and export |
 | `local_datacurso_heatmap_interventions` | One follow-up message sent | `courseid`, `cmid`, `criterion`, `criteriondata` (JSON window and group, no student ids), `senderid`, `recipientcount`, `returnedcount`, `timecreated`, `closedat` | Kept. `senderid` set to 0 on the sender's privacy deletion, on a privacy erasure of the whole course, and on a consent withdrawal with deletion | `intervention::send()`, aggregator | Report detail panel, privacy provider |
 | `local_datacurso_heatmap_intrecip` | One recipient of one follow-up | `interventionid`, `userid`, `returnedat` | Deleted when the follow-up closes after 7 days | `intervention::send()`, aggregator | Aggregator, privacy provider |
 
-Source: `db/install.xml:6-218`. Retention: `classes/task/purge_logs.php`, `classes/local/snapshot_builder.php:326-347`, `classes/local/aggregator.php:473-517`. Course deletion removes the course's rows from `logs`, `daily`, `hourly`, `frustkind`, `interventions`, `intrecip`, `snap` and `crev` (`classes/observer.php:46-74`).
+Source: `db/install.xml:6-218`. Retention: `classes/task/purge_logs.php`, `classes/local/snapshot_builder.php:326-347`, `classes/local/aggregator.php:473-517`. Course deletion removes the course's rows from `interventions`, `intrecip`, `snap` and `crev` (`classes/observer.php`), and queues `course_data_purge_adhoc`, which deletes its `logs`, `daily` and `hourly` rows in batches of 5000 ids, queuing itself again after 60 seconds of work.
 
 ## Scheduled and ad hoc tasks
 
@@ -222,7 +223,7 @@ Defaults come from `classes/local/config.php` and are the values `settings.php` 
 | `ratelimit` | 600 | 60 to 10000 | Events accepted per user per minute |
 | `tracktypes` | click, scroll, time | | Fewer types, fewer rows |
 | `retentiondays` | 14 | 1 to 3650 | Size of the raw table |
-| `aggretentiondays` | 365 | 1 to 3650, not below `retentiondays` | Size of `daily`, `hourly`, `frustkind`. Below 362 days, a purge that deletes daily rows marks every course's snapshots stale (`purge_logs.php:55`, `86-88`) |
+| `aggretentiondays` | 365 | 1 to 3650, not below `retentiondays` | Size of `daily`, `hourly` and the follow-up messages. Below 362 days, a purge that deletes daily rows marks every course's snapshots stale (`purge_logs.php:55`, `86-88`) |
 | `aggregatebatch` | 50000 | 1000 to 200000 | Rows read per merge batch |
 | `aggregatetimelimit` | 120 s | 10 to 300 | Budget of one aggregation run |
 | `snapshotsenabled` | On | | Off: every page view computes from the aggregates, with the `reportdata` cache |
@@ -275,17 +276,17 @@ The hourly count is 3 in both phases because the synthetic data covered 3 clock 
 
 ### Requests per active student
 
-Derived from the code, and confirmed by running `amd/src/tracker.js` in Node with real timers:
+Derived from the code:
 
-- With the default flush interval of 60 s, each open activity page sends **at most one request per minute** while the queue has something, plus one on leaving or hiding the page. In the Node run with a 3 s interval and simulated activity, the tracker sent 10 requests in 30.5 s, one per tick.
-- With no interaction, time stops accruing after the idle timeout and the queue empties. In the Node run with a 6 s idle timeout, the tracker sent 2 requests and then nothing for the rest of the 30.5 s.
-- The existing tests check one request per tick and one beacon on hide (`tests/tracker_test.cjs`).
+- With the default flush interval of 60 s, each open activity page sends **at most one backup request per minute**, and only when something new was measured, plus one on leaving or hiding the page. A visit shorter than the interval sends a single request, on leaving.
+- With no interaction, time stops accruing after the idle timeout, so a page left open stops sending.
+- The tests check one request per backup tick, one beacon on hide and one request carrying every pending segment on leaving (`tests/js/tracker_test.cjs`).
 
 This was not observed in a real browser.
 
 ### Raw rows per student-hour
 
-Derived from the code (`tracker.js:249-260`, `321-330`): per flush, at most one `time` row and at most one `scroll` row (only when the depth went up), plus one row per click and, if enabled, one row per rage burst or dead click. With the default 60 s interval, one hour of continuous activity on one page gives at most 60 `time` rows and at most 60 `scroll` rows, plus clicks. The 80 rows per student-hour used in the measurements are a synthetic mix, not a measurement of real students.
+Derived from the code: per segment, at most one `time` row and at most one `scroll` row (only when the depth went up), plus, if enabled, one row per rage burst or dead click. Clicks add no rows. A segment is sealed at each backup send (every 60 s by default) only when something new was measured, and on leaving the page, so one hour of continuous activity on one page gives at most 60 `time` rows and 60 `scroll` rows, and a short visit gives one of each. The 80 rows per student-hour used in the measurements are a synthetic mix, not a measurement of real students.
 
 ### Storage estimate
 
@@ -331,7 +332,7 @@ Follow-up messages and the weekly summary are handed to Moodle's `message_send()
 - *All users in a course*: deletes the course's `logs`, `daily` and `intrecip` rows and all its snapshot and revision rows. The course's `interventions` rows are kept, because they hold counts and no message text, and their `senderid` is set to 0 (`provider.php:404-436`, `classes/local/userdata.php:125-134`).
 - *Consent withdrawal* (`classes/task/consent_withdrawn_adhoc.php`) walks every course with the user's data, including courses where the user only sent follow-ups (`userdata.php:142-174`), and with "delete" chosen applies the same per-user deletion there.
 
-`hourly`, `frustkind`, `snap` and `catsnap` hold no user ids and are not declared.
+`hourly`, `snap` and `catsnap` hold no user ids and are not declared.
 
 ## Uninstall
 

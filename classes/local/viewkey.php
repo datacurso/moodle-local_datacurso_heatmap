@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Snapshot window identity: a viewkey is either a relative id
  * (`last7`, `last30`, `last90`, `prev7`, `prev30`, `prev90`, `start180`) or a custom

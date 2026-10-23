@@ -20,7 +20,7 @@ namespace local_datacurso_heatmap\local;
  * Input validation and HTTP status-code mapping for ajax/snapshot_status.php. The
  * logic lives here so the mapping can be unit-tested: that
  * AJAX_SCRIPT entry point cannot itself be bootstrapped inside PHPUnit, the same constraint
- * documented on {@see \local_datacurso_heatmap\snapshot_status_guard_test}).
+ * documented on {@see \local_datacurso_heatmap\local\snapshot_status_guard_test}).
  *
  * Status codes:
  * - 401: not logged in / expired session ({@see \require_login_exception} and its subclass

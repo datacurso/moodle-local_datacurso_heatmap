@@ -44,8 +44,7 @@ class datacurso_provider {
      *                        {@see \local_datacurso_heatmap\local\findings::compute()}. Empty when
      *                        none were computed by the caller.
      * @return string|null Plain-text analysis; null means intentionally unimplemented.
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") Intentional stub: the signature is the
-     *      extension point and is fixed, so the parameters are unused until an implementation exists.
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- intentional stub with a fixed signature.
      */
     public function get_course_analysis(int $courseid, array $heatmapdata, array $findings = []): ?string {
         // Intentionally empty: inject the proprietary DataCurso IA integration here. $findings is
