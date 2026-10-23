@@ -98,9 +98,10 @@ final class state {
             $params = [];
             $index = 0;
             foreach ($update as $name => $value) {
-                $cases .= " WHEN :name{$index} THEN :value{$index}";
+                // An integer literal, not a bound parameter: PostgreSQL types a CASE of bound
+                // parameters as text and refuses to store it in the bigint column.
+                $cases .= " WHEN :name{$index} THEN " . (int) $value;
                 $params['name' . $index] = $name;
-                $params['value' . $index] = (int) $value;
                 $index++;
             }
             [$insql, $inparams] = $DB->get_in_or_equal(array_keys($update), SQL_PARAMS_NAMED, 'setname');
