@@ -47,17 +47,14 @@ final class setting_configtext_validated_test extends \advanced_testcase {
     /**
      * A value the validator rejects is never written to config; the setting reports the error.
      *
-     * `aggretentiondays` is a real, registered admin_setting (settings.php), so a fresh
-     * site already has `admin_apply_default_settings()`'s own default (365,
-     * {@see config::DEFAULT_AGGREGATE_RETENTION_DAYS}) written to config from install -- this test
-     * predates that registration ever actually running through PHPUnit and assumed "never written to config" meant
-     * `get_config()` returns false/unset. The
-     * correct assertion is that a rejected write leaves the value exactly where it already was
-     * (the real default), never advancing to the rejected one.
+     * The test stores the default itself (365, {@see config::DEFAULT_AGGREGATE_RETENTION_DAYS})
+     * first: whether install already wrote it depends on how the test site was built, and a fresh
+     * CI site has nothing stored. A rejected write must leave that stored value unchanged.
      */
     public function test_rejected_value_is_not_saved(): void {
         $this->resetAfterTest();
         set_config('retentiondays', 14, 'local_datacurso_heatmap');
+        set_config('aggretentiondays', config::DEFAULT_AGGREGATE_RETENTION_DAYS, 'local_datacurso_heatmap');
         $setting = $this->make_aggretentiondays_setting();
 
         $error = $setting->write_setting('5');

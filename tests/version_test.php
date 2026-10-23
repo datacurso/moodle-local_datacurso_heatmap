@@ -35,7 +35,10 @@ final class version_test extends \advanced_testcase {
         $this->assertSame('local_datacurso_heatmap', $plugin->component);
         $this->assertSame('1.0.2', $plugin->release);
         $this->assertSame(MATURITY_STABLE, $plugin->maturity);
-        $this->assertSame(2026101700, $plugin->version);
+        // The build number moves with every bump, so only its format and lower bound are pinned.
+        $this->assertIsInt($plugin->version);
+        $this->assertMatchesRegularExpression('/^20\d{8}$/', (string) $plugin->version);
+        $this->assertGreaterThanOrEqual(2026101700, $plugin->version);
         $this->assertSame(2024100700, $plugin->requires);
         $this->assertSame([405, 501], $plugin->supported);
     }
