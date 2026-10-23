@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Single source of truth for admin-configurable per-course/per-category heatmap availability.
  *
@@ -110,7 +108,8 @@ final class availability {
      *
      * @param bool $inc Whether the course id is in the course card's id list.
      * @param bool $ink Whether the course's category path intersects the category card's id list.
-     * @param array{cmode:string,cids:int[],kmode:string,kids:int[]} $rules Effective rules.
+     * @param array $rules Effective rules.
+     *      Shape: array{cmode:string,cids:int[],kmode:string,kids:int[]}.
      * @return bool True if the course is available.
      */
     public static function evaluate(bool $inc, bool $ink, array $rules): bool {
@@ -248,8 +247,9 @@ final class availability {
      * text for the same state -- both are checked against the same
      * `tests/fixtures/availability_summary_cases.json` fixture.
      *
-     * @param ?array{cmode:string,cids:int[],kmode:string,kids:int[]} $rules Rules to describe, or the
+     * @param array|null $rules Rules to describe, or the
      *      current effective ones when omitted.
+     *      Shape: array{cmode:string,cids:int[],kmode:string,kids:int[]}.
      * @param string[] $labels Category labels for the category card, in id order (used only when the
      *      category card is restricted).
      * @return array<array{key:string,a:?array}> Ordered summary line descriptors.

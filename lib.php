@@ -21,7 +21,6 @@
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Include the tracker only in a course view or one of its activity pages.
@@ -33,6 +32,10 @@ function local_datacurso_heatmap_inject_tracker(): void {
     global $COURSE, $PAGE, $USER;
 
     if (during_initial_install() || !isloggedin() || isguestuser() || empty($COURSE->id) || $COURSE->id == SITEID) {
+        return;
+    }
+    // A "Log in as" session is someone else acting as the student: never record it as theirs.
+    if (\core\session\manager::is_loggedinas()) {
         return;
     }
     if (!\local_datacurso_heatmap\local\config::is_enabled()) {
@@ -57,9 +60,11 @@ function local_datacurso_heatmap_inject_tracker(): void {
     }
 
     $context = context_course::instance($COURSE->id);
-    if (is_role_switched($COURSE->id) || !is_enrolled($context, $USER, '', true) ||
+    if (
+        is_role_switched($COURSE->id) || !is_enrolled($context, $USER, '', true) ||
             !has_capability('local/datacurso_heatmap:track', $context) ||
-            has_capability('local/datacurso_heatmap:viewreport', $context)) {
+            has_capability('local/datacurso_heatmap:viewreport', $context)
+    ) {
         return;
     }
 
@@ -75,6 +80,8 @@ function local_datacurso_heatmap_inject_tracker(): void {
     $PAGE->requires->js_call_amd('local_datacurso_heatmap/tracker', 'init', [[
         'courseid' => (int)$COURSE->id,
         'cmid' => (int)$cm->id,
+        // Only keys the browser-side copy of unsent summaries; the server never trusts it.
+        'userid' => (int)$USER->id,
         'sesskey' => sesskey(),
         'endpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/save_batch.php'))->out(false),
         'interval' => \local_datacurso_heatmap\local\config::flush_interval() * 1000,
@@ -112,7 +119,8 @@ function local_datacurso_heatmap_extend_navigation_course(
 }
 
 /**
- * Add the institutional view to a category's own settings navigation. Off entirely while the kill switch is off, or for anyone without
+ * Add the institutional view to a category's own settings navigation. Off entirely while the kill switch is off, or
+ * for anyone without
  * {@see \local_datacurso_heatmap\local\institutional\rollup::CAPABILITY} in that category context
  * -- which, until the release commit registers the capability, is nobody: {@see has_capability()}
  * returns false for an unknown capability, so this node stays hidden pre-release without any extra

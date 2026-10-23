@@ -37,10 +37,11 @@
             "to": "2026-09-25", "capped": false, "href": "/local/datacurso_heatmap/view.php?...", "last": false}],
         "allcapped": false,
         "rangelabel": "27 Aug – 25 Sep",
+        "maxnote": "This tab shows at most 31 days.",
         "fromval": "2026-08-27",
         "toval": "2026-09-25",
         "periodname": "mapperiodpick",
-        "summarytext": "Showing: 27 Aug – 25 Sep · All participants",
+        "summarytext": "27 Aug – 25 Sep · All participants",
         "reseturl": "/local/datacurso_heatmap/view.php?courseid=2#dchm-tab=map",
         "hascohort": true,
         "cohortoptions": [{"value": "all", "label": "All", "selected": true, "inputid": "dchm-map-cohort-all"}],
@@ -119,6 +120,7 @@
                 <button type="submit" class="btn btn-primary btn-sm local-datacurso-heatmap-applyrange-btn">{{#str}}period:applyrange, local_datacurso_heatmap{{/str}}</button>
             </div>
             {{#rangeclamped}}<p class="alert alert-info py-1 px-2 mb-0" role="status" data-region="range-clamped-notice">{{clampednotice}}</p>{{/rangeclamped}}
+            {{#maxnote}}<p class="small text-muted mb-1" data-region="period-max-note">{{maxnote}}</p>{{/maxnote}}
             <p class="local-datacurso-heatmap-periodpresetlinks small" data-region="period-preset-links">
                 {{#periodpresets}}<a href="{{href}}" class="local-datacurso-heatmap-periodpresetlink"
                     data-region="period-preset-link" data-from="{{from}}" data-to="{{to}}">{{label}}</a>{{^last}} · {{/last}}{{/periodpresets}}
@@ -231,7 +233,6 @@
     {{/hasmetric}}
 
     <noscript>
-        <style>.local-datacurso-heatmap-customrange { display: flex !important; }</style>
         <button type="submit" class="btn btn-primary mt-2">{{#str}}applyfilters, local_datacurso_heatmap{{/str}}</button>
     </noscript>
 

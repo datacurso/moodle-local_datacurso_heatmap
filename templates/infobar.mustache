@@ -23,7 +23,6 @@
 
     Example context (json):
     {
-        "schemaready": true,
         "freshnesstext": "Updated 3 minutes ago.",
         "freshnessstale": false,
         "refreshurl": "/local/datacurso_heatmap/ajax/refresh.php",
@@ -36,26 +35,21 @@
         "from": "2026-08-27",
         "to": "2026-09-25",
         "groupid": 0,
-        "mapfilters": {"tabname": "map", "formid": "dchm-map-filters-form",
-            "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map", "exportdisabled": false}
+        "mapfilters": {"tabname": "map",
+            "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map&sesskey=example", "exportdisabled": false}
     }
 }}
 <aside class="local-datacurso-heatmap-infobar" data-region="infobar" aria-label="{{#str}}infobar:heading, local_datacurso_heatmap{{/str}}">
     <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-statuscard" data-region="status-section">
-        {{^schemaready}}
-            <p class="alert alert-info" role="status">{{#str}}health:warning:schemapending, local_datacurso_heatmap{{/str}}</p>
-        {{/schemaready}}
         {{#logstorepartial}}
             <p class="alert alert-warning" role="status">{{#str}}health:warning:nologstore, local_datacurso_heatmap{{/str}}</p>
         {{/logstorepartial}}
         <div class="local-datacurso-heatmap-freshness" data-region="freshness">
             <span data-region="freshness-text">{{freshnesstext}}</span>
-            {{#schemaready}}
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-region="refresh-button"
-                    data-endpoint="{{refreshurl}}" data-sesskey="{{sesskey}}" data-courseid="{{courseid}}">
-                    {{#str}}refreshnow, local_datacurso_heatmap{{/str}}
-                </button>
-            {{/schemaready}}
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-region="refresh-button"
+                data-endpoint="{{refreshurl}}" data-sesskey="{{sesskey}}" data-courseid="{{courseid}}">
+                {{#str}}refreshnow, local_datacurso_heatmap{{/str}}
+            </button>
             <span class="small text-muted" data-region="refresh-status" role="status" aria-live="polite"></span>
         </div>
         {{#freshnessstale}}

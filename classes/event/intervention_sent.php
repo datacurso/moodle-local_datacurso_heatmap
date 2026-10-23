@@ -16,11 +16,10 @@
 
 namespace local_datacurso_heatmap\event;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Fired once a teacher/manager sends a follow-up intervention, strictly AFTER the
- * intervention/intrecip rows are committed and outside any DB transaction -- see {@see \local_datacurso_heatmap\local\intervention::send()}.
+ * intervention/intrecip rows are committed and outside any DB transaction -- see
+ * {@see \local_datacurso_heatmap\local\intervention::send()}.
  *
  * Carries no recipient identities at all: `other.recipientcount` is the only headcount, matching
  * every other aggregate-only surface this plugin exposes.
@@ -39,6 +38,25 @@ final class intervention_sent extends \core\event\base {
         $this->data['crud'] = 'c';
         $this->data['edulevel'] = self::LEVEL_TEACHING;
         $this->data['objecttable'] = 'local_datacurso_heatmap_interventions';
+    }
+
+    /**
+     * The intervention row is not part of course backups: its id is not mapped on restore.
+     *
+     * @return array
+     */
+    public static function get_objectid_mapping(): array {
+        return ['db' => 'local_datacurso_heatmap_interventions', 'restore' => self::NOT_MAPPED];
+    }
+
+    /**
+     * The target activity maps to the restored course module; the criterion and the headcount
+     * are plain values.
+     *
+     * @return array
+     */
+    public static function get_other_mapping(): array {
+        return ['cmid' => ['db' => 'course_modules', 'restore' => 'course_module']];
     }
 
     /**

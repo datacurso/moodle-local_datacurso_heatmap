@@ -16,6 +16,8 @@
 
 namespace local_datacurso_heatmap;
 
+use local_datacurso_heatmap\task\course_data_purge_adhoc;
+
 /**
  * Verify that course deletion cannot orphan personal interaction data.
  *
@@ -23,6 +25,7 @@ namespace local_datacurso_heatmap;
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \local_datacurso_heatmap\observer
+ * @covers \local_datacurso_heatmap\task\course_data_purge_adhoc
  */
 final class observer_test extends \advanced_testcase {
     /**
@@ -38,11 +41,10 @@ final class observer_test extends \advanced_testcase {
             'courseid' => $courseid,
             'userid' => $userid,
             'cmid' => null,
-            'eventid' => sprintf('00000000-0000-4000-8000-%012d', $courseid),
-            'event_type' => 'scroll',
-            'element_selector' => 'course-content',
-            'value' => 25,
+            'visitid' => sprintf('00000000-0000-4000-8000-%012d', $courseid),
+            'maxscroll' => 25,
             'timecreated' => time(),
+            'timemodified' => time(),
         ]);
     }
 
@@ -85,11 +87,13 @@ final class observer_test extends \advanced_testcase {
             'groupid' => 0,
             'hourstart' => $hour,
             'activeusers' => 1,
-            'seconds' => 30,
         ]);
     }
 
-    /** Course deletion cascades to daily and hourly aggregates, scoped to that course only. */
+    /**
+     * Course deletion cascades to daily and hourly aggregates, scoped to that course only, once the
+     * background purge has run.
+     */
     public function test_course_deleted_cascades_to_daily_and_hourly(): void {
         global $DB;
         $this->resetAfterTest();
@@ -111,6 +115,7 @@ final class observer_test extends \advanced_testcase {
         $this->assertTrue(delete_course($course, false));
 
         observer::course_deleted($event);
+        $this->runAdhocTasks(course_data_purge_adhoc::class);
 
         $this->assertEquals(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
         $this->assertEquals(0, $DB->count_records('local_datacurso_heatmap_hourly', ['courseid' => $course->id]));
@@ -118,42 +123,9 @@ final class observer_test extends \advanced_testcase {
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_hourly', ['courseid' => $othercourse->id]));
     }
 
-    /** On a pre-upgrade site without the daily/hourly schema, the observer still removes logs. */
-    public function test_course_deleted_noops_gracefully_without_daily_hourly_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $dbman = $DB->get_manager();
-        $dailytable = new \xmldb_table('local_datacurso_heatmap_daily');
-        $hourlytable = new \xmldb_table('local_datacurso_heatmap_hourly');
-        $dbman->drop_table($dailytable);
-        $dbman->drop_table($hourlytable);
-
-        try {
-            $generator = $this->getDataGenerator();
-            $student = $generator->create_user();
-            $course = $generator->create_course();
-            $this->create_log($course->id, $student->id);
-            $event = \core\event\course_deleted::create([
-                'objectid' => $course->id,
-                'courseid' => $course->id,
-                'context' => \context_course::instance($course->id),
-                'other' => ['fullname' => $course->fullname],
-            ]);
-            $this->assertTrue(delete_course($course, false));
-
-            observer::course_deleted($event);
-
-            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
-        } finally {
-            // MySQL/MariaDB DDL implicitly commits, so PHPUnit's per-test transaction rollback
-            // cannot undo drop_table(): restore both tables so later tests are unaffected.
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_daily');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_hourly');
-        }
-    }
-
-    /** Real course deletion dispatches the registered observer and preserves other courses. */
+    /**
+     * Real course deletion dispatches the registered observer and preserves other courses.
+     */
     public function test_delete_course_removes_only_its_interactions(): void {
         global $DB;
         $this->resetAfterTest();
@@ -169,6 +141,7 @@ final class observer_test extends \advanced_testcase {
         $contextid = \context_course::instance($course->id)->id;
 
         $this->assertTrue(delete_course($course, false));
+        $this->runAdhocTasks(course_data_purge_adhoc::class);
 
         $this->assertFalse($DB->record_exists('context', ['id' => $contextid]));
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
@@ -176,7 +149,9 @@ final class observer_test extends \advanced_testcase {
         $this->assertEquals(1, $DB->count_records('local_datacurso_heatmap_logs'));
     }
 
-    /** The observer remains safe to retry without a live course/context lookup. */
+    /**
+     * The observer remains safe to retry without a live course/context lookup.
+     */
     public function test_course_deleted_observer_is_idempotent_after_context_removal(): void {
         global $DB;
         $this->resetAfterTest();
@@ -197,9 +172,67 @@ final class observer_test extends \advanced_testcase {
 
         observer::course_deleted($event);
         observer::course_deleted($event);
+        $this->assertSame(1, $DB->count_records('task_adhoc', ['classname' => '\\' . course_data_purge_adhoc::class]));
+        $this->runAdhocTasks(course_data_purge_adhoc::class);
 
         $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
         $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['id' => $kept]));
+    }
+
+    /**
+     * Deleting a course never deletes its visits and daily rows inside the deletion itself: the
+     * observer only queues the background purge, so the deletion page does not wait for it and no
+     * single statement holds the tables locked.
+     */
+    public function test_course_deleted_defers_the_bulk_purge(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $student = $generator->create_user();
+        $course = $generator->create_course();
+        $this->create_log($course->id, $student->id);
+        $this->create_daily($course->id, $student->id);
+
+        $this->assertTrue(delete_course($course, false));
+
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
+        $this->assertTrue($DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $tasks = \core\task\manager::get_adhoc_tasks(course_data_purge_adhoc::class);
+        $this->assertCount(1, $tasks);
+        $this->assertEquals($course->id, reset($tasks)->get_custom_data()->courseid);
+    }
+
+    /**
+     * The purge deletes by bounded batches and stops at its deadline; the task queues itself
+     * again until nothing of the course is left.
+     */
+    public function test_purge_runs_in_batches_until_done(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $other = $generator->create_course();
+        for ($i = 0; $i < 5; $i++) {
+            $this->create_daily($course->id, (int) $generator->create_user()->id);
+        }
+        $this->create_daily($other->id, (int) $generator->create_user()->id);
+
+        // A deadline already passed still deletes one batch, then reports that work is left.
+        $this->assertFalse(course_data_purge_adhoc::purge((int) $course->id, time() - 1, 2));
+        $this->assertSame(3, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $this->assertTrue(course_data_purge_adhoc::purge((int) $course->id, time() + 60, 2));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $other->id]));
+
+        // The task requeues itself while work is left: the visits go in the first batch, the
+        // daily row is left for the next run.
+        $this->create_log((int) $course->id, (int) $generator->create_user()->id);
+        $this->create_daily($course->id, (int) $generator->create_user()->id);
+        $task = new course_data_purge_adhoc();
+        $task->set_custom_data(['courseid' => (int) $course->id, 'deadline' => -1]);
+        $task->execute();
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(course_data_purge_adhoc::class));
     }
 
     /**
@@ -213,11 +246,13 @@ final class observer_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_snap', (object) [
             'courseid' => $courseid, 'groupid' => 0, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
             'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
-            'payload' => '{"v":1,"data":[]}', 'builtat' => time(), 'buildms' => 0,
+            'payload' => '{"v":1,"data":[]}', 'builtat' => time(),
         ]);
     }
 
-    /** Report-snapshots: course deletion also removes its snapshot and revision rows, only its own. */
+    /**
+     * Report-snapshots: course deletion also removes its snapshot and revision rows, only its own.
+     */
     public function test_course_deleted_cascades_to_snapshots_and_revision(): void {
         global $DB;
         $this->resetAfterTest();
@@ -244,32 +279,11 @@ final class observer_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $othercourse->id]));
     }
 
-    /** Without the snapshot schema (pre-bump live site), course deletion still works. */
-    public function test_course_deleted_noops_gracefully_without_snapshot_schema(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $dbman = $DB->get_manager();
-        foreach (['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev'] as $name) {
-            $dbman->drop_table(new \xmldb_table($name));
-        }
-
-        try {
-            $generator = $this->getDataGenerator();
-            $student = $generator->create_user();
-            $course = $generator->create_course();
-            $this->create_log($course->id, $student->id);
-
-            $this->assertTrue(delete_course($course, false));
-
-            $this->assertFalse($DB->record_exists('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
-        } finally {
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_snap');
-            $this->restore_table_from_install_xml('local_datacurso_heatmap_crev');
-        }
-    }
-
-    /** Recreate a plugin table from db/install.xml after a test intentionally dropped it. */
+    /**
+     * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
+     *
+     * @param string $tablename Table name, without prefix.
+     */
     private function restore_table_from_install_xml(string $tablename): void {
         global $DB;
         $dbman = $DB->get_manager();

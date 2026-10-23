@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\event;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Fired once a manager successfully downloads an institutional export (institutional-view spec
  * "export (MODIFIED) / Institutional export"). Read-only (`crud` 'r'): a download changes nothing.

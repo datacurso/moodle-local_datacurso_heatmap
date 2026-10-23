@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Renders a neutral {@see document} into a real PDF file using {@see \pdf} (TCPDF) primitives:
  * Cell/MultiCell only, never writeHTML. A4 landscape, a repeated column-header row on
@@ -59,7 +57,7 @@ final class pdf_writer {
      * @return void
      */
     public static function write(document $document, string $path): void {
-        // \pdf (TCPDF wrapper) is a legacy global core never autoloads; pull it in explicitly,
+        // Note: \pdf (TCPDF wrapper) is a legacy global core never autoloads; pull it in explicitly,
         // same convention as {@see workbook::require_core_library()}.
         global $CFG;
         require_once($CFG->libdir . '/pdflib.php');
@@ -245,7 +243,8 @@ final class pdf_writer {
      * printable width. A caller that passes literal mm values summing to {@see self::PAGE_WIDTH_MM}
      * (e.g. the calendar's own 25 + 24 x 10.5) gets those EXACT widths back unchanged.
      *
-     * @param array<int, array{label: string, width: float, weight: float}> $columns Section columns.
+     * @param array $columns Section columns.
+     *      Shape: array<int, array{label: string, width: float, weight: float}>.
      * @return float[] Width in mm, keyed by column index.
      */
     private static function column_widths(array $columns): array {

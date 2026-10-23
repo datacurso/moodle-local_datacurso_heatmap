@@ -98,8 +98,6 @@ $PAGE->set_pagelayout('report');
 $PAGE->set_title(get_string('reporttitle', 'local_datacurso_heatmap'));
 $PAGE->set_heading(format_string($course->fullname));
 
-$schemaready = $DB->get_manager()->table_exists('local_datacurso_heatmap_state');
-
 $cmpdata = tab_data::load($state, 'compare', $pendingsince);
 $fnddata = tab_data::load($state, 'findings', $pendingsince);
 $caldata = tab_data::load($state, 'calendar', $pendingsince);
@@ -171,7 +169,8 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     $summary = implode(' · ', array_values(array_filter([
         $periodctx['rangelabel'],
         $tab['cohort'] !== null ? $cohortlabels[$tab['cohort']] : null,
-        ($groupctx['hasgroups'] && $tab['group']['groupid'] && $groupctx['selectedname'] !== null) ? $groupctx['selectedname'] : null,
+        ($groupctx['hasgroups'] && $tab['group']['groupid'] && $groupctx['selectedname'] !== null)
+            ? $groupctx['selectedname'] : null,
     ], fn($value) => $value !== null && $value !== '')));
     $comparectx = null;
     if ($tabname === 'compare') {
@@ -189,14 +188,21 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     $privacynote = $noaccess ? null : report_page::privacy_note($course->id, (int) $tab['group']['groupid']);
 
     $filters[$tabname] = filters_context::tabfilters(
-        $prefix, $tabname, $formurl, $courseid,
+        $prefix,
+        $tabname,
+        $formurl,
+        $courseid,
         filters_context::hidden_fields($allparams, $tabownkeys, $prefix),
-        $periodctx, $tab['dates']['from'], $tab['dates']['to'],
+        $periodctx,
+        $tab['dates']['from'],
+        $tab['dates']['to'],
         filters_context::reset_url($courseid, $allparams, $tabownkeys, $prefix, $tabname),
         $summary,
         $cohortctx,
         ['hasgroups' => $groupctx['hasgroups'], 'options' => $groupctx['options'], 'nogroups' => $groupctx['nogroups']],
-        $tabname === 'map', $comparectx, $tabname === 'calendar',
+        $tabname === 'map',
+        $comparectx,
+        $tabname === 'calendar',
         filters_context::range_bounds($tab['dates']['to'], $tab['maxdays']),
         $privacynote,
         // Report-export: the "Descargar" card is disabled while this tab is pending or not
@@ -210,7 +216,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
 
 // Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
 // report_page replaces it with "Datos de hace X" from the oldest snapshot actually served.
-$lastrun = $schemaready ? state::get('lastrun', 0) : 0;
+$lastrun = state::get('lastrun', 0);
 $logstoreenabled = logstore::is_enabled();
 $freshnesstext = $lastrun
     ? get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $lastrun))
@@ -226,7 +232,6 @@ $template = [
     'sesskey' => sesskey(),
     'analysis' => $analysis,
     'analysissubmitted' => $analysissubmitted,
-    'schemaready' => $schemaready,
     'freshnesstext' => $freshnesstext,
     'refreshurl' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh.php'))->out(false),
     'logstorepartial' => !$logstoreenabled,

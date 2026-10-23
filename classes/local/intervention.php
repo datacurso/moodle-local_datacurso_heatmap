@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Intervention candidate lists and the send/revalidation pipeline.
  *
@@ -40,6 +38,25 @@ final class intervention {
 
     /** @var string[] Every criterion id implemented. */
     public const VALID_CRITERIA = [self::CRITERION_NOTVIEWED];
+
+    /** @var int Maximum subject length, in characters. */
+    public const MAX_SUBJECT_LENGTH = 255;
+
+    /** @var int Maximum message length, in characters. */
+    public const MAX_BODY_LENGTH = 4000;
+
+    /**
+     * @var string[] Error codes the send endpoint may return to the browser, each with its own
+     *      message there; any other error is reported as a generic invalid request.
+     */
+    public const CLIENT_ERRORCODES = [
+        'interventioncooldown',
+        'toomanyinterventionstoday',
+        'toomanyinterventionrecipients',
+        'nointerventionrecipients',
+        'invalidinterventionmessage',
+        'interventionmessagetoolong',
+    ];
 
     /** @var int Maximum user ids bound in one IN clause (MSSQL/Oracle parameter limits). */
     private const CHUNK = 1000;
@@ -93,7 +110,7 @@ final class intervention {
     /**
      * Build the candidate recipient list for a course/cm/criterion, intersected with the trackable
      * population, the requested group and (for separate groups) the calling teacher's own
-     * accessible groups.
+     * accessible groups. A population under {@see config::min_cohort_size()} yields no candidates.
      *
      * @param \stdClass $course Course record.
      * @param int $cmid Course module id the criterion is evaluated against; must be a real
@@ -122,11 +139,16 @@ final class intervention {
             throw new \moodle_exception('invalidinterventiontarget', 'local_datacurso_heatmap');
         }
 
-        // report::group_filter() enforces the exact same "separate groups + no accessallgroups"
+        // Note: report::group_filter() enforces the exact same "separate groups + no accessallgroups"
         // restriction the report itself already applies, and throws on a group id the teacher
         // cannot see -- reused here rather than re-implemented.
         $filter = report::group_filter($course, $groupid);
         if ($filter['empty']) {
+            return [];
+        }
+        // The report suppresses a population under the minimum group size (k-anonymity); naming
+        // its students here would reveal exactly what the report hides.
+        if (count(population::trackable_userids($course->id, $filter['groupid'])) < config::min_cohort_size()) {
             return [];
         }
 
@@ -143,6 +165,26 @@ final class intervention {
         }
         usort($out, fn(array $left, array $right): int => strcoll($left['fullname'], $right['fullname']));
         return $out;
+    }
+
+    /**
+     * Default subject and body offered to the teacher, as plain text (the message is sent as
+     * FORMAT_PLAIN and its HTML version is escaped once with s()).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Target course module id.
+     * @return array{subject: string, body: string}
+     */
+    public static function default_texts(\stdClass $course, int $cmid): array {
+        $modinfo = get_fast_modinfo($course);
+        $activityname = isset($modinfo->cms[$cmid]) ? names::cm($modinfo->cms[$cmid]) : '';
+        return [
+            'subject' => get_string('intervention:defaultsubject', 'local_datacurso_heatmap', $activityname),
+            'body' => get_string('intervention:defaultbody', 'local_datacurso_heatmap', (object) [
+                'activity' => $activityname,
+                'course' => names::course($course),
+            ]),
+        ];
     }
 
     /**
@@ -175,7 +217,7 @@ final class intervention {
 
     /**
      * "Has not opened this activity yet": trackable population minus every student with any reach
-     * signal (views/seconds/clicks, same signal {@see report::fold_matrix_rows()} folds into
+     * signal (views/seconds/clicks, same signal {@see report::fold_matrix_rows_multi()} folds into
      * `reach`) on this cmid within the window. Queried directly against
      * `local_datacurso_heatmap_daily` rather than {@see report::matrix()} (whose folded output never
      * carries individual userids by design) -- the same per-user query shape
@@ -196,14 +238,7 @@ final class intervention {
         if (!$trackable) {
             return [];
         }
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            // Pre-P0-upgrade site: no aggregate to check reach against, so nobody can be said to
-            // have "not viewed" it from this data source. Safer to return no candidates than a
-            // false positive for every trackable user.
-            return [];
-        }
-
-        // Same pattern as report::compute_matrix(): no `userid IN (...)` (an unbounded trackable
+        // Same pattern as report::compute_matrix_multi(): no `userid IN (...)` (an unbounded trackable
         // population would exceed MSSQL's ~2100-parameter limit and Oracle's 1000-item IN limit).
         // Filter by courseid/cmid/day range only and intersect with the trackable population in
         // PHP while reading the recordset.
@@ -242,7 +277,8 @@ final class intervention {
      * @param int[] $selectedids Recipient user ids the teacher left checked in the modal.
      * @param string $subject Message subject, plain text.
      * @param string $body Message body, plain text.
-     * @return array{interventionid:int,sent:int} How many recipients actually received the message.
+     * @return array{interventionid:int,sent:int,nextallowed:int} How many recipients received the message,
+     *      and when the next send is possible.
      */
     public static function send(
         \stdClass $course,
@@ -264,6 +300,12 @@ final class intervention {
         if ($subject === '' || $body === '') {
             throw new \moodle_exception('invalidinterventionmessage', 'local_datacurso_heatmap');
         }
+        if (\core_text::strlen($subject) > self::MAX_SUBJECT_LENGTH || \core_text::strlen($body) > self::MAX_BODY_LENGTH) {
+            throw new \moodle_exception('interventionmessagetoolong', 'local_datacurso_heatmap', '', (object) [
+                'subject' => self::MAX_SUBJECT_LENGTH,
+                'body' => self::MAX_BODY_LENGTH,
+            ]);
+        }
 
         // Full server-side revalidation: recompute the candidate set NOW, from scratch, and
         // intersect with what the teacher left selected -- never trust the client's own list of
@@ -276,8 +318,12 @@ final class intervention {
             throw new \moodle_exception('nointerventionrecipients', 'local_datacurso_heatmap');
         }
         if (count($recipientids) > config::intervention_max_recipients()) {
-            throw new \moodle_exception('toomanyinterventionrecipients', 'local_datacurso_heatmap',
-                '', config::intervention_max_recipients());
+            throw new \moodle_exception(
+                'toomanyinterventionrecipients',
+                'local_datacurso_heatmap',
+                '',
+                config::intervention_max_recipients()
+            );
         }
 
         self::check_rate_limits($course->id, $cmid, $criterion);
@@ -292,6 +338,7 @@ final class intervention {
         }
 
         $interventionid = null;
+        $sentat = time();
         $transaction = $DB->start_delegated_transaction();
         try {
             $interventionid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
@@ -302,7 +349,7 @@ final class intervention {
                 'senderid' => $USER->id,
                 'recipientcount' => count($recipientids),
                 'returnedcount' => null,
-                'timecreated' => time(),
+                'timecreated' => $sentat,
                 'closedat' => null,
             ]);
             foreach ($recipientids as $userid) {
@@ -353,7 +400,11 @@ final class intervention {
             ],
         ])->trigger();
 
-        return ['interventionid' => (int) $interventionid, 'sent' => $sent];
+        return [
+            'interventionid' => (int) $interventionid,
+            'sent' => $sent,
+            'nextallowed' => $sentat + config::intervention_cooldown_seconds(),
+        ];
     }
 
     /**
@@ -368,10 +419,6 @@ final class intervention {
      */
     private static function check_rate_limits(int $courseid, int $cmid, string $criterion): void {
         global $DB, $USER;
-
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_interventions')) {
-            return;
-        }
 
         $cooldownsince = time() - config::intervention_cooldown_seconds();
         $recent = $DB->record_exists_select(
@@ -395,33 +442,54 @@ final class intervention {
     }
 
     /**
-     * Closed (7-day window elapsed) interventions for a course, grouped by cmid, most recent
-     * first: the raw material for the report's own "N contactados -> M volvieron" display. Carries
-     * no per-recipient identity at all (the `intrecip` rows are already gone by the time an
-     * intervention is closed), only `recipientcount`/`returnedcount`.
+     * Every intervention of a course, grouped by cmid, most recent first: the report's own
+     * "N contacted -> M came back" display. A closed one (7-day window elapsed) carries its final
+     * `returnedcount`; an open one the recipients who came back so far, counted from its
+     * transitory `intrecip` rows. Aggregate counts only, never a recipient identity.
      *
      * @param int $courseid Course id.
-     * @return array<int,array{recipientcount:int,returnedcount:int,closedat:int}[]> Keyed by cmid.
+     * @return array<int,array{recipientcount:int,returnedcount:int,open:bool,timecreated:int,closedat:?int}[]>
+     *      Keyed by cmid.
      */
     public static function history_for_course(int $courseid): array {
         global $DB;
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_interventions')) {
-            return [];
-        }
-        $records = $DB->get_records_select(
-            'local_datacurso_heatmap_interventions',
-            'courseid = :courseid AND closedat IS NOT NULL',
-            ['courseid' => $courseid],
-            'timecreated DESC'
-        );
+        $sql = "SELECT i.id, i.cmid, i.recipientcount, i.returnedcount, i.timecreated, i.closedat,
+                       (SELECT COUNT(1) FROM {local_datacurso_heatmap_intrecip} r
+                         WHERE r.interventionid = i.id AND r.returnedat IS NOT NULL) AS returnedsofar
+                  FROM {local_datacurso_heatmap_interventions} i
+                 WHERE i.courseid = :courseid
+              ORDER BY i.timecreated DESC, i.id DESC";
         $out = [];
-        foreach ($records as $record) {
+        foreach ($DB->get_records_sql($sql, ['courseid' => $courseid]) as $record) {
+            $open = $record->closedat === null;
             $out[(int) $record->cmid][] = [
                 'recipientcount' => (int) $record->recipientcount,
-                'returnedcount' => (int) $record->returnedcount,
-                'closedat' => (int) $record->closedat,
+                'returnedcount' => $open ? (int) $record->returnedsofar : (int) $record->returnedcount,
+                'open' => $open,
+                'timecreated' => (int) $record->timecreated,
+                'closedat' => $open ? null : (int) $record->closedat,
             ];
         }
         return $out;
+    }
+
+    /**
+     * When the next intervention may be sent, per activity of a course, for the activities still
+     * inside the wait after their last send ({@see config::intervention_cooldown_seconds()}).
+     *
+     * @param int $courseid Course id.
+     * @return array<int,int> Cmid => Unix time of the next allowed send.
+     */
+    public static function next_allowed_for_course(int $courseid): array {
+        global $DB;
+        $wait = config::intervention_cooldown_seconds();
+        $records = $DB->get_records_sql_menu(
+            "SELECT cmid, MAX(timecreated)
+               FROM {local_datacurso_heatmap_interventions}
+              WHERE courseid = :courseid AND criterion = :criterion AND timecreated >= :since
+           GROUP BY cmid",
+            ['courseid' => $courseid, 'criterion' => self::CRITERION_NOTVIEWED, 'since' => time() - $wait]
+        );
+        return array_map(fn($last): int => (int) $last + $wait, $records);
     }
 }

@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * "Actualizar ahora": queues the same global incremental aggregation the scheduled task
  * runs, throttled to once per {@see self::THROTTLE_SECONDS} per course.

@@ -24,11 +24,12 @@ use local_datacurso_heatmap\output\institutional_page;
  * Institutional view policy guard:
  * nothing under classes/local/institutional, institutional.php, institutional_page.php or the
  * institutional templates may ever read teacher identity, and no rendered page may print one.
+ * This is a source and output policy guard, not a unit test of one class.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @coversNothing This is a source and output policy guard, not a unit test of one class.
+ * @coversNothing
  */
 final class no_teacher_ranking_test extends \advanced_testcase {
     /** @var string[] Forbidden patterns: any of these reading teacher/contact identity. */
@@ -36,7 +37,9 @@ final class no_teacher_ranking_test extends \advanced_testcase {
         'get_role_users', 'course_contacts', 'role_assignments', 'editingteacher', 'get_course_contacts',
     ];
 
-    /** Every institutional source and template file this change owns. */
+    /**
+     * Every institutional source and template file this change owns.
+     */
     private function institutional_files(): array {
         $root = __DIR__ . '/..';
         return array_merge(
@@ -87,9 +90,6 @@ final class no_teacher_ranking_test extends \advanced_testcase {
     public function test_rendered_page_contains_no_teacher_fullname(): void {
         global $PAGE;
         $this->resetAfterTest();
-        if (!\local_datacurso_heatmap\local\institutional\builder::schema_ready()) {
-            $this->markTestSkipped('catsnap table lands with the 0.10.0 release commit.');
-        }
         $category = $this->getDataGenerator()->create_category();
         $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
         $teacher = $this->getDataGenerator()->create_user(['firstname' => 'Zorglubovich', 'lastname' => 'McDistinctive']);
@@ -108,7 +108,10 @@ final class no_teacher_ranking_test extends \advanced_testcase {
 
         $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
             ->export_for_template($PAGE->get_renderer('core'));
-        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template('local_datacurso_heatmap/institutional', $data);
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
+            'local_datacurso_heatmap/institutional',
+            $data,
+        );
 
         $this->assertStringNotContainsString('Zorglubovich', $html);
         $this->assertStringNotContainsString('McDistinctive', $html);

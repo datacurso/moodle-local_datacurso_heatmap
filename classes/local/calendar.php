@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * 7x24 activity calendar: reads only from
  * `local_datacurso_heatmap_hourly`, which never carries userids — this class deals purely in
@@ -108,8 +106,14 @@ final class calendar {
             'population' => (int) $payload['population'],
             'timezone' => $timezone->getName(),
             'mode' => 'date',
-            'grid' => self::build_date_grid($rows, (int) $payload['start'], (int) $payload['end'], $timezone,
-                (int) $payload['coveredfrom'], $coveredto),
+            'grid' => self::build_date_grid(
+                $rows,
+                (int) $payload['start'],
+                (int) $payload['end'],
+                $timezone,
+                (int) $payload['coveredfrom'],
+                $coveredto
+            ),
         ];
     }
 
@@ -129,7 +133,8 @@ final class calendar {
      */
     public static function grid_payload(\stdClass $course, int $start, int $end, int $groupid = 0): array {
         // Report-snapshots: clamp BEFORE routing through snapshot::fetch(), never inside the
-        // uncached compute closure -- fetch()'s own custom-range classification (a custom range over MAX_INLINE_CUSTOM_DAYS always goes adhoc) must see the SAME
+        // uncached compute closure -- fetch()'s own custom-range classification (a custom range over
+        // MAX_INLINE_CUSTOM_DAYS always goes adhoc) must see the SAME
         // bounded window this method actually builds, or a raw caller skipping view.php's own
         // clamp (report::MAX_CALENDAR_RANGE_DAYS) would get routed to "always adhoc" for a range
         // that is, once clamped, well within the inline-compute limit.
@@ -137,11 +142,14 @@ final class calendar {
         if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
             $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
         }
-        if (!snapshot::available() && !snapshot::building()) {
-            return self::grid_payload_uncached($course, $start, $end, $groupid);
-        }
-        return snapshot::fetch('calgrid', $course, $start, $end, $groupid,
-            fn() => self::grid_payload_uncached($course, $start, $end, $groupid));
+        return snapshot::fetch(
+            'calgrid',
+            $course,
+            $start,
+            $end,
+            $groupid,
+            fn() => self::grid_payload_uncached($course, $start, $end, $groupid)
+        );
     }
 
     /**
@@ -155,10 +163,6 @@ final class calendar {
      */
     private static function grid_payload_uncached(\stdClass $course, int $start, int $end, int $groupid): array {
         global $DB;
-
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_hourly')) {
-            return ['available' => false, 'suppressed' => false, 'population' => 0];
-        }
 
         $population = count(population::trackable_userids($course->id, $groupid));
         if ($population < config::min_cohort_size()) {
@@ -225,11 +229,14 @@ final class calendar {
         if ($end - $start > self::MAX_RANGE_DAYS * DAYSECS) {
             $start = $end - self::MAX_RANGE_DAYS * DAYSECS;
         }
-        if (!snapshot::available() && !snapshot::building()) {
-            return self::daily_trend_uncached($course, $start, $end, $groupid);
-        }
-        return snapshot::fetch('caltrend', $course, $start, $end, $groupid,
-            fn() => self::daily_trend_uncached($course, $start, $end, $groupid));
+        return snapshot::fetch(
+            'caltrend',
+            $course,
+            $start,
+            $end,
+            $groupid,
+            fn() => self::daily_trend_uncached($course, $start, $end, $groupid)
+        );
     }
 
     /**
@@ -246,10 +253,6 @@ final class calendar {
         global $DB;
 
         $empty = ['available' => false, 'suppressed' => false, 'population' => 0, 'days' => []];
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            return $empty;
-        }
-
         $trackable = population::trackable_userids($course->id, $groupid);
         $population = count($trackable);
         if ($population < config::min_cohort_size()) {
@@ -276,7 +279,7 @@ final class calendar {
         $numdays = (int) round(($end - $start) / DAYSECS);
         $aligned = $start - ($start % DAYSECS);
 
-        // `day` is midnight UTC (see aggregator::stage_daily()'s own $dayexpr), so days are keyed
+        // Note: `day` is midnight UTC (see aggregator::stage_daily()'s own $dayexpr), so days are keyed
         // and iterated in UTC here too, same convention every other daily-table reader in this
         // plugin already relies on -- never re-derived per the teacher's own timezone, which the
         // hourly-based grid above (a DIFFERENT table) already handles separately.
@@ -320,8 +323,14 @@ final class calendar {
      * @param int $coveredto Aggregation watermark: hours at or after it are not aggregated yet.
      * @return array List of {date: 'Y-m-d', dow: int, cells: {hour: int, nodata: bool, count: int}[]}.
      */
-    private static function build_date_grid(iterable $rows, int $start, int $end, \DateTimeZone $timezone,
-            int $coveredfrom = 0, int $coveredto = 0): array {
+    private static function build_date_grid(
+        iterable $rows,
+        int $start,
+        int $end,
+        \DateTimeZone $timezone,
+        int $coveredfrom = 0,
+        int $coveredto = 0
+    ): array {
         $bydate = [];
         foreach ($rows as $row) {
             $moment = (new \DateTimeImmutable('@' . $row->hourstart))->setTimezone($timezone);
@@ -343,6 +352,9 @@ final class calendar {
                 $cells[] = [
                     'hour' => $hour,
                     'nodata' => $count === null && !$covered,
+                    // Before the first kept hour: the data was never rebuilt (raw events are only
+                    // kept for the retention period), which is not the same as "no activity yet".
+                    'outofperiod' => $count === null && $coveredfrom > 0 && $hourstart < $coveredfrom,
                     'count' => $count ?? 0,
                 ];
             }

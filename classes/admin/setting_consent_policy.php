@@ -74,7 +74,7 @@ final class setting_consent_policy extends \admin_setting_configselect {
            ORDER BY p.sortorder ASC, p.id ASC"
         );
         foreach ($records as $record) {
-            $this->choices[(string) $record->id] = format_string($record->name);
+            $this->choices[(string) $record->id] = format_string($record->name, true, ['escape' => false]);
         }
 
         $current = $this->config_read($this->name);

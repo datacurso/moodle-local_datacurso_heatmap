@@ -26,7 +26,7 @@
  *
  * @module     local_datacurso_heatmap/intervention_modal
  * @copyright  2026 DataCurso
- * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /**
@@ -40,11 +40,15 @@ const readIsland = root => {
     if (!island) {
         return null;
     }
-    try {
-        return JSON.parse(island.textContent);
-    } catch (exception) {
-        return null;
+    if (island.dchmParsed === undefined) {
+        // Parsed once per page: every module reading the island shares this one result.
+        try {
+            island.dchmParsed = JSON.parse(island.textContent);
+        } catch (exception) {
+            island.dchmParsed = null;
+        }
     }
+    return island.dchmParsed;
 };
 
 /**
@@ -314,6 +318,10 @@ export const init = () => {
             const payload = await response.json();
             if (response.ok && payload.success) {
                 setStatus((strings.sentsuccess || '').replace('{count}', String(payload.sent || 0)));
+                // The detail panel confirms the send on its own button and announces the wait.
+                root.dispatchEvent(new CustomEvent('dchm:intervened', {
+                    detail: {cmid: current.cmid, sent: payload.sent || 0, nextallowedtext: payload.nextallowedtext || ''},
+                }));
                 setTimeout(close, 1500);
             } else {
                 setStatus((payload && strings[payload.errorcode]) || strings.senderror || '');

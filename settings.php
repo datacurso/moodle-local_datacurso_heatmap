@@ -34,8 +34,10 @@ if ($hassiteconfig) {
     $hastabs = class_exists('theme_boost_admin_settingspage_tabs');
 
     if ($hastabs) {
-        $settings = new theme_boost_admin_settingspage_tabs('local_datacurso_heatmap',
-            get_string('pluginname', 'local_datacurso_heatmap'));
+        $settings = new theme_boost_admin_settingspage_tabs(
+            'local_datacurso_heatmap',
+            get_string('pluginname', 'local_datacurso_heatmap')
+        );
     } else {
         $settings = new admin_settingpage('local_datacurso_heatmap', get_string('pluginname', 'local_datacurso_heatmap'));
     }
@@ -47,7 +49,7 @@ if ($hassiteconfig) {
     // read, and the data-health tab's own DB work is deferred entirely into
     // \local_datacurso_heatmap\admin\setting_health::output_html() (see that class).
 
-    // ---- Tab 1: General ----
+    // Tab 1: General.
     $general = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_general', get_string('setting:tab:general', 'local_datacurso_heatmap'))
         : $settings;
@@ -63,12 +65,9 @@ if ($hassiteconfig) {
         'local_datacurso_heatmap/tracktypes',
         get_string('setting:tracktypes', 'local_datacurso_heatmap'),
         get_string('setting:tracktypes_desc', 'local_datacurso_heatmap'),
-        // Frustration defaults OFF, unlike the others: it is new, and stays inert until
-        // the element_kind schema exists regardless (config::frustration_schema_ready()) -- an
-        // admin should still opt in deliberately once it becomes available.
-        ['click' => 1, 'scroll' => 1, 'time' => 1, 'frustration' => 0],
+        // Frustration defaults OFF, unlike the others: an administrator opts in deliberately.
+        ['scroll' => 1, 'time' => 1, 'frustration' => 0],
         [
-            'click' => get_string('setting:tracktypes_click', 'local_datacurso_heatmap'),
             'scroll' => get_string('setting:tracktypes_scroll', 'local_datacurso_heatmap'),
             'time' => get_string('setting:tracktypes_time', 'local_datacurso_heatmap'),
             'frustration' => get_string('setting:tracktypes_frustration', 'local_datacurso_heatmap'),
@@ -147,13 +146,16 @@ if ($hassiteconfig) {
         $settings->add_tab($general);
     }
 
-    // ---- Tab 2: Disponibilidad ----
+    // Tab 2: Disponibilidad.
     // Course/category availability (course-availability change): two multi-key admin_setting
     // cards plus a nosave "current effect" summary. No DB read at parse time -- setting_availability
     // and setting_availability_summary both defer all storage/DB work into their own
     // get_setting()/output_html() (design: "settings.php ... There is no DB at parse time").
     $availability = $hastabs
-        ? new admin_settingpage('local_datacurso_heatmap_availability', get_string('setting:tab:availability', 'local_datacurso_heatmap'))
+        ? new admin_settingpage(
+            'local_datacurso_heatmap_availability',
+            get_string('setting:tab:availability', 'local_datacurso_heatmap'),
+        )
         : $settings;
 
     if (!$hastabs) {
@@ -187,7 +189,7 @@ if ($hassiteconfig) {
         $settings->add_tab($availability);
     }
 
-    // ---- Tab: Privacidad (student-consent change) ----
+    // Tab: Privacidad (student-consent change).
     // Master switch OFF by default, then the legal-basis mode, the optional policy picker, the
     // withdrawal-deletion default, and the one-time legacy-data disposition, in that order (design:
     // "Settings (tab 'Privacidad' ... In order")). Every card here defers ALL storage/DB work into
@@ -269,7 +271,7 @@ if ($hassiteconfig) {
         $settings->add_tab($privacy);
     }
 
-    // ---- Tab 3: Retención y rendimiento ----
+    // Tab 3: Retención y rendimiento.
     $retention = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_retention', get_string('setting:tab:retention', 'local_datacurso_heatmap'))
         : $settings;
@@ -341,7 +343,7 @@ if ($hassiteconfig) {
         $settings->add_tab($retention);
     }
 
-    // ---- Tab 4: Cohortes ----
+    // Tab 4: Cohortes.
     // Cohort thresholds: plain settings, no upgrade step required.
     $cohorts = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_cohorts', get_string('setting:tab:cohorts', 'local_datacurso_heatmap'))
@@ -375,7 +377,7 @@ if ($hassiteconfig) {
         $settings->add_tab($cohorts);
     }
 
-    // ---- Tab 5: Salud de datos ----
+    // Tab 5: Salud de datos.
     // Site-admin only, deliberately not gated by 'local/datacurso_heatmap:viewreport' since it
     // reports plugin-wide operational state, not any one course's data -- consistent with the
     // capability this tab's settings page (and the whole $hassiteconfig block) is already under.

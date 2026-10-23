@@ -20,9 +20,6 @@
  *   it, reusing local_datacurso_heatmap/map's own click handling (which already dispatches
  *   `dchm:select` with `type: 'cm'` and updates aria-pressed/keyboard focus) rather than
  *   re-implementing selection here.
- * - A course-page finding (`data-cmid="0"`) has no map cell to click at all (the course page is
- *   not part of the course map's own tree) -- it dispatches `dchm:select` with `type:
- *   'coursepage'` directly.
  * - A section finding (`data-section-id`, no `data-cmid`) dispatches `dchm:select` with `type:
  *   'section'`, carrying that finding's own already-rendered text along so the drawer can show
  *   the SPECIFIC finding that was clicked (a section can have more than one finding card).
@@ -37,7 +34,7 @@
  *
  * @module     local_datacurso_heatmap/findings
  * @copyright  2026 DataCurso
- * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /**
@@ -72,10 +69,6 @@ export const init = () => {
                         text: textnode ? textnode.textContent : '',
                     },
                 }));
-                return;
-            }
-            if (card.dataset.cmid === '0') {
-                root.dispatchEvent(new CustomEvent('dchm:select', {detail: {type: 'coursepage', id: 0}}));
                 return;
             }
             const cell = root.querySelector(`[data-region="map-cm"][data-cmid="${card.dataset.cmid}"]`);

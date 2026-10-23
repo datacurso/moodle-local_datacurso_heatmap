@@ -26,7 +26,7 @@
  *
  * @module     local_datacurso_heatmap/filters
  * @copyright  2026 DataCurso
- * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /**
@@ -40,11 +40,15 @@ const readIsland = root => {
     if (!island) {
         return null;
     }
-    try {
-        return JSON.parse(island.textContent);
-    } catch (exception) {
-        return null;
+    if (island.dchmParsed === undefined) {
+        // Parsed once per page: every module reading the island shares this one result.
+        try {
+            island.dchmParsed = JSON.parse(island.textContent);
+        } catch (exception) {
+            island.dchmParsed = null;
+        }
     }
+    return island.dchmParsed;
 };
 
 /**

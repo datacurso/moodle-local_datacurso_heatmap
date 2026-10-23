@@ -24,13 +24,11 @@
  * - Clicking a row (or, below 768px, its stacked-card equivalent -- same `<tr>` element, CSS only
  *   restyles it) dispatches the same `dchm:select` custom event local_datacurso_heatmap/findings
  *   already uses for a finding card naming a real activity: a real cm's own map cell is scrolled
- *   into view and clicked (reusing map.js's own selection/keyboard wiring), and the course page
- *   (cmid 0, which has no map cell of its own) dispatches `dchm:select` directly with
- *   `type: 'coursepage'`.
+ *   into view and clicked (reusing map.js's own selection/keyboard wiring).
  *
  * @module     local_datacurso_heatmap/compare
  * @copyright  2026 DataCurso
- * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /**
@@ -67,12 +65,11 @@ const initSort = (table, root) => {
 
     const cmpsorthidden = root.querySelector('[data-region="cmpsort-hidden"]');
 
-    // First click sorts ASCENDING by the raw signed pp value -- the most negative (biggest drop)
-    // rows first, the signal a teacher is most likely looking for -- then toggles on every
-    // subsequent click. `aria-sort` always reflects the numeric direction actually applied
-    // (`ascending`/`descending` in the literal, signed-number sense), never a "biggest drop first"
-    // label, since that is what the attribute means to assistive tech.
-    let ascending = false;
+    // The server already renders the rows ASCENDING by the raw signed pp value -- the biggest drop
+    // first, the signal a teacher is most likely looking for -- and says so in `aria-sort`; each
+    // click toggles from the current direction. `aria-sort` always reflects the numeric direction
+    // actually applied (`ascending`/`descending` in the literal, signed-number sense).
+    let ascending = header.getAttribute('aria-sort') === 'ascending';
 
     const activate = () => {
         ascending = !ascending;
@@ -110,10 +107,6 @@ const initRowSelect = (root, table) => {
         const activate = () => {
             const cmid = row.dataset.cmid;
             if (cmid === undefined || cmid === '') {
-                return;
-            }
-            if (cmid === '0') {
-                root.dispatchEvent(new CustomEvent('dchm:select', {detail: {type: 'coursepage', id: 0}}));
                 return;
             }
             const cell = root.querySelector(`[data-region="map-cm"][data-cmid="${cmid}"]`);

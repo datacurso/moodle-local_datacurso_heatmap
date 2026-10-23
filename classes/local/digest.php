@@ -426,7 +426,7 @@ final class digest {
      */
     public static function course_block(\stdClass $course, array $top, \stdClass $user): array {
         $modinfo = get_fast_modinfo($course, (int) $user->id);
-        $name = format_string($course->fullname, true, ['context' => \context_course::instance((int) $course->id)]);
+        $name = names::course($course);
         $lines = [];
         foreach ($top as $finding) {
             $lines[] = [
@@ -486,13 +486,13 @@ final class digest {
         $course = $modinfo->get_course();
         if (!empty($finding['sectionid'])) {
             $section = $modinfo->get_section_info_by_id((int) $finding['sectionid']);
-            return $section ? get_section_name($course, $section) : '';
+            return $section ? names::section($course, $section) : '';
         }
         $cmid = (int) ($finding['cmid'] ?? 0);
         if ($cmid && isset($modinfo->cms[$cmid])) {
-            return format_string($modinfo->cms[$cmid]->name, true, ['context' => $modinfo->cms[$cmid]->context]);
+            return names::cm($modinfo->cms[$cmid]);
         }
-        return format_string($course->fullname);
+        return names::course($course);
     }
 
     /**

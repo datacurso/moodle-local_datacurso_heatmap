@@ -32,45 +32,48 @@ Este documento es para desarrolladores y administradores de sistemas. Describe l
 - el módulo es visible para el usuario y no se está borrando (`lib.php:67`),
 - el control de consentimiento permite al usuario (`lib.php:71`).
 
-El servidor pasa `courseid`, `cmid`, `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php:75-83`).
+El servidor pasa `courseid`, `cmid`, `userid` (solo para identificar la copia en el navegador que se describe abajo), `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php`).
 
-**Qué registra** (`amd/src/tracker.js`):
+**Qué registra** (`amd/src/tracker.js`): un resumen por visita a la página, nunca una fila por gesto. Los clics no se registran.
 
-| Tipo de evento | Cuándo | Valor |
-|---|---|---|
-| `click` | Cada clic mientras la página está visible (`tracker.js:321-330`) | 1 |
-| `scroll` | En un envío, si el punto más profundo alcanzado subió desde el último (`tracker.js:256-259`) | Porcentaje de la página que estuvo en pantalla, de 0 a 100 (`tracker.js:236-247`) |
-| `time` | En un envío, los segundos enteros acumulados (`tracker.js:249-255`) | Segundos. Se acumulan solo con la página visible y con foco, hasta `idle` ms después de la última interacción (`tracker.js:220-229`), con un tope de 3600 por envío (`tracker.js:29`, `226`) |
-| `rageclick` | 3 o más clics en menos de 1000 ms sobre el mismo elemento no interactivo dentro de `#region-main`, informado una vez por elemento (`tracker.js:192-214`) | Tamaño de la ráfaga, con tope de 50 |
-| `deadclick` | Un clic sobre un elemento no interactivo dentro de `#region-main` que no forma parte de una ráfaga (`tracker.js:215-217`) | 1 |
+| Campo | Significado |
+|---|---|
+| `visitid` | UUID aleatorio creado al cargar la página |
+| `seq` | Número de segmento dentro de la visita, desde 1 |
+| `cmid` | La actividad de la página, o nulo |
+| `seconds` | Segundos activos enteros medidos en este segmento. El tiempo se acumula solo con la página visible y con foco, hasta `idle` ms después de la última interacción (scroll, pulsación del puntero, tecla o movimiento del mouse, contado como máximo una vez por segundo), y un segmento tiene como máximo 3600 |
+| `scroll` | Punto más profundo alcanzado hasta el momento, como porcentaje de la página que estuvo en pantalla (0 a 100), o nulo si no creció desde el segmento anterior. Una página que entra entera en pantalla cuenta como 100 |
+| `frustration` | Solo con el tipo `frustration` habilitado: como máximo 20 lecturas por segmento, cada una un `rageclick` (3 o más clics en menos de 1000 ms sobre el mismo elemento no interactivo dentro de `#region-main`, valor = tamaño de la ráfaga hasta 50) o un `deadclick` (valor 1), con un `element_kind` de una lista cerrada |
 
-`rageclick` y `deadclick` solo corren si el tipo `frustration` está habilitado y existe la columna `element_kind` (`tracker.js:184`, `classes/local/config.php:340-369`). Los eventos de frustración también llevan `element_kind`, uno de una lista cerrada (`config.php:157-159`).
+Sin el tipo `frustration`, el tracker no tiene ningún escuchador de clics. La frustración solo corre si existe la columna `element_kind` (`classes/local/config.php`, `frustration_schema_ready()`).
 
-**Cuándo envía.** Un `setInterval` con el intervalo de envío toma muestras de tiempo y scroll y envía la cola (`tracker.js:365-368`). Si la cola está vacía no envía nada (`tracker.js:268`). En `visibilitychange` a oculto y en `pagehide` envía con `navigator.sendBeacon`, y si eso falla usa `fetch` con `keepalive` (`tracker.js:278-299`, `335-359`). La cola guarda como máximo 300 eventos y una solicitud lleva como máximo 100 (`tracker.js:27-28`, `163`, `271`). Una respuesta 400, 401, 403 o 413 descarta el lote, y 401 o 403 además detienen el tracker en esa página (`tracker.js:302-309`). Ante otros fallos los eventos quedan para el próximo envío con los mismos ids.
+**Cuándo envía.** En `visibilitychange` a oculto y en `pagehide` envía con `navigator.sendBeacon`, y si eso falla usa `fetch` con `keepalive`. Mientras la página sigue abierta, cada intervalo de envío corre un envío de respaldo, solo si se midió algo nuevo. Lo medido desde el último envío se cierra en un segmento; un segmento ya transmitido no vuelve a cambiar y se reenvía igual hasta que el servidor lo confirma, así que los reintentos se guardan una sola vez. Como máximo 20 segmentos esperan confirmación; mientras la red sigue fallando, el tiempo nuevo se suma al segmento más reciente que todavía no se transmitió. Al salir de la página se envían todos los segmentos pendientes en una sola solicitud. Una respuesta 400, 401, 403 o 413 descarta los segmentos, y 401 o 403 además detienen el tracker en esa página.
 
-**Carga.** Un POST con codificación de formulario a `ajax/save_batch.php` con tres campos (`tracker.js:272-276`):
+**Resúmenes sin enviar en el navegador.** Los segmentos pendientes también se guardan en `localStorage`, con la clave `local_datacurso_heatmap/pending/<userid>/<courseid>/<visitid>`, y se borran cuando el servidor los confirma. Si se sale de la página mientras el navegador indica que no hay conexión, no se intenta el beacon y los segmentos quedan guardados. La siguiente visita del mismo usuario al mismo curso los envía enseguida, con su id de visita y número de segmento originales, así que un beacon que sí llegó no se cuenta dos veces. Las entradas de más de 7 días, las mal formadas y las de otros usuarios o cursos nunca se envían; si el almacenamiento está bloqueado, lleno o en modo privado, solo se pierde esta protección. Lo guardado es el propio resumen: id de visita, segmento, actividad, segundos, scroll y, si está activada, las lecturas de frustración. El tiempo enviado después de un nuevo inicio de sesión se sigue recortando al tiempo real transcurrido desde el último informe de tiempo del usuario, así que el tiempo de una visita de una sesión anterior puede perderse en parte o del todo; su scroll se conserva.
+
+**Carga.** Un POST con codificación de formulario a `ajax/save_batch.php` con tres campos:
 
 ```
 courseid=<int>
 sesskey=<string>
-events=[{"eventid":"<uuid v4>","event_type":"click","cmid":123,"element_selector":"#module-123","value":1}, ...]
+visits=[{"visitid":"<uuid v4>","seq":1,"cmid":123,"seconds":42,"scroll":87}, ...]
 ```
 
-No se envía ningún id de usuario.
+No se envía ningún id de usuario. El endpoint sigue aceptando el campo `events`, con un evento por gesto, que envían las versiones anteriores del tracker, para que un navegador con el script anterior en caché siga funcionando.
 
 **Controles del servidor** (`ajax/save_batch.php`, `classes/local/ingestor.php`):
 
-1. Solo POST, si no 405 (`save_batch.php:36-42`). `Content-Length` mayor a 65536 bytes, 413 (`save_batch.php:43-48`).
-2. `require_login`, `require_sesskey` y después `ingestor::require_tracking_access()`: no es el curso del sitio, sesión iniciada, no invitado, sin cambio de rol, no suspendido ni borrado, matriculación activa, tiene `track` y no tiene `viewreport` (`ingestor.php:73-84`).
-3. El campo `events` puede tener como máximo 32768 bytes y tiene que ser un arreglo JSON (`save_batch.php:61-68`).
-4. Se libera el bloqueo de sesión (`save_batch.php:72`).
-5. Como máximo 100 eventos (`ingestor.php:28`, `100-102`). Si el seguimiento está deshabilitado, el lote se ignora y se devuelve 0 (`ingestor.php:106-111`). Después, disponibilidad del curso y luego consentimiento (`ingestor.php:113`).
-6. Se valida cada evento: id de evento UUID, tipo conocido, valor numérico finito, un `cmid` nulo o que sea un módulo visible del curso que no se esté borrando, un selector de 255 caracteres como máximo, `element_kind` solo en eventos de frustración y solo de la lista cerrada (`ingestor.php:206-246`). Rangos de valor: click 1, scroll 0 a 100, time 0,01 a 3600, rageclick 3 a 50, deadclick 1 (`ingestor.php:248-256`). Un evento inválido rechaza todo el lote.
-7. Los eventos de un tipo que el administrador deshabilitó se descartan (`ingestor.php:128-132`).
-8. Un bloqueo por usuario con 2 segundos de espera (`ingestor.php:151-155`), los duplicados por `(userid, eventid)` se saltean (`ingestor.php:158-171`) y el límite de eventos cuenta las filas del usuario en los últimos 60 segundos (`ingestor.php:173-180`).
-9. Las filas se insertan en una transacción. El servidor pone `courseid`, `userid` y `timecreated`, y rearma `element_selector` a partir del cmid (`ingestor.php:182-189`, `258-272`).
+1. Solo POST, si no 405. `Content-Length` mayor a 65536 bytes, 413.
+2. `require_login`, `require_sesskey` y después `ingestor::require_tracking_access()`: no es el curso del sitio, sesión iniciada, no invitado, no "Acceder como", sin cambio de rol, no suspendido ni borrado, matriculación activa, tiene `track` y no tiene `viewreport`.
+3. El campo `visits` (o `events`) puede tener como máximo 32768 bytes y tiene que ser un arreglo JSON.
+4. Se libera el bloqueo de sesión.
+5. Como máximo 20 resúmenes (`ingestor::MAX_VISITS`), o 100 eventos en el formato anterior. Se valida cada resumen (id de visita UUID, segmento entero positivo, segundos de 0 a 3600, scroll numérico o nulo, como máximo 20 lecturas de frustración) y se convierte en lecturas validadas (tiempo, scroll y frustración) de esa visita y segmento; un evento del formato anterior es una visita de un solo segmento con su propio id de evento. Si el seguimiento está deshabilitado, la solicitud se ignora y se devuelve 0. Después, disponibilidad del curso y luego consentimiento.
+6. Se valida cada lectura: id UUID, tipo conocido, valor numérico finito, un `cmid` nulo o que sea un módulo visible del curso que no se esté borrando, `element_kind` solo en lecturas de frustración y solo de la lista cerrada (se valida, no se guarda). Rangos de valor: click 1, scroll 0 a 100, time 0,01 a 3600, rageclick 3 a 50, deadclick 1. Un resumen o evento inválido rechaza toda la solicitud; los segmentos de una visita deben indicar la misma actividad.
+7. Las lecturas de un tipo que el administrador deshabilitó se descartan, y también los clics, que ya no son un tipo registrado.
+8. Un bloqueo por usuario con 2 segundos de espera. La fila de la visita se busca por `(userid, visitid)`; los segmentos iguales o anteriores a su `lastseq` se omiten, así que un segmento reenviado no cambia nada. El tiempo informado se recorta al tiempo real transcurrido desde el último informe de tiempo del usuario, y el límite cuenta las filas de visita del usuario actualizadas en los últimos 60 segundos.
+9. En una transacción, una visita nueva se inserta y una existente se actualiza en su lugar (suma el tiempo, conserva el scroll más profundo, suma la frustración y mueve `lastseq` y `timemodified`). El servidor pone `courseid`, `userid`, `timecreated` y `timemodified`.
 
-Respuesta: `{"success":true,"accepted":N}`, donde N cuenta solo filas nuevas. Errores: 400 `invalidbatch`, 403 `accessdenied` (sin motivo), 429 `retrylater` con `Retry-After: 20` si el bloqueo está ocupado o se superó el límite, 500 `savefailed` (`save_batch.php:75-93`).
+Respuesta: `{"success":true,"accepted":N}`, donde N cuenta las filas de visita creadas o actualizadas. Errores: 400 `invalidbatch`, 403 `accessdenied` (sin motivo), 429 `retrylater` con `Retry-After: 20` si el bloqueo está ocupado o se superó el límite, 500 `savefailed`.
 
 ### (b) El log estándar de Moodle
 
@@ -102,12 +105,11 @@ El hallazgo "entregó sin ver el material" lee las primeras entregas de `{assign
 ```mermaid
 flowchart TD
     B["Tracker del navegador<br/>amd/src/tracker.js"] -->|"POST en cada intervalo,<br/>sendBeacon al salir"| S["ajax/save_batch.php<br/>ingestor"]
-    S --> L[("local_datacurso_heatmap_logs<br/>eventos crudos")]
+    S --> L[("local_datacurso_heatmap_logs<br/>una fila por visita")]
     LS[("logstore_standard_log<br/>course_module viewed")] --> A
     L --> A["aggregate_task cada 15 min<br/>aggregator::run<br/>marcas de agua, margen 300 s"]
     A --> D[("daily<br/>por usuario, cm, día UTC")]
     A --> H[("hourly<br/>por curso, grupo, hora")]
-    A --> F[("frustkind")]
     A --> R[("crev<br/>datarev, dirty")]
     A --> P["etapa de precálculo de instantáneas"]
     D --> P
@@ -135,7 +137,7 @@ flowchart TD
 3. **Instantáneas.** `snapshot_builder::run_stage()` (`classes/local/snapshot_builder.php:265-315`) toma los cursos cuyo reporte se vio dentro de `snapshotkeepdays` y que están marcados o no se armaron hoy, primero los más marcados y vistos más recientemente, sincroniza su huella de calificaciones y arma el paquete estándar de cada uno hasta el plazo o hasta que no haya un cupo de cálculo libre. El paquete son 10 filas para el grupo 0: `matrix` para `start180`, `last30`, `last7`, `prev30`; `findings` para `start180`, `last30`, `last7`; `calgrid`, `caltrend` y `cohortmeta` (`snapshot_builder.php:38-44`, `95-118`).
 4. **Entrega.** `snapshot::fetch()` (`classes/local/snapshot.php:197-273`) entrega una fila cuando coinciden su `datarev`, `cacherev`, `settingshash` y ventana. Una fila que ya no coincide se entrega con su antigüedad y se encola una reconstrucción. Una fila faltante se calcula en línea a través de `compute_guard` si la ventana es de 31 días o menos y hay un cupo libre; si no, se encola una construcción ad hoc y la pestaña muestra "Calculando…". `compute_guard` toma uno de los `computeslots` bloqueos globales más un bloqueo por clave, los dos con espera 0 (`classes/local/compute_guard.php:59-99`). El endpoint de consulta `ajax/snapshot_status.php` arma como máximo una clave faltante por consulta (`snapshot.php:299-334`). Las exportaciones y el resumen semanal nunca calculan: leen en modo solo lectura (`snapshot.php:59`, `classes/local/export/request.php`, `classes/local/digest.php:354-367`). El texto "Datos de hace ..." del reporte usa `state::data_current_as_of()`: el más viejo entre el `builtat` de la instantánea más vieja entregada y el `lastrun` de la agregación, o ningún texto ("desconocida") si no hay ejecuciones registradas (`classes/local/state.php:102-105`, `classes/output/report_page.php:716-734`). La página institucional aplica la misma regla al momento de armado de `catsnap` (`classes/output/institutional_page.php:160-169`).
 5. **Institucional.** `institutional_build_task` corre a las 03:15 (`db/tasks.php:60-71`). Arma filas `inst:last30` e `inst:prev30` por curso en `snap`, de a `institutionalbatch` cursos, dentro de `institutionaltimelimit` y de los cupos de cálculo compartidos, y sigue con una tarea ad hoc sin duplicados. Cuando un alcance está completo, pliega cada categoría en `catsnap` (`classes/local/institutional/builder.php`). La página solo lee `catsnap` (`classes/output/institutional_page.php`).
-6. **Retención.** `purge_logs` borra las filas crudas más viejas que `retentiondays`, pero solo las ya combinadas: `id <= wm_rawid` y `timecreated < wm_hour` (`classes/task/purge_logs.php:119-148`). Borra las filas de `daily`, `hourly` y `frustkind` más viejas que `aggretentiondays` (`purge_logs.php:72-103`), en lotes de 1000 ids.
+6. **Retención.** `purge_logs` borra las filas de visita cuya última actualización supera `retentiondays`, pero solo las ya combinadas (hasta la marca `wm_rawts`/`wm_rawid` y antes de `wm_hour`). Borra las filas de `daily` y `hourly` y los mensajes de seguimiento (con sus destinatarios) más viejos que `aggretentiondays`, las instantáneas, revisiones y resúmenes por categoría de cursos y categorías borrados, y la revisión de un curso sin vistas durante el doble de la vida de las instantáneas cuando ya no tiene instantáneas, en lotes de 1000 ids (`classes/task/purge_logs.php`).
 
 ## Tablas de la base de datos
 
@@ -143,18 +145,17 @@ Todas las tablas se crean desde `db/install.xml`. Solo `logs`, `daily`, `intreci
 
 | Tabla | Una fila es | Columnas clave | Retención | La escribe | La lee |
 |---|---|---|---|---|---|
-| `local_datacurso_heatmap_logs` | Un evento del tracker aceptado | `courseid`, `userid`, `cmid`, `eventid` (único por usuario), `event_type`, `value`, `timecreated` (hora del servidor), `element_kind` | `retentiondays` (por defecto 14), solo después de combinada | `ingestor` | `aggregator`, proveedor de privacidad, `purge_logs` |
+| `local_datacurso_heatmap_logs` | Una visita a una página, actualizada en su lugar | `courseid`, `userid`, `cmid`, `visitid` (único por usuario), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, contadores ya combinados, `timecreated`, `timemodified` (horas del servidor) | `retentiondays` (por defecto 14) desde la última actualización, solo después de combinada | `ingestor` | `aggregator`, proveedor de privacidad, `purge_logs` |
 | `local_datacurso_heatmap_daily` | Un usuario, un módulo (0 = página del curso), un día UTC | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; único (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (por defecto 365) | `aggregator` | reporte, hallazgos, tendencia del calendario, construcción institucional, seguimientos, proveedor de privacidad |
-| `local_datacurso_heatmap_hourly` | Un curso o grupo, una hora UTC cerrada, con actividad | `courseid`, `groupid` (0 = todo el curso), `hourstart`, `activeusers`, `seconds` | `aggretentiondays` | `aggregator` | Calendario 7×24 |
-| `local_datacurso_heatmap_frustkind` | Un módulo, un día UTC, un tipo de elemento | `courseid`, `cmid`, `day`, `elementkind`, `rage`, `dead` | `aggretentiondays` | `aggregator` | Ninguna pantalla de la 1.0.1 la lee (solo se escribe, se purga y se borra) |
+| `local_datacurso_heatmap_hourly` | Un curso o grupo, una hora UTC cerrada, con actividad | `courseid`, `groupid` (0 = todo el curso), `hourstart`, `activeusers` | `aggretentiondays` | `aggregator` | Calendario 7×24 |
 | `local_datacurso_heatmap_state` | Un valor con nombre | `name` (único), `value`. Entre los nombres: `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Se conserva | agregación, purga, resumen, institucional | Los mismos, panel de salud |
-| `local_datacurso_heatmap_snap` | Una vista preparada | `courseid`, `groupid`, `viewkey`, `variant` (zona horaria, o zona horaria e idioma para hallazgos), ventana, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, se rechaza por encima de 1 MB), `builtat`, `buildms` | Filas de rango personalizado: 1 día. Otras filas de docentes: se borran cuando el curso no se vio durante 2 × `snapshotkeepdays`. Filas `inst:*`: las maneja la construcción institucional | `snapshot`, `snapshot_builder`, constructor institucional | Reporte, exportaciones, resumen, construcción institucional |
-| `local_datacurso_heatmap_crev` | Un curso | `courseid` (único), `datarev`, `dirty`, `gradefp`, `lastviewed` (se escribe como mucho una vez por hora), `lastbuilt` | Se borra con el curso | agregación, capa de instantáneas, `refresh` | Capa de instantáneas, etapa de precálculo, resumen |
+| `local_datacurso_heatmap_snap` | Una vista preparada | `courseid`, `groupid`, `viewkey`, `variant` (zona horaria, o zona horaria e idioma para hallazgos), ventana, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, se rechaza por encima de 1 MB), `builtat` | Filas de rango personalizado: 1 día. Otras filas de docentes: se borran cuando el curso no se vio durante 2 × `snapshotkeepdays`. Filas `inst:*`: las maneja la construcción institucional | `snapshot`, `snapshot_builder`, constructor institucional | Reporte, exportaciones, resumen, construcción institucional |
+| `local_datacurso_heatmap_crev` | Un curso | `courseid` (único), `datarev`, `dirty`, `gradefp`, `lastviewed` (se escribe como mucho una vez por hora), `lastbuilt` | Se borra con el curso, o cuando el curso no tuvo vistas durante 2 x `snapshotkeepdays` y no tiene instantáneas | agregación, capa de instantáneas, `refresh` | Capa de instantáneas, etapa de precálculo, resumen |
 | `local_datacurso_heatmap_catsnap` | Una categoría, un id de ventana, una zona horaria | `categoryid`, `viewkey`, `variant`, ventana, `settingshash`, `payload`, `lastviewed` | La construcción nocturna purga las filas de categorías borradas o que hace mucho no se ven | `rollup` | Página institucional y su exportación |
 | `local_datacurso_heatmap_interventions` | Un mensaje de seguimiento enviado | `courseid`, `cmid`, `criterion`, `criteriondata` (JSON con ventana y grupo, sin ids de estudiantes), `senderid`, `recipientcount`, `returnedcount`, `timecreated`, `closedat` | Se conserva. `senderid` pasa a 0 cuando se borran los datos del remitente por privacidad, cuando se borra por privacidad todo el curso y cuando se retira el consentimiento con borrado | `intervention::send()`, agregación | Panel de detalle del reporte, proveedor de privacidad |
 | `local_datacurso_heatmap_intrecip` | Un destinatario de un seguimiento | `interventionid`, `userid`, `returnedat` | Se borra cuando el seguimiento se cierra a los 7 días | `intervention::send()`, agregación | Agregación, proveedor de privacidad |
 
-Fuente: `db/install.xml:6-218`. Retención: `classes/task/purge_logs.php`, `classes/local/snapshot_builder.php:326-347`, `classes/local/aggregator.php:473-517`. Borrar un curso borra sus filas de `logs`, `daily`, `hourly`, `frustkind`, `interventions`, `intrecip`, `snap` y `crev` (`classes/observer.php:46-74`).
+Fuente: `db/install.xml:6-218`. Retención: `classes/task/purge_logs.php`, `classes/local/snapshot_builder.php:326-347`, `classes/local/aggregator.php:473-517`. Borrar un curso borra sus filas de `interventions`, `intrecip`, `snap` y `crev` (`classes/observer.php`) y encola `course_data_purge_adhoc`, que borra sus filas de `logs`, `daily` y `hourly` en lotes de 5000 ids y se vuelve a encolar tras 60 segundos de trabajo.
 
 ## Tareas programadas y ad hoc
 
@@ -222,7 +223,7 @@ Los valores por defecto salen de `classes/local/config.php` y son los que `setti
 | `ratelimit` | 600 | 60 a 10000 | Eventos aceptados por usuario por minuto |
 | `tracktypes` | click, scroll, time | | Menos tipos, menos filas |
 | `retentiondays` | 14 | 1 a 3650 | Tamaño de la tabla de eventos crudos |
-| `aggretentiondays` | 365 | 1 a 3650, no menos que `retentiondays` | Tamaño de `daily`, `hourly`, `frustkind`. Por debajo de 362 días, una purga que borra filas diarias marca como desactualizadas las instantáneas de todos los cursos (`purge_logs.php:55`, `86-88`) |
+| `aggretentiondays` | 365 | 1 a 3650, no menos que `retentiondays` | Tamaño de `daily`, `hourly` y los mensajes de seguimiento. Por debajo de 362 días, una purga que borra filas diarias marca como desactualizadas las instantáneas de todos los cursos (`purge_logs.php:55`, `86-88`) |
 | `aggregatebatch` | 50000 | 1000 a 200000 | Filas leídas por lote de combinación |
 | `aggregatetimelimit` | 120 s | 10 a 300 | Presupuesto de una ejecución de agregación |
 | `snapshotsenabled` | Activado | | Apagado: cada vista del reporte calcula desde los agregados, con la caché `reportdata` |
@@ -275,21 +276,21 @@ La cantidad de filas por hora es 3 en las dos fases porque los datos sintéticos
 
 ### Solicitudes por estudiante activo
 
-Derivado del código, y confirmado corriendo `amd/src/tracker.js` en Node con temporizadores reales:
+Derivado del código:
 
-- Con el intervalo por defecto de 60 s, cada página de actividad abierta envía **como máximo una solicitud por minuto** mientras la cola tenga algo, más una al salir de la página u ocultarla. En la prueba con Node, con intervalo de 3 s y actividad simulada, el tracker envió 10 solicitudes en 30,5 s, una por intervalo.
-- Sin interacción, el tiempo deja de sumar después del tiempo de inactividad y la cola se vacía. En la prueba con Node, con un tiempo de inactividad de 6 s, el tracker envió 2 solicitudes y nada más durante el resto de los 30,5 s.
-- Los tests existentes verifican una solicitud por intervalo y un beacon al ocultar la página (`tests/tracker_test.cjs`).
+- Con el intervalo por defecto de 60 s, cada página de actividad abierta envía **como máximo una solicitud de respaldo por minuto**, y solo si se midió algo nuevo, más una al salir de la página u ocultarla. Una visita más corta que el intervalo envía una sola solicitud, al salir.
+- Sin interacción, el tiempo deja de sumar después del tiempo de inactividad, así que una página abandonada deja de enviar.
+- Los tests verifican una solicitud por envío de respaldo, un beacon al ocultar la página y una solicitud con todos los segmentos pendientes al salir (`tests/js/tracker_test.cjs`).
 
 Esto no se observó en un navegador real.
 
 ### Filas crudas por hora de estudiante
 
-Derivado del código (`tracker.js:249-260`, `321-330`): en cada envío, como máximo una fila `time` y como máximo una fila `scroll` (solo si la profundidad subió), más una fila por clic y, si está activado, una por ráfaga de clics repetidos o por clic sin respuesta. Con el intervalo por defecto de 60 s, una hora de actividad continua en una página da como máximo 60 filas `time` y 60 filas `scroll`, más los clics. Las 80 filas por hora de estudiante de las mediciones son una mezcla sintética, no una medición de estudiantes reales.
+Derivado del código: en cada segmento, como máximo una fila `time` y como máximo una fila `scroll` (solo si la profundidad subió), más, si está activado, una por ráfaga de clics repetidos o por clic sin respuesta. Los clics no agregan filas. Un segmento se cierra en cada envío de respaldo (cada 60 s por defecto) solo si se midió algo nuevo, y al salir de la página, así que una hora de actividad continua en una página da como máximo 60 filas `time` y 60 filas `scroll`, y una visita corta da una de cada una. Las 80 filas por hora de estudiante de las mediciones son una mezcla sintética, no una medición de estudiantes reales.
 
 ### Estimación de almacenamiento
 
-Es una estimación hecha con los tamaños por fila medidos arriba. Reemplazá los datos de entrada por los tuyos.
+Es una estimación hecha con los tamaños por fila medidos arriba. Reemplace los datos de entrada por los suyos.
 
 ```
 eventos crudos = estudiantes x horas activas por día x filas por hora de estudiante x días de retención x 417 B
@@ -331,7 +332,7 @@ Los mensajes de seguimiento y el resumen semanal se entregan a `message_send()` 
 - *Todos los usuarios de un curso*: borra las filas de `logs`, `daily` e `intrecip` del curso y todas sus filas de instantáneas y de revisión. Las filas de `interventions` del curso se conservan, porque tienen conteos y ningún texto de mensaje, y su `senderid` pasa a 0 (`provider.php:404-436`, `classes/local/userdata.php:125-134`).
 - *Retiro del consentimiento* (`classes/task/consent_withdrawn_adhoc.php`) recorre todos los cursos con datos del usuario, incluidos los cursos donde solo envió seguimientos (`userdata.php:142-174`), y si se eligió "borrar" aplica ahí el mismo borrado por usuario.
 
-`hourly`, `frustkind`, `snap` y `catsnap` no guardan ids de usuario y no se declaran.
+`hourly`, `snap` y `catsnap` no guardan ids de usuario y no se declaran.
 
 ## Desinstalación
 

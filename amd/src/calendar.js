@@ -29,7 +29,7 @@
  *
  * @module     local_datacurso_heatmap/calendar
  * @copyright  2026 DataCurso
- * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /**
@@ -39,9 +39,10 @@
  * @param {Element[]} headercells The <thead> row's own header cells, in column order.
  * @param {string} format Data-bucket cell format, with {day}/{hour}/{value} placeholders.
  * @param {string} nodataformat No-data cell format, with {day}/{hour} placeholders.
+ * @param {string} outofperiodformat Out-of-period cell format, with {day}/{hour} placeholders.
  * @returns {string}
  */
-const textFor = (cell, headercells, format, nodataformat) => {
+const textFor = (cell, headercells, format, nodataformat, outofperiodformat) => {
     const row = cell.parentElement;
     const dayheader = row ? row.querySelector('th[scope="row"]') : null;
     const day = dayheader ? dayheader.textContent.trim() : '';
@@ -52,7 +53,8 @@ const textFor = (cell, headercells, format, nodataformat) => {
         const value = cell.textContent.trim();
         return format.replace('{day}', day).replace('{hour}', hour).replace('{value}', value);
     }
-    return nodataformat.replace('{day}', day).replace('{hour}', hour);
+    const empty = cell.hasAttribute('data-outofperiod') && outofperiodformat ? outofperiodformat : nodataformat;
+    return empty.replace('{day}', day).replace('{hour}', hour);
 };
 
 /**
@@ -72,11 +74,12 @@ export const init = () => {
 
     const format = table.dataset.statusFormat || '';
     const nodataformat = table.dataset.nodataText || '';
+    const outofperiodformat = table.dataset.outofperiodText || '';
     const headerrow = table.querySelector('thead tr');
     const headercells = headerrow ? Array.from(headerrow.children) : [];
 
     const show = cell => {
-        status.textContent = textFor(cell, headercells, format, nodataformat);
+        status.textContent = textFor(cell, headercells, format, nodataformat, outofperiodformat);
     };
     const hide = () => {
         status.textContent = '';

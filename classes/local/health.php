@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Aggregation health, for the `moodle/site:config` admin page.
  *
@@ -67,26 +65,16 @@ final class health {
     public static function summary(): array {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
-            // Pre-upgrade site: the schema this panel reports on has not landed yet.
-            return [
-                'available' => false,
-                'rawrows' => 0, 'dailyrows' => 0, 'hourlyrows' => 0,
-                'lastrun' => 0, 'lastrunduration' => 0, 'rawlag' => null, 'loglag' => null,
-                'backfilldone' => false, 'backfillinprogress' => false, 'backfillpercent' => 0,
-                'logstoreenabled' => logstore::is_enabled(), 'loglifetimedays' => logstore::loglifetime_days(),
-                'lastpurge' => 0, 'lastpurgerows' => 0,
-                'retentiondays' => config::retention_days(), 'aggretentiondays' => config::aggretentiondays(),
-                'retentionrecommendation' => null,
-                'rawtsnonewevents' => null,
-                'warnings' => ['schemapending'],
-            ];
-        }
-
         $now = time();
         $wmrawts = state::get('wm_rawts', 0);
         $wmlogts = state::get('wm_logts', 0);
-        $rawlag = $wmrawts > 0 ? max(0, $now - $wmrawts) : null;
+        // Only a lag while visits wait to be merged; with nothing pending the data is current.
+        $rawpending = $DB->record_exists_select(
+            'local_datacurso_heatmap_logs',
+            'timemodified > :wmts1 OR (timemodified = :wmts2 AND id > :wmid)',
+            ['wmts1' => $wmrawts, 'wmts2' => $wmrawts, 'wmid' => state::get('wm_rawid', 0)]
+        );
+        $rawlag = $wmrawts > 0 ? ($rawpending ? max(0, $now - $wmrawts) : 0) : null;
         $loglag = $wmlogts > 0 ? max(0, $now - $wmlogts) : null;
 
         $logstoreenabled = logstore::is_enabled();
@@ -119,9 +107,9 @@ final class health {
 
         return [
             'available' => true,
-            'rawrows' => $DB->count_records('local_datacurso_heatmap_logs'),
-            'dailyrows' => $DB->count_records('local_datacurso_heatmap_daily'),
-            'hourlyrows' => $DB->count_records('local_datacurso_heatmap_hourly'),
+            'rawrows' => self::estimate_rows('local_datacurso_heatmap_logs'),
+            'dailyrows' => self::estimate_rows('local_datacurso_heatmap_daily'),
+            'hourlyrows' => self::estimate_rows('local_datacurso_heatmap_hourly'),
             'lastrun' => state::get('lastrun', 0),
             'lastrunduration' => state::get('lastrunduration', 0),
             'rawlag' => $rawlag,
@@ -139,10 +127,24 @@ final class health {
             // Only meaningful (non-null) when the task itself is healthy but there is
             // simply nothing new to report -- health_panel.php turns this into the "Sin eventos
             // nuevos desde {fecha}" informational notice, never a warning.
-            'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && $rawlag !== null && $rawlag > self::STALE_LAG_SECONDS)
+            'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && !$rawpending && $now - $wmrawts > self::STALE_LAG_SECONDS)
                 ? $wmrawts : null,
             'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * Approximate row count of a table from its id range: one indexed MIN/MAX read instead of a
+     * full COUNT(*), which is costly on a table with millions of rows (R21). Ids freed by deletes
+     * inside the range still count, so the figure is an upper bound.
+     *
+     * @param string $table Table name without prefix.
+     * @return int
+     */
+    private static function estimate_rows(string $table): int {
+        global $DB;
+        $range = $DB->get_record_sql('SELECT MIN(id) AS minid, MAX(id) AS maxid FROM {' . $table . '}');
+        return $range && $range->maxid !== null ? (int) $range->maxid - (int) $range->minid + 1 : 0;
     }
 
     /**
@@ -167,7 +169,8 @@ final class health {
     }
 
     /**
-     * Estimate backfill completion as (watermark - min id) / (max id - min id), per design.
+     * Estimate backfill completion from the visits' last update times: (watermark - oldest) /
+     * (newest - oldest).
      *
      * @param bool $backfilldone Whether the aggregator itself already declared backfill complete.
      * @return array{0: bool, 1: int} [in-progress flag, percent complete 0-100].
@@ -177,14 +180,17 @@ final class health {
         if ($backfilldone) {
             return [false, 100];
         }
-        $minid = (int) ($DB->get_field_sql('SELECT MIN(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
-        $maxid = (int) ($DB->get_field_sql('SELECT MAX(id) FROM {local_datacurso_heatmap_logs}') ?: 0);
-        if ($maxid <= $minid) {
-            // Nothing to backfill (empty or single-row table).
+        $range = $DB->get_record_sql(
+            'SELECT MIN(timemodified) AS oldest, MAX(timemodified) AS newest FROM {local_datacurso_heatmap_logs}'
+        );
+        $oldest = (int) ($range->oldest ?? 0);
+        $newest = (int) ($range->newest ?? 0);
+        if ($newest <= $oldest) {
+            // Nothing to backfill (empty table, or every visit updated in the same second).
             return [false, 100];
         }
-        $wmrawid = state::get('wm_rawid', 0);
-        $percent = (int) round((($wmrawid - $minid) / ($maxid - $minid)) * 100);
+        $wmrawts = state::get('wm_rawts', 0);
+        $percent = (int) round((($wmrawts - $oldest) / ($newest - $oldest)) * 100);
         $percent = max(0, min(100, $percent));
         return [$percent < 100, $percent];
     }

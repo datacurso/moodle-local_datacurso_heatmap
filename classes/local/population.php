@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * The trackable population of a course (or one of its groups): enrolled holders of the
  * `track` capability, minus anyone who also holds `viewreport`.
@@ -143,7 +141,11 @@ final class population {
         }
 
         [$viewreportsql, $viewreportparams] = get_enrolled_sql(
-            $context, 'local/datacurso_heatmap:viewreport', $groupid, true);
+            $context,
+            'local/datacurso_heatmap:viewreport',
+            $groupid,
+            true
+        );
         $viewreport = array_map('intval', $DB->get_fieldset_sql($viewreportsql, $viewreportparams));
 
         $excluded = array_diff($declined, $viewreport);

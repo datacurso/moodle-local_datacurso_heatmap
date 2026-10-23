@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Thrown by {@see snapshot::fetch()} when a view is missing AND cannot be computed right now
  * (every compute slot busy, the per-key single-flight lost, or the range is too long to compute
@@ -34,6 +32,8 @@ final class snapshot_pending extends \moodle_exception {
     public array $keys;
 
     /**
+     * Constructor.
+     *
      * @param string[] $keys Full viewkeys the caller should poll via {@see snapshot::status()}.
      */
     public function __construct(array $keys) {

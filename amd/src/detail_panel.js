@@ -28,7 +28,7 @@
  *
  * @module     local_datacurso_heatmap/detail_panel
  * @copyright  2026 DataCurso
- * @license    http://www.gpl.org/copyleft/gpl.html GNU GPL v3 or later
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /**
@@ -42,11 +42,15 @@ const readIsland = root => {
     if (!island) {
         return null;
     }
-    try {
-        return JSON.parse(island.textContent);
-    } catch (exception) {
-        return null;
+    if (island.dchmParsed === undefined) {
+        // Parsed once per page: every module reading the island shares this one result.
+        try {
+            island.dchmParsed = JSON.parse(island.textContent);
+        } catch (exception) {
+            island.dchmParsed = null;
+        }
     }
+    return island.dchmParsed;
 };
 
 /**
@@ -149,6 +153,7 @@ export const init = () => {
 
     const backdrop = root.querySelector('[data-region="detail-backdrop"]');
     const data = readIsland(root) || {};
+    const cmsbyid = new Map((Array.isArray(data.cms) ? data.cms : []).map(cm => [String(cm.cmid), cm]));
     const nodatalabel = (data.labels && data.labels.nodata) || '—';
     const strings = data.detailstrings || {};
 
@@ -213,7 +218,7 @@ export const init = () => {
     };
 
     /**
-     * The shared tail every "open" path (an activity, the course page, or a section, item 3) ends
+     * The shared tail every "open" path (an activity or a section, item 3) ends
      * with: show the panel/backdrop, and move focus inside it.
      */
     const finishOpen = () => {
@@ -300,6 +305,8 @@ export const init = () => {
         // alone, since capability is not something this module can check on its own).
         if (detail.showintervene && intervenesection && intervenebutton) {
             intervenebutton.textContent = detail.intervenetext || '';
+            // The wait between sends is announced on the button itself.
+            intervenebutton.disabled = Boolean(detail.intervenedisabled);
             intervenebutton.hidden = false;
             intervenesection.hidden = false;
         } else {
@@ -436,7 +443,9 @@ export const init = () => {
         }
 
         const activities = (Array.isArray(section.children) ? section.children : [])
-            .filter(child => child && child.iscm);
+            .filter(child => child && child.iscm)
+            .map(child => cmsbyid.get(String(child.cmid)))
+            .filter(activity => activity);
         if (cards) {
             cards.innerHTML = '';
             activities.forEach(activity => {
@@ -483,20 +492,6 @@ export const init = () => {
         finishOpen();
     };
 
-    /**
-     * Open the course page's own detail view (item 3: "Página del curso"), reusing {@see open()}
-     * unchanged -- {@see \local_datacurso_heatmap\output\report_page}'s own `coursepage` JSON-island
-     * entry is built from the exact same {@see \local_datacurso_heatmap\output\report_page::
-     * export_detail()} shape a real cm's own `detail` already is, so no separate rendering path is
-     * needed here at all.
-     */
-    const openCoursePage = () => {
-        if (!data.coursepage) {
-            return;
-        }
-        open({name: data.coursepage.name || '', iconurl: null, detail: data.coursepage.detail || {}});
-    };
-
     root.addEventListener('dchm:select', event => {
         const detail = (event && event.detail) || {};
         const type = detail.type || 'cm';
@@ -504,16 +499,12 @@ export const init = () => {
             openSection(detail.id, detail.text || '');
             return;
         }
-        if (type === 'coursepage') {
-            openCoursePage();
-            return;
-        }
         open(detail.cm);
     });
     if (intervenebutton) {
         intervenebutton.addEventListener('click', () => {
             const detail = (currentcm && currentcm.detail) || {};
-            if (!detail.showintervene) {
+            if (!detail.showintervene || detail.intervenedisabled) {
                 return;
             }
             // A DOM CustomEvent, dispatched on the shared report root -- same decoupled wiring
@@ -530,6 +521,21 @@ export const init = () => {
             }));
         });
     }
+    // A send just went out (amd/src/intervention_modal.js): confirm it on the button and keep it
+    // disabled until the wait is over, so the panel never invites a second send.
+    root.addEventListener('dchm:intervened', event => {
+        const sent = (event && event.detail) || {};
+        if (!currentcm || String(currentcm.cmid) !== String(sent.cmid) || !intervenebutton) {
+            return;
+        }
+        const detail = currentcm.detail || {};
+        detail.intervenedisabled = true;
+        detail.intervenetext = (strings.intervenesent || '')
+            .replace('{count}', String(sent.sent || 0))
+            .replace('{date}', sent.nextallowedtext || '');
+        intervenebutton.textContent = detail.intervenetext;
+        intervenebutton.disabled = true;
+    });
     if (closebutton) {
         closebutton.addEventListener('click', close);
     }

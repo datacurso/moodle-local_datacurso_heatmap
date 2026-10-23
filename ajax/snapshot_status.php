@@ -47,7 +47,7 @@ try {
     $course = get_course($courseid);
     require_login($course, false, null, false, true);
     require_sesskey();
-    // fix/pending-inline: release the session write lock BEFORE any capability check or the
+    // Pending-inline fix: release the session write lock BEFORE any capability check or the
     // (possibly multi-second) inline build below. This endpoint never writes to $SESSION, so
     // holding the lock only serialises every other request from the same user (another tab poll,
     // a page load) behind this one -- reproducing the exact "stuck" symptom this branch fixes.
@@ -59,11 +59,20 @@ try {
     \local_datacurso_heatmap\local\snapshot_status_endpoint::validate(array_values($keys), $since, $groupidparam);
 
     $filter = \local_datacurso_heatmap\local\report::group_filter($course, $groupidparam);
-
-    $result = \local_datacurso_heatmap\local\snapshot::status(
-        $courseid, $filter['groupid'], array_values($keys), $since,
-        \core_date::get_user_timezone_object(), current_language()
-    );
+    if ($filter['empty']) {
+        // A separate-groups teacher without any group sees no data on any tab, so there is
+        // nothing to wait for: never let the poll compute the whole course on their behalf.
+        $result = ['success' => true, 'ready' => true, 'retryafter' => 0];
+    } else {
+        $result = \local_datacurso_heatmap\local\snapshot::status(
+            $courseid,
+            $filter['groupid'],
+            array_values($keys),
+            $since,
+            \core_date::get_user_timezone_object(),
+            current_language()
+        );
+    }
     echo json_encode($result);
 } catch (\Throwable $exception) {
     [$statuscode, $body] = \local_datacurso_heatmap\local\snapshot_status_endpoint::error_response($exception);

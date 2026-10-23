@@ -32,7 +32,6 @@
         "sesskey": "example",
         "analysissubmitted": false,
         "analysis": "",
-        "schemaready": true,
         "freshnesstext": "Updated 3 minutes ago.",
         "refreshurl": "/local/datacurso_heatmap/ajax/refresh.php",
         "logstorepartial": false,
@@ -49,8 +48,11 @@
         "legendunit": "% de estudiantes alcanzados",
         "sections": [],
         "hasfindings": false,
+        "hasfindingsgroups": false,
         "findingscount": 0,
-        "mapfilters": {"prefix": "map"},
+        "mapfilters": {"prefix": "map", "tabname": "map", "formid": "dchm-map-filters-form",
+            "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map&sesskey=example",
+            "exportdisabled": false},
         "datajson": "{}"
     }
 }}
@@ -81,7 +83,7 @@
                         class="nav-link local-datacurso-heatmap-tab" data-tab="findings"
                         aria-selected="false" tabindex="-1">
                         {{#str}}tab:findings, local_datacurso_heatmap{{/str}}
-                        {{#hasfindings}}<span class="badge badge-secondary" data-region="findings-tab-count">{{findingscount}}</span>{{/hasfindings}}
+                        {{#hasfindingsgroups}}<span class="badge badge-secondary" data-region="findings-tab-count">{{findingscount}}</span>{{/hasfindingsgroups}}
                     </button>
                 </div>
 

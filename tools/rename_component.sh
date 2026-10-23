@@ -28,7 +28,7 @@ SKIP_FILES=(
     "$SELF"
     "$CHECKER"
     "classes/local/legacy_adoption.php"
-    "tests/legacy_adoption_test.php"
+    "tests/local/legacy_adoption_test.php"
 )
 
 is_skipped() {

@@ -35,14 +35,16 @@
             "beforepopulation": 10,
             "afterpopulation": 12,
             "kpi": {
-                "avgreachbefore": 40, "avgreachafter": 55, "avgreachdeltapositive": true,
-                "avgreachdeltadisplay": "+15pp", "avgtimebefore": "2 mins", "avgtimeafter": "3 mins",
+                "avgreachbefore": 40, "avgreachafter": 55,
+                "avgreachchange": {"deltadisplay": "from 40% to 55% (+15 points, +38%)", "deltaup": true, "deltadown": false},
+                "avgtimebefore": "2 mins", "avgtimeafter": "3 mins",
                 "bigdropcount": 1
             },
             "rows": [
                 {"cmid": 7, "name": "Page 1", "sectionname": "Week 1", "hassectionname": true,
                  "beforeviews": 5, "afterviews": 12, "beforeseconds": "1 min", "afterseconds": "3 mins",
-                 "deltareachpp": 20.5, "deltapositive": true, "deltadisplay": "+20.5pp"}
+                 "beforereachpct": 40, "afterreachpct": 60, "deltareachpp": 20.5, "deltadirection": "up",
+                 "deltaup": true, "deltadown": false, "deltadisplay": "from 40% to 60% (+20 points, +50%)"}
             ]
         }
     }
@@ -67,13 +69,14 @@
                 <div class="local-datacurso-heatmap-compare-kpis" data-region="compare-kpis">
                     <div class="local-datacurso-heatmap-kpi" data-region="compare-kpi">
                         <p class="local-datacurso-heatmap-kpi-label">{{#str}}compare:kpi:avgreach, local_datacurso_heatmap{{/str}}</p>
+                        {{#compare.kpi.avgreachchange}}
                         <p class="local-datacurso-heatmap-kpi-value">
-                            {{compare.kpi.avgreachbefore}}% &rarr; {{compare.kpi.avgreachafter}}%
-                            <span class="local-datacurso-heatmap-kpi-delta {{#compare.kpi.avgreachdeltapositive}}text-success{{/compare.kpi.avgreachdeltapositive}}{{^compare.kpi.avgreachdeltapositive}}text-danger{{/compare.kpi.avgreachdeltapositive}}">
-                                {{#compare.kpi.avgreachdeltapositive}}&uarr;{{/compare.kpi.avgreachdeltapositive}}{{^compare.kpi.avgreachdeltapositive}}&darr;{{/compare.kpi.avgreachdeltapositive}}
-                                {{compare.kpi.avgreachdeltadisplay}}
+                            <span class="local-datacurso-heatmap-kpi-delta {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}">
+                                {{#deltaup}}&uarr;{{/deltaup}}{{#deltadown}}&darr;{{/deltadown}}
+                                {{deltadisplay}}
                             </span>
                         </p>
+                        {{/compare.kpi.avgreachchange}}
                     </div>
                     <div class="local-datacurso-heatmap-kpi" data-region="compare-kpi">
                         <p class="local-datacurso-heatmap-kpi-label">{{#str}}compare:kpi:avgtime, local_datacurso_heatmap{{/str}}</p>
@@ -94,7 +97,7 @@
                                 <th scope="col">{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}</th>
                                 <th scope="col" class="local-datacurso-heatmap-num">{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}</th>
                                 <th scope="col" class="local-datacurso-heatmap-num">{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" class="local-datacurso-heatmap-num" aria-sort="none"
+                                <th scope="col" class="local-datacurso-heatmap-num" aria-sort="ascending"
                                     data-region="compare-sort-header" tabindex="0" role="button">
                                     {{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}
                                     <span class="local-datacurso-heatmap-sort-indicator" aria-hidden="true"></span>
@@ -107,10 +110,10 @@
                                     <th scope="row" data-label="{{#str}}compare:column:activity, local_datacurso_heatmap{{/str}}">{{name}}</th>
                                     <td data-label="{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
                                     <td class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}">{{beforeviews}} &rarr; {{afterviews}}</td>
-                                    <td class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}">{{beforeseconds}} &rarr; {{afterseconds}}</td>
-                                    <td class="local-datacurso-heatmap-num {{#deltapositive}}text-success{{/deltapositive}}{{^deltapositive}}text-danger{{/deltapositive}}"
+                                    <td class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}"><span class="local-datacurso-heatmap-compare-value">{{beforeseconds}}&nbsp;&rarr;</span> <span class="local-datacurso-heatmap-compare-value">{{afterseconds}}</span></td>
+                                    <td class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-change {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}"
                                         data-label="{{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}">
-                                        {{#deltapositive}}&uarr;{{/deltapositive}}{{^deltapositive}}&darr;{{/deltapositive}}
+                                        {{#deltaup}}<span aria-hidden="true">&uarr;</span>{{/deltaup}}{{#deltadown}}<span aria-hidden="true">&darr;</span>{{/deltadown}}
                                         {{deltadisplay}}
                                     </td>
                                 </tr>

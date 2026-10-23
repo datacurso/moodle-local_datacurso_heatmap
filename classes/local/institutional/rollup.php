@@ -16,6 +16,7 @@
 
 namespace local_datacurso_heatmap\local\institutional;
 
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\local\viewkey;
@@ -166,7 +167,6 @@ final class rollup {
      */
     public static function fold_category(int $categoryid, \DateTimeZone $tz): void {
         global $DB;
-        $started = microtime(true);
         $sql = "SELECT s.id, s.courseid, s.viewkey, s.payload
                   FROM {local_datacurso_heatmap_snap} s
                   JOIN {course} c ON c.id = s.courseid
@@ -188,8 +188,23 @@ final class rollup {
                 $sums = self::add($sums, self::course_sums($windows['last30'], $windows['prev30']));
             }
         }
+        // Courses the builder never computed (no data in the windows, or tracking off) have no
+        // inst row: they enter the status counts through their cheap status, never a number.
+        $courses = $DB->get_records_select(
+            'course',
+            'category = :categoryid AND id <> :siteid',
+            ['categoryid' => $categoryid, 'siteid' => SITEID],
+            '',
+            'id, category, visible, startdate, enddate'
+        );
+        foreach (array_diff_key($courses, $bycourse) as $course) {
+            $sums = self::add($sums, self::course_sums(
+                course_stats::quick_payload($course, viewkey::window($course, 'last30', $tz)),
+                course_stats::quick_payload($course, viewkey::window($course, 'prev30', $tz))
+            ));
+        }
         $window = viewkey::window((object) ['startdate' => 0], self::VIEWKEY, $tz);
-        self::upsert($categoryid, $tz->getName(), $window, $sums, (int) round((microtime(true) - $started) * 1000));
+        self::upsert($categoryid, $tz->getName(), $window, $sums);
     }
 
     /**
@@ -276,13 +291,14 @@ final class rollup {
     }
 
     /**
-     * Whether a window payload may enter numeric totals (R3).
+     * Whether a window payload may enter numeric totals (R3). A cheap status payload
+     * ({@see course_stats::quick_payload()}) carries no population and never does.
      *
      * @param array $payload Window payload.
      * @return bool
      */
     private static function aggregable(array $payload): bool {
-        return in_array($payload['status'] ?? '', course_stats::AGGREGABLE, true);
+        return in_array($payload['status'] ?? '', course_stats::AGGREGABLE, true) && isset($payload['population']);
     }
 
     /**
@@ -405,7 +421,8 @@ final class rollup {
      * The direct subcategory rows of a subtree: each permitted child with its permitted-subtree sums.
      *
      * @param int $rootid Subtree root (0 for the site).
-     * @param array<int,\stdClass> $permitted Permitted rows keyed by categoryid.
+     * @param array $permitted Permitted rows keyed by categoryid.
+     *      Shape: array<int,\stdClass>.
      * @return array[] Sorted by name.
      */
     private static function children(int $rootid, array $permitted): array {
@@ -420,7 +437,7 @@ final class rollup {
                     $sums = self::add($sums, $other->data);
                 }
             }
-            $name = format_string($row->name, true, ['context' => \context_coursecat::instance($id)]);
+            $name = names::plain((string) $row->name, \context_coursecat::instance($id));
             $children[] = ['id' => $id, 'name' => $name, 'sums' => $sums];
         }
         \core_collator::asort_array_of_arrays_by_key($children, 'name');
@@ -432,19 +449,19 @@ final class rollup {
      *
      * @param int $categoryid Category id.
      * @param string $variant Timezone name.
-     * @param array{start:int,end:int} $window last30 window.
+     * @param array $window last30 window.
+     *      Shape: array{start:int,end:int}.
      * @param array $sums Payload data.
-     * @param int $buildms Fold duration.
      * @return void
      */
-    private static function upsert(int $categoryid, string $variant, array $window, array $sums, int $buildms): void {
+    private static function upsert(int $categoryid, string $variant, array $window, array $sums): void {
         global $DB;
         $conditions = ['categoryid' => $categoryid, 'viewkey' => self::VIEWKEY, 'variant' => $variant];
         $record = (object) ($conditions + [
             'windowstart' => $window['start'], 'windowend' => $window['end'],
             'settingshash' => snapshot::settings_hash(),
             'payload' => json_encode(['v' => 1, 'data' => $sums], JSON_PRESERVE_ZERO_FRACTION),
-            'builtat' => time(), 'buildms' => max(0, $buildms),
+            'builtat' => time(),
         ]);
         $existing = $DB->get_record(self::TABLE, $conditions, 'id');
         if ($existing) {

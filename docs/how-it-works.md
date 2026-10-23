@@ -51,7 +51,7 @@ The report has four tabs. Each tab keeps its own period, group and cohort filter
 | Tab | Longest period | Default period |
 |---|---|---|
 | Course map | 180 days | Since the course started, capped at 180 days |
-| 7x24 calendar | 31 days | Last 30 days |
+| Activity per hour | 31 days | Last 30 days |
 | Before / after | 90 days per period | Last 30 days, compared with the period of the same length right before it |
 | Findings | 180 days | Since the course started, capped at 180 days |
 
@@ -76,7 +76,7 @@ The lightest step is always a real zero. An activity with no data at all is draw
 
 Clicking an activity opens a detail panel with its reach, average time, how many students have not opened it yet, a comparison between the high grade and at risk cohorts (only when both cohorts are large enough to show), related findings and, for users who can send them, the follow-up message history and button.
 
-### 7x24 calendar
+### Activity per hour
 
 One row per real date (up to 31) and one column per hour, in the viewer's own timezone. Each cell is the number of different students who were active in that hour. "Active" means the student had a tracker event or opened an activity in the standard log. Below the grid there is a daily trend of different active students. The cohort filter does not apply here, because the hourly totals do not keep per-student detail.
 
@@ -305,7 +305,7 @@ Almost everything after the click depends on Moodle's scheduled tasks. If cron s
 
 ## Known limits
 
-- **Days are UTC days.** Daily totals are stored per UTC day. The edges of a period chosen in another timezone are rounded to whole UTC days, and the daily trend is labelled by UTC date. The 7x24 calendar is the exception: it uses hourly totals and shows them in the viewer's timezone.
+- **Days are UTC days.** Daily totals are stored per UTC day. The edges of a period chosen in another timezone are rounded to whole UTC days, and the daily trend is labelled by UTC date. Activity per hour is the exception: it uses hourly totals and shows them in the viewer's timezone.
 - **Only activity pages are tracked.** The tracker is added only to pages whose page type starts with `mod-` and that belong to an activity. The course page, the dashboard and other pages are not tracked.
 - **No JavaScript, no tracker signals.** If JavaScript is off or the script is blocked, there are no clicks, time, scroll or frustration data for that student. Views still come from Moodle's standard log, so reach still counts them.
 - **Views need the standard log.** If `logstore_standard` is disabled, views are not recorded and the report says the data is partial.

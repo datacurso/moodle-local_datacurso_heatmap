@@ -19,16 +19,15 @@
 
     Right-hand column of the institutional view: data freshness, the Excel and PDF download
     buttons and the status legend. The buttons submit a hidden form, rendered at the top of the
-    institutional template, through the HTML form attribute. There is no manual refresh on this
-    page.
+    institutional template, through the HTML form attribute. The example has no exportformid
+    because that form is not part of this template. There is no manual refresh on this page.
 
     Example context (json):
     {
         "freshnesstext": "Updated 3 minutes ago.",
-        "exportformid": "institutional-exportform",
-        "exporturl": "/local/datacurso_heatmap/institutional_export.php",
+        "exporturl": "/local/datacurso_heatmap/institutional_export.php?sesskey=example",
         "exportdisabled": false,
-        "legend": [{"status": "active", "label": "Activo"}]
+        "legend": [{"status": "active", "label": "Activo", "help": "Curso con seguimiento y con actividad."}]
     }
 }}
 <aside class="local-datacurso-heatmap-infobar local-datacurso-heatmap-institutional-sidebar" data-region="institutional-sidebar"
@@ -42,13 +41,13 @@
     <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="institutional-export-section">
         <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}export:heading, local_datacurso_heatmap{{/str}}</p>
         <div class="local-datacurso-heatmap-exportbuttons" data-region="export-buttons">
-            <button type="submit" name="format" value="xlsx" form="{{exportformid}}" formaction="{{exporturl}}" formmethod="get"
+            <button type="submit" name="format" value="xlsx" {{#exportformid}}form="{{exportformid}}"{{/exportformid}} formaction="{{exporturl}}" formmethod="post"
                 class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
                 data-format="xlsx" aria-label="{{#str}}export:xlsxlabel, local_datacurso_heatmap{{/str}}"
                 {{#exportdisabled}}disabled{{/exportdisabled}}>
                 <i class="fa fa-file-excel" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
             </button>
-            <button type="submit" name="format" value="pdf" form="{{exportformid}}" formaction="{{exporturl}}" formmethod="get"
+            <button type="submit" name="format" value="pdf" {{#exportformid}}form="{{exportformid}}"{{/exportformid}} formaction="{{exporturl}}" formmethod="post"
                 class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
                 data-format="pdf" aria-label="{{#str}}export:pdflabel, local_datacurso_heatmap{{/str}}"
                 {{#exportdisabled}}disabled{{/exportdisabled}}>
@@ -63,7 +62,9 @@
     <section class="local-datacurso-heatmap-sidebar-section" data-region="institutional-legend-section">
         <div class="local-datacurso-heatmap-institutional-legend" data-region="institutional-legend" role="group">
             {{#legend}}
-            <span class="local-datacurso-heatmap-institutional-legend-item" data-status="{{status}}">{{label}}</span>
+            <p class="local-datacurso-heatmap-institutional-legend-item small mb-1" data-status="{{status}}">
+                <strong>{{label}}</strong>: {{help}}
+            </p>
             {{/legend}}
         </div>
     </section>

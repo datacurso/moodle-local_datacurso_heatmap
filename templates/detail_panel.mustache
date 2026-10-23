@@ -29,10 +29,11 @@
     Example context (json): {}
 }}
 <div class="local-datacurso-heatmap-detail-backdrop" data-region="detail-backdrop" hidden></div>
-<aside class="local-datacurso-heatmap-detail" data-region="detail-panel" aria-live="polite"
+<div class="local-datacurso-heatmap-detail" data-region="detail-panel" aria-live="polite"
     role="dialog" aria-modal="true" aria-labelledby="datacurso-heatmap-detail-title" hidden>
     <div class="local-datacurso-heatmap-detail-header">
-        <img class="local-datacurso-heatmap-detail-icon" data-region="detail-icon" src="" alt="" hidden>
+        <img class="local-datacurso-heatmap-detail-icon" data-region="detail-icon"
+            src="{{config.wwwroot}}/pix/spacer.gif" alt="" hidden>
         <h3 class="h5 local-datacurso-heatmap-detail-title" id="datacurso-heatmap-detail-title" data-region="detail-title"></h3>
         <button type="button" class="local-datacurso-heatmap-detail-closeicon" data-region="detail-close-icon"
             aria-label="{{#str}}closepanel, local_datacurso_heatmap{{/str}}">
@@ -40,6 +41,9 @@
         </button>
     </div>
 
+    {{#detailperiodnote}}
+    <p class="small text-muted local-datacurso-heatmap-detail-period" data-region="detail-period">{{detailperiodnote}}</p>
+    {{/detailperiodnote}}
     <section class="local-datacurso-heatmap-detail-summary" aria-labelledby="datacurso-heatmap-detail-summary-heading">
         <h4 class="h6" id="datacurso-heatmap-detail-summary-heading">{{#str}}detail:summaryheading, local_datacurso_heatmap{{/str}}</h4>
         <div class="local-datacurso-heatmap-detail-cards" data-region="detail-cards"></div>
@@ -74,4 +78,4 @@
             {{#str}}closepanel, local_datacurso_heatmap{{/str}}
         </button>
     </div>
-</aside>
+</div>

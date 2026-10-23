@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * A tiny {@see \pdf} (Moodle's TCPDF wrapper) subclass whose ONLY job is a custom {@see self::Footer()}
  * ("Página X de Y", the document's own identifying label
@@ -38,6 +36,8 @@ final class heatmap_pdf extends \pdf {
     private string $footergenerated;
 
     /**
+     * Constructor.
+     *
      * @param string $footerlabel The document's own identifying label for the footer.
      * @param string $footergenerated Generated-at text for the footer.
      * @param mixed ...$args Forwarded verbatim to {@see \pdf::__construct()}.

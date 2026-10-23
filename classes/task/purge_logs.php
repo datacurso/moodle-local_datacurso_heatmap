@@ -23,16 +23,17 @@ use local_datacurso_heatmap\local\state;
 /**
  * Delete interaction events and daily/hourly aggregates after their automatic retention periods.
  *
- * Two-tier retention: raw events are purged only once BOTH the aggregator's raw
- * watermark (`wm_rawid`) and its hourly watermark (`wm_hour`) confirm a row has already been
- * merged, so a row that has not yet reached `_daily` or `_hourly` is never deleted purely because
- * it is old by clock time. Daily/hourly aggregates are purged separately, by
- * {@see config::aggretentiondays()}, since they summarize data and are kept far longer than the
- * raw events they were built from.
+ * Two-tier retention: a visit row is purged only once BOTH the aggregator's visit watermark
+ * (`wm_rawts`/`wm_rawid`, by last update) and its hourly watermark (`wm_hour`) confirm the row
+ * has already been merged, so a visit that has not yet reached `_daily` or `_hourly` is never
+ * deleted purely because it is old by clock time. Retention counts from the visit's last update.
+ * Daily/hourly aggregates are purged separately, by {@see config::aggretentiondays()}, since they
+ * summarize data and are kept far longer than the visits they were built from.
  *
- * Every new-schema code path here checks `table_exists()` first: this task is bind-mounted into
- * the live, shared site and runs on cron TONIGHT, before the aggregation schema (`_state`, `_daily`,
- * `_hourly`) exists there. Without these guards, an ordinary cron tick would fatal.
+ * The same retention applies to follow-up messages and their recipients. Snapshots, course
+ * revisions and category rollups of courses or categories that no longer exist are deleted, and so
+ * is the revision row of a course nobody viewed for twice the snapshot lifetime once the course
+ * has no snapshot left.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -70,47 +71,32 @@ class purge_logs extends \core\task\scheduled_task {
      * @return void
      */
     public function execute(): void {
-        global $DB;
-
         $now = time();
         $deleted = $this->purge_before($now - config::retention_days() * DAYSECS);
 
-        $aggcutoff = null;
-        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_daily')) {
-            $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
-            $dailydeleted = $this->purge_table_before('local_datacurso_heatmap_daily', 'day', $aggcutoff);
-            $deleted += $dailydeleted;
-            // Report-snapshots: findings' prior window
-            // reaches 360 days back, so with a shorter aggregate retention, deleting daily rows
-            // changes persisted snapshot content for every course -- invalidate them all at once.
-            if ($dailydeleted > 0 && config::aggretentiondays() < self::SNAPSHOT_SAFE_RETENTION_DAYS) {
-                course_revision::bump_all();
-            }
+        $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
+        $dailydeleted = $this->purge_table_before('local_datacurso_heatmap_daily', 'day', $aggcutoff);
+        $deleted += $dailydeleted;
+        // Report-snapshots: findings' prior window
+        // reaches 360 days back, so with a shorter aggregate retention, deleting daily rows
+        // changes persisted snapshot content for every course -- invalidate them all at once.
+        if ($dailydeleted > 0 && config::aggretentiondays() < self::SNAPSHOT_SAFE_RETENTION_DAYS) {
+            course_revision::bump_all();
         }
-        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_hourly')) {
-            $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;
-            $deleted += $this->purge_table_before('local_datacurso_heatmap_hourly', 'hourstart', $aggcutoff);
-        }
-        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_frustkind')) {
-            $aggcutoff ??= $now - config::aggretentiondays() * DAYSECS;
-            $deleted += $this->purge_table_before('local_datacurso_heatmap_frustkind', 'day', $aggcutoff);
-        }
+        $deleted += $this->purge_table_before('local_datacurso_heatmap_hourly', 'hourstart', $aggcutoff);
+        $deleted += $this->purge_followups_before($aggcutoff);
+        $deleted += $this->purge_orphans();
+        $deleted += $this->purge_inactive_revisions($now - 2 * config::snapshot_keepdays() * DAYSECS);
 
-        if ($DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
-            state::set('lastpurge', $now);
-            state::set('lastpurgerows', $deleted);
-        }
+        state::set('lastpurge', $now);
+        state::set('lastpurgerows', $deleted);
     }
 
     /**
-     * Purge strictly older raw records, gated by the aggregator's watermarks so nothing
-     * unaggregated is ever deleted.
+     * Purge visit rows last updated strictly before the cutoff, gated by the aggregator's
+     * watermarks so nothing unaggregated is ever deleted.
      *
-     * On a site where the watermark schema does not exist yet, falls back to
-     * The original unconditional time-based purge, unchanged, so tonight's
-     * cron keeps working exactly as it did.
-     *
-     * Selection uses the timecreated index. Deletion uses primary keys and does not rely on
+     * Selection uses the timemodified index. Deletion uses primary keys and does not rely on
      * database-specific DELETE LIMIT syntax. The cutoff remains fixed throughout the run.
      *
      * @param int $cutoff Records at or after this timestamp are retained.
@@ -119,14 +105,11 @@ class purge_logs extends \core\task\scheduled_task {
     public function purge_before(int $cutoff): int {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('local_datacurso_heatmap_state')) {
-            return $this->purge_table_before('local_datacurso_heatmap_logs', 'timecreated', $cutoff);
-        }
-
+        $wmrawts = state::get('wm_rawts', 0);
         $wmrawid = state::get('wm_rawid', 0);
         $wmhour = state::get('wm_hour', 0);
-        if ($wmrawid <= 0 || $wmhour <= 0) {
-            // The aggregator has not confirmed anything merged yet (raw and/or hourly stage never
+        if ($wmrawts <= 0 || $wmhour <= 0) {
+            // The aggregator has not confirmed anything merged yet (visit and/or hourly stage never
             // ran): nothing is safe to delete regardless of how old it looks by the clock.
             return 0;
         }
@@ -134,10 +117,17 @@ class purge_logs extends \core\task\scheduled_task {
 
         $deleted = 0;
         do {
-            $records = $DB->get_records_select('local_datacurso_heatmap_logs',
-                'timecreated < :cutoff AND id <= :wmrawid',
-                ['cutoff' => $safecutoff, 'wmrawid' => $wmrawid],
-                'timecreated ASC, id ASC', 'id', 0, self::DELETE_BATCH_SIZE);
+            // Merged means at or before the visit watermark: an earlier update time, or the same
+            // second with an id the watermark already passed.
+            $records = $DB->get_records_select(
+                'local_datacurso_heatmap_logs',
+                'timemodified < :cutoff AND (timemodified < :wmts1 OR (timemodified = :wmts2 AND id <= :wmid))',
+                ['cutoff' => $safecutoff, 'wmts1' => $wmrawts, 'wmts2' => $wmrawts, 'wmid' => $wmrawid],
+                'timemodified ASC, id ASC',
+                'id',
+                0,
+                self::DELETE_BATCH_SIZE
+            );
             if (!$records) {
                 break;
             }
@@ -161,8 +151,15 @@ class purge_logs extends \core\task\scheduled_task {
         global $DB;
         $deleted = 0;
         do {
-            $records = $DB->get_records_select($table, "$column < :cutoff", ['cutoff' => $cutoff],
-                "$column ASC, id ASC", 'id', 0, self::DELETE_BATCH_SIZE);
+            $records = $DB->get_records_select(
+                $table,
+                "$column < :cutoff",
+                ['cutoff' => $cutoff],
+                "$column ASC, id ASC",
+                'id',
+                0,
+                self::DELETE_BATCH_SIZE
+            );
             if (!$records) {
                 break;
             }
@@ -170,5 +167,96 @@ class purge_logs extends \core\task\scheduled_task {
             $deleted += count($records);
         } while (count($records) === self::DELETE_BATCH_SIZE);
         return $deleted;
+    }
+
+    /**
+     * Delete follow-up messages sent before the cutoff, with their recipient rows.
+     *
+     * @param int $cutoff Messages sent at or after this timestamp are retained.
+     * @return int Number of deleted messages.
+     */
+    private function purge_followups_before(int $cutoff): int {
+        global $DB;
+        $deleted = 0;
+        do {
+            $ids = array_keys($DB->get_records_select(
+                'local_datacurso_heatmap_interventions',
+                'timecreated < :cutoff',
+                ['cutoff' => $cutoff],
+                'id ASC',
+                'id',
+                0,
+                self::DELETE_BATCH_SIZE
+            ));
+            if (!$ids) {
+                break;
+            }
+            $DB->delete_records_list('local_datacurso_heatmap_intrecip', 'interventionid', $ids);
+            $DB->delete_records_list('local_datacurso_heatmap_interventions', 'id', $ids);
+            $deleted += count($ids);
+        } while (count($ids) === self::DELETE_BATCH_SIZE);
+        return $deleted;
+    }
+
+    /**
+     * Delete snapshots and course revisions of deleted courses, and rollups of deleted categories.
+     *
+     * Course deletion and the institutional build already remove them; this catches what they
+     * could not, such as a revision bumped by an aggregation run after the course was deleted.
+     *
+     * @return int Number of deleted rows.
+     */
+    private function purge_orphans(): int {
+        global $DB;
+        $deleted = 0;
+        foreach (['local_datacurso_heatmap_snap', 'local_datacurso_heatmap_crev'] as $table) {
+            $ids = $DB->get_fieldset_sql(
+                "SELECT t.id FROM {{$table}} t LEFT JOIN {course} c ON c.id = t.courseid WHERE c.id IS NULL"
+            );
+            $deleted += $this->delete_ids($table, $ids);
+        }
+        $ids = $DB->get_fieldset_sql(
+            'SELECT t.id
+               FROM {local_datacurso_heatmap_catsnap} t
+          LEFT JOIN {course_categories} cc ON cc.id = t.categoryid
+              WHERE cc.id IS NULL'
+        );
+        return $deleted + $this->delete_ids('local_datacurso_heatmap_catsnap', $ids);
+    }
+
+    /**
+     * Delete the revision rows of courses not viewed since the floor that have no snapshot left.
+     *
+     * A revision only versions the course's snapshots, so with no snapshot it holds nothing worth
+     * keeping; the next report view or aggregation creates it again.
+     *
+     * @param int $floor Courses viewed at or after this timestamp keep their revision.
+     * @return int Number of deleted rows.
+     */
+    private function purge_inactive_revisions(int $floor): int {
+        global $DB;
+        $ids = $DB->get_fieldset_sql(
+            'SELECT r.id
+               FROM {local_datacurso_heatmap_crev} r
+          LEFT JOIN {local_datacurso_heatmap_snap} s ON s.courseid = r.courseid
+              WHERE r.lastviewed < :floor AND s.id IS NULL',
+            ['floor' => $floor]
+        );
+        return $this->delete_ids('local_datacurso_heatmap_crev', $ids);
+    }
+
+    /**
+     * Delete rows by id, in bounded batches.
+     *
+     * @param string $table Table name, without prefix.
+     * @param array $ids Row ids.
+     * @return int Number of deleted rows.
+     */
+    private function delete_ids(string $table, array $ids): int {
+        global $DB;
+        foreach (array_chunk($ids, self::DELETE_BATCH_SIZE) as $chunk) {
+            $DB->delete_records_list($table, 'id', $chunk);
+        }
+        return count($ids);
     }
 }

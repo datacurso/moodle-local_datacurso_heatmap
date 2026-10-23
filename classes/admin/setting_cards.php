@@ -48,9 +48,11 @@ class setting_cards extends \admin_setting_configselect {
      * @param string $defaultsetting Default stored value. May be a value NOT present in $choices
      *        (e.g. 'pending'): the setting then simply renders with nothing pre-selected, forcing
      *        an explicit admin choice before any card is highlighted.
-     * @param array<string, string> $choices Value => localized label, in display order.
-     * @param array<string, array{icon?: string, tone?: string, desc?: string}> $meta Per-choice
+     * @param array $choices Value => localized label, in display order.
+     *      Shape: array<string, string>.
+     * @param array $meta Per-choice
      *        icon/tone/description, keyed by the SAME values as $choices.
+     *      Shape: array<string, array{icon?: string, tone?: string, desc?: string}>.
      * @param string $headericon Font Awesome glyph for this card's own header icon.
      */
     public function __construct(

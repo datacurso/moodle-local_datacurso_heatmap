@@ -16,14 +16,15 @@
 
 namespace local_datacurso_heatmap\local\export;
 
-defined('MOODLE_INTERNAL') || die();
-
 use local_datacurso_heatmap\event\institutional_exported;
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\viewkey;
+use local_datacurso_heatmap\output\institutional_page;
 
 /**
  * The institutional export (institutional-view spec "export (MODIFIED) / Institutional export"):
@@ -184,8 +185,8 @@ final class institutional_exporter {
         if ($categoryid === 0) {
             return get_string('inst:site', 'local_datacurso_heatmap');
         }
-        // get_formatted_name() already applies format_string() with its own category context.
-        return \core_course_category::get($categoryid)->get_formatted_name();
+        // Plain text: xlsx and PDF cells are never HTML.
+        return \core_course_category::get($categoryid)->get_formatted_name(['escape' => false]);
     }
 
     /**
@@ -263,7 +264,7 @@ final class institutional_exporter {
             $rows[] = [
                 cell::text(get_string('inst:kpi:trend', 'local_datacurso_heatmap'), true),
                 cell::delta(
-                    ($kpis['trend']['participation'] >= 0 ? '+' : '') . $kpis['trend']['participation'] . 'pp',
+                    institutional_page::trend_points((float) $kpis['trend']['participation']),
                     (float) $kpis['trend']['participation'],
                     $kpis['trend']['participation'] > 0 ? true : ($kpis['trend']['participation'] < 0 ? false : null)
                 ),
@@ -319,7 +320,13 @@ final class institutional_exporter {
         }
         $emptytext = $rows ? null : get_string('nodata', 'local_datacurso_heatmap');
         return new section(
-            'subcategories', get_string('export:inst:sheet:subcategories', 'local_datacurso_heatmap'), $columns, $rows, 1, null, $emptytext
+            'subcategories',
+            get_string('export:inst:sheet:subcategories', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            null,
+            $emptytext
         );
     }
 
@@ -373,7 +380,15 @@ final class institutional_exporter {
             ];
         }
         $emptytext = $rows ? null : get_string('nodata', 'local_datacurso_heatmap');
-        return new section('courses', get_string('export:inst:sheet:courses', 'local_datacurso_heatmap'), $columns, $rows, 1, null, $emptytext);
+        return new section(
+            'courses',
+            get_string('export:inst:sheet:courses', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            null,
+            $emptytext,
+        );
     }
 
     /**
@@ -402,10 +417,17 @@ final class institutional_exporter {
             }
         }
         $emptytext = $rows ? null : get_string(
-            $kpis['fewdata'] ? 'inst:fewdata' : 'nodata', 'local_datacurso_heatmap'
+            $kpis['fewdata'] ? 'inst:fewdata' : 'nodata',
+            'local_datacurso_heatmap'
         );
         return new section(
-            'coldactivities', get_string('export:inst:sheet:coldactivities', 'local_datacurso_heatmap'), $columns, $rows, 1, null, $emptytext
+            'coldactivities',
+            get_string('export:inst:sheet:coldactivities', 'local_datacurso_heatmap'),
+            $columns,
+            $rows,
+            1,
+            null,
+            $emptytext
         );
     }
 
@@ -416,7 +438,7 @@ final class institutional_exporter {
      */
     private static function policy_section(): section {
         $columns = [['label' => '', 'width' => 60.0, 'weight' => 1.0]];
-        $rows = [[cell::text(get_string('inst:policy', 'local_datacurso_heatmap'))]];
+        $rows = [[cell::text(get_string('inst:policy', 'local_datacurso_heatmap', config::min_cohort_size()))]];
         return new section('policy', get_string('export:inst:sheet:policy', 'local_datacurso_heatmap'), $columns, $rows, 0);
     }
 
@@ -424,7 +446,8 @@ final class institutional_exporter {
      * "Filtros": the document's own header lines as a plain label/value list, same pattern as the
      * course exports' own {@see exporter}'s filtros section.
      *
-     * @param array<int, array{label: string, value: string}> $headerlines Header lines.
+     * @param array $headerlines Header lines.
+     *      Shape: array<int, array{label: string, value: string}>.
      * @return section
      */
     private static function filtros_section(array $headerlines): section {
@@ -448,7 +471,7 @@ final class institutional_exporter {
      */
     private static function own_courses(int $categoryid): array {
         global $DB;
-        $sql = "SELECT c.id, c.fullname, s.payload
+        $sql = "SELECT c.id, c.fullname, c.category, c.visible, c.startdate, c.enddate, s.payload
                   FROM {course} c
              LEFT JOIN {local_datacurso_heatmap_snap} s
                     ON s.courseid = c.id AND s.groupid = 0 AND s.variant = :variant AND s.viewkey = :viewkey
@@ -460,11 +483,14 @@ final class institutional_exporter {
             'viewkey' => builder::KIND . ':last30',
         ];
         $courses = [];
+        $window = viewkey::window((object) ['startdate' => 0], 'last30', builder::timezone());
         $recordset = $DB->get_recordset_sql($sql, $params);
         foreach ($recordset as $row) {
             $courses[] = [
-                'fullname' => format_string($row->fullname, true, ['context' => \context_course::instance((int) $row->id)]),
-                'payload' => $row->payload !== null ? (json_decode($row->payload, true)['data'] ?? []) : [],
+                'fullname' => names::course($row),
+                'payload' => $row->payload !== null
+                    ? (json_decode($row->payload, true)['data'] ?? [])
+                    : course_stats::quick_payload($row, $window),
             ];
         }
         $recordset->close();

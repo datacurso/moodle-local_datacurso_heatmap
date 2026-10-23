@@ -76,8 +76,8 @@
                                 {{#iswarn}}{{#str}}finding:severity:warn, local_datacurso_heatmap{{/str}}{{/iswarn}}
                                 {{#isinfo}}{{#str}}finding:severity:info, local_datacurso_heatmap{{/str}}{{/isinfo}}
                             </span>
-                            {{#hasname}}<p class="local-datacurso-heatmap-finding-activity" data-region="finding-activity"><strong>{{name}}</strong></p>{{/hasname}}
-                            <p class="local-datacurso-heatmap-finding-text">{{text}}</p>
+                            {{#hasname}}<span class="d-block mb-3 local-datacurso-heatmap-finding-activity" data-region="finding-activity"><strong>{{name}}</strong></span>{{/hasname}}
+                            <span class="d-block local-datacurso-heatmap-finding-text">{{text}}</span>
                             {{#hastarget}}
                                 <span class="local-datacurso-heatmap-finding-affordance" data-region="finding-affordance" aria-hidden="true">
                                     {{#str}}finding:viewdetail, local_datacurso_heatmap{{/str}}

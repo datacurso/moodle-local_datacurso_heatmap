@@ -16,8 +16,6 @@
 
 namespace local_datacurso_heatmap\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Single source of truth for admin-configurable heatmap behaviour.
  *
@@ -38,9 +36,7 @@ final class config {
      * Was 90 before P0 aggregation landed; a raw-log-only report needed a long raw retention.
      * Now that {@see \local_datacurso_heatmap\local\state} tables hold durable daily/hourly
      * aggregates, raw logs only need to survive long enough to be merged, so new installs
-     * default to a much shorter window. `db/upgrade.php` deliberately does NOT let this new
-     * default silently apply to a site that already had this plugin installed — see the
-     * upgrade step for details.
+     * default to a much shorter window.
      */
     public const DEFAULT_RETENTION_DAYS = 14;
 
@@ -106,9 +102,7 @@ final class config {
      *
      * Was 20 before the tracker started accumulating time per activity client-side; one
      * 'time' row per activity per flush no longer needs a short interval to bound row growth, so
-     * new installs default to a longer one. As with retention above, `db/upgrade.php` only moves
-     * an already-installed site's stored value forward, it does not rely on this constant to
-     * silently change stored behaviour underneath an existing site.
+     * new installs default to a longer one.
      */
     public const DEFAULT_FLUSH_INTERVAL = 60;
 
@@ -141,11 +135,11 @@ final class config {
      *
      * 'frustration' is a category, not a single event_type value: it covers both
      * 'rageclick' and 'deadclick' raw events (see {@see \local_datacurso_heatmap\local\ingestor}).
-     * {@see self::track_types()} additionally gates it behind {@see self::frustration_schema_ready()}
-     * regardless of what is stored, so this constant alone never determines whether frustration
-     * capture is actually live.
      */
-    public const VALID_TRACK_TYPES = ['click', 'scroll', 'time', 'frustration'];
+    public const VALID_TRACK_TYPES = ['scroll', 'time', 'frustration'];
+
+    /** @var string[] Types enabled while the setting was never stored: frustration is opt-in. */
+    public const DEFAULT_TRACK_TYPES = ['scroll', 'time'];
 
     /**
      * @var string[] Closed vocabulary of coarse DOM element categories a frustration event may
@@ -289,8 +283,12 @@ final class config {
      * @return int Clamped retention window in days.
      */
     public static function retention_days(): int {
-        return self::clamped_int('retentiondays', self::DEFAULT_RETENTION_DAYS, self::MIN_RETENTION_DAYS,
-            self::MAX_RETENTION_DAYS);
+        return self::clamped_int(
+            'retentiondays',
+            self::DEFAULT_RETENTION_DAYS,
+            self::MIN_RETENTION_DAYS,
+            self::MAX_RETENTION_DAYS
+        );
     }
 
     /**
@@ -299,8 +297,12 @@ final class config {
      * @return int Clamped flush interval in seconds.
      */
     public static function flush_interval(): int {
-        return self::clamped_int('flushinterval', self::DEFAULT_FLUSH_INTERVAL, self::MIN_FLUSH_INTERVAL,
-            self::MAX_FLUSH_INTERVAL);
+        return self::clamped_int(
+            'flushinterval',
+            self::DEFAULT_FLUSH_INTERVAL,
+            self::MIN_FLUSH_INTERVAL,
+            self::MAX_FLUSH_INTERVAL
+        );
     }
 
     /**
@@ -309,8 +311,12 @@ final class config {
      * @return int Clamped idle timeout in seconds.
      */
     public static function idle_timeout(): int {
-        return self::clamped_int('idletimeout', self::DEFAULT_IDLE_TIMEOUT, self::MIN_IDLE_TIMEOUT,
-            self::MAX_IDLE_TIMEOUT);
+        return self::clamped_int(
+            'idletimeout',
+            self::DEFAULT_IDLE_TIMEOUT,
+            self::MIN_IDLE_TIMEOUT,
+            self::MAX_IDLE_TIMEOUT
+        );
     }
 
     /**
@@ -325,47 +331,22 @@ final class config {
     /**
      * Event types currently enabled for tracking and ingestion.
      *
-     * An unset setting means every known type is enabled. A setting explicitly saved with no
+     * An unset setting means {@see self::DEFAULT_TRACK_TYPES}, the same as the setting's own
+     * default: frustration stays off until an administrator turns it on. A setting explicitly saved with no
      * checkbox selected means no type is enabled, which is not the same as unset.
-     *
-     * 'frustration' is additionally suppressed whenever {@see self::frustration_schema_ready()}
-     * is false, no matter what is stored, on a site not yet upgraded to the schema that adds the
-     * `element_kind` column. This makes the client tracker and the
-     * ingestor turn frustration capture on automatically, and only, once that column actually
-     * exists on THIS database, without any further code change or redeploy (see
-     * {@see self::frustration_schema_ready()}).
      *
      * @return string[] Subset of {@see self::VALID_TRACK_TYPES}, in no particular order.
      */
     public static function track_types(): array {
         $stored = get_config(self::COMPONENT, 'tracktypes');
         if ($stored === false) {
-            $types = self::VALID_TRACK_TYPES;
+            $types = self::DEFAULT_TRACK_TYPES;
         } else if ($stored === '') {
             $types = [];
         } else {
             $types = array_values(array_intersect(explode(',', $stored), self::VALID_TRACK_TYPES));
         }
-        if (!self::frustration_schema_ready()) {
-            $types = array_values(array_diff($types, ['frustration']));
-        }
         return $types;
-    }
-
-    /**
-     * Whether the database schema needed to store frustration events exists on this site yet.
-     *
-     * `local_datacurso_heatmap_logs.element_kind` (and the `local_datacurso_heatmap_frustkind` table)
-     * land together with a schema bump. Checking the live schema directly -- instead of a plugin
-     * version constant or a settings flag -- means capture turns itself on the moment a future
-     * upgrade actually runs against this exact database, with no separate code change, and can
-     * never turn on while the column is merely coded but not yet migrated.
-     *
-     * @return bool True once `element_kind` exists on the raw logs table.
-     */
-    public static function frustration_schema_ready(): bool {
-        global $DB;
-        return $DB->get_manager()->field_exists('local_datacurso_heatmap_logs', 'element_kind');
     }
 
     /**
@@ -380,8 +361,12 @@ final class config {
      * @return int Clamped aggregate retention window in days.
      */
     public static function aggretentiondays(): int {
-        $value = self::clamped_int('aggretentiondays', self::DEFAULT_AGGREGATE_RETENTION_DAYS,
-            self::MIN_AGGREGATE_RETENTION_DAYS, self::MAX_AGGREGATE_RETENTION_DAYS);
+        $value = self::clamped_int(
+            'aggretentiondays',
+            self::DEFAULT_AGGREGATE_RETENTION_DAYS,
+            self::MIN_AGGREGATE_RETENTION_DAYS,
+            self::MAX_AGGREGATE_RETENTION_DAYS
+        );
         return max($value, self::retention_days());
     }
 
@@ -391,8 +376,12 @@ final class config {
      * @return int Clamped batch size.
      */
     public static function aggregate_batch(): int {
-        return self::clamped_int('aggregatebatch', self::DEFAULT_AGGREGATE_BATCH,
-            self::MIN_AGGREGATE_BATCH, self::MAX_AGGREGATE_BATCH);
+        return self::clamped_int(
+            'aggregatebatch',
+            self::DEFAULT_AGGREGATE_BATCH,
+            self::MIN_AGGREGATE_BATCH,
+            self::MAX_AGGREGATE_BATCH
+        );
     }
 
     /**
@@ -401,8 +390,12 @@ final class config {
      * @return int Clamped time limit in seconds.
      */
     public static function aggregate_timelimit(): int {
-        return self::clamped_int('aggregatetimelimit', self::DEFAULT_AGGREGATE_TIMELIMIT,
-            self::MIN_AGGREGATE_TIMELIMIT, self::MAX_AGGREGATE_TIMELIMIT);
+        return self::clamped_int(
+            'aggregatetimelimit',
+            self::DEFAULT_AGGREGATE_TIMELIMIT,
+            self::MIN_AGGREGATE_TIMELIMIT,
+            self::MAX_AGGREGATE_TIMELIMIT
+        );
     }
 
     /**
@@ -413,8 +406,12 @@ final class config {
      * @return int Clamped percentage (0-100).
      */
     public static function cohort_high_pct(): int {
-        return self::clamped_int('cohorthighpct', self::DEFAULT_COHORT_HIGH_PCT,
-            self::MIN_COHORT_PCT, self::MAX_COHORT_PCT);
+        return self::clamped_int(
+            'cohorthighpct',
+            self::DEFAULT_COHORT_HIGH_PCT,
+            self::MIN_COHORT_PCT,
+            self::MAX_COHORT_PCT
+        );
     }
 
     /**
@@ -424,8 +421,12 @@ final class config {
      * @return int Clamped percentage (0-100).
      */
     public static function cohort_risk_pct(): int {
-        return self::clamped_int('cohortriskpct', self::DEFAULT_COHORT_RISK_PCT,
-            self::MIN_COHORT_PCT, self::MAX_COHORT_PCT);
+        return self::clamped_int(
+            'cohortriskpct',
+            self::DEFAULT_COHORT_RISK_PCT,
+            self::MIN_COHORT_PCT,
+            self::MAX_COHORT_PCT
+        );
     }
 
     /**
@@ -435,8 +436,12 @@ final class config {
      * @return int Clamped minimum size.
      */
     public static function min_cohort_size(): int {
-        return self::clamped_int('mincohortsize', self::DEFAULT_MIN_COHORT_SIZE,
-            self::MIN_COHORT_SIZE, self::MAX_COHORT_SIZE);
+        return self::clamped_int(
+            'mincohortsize',
+            self::DEFAULT_MIN_COHORT_SIZE,
+            self::MIN_COHORT_SIZE,
+            self::MAX_COHORT_SIZE
+        );
     }
 
     /**
@@ -445,8 +450,12 @@ final class config {
      * @return int Clamped recipient cap.
      */
     public static function intervention_max_recipients(): int {
-        return self::clamped_int('interventionmaxrecipients', self::DEFAULT_INTERVENTION_MAX_RECIPIENTS,
-            self::MIN_INTERVENTION_MAX_RECIPIENTS, self::MAX_INTERVENTION_MAX_RECIPIENTS);
+        return self::clamped_int(
+            'interventionmaxrecipients',
+            self::DEFAULT_INTERVENTION_MAX_RECIPIENTS,
+            self::MIN_INTERVENTION_MAX_RECIPIENTS,
+            self::MAX_INTERVENTION_MAX_RECIPIENTS
+        );
     }
 
     /**
@@ -455,8 +464,12 @@ final class config {
      * @return int Clamped cooldown in seconds.
      */
     public static function intervention_cooldown_seconds(): int {
-        return self::clamped_int('interventioncooldown', self::DEFAULT_INTERVENTION_COOLDOWN_SECONDS,
-            self::MIN_INTERVENTION_COOLDOWN_SECONDS, self::MAX_INTERVENTION_COOLDOWN_SECONDS);
+        return self::clamped_int(
+            'interventioncooldown',
+            self::DEFAULT_INTERVENTION_COOLDOWN_SECONDS,
+            self::MIN_INTERVENTION_COOLDOWN_SECONDS,
+            self::MAX_INTERVENTION_COOLDOWN_SECONDS
+        );
     }
 
     /**
@@ -466,8 +479,12 @@ final class config {
      * @return int Clamped daily send cap.
      */
     public static function intervention_max_per_day(): int {
-        return self::clamped_int('interventionmaxperday', self::DEFAULT_INTERVENTION_MAX_PER_DAY,
-            self::MIN_INTERVENTION_MAX_PER_DAY, self::MAX_INTERVENTION_MAX_PER_DAY);
+        return self::clamped_int(
+            'interventionmaxperday',
+            self::DEFAULT_INTERVENTION_MAX_PER_DAY,
+            self::MIN_INTERVENTION_MAX_PER_DAY,
+            self::MAX_INTERVENTION_MAX_PER_DAY
+        );
     }
 
     /**
@@ -492,8 +509,12 @@ final class config {
      * @return int Clamped slot count (1-8).
      */
     public static function compute_slots(): int {
-        return self::clamped_int('computeslots', self::DEFAULT_COMPUTE_SLOTS,
-            self::MIN_COMPUTE_SLOTS, self::MAX_COMPUTE_SLOTS);
+        return self::clamped_int(
+            'computeslots',
+            self::DEFAULT_COMPUTE_SLOTS,
+            self::MIN_COMPUTE_SLOTS,
+            self::MAX_COMPUTE_SLOTS
+        );
     }
 
     /**
@@ -504,8 +525,12 @@ final class config {
      * @return int Clamped keepdays.
      */
     public static function snapshot_keepdays(): int {
-        return self::clamped_int('snapshotkeepdays', self::DEFAULT_SNAPSHOT_KEEPDAYS,
-            self::MIN_SNAPSHOT_KEEPDAYS, self::MAX_SNAPSHOT_KEEPDAYS);
+        return self::clamped_int(
+            'snapshotkeepdays',
+            self::DEFAULT_SNAPSHOT_KEEPDAYS,
+            self::MIN_SNAPSHOT_KEEPDAYS,
+            self::MAX_SNAPSHOT_KEEPDAYS
+        );
     }
 
     /**
