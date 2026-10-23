@@ -52,19 +52,33 @@ trait endpoint_runner {
         $_SERVER['REQUEST_METHOD'] = $method;
         $_POST = $method === 'POST' ? $params : [];
         $_GET = $method === 'POST' ? [] : $params;
-        http_response_code(200);
         // A fresh request gets a fresh page: fixtures (welcome emails on enrolment) or an earlier
         // call may already have set up the theme, after which require_login() cannot set the course.
         $OUTPUT = new \bootstrap_renderer();
         $PAGE = new \moodle_page();
 
-        set_error_handler(static function (int $errno, string $message): bool {
-            // The bootstrap already defined these request constants, and the CLI runner has already
-            // started output, so header() cannot send anything. Anything else is a real error.
+        // The PHPUnit runner has already printed output, so headers count as sent. From PHP 8.3
+        // http_response_code() then refuses to set the code and warns instead; older versions set
+        // it silently in the CLI. The handler keeps the code each refused call asked for, so the
+        // status is captured the same way on every PHP version.
+        $refusedstatus = null;
+        set_error_handler(static function (int $errno, string $message) use (&$refusedstatus): bool {
+            if (str_contains($message, 'Cannot set response code')) {
+                foreach (debug_backtrace(0) as $frame) {
+                    if (($frame['function'] ?? '') === 'http_response_code' && isset($frame['args'][0])) {
+                        $refusedstatus = (int) $frame['args'][0];
+                        break;
+                    }
+                }
+                return true;
+            }
+            // The bootstrap already defined these request constants, and header() cannot send
+            // anything either. Anything else is a real error.
             return str_contains($message, 'already defined') || str_contains($message, 'Cannot modify header information');
         }, E_WARNING);
         ob_start();
         try {
+            http_response_code(200);
             require(__DIR__ . '/../../' . $script);
         } finally {
             $raw = (string) ob_get_clean();
@@ -74,7 +88,7 @@ trait endpoint_runner {
         }
 
         return [
-            'status' => (int) http_response_code(),
+            'status' => $refusedstatus ?? (int) http_response_code(),
             'body' => json_decode($raw, true),
             'raw' => $raw,
         ];
