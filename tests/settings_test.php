@@ -282,14 +282,27 @@ final class settings_test extends \advanced_testcase {
      * Case: MDL-INT-046.
      */
     public function test_raising_raw_retention_above_aggregate_retention_is_flagged(): void {
-        $this->markTestSkipped('Pending in 1.0.2: raising the raw retention above the aggregate retention is saved '
-            . 'without any error, leaving the lower aggregate retention stored.');
         $this->resetAfterTest();
         $this->setAdminUser();
+        set_config('retentiondays', 20, 'local_datacurso_heatmap');
         set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
-        $settings = $this->settings_of($this->tabs()['local_datacurso_heatmap_retention']);
-        $settings['retentiondays']->write_setting('60');
-        $this->assertGreaterThanOrEqual(60, (int) get_config('local_datacurso_heatmap', 'aggretentiondays'));
+        $retention = 's_local_datacurso_heatmap_retentiondays';
+        $aggregate = 's_local_datacurso_heatmap_aggretentiondays';
+
+        // The page posts both fields: only the retention period goes up.
+        admin_write_settings([$retention => '60', $aggregate => '30']);
+
+        $this->assertEquals(60, get_config('local_datacurso_heatmap', 'retentiondays'));
+        $this->assertEquals(60, get_config('local_datacurso_heatmap', 'aggretentiondays'), 'Raised with it, never lower.');
+        $errors = admin_get_root()->errors;
+        $this->assertArrayHasKey($aggregate, $errors, 'The page says why the aggregate retention changed.');
+
+        // Raising both at once keeps the chosen aggregate retention.
+        admin_get_root()->errors = [];
+        admin_write_settings([$retention => '90', $aggregate => '200']);
+        $this->assertEquals(90, get_config('local_datacurso_heatmap', 'retentiondays'));
+        $this->assertEquals(200, get_config('local_datacurso_heatmap', 'aggretentiondays'));
+        $this->assertSame([], admin_get_root()->errors);
     }
 
     /**

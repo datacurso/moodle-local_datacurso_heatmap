@@ -302,13 +302,17 @@ if ($hassiteconfig) {
         ? new admin_settingpage('local_datacurso_heatmap_retention', get_string('setting:tab:retention', 'local_datacurso_heatmap'))
         : $settings;
 
-    $retention->add(new admin_setting_configtext(
+    $retentiondays = new admin_setting_configtext(
         'local_datacurso_heatmap/retentiondays',
         get_string('setting:retentiondays', 'local_datacurso_heatmap'),
         get_string('setting:retentiondays_desc', 'local_datacurso_heatmap'),
         \local_datacurso_heatmap\local\config::DEFAULT_RETENTION_DAYS,
         PARAM_INT
-    ));
+    );
+    // Raising the retention period above the aggregate retention raises that one too, so the
+    // stored pair is never one the plugin would not apply.
+    $retentiondays->set_updatedcallback('\local_datacurso_heatmap\local\config::align_aggregate_retention');
+    $retention->add($retentiondays);
 
     // Aggregate retention has a save-time floor (must be >= retentiondays, DD-level validator
     // already documented on config::validate_aggretentiondays()): wired here via

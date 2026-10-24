@@ -739,6 +739,20 @@ final class config {
     }
 
     /**
+     * Settings callback of `retentiondays`: a stored aggregate retention lower than the new
+     * retention period is raised to it, so the page never keeps a pair the plugin would not apply.
+     *
+     * @param string $fullname Full name of the setting that changed (unused).
+     * @return void
+     */
+    public static function align_aggregate_retention(string $fullname = ''): void {
+        $stored = get_config(self::COMPONENT, 'aggretentiondays');
+        if ($stored !== false && $stored !== '' && (int) $stored < self::retention_days()) {
+            set_config('aggretentiondays', self::retention_days(), self::COMPONENT);
+        }
+    }
+
+    /**
      * Admin settings validator: reject an `aggretentiondays` value lower than `retentiondays`.
      *
      * Matches the {@see \admin_setting::set_validate_function()} contract: an empty string means
