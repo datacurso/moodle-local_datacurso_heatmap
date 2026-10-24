@@ -310,8 +310,11 @@ final class admin_setting_consent_test extends \advanced_testcase {
         $this->assertArrayHasKey(0, $setting->choices);
         $this->assertEquals(0, $setting->get_defaultsetting());
 
-        $this->markTestSkipped('Pending in 1.0.2: the policy picker shows no "Manage policies" link.');
-        $this->assertStringContainsString('/admin/tool/policy/managedocs.php', $setting->output_html(0));
+        $html = $setting->output_html(0);
+        $this->assertMatchesRegularExpression('#<a href="[^"]*/admin/tool/policy/managedocs.php"#', $html);
+        $this->assertStringContainsString(get_string('setting:consent:policy:manage', 'local_datacurso_heatmap'), $html);
+        // Rendering twice never repeats the link.
+        $this->assertSame(1, substr_count($setting->output_html(0), 'managedocs.php'));
     }
 
     /**
