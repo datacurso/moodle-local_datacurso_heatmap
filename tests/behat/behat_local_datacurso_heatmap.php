@@ -124,6 +124,25 @@ class behat_local_datacurso_heatmap extends behat_base {
     }
 
     /**
+     * Clear the plugin's per-process memos before each scenario.
+     *
+     * Scheduled and adhoc tasks run inside the Behat process, which keeps static memos (whether
+     * snapshots are enabled, course populations and revisions keyed by course id) from one scenario
+     * to the next, while each scenario resets the site and reuses the same ids.
+     *
+     * @BeforeScenario @local_datacurso_heatmap
+     */
+    public function reset_heatmap_memos(): void {
+        \local_datacurso_heatmap\local\snapshot::reset_request_state();
+        \local_datacurso_heatmap\local\availability::reset_cache();
+        \local_datacurso_heatmap\local\consent::reset_cache();
+        \local_datacurso_heatmap\local\population::reset_cache();
+        \local_datacurso_heatmap\local\digest::reset_cache();
+        \local_datacurso_heatmap\local\course_revision::reset_cache();
+        \local_datacurso_heatmap\local\report::reset_request_cache();
+    }
+
+    /**
      * Check that the activity tracker module was started on the current page.
      *
      * @Then /^the heatmap tracker should be active$/
