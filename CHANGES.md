@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- A group's report views are rebuilt when a student joins or leaves the group, and a deleted group's views are dropped
 - The availability summary in the settings names the selected categories as soon as the page opens
 - A confirmed deletion of data collected before consent completes once the policy is valid again
 - Keeping the data collected before consent is recorded as a final, dated decision

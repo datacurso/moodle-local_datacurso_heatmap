@@ -17,7 +17,8 @@
 namespace local_datacurso_heatmap;
 
 /**
- * Maintain interaction-data lifecycle when core removes its owning course.
+ * Maintain interaction-data lifecycle when core removes its owning course, and keep prepared
+ * group views in step with group membership.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -58,6 +59,31 @@ class observer {
         $DB->delete_records('local_datacurso_heatmap_interventions', ['courseid' => $courseid]);
         // Report-snapshots (spec/Privacy: "Course deletion cascades"): snapshot + revision rows.
         \local_datacurso_heatmap\local\snapshot::purge_course($courseid);
+    }
+
+    /**
+     * A student joined or left a group: that group's prepared views count the wrong members now,
+     * so they are marked for rebuild. The whole-course and other groups' views are unaffected.
+     *
+     * Typed as the base event: one callback serves group_member_added and group_member_removed.
+     *
+     * @param \core\event\base $event group_member_added or group_member_removed.
+     * @return void
+     */
+    public static function group_membership_changed(\core\event\base $event): void {
+        \local_datacurso_heatmap\local\population::reset_cache();
+        \local_datacurso_heatmap\local\snapshot::invalidate_group((int) $event->courseid, (int) $event->objectid);
+    }
+
+    /**
+     * A deleted group's prepared views can never be opened again: drop them.
+     *
+     * @param \core\event\group_deleted $event The deleted group event.
+     * @return void
+     */
+    public static function group_deleted(\core\event\group_deleted $event): void {
+        \local_datacurso_heatmap\local\population::reset_cache();
+        \local_datacurso_heatmap\local\snapshot::purge_group((int) $event->courseid, (int) $event->objectid);
     }
 
     /**
