@@ -368,7 +368,8 @@ final class digest_test extends \advanced_testcase {
         course_revision::reset_cache();
         foreach ([20, 21] as $index) {
             $page = $this->getDataGenerator()->create_module('page', ['course' => $courses[$index]->id]);
-            $this->seed_findings($courses[$index], [$this->finding(findings::TYPE_SHALLOW_READ, 'warn', (int) $page->cmid, 25.0, 40.0)]);
+            $finding = $this->finding(findings::TYPE_SHALLOW_READ, 'warn', (int) $page->cmid, 25.0, 40.0);
+            $this->seed_findings($courses[$index], [$finding]);
         }
         $teacher = $this->create_enrolled($courses, 'editingteacher', ['lang' => 'en']);
         $quiet = $this->create_enrolled(array_slice($courses, 0, 20), 'editingteacher', ['lang' => 'en']);
