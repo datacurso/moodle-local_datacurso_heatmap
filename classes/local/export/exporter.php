@@ -564,10 +564,6 @@ final class exporter {
             ['label' => get_string('export:col:delta', 'local_datacurso_heatmap'), 'width' => 30.0, 'weight' => 2.4],
         ];
 
-        // Item 6a: per-row reach % before/after, as report_page::export_compare() computed them; the
-        // raw seconds live on $rawcompare's own rows (keyed by cmid).
-        $rawrowsbycmid = $rawcompare['rows'] ?? [];
-
         $rows = [];
         $emptytext = null;
         if ($noaccess || $ctx === null) {
@@ -578,15 +574,14 @@ final class exporter {
             $sorted = self::apply_cmpsort($ctx['rows'] ?? [], $state->cmpsort());
             foreach ($sorted as $row) {
                 $delta = (float) ($row['deltareachpp'] ?? 0);
-                $cmid = (int) ($row['cmid'] ?? 0);
-                $rawrow = $rawrowsbycmid[$cmid] ?? null;
                 $beforereach = (int) ($row['beforereachpct'] ?? 0);
                 $afterreach = (int) ($row['afterreachpct'] ?? 0);
                 // Reach as a REAL Excel percentage (0.0-1.0 stored, '0%'
                 // formatted) and time as a REAL Excel duration (raw seconds / 86400, '[h]:mm:ss'
                 // formatted) -- the display TEXT stays the same human string either way.
-                $beforeseconds = (float) ($rawrow['before']['seconds'] ?? 0);
-                $afterseconds = (float) ($rawrow['after']['seconds'] ?? 0);
+                // The same average per student the page shows, never the period total.
+                $beforeseconds = (float) ($row['beforeavgseconds'] ?? 0);
+                $afterseconds = (float) ($row['afteravgseconds'] ?? 0);
                 // Item 6b: colour is SIGNED (up/down), never the heat palette -- a 0pp delta reads
                 // as neutral, never as "good" the way a heat bucket 1 (dark green) would.
                 $direction = $row['deltadirection'] ?? 'none';

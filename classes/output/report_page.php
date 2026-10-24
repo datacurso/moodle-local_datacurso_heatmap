@@ -1102,12 +1102,16 @@ final class report_page implements \renderable, \templatable {
                 $afterseconds = (float) ($row['after']['seconds'] ?? 0);
                 $beforetimereach = (int) ($row['before']['timereach'] ?? 0);
                 $aftertimereach = (int) ($row['after']['timereach'] ?? 0);
+                // Each row shows the same measure as the indicator above it: the average per
+                // student the tracker measured, never the total of the whole period.
+                $beforeavg = $beforetimereach > 0 ? $beforeseconds / $beforetimereach : 0.0;
+                $afteravg = $aftertimereach > 0 ? $afterseconds / $aftertimereach : 0.0;
                 if ($beforetimereach > 0) {
-                    $timebeforesum += $beforeseconds / $beforetimereach;
+                    $timebeforesum += $beforeavg;
                     $timebeforecount++;
                 }
                 if ($aftertimereach > 0) {
-                    $timeaftersum += $afterseconds / $aftertimereach;
+                    $timeaftersum += $afteravg;
                     $timeaftercount++;
                 }
 
@@ -1128,8 +1132,10 @@ final class report_page implements \renderable, \templatable {
                     'hassectionname' => $sectionname !== null && $sectionname !== '',
                     'beforeviews' => (int) ($row['before']['views'] ?? 0),
                     'afterviews' => (int) ($row['after']['views'] ?? 0),
-                    'beforeseconds' => report::format_duration((int) round($row['before']['seconds'] ?? 0)),
-                    'afterseconds' => report::format_duration((int) round($row['after']['seconds'] ?? 0)),
+                    'beforeseconds' => report::format_duration((int) round($beforeavg)),
+                    'afterseconds' => report::format_duration((int) round($afteravg)),
+                    'beforeavgseconds' => (float) round($beforeavg),
+                    'afteravgseconds' => (float) round($afteravg),
                     'beforereachpct' => $beforereachpct,
                     'afterreachpct' => $afterreachpct,
                     'deltareachpp' => $deltapp,

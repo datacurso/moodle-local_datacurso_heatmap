@@ -244,8 +244,6 @@ final class report_page_cases_test extends \advanced_testcase {
      * Case: MDL-INT-025.
      */
     public function test_compare_row_time_is_per_student_like_the_indicator(): void {
-        $this->markTestSkipped('Pending in 1.0.2: each row time is the total of every student of the period while '
-            . 'the indicator is an average per student, and the table does not say which is which.');
         $this->resetAfterTest();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
@@ -259,7 +257,19 @@ final class report_page_cases_test extends \advanced_testcase {
             ],
         ]];
         $row = (new report_page($course, 'alcance', 'all', 0, $this->base_extra()))->compare_context($raw)['rows'][0];
-        $this->assertStringContainsString(report::format_duration(120), implode(' ', array_map('strval', $row)));
+        $this->assertSame(report::format_duration(120), $row['beforeseconds']);
+        $this->assertSame(report::format_duration(60), $row['afterseconds']);
+        $this->assertSame(120.0, $row['beforeavgseconds']);
+        $this->assertSame(60.0, $row['afteravgseconds']);
+
+        // The table column and the download columns say it is an average per student.
+        foreach (['en' => 'per student', 'es' => 'por estudiante'] as $lang => $phrase) {
+            $string = [];
+            include(__DIR__ . "/../../lang/$lang/local_datacurso_heatmap.php");
+            foreach (['compare:column:seconds', 'export:col:timebefore', 'export:col:timeafter'] as $key) {
+                $this->assertStringContainsString($phrase, $string[$key], "$lang $key");
+            }
+        }
     }
 
     /**
