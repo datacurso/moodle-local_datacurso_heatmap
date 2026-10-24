@@ -279,8 +279,6 @@ final class report_page_cases_test extends \advanced_testcase {
      * Case: MDL-INT-055.
      */
     public function test_label_in_a_section_with_activities_is_not_a_map_card(): void {
-        $this->markTestSkipped('Pending in 1.0.2: a label in a section with other activities appears as a map card, '
-            . 'in the downloads and as an activity without visits in the section panel.');
         $this->resetAfterTest();
         $this->setAdminUser();
         [$course, $cmid] = $this->course_with_students(1);
@@ -288,6 +286,11 @@ final class report_page_cases_test extends \advanced_testcase {
         $cmids = array_column($this->export($course)['sections'][0]['children'], 'cmid');
         $this->assertContains($cmid, $cmids);
         $this->assertNotContains($label, $cmids);
+
+        // The course map every download and the section panel are built from leaves it out too.
+        $map = \local_datacurso_heatmap\local\course_map::build($course);
+        $this->assertArrayNotHasKey($label, $map['cms']);
+        $this->assertSame([$cmid], array_column($map['sections'][0]['children'], 'cmid'));
     }
 
     /**
