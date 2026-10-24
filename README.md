@@ -1,6 +1,6 @@
 # DataCurso Heatmap
 
-`local_datacurso_heatmap` shows teachers how students use the activities of a course. It records a few simple signals on activity pages (clicks, scroll depth, active time and, if you enable it, frustration clicks), combines them with the views Moodle already logs, and turns them into a course map, an hour-by-date calendar, a before/after comparison and a list of findings. Teachers see aggregates, and small groups are hidden. The one exception is the list of students who have not opened an activity yet, which editing teachers see when they send those students a follow-up message.
+`local_datacurso_heatmap` shows teachers how students use the activities of a course. It records one summary per visit to an activity page (scroll depth, active time and, if you enable it, frustration clicks), combines them with the views Moodle already logs, and turns them into a course map, an hour-by-date calendar, a before/after comparison and a list of findings. Teachers see aggregates, and small groups are hidden. The one exception is the list of students who have not opened an activity yet, which editing teachers see when they send those students a follow-up message.
 
 [Leer en español](README.es.md)
 
@@ -28,12 +28,11 @@ Tracking is on as soon as the plugin is installed. From that moment, every stude
 
 The tracker runs only on an activity's own page (a page, quiz, forum and so on), not on the course page. It records:
 
-- Clicks: a count of clicks on the activity page.
 - Scroll depth: the maximum percentage of the page the student scrolled to.
-- Active time: seconds with the page visible and focused. Time stops counting after 30 seconds without interaction.
+- Active time: seconds with the page visible and focused. Time stops counting after 30 seconds without interaction. Quizzes, lessons and H5P activities take their active time from Moodle's own durations instead: a finished quiz attempt, a completed lesson and an H5P attempt.
 - Frustration clicks: a dead click is a click on something that looks clickable but does nothing, such as a link without a destination, a disabled button or an element shown with the pointer cursor; clicking plain text or an image without a link does not count. Three or more clicks on the same non-interactive element within one second count as one rage click, and the clicks of that burst do not also count as dead clicks. These are off by default. Enable them under **Tracked event types**. For each one the plugin stores only a coarse element category such as text, image, link or button.
 
-It never records coordinates, keystrokes, typed text, page content or CSS selectors. It uses no cookies and no browser storage.
+Ordinary clicks are not recorded. It never records coordinates, keystrokes, typed text, page content or CSS selectors. It uses no cookies. A visit summary the site has not confirmed yet is kept in the browser's local storage for up to 7 days and sent on the next visit.
 
 Views are not collected by the tracker. They are read from Moodle's standard log, so they also cover views logged before the plugin was installed, as far back as the log goes.
 
@@ -75,14 +74,12 @@ Teachers open the report from the **DataCurso Heatmap** link in the course navig
 
 The settings page is in *Site administration > Plugins > Local plugins > DataCurso Heatmap* and has six tabs.
 
-- **General**: the tracking switch, the tracked event types, how often the browser sends events (60 s), the idle timeout (30 s), a rate limit per user (600 events per minute), the weekly summary for teachers and the institutional view, each with its time budget.
+- **General**: the tracking switch, the tracked event types, how often the browser sends events (60 s), the idle timeout (30 s), a rate limit per user (600 events per minute), the weekly summary for teachers and the institutional view, each with its time budget, and the follow-up message limits: 200 recipients per message, 10 messages per teacher per course per day and 24 hours before the same activity can be targeted again.
 - **Availability**: turn the heatmap on or off per course and per category. A course rule wins over its category rule. In a disabled course nothing is tracked and the report shows a notice. Existing data is kept.
 - **Privacy**: consent, as described above.
 - **Retention & performance**: raw events are kept 14 days and daily and hourly aggregates 365 days. Aggregates can never be kept for less time than raw events. This tab also has the aggregation batch size and time budget, report snapshots, how many report views can be calculated at the same time (2), and for how many days recently viewed courses are prepared in advance (14).
 - **Grade levels**: the grade thresholds for the high grades level (80% of the course grade range and above) and the at-risk level (below 60%), and the minimum group size. The report filter is called "Grade level" so it is not confused with site cohorts.
 - **Data health**: row counts, the last aggregation and purge runs, lag, backfill progress and warnings, for example when cron is not running.
-
-The follow-up message limits have no settings page. The defaults are 200 recipients per message, one message per activity per day and 10 messages per teacher per course per day. You can change them with `admin/cli/cfg.php --component=local_datacurso_heatmap` and the names `interventionmaxrecipients`, `interventioncooldown` (seconds) and `interventionmaxperday`.
 
 ## Scheduled tasks
 
@@ -99,7 +96,7 @@ Longer work continues in ad hoc tasks, and the **Refresh now** button in the rep
 
 The course report has four tabs, each with its own filters:
 
-- **Course map**: every section and activity coloured by reach, time, scroll depth or frustration. Clicking an activity opens a detail panel.
+- **Course map**: every section and activity coloured by reach, time, scroll depth or frustration. Frustration has its own red scale, where more colour means a worse result. Clicking an activity opens a detail panel.
 - **Activity per hour**: active students per hour for each date, plus a daily trend. Hours before the oldest kept data are marked as outside the available period.
 - **Before / after**: each activity in the current period against the previous or a custom period.
 - **Findings**: rule-based observations such as cold activities, drops in a section, shallow reading, high frustration, gaps between grade levels and submissions made without viewing the material. Each one lists possible causes.

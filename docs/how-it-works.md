@@ -1,6 +1,6 @@
 # How DataCurso Heatmap works
 
-This guide is for site administrators and teachers. It describes what version 1.0.1 shows, where the numbers come from and what it hides on purpose. The developer and sysadmin view is in [technical.md](technical.md).
+This guide is for site administrators and teachers. It describes what version 1.0.2 shows, where the numbers come from and what it hides on purpose. The developer and sysadmin view is in [technical.md](technical.md).
 
 [Leer en español](how-it-works.es.md)
 
@@ -26,10 +26,10 @@ This guide is for site administrators and teachers. It describes what version 1.
 
 The plugin combines two sources.
 
-1. **Its own tracker.** A small script runs in the student's browser on an activity's own page (a page, a quiz, a forum and so on). It is not loaded on the course page. It records clicks, the deepest scroll position reached, active time and, if an administrator enables it, rage clicks and dead clicks. It never records page text, form contents, coordinates or the page's CSS selectors. It sends what it collected about once a minute, and again when the student leaves or hides the page.
+1. **Its own tracker.** A small script runs in the student's browser on an activity's own page (a page, a quiz, a forum and so on). It is not loaded on the course page. It records one summary per visit: the deepest scroll position reached, active time and, if an administrator enables it, rage clicks and dead clicks. Ordinary clicks are not recorded. It never records page text, form contents, coordinates or the page's CSS selectors. It sends what it collected about once a minute, and again when the student leaves or hides the page.
 2. **Moodle's standard log.** Every time a student opens an activity, Moodle writes a "course module viewed" entry in its standard log. The plugin reads those entries to count views. This part does not depend on the browser script.
 
-A scheduled task merges both sources into daily and hourly totals every 15 minutes. The report is built from those totals, never from the raw clicks.
+A scheduled task merges both sources into daily and hourly totals every 15 minutes. The report is built from those totals, never from the raw visit summaries.
 
 ## Who counts as a student
 
@@ -46,7 +46,7 @@ When a group is selected, only members of that group count. Every percentage in 
 
 **Who sees it:** users with `local/datacurso_heatmap:viewreport` in the course. By default that is the non-editing teacher, the editing teacher and the manager. A link called **DataCurso Heatmap** appears in the course navigation when the heatmap is available for that course.
 
-The report has four tabs. Each tab keeps its own period, group and cohort filters, so changing one tab does not change the others.
+The report has four tabs. Each tab keeps its own period, group and grade level filters, so changing one tab does not change the others.
 
 | Tab | Longest period | Default period |
 |---|---|---|
@@ -59,7 +59,7 @@ A longer period is shortened to the maximum, and the tab says so.
 
 In a course with separate groups, a teacher without `moodle/site:accessallgroups` only sees their own groups. If they are in no group, the tabs show nothing instead of whole-course numbers.
 
-The *cohort* filter has three values: all participants, high grades and at risk. It uses the course total in the gradebook. A student at or above 80% of the grade range is in the high grade cohort, and a student below 60% is at risk. Students in between, and students with no course total, are in neither. Both thresholds can be changed. The filter is unavailable when the course has no usable course total.
+The *grade level* filter has three values: all participants, high grades and at risk. It uses the course total in the gradebook. A student at or above 80% of the grade range is in the high grades level, and a student below 60% is at risk. Students in between, and students with no course total, are in neither. Both thresholds can be changed. The filter is unavailable when the course has no usable course total.
 
 ### Course map
 
@@ -72,13 +72,13 @@ The map shows the course sections and their activities, built from the course st
 | Time on task | 5, 15, 30, 60 minutes |
 | Frustration | 0.5, 1, 2, 4 events per student |
 
-The lightest step is always a real zero. An activity with no data at all is drawn with a separate pattern.
+The first step is always a real zero. An activity with no data at all is drawn with a separate pattern, and so is an activity with views but no measured time on the Time on task metric ("No data", never "0 min"). Reach, time and scroll depth go from dark green to deep orange. Frustration has its own light-to-dark red scale, because more frustration is a worse result: the more intense the red, the worse. The legend says so when Frustration is selected.
 
-Clicking an activity opens a detail panel with its reach, average time, how many students have not opened it yet, a comparison between the high grade and at risk cohorts (only when both cohorts are large enough to show), related findings and, for users who can send them, the follow-up message history and button.
+Clicking an activity opens a detail panel with its reach, average time, how many students have not opened it yet, a comparison between the high grades and at risk levels (only when both levels are large enough to show; when the course has no course total, it says there are no grade levels to compare), the trend against the period of the same length right before the map period, related findings and, for users who can send them, the follow-up message history and button.
 
 ### Activity per hour
 
-One row per real date (up to 31) and one column per hour, in the viewer's own timezone. Each cell is the number of different students who were active in that hour. "Active" means the student had a tracker event or opened an activity in the standard log. Below the grid there is a daily trend of different active students. The cohort filter does not apply here, because the hourly totals do not keep per-student detail.
+One row per real date (up to 31) and one column per hour, in the viewer's own timezone. Each cell is the number of different students who were active in that hour. "Active" means the student had a tracker event or opened an activity in the standard log. Below the grid there is a daily trend of different active students. The grade level filter does not apply here, because the hourly totals do not keep per-student detail.
 
 ### Before / after
 
@@ -98,13 +98,13 @@ Some views are prepared in advance. When a view is not ready yet, the tab shows 
 
 | Metric | What it measures | How it is calculated |
 |---|---|---|
-| Reach | How many students touched the activity | Students with at least one view in the standard log, some recorded active time, or a click on that activity in the period, divided by the trackable population. Shown as a percentage and as "reached / population". |
-| Time on task | How long students spent on it | Total recorded active seconds on the activity, divided by the number of students counted in reach. |
+| Reach | How many students touched the activity | Students with at least one view in the standard log, or some recorded active time on that activity in the period, divided by the trackable population. Shown as a percentage and as "reached / population". |
+| Time on task | How long students spent on it | Total recorded active seconds on the activity, divided by the number of students with measured time. With views but no measured time it shows "No data". |
 | Scroll depth | How far down the page students got | The highest scroll depth recorded by any student in the period. Scroll depth is how much of the page has been on screen, as a percentage of its height. A page shorter than the window counts as 100%. |
 | Frustration | Clicks that seem to go nowhere | Rage clicks plus dead clicks on the activity, divided by the students with any signal on it, frustration included. Only when frustration tracking is on. |
 | Views | How often the activity was opened | Number of "course module viewed" entries in the standard log. Used by the cold activity finding. |
 
-How the tracker measures time and clicks:
+How the tracker measures time and frustration:
 
 - **Active time** only counts while the page is visible and the window has focus, and stops 30 seconds after the student's last click, key press, pointer press or scroll (the idle timeout can be changed). A single sending reports at most one hour of time.
 - **Quizzes, lessons and H5P** take their active time from Moodle's own durations instead: a finished quiz attempt, a completed lesson and an H5P attempt, on the day they ended.
@@ -116,13 +116,13 @@ For rage and dead clicks only a coarse element type is stored, one of: link, but
 
 ## Findings
 
-Every rule only uses aggregated totals. Thresholds are fixed in the code. A rule is skipped when there are fewer students than the minimum cohort size.
+Every rule only uses aggregated totals. Thresholds are fixed in the code. A rule is skipped when there are fewer students than the minimum group size.
 
 | Finding | When it appears |
 |---|---|
 | Cold activity | An activity's views are at or below 25% of the median views of the course's activities. Needs at least two activities and a median above zero. |
 | Section drop | A section's reach falls 40 percentage points or more compared with the period of the same length right before. |
-| Cohort gap | On an activity, the at risk cohort's average time is at or below half of the high grade cohort's. Both cohorts need at least the minimum number of reached students on that activity. |
+| Grade level gap | On an activity, the at risk level's average time is at or below half of the high grades level's. Both levels need at least the minimum number of reached students on that activity. |
 | Shallow reading | On a page or book, the median of each student's deepest scroll is below 40%. Only students with a real scroll reading count, and there must be at least the minimum number of them. |
 | High frustration | On an activity, the average of rage plus dead clicks per student is 3 or more. |
 | Submitted without material | On an assignment or quiz, 30% or more of the students who submitted for the first time in the period had not viewed any of the material (a visible file, page, URL, book or folder without access restrictions) placed before it in the same section, by the UTC day of their first submission. Only in courses laid out in sections. |
@@ -163,19 +163,19 @@ The page shows "Updated ... ago", counted from the older of two moments: when th
 
 ## Privacy protections
 
-### Minimum cohort size
+### Minimum group size
 
-The minimum cohort size (default 5) is a floor below which the plugin shows no numbers for a group of students. What happens below it:
+The minimum group size (default 5) is a floor below which the plugin shows no numbers for a group of students. What happens below it:
 
-- **Course map:** the whole map is hidden for that period, group or cohort, with the message "Fewer than N contributing students: data hidden to protect their privacy."
-- **High grade and at risk cohorts:** selecting a cohort with fewer members than the minimum shows that same message instead of the map, and the detail panel does not compare the two cohorts.
+- **Course map:** the whole map is hidden for that period, group or grade level, with the message "Fewer than N contributing students: data hidden to protect their privacy."
+- **High grades and at risk levels:** selecting a level with fewer members than the minimum shows that same message instead of the map, and the detail panel does not compare the two levels.
 - **Calendar and daily trend:** hidden.
 - **Findings:** the rule is skipped (each rule checks its own count, see the table above).
 - **Institutional view:** the course keeps its status but adds no numbers, and small totals show "Too little data".
 
 ### Teachers do see names in one place
 
-The follow-up message window lists the students, by name, who have not opened the selected activity in the chosen period. Only users with `local/datacurso_heatmap:intervene` can open it (editing teachers and managers by default). This list is **not** limited by the minimum cohort size. It is the only place where the plugin shows individual students. The detail panel also shows how many students have not opened the activity.
+The follow-up message window lists the students, by name, who have not opened the selected activity in the chosen period. Only users with `local/datacurso_heatmap:intervene` can open it (editing teachers and managers by default). This list is **not** limited by the minimum group size. It is the only place where the plugin shows individual students. The detail panel also shows how many students have not opened the activity.
 
 ### What is not stored
 
@@ -183,7 +183,7 @@ The tracker sends no user id (the server takes it from the session), no page tex
 
 ## Consent
 
-Consent is **off** by default. An administrator turns it on in the **Privacy** tab of the plugin settings and picks a policy from Moodle's policies tool (`tool_policy`). The plugin reads each student's answer to the current version of that policy.
+Consent is **off** by default. An administrator turns it on in the **Privacy** tab of the plugin settings and picks a policy from Moodle's policies tool (`tool_policy`). A **Manage policies** link under the picker opens Moodle's policy administration. The plugin reads each student's answer to the current version of that policy.
 
 | Mode | Who is tracked |
 |---|---|
@@ -194,7 +194,7 @@ If the policy cannot be read (the policies tool is missing, no policy is picked,
 
 For a student who may not be tracked: the tracker is not loaded, anything sent is rejected, their records are left out of the merge and they are not counted in the population.
 
-Teachers see a note under the filters: "N students not included (privacy)", or "Fewer than N students not included (privacy)" when the number is below the minimum cohort size. The note is also added to exports.
+Every tab shows a note under the filters with how many students are not included and why, for example "6 students are not included because they objected to the tracking" ("One student is not included..." when there is only one), or "Fewer than N students..." when the number is below the minimum group size. When so few students remain that the report shows no figures, the note says so on every tab. The note is also added to exports.
 
 **Withdrawal.** When a student declines or revokes the chosen policy, a background task runs on the next cron. By default it deletes that student's heatmap data in every course. If the administrator chose to keep data on withdrawal, the data stays, the student is no longer counted and the course's prepared views are discarded.
 
@@ -217,11 +217,11 @@ Rules:
 - Each card keeps at most 500 ids. "Show only in selected" with an empty list cannot be saved, and an empty list always behaves as "All".
 - The tab shows a live summary of the effect.
 
-In a course where the heatmap is off: the tracker is not loaded, anything sent is rejected, standard log views are no longer merged, the navigation link disappears, the report shows a notice (with a link to the settings for administrators), follow-up messages and refresh are refused, no views are prepared in advance, the weekly summary skips it and the institutional view shows it as "Not tracked". Data already recorded is kept. Activity from the time the course was off is not recovered when it is turned back on.
+In a course where the heatmap is off: the tracker is not loaded, anything sent is rejected, standard log views are no longer merged, the navigation link disappears, the report shows a notice (with a link to the Availability tab of the settings for administrators), follow-up messages and refresh are refused, no views are prepared in advance, the weekly summary skips it and the institutional view shows it as "Not tracked". Data already recorded is kept. Activity from the time the course was off is not recovered when it is turned back on.
 
 ## Exports
 
-Each tab of the course report can be downloaded as Excel (`.xlsx`) or PDF, with the same filters as the screen. The file includes a filters section with the period, group, cohort, data age, the minimum cohort size, the consent note when there is one, the name of the user who exported it and the date. A download never calculates anything: if a view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
+Each tab of the course report can be downloaded as Excel (`.xlsx`) or PDF, with the same filters as the screen. The file includes a filters section with the period, group, grade level, data age (the same text as the status card), the minimum group size, the consent note when there is one, the name of the user who exported it and the date. A download never calculates anything: if a view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
 
 The institutional view can also be downloaded as Excel or PDF, for the category being viewed or the whole site, under the same permission. It is logged as an `institutional_exported` event.
 
@@ -230,7 +230,7 @@ The institutional view can also be downloaded as Excel or PDF, for the category 
 Every Monday at 06:xx, server time (the minute is picked at random when the task is installed), the plugin prepares one message per teacher.
 
 - It covers courses whose report someone opened in the last 14 days (the *Snapshot prebuild window* setting), where the teacher holds `viewreport` and has an active enrolment. In a separate groups course the teacher also needs `moodle/site:accessallgroups`.
-- For each course it lists the top 3 findings of the last 7 days, most severe first, for up to 20 courses. The rest is summarized as "+N more".
+- For each course it lists the top 3 findings of the last 7 days, most severe first, for up to 20 recent courses that have findings. The rest is summarized as "+N more".
 - A course whose last 7 days view is not ready is skipped that week. The summary never calculates views itself.
 - No message is sent when there are no findings. Each teacher gets at most one per ISO week.
 - It is sent through Moodle messaging as "Weekly summary of heatmap findings". Teachers can turn it off in their notification preferences. Administrators can turn it off for everyone in the plugin settings or in Moodle's notification settings.
@@ -241,9 +241,9 @@ From the detail panel of an activity, a user with `local/datacurso_heatmap:inter
 
 - The window lists those students by name, all checked. The teacher can uncheck some and edit the subject and text.
 - On sending, the server builds the list again from current data and only sends to students who are still on it. A changed request cannot add other students.
-- Limits: at most 200 recipients per message, at most 10 messages per teacher per course in any 24 hours, and the same activity cannot be targeted again for 24 hours. These three values can only be changed from the command line or the database.
+- Limits: at most 200 recipients per message, at most 10 messages per teacher per course in any 24 hours, and the same activity cannot be targeted again for 24 hours. The three limits can be changed in the **General** tab of the plugin settings.
 - Messages go through Moodle messaging as "Teacher follow-up intervention", by default as a notification and by email.
-- For 7 days the plugin watches whether each recipient comes back to the course. After that it keeps only "N contacted, M came back" and deletes the per-student follow-up rows. That history is visible next to the button.
+- For 7 days the plugin watches whether each recipient comes back to the course; only returns within those 7 days count. After that it keeps only "N contacted, M came back" and deletes the per-student follow-up rows. That history is visible next to the button.
 - Each sending is logged as an `intervention_sent` event, with the number of recipients but not their names.
 - The stored record of a sending holds the activity, the rule, the date window and group, the sender and the counts. It does not store the subject or the text. When a course's data is erased with Moodle's privacy tools, these records stay with their counts and the sender is removed.
 
@@ -254,7 +254,7 @@ All settings are in *Site administration > Plugins > Local plugins > DataCurso H
 | Tab | Setting | Default |
 |---|---|---|
 | General | Enable tracking | On |
-| General | Event types (Clicks, Scroll depth, Active time, Frustration) | Clicks, scroll depth and active time on, frustration off |
+| General | Tracked event types (Scroll depth, Active time, Frustration) | Scroll depth and active time on, frustration off |
 | General | Client flush interval | 60 seconds (5 to 300) |
 | General | Idle timeout | 30 seconds (5 to 600) |
 | General | Rate limit (events per user per minute) | 600 (60 to 10000) |
@@ -263,6 +263,7 @@ All settings are in *Site administration > Plugins > Local plugins > DataCurso H
 | General | Enable the institutional view | On |
 | General | Institutional build batch size | 50 courses (1 to 1000) |
 | General | Institutional build time budget | 60 seconds (10 to 300) |
+| General | Follow-up message limits: recipients per message, messages per teacher per course per day, wait before the same activity again | 200, 10, 24 hours |
 | Availability | Course card, category card | All courses, all categories |
 | Privacy | Enable consent tracking | Off |
 | Privacy | Legal basis mode | Requires authorization |
@@ -276,9 +277,9 @@ All settings are in *Site administration > Plugins > Local plugins > DataCurso H
 | Retention & performance | Enable report snapshots | On |
 | Retention & performance | On-demand compute slots | 2 (1 to 8) |
 | Retention & performance | Snapshot prebuild window | 14 days (1 to 365) |
-| Cohorts | High cohort threshold | 80% |
-| Cohorts | At-risk cohort threshold | 60% |
-| Cohorts | Minimum cohort/group size | 5 (1 to 1000) |
+| Grade levels | High grades threshold | 80% |
+| Grade levels | At-risk threshold | 60% |
+| Grade levels | Minimum group size | 5 (1 to 1000) |
 | Data health | Panel with the last merge run, lag, row counts and warnings | - |
 
 Tracking is on as soon as the plugin is installed. If you want to set up consent or availability first, turn **Enable tracking** off right after installing. While it is off, the tracker is not loaded and the server ignores what it receives.
@@ -294,7 +295,7 @@ Capabilities and their default roles:
 
 ## When cron does not run
 
-Almost everything after the click depends on Moodle's scheduled tasks. If cron stops:
+Almost everything after the visit depends on Moodle's scheduled tasks. If cron stops:
 
 - The tracker keeps sending and the server keeps storing raw events.
 - Nothing new reaches the report, because the merge task does not run. The report keeps showing the data merged up to the last run. Its "Data from ... ago" text is never newer than that last run, so the age it shows keeps growing. The **Data health** tab also shows when the merge last ran.
@@ -302,14 +303,14 @@ Almost everything after the click depends on Moodle's scheduled tasks. If cron s
 - Views that are missing are still built when a teacher opens or waits on a tab. Views that are out of date keep being shown with their age, because their rebuild runs in the background.
 - Raw events are never deleted, so the raw events table keeps growing. The retention task also needs cron, and it only deletes events that the merge has already processed.
 - No weekly summary is sent, the institutional view is not rebuilt (a category opened for the first time stays on "Calculating…"), follow-up windows are not closed and consent withdrawals are not acted on.
-- The **Data health** tab warns "The aggregation task is not running" when the merge task has never run, or its last run is more than 30 minutes old. A task that an administrator disabled is not flagged.
+- The **Data health** tab warns "The aggregation task is not running" when the merge task has never run, or its last run is more than 30 minutes old. It also warns when an administrator disabled the merge task.
 
 ## Known limits
 
 - **Days are UTC days.** Daily totals are stored per UTC day. The edges of a period chosen in another timezone are rounded to whole UTC days, and the daily trend is labelled by UTC date. Activity per hour is the exception: it uses hourly totals and shows them in the viewer's timezone.
 - **Only activity pages are tracked.** The tracker is added only to pages whose page type starts with `mod-` and that belong to an activity. The course page, the dashboard and other pages are not tracked.
-- **No JavaScript, no tracker signals.** If JavaScript is off or the script is blocked, there are no clicks, time, scroll or frustration data for that student. Views still come from Moodle's standard log, so reach still counts them.
+- **No JavaScript, no tracker signals.** If JavaScript is off or the script is blocked, there are no time, scroll or frustration data for that student. Views still come from Moodle's standard log, so reach still counts them.
 - **Views need the standard log.** If `logstore_standard` is disabled, views are not recorded and the report says the data is partial.
 - **Not inside frames.** The tracker does not start when the activity page is loaded inside an iframe.
 - **One tracker per page.** Each open activity page runs its own tracker and sends on its own.
-- **AI analysis is not available.** The report shows an "AI analysis" card. In 1.0.1 the analysis is not implemented, and the button only answers that it is not available on the site yet.
+- **AI analysis is not available.** The report shows an "AI analysis" card. In 1.0.2 the analysis is not connected to any service, and the button only answers that it is not available on the site yet.

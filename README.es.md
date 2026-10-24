@@ -1,6 +1,6 @@
 # DataCurso Heatmap
 
-`local_datacurso_heatmap` le muestra a los docentes cómo usan los estudiantes las actividades de un curso. Registra unas pocas señales simples en las páginas de actividad (clics, profundidad de scroll, tiempo activo y, si se habilitan, clics de frustración), las combina con las vistas que Moodle ya registra y las convierte en un mapa del curso, un calendario por fecha y hora, una comparación antes/después y una lista de hallazgos. Los docentes ven datos agregados y los grupos chicos se ocultan. La única excepción es la lista de estudiantes que todavía no abrieron una actividad, que ven los docentes con permiso de edición cuando les envían un mensaje de seguimiento.
+`local_datacurso_heatmap` le muestra a los docentes cómo usan los estudiantes las actividades de un curso. Registra un resumen por cada visita a una página de actividad (profundidad de scroll, tiempo activo y, si se habilitan, clics de frustración), las combina con las vistas que Moodle ya registra y las convierte en un mapa del curso, un calendario por fecha y hora, una comparación antes/después y una lista de hallazgos. Los docentes ven datos agregados y los grupos pequeños se ocultan. La única excepción es la lista de estudiantes que todavía no abrieron una actividad, que ven los docentes con permiso de edición cuando les envían un mensaje de seguimiento.
 
 [Read in English](README.md)
 
@@ -28,12 +28,11 @@ El seguimiento queda activado apenas se instala el plugin. Desde ese momento se 
 
 El tracker corre solo en la página propia de cada actividad (una página, un cuestionario, un foro, etc.), no en la página del curso. Registra:
 
-- Clics: la cantidad de clics en la página de la actividad.
 - Profundidad de scroll: el porcentaje máximo de la página hasta el que bajó el estudiante.
-- Tiempo activo: los segundos con la página visible y con foco. El tiempo deja de contar después de 30 segundos sin interacción.
+- Tiempo activo: los segundos con la página visible y con foco. El tiempo deja de contar después de 30 segundos sin interacción. Los cuestionarios, las lecciones y las actividades H5P toman en cambio su tiempo activo de las duraciones propias de Moodle: un intento de cuestionario terminado, una lección completada y un intento de H5P.
 - Clics de frustración: un clic sin respuesta es un clic sobre algo que parece clicable pero no hace nada, como un enlace sin destino, un botón deshabilitado o un elemento que se muestra con el cursor de mano; hacer clic en texto común o en una imagen sin enlace no cuenta. Tres o más clics sobre el mismo elemento no interactivo en menos de un segundo cuentan como un clic repetido, y los clics de esa ráfaga no cuentan además como clics sin respuesta. Vienen desactivados. Se habilitan en **Tipos de eventos registrados**. De cada uno se guarda solo una categoría general del elemento, como texto, imagen, enlace o botón.
 
-Nunca registra coordenadas, teclas, texto escrito, contenido de la página ni selectores CSS. No usa cookies ni almacenamiento del navegador.
+Los clics comunes no se registran. Nunca registra coordenadas, teclas, texto escrito, contenido de la página ni selectores CSS. No usa cookies. Un resumen de visita que el sitio todavía no confirmó se guarda en el almacenamiento local del navegador hasta 7 días y se envía en la siguiente visita.
 
 Las vistas no las registra el tracker. Se leen del registro estándar de Moodle, así que también incluyen vistas anteriores a la instalación del plugin, hasta donde llegue ese registro.
 
@@ -75,14 +74,12 @@ Los docentes abren el reporte desde el enlace **DataCurso Heatmap** en la navega
 
 La página está en *Administración del sitio > Extensiones > Extensiones locales > DataCurso Heatmap* y tiene seis pestañas.
 
-- **General**: el interruptor del seguimiento, los tipos de eventos registrados, cada cuánto envía eventos el navegador (60 s), el tiempo de inactividad (30 s), un límite por usuario (600 eventos por minuto), el resumen semanal para docentes y la vista institucional, cada uno con su tiempo máximo.
+- **General**: el interruptor del seguimiento, los tipos de eventos registrados, cada cuánto envía eventos el navegador (60 s), el tiempo de inactividad (30 s), un límite por usuario (600 eventos por minuto), el resumen semanal para docentes y la vista institucional, cada uno con su tiempo máximo, y los límites de los mensajes de seguimiento: 200 destinatarios por mensaje, 10 mensajes por docente por curso por día y 24 horas antes de volver a apuntar a la misma actividad.
 - **Disponibilidad**: active o desactive el mapa de calor por curso y por categoría. La regla del curso tiene prioridad sobre la de su categoría. En un curso desactivado no se registra nada y el reporte muestra un aviso. Los datos existentes se conservan.
 - **Privacidad**: el consentimiento, como se explica arriba.
 - **Retención y rendimiento**: los eventos crudos se conservan 14 días y los agregados diarios y horarios 365 días. Los agregados nunca pueden conservarse menos tiempo que los eventos crudos. Acá también están el tamaño de lote y el tiempo máximo de la agregación, las instantáneas del reporte, cuántas vistas del reporte se pueden calcular a la vez (2) y durante cuántos días se preparan por adelantado los cursos vistos hace poco (14).
 - **Niveles de calificación**: los umbrales de nota del nivel de notas altas (80% del rango de notas del curso o más) y del nivel en riesgo (menos de 60%), y el tamaño mínimo de grupo. El filtro del reporte se llama "Nivel de calificación" para no confundirlo con las cohortes del sitio.
 - **Salud de datos**: cantidad de filas, las últimas corridas de agregación y de purga, atraso, progreso del backfill y avisos, por ejemplo cuando el cron no está corriendo.
-
-Los límites de los mensajes de seguimiento no tienen pantalla de configuración. Por defecto son 200 destinatarios por mensaje, un mensaje por actividad por día y 10 mensajes por docente por curso por día. Se pueden cambiar con `admin/cli/cfg.php --component=local_datacurso_heatmap` y los nombres `interventionmaxrecipients`, `interventioncooldown` (en segundos) e `interventionmaxperday`.
 
 ## Tareas programadas
 
@@ -99,7 +96,7 @@ El trabajo más largo sigue en tareas ad hoc, y el botón **Actualizar ahora** d
 
 El reporte del curso tiene cuatro pestañas, cada una con sus propios filtros:
 
-- **Mapa del curso**: cada sección y actividad coloreada según alcance, tiempo, profundidad de scroll o frustración. Al hacer clic en una actividad se abre un panel de detalle.
+- **Mapa del curso**: cada sección y actividad coloreada según alcance, tiempo, profundidad de scroll o frustración. Frustración tiene su propia escala roja, donde más color significa un peor resultado. Al hacer clic en una actividad se abre un panel de detalle.
 - **Actividad por hora**: estudiantes activos por hora para cada fecha, más una tendencia diaria. Las horas anteriores a los datos conservados se marcan como fuera del período disponible.
 - **Antes / después**: cada actividad en el período actual contra el anterior o contra un período a elección.
 - **Hallazgos**: observaciones basadas en reglas, como actividades frías, caídas en una sección, lectura superficial, frustración alta, brechas entre niveles de calificación y entregas hechas sin ver el material. Cada una trae posibles causas.

@@ -111,16 +111,22 @@ final class texts_test extends \advanced_testcase {
      * Case: MDL-UNIT-043.
      */
     public function test_documentation_describes_release_1_0_2(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the README says clicks are recorded and the guides describe 1.0.1, '
-            . 'mention clicks and use "cohort".');
         foreach (['docs/how-it-works.md', 'docs/how-it-works.es.md', 'docs/technical.md', 'docs/technical.es.md'] as $path) {
             $text = $this->doc($path);
             $this->assertStringContainsString('1.0.2', $text, $path);
             $this->assertStringNotContainsString('1.0.1', substr($text, 0, 600), $path);
-            $this->assertDoesNotMatchRegularExpression('/\bcohort|\bcohorte/i', $text, $path);
+            // Code names (`cohorts.php`, `mincohortsize`) keep their spelling; the prose does not.
+            $prose = preg_replace('/\x60[^\x60]*\x60/', '', $text);
+            $this->assertDoesNotMatchRegularExpression('/\bcohorts?\b|\bcohortes?\b/i', $prose, $path);
+            // Clicks are not a tracked event type any more.
+            $this->assertDoesNotMatchRegularExpression('/\(Clicks, |\(Clics, |\| click, scroll|\x60click\x60/', $text, $path);
+            // Quizzes, lessons and H5P take their time from Moodle's own durations.
+            $this->assertStringContainsString('H5P', $text, $path);
         }
         foreach (['README.md', 'README.es.md'] as $path) {
-            $this->assertDoesNotMatchRegularExpression('/\(clicks,|\(clics,/i', $this->doc($path), $path);
+            $text = $this->doc($path);
+            $this->assertDoesNotMatchRegularExpression('/\(clicks,|\(clics,|^- Clic(k)?s: /im', $text, $path);
+            $this->assertStringContainsString('H5P', $text, $path);
         }
     }
 }
