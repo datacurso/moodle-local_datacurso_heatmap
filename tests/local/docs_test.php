@@ -31,6 +31,12 @@ final class docs_test extends \advanced_testcase {
         $this->resetAfterTest();
     }
 
+    /**
+     * Require access denies a non admin.
+     *
+     * Case: MDL-INT-043.
+     * Case: MDL-INT-038.
+     */
     public function test_require_access_denies_a_non_admin(): void {
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
@@ -39,6 +45,11 @@ final class docs_test extends \advanced_testcase {
         docs::require_access();
     }
 
+    /**
+     * Require access allows a site admin.
+     *
+     * Case: MDL-INT-043.
+     */
     public function test_require_access_allows_a_site_admin(): void {
         $this->setAdminUser();
         docs::require_access();
@@ -59,6 +70,8 @@ final class docs_test extends \advanced_testcase {
     /**
      * Resolve returns the requested language file when shipped.
      *
+     * Case: MDL-INT-043.
+     *
      * @dataProvider allowed_docs_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('allowed_docs_provider')]
@@ -71,6 +84,8 @@ final class docs_test extends \advanced_testcase {
     /**
      * Resolve falls back to English for an unshipped language.
      *
+     * Case: MDL-INT-043.
+     *
      * @dataProvider allowed_docs_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('allowed_docs_provider')]
@@ -82,6 +97,8 @@ final class docs_test extends \advanced_testcase {
 
     /**
      * Rendered documents include the legal disclaimer.
+     *
+     * Case: MDL-INT-043.
      *
      * @dataProvider allowed_docs_provider
      */
@@ -106,5 +123,68 @@ final class docs_test extends \advanced_testcase {
             'consent-notice' => ['consent-notice'],
             'dpia-template' => ['dpia-template'],
         ];
+    }
+
+    /**
+     * Each document, in both languages, starts by warning that it is a general template and not
+     * legal advice, and is served as a Markdown file for download.
+     *
+     * Case: MDL-INT-043.
+     */
+    public function test_each_document_starts_with_the_template_warning_and_is_markdown(): void {
+        global $CFG;
+        $starts = [
+            'en' => 'This is a general template, not legal advice.',
+            'es' => 'Esta es una plantilla general, no asesoría legal.',
+        ];
+        foreach (docs::ALLOWED as $doc) {
+            foreach ($starts as $lang => $start) {
+                $resolved = docs::resolve($doc, $lang);
+                $this->assertStringEndsWith('.md', $resolved['path']);
+                $this->assertStringStartsWith($start, file_get_contents($resolved['path']), "$doc/$lang");
+            }
+        }
+        $page = file_get_contents($CFG->dirroot . '/local/datacurso_heatmap/docs.php');
+        $this->assertStringContainsString("'text/markdown'", $page);
+        $this->assertStringContainsString("optional_param('download'", $page);
+    }
+
+    /**
+     * The DPIA and the consent notice list exactly the signals the plugin records: neither
+     * describes the page clicks that 1.0.2 no longer collects.
+     *
+     * [Pendiente:fail] In 1.0.2 the DPIA says it records the number of clicks on the page and the
+     * notice says it records how many times the student clicks.
+     *
+     * Case: MDL-INT-043.
+     */
+    public function test_documents_do_not_describe_page_clicks(): void {
+        $forbidden = [
+            'dpia-template' => ['en' => 'a count of clicks on the page', 'es' => 'la cantidad de clics en la página'],
+            'consent-notice' => ['en' => 'how many times you click', 'es' => 'cuántas veces hace clic'],
+        ];
+        $failures = [];
+        foreach ($forbidden as $doc => $phrases) {
+            foreach ($phrases as $lang => $phrase) {
+                $text = \core_text::strtolower(file_get_contents(docs::resolve($doc, $lang)['path']));
+                if (str_contains($text, $phrase) || preg_match('/^- \*\*click\*\*/m', $text)) {
+                    $failures[] = "$doc/$lang";
+                }
+            }
+        }
+        $this->assertSame([], $failures, 'documents still describe page clicks');
+    }
+
+    /**
+     * A user with a Spanish variant, such as Mexican Spanish, gets the documents in Spanish.
+     *
+     * [Pendiente:fail] In 1.0.2 a Spanish variant falls back to English.
+     *
+     * Case: MDL-INT-043.
+     */
+    public function test_spanish_variant_gets_the_spanish_document(): void {
+        foreach (docs::ALLOWED as $doc) {
+            $this->assertSame('es', docs::resolve($doc, 'es_mx')['lang'], $doc);
+        }
     }
 }
