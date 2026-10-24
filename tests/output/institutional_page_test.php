@@ -594,7 +594,18 @@ final class institutional_page_test extends \advanced_testcase {
      * Case: MDL-INT-034.
      */
     public function test_site_wide_download_leaves_out_the_front_page(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the site-wide download lists the front page in the courses sheet.');
+        global $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        rollup::fold_category(0, \core_date::get_server_timezone_object());
+
+        $document = \local_datacurso_heatmap\local\export\institutional_exporter::build(0, (int) $USER->id);
+        $courses = array_values(array_filter($document->sections, fn($section): bool => $section->key === 'courses'))[0];
+        $exported = array_map(fn(array $row): string => $row[0]->text, $courses->rows);
+        $page = (new institutional_page(\core_course_category::get(0), (int) $USER->id))->export_for_template($this->renderer());
+
+        $this->assertNotContains(format_string(get_site()->fullname), $exported);
+        $this->assertSame(array_column($page['courses'], 'fullname'), $exported);
     }
 
     /**

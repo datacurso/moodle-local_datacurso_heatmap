@@ -463,7 +463,8 @@ final class institutional_exporter {
     }
 
     /**
-     * Every course of exactly this category (never a descendant), left-joined with its own
+     * Every course of exactly this category (never a descendant, never the front page, like the
+     * page), left-joined with its own
      * inst:last30 row, sorted by fullname ASC (R8: name sort, no numeric sort/rank).
      *
      * @param int $categoryid Category id.
@@ -475,10 +476,11 @@ final class institutional_exporter {
                   FROM {course} c
              LEFT JOIN {local_datacurso_heatmap_snap} s
                     ON s.courseid = c.id AND s.groupid = 0 AND s.variant = :variant AND s.viewkey = :viewkey
-                 WHERE c.category = :categoryid
+                 WHERE c.category = :categoryid AND c.id <> :siteid
               ORDER BY c.fullname ASC, c.id ASC";
         $params = [
             'categoryid' => $categoryid,
+            'siteid' => SITEID,
             'variant' => builder::timezone()->getName(),
             'viewkey' => builder::KIND . ':last30',
         ];
