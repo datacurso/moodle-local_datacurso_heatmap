@@ -20,6 +20,7 @@ Feature: Teachers open the course heatmap report
       | activity | name      | intro          | course | idnumber |
       | page     | Lectura 1 | First reading  | C1     | page1    |
 
+  @MDL-INT-018
   Scenario: A teacher opens the report and sees its tabs
     When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     Then I should see "Course map"
@@ -27,10 +28,12 @@ Feature: Teachers open the course heatmap report
     And I should see "Findings"
     But I should not see "You do not have permission"
 
+  @MDL-INT-018
   Scenario: The report is linked from the course navigation
     When I am on the "Course 1" course page logged in as "teacher1"
     Then I should see "DataCurso Heatmap"
 
+  @MDL-INT-018
   Scenario: A student cannot open the report
     When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "student1"
     Then I should see "Sorry, but you do not currently have permissions to do that"
