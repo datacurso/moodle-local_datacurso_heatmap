@@ -14,7 +14,6 @@ The structure follows article 35(7) of the GDPR. Sections marked **[FILL IN]** n
 
 A script in the student's browser (`amd/src/tracker.js`) records interaction events on an activity's own page. It does not run on the course page. The events are:
 
-- **click**: a count of clicks on the page;
 - **scroll**: the maximum scroll depth reached, as a percentage of the page;
 - **time**: estimated active seconds with the page visible and focused. Time stops accruing after 30 seconds without interaction and is capped at one hour per batch;
 - **rage click** and **dead click** (off by default, enabled by the administrator): clicks on elements that are not interactive, such as text, an image, a link without a destination or a disabled button. Three or more clicks on the same element within one second are one rage click. A single click is a dead click. Each event carries only a category from a closed list (`link`, `button`, `image`, `media`, `heading`, `text`, `formfield`, `embed`, `other`).
@@ -75,7 +74,7 @@ A master switch (`consentenabled`) is off by default. While it is off, consent i
 
 - Only the event types listed in 1.1 exist. The administrator can switch each one off, and the server drops a disabled type even if an old browser session still sends it.
 - The element categories are a closed list. The server rejects any value outside it.
-- The tracker uses no cookies and no browser storage (`localStorage`, `sessionStorage`).
+- The tracker uses no cookies. It keeps the visit summaries not yet confirmed by the server in the browser's `localStorage`, keyed by user, course and visit, so they can be sent on a later visit; a summary is removed once the server stores it, and anything older than 7 days is discarded.
 - Teachers are never tracked: anyone who can view the report is excluded, as are guests, users who are not actively enrolled and users who switched role.
 - Tracking can be turned off per course and per category.
 

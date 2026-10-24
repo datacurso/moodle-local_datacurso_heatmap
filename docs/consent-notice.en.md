@@ -6,7 +6,6 @@ This is a general template, not legal advice. Your institution's legal team or d
 
 When this tracking is active in a course, the system records how you use the course activities. It only runs on an activity's own page, such as a page, a quiz or a forum, and it records:
 
-- how many times you click on the page;
 - how far down the page you scroll, as a percentage;
 - how long the page is open, visible and in use (time stops counting after 30 seconds without activity);
 - if the institution enables it, clicks on things that do not respond, such as plain text or a disabled button. For these, only a general element category is kept, for example "text", "image" or "button".
@@ -19,7 +18,7 @@ What is never recorded:
 - keystrokes, or anything you type;
 - the content of the page.
 
-Nothing is stored on your device. The tracking uses no cookies and no browser storage. The data goes straight to the institution's Moodle server.
+The tracking uses no cookies. If a summary of your visit cannot be sent, for example because the connection dropped, your browser keeps it for up to 7 days and sends it on your next visit; it is removed from your device as soon as the institution's Moodle server stores it.
 
 ## Why it is collected
 

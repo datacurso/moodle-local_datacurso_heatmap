@@ -153,9 +153,6 @@ final class docs_test extends \advanced_testcase {
      * The DPIA and the consent notice list exactly the signals the plugin records: neither
      * describes the page clicks that 1.0.2 no longer collects.
      *
-     * [Pendiente:fail] In 1.0.2 the DPIA says it records the number of clicks on the page and the
-     * notice says it records how many times the student clicks.
-     *
      * Case: MDL-INT-043.
      */
     public function test_documents_do_not_describe_page_clicks(): void {

@@ -14,7 +14,6 @@ La estructura sigue el artículo 35(7) del RGPD. Las secciones marcadas con **[C
 
 Un script en el navegador del estudiante (`amd/src/tracker.js`) registra eventos de interacción en la página propia de cada actividad. No corre en la página del curso. Los eventos son:
 
-- **click**: la cantidad de clics en la página;
 - **scroll**: la profundidad máxima de scroll alcanzada, como porcentaje de la página;
 - **time**: los segundos activos estimados con la página visible y con foco. El tiempo deja de sumar después de 30 segundos sin interacción y tiene un tope de una hora por lote;
 - **rage click** y **dead click** (desactivados por defecto, los habilita el administrador): clics sobre elementos que no son interactivos, como texto, una imagen, un enlace sin destino o un botón deshabilitado. Tres o más clics sobre el mismo elemento en menos de un segundo son un clic repetido (rage click). Un clic suelto es un clic sin respuesta (dead click). Cada evento lleva solo una categoría de una lista cerrada (`link`, `button`, `image`, `media`, `heading`, `text`, `formfield`, `embed`, `other`).
@@ -75,7 +74,7 @@ Un interruptor general (`consentenabled`) viene desactivado. Mientras está desa
 
 - Solo existen los tipos de evento de 1.1. El administrador puede desactivar cada uno, y el servidor descarta un tipo desactivado aunque una sesión vieja del navegador lo siga enviando.
 - Las categorías de elemento son una lista cerrada. El servidor rechaza cualquier valor que no esté en ella.
-- El tracker no usa cookies ni almacenamiento del navegador (`localStorage`, `sessionStorage`).
+- El tracker no usa cookies. Guarda en el `localStorage` del navegador los resúmenes de visita que el servidor todavía no confirmó, identificados por usuario, curso y visita, para enviarlos en una visita posterior; un resumen se elimina cuando el servidor lo guarda, y todo lo que tenga más de 7 días se descarta.
 - A los docentes nunca se los registra: quedan excluidos quienes pueden ver el reporte, los invitados, los usuarios sin matrícula activa y los que cambiaron de rol.
 - El seguimiento se puede desactivar por curso y por categoría.
 
