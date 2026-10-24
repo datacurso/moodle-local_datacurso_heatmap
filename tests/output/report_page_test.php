@@ -411,8 +411,11 @@ final class report_page_test extends \advanced_testcase {
         $this->assertFalse($detail['hascohorttext']);
         $this->assertTrue(
             $detail['hascohorthiddentext'],
-            'With no course grade item, the cohort comparison must say it is hidden, not just be absent.'
+            'With no course grade item, the cohort comparison must say why it is missing, not just be absent.'
         );
+        // Without a course total there are no levels to compare: never blame privacy.
+        $this->assertSame(get_string('detail:cohortnototal', 'local_datacurso_heatmap'), $detail['cohorthiddentext']);
+        $this->assertStringNotContainsString('privacy', $detail['cohorthiddentext']);
         $this->assertFalse($detail['hastrendtext'], 'No data in either period, so there must be no trend text.');
         $this->assertSame([], $detail['findings']);
         $this->assertFalse($detail['hasfindings']);
@@ -470,11 +473,12 @@ final class report_page_test extends \advanced_testcase {
      *
      * @param float $highseconds Active seconds of each high-grade student.
      * @param float $riskseconds Active seconds of each at-risk student.
+     * @param int $mincohortsize Minimum group size.
      * @return array The detail payload.
      */
-    private function detail_with_grade_groups(float $highseconds, float $riskseconds): array {
+    private function detail_with_grade_groups(float $highseconds, float $riskseconds, int $mincohortsize = 1): array {
         global $DB;
-        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        set_config('mincohortsize', $mincohortsize, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
         $courseitem = \grade_item::fetch_course_item($course->id);
@@ -497,6 +501,20 @@ final class report_page_test extends \advanced_testcase {
         $context = $page->export_for_template($this->get_renderer());
         $cms = $context['sections'][0]['children'];
         return current(array_filter($cms, fn(array $cm): bool => $cm['cmid'] === $cmid))['detail'];
+    }
+
+    /**
+     * With a course total and a grade level under the minimum group size, the comparison is still
+     * hidden to protect privacy.
+     *
+     * Case: MDL-UNIT-028.
+     */
+    public function test_grade_comparison_is_hidden_for_privacy_when_a_level_is_small(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $detail = $this->detail_with_grade_groups(60.0, 60.0, 3);
+        $this->assertFalse($detail['hascohorttext']);
+        $this->assertSame(get_string('detail:cohorthidden', 'local_datacurso_heatmap'), $detail['cohorthiddentext']);
     }
 
     /**

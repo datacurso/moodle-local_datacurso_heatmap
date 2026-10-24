@@ -95,6 +95,7 @@ $string['detail:avgtimesub'] = 'per student who opened it';
 $string['detail:cohortcompare'] = 'High-grade students averaged {$a->high} here, versus {$a->risk} for at-risk students.';
 $string['detail:cohortheading'] = 'High grades vs. At risk';
 $string['detail:cohorthidden'] = 'Hidden to protect privacy: fewer than the minimum group size in one of the two grade levels.';
+$string['detail:cohortnototal'] = 'There are no grade levels to compare: the course has no course total in the gradebook yet.';
 $string['detail:cohortreachlabel'] = 'Reach';
 $string['detail:findingsheading'] = 'Related findings';
 $string['detail:frustration'] = 'An average of {$a} rage/dead-click events per student with frustration was recorded here.';

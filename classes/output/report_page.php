@@ -379,6 +379,7 @@ final class report_page implements \renderable, \templatable {
                     $highmatrix,
                     $riskmatrix,
                     $cohortcompareavailable,
+                    (bool) $cohortbuckets['available'],
                     $comparerows[$cmid] ?? null,
                     $findingsbycmid[$cmid] ?? [],
                     // Intervention fields only ever apply to a real activity: never the course page
@@ -1519,6 +1520,7 @@ final class report_page implements \renderable, \templatable {
      *                          independent of the currently selected cohort filter.
      * @param array $riskmatrix {@see report::matrix()} result for the 'risk' grade cohort.
      * @param bool $cohortcompareavailable Whether BOTH cohorts above cleared k-anonymity.
+     * @param bool $cohortavailable Whether the course has a usable course total, so grade levels exist.
      * @param ?array $comparerow This cm's {@see report::compare()} `rows[cmid]` entry for the map
      *                           period against the period before it, or null when unavailable.
      * @param string[] $relatedfindings Already-localized finding texts naming this cm.
@@ -1539,6 +1541,7 @@ final class report_page implements \renderable, \templatable {
         array $highmatrix,
         array $riskmatrix,
         bool $cohortcompareavailable,
+        bool $cohortavailable,
         ?array $comparerow,
         array $relatedfindings,
         bool $allowintervene = false,
@@ -1651,6 +1654,9 @@ final class report_page implements \renderable, \templatable {
                     'risk' => $riskmeasured ? $risktimetext : $nodata,
                 ]);
             }
+        } else if (!$cohortavailable) {
+            // No course total: there are no levels to compare, which has nothing to do with privacy.
+            $cohorthiddentext = get_string('detail:cohortnototal', 'local_datacurso_heatmap');
         } else {
             $cohorthiddentext = get_string('detail:cohorthidden', 'local_datacurso_heatmap');
         }

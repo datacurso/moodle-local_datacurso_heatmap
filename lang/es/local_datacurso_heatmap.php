@@ -95,6 +95,7 @@ $string['detail:avgtimesub'] = 'por estudiante que la abrió';
 $string['detail:cohortcompare'] = 'Los estudiantes de notas altas pasaron en promedio {$a->high} aquí, contra {$a->risk} de los estudiantes en riesgo.';
 $string['detail:cohortheading'] = 'Notas altas vs. En riesgo';
 $string['detail:cohorthidden'] = 'Oculto para proteger la privacidad: menos del tamaño mínimo de grupo en uno de los dos niveles de calificación.';
+$string['detail:cohortnototal'] = 'No hay niveles de calificación que comparar: el curso aún no tiene total del curso en el libro de calificaciones.';
 $string['detail:cohortreachlabel'] = 'Alcance';
 $string['detail:findingsheading'] = 'Hallazgos relacionados';
 $string['detail:frustration'] = 'Se registró un promedio de {$a} clics repetidos o sin respuesta por estudiante con frustración en esta actividad.';
