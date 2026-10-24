@@ -706,31 +706,36 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
-     * Scale bug: {@see intervention::get_users_chunked()} used to bind every requested id in one
-     * `IN (...)` clause, which breaks MSSQL's ~2100-parameter limit and Oracle's 1000-item IN
-     * limit ({@see config::intervention_max_recipients()} alone allows up to 5000 ids). Calling the
-     * chunking helper directly with more than 1000 ids proves it chunks internally rather than
-     * relying on a real MSSQL/Oracle site to fail loudly.
+     * A selection padded with more than a thousand ids that are not candidates (ids no user has)
+     * still sends exactly to the real candidates it contains: the selection is intersected with
+     * the current candidates and the recipients are read without one huge IN list.
      */
-    public function test_get_users_chunked_handles_more_than_a_thousand_ids(): void {
+    public function test_send_handles_a_selection_of_more_than_a_thousand_ids(): void {
         $this->resetAfterTest();
-        $real = [];
-        for ($i = 0; $i < 3; $i++) {
-            $real[] = (int) $this->getDataGenerator()->create_user()->id;
-        }
-        // Pad with 1500 ids that do not exist, so the request spans at least two 1000-id chunks
-        // without needing to actually create thousands of users.
-        $padding = range(900000, 901499);
-        $requested = array_merge($real, $padding);
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
+        [$course, $activity, $teacher, $students] = $this->course_with_students(3);
+        $this->setUser($teacher);
+        $sink = $this->redirectMessages();
+        $real = array_map(fn(\stdClass $user): int => (int) $user->id, $students);
+        $requested = array_merge($real, range(900000, 901499));
 
-        $method = new \ReflectionMethod(intervention::class, 'get_users_chunked');
-        $method->setAccessible(true);
-        $users = $method->invoke(null, $requested);
+        $result = intervention::send(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - 2 * DAYSECS,
+            time() + DAYSECS,
+            0,
+            $requested,
+            'Subject',
+            'Body text'
+        );
 
-        $this->assertCount(3, $users);
-        foreach ($real as $userid) {
-            $this->assertArrayHasKey($userid, $users);
-        }
+        $this->assertSame(3, $result['sent']);
+        $this->assertEqualsCanonicalizing($real, array_map(
+            fn($message): int => (int) $message->useridto,
+            $sink->get_messages_by_component('local_datacurso_heatmap')
+        ));
     }
 
     /**
