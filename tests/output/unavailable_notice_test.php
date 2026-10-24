@@ -81,7 +81,9 @@ final class unavailable_notice_test extends \advanced_testcase {
         global $PAGE;
         $context = (new unavailable_notice(true))->export_for_template($PAGE->get_renderer('core'));
 
-        $this->markTestSkipped('Pending in 1.0.2: the notice link opens the settings on the General tab, not on Availability.');
-        $this->assertStringContainsString('local_datacurso_heatmap_availability', $context['settingsurl']);
+        $url = new \moodle_url($context['settingsurl']);
+        $this->assertSame('local_datacurso_heatmap', $url->get_param('section'));
+        // Boost opens the tab named by the fragment.
+        $this->assertStringEndsWith('#local_datacurso_heatmap_availability', $context['settingsurl']);
     }
 }
