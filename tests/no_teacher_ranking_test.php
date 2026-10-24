@@ -52,6 +52,8 @@ final class no_teacher_ranking_test extends \advanced_testcase {
     /**
      * Scenario: an rg-equivalent scan over every institutional source and
      * template must find none of the forbidden teacher-identity patterns.
+     *
+     * Case: MDL-INT-057.
      */
     public function test_no_forbidden_pattern_in_institutional_sources(): void {
         $files = $this->institutional_files();
@@ -86,6 +88,9 @@ final class no_teacher_ranking_test extends \advanced_testcase {
     /**
      * A rendered institutional page never contains a teacher's fullname, even when a distinctively
      * named editingteacher is enrolled in one of the listed courses.
+     *
+     * Case: MDL-INT-057.
+     * Case: MDL-E2E-010.
      */
     public function test_rendered_page_contains_no_teacher_fullname(): void {
         global $PAGE;

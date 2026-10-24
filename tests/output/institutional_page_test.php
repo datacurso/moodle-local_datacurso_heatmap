@@ -102,6 +102,8 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * Scenario "kill switch": disabled means the page shows the disabled context, before any
      * subtree read (no adhoc queued, no numbers).
+     *
+     * Case: MDL-INT-033.
      */
     public function test_disabled_context_when_institutional_off(): void {
         global $DB;
@@ -121,6 +123,9 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * Scenario "first view": ten page renders of the same never-built category leave exactly one
      * deduped adhoc, and every one of them reports pending (R9: the page never computes).
+     *
+     * Case: MDL-INT-034.
+     * Case: MDL-E2E-010.
      */
     public function test_pending_on_first_view_dedupes_the_adhoc(): void {
         global $DB;
@@ -142,6 +147,8 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * R8: own courses are paginated at 50, ordered by fullname, regardless of a requested sort.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_own_courses_are_paginated_at_fifty(): void {
         $this->resetAfterTest();
@@ -168,6 +175,9 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * A status filter narrows the own-course list without touching the total page size guarantee.
+     *
+     * Case: MDL-INT-033.
+     * Case: MDL-E2E-010.
      */
     public function test_status_filter_narrows_the_course_list(): void {
         $this->resetAfterTest();
@@ -187,6 +197,8 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * A course never computed (no data in the windows) shows a cheap status instead of the old
      * "Not tracked" default, and the status filter finds it (R03).
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_course_without_inst_rows_shows_its_cheap_status(): void {
         $this->resetAfterTest();
@@ -213,6 +225,8 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * The 30-day trend reads in points, like the rest of the plugin ("−9.5 points"), not a raw
      * "-9.5pp" glued in the template.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_trend_is_shown_in_signed_points(): void {
         $this->resetAfterTest();
@@ -244,6 +258,8 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * A category whose totals are under the minimum group size still lists its subcategories:
      * otherwise their courses can only be reached by typing the URL.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_few_data_category_still_links_its_subcategories(): void {
         global $PAGE;
@@ -272,6 +288,8 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * H23: the policy note names the current k, the cold KPI carries its activity total, and every
      * legend status comes with its explanation.
+     *
+     * Case: MDL-INT-057.
      */
     public function test_texts_context_is_complete(): void {
         $this->resetAfterTest();
@@ -297,6 +315,8 @@ final class institutional_page_test extends \advanced_testcase {
      * raising min_cohort_size after the build must not keep seeing numbers for a course whose
      * population now falls under the new k -- on the page's own own-course table, same as the
      * export ({@see \local_datacurso_heatmap\local\export\institutional_exporter_test::test_courses_section_suppresses_a_course_under_the_current_k()}).
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_own_courses_suppress_a_course_under_the_current_k(): void {
         $this->resetAfterTest();
@@ -370,6 +390,9 @@ final class institutional_page_test extends \advanced_testcase {
      * editingteacher assigned the same context is not. Skipped before release: the capability
      * lands in db/access.php only with the 0.10.0 commit, so has_capability() would otherwise
      * always be false regardless of role.
+     *
+     * Case: MDL-INT-033.
+     * Case: MDL-INT-038.
      */
     public function test_capability_matrix_manager_allowed_teacher_denied(): void {
         global $DB;
@@ -430,6 +453,8 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * The freshness card follows the last aggregation when the category was built after it.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_freshness_follows_an_old_aggregation(): void {
         $this->resetAfterTest();
@@ -471,6 +496,8 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * Category and course names are escaped once by the template, never twice.
+     *
+     * Case: MDL-INT-057.
      */
     public function test_names_are_plain_text(): void {
         $this->resetAfterTest();
@@ -490,5 +517,70 @@ final class institutional_page_test extends \advanced_testcase {
         $this->assertSame('I+D & Calidad', $data['categoryname']);
         $this->assertSame(['Q&A'], array_column($data['children'], 'name'));
         $this->assertSame('Física & Química', $data['courses'][0]['fullname']);
+    }
+
+    /**
+     * The course list has the Course, Status, Enrolments, Reach and Cold activities columns, and the
+     * page says the view does not classify people and that the reach counts enrolments.
+     *
+     * Case: MDL-INT-057.
+     */
+    public function test_course_list_columns_and_policy_notice_are_rendered(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active');
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+        $renderer = $this->renderer();
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))->export_for_template($renderer);
+
+        $html = $renderer->render_from_template('local_datacurso_heatmap/institutional', $data);
+
+        foreach (['course', 'status', 'population', 'reach', 'cold'] as $column) {
+            $this->assertStringContainsString(get_string('inst:col:' . $column, 'local_datacurso_heatmap'), $html, $column);
+        }
+        $this->assertStringContainsString(s(get_string('inst:policy', 'local_datacurso_heatmap', 5)), $html);
+    }
+
+    /**
+     * Percentages of the institutional view use the decimal separator of the user's language, like
+     * its trend.
+     *
+     * Case: MDL-UNIT-042.
+     */
+    public function test_percentages_use_the_language_decimal_separator(): void {
+        $this->markTestSkipped('Pending in 1.0.2: participation, mean reach, the subcategories and the reach column '
+            . 'show a point ("66.7%") while the trend uses the language separator.');
+    }
+
+    /**
+     * The Site administration > Reports entry of the institutional view is only for site
+     * administrators, also against a manager assigned at site level.
+     *
+     * Case: MDL-INT-033.
+     */
+    public function test_reports_entry_is_only_for_site_administrators(): void {
+        $this->markTestSkipped('Pending in 1.0.2: anyone with the site-wide institutional capability, such as a '
+            . 'site-level manager, sees the Reports entry.');
+    }
+
+    /**
+     * The site-wide download leaves out the site front page, like the screen.
+     *
+     * Case: MDL-INT-034.
+     */
+    public function test_site_wide_download_leaves_out_the_front_page(): void {
+        $this->markTestSkipped('Pending in 1.0.2: the site-wide download lists the front page in the courses sheet.');
+    }
+
+    /**
+     * After an availability change the institutional view shows the new state of a course within
+     * about 20 minutes, without waiting for the nightly build.
+     *
+     * Case: MDL-INT-012.
+     */
+    public function test_availability_change_reaches_the_institutional_view_within_minutes(): void {
+        $this->markTestSkipped('Pending in 1.0.2: a course already built keeps its previous state until the nightly '
+            . 'build, although the settings promise about 20 minutes.');
     }
 }

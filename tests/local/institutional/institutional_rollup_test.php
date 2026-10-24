@@ -51,6 +51,9 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * Course sums are additive: two courses add up field by field.
+     *
+     * Case: MDL-UNIT-037.
+     * Case: MDL-INT-033.
      */
     public function test_sums_are_additive(): void {
         $a = rollup::course_sums(self::agg(10, 5, 1), self::agg(10, 4));
@@ -71,6 +74,9 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * Scenario "differencing guard": a 3-student course never enters any number, only a count.
+     *
+     * Case: MDL-UNIT-036.
+     * Case: MDL-UNIT-037.
      */
     public function test_suppressed_course_never_enters_the_sums(): void {
         $small = rollup::course_sums(['status' => 'fewstudents'], ['status' => 'fewstudents']);
@@ -86,6 +92,8 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * R4: participation is Σactive/Σpopulation, mean reach the mean of the course reach%.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_kpis_two_additive_reach_numbers(): void {
         $sum = rollup::add(
@@ -104,6 +112,8 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * R7: a total under k (or with no aggregable course) shows "pocos datos", no numbers.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_kpis_under_k_is_fewdata(): void {
         $none = rollup::kpis(rollup::course_sums(['status' => 'privacy'], ['status' => 'privacy']), 5);
@@ -118,6 +128,8 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * R10: the trend compares only courses aggregable in BOTH windows; the rest are counted.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_trend_uses_the_matched_set_and_counts_entering_and_leaving(): void {
         $matched = rollup::course_sums(self::agg(10, 8, 1), self::agg(10, 4, 3));
@@ -136,6 +148,8 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * No matched course, or a matched set under k: no trend at all.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_trend_absent_without_a_matched_set(): void {
         $kpis = rollup::kpis(rollup::course_sums(self::agg(10, 5), ['status' => 'outofperiod']), 5);
@@ -144,6 +158,8 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * Cold KPI is Σcold/Σcms, and per module type.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_cold_kpi_and_bymod(): void {
         $kpis = rollup::kpis(rollup::course_sums(self::agg(10, 5, 1, 4), self::agg(10, 5)), 5);
@@ -156,6 +172,8 @@ final class institutional_rollup_test extends \advanced_testcase {
     /**
      * Scenario "subtree prohibit": the capability prohibited on K2 under K keeps K2 out of the
      * totals and out of the subcategory rows.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_subtree_honours_a_prohibit_on_a_subcategory(): void {
         global $DB;
@@ -194,6 +212,8 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * fold_category() sums the category's own inst rows only, never a child's.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_fold_category_sums_own_courses_only(): void {
         global $DB;
