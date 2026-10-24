@@ -30,6 +30,8 @@ namespace local_datacurso_heatmap;
 final class schema_test extends \advanced_testcase {
     /**
      * There is no db/upgrade.php: the schema lives in db/install.xml only.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_no_upgrade_steps(): void {
         $dir = \core_component::get_component_directory('local_datacurso_heatmap');
@@ -38,6 +40,8 @@ final class schema_test extends \advanced_testcase {
 
     /**
      * The installed tables match db/install.xml: fields, keys and indexes.
+     *
+     * Case: MDL-INT-001.
      */
     public function test_installed_tables_match_install_xml(): void {
         global $DB;

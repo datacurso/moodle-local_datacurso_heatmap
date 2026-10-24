@@ -94,6 +94,8 @@ final class legacy_adoption_test extends \advanced_testcase {
 
     /**
      * A site that never had the legacy plugin: nothing to adopt, nothing touched.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_fresh_install_is_a_noop(): void {
         global $DB;
@@ -115,6 +117,8 @@ final class legacy_adoption_test extends \advanced_testcase {
      * 0.6.0: every table adopted with its rows except the raw log, which is dropped (its legacy
      * one-row-per-event format does not fit the current one-row-per-visit table); every
      * registration row moved, no replay.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_adopts_060_install(): void {
         global $DB;
@@ -149,6 +153,8 @@ final class legacy_adoption_test extends \advanced_testcase {
 
     /**
      * 0.5.0: 7 tables adopted, snap and crev stay the fresh install.xml tables.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_adopts_050_install(): void {
         global $DB;
@@ -175,6 +181,8 @@ final class legacy_adoption_test extends \advanced_testcase {
 
     /**
      * Pre-0.5.0 (2026092500): only the raw log, which is dropped; every legacy helper is replayed.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_adopts_pre_050_install(): void {
         global $DB;
@@ -219,6 +227,8 @@ final class legacy_adoption_test extends \advanced_testcase {
 
     /**
      * A second run after a finished adoption changes nothing.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_rerun_is_a_noop(): void {
         global $DB;
@@ -260,6 +270,8 @@ final class legacy_adoption_test extends \advanced_testcase {
 
     /**
      * A non-empty new table next to its legacy twin aborts before ANY table is touched.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_guard_non_empty_new_table_throws_and_leaves_db_untouched(): void {
         global $DB;
@@ -280,6 +292,8 @@ final class legacy_adoption_test extends \advanced_testcase {
 
     /**
      * The legacy plugin directory still on disk aborts before ANY table is touched.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_guard_old_directory_present_throws_and_leaves_db_untouched(): void {
         $this->resetAfterTest();
@@ -307,6 +321,8 @@ final class legacy_adoption_test extends \advanced_testcase {
     /**
      * Adopted tables in the legacy layout end up exactly as db/install.xml defines them: the
      * columns and redundant foreign-key indexes the current schema dropped are dropped too.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_adopted_tables_converge_to_the_current_schema(): void {
         global $DB;
