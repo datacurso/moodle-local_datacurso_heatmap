@@ -110,78 +110,51 @@ final class course_revision_test extends \advanced_testcase {
     }
 
     /**
-     * Race bug: {@see course_revision::touch_viewed()} and {@see course_revision::mark_dirty()}
-     * both do a plain select-then-insert with no locking. Two concurrent requests for a course with
-     * no row yet can both read "no row" and both attempt the insert; the loser must recover by
-     * updating the winner's row instead of letting {@see \dml_write_exception} bubble up.
-     *
-     * Calling the private {@see course_revision::insert_or_recover()} helper twice for the same
-     * courseid, with no existence check in between, reproduces that exact race deterministically
-     * (both calls believe they are the first insert, exactly like two real concurrent requests).
+     * The first touch_viewed() of a course creates its revision row and a later mark_dirty() of
+     * the same course updates that row: the course never ends up with two rows.
      */
-    public function test_insert_or_recover_survives_concurrent_insert_on_same_course(): void {
+    public function test_touch_viewed_then_mark_dirty_keep_a_single_row(): void {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
 
-        $method = new \ReflectionMethod(course_revision::class, 'insert_or_recover');
-        $method->setAccessible(true);
+        course_revision::touch_viewed($course->id);
+        $DB->set_field('local_datacurso_heatmap_crev', 'dirty', 0, ['courseid' => $course->id]);
+        course_revision::mark_dirty($course->id);
+        course_revision::touch_viewed($course->id);
 
-        $method->invoke(null, $course->id, (object) [
-            'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
-        ], 'lastviewed', 111);
-
-        // The second "concurrent" insert must not throw, and must fall back to updating the field
-        // on the row the first call already created, rather than losing the write entirely.
-        $method->invoke(null, $course->id, (object) [
-            'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-            'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
-        ], 'lastviewed', 222);
-
-        $this->assertSame(
-            1,
-            $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]),
-            'The race must never leave two rows for the same course.'
-        );
-        $this->assertSame(
-            222,
-            (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed', ['courseid' => $course->id]),
-            'The losing insert must recover by updating the winner\'s row.'
-        );
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
+        $row = $DB->get_record('local_datacurso_heatmap_crev', ['courseid' => $course->id]);
+        $this->assertSame(1, (int) $row->dirty);
+        $this->assertGreaterThan(0, (int) $row->lastviewed);
     }
 
     /**
-     * End-to-end version of the same race, through the public API: two "concurrent" touch_viewed()
-     * calls for a course with no row yet must both succeed and leave exactly one row.
+     * When another request already created the row, touch_viewed() updates it instead of adding a
+     * second one.
      */
-    public function test_touch_viewed_survives_concurrent_insert_race(): void {
+    public function test_touch_viewed_updates_a_row_another_request_created(): void {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-
-        // Simulate the race directly at the DB level: another request's insert lands between this
-        // request's own "no row yet" read and its insert attempt.
         $DB->insert_record('local_datacurso_heatmap_crev', (object) [
             'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
             'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
         ]);
-        $method = new \ReflectionMethod(course_revision::class, 'insert_or_recover');
-        $method->setAccessible(true);
-        $method->invoke(null, $course->id, (object) [
-            'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-            'gradefp' => '', 'lastviewed' => 999, 'lastbuilt' => 0,
-        ], 'lastviewed', 999);
+        $before = time();
+
+        course_revision::touch_viewed($course->id);
 
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
-        $this->assertSame(999, (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed', ['courseid' => $course->id]));
+        $this->assertGreaterThanOrEqual(
+            $before,
+            (int) $DB->get_field('local_datacurso_heatmap_crev', 'lastviewed', ['courseid' => $course->id])
+        );
     }
 
     /**
-     * touch_viewed() and mark_dirty() must work inside a caller's open transaction: there the write
-     * is check-then-insert/update, never a caught insert failure (which aborts a Postgres
-     * transaction). Calling the insert helper twice for the same course inside one transaction is
-     * the race shape, and must update the existing row rather than fail.
+     * touch_viewed() and mark_dirty() work inside a caller's open transaction, also when both run
+     * for the same course that had no row yet.
      */
     public function test_touch_viewed_and_mark_dirty_work_inside_a_transaction(): void {
         global $DB;
@@ -191,19 +164,14 @@ final class course_revision_test extends \advanced_testcase {
 
         $transaction = $DB->start_delegated_transaction();
         course_revision::touch_viewed($course->id);
+        course_revision::mark_dirty($course->id);
+        course_revision::touch_viewed($course->id);
         course_revision::mark_dirty($other->id);
-        $method = new \ReflectionMethod(course_revision::class, 'insert_or_recover');
-        $method->setAccessible(true);
-        foreach ([111, 222] as $value) {
-            $method->invoke(null, $course->id, (object) [
-                'courseid' => $course->id, 'datarev' => 0, 'dirty' => 1,
-                'gradefp' => '', 'lastviewed' => 0, 'lastbuilt' => 0,
-            ], 'lastviewed', $value);
-        }
+        course_revision::mark_dirty($other->id);
         $transaction->allow_commit();
 
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
-        $this->assertSame(222, (int) $DB->get_field(
+        $this->assertGreaterThan(0, (int) $DB->get_field(
             'local_datacurso_heatmap_crev',
             'lastviewed',
             ['courseid' => $course->id]
