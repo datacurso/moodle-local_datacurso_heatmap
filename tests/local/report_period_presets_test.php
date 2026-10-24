@@ -183,16 +183,21 @@ final class report_period_presets_test extends \advanced_testcase {
      * Case: MDL-UNIT-011.
      */
     public function test_all_course_preset_of_a_course_starting_soon_shows_only_today(): void {
-        $this->markTestSkipped('Pending in 1.0.2: a course starting within the next 179 days gets an inverted '
-            . '"since the course started" range and the report shows the dates error instead of the tabs.');
         $this->resetAfterTest();
         $timezone = \core_date::get_user_timezone_object();
         $today = new \DateTimeImmutable('today', $timezone);
         $course = $this->getDataGenerator()->create_course(['startdate' => $today->modify('+20 days')->getTimestamp()]);
 
-        $all = report::period_presets($course)['all'];
+        foreach ([report::MAX_STANDARD_RANGE_DAYS, report::MAX_CALENDAR_RANGE_DAYS, report::MAX_COMPARE_RANGE_DAYS] as $max) {
+            $all = report::period_presets($course, $max)['all'];
+            $this->assertSame($today->format('Y-m-d'), $all['from'], "max $max");
+            $this->assertSame($today->format('Y-m-d'), $all['to'], "max $max");
+            $this->assertFalse($all['capped'], "max $max");
+        }
 
-        $this->assertSame($today->format('Y-m-d'), $all['from']);
-        $this->assertSame($today->format('Y-m-d'), $all['to']);
+        $tomorrow = $this->getDataGenerator()->create_course(['startdate' => $today->modify('+1 day')->getTimestamp()]);
+        $this->assertSame($today->format('Y-m-d'), report::period_presets($tomorrow)['all']['from']);
+        $later = $this->getDataGenerator()->create_course(['startdate' => $today->modify('+179 days')->getTimestamp()]);
+        $this->assertSame($today->format('Y-m-d'), report::period_presets($later)['all']['from']);
     }
 }

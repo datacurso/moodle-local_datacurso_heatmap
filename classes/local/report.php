@@ -221,6 +221,12 @@ final class report {
             ? (new \DateTimeImmutable('@' . $course->startdate))->setTimezone($timezone)->format('Y-m-d')
             : $todaystr;
         $coursestart = \DateTimeImmutable::createFromFormat('!Y-m-d', $coursestartstr, $timezone);
+        // A course that has not started yet has nothing before today: the shortcut shows only
+        // today instead of an inverted range.
+        if ($coursestart > $today) {
+            $coursestart = $today;
+            $coursestartstr = $todaystr;
+        }
         $capped = !$hasrealstart || $coursestart->diff($today)->days > ($maxdays - 1);
         $allfrom = $capped ? $today->modify('-' . ($maxdays - 1) . ' days')->format('Y-m-d') : $coursestartstr;
         $presets['all'] = self::date_filters($allfrom, $todaystr, $maxdays) + ['capped' => $capped];
