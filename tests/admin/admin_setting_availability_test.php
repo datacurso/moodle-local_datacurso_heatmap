@@ -116,6 +116,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
     /**
      * "only" mode with an empty id list is rejected (spec: "Empty only-list rejected").
+     *
+     * Case: MDL-INT-048.
+     * Case: MDL-E2E-003.
      */
     public function test_write_setting_rejects_only_mode_with_no_ids(): void {
         $this->resetAfterTest();
@@ -130,6 +133,8 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
     /**
      * More than MAX_IDS ids is rejected.
+     *
+     * Case: MDL-INT-048.
      */
     public function test_write_setting_rejects_too_many_ids(): void {
         $this->generate_courses(2);
@@ -147,6 +152,8 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
     /**
      * SITEID and a deleted/nonexistent course id are both silently dropped on save.
+     *
+     * Case: MDL-INT-048.
      */
     public function test_write_setting_drops_siteid_and_nonexistent_ids(): void {
         $this->resetAfterTest();
@@ -163,6 +170,8 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
     /**
      * A valid save writes both keys and each write leaves its own config_log row.
+     *
+     * Case: MDL-INT-048.
      */
     public function test_write_setting_persists_mode_and_ids_with_config_log_rows(): void {
         global $DB;
@@ -288,5 +297,45 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
+    }
+
+    /**
+     * Each card accepts up to 500 elements; one more is refused with the documented message.
+     *
+     * Case: MDL-INT-048.
+     */
+    public function test_write_setting_accepts_exactly_five_hundred_ids_and_names_the_cap(): void {
+        $this->resetAfterTest();
+        $setting = $this->make_setting('course');
+
+        $this->assertSame('', $setting->write_setting(['mode' => 'hide', 'ids' => range(1000, 1499)]));
+        $this->assertSame(
+            get_string('setting:availability:error:toomany', 'local_datacurso_heatmap', 500),
+            $setting->write_setting(['mode' => 'hide', 'ids' => range(1000, 1500)])
+        );
+    }
+
+    /**
+     * "Show only in selected" with an empty list shows the documented message, also when the only
+     * listed elements no longer exist; "Hide in selected" with an empty list is saved and behaves
+     * like "All".
+     *
+     * Case: MDL-INT-048.
+     * Case: MDL-E2E-003.
+     */
+    public function test_empty_lists_follow_the_documented_rules(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $setting = $this->make_setting('course');
+        $emptyonly = get_string('setting:availability:error:emptyonly', 'local_datacurso_heatmap');
+
+        $this->assertSame($emptyonly, $setting->write_setting(['mode' => 'only', 'ids' => []]));
+        $this->assertSame($emptyonly, $setting->write_setting(['mode' => 'only', 'ids' => [999998, 999999]]));
+
+        $this->assertSame('', $setting->write_setting(['mode' => 'hide', 'ids' => []]));
+        $this->assertSame('hide', get_config('local_datacurso_heatmap', 'coursemode'));
+        \local_datacurso_heatmap\local\availability::reset_cache();
+        $this->assertTrue(\local_datacurso_heatmap\local\availability::is_enabled((int) $course->id, (int) $course->category));
+        $this->assertFalse(\local_datacurso_heatmap\local\availability::is_restricted());
     }
 }
