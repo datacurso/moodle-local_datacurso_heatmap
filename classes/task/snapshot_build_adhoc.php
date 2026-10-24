@@ -19,6 +19,7 @@ namespace local_datacurso_heatmap\task;
 use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\consent;
 use local_datacurso_heatmap\local\course_revision;
+use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_builder;
 
@@ -54,9 +55,11 @@ class snapshot_build_adhoc extends \core\task\adhoc_task {
         global $DB;
 
         // One cron process runs many tasks: never trust per-request statics from an earlier one
-        // (a stale crev memo would persist rows under an outdated datarev).
+        // (a stale crev memo would persist rows under an outdated datarev, a stale population
+        // memo would count a group's old members).
         snapshot::reset_request_state();
         course_revision::reset_cache();
+        population::reset_cache();
         availability::reset_cache();
         consent::reset_cache();
         if (!snapshot::available()) {

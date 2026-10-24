@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- A queued report build counts a group's current members, even in a long-running cron process
 - A group's report views are rebuilt when a student joins or leaves the group, and a deleted group's views are dropped
 - The availability summary in the settings names the selected categories as soon as the page opens
 - A confirmed deletion of data collected before consent completes once the policy is valid again
