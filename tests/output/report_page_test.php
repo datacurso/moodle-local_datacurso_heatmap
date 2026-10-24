@@ -442,31 +442,39 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
-     * Call the private detail builder with a grade-level comparison where each side may or may
-     * not have measured time.
+     * Build a course with one page, three high-grade and two at-risk students who all opened it,
+     * each group with the given active seconds, and return that page's detail panel as the
+     * report exports it.
      *
-     * @param array $highrow The high-grade group's row for the cm.
-     * @param array $riskrow The at-risk group's row for the cm.
+     * @param float $highseconds Active seconds of each high-grade student.
+     * @param float $riskseconds Active seconds of each at-risk student.
      * @return array The detail payload.
      */
-    private function detail_with_grade_rows(array $highrow, array $riskrow): array {
+    private function detail_with_grade_groups(float $highseconds, float $riskseconds): array {
+        global $DB;
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $courseitem = \grade_item::fetch_course_item($course->id);
+        $day = (int) (floor(time() / DAYSECS) * DAYSECS);
+        foreach ([[3, 90.0, $highseconds], [2, 30.0, $riskseconds]] as [$count, $grade, $seconds]) {
+            for ($i = 0; $i < $count; $i++) {
+                $student = $this->getDataGenerator()->create_user();
+                $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+                $courseitem->update_final_grade($student->id, $grade, 'test');
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                    'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id, 'day' => $day,
+                    'seconds' => $seconds, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0,
+                    'timemodified' => time(),
+                ]);
+            }
+        }
+        population::reset_cache();
+        report::reset_request_cache();
         $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
-        $method = new \ReflectionMethod(report_page::class, 'export_detail');
-        $method->setAccessible(true);
-        return $method->invoke(
-            $page,
-            $cmid,
-            null,
-            10,
-            false,
-            ['population' => 5, 'metrics' => [$cmid => $highrow]],
-            ['population' => 5, 'metrics' => [$cmid => $riskrow]],
-            true,
-            null,
-            []
-        );
+        $context = $page->export_for_template($this->get_renderer());
+        $cms = $context['sections'][0]['children'];
+        return current(array_filter($cms, fn(array $cm): bool => $cm['cmid'] === $cmid))['detail'];
     }
 
     /**
@@ -475,16 +483,13 @@ final class report_page_test extends \advanced_testcase {
     public function test_grade_comparison_says_no_data_for_a_group_without_measured_time(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
-        $notime = ['reach' => 2, 'timereach' => 0, 'seconds' => 0.0];
-        $measured = ['reach' => 3, 'timereach' => 3, 'seconds' => 540.0];
-
-        $oneside = $this->detail_with_grade_rows($measured, $notime);
+        $oneside = $this->detail_with_grade_groups(180.0, 0.0);
         $this->assertTrue($oneside['hascohorttext']);
         $this->assertStringContainsString('3 mins', $oneside['cohorttext']);
         $this->assertStringContainsString('no data', $oneside['cohorttext']);
         $this->assertStringNotContainsString('0 min', $oneside['cohorttext']);
 
-        $bothsides = $this->detail_with_grade_rows($notime, $notime);
+        $bothsides = $this->detail_with_grade_groups(0.0, 0.0);
         $this->assertTrue($bothsides['hascohorttext']);
         $this->assertStringContainsString('No data', $bothsides['cohorttext']);
         $this->assertStringNotContainsString('0 min', $bothsides['cohorttext']);
@@ -498,22 +503,43 @@ final class report_page_test extends \advanced_testcase {
         global $CFG;
         $this->resetAfterTest();
         $this->setAdminUser();
+        global $DB;
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
-        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
-        $method = new \ReflectionMethod(report_page::class, 'export_detail');
-        $method->setAccessible(true);
-        $history = [
-            ['open' => false, 'recipientcount' => 1, 'returnedcount' => 1, 'timecreated' => time() - DAYSECS],
-            ['open' => true, 'recipientcount' => 3, 'returnedcount' => 2, 'timecreated' => time() - HOURSECS],
-        ];
-        $empty = ['population' => 0, 'metrics' => []];
-        $detail = fn(): array => $method->invoke($page, $cmid, null, 1, false, $empty, $empty, false, null, [], true, $history);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $teacher = (int) get_admin()->id;
+        $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'criterion' => 'notviewed', 'criteriondata' => '{}',
+            'senderid' => $teacher, 'recipientcount' => 1, 'returnedcount' => 1,
+            'timecreated' => time() - 9 * DAYSECS, 'closedat' => time() - 2 * DAYSECS,
+        ]);
+        $openid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'criterion' => 'notviewed', 'criteriondata' => '{}',
+            'senderid' => $teacher, 'recipientcount' => 3, 'returnedcount' => null,
+            // Still inside its 7-day follow-up but past the wait before the next send.
+            'timecreated' => time() - 2 * DAYSECS, 'closedat' => null,
+        ]);
+        foreach ([time(), time(), null] as $returnedat) {
+            $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
+                'interventionid' => $openid, 'userid' => $this->getDataGenerator()->create_user()->id,
+                'returnedat' => $returnedat,
+            ]);
+        }
+        $detail = function () use ($course, $cmid): array {
+            population::reset_cache();
+            report::reset_request_cache();
+            $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+            $context = $page->export_for_template($this->get_renderer());
+            $cms = $context['sections'][0]['children'];
+            return current(array_filter($cms, fn(array $cm): bool => $cm['cmid'] === $cmid))['detail'];
+        };
 
         $en = $detail();
         $this->assertStringContainsString('the 1 student who has not', $en['intervenetext']);
-        $this->assertStringContainsString('1 contacted, 1 came back', $en['interventionhistory'][0]);
-        $this->assertStringContainsString('3 contacted, 2 came back', $en['interventionhistory'][1]);
+        $this->assertStringContainsString('1 contacted, 1 came back', implode("\n", $en['interventionhistory']));
+        $this->assertStringContainsString('3 contacted, 2 came back', implode("\n", $en['interventionhistory']));
 
         $dir = $CFG->langotherroot . '/es';
         make_writable_directory($dir);
@@ -527,8 +553,8 @@ final class report_page_test extends \advanced_testcase {
             force_current_language('');
         }
         $this->assertStringContainsString('al estudiante que aún no abre', $es['intervenetext']);
-        $this->assertStringContainsString('1 contactado, 1 volvió a la actividad', $es['interventionhistory'][0]);
-        $this->assertStringContainsString('3 contactados, 2 volvieron a la actividad', $es['interventionhistory'][1]);
+        $this->assertStringContainsString('1 contactado, 1 volvió a la actividad', implode("\n", $es['interventionhistory']));
+        $this->assertStringContainsString('3 contactados, 2 volvieron a la actividad', implode("\n", $es['interventionhistory']));
     }
 
     /**
