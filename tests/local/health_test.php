@@ -135,13 +135,16 @@ final class health_test extends \advanced_testcase {
      * Case: MDL-INT-053.
      */
     public function test_disabled_task_is_flagged_as_not_running(): void {
-        $this->markTestSkipped('Pending in 1.0.2: a disabled aggregation task never shows the "not running" warning.');
         $this->resetAfterTest();
         $this->mark_aggregate_task(0, true);
 
         $summary = health::summary();
 
         $this->assertContains('stalelag', $summary['warnings']);
+
+        // Disabled right after a run: it will not run again, so the warning shows already.
+        $this->mark_aggregate_task(time(), true);
+        $this->assertContains('stalelag', health::summary()['warnings']);
     }
 
     /**
