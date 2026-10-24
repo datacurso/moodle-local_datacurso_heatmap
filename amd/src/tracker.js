@@ -19,6 +19,7 @@
  * One summary per page visit carries the active time and the deepest scroll reached, plus the
  * rage and dead click readings only when an administrator turned frustration capture on. It is
  * sent when the student leaves the page, with a periodic backup send while the page stays open.
+ * A summary leaves the browser only once the server confirmed it stored it.
  * The server stores each summary as the same 'time' and 'scroll' rows it always stored.
  *
  * @module     local_datacurso_heatmap/tracker
@@ -59,6 +60,9 @@ export const init = config => {
     // row identifiers, so it is only ever resent unchanged.
     let pending = [];
     let busy = false;
+    // Segments carried by an exit (keepalive) request still waiting for its answer, so the
+    // several lifecycle signals of one exit do not send them again.
+    const leavinginflight = new Set();
     let stopped = false;
     let lastsample = performance.now();
     let lastactivity = lastsample;
@@ -417,7 +421,7 @@ export const init = config => {
         }
         seal();
         persist();
-        if (!pending.length || (!leaving && busy)) {
+        if (!pending.length || (!leaving && busy) || pending.every(segment => leavinginflight.has(segment))) {
             return;
         }
         // Every pending segment travels in one request: leaving the page sends all of them.
@@ -427,7 +431,7 @@ export const init = config => {
         });
         persist();
         if (leaving && navigator.onLine === false) {
-            // A beacon queued while offline is lost: keep the segments for the next visit.
+            // A request queued while offline is lost: keep the segments for the next visit.
             return;
         }
         const body = new URLSearchParams({
@@ -436,28 +440,36 @@ export const init = config => {
             visits: JSON.stringify(batch.map(summary)),
         });
 
-        if (leaving && typeof navigator.sendBeacon === 'function') {
-            try {
-                if (navigator.sendBeacon(config.endpoint, body)) {
-                    // A queued beacon is NOT a server acknowledgement. Delivery is best effort.
-                    discard(batch);
-                    return;
-                }
-            } catch {
-                // Some browser policies reject beacons. Fall back to a keepalive request.
-            }
+        // A segment only leaves the queue (and the browser storage) once the server confirmed it
+        // stored it. On exit a keepalive request still gets that answer while the browser keeps
+        // the page alive; when it does not, the segments stay stored for the next visit, where the
+        // server stores them once.
+        if (leaving) {
+            batch.forEach(segment => leavinginflight.add(segment));
+        } else {
+            busy = true;
         }
-        if (busy) {
-            return;
-        }
-        busy = true;
         try {
-            const response = await fetch(config.endpoint, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body,
-                keepalive: leaving,
-            });
+            let response;
+            try {
+                response = await fetch(config.endpoint, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body,
+                    keepalive: leaving,
+                });
+            } catch (error) {
+                if (leaving && typeof navigator.sendBeacon === 'function') {
+                    // A refused keepalive request (size or browser policy) still gets a best-effort
+                    // beacon, but a queued beacon is no acknowledgement: the segments stay stored.
+                    try {
+                        navigator.sendBeacon(config.endpoint, body);
+                    } catch {
+                        // Never block navigation.
+                    }
+                }
+                return;
+            }
             if (response.ok && (await response.json()).success === true) {
                 discard(batch);
             } else if ([400, 401, 403, 413].includes(response.status)) {
@@ -472,7 +484,11 @@ export const init = config => {
         } catch {
             // Keep the frozen segments for the next send; never block navigation.
         } finally {
-            busy = false;
+            if (leaving) {
+                batch.forEach(segment => leavinginflight.delete(segment));
+            } else {
+                busy = false;
+            }
         }
     };
 

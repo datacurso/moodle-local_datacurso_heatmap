@@ -181,18 +181,20 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.visits(0)[0].cmid, null);
     });
 
-    test(name + ': hidden page sends via beacon and excludes hidden time', async () => {
+    test(name + ': hidden page sends a keepalive request and excludes hidden time', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11});
         h.scrollTo(1000);
         h.document.visibilityState = 'hidden';
         h.event('document', 'visibilitychange');
-        assert.equal(h.beacons.length, 1);
-        assert.equal(h.beaconVisits(0)[0].scroll, 100);
+        assert.equal(h.requests.length, 1);
+        assert.equal(h.requests[0].options.keepalive, true);
+        assert.equal(h.visits(0)[0].scroll, 100);
         h.event('window', 'pagehide');
-        assert.equal(h.beacons.length, 1, 'lifecycle signals do not repeat a queued beacon');
+        assert.equal(h.requests.length, 1, 'lifecycle signals do not repeat an exit request');
         await h.tick(20000);
-        assert.equal(h.requests.length, 0);
+        assert.equal(h.requests.length, 1);
+        assert.equal(h.beacons.length, 0);
     });
 
     test(name + ': idle time is bounded to 30 seconds without interactions', async () => {
@@ -338,7 +340,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.ok(h.requests.every(request => request.options.body.toString().length <= 32768));
     });
 
-    test(name + ': leaving the page sends every pending segment in one request', async () => {
+    test(name + ': leaving the page sends every pending segment in one request, by beacon when keepalive fails', async () => {
         const h = harness(code, amd);
         h.context.fetch = async (url, options) => {h.requests.push({url, options}); throw new Error('offline');};
         h.init({cmid: 11});
@@ -347,6 +349,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
             await h.tick(20000);
         }
         h.event('window', 'pagehide');
+        await new Promise(resolve => setImmediate(resolve));
         assert.equal(h.beacons.length, 1);
         assert.deepEqual(h.beaconVisits(0).map(v => v.seq), [1, 2, 3, 4, 5]);
     });
@@ -361,9 +364,8 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.timers.length, 1);
     });
 
-    test(name + ': rejected beacon falls back to same-origin keepalive', async () => {
+    test(name + ': leaving the page sends a same-origin keepalive request', async () => {
         const h = harness(code, amd);
-        h.context.navigator.sendBeacon = () => false;
         h.init({cmid: 11});
         h.scrollTo(1000);
         h.document.visibilityState = 'hidden';
@@ -372,6 +374,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.requests.length, 1);
         assert.equal(h.requests[0].options.keepalive, true);
         assert.equal(h.requests[0].options.credentials, 'same-origin');
+        assert.equal(h.beacons.length, 0);
     });
 
     test(name + ': a forbidden response stops tracking rather than retrying forever', async () => {
@@ -434,23 +437,26 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.requests.length, 0);
     });
 
-    test(name + ': in-flight fetch and exit beacon carry the same segment for server deduplication', async () => {
+    test(name + ': an exit while a backup send is in flight resends the same segments for server deduplication', async () => {
         const h = harness(code, amd);
-        let complete;
+        const answers = [];
         h.context.fetch = (url, options) => {
             h.requests.push({url, options});
-            return new Promise(resolve => {complete = resolve;});
+            return new Promise(resolve => answers.push(resolve));
         };
         h.init({cmid: 11});
         await h.tick(20000);
         h.document.visibilityState = 'hidden';
         h.event('document', 'visibilitychange');
-        assert.equal(h.beacons.length, 1);
-        assert.deepEqual(h.beaconVisits(0), h.visits(0));
-        complete({ok: true, status: 200, json: async () => ({success: true})});
+        assert.equal(h.requests.length, 2);
+        assert.equal(h.requests[1].options.keepalive, true);
+        assert.deepEqual(h.visits(1), h.visits(0));
+        h.event('window', 'pagehide');
+        assert.equal(h.requests.length, 2, 'lifecycle signals do not repeat an exit request');
+        answers.forEach(resolve => resolve({ok: true, status: 200, json: async () => ({success: true})}));
         await new Promise(resolve => setImmediate(resolve));
         await h.tick(20000);
-        assert.equal(h.requests.length, 1);
+        assert.equal(h.requests.length, 2);
     });
 
     // --- Unsent summaries kept in the browser (closing the tab offline) ----------------
@@ -489,16 +495,53 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(map.size, 0);
     });
 
-    test(name + ': an exit beacon while online counts as delivered and leaves nothing stored', async () => {
+    test(name + ': an acknowledged exit summary leaves nothing stored and is not sent again', async () => {
+        // Case: MDL-UNIT-018.
         const map = new Map();
         const h = harness(code, amd);
         h.context.window.localStorage = fakeStorage(map);
         h.init({cmid: 11, userid: 5});
         h.scrollTo(1000);
         h.event('window', 'pagehide');
-        assert.equal(h.beacons.length, 1);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(h.requests.length, 1);
         assert.equal(map.size, 0);
+
+        const next = harness(code, amd);
+        next.context.window.localStorage = fakeStorage(map);
+        next.init({cmid: 12, userid: 5});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(next.requests.length, 0, 'a summary the site stored is not sent twice');
     });
+
+    for (const [label, status, payload] of [
+        ['retry later', 429, {success: false, errorcode: 'retrylater'}],
+        ['save failed', 500, {success: false}],
+    ]) {
+        test(name + ': an exit summary the site rejects with "' + label + '" stays stored for the next visit', async () => {
+            // Case: MDL-UNIT-018.
+            const map = new Map();
+            const first = harness(code, amd);
+            first.context.window.localStorage = fakeStorage(map);
+            first.context.fetch = async (url, options) => {
+                first.requests.push({url, options});
+                return {ok: false, status, json: async () => payload};
+            };
+            first.init({cmid: 11, userid: 5});
+            first.scrollTo(1000);
+            first.event('window', 'pagehide');
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(map.size, 1, 'the rejected summary is still stored');
+
+            const next = harness(code, amd);
+            next.context.window.localStorage = fakeStorage(map);
+            next.init({cmid: 12, userid: 5});
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(next.requests.length, 1, 'sent again on the next visit');
+            assert.deepEqual(next.visits(0).map(v => [v.cmid, v.scroll]), [[11, 100]]);
+            assert.equal(map.size, 0, 'once acknowledged it leaves the browser');
+        });
+    }
 
     test(name + ': stored summaries of another student or course are never sent', async () => {
         const map = new Map();

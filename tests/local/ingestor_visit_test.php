@@ -443,17 +443,6 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * A summary sent on leaving the page that the site rejects with "retry later" or "save failed"
-     * stays stored for the next visit.
-     *
-     * Case: MDL-UNIT-018.
-     */
-    public function test_exit_summary_rejected_by_the_site_is_kept_for_the_next_visit(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the summary handed to the browser background send on leaving the '
-            . 'page is deleted even when the site answers "retry later" or "save failed".');
-    }
-
-    /**
      * Quizzes, lessons and H5P use Moodle's own durations, and a book distinguishes its chapters.
      *
      * Case: MDL-INT-041.
