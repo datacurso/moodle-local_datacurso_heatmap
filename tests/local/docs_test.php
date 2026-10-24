@@ -173,15 +173,17 @@ final class docs_test extends \advanced_testcase {
     }
 
     /**
-     * A user with a Spanish variant, such as Mexican Spanish, gets the documents in Spanish.
-     *
-     * [Pendiente:fail] In 1.0.2 a Spanish variant falls back to English.
+     * A user with a Spanish variant, such as Mexican Spanish, gets the documents in Spanish; English
+     * stays English and a language without its own or base version gets English.
      *
      * Case: MDL-INT-043.
      */
     public function test_spanish_variant_gets_the_spanish_document(): void {
         foreach (docs::ALLOWED as $doc) {
             $this->assertSame('es', docs::resolve($doc, 'es_mx')['lang'], $doc);
+            $this->assertSame('es', docs::resolve($doc, 'es_co')['lang'], $doc);
+            $this->assertSame('en', docs::resolve($doc, 'en')['lang'], $doc);
+            $this->assertSame('en', docs::resolve($doc, 'fr_ca')['lang'], $doc);
         }
     }
 }
