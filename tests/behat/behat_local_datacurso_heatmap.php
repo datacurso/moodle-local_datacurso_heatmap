@@ -54,9 +54,11 @@ class behat_local_datacurso_heatmap extends behat_base {
     /**
      * Pages of one instance, for "I am on the "C1" "local_datacurso_heatmap > X" page".
      *
-     * Recognised page names: "Report" and "Forged download" (identifier: course shortname or full
-     * name; the second is a map download link carrying a session key that is not the user's, as a
-     * link from another site would) and "Institutional view" (identifier: category idnumber).
+     * Recognised page names: "Report", "Report with a 60-day hourly range" and "Forged download"
+     * (identifier: course shortname or full name; the second opens the report from a link asking the
+     * hourly activity for the last 60 days, the third is a map download link carrying a session key
+     * that is not the user's, as a link from another site would) and "Institutional view"
+     * (identifier: category idnumber).
      *
      * @param string $type Page type.
      * @param string $identifier Instance identifier.
@@ -68,6 +70,15 @@ class behat_local_datacurso_heatmap extends behat_base {
             case 'report':
                 return new moodle_url('/local/datacurso_heatmap/view.php', [
                     'courseid' => $this->get_course_id($identifier),
+                ]);
+            case 'report with a 60-day hourly range':
+                // The date pickers stop at each tab's maximum span; a longer range only comes from a
+                // link, such as an old bookmark.
+                $today = new DateTimeImmutable('today', core_date::get_server_timezone_object());
+                return new moodle_url('/local/datacurso_heatmap/view.php', [
+                    'courseid' => $this->get_course_id($identifier),
+                    'calfrom' => $today->modify('-59 days')->format('Y-m-d'),
+                    'calto' => $today->format('Y-m-d'),
                 ]);
             case 'forged download':
                 return new moodle_url('/local/datacurso_heatmap/export.php', [

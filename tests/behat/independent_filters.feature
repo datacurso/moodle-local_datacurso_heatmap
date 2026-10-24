@@ -35,13 +35,13 @@ Feature: Each report tab keeps its own filters and cuts long periods
 
   @MDL-E2E-005 @MDL-UNIT-012 @MDL-UNIT-014
   Scenario: A 60-day range on the hourly activity is cut to 31 days and the map keeps its filters
-    Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
+    Given I am on the "C1" "local_datacurso_heatmap > Report with a 60-day hourly range" page logged in as "teacher1"
+    When I click on "Activity per hour" "button"
+    Then I should see "Showing the last 31 days of the chosen range."
+    And I click on "Course map" "button"
     And I set the field "map-group" to "Group A"
     And I set the field "map-metric" to "Scroll depth"
     And I click on "Activity per hour" "button"
-    And I set the field with xpath "//input[@id='cal-from']" to "##-59 days##%Y-%m-%d##"
-    And I set the field with xpath "//input[@id='cal-to']" to "##today##%Y-%m-%d##"
-    When I click on "Apply" "button" in the "#dchm-panel-calendar" "css_element"
-    Then I should see "Showing the last 31 days of the chosen range."
     And I click on "Course map" "button"
     And the field "map-group" matches value "Group A"
+    And the field "map-metric" matches value "Scroll depth"
