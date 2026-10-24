@@ -190,10 +190,8 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
 
     /**
      * A "Delete existing data" choice always ends: when the policy stopped being valid before the
-     * cron ran, fixing the policy and saving Delete again completes the deletion.
-     *
-     * [Pendiente:fail] In 1.0.2 the task ends without deleting, is never queued again (not even by
-     * saving Delete again) and the card does not show the deletion as pending.
+     * cron ran, the card shows the deletion as pending, and fixing the policy and saving Delete
+     * again completes the deletion.
      *
      * Case: MDL-INT-016.
      */
@@ -219,6 +217,11 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
         $this->assertSame('notoptional', consent::policy_state());
         $this->runAdhocTasks(consent_legacy_purge_adhoc::class);
         $this->assertSame(4, $this->rows($silent));
+        $this->assertStringContainsString(
+            get_string('setting:consent:legacy:deletepending', 'local_datacurso_heatmap'),
+            $setting->output_html('delete'),
+            'the card must show that the deletion is pending'
+        );
 
         // The administrator fixes the policy and saves Delete again.
         $DB->set_field('tool_policy_versions', 'optional', 1, ['id' => $versionid]);

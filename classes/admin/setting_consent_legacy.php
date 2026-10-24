@@ -36,10 +36,10 @@ use local_datacurso_heatmap\task\consent_legacy_purge_adhoc;
  *    registered admin_setting (it shares this card's own `<form>` under `{fullname}_confirm`), so
  *    it is read directly off the raw submitted form data in {@see self::write_setting()}.
  *
- * The purge itself is queued at most once per transition INTO 'delete' (queued when the previous
- * stored value was not already 'delete'), never on every save of an unchanged 'delete'. Once
- * `consentlegacydone` is set (by the task itself, on completion), the cards render disabled with a
- * "done on X" notice instead of the confirmation checkbox.
+ * The purge is queued when 'delete' is saved; saving 'delete' again while it has not finished
+ * brings a deferred run forward instead of queueing a duplicate. While it is pending the card says
+ * so. Once `consentlegacydone` is set (by the task itself, on completion), the cards render
+ * disabled with a "done on X" notice instead of the confirmation checkbox.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -87,7 +87,6 @@ final class setting_consent_legacy extends setting_cards {
      */
     public function write_setting($data) {
         $data = (string) $data;
-        $previous = (string) $this->config_read($this->name);
 
         if (config::consent_legacy_done()) {
             // The purge already finished: the card renders disabled, so no further write should
@@ -107,8 +106,12 @@ final class setting_consent_legacy extends setting_cards {
         }
 
         $result = parent::write_setting($data);
-        if ($result === '' && $data === 'delete' && $previous !== 'delete') {
-            \core\task\manager::queue_adhoc_task(new consent_legacy_purge_adhoc(), true);
+        if ($result === '' && $data === 'delete') {
+            // Queued on the transition into "delete"; saving "delete" again while the purge has not
+            // finished brings a deferred run forward (or queues it again) without duplicating it.
+            $task = new consent_legacy_purge_adhoc();
+            $task->set_next_run_time(time());
+            \core\task\manager::reschedule_or_queue_adhoc_task($task);
         }
         return $result;
     }
@@ -137,7 +140,15 @@ final class setting_consent_legacy extends setting_cards {
             );
         }
 
-        $html = \html_writer::tag(
+        $html = '';
+        if ($current === 'delete') {
+            $html .= \html_writer::tag(
+                'p',
+                get_string('setting:consent:legacy:deletepending', 'local_datacurso_heatmap'),
+                ['class' => 'alert alert-warning local-datacurso-heatmap-cards-pendingnotice']
+            );
+        }
+        $html .= \html_writer::tag(
             'p',
             get_string('setting:consent:legacy:affected', 'local_datacurso_heatmap', $affected),
             ['class' => 'small text-muted local-datacurso-heatmap-cards-affected']

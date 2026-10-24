@@ -525,6 +525,7 @@ $string['setting:consent:legacy:affected'] = 'This affects {$a} student(s).';
 $string['setting:consent:legacy:confirm'] = 'I understand this will delete the data of {$a} student(s).';
 $string['setting:consent:legacy:delete'] = 'Delete existing data';
 $string['setting:consent:legacy:delete_desc'] = 'Data already recorded for students who have not consented (under "Requires authorization") is deleted in the background.';
+$string['setting:consent:legacy:deletepending'] = 'The deletion is pending: it runs in the background once consent tracking is on and the policy is valid. To run it again now, tick the confirmation and save "Delete existing data".';
 $string['setting:consent:legacy:done'] = 'Applied on {$a}.';
 $string['setting:consent:legacy:error:confirm'] = 'Tick the confirmation checkbox before choosing to delete existing data.';
 $string['setting:consent:legacy:error:notready'] = 'Cannot delete yet: turn consent tracking on and choose a valid policy first.';

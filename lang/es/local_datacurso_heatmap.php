@@ -525,6 +525,7 @@ $string['setting:consent:legacy:affected'] = 'Esto afecta a {$a} estudiante(s).'
 $string['setting:consent:legacy:confirm'] = 'Entiendo que se borrarán los datos de {$a} estudiante(s).';
 $string['setting:consent:legacy:delete'] = 'Borrar datos existentes';
 $string['setting:consent:legacy:delete_desc'] = 'Los datos ya registrados de estudiantes sin consentimiento (bajo "Requiere autorización") se borran en segundo plano.';
+$string['setting:consent:legacy:deletepending'] = 'El borrado está pendiente: se ejecuta en segundo plano cuando el seguimiento con consentimiento esté activo y la política sea válida. Para relanzarlo ahora, marque la confirmación y guarde "Borrar datos existentes".';
 $string['setting:consent:legacy:done'] = 'Aplicado el {$a}.';
 $string['setting:consent:legacy:error:confirm'] = 'Marque la casilla de confirmación antes de elegir borrar los datos existentes.';
 $string['setting:consent:legacy:error:notready'] = 'Todavía no se puede borrar: active el seguimiento con consentimiento y elija una política válida primero.';
