@@ -580,7 +580,36 @@ final class institutional_page_test extends \advanced_testcase {
      * Case: MDL-INT-012.
      */
     public function test_availability_change_reaches_the_institutional_view_within_minutes(): void {
-        $this->markTestSkipped('Pending in 1.0.2: a course already built keeps its previous state until the nightly '
-            . 'build, although the settings promise about 20 minutes.');
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $course = $this->seed_course((int) $category->id, 'active');
+        $tz = \core_date::get_server_timezone_object();
+        rollup::fold_category((int) $category->id, $tz);
+        state::set(rollup::SITE_STATE, time());
+        $this->setAdminUser();
+        $statuses = fn(): array => array_column(
+            (new institutional_page(\core_course_category::get((int) $category->id), 2))
+                ->export_for_template($this->renderer())['courses'],
+            'status',
+            'id'
+        );
+        $this->assertSame('active', $statuses()[$course->id] ?? null);
+
+        // The administrator disables the course on the Availability tab.
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        $setting = new \local_datacurso_heatmap\admin\setting_availability(
+            'local_datacurso_heatmap/courseavailability',
+            'Courses',
+            '',
+            'course'
+        );
+        $this->assertSame('', $setting->write_setting(['mode' => 'hide', 'ids' => [$course->id]]));
+
+        // The next cron run (every few minutes) rebuilds the view: no nightly build needed.
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks('\\local_datacurso_heatmap\\task\\institutional_build_adhoc'));
+        \local_datacurso_heatmap\local\availability::reset_cache();
+        $this->runAdhocTasks('\\local_datacurso_heatmap\\task\\institutional_build_adhoc');
+        $this->assertSame('notracked', $statuses()[$course->id] ?? null);
     }
 }
