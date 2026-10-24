@@ -29,6 +29,7 @@ Feature: Consent with "Requires authorization" and withdrawal with deletion
       | activity | name      | intro         | course | idnumber |
       | page     | Lectura 1 | First reading | C1     | page1    |
     And the user "student1" has accepted the policy "Heatmap tracking notice"
+    And the user "teacher1" has accepted the policy "Heatmap tracking notice"
     And heatmap consent "required" is enabled with the policy "Heatmap tracking notice"
 
   @MDL-E2E-004 @MDL-INT-013 @MDL-INT-050
@@ -38,8 +39,8 @@ Feature: Consent with "Requires authorization" and withdrawal with deletion
       | student1 | C1     | page1    | 1     | 60      |
       | student2 | C1     | page1    | 1     | 60      |
     When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
-    Then I should see "are not included because they have not accepted the tracking privacy policy yet"
-    And I should see "100%"
+    Then I should see "One student is not included because they have not accepted the tracking privacy policy yet"
+    And I should see "100% (1/1)" in the "#dchm-panel-map" "css_element"
 
   @MDL-E2E-004 @MDL-INT-015
   Scenario: A withdrawal with "Delete" removes the student's data after cron
@@ -49,4 +50,5 @@ Feature: Consent with "Requires authorization" and withdrawal with deletion
     And the user "student1" withdraws the acceptance of the policy "Heatmap tracking notice"
     When I run all adhoc tasks
     And I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
-    Then I should not see "100%"
+    Then I should see "2 students are not included because they have not accepted the tracking privacy policy yet"
+    And I should not see "(1/1)"
