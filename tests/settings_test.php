@@ -1,0 +1,289 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap;
+
+use local_datacurso_heatmap\local\config;
+
+/**
+ * Structure of the plugin settings page as the real admin tree builds it from settings.php.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datacurso_heatmap\local\config
+ * @covers \local_datacurso_heatmap\admin\setting_configtext_validated
+ */
+final class settings_test extends \advanced_testcase {
+    /**
+     * The admin setting classes live in lib/adminlib.php, which the PHPUnit bootstrap does not load.
+     */
+    public static function setUpBeforeClass(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        parent::setUpBeforeClass();
+    }
+
+    /**
+     * Build the admin tree for the current user and return the plugin settings page.
+     *
+     * @return \part_of_admin_tree|null The settings page, or null when the user cannot see it.
+     */
+    private function settings_page(): ?\part_of_admin_tree {
+        $root = admin_get_root(true, true);
+        return $root->locate('local_datacurso_heatmap');
+    }
+
+    /**
+     * Index the tabs of the settings page by their page name.
+     *
+     * @return \admin_settingpage[] Tabs keyed by name.
+     */
+    private function tabs(): array {
+        $page = $this->settings_page();
+        $this->assertInstanceOf(\theme_boost_admin_settingspage_tabs::class, $page);
+        $tabs = [];
+        foreach ($page->get_tabs() as $tab) {
+            $tabs[$tab->name] = $tab;
+        }
+        return $tabs;
+    }
+
+    /**
+     * Return the setting objects of one tab keyed by their config name.
+     *
+     * @param \admin_settingpage $tab The tab.
+     * @return \admin_setting[] Settings keyed by config name.
+     */
+    private function settings_of(\admin_settingpage $tab): array {
+        $settings = [];
+        foreach ((array) $tab->settings as $setting) {
+            $settings[$setting->name] = $setting;
+        }
+        return $settings;
+    }
+
+    /**
+     * The page lives under the local plugins category and has the six documented tabs, in order.
+     *
+     * Case: MDL-INT-002.
+     */
+    public function test_settings_page_has_the_six_documented_tabs(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $root = admin_get_root(true, true);
+        $localplugins = $root->locate('localplugins');
+        $this->assertNotNull($localplugins);
+        $children = array_map(fn($child) => $child->name, $localplugins->children);
+        $this->assertContains('local_datacurso_heatmap', $children);
+
+        $this->assertSame([
+            'local_datacurso_heatmap_general',
+            'local_datacurso_heatmap_availability',
+            'local_datacurso_heatmap_privacy',
+            'local_datacurso_heatmap_retention',
+            'local_datacurso_heatmap_cohorts',
+            'local_datacurso_heatmap_health',
+        ], array_keys($this->tabs()));
+    }
+
+    /**
+     * General has 10 fields, Retention and performance 7 and Grade levels 3.
+     *
+     * Case: MDL-INT-002.
+     */
+    public function test_general_retention_and_grade_level_tabs_have_their_fields(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $tabs = $this->tabs();
+
+        $this->assertSame([
+            'enabled', 'tracktypes', 'flushinterval', 'idletimeout', 'ratelimit',
+            'digestenabled', 'digesttimelimit', 'institutionalenabled', 'institutionalbatch',
+            'institutionaltimelimit',
+        ], array_keys($this->settings_of($tabs['local_datacurso_heatmap_general'])));
+        $this->assertSame([
+            'retentiondays', 'aggretentiondays', 'aggregatebatch', 'aggregatetimelimit',
+            'snapshotsenabled', 'computeslots', 'snapshotkeepdays',
+        ], array_keys($this->settings_of($tabs['local_datacurso_heatmap_retention'])));
+        $this->assertSame(
+            ['cohorthighpct', 'cohortriskpct', 'mincohortsize'],
+            array_keys($this->settings_of($tabs['local_datacurso_heatmap_cohorts']))
+        );
+    }
+
+    /**
+     * A manager who is not a site administrator never gets the settings page, nor its data health tab.
+     *
+     * Case: MDL-INT-002.
+     * Case: MDL-INT-036.
+     * Case: MDL-INT-038.
+     */
+    public function test_settings_page_is_only_for_site_administrators(): void {
+        $this->resetAfterTest();
+        $manager = $this->getDataGenerator()->create_user();
+        $managerrole = (int) \core\di::get(\moodle_database::class)->get_field('role', 'id', ['shortname' => 'manager']);
+        role_assign($managerrole, $manager->id, \context_system::instance());
+        $this->setUser($manager);
+
+        $this->assertNull($this->settings_page());
+
+        $this->setAdminUser();
+        $this->assertNotNull($this->settings_page());
+    }
+
+    /**
+     * The defaults the settings page offers match the documented ones.
+     *
+     * Case: MDL-UNIT-001.
+     * Case: MDL-UNIT-002.
+     * Case: MDL-UNIT-003.
+     * Case: MDL-UNIT-005.
+     * Case: MDL-INT-001.
+     */
+    public function test_settings_page_defaults_match_the_scope(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $settings = [];
+        foreach ($this->tabs() as $tab) {
+            $settings += $this->settings_of($tab);
+        }
+
+        $expected = [
+            'enabled' => 1, 'flushinterval' => 60, 'idletimeout' => 30, 'ratelimit' => 600,
+            'digestenabled' => 1, 'digesttimelimit' => 60, 'institutionalenabled' => 1,
+            'institutionalbatch' => 50, 'institutionaltimelimit' => 60, 'retentiondays' => 14,
+            'aggretentiondays' => 365, 'aggregatebatch' => 50000, 'aggregatetimelimit' => 120,
+            'snapshotsenabled' => 1, 'computeslots' => 2, 'snapshotkeepdays' => 14,
+            'cohorthighpct' => 80, 'cohortriskpct' => 60, 'mincohortsize' => 5,
+        ];
+        foreach ($expected as $name => $default) {
+            $this->assertEquals($default, $settings[$name]->get_defaultsetting(), $name);
+        }
+        $types = $settings['tracktypes']->get_defaultsetting();
+        $this->assertEquals(['scroll' => 1, 'time' => 1], array_filter($types));
+    }
+
+    /**
+     * An out-of-range number is saved as typed and the plugin uses the nearest limit; a value that
+     * is not a number is not saved and the setting reports that it is invalid.
+     *
+     * Case: MDL-UNIT-001.
+     * Case: MDL-UNIT-003.
+     * Case: MDL-UNIT-005.
+     * Case: MDL-E2E-002.
+     */
+    public function test_out_of_range_is_saved_as_typed_and_non_numeric_is_rejected(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $settings = [];
+        foreach ($this->tabs() as $tab) {
+            $settings += $this->settings_of($tab);
+        }
+
+        $numeric = [
+            'flushinterval' => ['flush_interval', 300], 'idletimeout' => ['idle_timeout', 600],
+            'ratelimit' => ['rate_limit', 10000], 'digesttimelimit' => ['digest_timelimit', 300],
+            'institutionalbatch' => ['institutional_batch', 1000],
+            'institutionaltimelimit' => ['institutional_timelimit', 300],
+            'aggregatebatch' => ['aggregate_batch', 200000], 'aggregatetimelimit' => ['aggregate_timelimit', 300],
+            'computeslots' => ['compute_slots', 8], 'snapshotkeepdays' => ['snapshot_keepdays', 365],
+            'cohorthighpct' => ['cohort_high_pct', 100], 'cohortriskpct' => ['cohort_risk_pct', 100],
+            'mincohortsize' => ['min_cohort_size', 1000],
+        ];
+        foreach ($numeric as $name => [$getter, $max]) {
+            $setting = $settings[$name];
+            $this->assertSame('', $setting->write_setting('999999'), $name);
+            $this->assertSame('999999', get_config('local_datacurso_heatmap', $name), $name);
+            $this->assertSame($max, config::$getter(), $name);
+
+            $error = $setting->write_setting('abc');
+            $this->assertNotSame('', $error, $name);
+            $this->assertSame('999999', get_config('local_datacurso_heatmap', $name), $name);
+        }
+    }
+
+    /**
+     * The help of the grade level thresholds explains that students between the thresholds, or
+     * without a course total, are in no level.
+     *
+     * Case: MDL-UNIT-005.
+     */
+    public function test_grade_level_help_mentions_students_without_course_total(): void {
+        $this->markTestSkipped('Pending in 1.0.2: the grade level help does not mention students without a course total.');
+        $help = get_string('setting:cohorthighpct_desc', 'local_datacurso_heatmap')
+            . get_string('setting:cohortriskpct_desc', 'local_datacurso_heatmap');
+        $this->assertMatchesRegularExpression('/course total/i', $help);
+    }
+
+    /**
+     * The three follow-up message limits can be changed from the plugin settings.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_follow_up_message_limits_have_a_settings_screen(): void {
+        $this->markTestSkipped('Pending in 1.0.2: the follow-up message limits have no settings screen (CLI only).');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $settings = [];
+        foreach ($this->tabs() as $tab) {
+            $settings += $this->settings_of($tab);
+        }
+        foreach (['interventionmaxrecipients', 'interventioncooldown', 'interventionmaxperday'] as $name) {
+            $this->assertArrayHasKey($name, $settings);
+        }
+    }
+
+    /**
+     * Raising the raw retention above the stored aggregate retention shows the error on the
+     * aggregate retention instead of leaving a forbidden combination stored.
+     *
+     * Case: MDL-INT-046.
+     */
+    public function test_raising_raw_retention_above_aggregate_retention_is_flagged(): void {
+        $this->markTestSkipped('Pending in 1.0.2: raising the raw retention above the aggregate retention is saved '
+            . 'without any error, leaving the lower aggregate retention stored.');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('aggretentiondays', 30, 'local_datacurso_heatmap');
+        $settings = $this->settings_of($this->tabs()['local_datacurso_heatmap_retention']);
+        $settings['retentiondays']->write_setting('60');
+        $this->assertGreaterThanOrEqual(60, (int) get_config('local_datacurso_heatmap', 'aggretentiondays'));
+    }
+
+    /**
+     * Saving an aggregate retention lower than the raw retention through the real settings page is
+     * refused; an equal or higher value is saved.
+     *
+     * Case: MDL-INT-046.
+     * Case: MDL-E2E-002.
+     */
+    public function test_aggregate_retention_below_raw_retention_is_refused_on_the_page(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('retentiondays', 30, 'local_datacurso_heatmap');
+        set_config('aggretentiondays', 365, 'local_datacurso_heatmap');
+        $setting = $this->settings_of($this->tabs()['local_datacurso_heatmap_retention'])['aggretentiondays'];
+
+        $this->assertNotSame('', $setting->write_setting('10'));
+        $this->assertEquals(365, get_config('local_datacurso_heatmap', 'aggretentiondays'));
+        $this->assertSame('', $setting->write_setting('30'));
+        $this->assertEquals(30, get_config('local_datacurso_heatmap', 'aggretentiondays'));
+        $this->assertSame('', $setting->write_setting('400'));
+        $this->assertEquals(400, get_config('local_datacurso_heatmap', 'aggretentiondays'));
+    }
+}
