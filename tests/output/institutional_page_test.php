@@ -217,14 +217,23 @@ final class institutional_page_test extends \advanced_testcase {
     public function test_trend_is_shown_in_signed_points(): void {
         $this->resetAfterTest();
         $category = $this->getDataGenerator()->create_category();
-        $page = new institutional_page(\core_course_category::get((int) $category->id), 2);
-        $method = new \ReflectionMethod($page, 'kpis_context');
-        $method->setAccessible(true);
-        $kpis = ['participation' => 50.0, 'meanreach' => 40.0, 'noactivity' => 0, 'cold' => 0, 'cms' => 4,
-            'coldpct' => 0.0, 'fewdata' => false, 'aggregable' => 1, 'entering' => 0, 'leaving' => 0,
-            'trend' => ['participation' => -9.5, 'meanreach' => 2.0, 'noactivity' => 0, 'cold' => 0]];
-        $context = $method->invoke($page, $kpis);
-        $down = get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(9.5, 1));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $tz = \core_date::get_server_timezone_object();
+        $windows = [
+            'inst:last30' => ['population' => 10, 'activeusers' => 5, 'reachpct' => 50.0],
+            'inst:prev30' => ['population' => 10, 'activeusers' => 6, 'reachpct' => 48.0],
+        ];
+        foreach ($windows as $key => $figures) {
+            $payload = ['status' => 'active', 'trackablecms' => 4, 'coldcount' => 0, 'cold' => [], 'bymod' => []] + $figures;
+            snapshot::persist((int) $course->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', $payload);
+        }
+        rollup::fold_category((int) $category->id, $tz);
+        $this->setAdminUser();
+
+        $context = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($this->renderer())['kpis'];
+
+        $down = get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(10.0, 1));
         $up = get_string('inst:trendpoints', 'local_datacurso_heatmap', '+' . format_float(2.0, 1));
         $this->assertSame($down, $context['trend']['participationtext']);
         $this->assertSame($up, $context['trend']['meanreachtext']);
