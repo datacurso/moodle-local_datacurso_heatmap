@@ -549,8 +549,34 @@ final class institutional_page_test extends \advanced_testcase {
      * Case: MDL-UNIT-042.
      */
     public function test_percentages_use_the_language_decimal_separator(): void {
-        $this->markTestSkipped('Pending in 1.0.2: participation, mean reach, the subcategories and the reach column '
-            . 'show a point ("66.7%") while the trend uses the language separator.');
+        global $PAGE;
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $child = $this->getDataGenerator()->create_category(['parent' => $category->id]);
+        // Four of six enrolments active: 66.7% everywhere.
+        $this->seed_course((int) $category->id, 'active', 6, 4);
+        $this->seed_course((int) $child->id, 'active', 6, 4);
+        $tz = \core_date::get_server_timezone_object();
+        rollup::fold_category((int) $child->id, $tz);
+        rollup::fold_category((int) $category->id, $tz);
+        $this->setAdminUser();
+        $render = function (): string {
+            global $PAGE;
+            $data = (new institutional_page(\core_course_category::get((int) func_get_arg(0)), 2))
+                ->export_for_template($this->renderer());
+            return $PAGE->get_renderer('local_datacurso_heatmap')
+                ->render_from_template('local_datacurso_heatmap/institutional', $data);
+        };
+
+        // English keeps the point.
+        $html = $render($category->id);
+        $this->assertStringContainsString('66.7%', $html);
+
+        // A language with a decimal comma uses it in the KPIs, the subcategories and the course list.
+        $this->get_mocked_string_manager()->mock_string('decsep', 'langconfig', ',');
+        $html = $render($category->id);
+        $this->assertStringNotContainsString('66.7', $html);
+        $this->assertSame(4, substr_count($html, '66,7%'), 'participation, mean reach, subcategory and course reach');
     }
 
     /**
