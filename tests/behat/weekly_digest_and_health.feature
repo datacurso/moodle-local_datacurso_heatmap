@@ -32,8 +32,6 @@ Feature: Weekly digest for teachers with findings and the data health warning
       | page     | Lectura 1 | First reading  | C1     | page1    |
       | page     | Lectura 2 | Second reading | C1     | page2    |
       | page     | Lectura 3 | Third reading  | C1     | page3    |
-    And the following config values are set as admin:
-      | snapshotsenabled | 0 | local_datacurso_heatmap |
     And the following heatmap daily activity exists:
       | user     | course | activity | views | daysago |
       | student1 | C1     | page1    | 9     | 1       |
@@ -48,6 +46,7 @@ Feature: Weekly digest for teachers with findings and the data health warning
     And I log out
     And I am on the "C2" "local_datacurso_heatmap > Report" page logged in as "teacher2"
     And I log out
+    And I run the scheduled task "\local_datacurso_heatmap\task\aggregate_task"
     When I run the scheduled task "\local_datacurso_heatmap\task\weekly_digest_task"
     And I run all adhoc tasks
     And I log in as "teacher1"
