@@ -730,9 +730,10 @@ final class report_page implements \renderable, \templatable {
      *
      * @param int $courseid Course id.
      * @param int $groupid Resolved group id for this tab (0 = whole course).
-     * @return ?array{text: string, emptyreport: bool} Null, or the ready-to-render note text, which
-     *      names the cause for the configured mode, and whether the remaining students are fewer
-     *      than the minimum group size (the report shows no figures because of consent).
+     * @return ?array{text: string, emptyreport: bool, emptytext: ?string} Null, or the ready-to-render
+     *      note text, which names the cause for the configured mode, whether the remaining students
+     *      are fewer than the minimum group size (the report shows no figures because of consent)
+     *      and, in that case, the explanation shown under the filters of every tab.
      */
     public static function privacy_note(int $courseid, int $groupid): ?array {
         if (
@@ -751,7 +752,13 @@ final class report_page implements \renderable, \templatable {
             ? get_string('privacy:excluded:' . $mode . ':few', 'local_datacurso_heatmap', $mincohort)
             : get_string('privacy:excluded:' . $mode, 'local_datacurso_heatmap', $excluded);
         $remaining = count(\local_datacurso_heatmap\local\population::trackable_userids($courseid, $groupid));
-        return ['text' => $text, 'emptyreport' => $remaining < $mincohort];
+        $emptyreport = $remaining < $mincohort;
+        return [
+            'text' => $text,
+            'emptyreport' => $emptyreport,
+            // Every tab explains under its filters why it shows no figures, not only the map.
+            'emptytext' => $emptyreport ? get_string('consent:emptyreport', 'local_datacurso_heatmap') : null,
+        ];
     }
 
     /**

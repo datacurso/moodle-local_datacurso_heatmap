@@ -189,12 +189,31 @@ final class consent_messages_test extends \advanced_testcase {
 
     /**
      * The explanation that the report shows no figures because very few students consented is
-     * given on every tab, and a single excluded student reads in the singular.
+     * given under the filters of every tab, without an exact small number.
      *
      * Case: MDL-INT-050.
      */
-    public function test_empty_report_explanation_on_every_tab_and_singular_note(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the explanation only appears above the course map (not on hourly '
-            . 'activity, before / after or findings), and one excluded student reads "1 students".');
+    public function test_empty_report_explanation_on_every_tab(): void {
+        global $PAGE;
+        $this->setAdminUser();
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $course = $this->getDataGenerator()->create_course();
+        for ($i = 0; $i < 3; $i++) {
+            $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+
+        $note = report_page::privacy_note((int) $course->id, 0);
+        $explanation = get_string('consent:emptyreport', 'local_datacurso_heatmap');
+        $this->assertSame($explanation, $note['emptytext']);
+        $this->assertSame(get_string('privacy:excluded:required:few', 'local_datacurso_heatmap', 5), $note['text']);
+
+        // Every tab renders the same filters partial with its own note.
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
+            'local_datacurso_heatmap/tabfilters',
+            ['tabname' => 'findings', 'privacynote' => $note]
+        );
+        $this->assertStringContainsString(s($explanation), $html);
+        $this->assertStringNotContainsString('3 students', $html);
     }
 }
