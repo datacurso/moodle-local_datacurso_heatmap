@@ -26,6 +26,11 @@ Feature: The category manager reads the institutional view
       | user     | course | role           |
       | teacher1 | BUSY   | editingteacher |
       | student1 | BUSY   | student        |
+    And the following config values are set as admin:
+      | mincohortsize | 1 | local_datacurso_heatmap |
+    And the following heatmap daily activity exists:
+      | user     | course | activity | views | seconds | daysago |
+      | student1 | BUSY   |          | 1     | 60      | 2       |
 
   @MDL-E2E-010 @MDL-INT-033 @MDL-INT-034 @MDL-INT-057
   Scenario: The first visit calculates the view, then it lists the states and filters them
@@ -39,7 +44,7 @@ Feature: The category manager reads the institutional view
     And I should see "This view does not rank teachers or compare people"
     And I should not see "Theo Teacher"
     And I should not see "Stu One"
-    And I click on "No students" "link"
+    And I click on "No activity" "link"
     And I should see "Quiet course"
     And I should not see "Busy course"
 
