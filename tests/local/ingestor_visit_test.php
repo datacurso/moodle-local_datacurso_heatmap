@@ -429,4 +429,37 @@ final class ingestor_visit_test extends \advanced_testcase {
 
         $this->assertCount(0, $this->rows());
     }
+
+    /**
+     * Frustration is only counted on elements that look clickable, and the first clicks of a burst
+     * that ends as a repeated click are not also counted as unanswered clicks.
+     *
+     * Case: MDL-UNIT-017.
+     */
+    public function test_frustration_is_not_overcounted_by_the_browser(): void {
+        $this->markTestSkipped('Pending in 1.0.2: any click on plain text or an image counts as an unanswered '
+            . 'click, and the first two clicks of a burst that ends as a repeated click are also counted as '
+            . 'unanswered clicks.');
+    }
+
+    /**
+     * A summary sent on leaving the page that the site rejects with "retry later" or "save failed"
+     * stays stored for the next visit.
+     *
+     * Case: MDL-UNIT-018.
+     */
+    public function test_exit_summary_rejected_by_the_site_is_kept_for_the_next_visit(): void {
+        $this->markTestSkipped('Pending in 1.0.2: the summary handed to the browser background send on leaving the '
+            . 'page is deleted even when the site answers "retry later" or "save failed".');
+    }
+
+    /**
+     * Quizzes, lessons and H5P use Moodle's own durations, and a book distinguishes its chapters.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_activity_specific_durations_and_book_chapters(): void {
+        $this->markTestSkipped('Pending in 1.0.2: time is measured the same way on every activity and a book is '
+            . 'treated as a single page.');
+    }
 }

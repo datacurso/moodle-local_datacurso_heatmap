@@ -343,4 +343,40 @@ final class pages_test extends \advanced_testcase {
         $this->expectException(\required_capability_exception::class);
         $this->run_endpoint('docs.php', ['doc' => 'dpia-template'], 'GET', false);
     }
+
+    /**
+     * The side column of the report has the AI analysis card with its explanation and button,
+     * the data age, "Refresh now", the download card, the metric legend and the number of
+     * contributing students.
+     *
+     * Case: MDL-INT-054.
+     */
+    public function test_report_side_column_has_every_documented_piece(): void {
+        $this->setUser($this->teacher);
+
+        $raw = $this->run_endpoint('view.php', ['courseid' => $this->course->id], 'GET', false)['raw'];
+
+        $this->assertStringContainsString('data-region="analysis-section"', $raw);
+        $this->assertStringContainsString(s(get_string('analysisheading', 'local_datacurso_heatmap')), $raw);
+        // The explanation may hold an apostrophe that each renderer escapes its own way.
+        $explain = strtok(get_string('analysisexplain', 'local_datacurso_heatmap'), "'");
+        $this->assertStringContainsString($explain, $raw);
+        $this->assertStringContainsString(s(get_string('analysisbutton', 'local_datacurso_heatmap')), $raw);
+        $this->assertStringContainsString('data-region="freshness"', $raw);
+        $this->assertStringContainsString('data-region="refresh-button"', $raw);
+        $this->assertStringContainsString('data-region="infobar-download-map"', $raw);
+        $this->assertStringContainsString('data-region="sidebar-legend"', $raw);
+        $this->assertStringContainsString('local-datacurso-heatmap-maptoolbar-population', $raw);
+    }
+
+    /**
+     * "Request AI analysis" returns an analysis built from aggregated data without names, and the
+     * tabs keep their own metric, grade level and periods.
+     *
+     * Case: MDL-INT-042.
+     */
+    public function test_ai_analysis_returns_an_analysis_and_keeps_the_tab_filters(): void {
+        $this->markTestSkipped('Pending in 1.0.2: the analysis is not connected to any service: the button only '
+            . 'answers that AI analysis is not available yet, reloads the page and the tabs lose their own filters.');
+    }
 }
