@@ -693,6 +693,31 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * The data age the status card shows: the age of the oldest prepared view served this request,
+     * or, when none was served, the time since the last aggregation ("unknown" before the first).
+     * The page and the downloads both use it, so they always say the same.
+     *
+     * @return string
+     */
+    public static function freshness_text(): string {
+        $fresh = self::snapshot_freshness();
+        return !empty($fresh['freshnesstext']) ? $fresh['freshnesstext'] : self::fallback_freshness_text();
+    }
+
+    /**
+     * The data age from the last aggregation alone, for when no prepared view was served ("unknown"
+     * before the first aggregation).
+     *
+     * @return string
+     */
+    public static function fallback_freshness_text(): string {
+        $lastrun = (int) state::get('lastrun', 0);
+        return $lastrun
+            ? get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $lastrun))
+            : get_string('freshnessunknown', 'local_datacurso_heatmap');
+    }
+
+    /**
      * The teacher-facing consent-exclusion indicator: "N estudiantes no incluidos (privacidad)", or
      * "menos de K" instead of an exact count when the excluded count is small enough that naming
      * it, alongside the visible population, could let a teacher infer who specifically is

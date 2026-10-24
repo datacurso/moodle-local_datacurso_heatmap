@@ -41,7 +41,6 @@ use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\logstore;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
-use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\local\tab_data;
 use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\filters_context;
@@ -216,11 +215,8 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
 
 // Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
 // report_page replaces it with "Datos de hace X" from the oldest snapshot actually served.
-$lastrun = state::get('lastrun', 0);
 $logstoreenabled = logstore::is_enabled();
-$freshnesstext = $lastrun
-    ? get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $lastrun))
-    : get_string('freshnessunknown', 'local_datacurso_heatmap');
+$freshnesstext = report_page::fallback_freshness_text();
 
 $template = [
     'courseid' => $courseid,

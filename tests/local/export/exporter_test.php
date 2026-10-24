@@ -209,14 +209,23 @@ final class exporter_test extends \advanced_testcase {
      * Case: MDL-INT-032.
      */
     public function test_filters_section_shows_the_data_age_like_the_screen(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the downloads do not include the data age shown on screen.');
         [$course, $renderer] = $this->course_and_renderer();
         \local_datacurso_heatmap\local\state::set('lastrun', time() - 10 * MINSECS);
         $state = view_state::from_array($course, []);
+        $label = get_string('export:filter:freshness', 'local_datacurso_heatmap');
+        foreach (['map', 'calendar', 'compare', 'findings'] as $tab) {
+            $document = exporter::build($state, $tab, $this->report_page_for($course, $state, $tab), $renderer);
+            $lines = array_column($document->headerlines, 'value', 'label');
+            $this->assertArrayHasKey($label, $lines, $tab);
+            // The same text as the status card: the oldest prepared view served, or the last
+            // aggregation when none was served.
+            $this->assertSame(report_page::freshness_text(), $lines[$label], $tab);
+        }
+
+        // Without prepared views, the data age is the time since the last aggregation.
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        snapshot::reset_request_state();
         $document = exporter::build($state, 'map', $this->report_page_for($course, $state, 'map'), $renderer);
-        $this->assertContains(
-            get_string('export:filter:freshness', 'local_datacurso_heatmap'),
-            array_column($document->headerlines, 'label')
-        );
+        $this->assertStringStartsWith('Updated 10 mins', array_column($document->headerlines, 'value', 'label')[$label]);
     }
 }

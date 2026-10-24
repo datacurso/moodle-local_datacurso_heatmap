@@ -194,13 +194,10 @@ final class exporter {
             ];
         }
 
-        $fresh = report_page::freshness();
-        if (!empty($fresh['freshnesstext'])) {
-            $lines[] = [
-                'label' => get_string('export:filter:freshness', 'local_datacurso_heatmap'),
-                'value' => $fresh['freshnesstext'],
-            ];
-        }
+        $lines[] = [
+            'label' => get_string('export:filter:freshness', 'local_datacurso_heatmap'),
+            'value' => report_page::freshness_text(),
+        ];
         global $USER;
         $lines[] = [
             'label' => get_string('export:filter:generatedby', 'local_datacurso_heatmap'),
@@ -256,7 +253,6 @@ final class exporter {
      * @param \renderer_base $output Renderer used to build the map context.
      */
     private static function build_map(view_state $state, report_page $reportpage, \renderer_base $output): document {
-        $headerlines = self::header_lines($state, 'map');
         $ctx = $reportpage->map_context($output, false);
 
         // Note: map_context() catches snapshot_pending itself (its own "Calculando..." state) and
@@ -265,6 +261,8 @@ final class exporter {
         if (!empty($ctx['mappending'])) {
             throw new snapshot_pending(array_filter(explode(',', (string) ($ctx['mappending']['keys'] ?? ''))));
         }
+        // After the data is read, so the data age names the prepared views this download used.
+        $headerlines = self::header_lines($state, 'map');
 
         $metricoptions = array_map(
             fn($option) => is_array($option) ? $option['value'] : $option,
@@ -427,11 +425,12 @@ final class exporter {
      * @param report_page $reportpage Report page renderable.
      */
     private static function build_calendar(view_state $state, report_page $reportpage): document {
-        $headerlines = self::header_lines($state, 'calendar');
         ['raw' => $raw, 'pending' => $pending, 'noaccess' => $noaccess] = tab_data::load($state, 'calendar', time());
         if ($pending !== null) {
             throw new snapshot_pending((array) ($pending['keys'] ?? ['calgrid']));
         }
+        // After the data is read, so the data age names the prepared views this download used.
+        $headerlines = self::header_lines($state, 'calendar');
 
         $rawgrid = $raw['grid'] ?? null;
         $rawtrend = $raw['trend'] ?? null;
@@ -541,11 +540,12 @@ final class exporter {
      * @param report_page $reportpage Report page renderable.
      */
     private static function build_compare(view_state $state, report_page $reportpage): document {
-        $headerlines = self::header_lines($state, 'compare');
         ['raw' => $raw, 'pending' => $pending, 'noaccess' => $noaccess] = tab_data::load($state, 'compare', time());
         if ($pending !== null) {
             throw new snapshot_pending((array) ($pending['keys'] ?? ['compare']));
         }
+        // After the data is read, so the data age names the prepared views this download used.
+        $headerlines = self::header_lines($state, 'compare');
 
         $rawcompare = $raw['compare'] ?? null;
         $ctx = $rawcompare !== null ? $reportpage->compare_context($rawcompare) : null;
@@ -718,11 +718,12 @@ final class exporter {
      * @param report_page $reportpage Report page renderable.
      */
     private static function build_findings(view_state $state, report_page $reportpage): document {
-        $headerlines = self::header_lines($state, 'findings');
         ['raw' => $raw, 'pending' => $pending, 'noaccess' => $noaccess] = tab_data::load($state, 'findings', time());
         if ($pending !== null) {
             throw new snapshot_pending((array) ($pending['keys'] ?? ['findings']));
         }
+        // After the data is read, so the data age names the prepared views this download used.
+        $headerlines = self::header_lines($state, 'findings');
 
         $modinfo = get_fast_modinfo($state->course());
         $ctx = $reportpage->findings_context($raw['findings'] ?? [], $raw['trend'] ?? [], $modinfo);
