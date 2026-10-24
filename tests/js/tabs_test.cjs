@@ -1,6 +1,7 @@
 /* Unit tests for the main-area WAI-ARIA tablist (item 1: Mapa del curso / Calendario 7x24 /
    Antes-después / Hallazgos). */
 'use strict';
+// Cases: MDL-UNIT-014.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

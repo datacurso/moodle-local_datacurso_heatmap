@@ -2,6 +2,7 @@
    an accessible overlay drawer -- focus trap, return-focus-on-close, backdrop click closes;
    metric-card grid, notyet callout, cohort bars, trend arrow). */
 'use strict';
+// Cases: MDL-UNIT-028.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

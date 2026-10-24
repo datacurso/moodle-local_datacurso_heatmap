@@ -4,6 +4,7 @@
    source assertions only (this plugin's Node toolchain has no Mustache renderer available), same
    technique as tabs_test.cjs/filters_test.cjs. */
 'use strict';
+// Cases: MDL-INT-050.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

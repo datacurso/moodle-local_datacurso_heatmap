@@ -7,6 +7,7 @@
    interpreter available (see lang_parity_test.cjs's own docblock), so these are plain source-text
    assertions, the same way tests/js/mustache_comments_test.cjs inspects raw template text. */
 'use strict';
+// Cases: MDL-UNIT-035.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

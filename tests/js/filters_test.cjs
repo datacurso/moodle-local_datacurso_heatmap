@@ -1,6 +1,7 @@
 /* Unit tests for the metric-select-to-dchm:metric wiring and the
  * per-tab auto-submitting filters forms. */
 'use strict';
+// Cases: MDL-UNIT-014, MDL-UNIT-023.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

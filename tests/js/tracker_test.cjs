@@ -1,4 +1,5 @@
 /* Unit tests for the browser tracker, using only the Node standard library. */
+// Cases: MDL-UNIT-015, MDL-UNIT-016, MDL-UNIT-017, MDL-UNIT-018, MDL-UNIT-019.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

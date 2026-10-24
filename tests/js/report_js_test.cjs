@@ -7,6 +7,7 @@
  * Run: node --test public/local/datacurso_heatmap/tests/js/report_js_test.cjs
  */
 'use strict';
+// Cases: MDL-UNIT-021.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

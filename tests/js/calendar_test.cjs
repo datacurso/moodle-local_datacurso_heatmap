@@ -1,5 +1,6 @@
 /* Unit tests for the 7x24 calendar's hover status line. */
 'use strict';
+// Cases: MDL-UNIT-030.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

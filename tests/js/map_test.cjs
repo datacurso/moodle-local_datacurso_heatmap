@@ -1,5 +1,6 @@
 /* Unit tests for the course-map cell selection module. */
 'use strict';
+// Cases: MDL-UNIT-023, MDL-UNIT-025.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

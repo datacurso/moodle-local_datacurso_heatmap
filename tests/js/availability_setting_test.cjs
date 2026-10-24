@@ -5,6 +5,7 @@
    "Live summary parity"). Also exercises readState()/init() against a small stub DOM, and checks
    src/build parity, the same convention every other AMD module in this plugin uses. */
 'use strict';
+// Cases: MDL-UNIT-009.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

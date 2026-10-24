@@ -1,6 +1,7 @@
 /* Unit tests for the intervention "send follow-up message" dialog (visible, deselectable
    recipient list). */
 'use strict';
+// Cases: MDL-UNIT-033, MDL-UNIT-034.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

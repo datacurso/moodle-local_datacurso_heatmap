@@ -4,6 +4,7 @@
    `$string['key'] = ...;` assignment key -- good enough since neither file uses any other way of
    populating $string, and this is exactly the shape plugin-lang-check already expects. */
 'use strict';
+// Cases: MDL-UNIT-040.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
