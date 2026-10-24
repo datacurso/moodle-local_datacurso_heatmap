@@ -43,5 +43,5 @@ Feature: Only tracked students reach the course map after the aggregation
     And I run the scheduled task "\local_datacurso_heatmap\task\aggregate_task"
     And I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     Then I should see "Lectura 1"
-    And I should see "50%"
-    But I should not see "100%"
+    And I should see "50% (1/2)" in the "#dchm-panel-map" "css_element"
+    But I should not see "(2/2)" in the "#dchm-panel-map" "css_element"

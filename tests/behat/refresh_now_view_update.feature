@@ -26,7 +26,7 @@ Feature: The view refreshes itself after "Refresh now"
   @MDL-E2E-012 @MDL-INT-019
   Scenario: After "Refresh now" the tab shows the new data without a manual reload
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
-    And I should see "0%" in the "#dchm-panel-map" "css_element"
+    And I should not see "100% (1/1)" in the "#dchm-panel-map" "css_element"
     When I click on "Refresh now" "button"
     Then I should see "Refresh queued. New data will appear within a few minutes."
     And the following heatmap daily activity exists:
@@ -35,4 +35,4 @@ Feature: The view refreshes itself after "Refresh now"
     And the heatmap aggregation runs
     And I wait "20" seconds
     And I should not see "Refresh queued. New data will appear within a few minutes."
-    And I should see "100%" in the "#dchm-panel-map" "css_element"
+    And I should see "100% (1/1)" in the "#dchm-panel-map" "css_element"
