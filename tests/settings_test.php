@@ -227,10 +227,18 @@ final class settings_test extends \advanced_testcase {
      * Case: MDL-UNIT-005.
      */
     public function test_grade_level_help_mentions_students_without_course_total(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the grade level help does not mention students without a course total.');
-        $help = get_string('setting:cohorthighpct_desc', 'local_datacurso_heatmap')
-            . get_string('setting:cohortriskpct_desc', 'local_datacurso_heatmap');
-        $this->assertMatchesRegularExpression('/course total/i', $help);
+        $patterns = [
+            'en' => ['/between the two thresholds/i', '/without a course total/i'],
+            'es' => ['/entre los dos umbrales/i', '/sin total del curso/i'],
+        ];
+        foreach ($patterns as $lang => $expected) {
+            $string = [];
+            include(__DIR__ . '/../lang/' . $lang . '/local_datacurso_heatmap.php');
+            $help = $string['setting:cohorthighpct_desc'] . ' ' . $string['setting:cohortriskpct_desc'];
+            foreach ($expected as $pattern) {
+                $this->assertMatchesRegularExpression($pattern, $help, $lang);
+            }
+        }
     }
 
     /**
