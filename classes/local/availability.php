@@ -304,6 +304,27 @@ final class availability {
     }
 
     /**
+     * Labels of the given categories as the category picker shows them ("Parent / Child"), in the
+     * picker's order, so the server summary matches the one the page redraws from the picker.
+     *
+     * @param int[] $ids Category ids.
+     * @return string[] Labels of the categories that still exist.
+     */
+    public static function category_labels(array $ids): array {
+        if (!$ids) {
+            return [];
+        }
+        $wanted = array_flip(array_map('intval', $ids));
+        $labels = [];
+        foreach (\core_course_category::make_categories_list('', 0, ' / ') as $id => $label) {
+            if (isset($wanted[(int) $id])) {
+                $labels[] = $label;
+            }
+        }
+        return $labels;
+    }
+
+    /**
      * Recursive category ids on a course's category path, including the category itself.
      *
      * @param int $categoryid Course's own category id.
