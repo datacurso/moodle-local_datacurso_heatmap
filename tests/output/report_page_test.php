@@ -95,6 +95,8 @@ final class report_page_test extends \advanced_testcase {
      * two findings of the same type with similar values were visually
      * indistinguishable cards -- nothing in the exported context named which activity either one
      * was about. Every finding/trend card with a `cmid` must now carry its own resolved name.
+     *
+     * Case: MDL-UNIT-031.
      */
     public function test_findings_and_trend_findings_carry_a_resolved_activity_name(): void {
         $this->resetAfterTest();
@@ -160,6 +162,8 @@ final class report_page_test extends \advanced_testcase {
      * regex over `text`), must NOT show "Página del curso" (that cmid-0 name is reserved for a
      * real course-page finding), and must NOT expose it as `hascmid` (its cmid is not a real
      * per-activity target, the section is).
+     *
+     * Case: MDL-UNIT-031.
      */
     public function test_section_drop_finding_resolves_its_target_from_sectionid_not_cmid(): void {
         $this->resetAfterTest();
@@ -188,6 +192,8 @@ final class report_page_test extends \advanced_testcase {
      * the causes DATA contract the template renders from. `hascauses` must be true and
      * `causes` must be a non-empty list of resolved, localized strings (never empty, never the raw
      * cause ids) whenever the underlying finding carries `suggestedcauses`.
+     *
+     * Case: MDL-UNIT-031.
      */
     public function test_finding_causes_are_resolved_and_non_empty(): void {
         $this->resetAfterTest();
@@ -216,6 +222,8 @@ final class report_page_test extends \advanced_testcase {
      * class size and is not meaningful on its own), instead of the average per contributing
      * student. 6 students, 2 of them touching the same activity for 40s
      * and 60s: the total is 100s, but the average per student (reach=2) is 50s.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_tiempo_metric_shows_average_seconds_per_student_not_the_total(): void {
         global $DB;
@@ -263,6 +271,8 @@ final class report_page_test extends \advanced_testcase {
      * an empty section (or one holding only non-trackable cms, e.g. a label with no
      * view page) rendered as a visually empty block with no signal for the teacher. It must be
      * hidden entirely; a section with a real trackable activity must still appear.
+     *
+     * Case: MDL-INT-055.
      */
     public function test_untrackable_empty_sections_are_hidden_from_the_map(): void {
         $this->resetAfterTest();
@@ -282,6 +292,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * A section holding only a non-trackable cm (a label has no view page) is hidden too.
+     *
+     * Case: MDL-INT-055.
      */
     public function test_section_with_only_a_label_is_hidden(): void {
         $this->resetAfterTest();
@@ -306,6 +318,8 @@ final class report_page_test extends \advanced_testcase {
      * `levelbucket` (1-6, the SAME shared 6-step palette the calendar uses, bucket 1 an exact
      * zero) alongside the existing continuous `level`, and the legend must expose exactly 6
      * swatches with no gap or overlap.
+     *
+     * Case: MDL-UNIT-025.
      */
     public function test_metrics_carry_a_discrete_level_bucket_and_legend_has_six_swatches(): void {
         global $DB;
@@ -363,6 +377,9 @@ final class report_page_test extends \advanced_testcase {
      * A cm with no data at all still gets a coherent detail payload (0%
      * reach, everyone counted as "not yet opened", no average time/frustration text), and no grade
      * item means the cohort comparison is explicitly marked hidden rather than silently absent.
+     *
+     * Case: MDL-UNIT-028.
+     * Case: MDL-INT-017.
      */
     public function test_detail_payload_for_a_cm_with_no_data_and_no_grade_item(): void {
         $this->resetAfterTest();
@@ -404,6 +421,8 @@ final class report_page_test extends \advanced_testcase {
     /**
      * The detail panel's trend must use the locale's decimal separator ("9,5"), like every other
      * number on the page, never a hard-coded dot ("9.5").
+     *
+     * Case: MDL-UNIT-028.
      */
     public function test_detail_trend_uses_the_locale_decimal_separator(): void {
         global $CFG;
@@ -479,6 +498,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * A grade group with no measured time must read "no data", never "0 mins", in the comparison.
+     *
+     * Case: MDL-UNIT-028.
      */
     public function test_grade_comparison_says_no_data_for_a_group_without_measured_time(): void {
         $this->resetAfterTest();
@@ -498,6 +519,9 @@ final class report_page_test extends \advanced_testcase {
     /**
      * One contacted student, one who came back and one still pending must read in the singular,
      * in English and in Spanish ("1 contactado", never "1 contactados").
+     *
+     * Case: MDL-UNIT-034.
+     * Case: MDL-INT-030.
      */
     public function test_intervention_texts_use_the_singular_for_one_student(): void {
         global $CFG;
@@ -561,6 +585,8 @@ final class report_page_test extends \advanced_testcase {
      * A finding naming this cm's activity must show up in that cm's own `detail.findings`
      * list (plain text, already localized -- the same string {@see self::export_findings()} shows
      * on the Hallazgos tab), so the detail panel and the findings tab never disagree.
+     *
+     * Case: MDL-INT-023.
      */
     public function test_detail_payload_includes_related_findings_for_its_own_cmid(): void {
         $this->resetAfterTest();
@@ -593,6 +619,8 @@ final class report_page_test extends \advanced_testcase {
      * panel must say "no scroll data", never a fake "0%" (same reasoning already applied in
      * {@see \local_datacurso_heatmap\local\findings::shallow_read()}: the tracker can never report a
      * genuine depth of exactly 0, so a stored 0.0 here is always "no event", not a real reading).
+     *
+     * Case: MDL-UNIT-028.
      */
     public function test_detail_payload_has_no_scroll_data_when_reach_is_real_but_scroll_is_not(): void {
         global $DB;
@@ -642,6 +670,8 @@ final class report_page_test extends \advanced_testcase {
      * real average time must land in the SAME bucket, even though one of them shares the page with
      * a much busier cm that would previously have pulled the range's own maximum (and therefore
      * every OTHER cm's bucket) up.
+     *
+     * Case: MDL-UNIT-025.
      */
     public function test_tiempo_bucket_is_fixed_never_relative_to_the_range_maximum(): void {
         global $DB;
@@ -693,6 +723,8 @@ final class report_page_test extends \advanced_testcase {
      * "frustracion" must be a per-CONTRIBUTING-student average (matching
      * `unitlabel:frustracion`, "frustration events per active student"), never a raw class-wide
      * total that grows with class size.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_frustracion_metric_value_is_a_per_student_average(): void {
         global $DB;
@@ -730,6 +762,9 @@ final class report_page_test extends \advanced_testcase {
      * The map legend's own swatch labels are metric-specific fixed ranges
      * (e.g. "20–40%" for a percentage metric, "5–15 min" for tiempo), not a generic 0-100 range
      * shared by every metric.
+     *
+     * Case: MDL-UNIT-025.
+     * Case: MDL-UNIT-026.
      */
     public function test_legend_swatches_are_metric_specific_fixed_labels(): void {
         $this->resetAfterTest();
@@ -760,6 +795,9 @@ final class report_page_test extends \advanced_testcase {
     /**
      * The "fewer than N" suppression notices must name the REAL, configurable minimum cohort size,
      * not a hardcoded 5: with mincohortsize=7 both the calendar and compare notices must say 7.
+     *
+     * Case: MDL-INT-021.
+     * Case: MDL-E2E-006.
      */
     public function test_suppression_notices_name_the_configured_minimum_cohort_size(): void {
         $this->resetAfterTest();
@@ -785,6 +823,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * Both suppression lang strings take the minimum as {$a}, in every shipped language.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_suppression_lang_strings_take_the_minimum_as_a_parameter(): void {
         $manager = get_string_manager();
@@ -800,6 +840,10 @@ final class report_page_test extends \advanced_testcase {
     /**
      * H18: during the wait after a send, the detail panel's button is disabled and says when the
      * next send is possible, and the history shows the open intervention with its returns so far.
+     *
+     * Case: MDL-UNIT-034.
+     * Case: MDL-INT-023.
+     * Case: MDL-E2E-007.
      */
     public function test_intervene_button_announces_the_wait_and_history_shows_open_sends(): void {
         global $DB;
@@ -907,6 +951,9 @@ final class report_page_test extends \advanced_testcase {
      * feeds `export_for_template()` a hand-built `rawcalendar`/`rawcalendartrend` pair (bypassing
      * {@see \local_datacurso_heatmap\local\calendar}'s own DB queries, which are covered by
      * calendar_build_test.php instead) to check the calendar sub-context's own shape in isolation.
+     *
+     * Case: MDL-UNIT-030.
+     * Case: MDL-INT-024.
      */
     public function test_calendar_legend_has_six_swatches_and_renders_a_trend_chart_when_available(): void {
         $this->resetAfterTest();
@@ -952,6 +999,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * A suppressed (below k-anonymity) trend never renders a chart, even with days available.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_calendar_trend_is_hidden_when_suppressed(): void {
         $this->resetAfterTest();
@@ -1036,6 +1085,9 @@ final class report_page_test extends \advanced_testcase {
     /**
      * Average time divides only by students whose time was measured, not by view-only students
      * (a file or link opens without ever running the tracker).
+     *
+     * Case: MDL-INT-020.
+     * Case: MDL-INT-009.
      */
     public function test_average_time_ignores_students_without_measured_time(): void {
         $this->resetAfterTest();
@@ -1058,6 +1110,9 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * An activity opened only through views (no measured time) shows "no data", never a zero average.
+     *
+     * Case: MDL-INT-020.
+     * Case: MDL-UNIT-048.
      */
     public function test_average_time_without_any_measured_student_is_no_data(): void {
         $this->resetAfterTest();
@@ -1089,6 +1144,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * The map shows the typical (median) scroll depth, not the deepest single student.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_scroll_is_the_median_not_the_maximum(): void {
         $this->resetAfterTest();
@@ -1111,6 +1168,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * An activity without any scroll reading shows "no data" on the map, never "0%".
+     *
+     * Case: MDL-UNIT-025.
      */
     public function test_scroll_without_readings_is_no_data(): void {
         $this->resetAfterTest();
@@ -1127,6 +1186,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * Frustration reads "no data" where the tracker never measured anyone, never "0,0".
+     *
+     * Case: MDL-UNIT-025.
      */
     public function test_frustration_unmeasured_is_no_data(): void {
         $this->resetAfterTest();
@@ -1153,6 +1214,9 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * The frustration card counts the students who showed frustration and averages over them only.
+     *
+     * Case: MDL-UNIT-028.
+     * Case: MDL-INT-020.
      */
     public function test_frustration_card_counts_frustrated_students(): void {
         $this->resetAfterTest();

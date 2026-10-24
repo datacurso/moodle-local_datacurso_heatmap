@@ -98,6 +98,11 @@ final class report_page_builders_test extends \advanced_testcase {
         return [$course, $extra];
     }
 
+    /**
+     * Export for template is the composition of the public builders.
+     *
+     * Case: MDL-INT-054.
+     */
     public function test_export_for_template_is_the_composition_of_the_public_builders(): void {
         [$course, $extra] = $this->fixture();
         $output = $this->renderer();
@@ -149,6 +154,12 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertEqualsCanonicalizing($expectedkeys, array_keys($full));
     }
 
+    /**
+     * Map context carries population and export flags.
+     *
+     * Case: MDL-INT-008.
+     * Case: MDL-INT-054.
+     */
     public function test_map_context_carries_population_and_export_flags(): void {
         [$course, $extra] = $this->fixture();
         $map = (new report_page($course, 'alcance', 'all', 0, $extra))->map_context($this->renderer());
@@ -159,6 +170,12 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertSame('map', $map['mapfilters']['prefix']);
     }
 
+    /**
+     * Map export disabled when pending or noaccess.
+     *
+     * Case: MDL-UNIT-035.
+     * Case: MDL-INT-031.
+     */
     public function test_map_export_disabled_when_pending_or_noaccess(): void {
         [$course, $extra] = $this->fixture();
         $map = (new report_page($course, 'alcance', 'all', 0, ['mapnoaccess' => true] + $extra))->map_context($this->renderer());
@@ -167,6 +184,11 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertSame(0, $map['population']);
     }
 
+    /**
+     * Calendar noaccess is scoped into the calendar object.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_calendar_noaccess_is_scoped_into_the_calendar_object(): void {
         [$course, $extra] = $this->fixture();
         $extra['rawcalendar'] = null;
@@ -177,6 +199,11 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('calnoaccess', $full);
     }
 
+    /**
+     * Findings badge counts trend only findings.
+     *
+     * Case: MDL-UNIT-031.
+     */
     public function test_findings_badge_counts_trend_only_findings(): void {
         [$course, $extra] = $this->fixture();
         $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
@@ -188,6 +215,11 @@ final class report_page_builders_test extends \advanced_testcase {
         );
     }
 
+    /**
+     * Findings context groups by severity.
+     *
+     * Case: MDL-UNIT-031.
+     */
     public function test_findings_context_groups_by_severity(): void {
         [$course, $extra] = $this->fixture();
         $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
@@ -200,6 +232,11 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertTrue($findings['hasfindingsgroups']);
     }
 
+    /**
+     * Compare context null when not requested.
+     *
+     * Case: MDL-UNIT-013.
+     */
     public function test_compare_context_null_when_not_requested(): void {
         [$course, $extra] = $this->fixture();
         $this->assertNull((new report_page($course, 'alcance', 'all', 0, $extra))->compare_context(null));
