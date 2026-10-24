@@ -114,6 +114,32 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    // Follow-up message limits: plain settings, clamped by config::intervention_max_recipients(),
+    // intervention_cooldown_seconds() and intervention_max_per_day().
+    $general->add(new admin_setting_configtext(
+        'local_datacurso_heatmap/interventionmaxrecipients',
+        get_string('setting:interventionmaxrecipients', 'local_datacurso_heatmap'),
+        get_string('setting:interventionmaxrecipients_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_MAX_RECIPIENTS,
+        PARAM_INT
+    ));
+
+    $general->add(new admin_setting_configduration(
+        'local_datacurso_heatmap/interventioncooldown',
+        get_string('setting:interventioncooldown', 'local_datacurso_heatmap'),
+        get_string('setting:interventioncooldown_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_COOLDOWN_SECONDS,
+        HOURSECS
+    ));
+
+    $general->add(new admin_setting_configtext(
+        'local_datacurso_heatmap/interventionmaxperday',
+        get_string('setting:interventionmaxperday', 'local_datacurso_heatmap'),
+        get_string('setting:interventionmaxperday_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_MAX_PER_DAY,
+        PARAM_INT
+    ));
+
     // Institutional view: the kill switch plus its build budget. On by default; see
     // config::institutional_enabled()/institutional_batch()/institutional_timelimit() for the
     // clamps. The page and category nav node itself are gated on this setting at request time

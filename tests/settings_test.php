@@ -102,7 +102,8 @@ final class settings_test extends \advanced_testcase {
     }
 
     /**
-     * General has 10 fields, Retention and performance 7 and Grade levels 3.
+     * General has 13 fields (the 10 of the scope plus the 3 follow-up message limits), Retention
+     * and performance 7 and Grade levels 3.
      *
      * Case: MDL-INT-002.
      */
@@ -113,8 +114,8 @@ final class settings_test extends \advanced_testcase {
 
         $this->assertSame([
             'enabled', 'tracktypes', 'flushinterval', 'idletimeout', 'ratelimit',
-            'digestenabled', 'digesttimelimit', 'institutionalenabled', 'institutionalbatch',
-            'institutionaltimelimit',
+            'digestenabled', 'digesttimelimit', 'interventionmaxrecipients', 'interventioncooldown',
+            'interventionmaxperday', 'institutionalenabled', 'institutionalbatch', 'institutionaltimelimit',
         ], array_keys($this->settings_of($tabs['local_datacurso_heatmap_general'])));
         $this->assertSame([
             'retentiondays', 'aggretentiondays', 'aggregatebatch', 'aggregatetimelimit',
@@ -172,7 +173,9 @@ final class settings_test extends \advanced_testcase {
             'cohorthighpct' => 80, 'cohortriskpct' => 60, 'mincohortsize' => 5,
         ];
         foreach ($expected as $name => $default) {
-            $this->assertEquals($default, $settings[$name]->get_defaultsetting(), $name);
+            $value = $settings[$name]->get_defaultsetting();
+            $value = is_array($value) ? $value['v'] * $value['u'] : $value;
+            $this->assertEquals($default, $value, $name);
         }
         $types = $settings['tracktypes']->get_defaultsetting();
         $this->assertEquals(['scroll' => 1, 'time' => 1], array_filter($types));
@@ -236,15 +239,39 @@ final class settings_test extends \advanced_testcase {
      * Case: MDL-INT-028.
      */
     public function test_follow_up_message_limits_have_a_settings_screen(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the follow-up message limits have no settings screen (CLI only).');
         $this->resetAfterTest();
         $this->setAdminUser();
-        $settings = [];
-        foreach ($this->tabs() as $tab) {
-            $settings += $this->settings_of($tab);
-        }
-        foreach (['interventionmaxrecipients', 'interventioncooldown', 'interventionmaxperday'] as $name) {
+        $settings = $this->settings_of($this->tabs()['local_datacurso_heatmap_general']);
+        $defaults = ['interventionmaxrecipients' => 200, 'interventioncooldown' => DAYSECS, 'interventionmaxperday' => 10];
+        foreach ($defaults as $name => $default) {
             $this->assertArrayHasKey($name, $settings);
+            $value = $settings[$name]->get_defaultsetting();
+            $value = is_array($value) ? $value['v'] * $value['u'] : $value;
+            $this->assertEquals($default, $value, $name);
+        }
+
+        // A saved value applies to the next messages.
+        $this->assertSame('', $settings['interventionmaxrecipients']->write_setting('350'));
+        $this->assertSame('', $settings['interventionmaxperday']->write_setting('3'));
+        $this->assertSame('', $settings['interventioncooldown']->write_setting(['v' => '2', 'u' => HOURSECS]));
+        $this->assertSame(350, config::intervention_max_recipients());
+        $this->assertSame(3, config::intervention_max_per_day());
+        $this->assertSame(2 * HOURSECS, config::intervention_cooldown_seconds());
+
+        // An out-of-range value uses the nearest limit, so sending keeps working.
+        $settings['interventionmaxrecipients']->write_setting('0');
+        $settings['interventionmaxperday']->write_setting('999999');
+        $this->assertSame(1, config::intervention_max_recipients());
+        $this->assertSame(500, config::intervention_max_per_day());
+
+        // The help of each limit is in English and Spanish.
+        foreach (['en', 'es'] as $lang) {
+            $string = [];
+            include(__DIR__ . "/../lang/$lang/local_datacurso_heatmap.php");
+            foreach (array_keys($defaults) as $name) {
+                $this->assertNotEmpty($string["setting:$name"] ?? '', "$lang $name");
+                $this->assertNotEmpty($string["setting:{$name}_desc"] ?? '', "$lang {$name}_desc");
+            }
         }
     }
 

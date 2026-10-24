@@ -174,10 +174,8 @@ final class config {
     private const MAX_COHORT_SIZE = 1000;
 
     /**
-     * @var int Default maximum number of recipients a single intervention send may target. Kept
-     * as a plain get_config()-backed getter (no settings.php UI wired yet -- adding one later is a
-     * pure additive settings.php change, never a schema one) so a site can still override it via
-     * CLI/DB without a version bump.
+     * @var int Default maximum number of recipients a single intervention send may target
+     * (General settings tab, clamped by {@see self::intervention_max_recipients()}).
      */
     public const DEFAULT_INTERVENTION_MAX_RECIPIENTS = 200;
 
