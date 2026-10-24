@@ -72,6 +72,8 @@ final class observer_consent_test extends \advanced_testcase {
 
     /**
      * A decline of the current version queues exactly one task, even when observed twice.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_decline_queues_once(): void {
         $this->resetAfterTest();
@@ -90,6 +92,8 @@ final class observer_consent_test extends \advanced_testcase {
 
     /**
      * Acceptances, other versions and a switched-off gate queue nothing.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_ignored_events(): void {
         $this->resetAfterTest();
@@ -110,6 +114,8 @@ final class observer_consent_test extends \advanced_testcase {
 
     /**
      * A decline of an archived (no longer current) version queues nothing.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_old_version_ignored(): void {
         $this->resetAfterTest();

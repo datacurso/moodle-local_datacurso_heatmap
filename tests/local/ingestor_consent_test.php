@@ -80,6 +80,8 @@ final class ingestor_consent_test extends \advanced_testcase {
 
     /**
      * A non-consented user in required mode is rejected with errornoconsent and nothing is stored.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_required_mode_rejects_without_consent(): void {
         global $DB;
@@ -95,6 +97,8 @@ final class ingestor_consent_test extends \advanced_testcase {
 
     /**
      * An accepted user is stored as usual.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_required_mode_accepts_with_consent(): void {
         $this->accept_policy($this->version->get('id'), (int) $this->student->id);
@@ -104,6 +108,8 @@ final class ingestor_consent_test extends \advanced_testcase {
 
     /**
      * Objection mode: silence is trackable, an objection is not.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_objection_mode(): void {
         $this->enable_consent('objection', (int) $this->version->get('policyid'));
@@ -116,6 +122,8 @@ final class ingestor_consent_test extends \advanced_testcase {
 
     /**
      * Global off keeps its silent precedence over the consent gate.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_global_off_precedence(): void {
         set_config('enabled', 0, 'local_datacurso_heatmap');
@@ -125,6 +133,8 @@ final class ingestor_consent_test extends \advanced_testcase {
 
     /**
      * Availability is reported before consent.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_availability_precedence(): void {
         $this->enable_consent('required', (int) $this->version->get('policyid'));

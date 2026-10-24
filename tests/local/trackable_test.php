@@ -39,6 +39,8 @@ final class trackable_test extends \advanced_testcase {
 
     /**
      * Both gates open: trackable.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_trackable_when_both_gates_open(): void {
         $this->resetAfterTest();
@@ -50,6 +52,8 @@ final class trackable_test extends \advanced_testcase {
 
     /**
      * A declined user in required mode is not trackable, with errornoconsent.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_consent_gate(): void {
         $this->resetAfterTest();
@@ -70,6 +74,8 @@ final class trackable_test extends \advanced_testcase {
 
     /**
      * Availability is checked FIRST: a disabled course reports errornotavailable even without consent.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_availability_checked_before_consent(): void {
         $this->resetAfterTest();

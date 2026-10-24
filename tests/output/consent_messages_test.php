@@ -55,6 +55,10 @@ final class consent_messages_test extends \advanced_testcase {
     /**
      * With "Requires authorisation" and nobody accepted yet, the note names the cause and the map
      * says it is empty because of consent, instead of an unexplained grid of dashes.
+     *
+     * Case: MDL-INT-013.
+     * Case: MDL-INT-050.
+     * Case: MDL-E2E-004.
      */
     public function test_required_mode_explains_an_empty_report(): void {
         $this->setAdminUser();
@@ -82,6 +86,9 @@ final class consent_messages_test extends \advanced_testcase {
 
     /**
      * With "Notice + objection", the note says the left-out students objected.
+     *
+     * Case: MDL-INT-013.
+     * Case: MDL-INT-050.
      */
     public function test_objection_mode_note_names_the_objection(): void {
         $this->setAdminUser();
@@ -105,6 +112,8 @@ final class consent_messages_test extends \advanced_testcase {
     /**
      * H22: while the gate is still off, the existing-data card already counts the students the
      * configured mode would leave out, instead of 0.
+     *
+     * Case: MDL-INT-016.
      */
     public function test_affected_count_is_known_before_the_gate_is_saved(): void {
         global $DB;
