@@ -1338,4 +1338,64 @@ final class aggregator_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
     }
+
+    /**
+     * Quizzes, lessons and H5P take their active time from Moodle's own durations (a finished
+     * quiz attempt, a completed lesson timer, an H5P attempt) instead of the browser estimate;
+     * every other activity keeps the browser estimate.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_quiz_lesson_and_h5p_time_comes_from_moodle_durations(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled_stores', '', 'tool_log');
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        $quiz = $generator->create_module('quiz', ['course' => $course->id]);
+        $lesson = $generator->create_module('lesson', ['course' => $course->id]);
+        $h5p = $generator->create_module('h5pactivity', ['course' => $course->id]);
+        $page = $generator->create_module('page', ['course' => $course->id]);
+        $when = time() - self::SAFETY_MARGIN - HOURSECS;
+        state::set('wm_durts', $when - HOURSECS);
+
+        // Moodle's own durations: a 10-minute quiz attempt, a 7-minute lesson, a 4-minute H5P attempt.
+        $DB->insert_record('quiz_attempts', (object) [
+            'quiz' => $quiz->id, 'userid' => $student->id, 'attempt' => 1, 'uniqueid' => random_int(100000, 999999),
+            'layout' => '', 'currentpage' => 0, 'preview' => 0, 'state' => 'finished',
+            'timestart' => $when - 600, 'timefinish' => $when, 'timemodified' => $when, 'timemodifiedoffline' => 0,
+        ]);
+        $DB->insert_record('lesson_timer', (object) [
+            'lessonid' => $lesson->id, 'userid' => $student->id, 'starttime' => $when - 420, 'lessontime' => $when,
+            'completed' => 1, 'timemodifiedoffline' => 0,
+        ]);
+        $DB->insert_record('h5pactivity_attempts', (object) [
+            'h5pactivityid' => $h5p->id, 'userid' => $student->id, 'timecreated' => $when - 240, 'timemodified' => $when,
+            'attempt' => 1, 'rawscore' => 1, 'maxscore' => 1, 'scaled' => 1, 'duration' => 240, 'completion' => 1,
+        ]);
+        // The browser estimate of those activities is replaced; the page keeps its own.
+        foreach ([$quiz, $lesson, $h5p, $page] as $module) {
+            $this->create_raw_logs($course, $student, [$when], 'time', (int) $module->cmid, 30.0);
+        }
+
+        aggregator::run(time() + 5);
+
+        $seconds = $DB->get_records_menu(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'userid' => $student->id],
+            '',
+            'cmid, seconds'
+        );
+        $this->assertEquals(600, $seconds[$quiz->cmid]);
+        $this->assertEquals(420, $seconds[$lesson->cmid]);
+        $this->assertEquals(240, $seconds[$h5p->cmid]);
+        $this->assertEquals(30, $seconds[$page->cmid]);
+
+        // A second run never counts the same durations again.
+        aggregator::run(time() + 5);
+        $this->assertEquals(600, $DB->get_field('local_datacurso_heatmap_daily', 'seconds', ['cmid' => $quiz->cmid]));
+    }
 }

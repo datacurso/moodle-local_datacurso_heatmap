@@ -59,6 +59,12 @@ final class aggregator {
     /** @var string[] Daily columns a merge adds to. */
     private const DAILY_SUMS = ['clicks', 'seconds', 'views', 'rageclicks', 'deadclicks'];
 
+    /** @var string[] Activities whose active time comes from Moodle's own durations, not the browser. */
+    public const DURATION_MODULES = ['quiz', 'lesson', 'h5pactivity'];
+
+    /** @var int Longest active time one quiz attempt, lesson or H5P attempt contributes. */
+    private const MAX_DURATION_SECONDS = DAYSECS;
+
     /**
      * Run one aggregation cycle: merge raw-log and logstore deltas until there is nothing left to
      * merge before the safety margin, or the deadline is reached, whichever comes first.
@@ -101,6 +107,8 @@ final class aggregator {
             // to merge before the safety margin: that is precisely "caught up", i.e. backfill (or
             // steady-state catch-up) reached the present as far as the safety margin allows.
             $caughtup = !$progress;
+
+            $merged = self::stage_durations($safe) || $merged;
 
             $hourlyprogress = self::stage_hourly($safe, $mergedeadline);
             $merged = $merged || $hourlyprogress;
@@ -552,6 +560,8 @@ final class aggregator {
             return false;
         }
         $last = end($rows);
+        // Quizzes, lessons and H5P take their time from Moodle's durations (stage_durations()).
+        $durationcmids = self::duration_cmids(array_map(fn(\stdClass $row): int => (int) $row->cmid, $rows));
 
         $deltas = [];
         $merged = [];
@@ -571,7 +581,8 @@ final class aggregator {
             }
             $day = (int) $row->timemodified - ((int) $row->timemodified % DAYSECS);
             self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $day, [
-                'seconds' => max(0.0, (float) $row->seconds - (float) $row->mergedseconds),
+                'seconds' => isset($durationcmids[(int) $row->cmid])
+                    ? 0.0 : max(0.0, (float) $row->seconds - (float) $row->mergedseconds),
                 'maxscroll' => (int) $row->maxscroll,
                 'rageclicks' => max(0, (int) $row->rageclicks - (int) $row->mergedrage),
                 'deadclicks' => max(0, (int) $row->deadclicks - (int) $row->mergeddead),
@@ -591,6 +602,109 @@ final class aggregator {
             $transaction->rollback($exception);
         }
         return true;
+    }
+
+    /**
+     * The given course modules that are quizzes, lessons or H5P activities.
+     *
+     * @param int[] $cmids Course module ids (0 for the course page is ignored).
+     * @return array<int,true> Course module id => true.
+     */
+    private static function duration_cmids(array $cmids): array {
+        global $DB;
+        $cmids = array_values(array_unique(array_filter($cmids)));
+        if (!$cmids) {
+            return [];
+        }
+        [$modsql, $modparams] = $DB->get_in_or_equal(self::DURATION_MODULES, SQL_PARAMS_NAMED, 'durmod');
+        $found = [];
+        foreach (array_chunk($cmids, self::CHUNK) as $chunk) {
+            [$cmsql, $cmparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'durcm');
+            $ids = $DB->get_fieldset_sql(
+                "SELECT cm.id FROM {course_modules} cm JOIN {modules} m ON m.id = cm.module
+                  WHERE cm.id $cmsql AND m.name $modsql",
+                $cmparams + $modparams
+            );
+            foreach ($ids as $id) {
+                $found[(int) $id] = true;
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * Add Moodle's own durations to the daily active time: finished quiz attempts, completed
+     * lesson timers and H5P attempts that ended since the last run, on the UTC day they ended. The
+     * browser estimate of those activities is left out by {@see self::stage_raw()}.
+     *
+     * Going forward only: the first run starts at the browser-log watermark, so time already
+     * merged from the browser is never counted twice. Consent and availability apply as in the
+     * other stages.
+     *
+     * @param int $safe Durations ending after this are left for a future run.
+     * @return bool True when at least one duration was merged.
+     */
+    private static function stage_durations(int $safe): bool {
+        global $DB;
+
+        $since = state::get('wm_durts');
+        if ($since <= 0) {
+            $since = state::get('wm_rawts') ?: $safe;
+        }
+        if ($since >= $safe) {
+            state::set('wm_durts', $since);
+            return false;
+        }
+        $moduleids = $DB->get_records_list('modules', 'name', self::DURATION_MODULES, '', 'name, id');
+        [$avsql, $avparams] = availability::sql_filter('cm.course', 'dchmavd');
+        [$csql, $cparams] = consent::sql_filter('a.userid', 'dchmcsd');
+        $filters = "AND cm.course > 1 AND $avsql AND $csql";
+        $sources = [
+            'quiz' => "SELECT a.id, cm.course AS courseid, cm.id AS cmid, a.userid, a.timefinish AS ended,
+                              a.timefinish - a.timestart AS seconds
+                         FROM {quiz_attempts} a
+                         JOIN {course_modules} cm ON cm.instance = a.quiz AND cm.module = :module
+                        WHERE a.state = :finished AND a.preview = 0 AND a.timefinish > :since AND a.timefinish <= :safe
+                              $filters",
+            'lesson' => "SELECT a.id, cm.course AS courseid, cm.id AS cmid, a.userid, a.lessontime AS ended,
+                                a.lessontime - a.starttime AS seconds
+                           FROM {lesson_timer} a
+                           JOIN {course_modules} cm ON cm.instance = a.lessonid AND cm.module = :module
+                          WHERE a.completed = 1 AND a.lessontime > :since AND a.lessontime <= :safe $filters",
+            'h5pactivity' => "SELECT a.id, cm.course AS courseid, cm.id AS cmid, a.userid, a.timemodified AS ended,
+                                     a.duration AS seconds
+                                FROM {h5pactivity_attempts} a
+                                JOIN {course_modules} cm ON cm.instance = a.h5pactivityid AND cm.module = :module
+                               WHERE a.duration > 0 AND a.timemodified > :since AND a.timemodified <= :safe $filters",
+        ];
+
+        $deltas = [];
+        foreach ($sources as $modname => $sql) {
+            if (!isset($moduleids[$modname])) {
+                continue;
+            }
+            $params = ['module' => (int) $moduleids[$modname]->id, 'since' => $since, 'safe' => $safe,
+                'finished' => 'finished'] + $avparams + $cparams;
+            $recordset = $DB->get_recordset_sql($sql, $params);
+            foreach ($recordset as $row) {
+                $ended = (int) $row->ended;
+                self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $ended - ($ended % DAYSECS), [
+                    'seconds' => (float) min(self::MAX_DURATION_SECONDS, max(0, (int) $row->seconds)),
+                ]);
+            }
+            $recordset->close();
+        }
+
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            self::merge_daily($deltas);
+            course_revision::bump(self::courseids_of($deltas));
+            state::set('wm_durts', $safe);
+            $transaction->allow_commit();
+        } catch (\Throwable $exception) {
+            $transaction->rollback($exception);
+        }
+        return (bool) $deltas;
     }
 
     /**

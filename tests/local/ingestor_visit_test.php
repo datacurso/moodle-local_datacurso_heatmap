@@ -431,12 +431,13 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * Quizzes, lessons and H5P use Moodle's own durations, and a book distinguishes its chapters.
+     * A book distinguishes its chapters (quizzes, lessons and H5P already use Moodle's own
+     * durations: see aggregator_test).
      *
      * Case: MDL-INT-041.
      */
-    public function test_activity_specific_durations_and_book_chapters(): void {
-        $this->markTestSkipped('Pending in 1.0.2: time is measured the same way on every activity and a book is '
-            . 'treated as a single page.');
+    public function test_book_time_is_kept_per_chapter(): void {
+        $this->markTestSkipped('Pending in 1.0.2: a book is treated as a single page; keeping time and depth per '
+            . 'chapter needs a schema change.');
     }
 }
