@@ -98,7 +98,6 @@ class provider implements
             'cmid' => 'privacy:metadata:daily:cmid',
             'userid' => 'privacy:metadata:daily:userid',
             'day' => 'privacy:metadata:daily:day',
-            'clicks' => 'privacy:metadata:daily:clicks',
             'seconds' => 'privacy:metadata:daily:seconds',
             'maxscroll' => 'privacy:metadata:daily:maxscroll',
             'views' => 'privacy:metadata:daily:views',

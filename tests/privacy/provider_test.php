@@ -1076,9 +1076,6 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      * The site data declaration describes exactly what the plugin stores: no clicks per day, no
      * course page records, and follow-up messages go to students who did not open the activity.
      *
-     * [Pendiente:fail] In 1.0.2 the declaration describes clicks per day and course page records
-     * that are no longer collected, and says messages go "to at-risk students".
-     *
      * Case: MDL-INT-040.
      */
     public function test_metadata_describes_only_what_the_plugin_collects(): void {
