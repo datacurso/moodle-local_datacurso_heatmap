@@ -167,8 +167,30 @@ final class periods_test extends \advanced_testcase {
      * Case: MDL-UNIT-012.
      */
     public function test_invalid_dates_are_announced_on_the_tab(): void {
-        $this->markTestSkipped('Pending in 1.0.2: an invalid date is silently replaced by the last 30 days and no '
-            . 'notice is shown; the planned notice still mentions a 366-day maximum.');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course(['startdate' => time() - 10 * DAYSECS]);
+        $range = ['from' => 'a', 'to' => 'b'];
+        $presets = ['7' => $range, '30' => $range, 'all' => $range];
+        $labels = ['7' => '7', '30' => '30', 'all' => 'all'];
+        $state = \local_datacurso_heatmap\local\view_state::from_array($course, [
+            'mapfrom' => '2026-13-01', 'mapto' => '2026-01-01',
+            'fndfrom' => '2026-02-10', 'fndto' => '2026-02-01',
+            'calfrom' => 'junk', 'calto' => '',
+            'cmpfrom' => '2026-02-30', 'cmpto' => '2026-03-01',
+        ]);
+
+        foreach (['map' => 180, 'findings' => 180, 'calendar' => 31, 'compare' => 90] as $tab => $max) {
+            $dates = $state->tab($tab)['dates'];
+            $context = filters_context::period_context('x', $tab, $presets, $labels, $dates, [], 2);
+            $this->assertTrue($context['rangeclamped'], $tab);
+            $this->assertSame(get_string('period:invaliddates', 'local_datacurso_heatmap', (object) [
+                'days' => min(30, $max),
+                'max' => $max,
+            ]), $context['clampednotice'], $tab);
+            $this->assertStringContainsString((string) $max, $context['clampednotice'], $tab);
+        }
         $this->assertStringNotContainsString('366', get_string('invaliddates', 'local_datacurso_heatmap'));
+        $this->assertStringNotContainsString('366', get_string('period:invaliddates', 'local_datacurso_heatmap'));
     }
 }

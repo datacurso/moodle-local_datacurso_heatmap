@@ -179,7 +179,7 @@ final class report {
      * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar: "Últimos 7/30/90 días" plus
      * "Todo el curso" (the course's own start date
      * through today), each already run through {@see self::date_filters()} so every preset is
-     * guaranteed well-formed and within the 366-day span that method enforces. The caller (view.php)
+     * guaranteed well-formed and within the tab maximum that method enforces. The caller (view.php)
      * marks a preset "active" by comparing its own `from`/`to` against the CURRENT request's
      * `from`/`to` -- there is no separate "which preset was picked" request parameter, since the
      * preset's own computed dates are exactly what the request already carries once a chip is
