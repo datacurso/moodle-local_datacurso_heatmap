@@ -198,9 +198,33 @@ final class report_page_cases_test extends \advanced_testcase {
      * Case: MDL-INT-023.
      */
     public function test_detail_trend_compares_with_the_period_before_the_map(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the panel trend uses the two Before / after periods, group and '
-            . 'level instead of the period before the map, and a course without a course total says the levels are '
-            . 'hidden for privacy.');
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        [$course, $cmid, $students] = $this->course_with_students(2);
+        $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
+        // Map period: the last 10 days. One of two students opened the page in it, nobody in the
+        // 10 days before: reach went up 50 points.
+        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'day' => $utcday - 3 * DAYSECS]);
+        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
+        $start = $today->modify('-9 days')->getTimestamp();
+        $end = $today->modify('+1 day')->getTimestamp();
+        // The Before / after tab compares other periods, where both students opened it: no change.
+        $side = ['suppressed' => false, 'population' => 2, 'metrics' => []];
+        $rawcompare = ['before' => $side, 'after' => $side, 'rows' => [
+            $cmid => ['before' => null, 'after' => null, 'deltaviews' => 0, 'deltaseconds' => 0.0, 'deltareachpp' => -100.0],
+        ]];
+        $extra = ['start' => $start, 'end' => $end, 'rawcompare' => $rawcompare] + $this->base_extra();
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->export_for_template($PAGE->get_renderer('local_datacurso_heatmap'));
+        $detail = $context['sections'][0]['children'][0]['detail'];
+
+        $this->assertSame(
+            get_string('detail:trendup', 'local_datacurso_heatmap', format_float(50, 1, true, true)),
+            $detail['trendtext']
+        );
     }
 
     /**

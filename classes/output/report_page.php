@@ -187,6 +187,20 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * The period of equal length (in whole days of the viewer's time zone) ending where the given
+     * one starts.
+     *
+     * @param int $start Inclusive start of the period.
+     * @param int $end Exclusive end of the period.
+     * @return array{start: int, end: int}
+     */
+    private static function previous_period(int $start, int $end): array {
+        $days = max(1, (int) round(($end - $start) / DAYSECS));
+        $from = (new \DateTimeImmutable('@' . $start))->setTimezone(\core_date::get_user_timezone_object());
+        return ['start' => $from->modify('-' . $days . ' days')->getTimestamp(), 'end' => $start];
+    }
+
+    /**
      * The course-map tab's own context: the map tree with heat values per metric, the legend,
      * the metric/cohort selectors and the `dchm-data` JSON island, plus the map's own
      * "Calculando…" (`mappending`) and no-access (`mapnoaccess`) states and its filters row with
@@ -295,12 +309,23 @@ final class report_page implements \renderable, \templatable {
             && !$cohortbuckets['high']['suppressed']
             && !$cohortbuckets['risk']['suppressed'];
 
-        // Before/after trend per cm (only present when a comparison was actually requested,
-        // {@see \local_datacurso_heatmap\local\report::compare()}'s own `rows` are keyed by cmid).
-        $rawcompare = $this->extra['rawcompare'] ?? null;
-        $comparerows = ($rawcompare !== null && !$rawcompare['before']['suppressed'] && !$rawcompare['after']['suppressed'])
-            ? $rawcompare['rows']
-            : [];
+        // Panel trend per cm: the map period against the period of equal length right before it,
+        // with the map's own group and grade level (never the Before / after tab's periods).
+        $comparerows = [];
+        if ($mappending === null && !$mapnoaccess && !$suppressed) {
+            try {
+                $comparerows = report::compare(
+                    $this->course,
+                    self::previous_period($start, $end),
+                    ['start' => $start, 'end' => $end],
+                    $this->groupid,
+                    $this->cohort
+                )['rows'];
+            } catch (snapshot_pending $exception) {
+                // The trend is optional: without the previous period the panel shows none.
+                $comparerows = [];
+            }
+        }
 
         // Related findings per cm (raw structs, not yet localized-and-shaped by
         // {@see self::export_findings()} below -- `text` is already plain, localized output either
@@ -1468,8 +1493,8 @@ final class report_page implements \renderable, \templatable {
      *                          independent of the currently selected cohort filter.
      * @param array $riskmatrix {@see report::matrix()} result for the 'risk' grade cohort.
      * @param bool $cohortcompareavailable Whether BOTH cohorts above cleared k-anonymity.
-     * @param ?array $comparerow This cm's {@see report::compare()} `rows[cmid]` entry, or null
-     *                           when no before/after comparison was requested (or it is suppressed).
+     * @param ?array $comparerow This cm's {@see report::compare()} `rows[cmid]` entry for the map
+     *                           period against the period before it, or null when unavailable.
      * @param string[] $relatedfindings Already-localized finding texts naming this cm.
      * @param bool $allowintervene Whether the "Enviar mensaje" action may show for this cm at all:
      *      false for the course page/section rollups (never a valid intervention target) or when

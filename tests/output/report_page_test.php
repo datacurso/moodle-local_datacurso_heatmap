@@ -413,14 +413,14 @@ final class report_page_test extends \advanced_testcase {
             $detail['hascohorthiddentext'],
             'With no course grade item, the cohort comparison must say it is hidden, not just be absent.'
         );
-        $this->assertFalse($detail['hastrendtext'], 'No compare data was requested, so there must be no trend text.');
+        $this->assertFalse($detail['hastrendtext'], 'No data in either period, so there must be no trend text.');
         $this->assertSame([], $detail['findings']);
         $this->assertFalse($detail['hasfindings']);
     }
 
     /**
-     * The detail panel's trend must use the locale's decimal separator ("9,5"), like every other
-     * number on the page, never a hard-coded dot ("9.5").
+     * The detail panel's trend must use the locale's decimal separator ("33,3"), like every other
+     * number on the page, never a hard-coded dot ("33.3").
      *
      * Case: MDL-UNIT-028.
      */
@@ -429,21 +429,24 @@ final class report_page_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $this->get_mocked_string_manager()->mock_string('decsep', 'langconfig', ',');
+        global $DB;
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
-        $student = $this->getDataGenerator()->create_user();
-        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
         $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
         set_config('mincohortsize', 1, 'local_datacurso_heatmap');
-
-        $side = ['suppressed' => false, 'population' => 20, 'metrics' => []];
-        $extra = $this->base_extra(time() - 60, time() + 60);
-        $extra['rawcompare'] = ['before' => $side, 'after' => $side, 'rows' => [
-            $cmid => [
-                'before' => ['reach' => 10, 'views' => 10, 'seconds' => 0, 'timereach' => 0],
-                'after' => ['reach' => 8, 'views' => 8, 'seconds' => 0, 'timereach' => 0],
-                'deltareachpp' => -9.5,
-            ],
-        ]];
+        $students = [];
+        for ($i = 0; $i < 3; $i++) {
+            $students[] = $this->getDataGenerator()->create_user();
+            $this->getDataGenerator()->enrol_user(end($students)->id, $course->id, 'student');
+        }
+        // One student of three opened the page in the map period, nobody before: +33.3 points.
+        $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $students[0]->id, 'day' => $utcday - 3 * DAYSECS,
+            'seconds' => 0, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+        ]);
+        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
+        $extra = $this->base_extra($today->modify('-9 days')->getTimestamp(), $today->modify('+1 day')->getTimestamp());
         $page = new report_page($course, 'alcance', 'all', 0, $extra);
         try {
             $context = $page->export_for_template($this->get_renderer());
@@ -456,8 +459,8 @@ final class report_page_test extends \advanced_testcase {
 
         $detail = $context['sections'][0]['children'][0]['detail'];
         $this->assertTrue($detail['hastrendtext']);
-        $this->assertStringContainsString('9,5', $detail['trendtext']);
-        $this->assertStringNotContainsString('9.5', $detail['trendtext']);
+        $this->assertStringContainsString('33,3', $detail['trendtext']);
+        $this->assertStringNotContainsString('33.3', $detail['trendtext']);
     }
 
     /**
