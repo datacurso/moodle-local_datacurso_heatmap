@@ -855,7 +855,8 @@ final class aggregator_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
             'interventionid' => $interventionid, 'userid' => $student->id, 'returnedat' => null,
         ]);
-        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 1]);
+        // The return 2 days after the message counts; the recent event moves the watermark.
+        $this->create_raw_logs($course, $student, [$sent + 2 * DAYSECS, time() - self::SAFETY_MARGIN - 1]);
 
         $this->assertTrue(aggregator::run(time() + 5));
 
@@ -1254,8 +1255,6 @@ final class aggregator_test extends \advanced_testcase {
      * Case: MDL-INT-030.
      */
     public function test_return_after_seven_days_is_not_counted_when_the_cron_runs_late(): void {
-        $this->markTestSkipped('Pending in 1.0.2: any return before the follow-up closes is counted, so a late cron '
-            . 'also counts returns after the 7 days.');
         global $DB;
         $this->resetAfterTest();
         set_config('enabled_stores', '', 'tool_log');

@@ -394,8 +394,8 @@ final class aggregator {
      * Mark `returnedat` for every still-open recipient who has an interaction (this plugin's own
      * raw log, or, when enabled, a genuine `course_module_viewed` logstore row) on the
      * intervention's own activity (anywhere in the course when the intervention is not tied to
-     * one activity), after the intervention's own `timecreated`, up to the same safety margin the
-     * rest of this run uses.
+     * one activity), after the intervention's own `timecreated` and within its 7-day follow-up
+     * window, up to the same safety margin the rest of this run uses.
      *
      * Deliberately not folded into {@see self::stage_raw()}/{@see self::stage_log()}'s own
      * id-watermark batches: the set of "still open" recipients only ever spans a rolling 7-day
@@ -424,8 +424,10 @@ final class aggregator {
             // An intervention about one activity counts a return only on that activity; one not
             // tied to a single activity (cmid 0) keeps counting any activity in the course.
             $cmid = (int) $row->cmid;
+            // Only returns within the 7 days after the message count, however late this run is.
+            $until = min($safe, (int) $row->timecreated + self::INTERVENTION_FOLLOWUP_SECONDS);
             $rawwhere = 'courseid = :courseid AND userid = :userid AND timemodified > :sent AND timemodified <= :safe';
-            $rawparams = ['courseid' => $row->courseid, 'userid' => $row->userid, 'sent' => $row->timecreated, 'safe' => $safe];
+            $rawparams = ['courseid' => $row->courseid, 'userid' => $row->userid, 'sent' => $row->timecreated, 'safe' => $until];
             if ($cmid > 0) {
                 $rawwhere .= ' AND cmid = :cmid';
                 $rawparams['cmid'] = $cmid;
@@ -438,7 +440,7 @@ final class aggregator {
                      AND anonymous = 0 AND realuserid IS NULL';
                 $viewparams = [
                     'courseid' => $row->courseid, 'userid' => $row->userid,
-                    'sent' => $row->timecreated, 'safe' => $safe,
+                    'sent' => $row->timecreated, 'safe' => $until,
                     'contextlevel' => CONTEXT_MODULE, 'crud' => 'r',
                     'target' => 'course_module', 'action' => 'viewed',
                 ];
@@ -449,7 +451,7 @@ final class aggregator {
                 $hasview = $DB->record_exists_select('logstore_standard_log', $viewwhere, $viewparams);
             }
             if ($hasraw || $hasview) {
-                $DB->set_field('local_datacurso_heatmap_intrecip', 'returnedat', $safe, ['id' => $row->id]);
+                $DB->set_field('local_datacurso_heatmap_intrecip', 'returnedat', $until, ['id' => $row->id]);
             }
         }
     }
