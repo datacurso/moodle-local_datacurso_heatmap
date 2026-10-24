@@ -230,6 +230,7 @@ export const init = () => {
                 cmid: String(detail.cmid),
                 criterion: detail.criterion || '',
                 groupid: String(reqcontext.groupid || 0),
+                cohort: reqcontext.cohort || 'all',
                 from: reqcontext.from || '',
                 to: reqcontext.to || '',
                 sesskey: reqcontext.sesskey || '',

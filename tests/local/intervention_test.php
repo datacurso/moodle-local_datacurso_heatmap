@@ -1026,7 +1026,38 @@ final class intervention_test extends \advanced_testcase {
      * Case: MDL-INT-027.
      */
     public function test_recipient_list_follows_the_grade_level_of_the_map(): void {
-        $this->markTestSkipped('Pending in 1.0.2: with a grade level chosen the button counts that level, but the '
-            . 'window lists every student of the group who did not open the activity.');
+        [$course, $activity, $teacher] = $this->course_with_students(0);
+        $courseitem = \grade_item::fetch_course_item($course->id);
+        $graded = [];
+        foreach (['high' => 90, 'risk' => 20] as $level => $grade) {
+            for ($i = 0; $i < 2; $i++) {
+                $student = $this->getDataGenerator()->create_user();
+                $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+                $courseitem->update_final_grade($student->id, $grade, 'test');
+                $graded[$level][] = (int) $student->id;
+            }
+        }
+        $this->setUser($teacher);
+        $list = fn(string $cohort): array => array_column(intervention::candidates(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - (2 * DAYSECS),
+            time() + DAYSECS,
+            0,
+            $cohort
+        ), 'id');
+
+        $high = $list('high');
+        sort($high);
+        $this->assertSame($graded['high'], $high);
+        $risk = $list('risk');
+        sort($risk);
+        $this->assertSame($graded['risk'], $risk);
+        $this->assertCount(4, $list('all'), 'Without a level, everyone of the group who did not open it.');
+
+        // The button counts the same students: the population of that level minus its reach.
+        $matrix = report::matrix($course, time() - (2 * DAYSECS), time() + DAYSECS, 0, 'high');
+        $this->assertSame(count($high), $matrix['population'] - (int) ($matrix['metrics'][$activity->cmid]['reach'] ?? 0));
     }
 }

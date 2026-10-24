@@ -1,7 +1,7 @@
 /* Unit tests for the intervention "send follow-up message" dialog (visible, deselectable
    recipient list). */
 'use strict';
-// Cases: MDL-UNIT-033, MDL-UNIT-034.
+// Cases: MDL-UNIT-033, MDL-UNIT-034, MDL-INT-027.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -55,7 +55,7 @@ function fixture() {
     const island = {
         textContent: JSON.stringify({
             reqcontext: {
-                courseid: 15, groupid: 0, from: '2026-08-27', to: '2026-09-26', sesskey: 'sesskey123',
+                courseid: 15, groupid: 0, cohort: 'risk', from: '2026-08-27', to: '2026-09-26', sesskey: 'sesskey123',
                 canintervene: true,
                 getrecipientsurl: 'https://example.test/ajax/get_recipients.php',
                 sendinterventionurl: 'https://example.test/ajax/send_intervention.php',
@@ -270,6 +270,15 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.ok(body.includes('cmid=7'));
         assert.ok(body.includes('criterion=notviewed'));
         assert.ok(body.includes('sesskey=sesskey123'));
+    });
+
+    // Case: MDL-INT-027.
+    test(`${implementation}: the recipient list asks for the grade level of the map, like the button count`, async() => {
+        const fetchFn = fetchStub([{payload: {success: true, recipients: []}}]);
+        const fx = run(fetchFn);
+        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed', notyetcount: 2}});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.ok(fetchFn.calls[0].options.body.toString().includes('cohort=risk'));
     });
 
     test(`${implementation}: an empty recipient list shows the "no recipients" message, not an empty form`, async() => {

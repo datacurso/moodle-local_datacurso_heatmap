@@ -49,6 +49,7 @@ try {
     $cmid = required_param('cmid', PARAM_INT);
     $criterion = required_param('criterion', PARAM_ALPHA);
     $groupid = optional_param('groupid', 0, PARAM_INT);
+    $cohort = optional_param('cohort', 'all', PARAM_ALPHA);
     $from = required_param('from', PARAM_RAW_TRIMMED);
     $to = required_param('to', PARAM_RAW_TRIMMED);
 
@@ -63,7 +64,8 @@ try {
         $criterion,
         $range['start'],
         $range['end'],
-        $groupid
+        $groupid,
+        $cohort
     );
 
     $texts = \local_datacurso_heatmap\local\intervention::default_texts($course, $cmid);

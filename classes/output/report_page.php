@@ -525,6 +525,7 @@ final class report_page implements \renderable, \templatable {
                 'reqcontext' => [
                     'courseid' => $this->course->id,
                     'groupid' => $this->groupid,
+                    'cohort' => $this->cohort,
                     'from' => $this->extra['from'] ?? '',
                     'to' => $this->extra['to'] ?? '',
                     'sesskey' => sesskey(),
