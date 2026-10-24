@@ -355,7 +355,33 @@ final class digest_test extends \advanced_testcase {
      * Case: MDL-INT-035.
      */
     public function test_teacher_with_findings_only_outside_the_twenty_recent_courses_gets_the_summary(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the 20 most recently opened courses are chosen before the ones '
-            . 'without findings are dropped, so such a teacher gets nothing that week.');
+        $this->require_provider();
+        $this->setAdminUser();
+        global $DB;
+        // 22 recently opened courses: Course 21 and Course 22 were opened before the other 20,
+        // so they are outside the 20 most recent. Only those two have findings.
+        $courses = [];
+        for ($i = 1; $i <= 22; $i++) {
+            $courses[] = $this->create_active_course(['fullname' => sprintf('Course %02d', $i)]);
+            $DB->set_field('local_datacurso_heatmap_crev', 'lastviewed', time() - $i * MINSECS, ['courseid' => end($courses)->id]);
+        }
+        course_revision::reset_cache();
+        foreach ([20, 21] as $index) {
+            $page = $this->getDataGenerator()->create_module('page', ['course' => $courses[$index]->id]);
+            $this->seed_findings($courses[$index], [$this->finding(findings::TYPE_SHALLOW_READ, 'warn', (int) $page->cmid, 25.0, 40.0)]);
+        }
+        $teacher = $this->create_enrolled($courses, 'editingteacher', ['lang' => 'en']);
+        $quiet = $this->create_enrolled(array_slice($courses, 0, 20), 'editingteacher', ['lang' => 'en']);
+
+        $sink = $this->redirectMessages();
+        $this->assertTrue(digest::send_for((int) $teacher->id, '2026-W40'));
+        $this->assertFalse(digest::send_for((int) $quiet->id, '2026-W40'), 'Without findings, no summary.');
+        $messages = $sink->get_messages();
+        $sink->close();
+
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('Course 21', $messages[0]->fullmessage);
+        $this->assertStringContainsString('Course 22', $messages[0]->fullmessage);
+        $this->assertStringNotContainsString(get_string('digest:more', 'local_datacurso_heatmap', 2), $messages[0]->fullmessage);
     }
 }

@@ -297,9 +297,11 @@ final class digest {
         if (!$user || $user->deleted || $user->suspended || get_user_preferences(self::PREF, null, $user) === $week) {
             return false;
         }
-        $courses = self::courses_for($user);
-        $more = max(0, count($courses) - self::MAX_COURSES);
-        $withfindings = self::courses_with_findings(array_slice($courses, 0, self::MAX_COURSES));
+        // Up to MAX_COURSES of the most recently opened courses that DO have findings, so findings
+        // in older courses are never dropped behind recent courses without any.
+        $withfindings = self::courses_with_findings(self::courses_for($user));
+        $more = max(0, count($withfindings) - self::MAX_COURSES);
+        $withfindings = array_slice($withfindings, 0, self::MAX_COURSES, true);
         if (!$withfindings) {
             return false;
         }
@@ -387,7 +389,7 @@ final class digest {
      *
      * @param \stdClass $user Recipient.
      * @param array $withfindings {@see self::courses_with_findings()} result.
-     * @param int $more Qualifying courses left out by {@see self::MAX_COURSES}.
+     * @param int $more Courses with findings left out by {@see self::MAX_COURSES}.
      * @return \core\message\message
      */
     private static function compose(\stdClass $user, array $withfindings, int $more): \core\message\message {
