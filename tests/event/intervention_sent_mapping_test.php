@@ -27,6 +27,8 @@ namespace local_datacurso_heatmap\event;
 final class intervention_sent_mapping_test extends \advanced_testcase {
     /**
      * The intervention row is not part of course backups, so its id is not mapped on restore.
+     *
+     * Case: MDL-INT-029.
      */
     public function test_objectid_is_not_mapped(): void {
         $this->assertSame(
@@ -38,6 +40,8 @@ final class intervention_sent_mapping_test extends \advanced_testcase {
 
     /**
      * The target activity id in `other` maps to the restored course module.
+     *
+     * Case: MDL-INT-029.
      */
     public function test_other_cmid_maps_to_course_module(): void {
         $mapping = intervention_sent::get_other_mapping();
