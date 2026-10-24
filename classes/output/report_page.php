@@ -748,9 +748,13 @@ final class report_page implements \renderable, \templatable {
         }
         $mincohort = config::min_cohort_size();
         $mode = \local_datacurso_heatmap\local\consent::mode() === 'objection' ? 'objection' : 'required';
-        $text = $excluded < $mincohort
-            ? get_string('privacy:excluded:' . $mode . ':few', 'local_datacurso_heatmap', $mincohort)
-            : get_string('privacy:excluded:' . $mode, 'local_datacurso_heatmap', $excluded);
+        if ($excluded < $mincohort) {
+            $text = get_string('privacy:excluded:' . $mode . ':few', 'local_datacurso_heatmap', $mincohort);
+        } else if ($excluded === 1) {
+            $text = get_string('privacy:excluded:' . $mode . ':one', 'local_datacurso_heatmap');
+        } else {
+            $text = get_string('privacy:excluded:' . $mode, 'local_datacurso_heatmap', $excluded);
+        }
         $remaining = count(\local_datacurso_heatmap\local\population::trackable_userids($courseid, $groupid));
         $emptyreport = $remaining < $mincohort;
         return [

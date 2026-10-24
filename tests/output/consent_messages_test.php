@@ -188,6 +188,46 @@ final class consent_messages_test extends \advanced_testcase {
     }
 
     /**
+     * One excluded student reads in the singular and several in the plural, in both modes and in
+     * both languages.
+     *
+     * Case: MDL-INT-050.
+     */
+    public function test_one_excluded_student_reads_in_the_singular(): void {
+        $this->setAdminUser();
+        // A minimum group size of 1 is the only case where an exact count of one is shown.
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $version = $this->create_consent_policy(true, 0);
+        $course = $this->getDataGenerator()->create_course();
+        $students = [];
+        for ($i = 0; $i < 3; $i++) {
+            $students[] = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+        $this->decline_policy((int) $version->get('id'), (int) $students[0]->id);
+        population::reset_cache();
+        $this->assertSame(
+            get_string('privacy:excluded:objection:one', 'local_datacurso_heatmap'),
+            report_page::privacy_note((int) $course->id, 0)['text']
+        );
+
+        $this->decline_policy((int) $version->get('id'), (int) $students[1]->id);
+        population::reset_cache();
+        $this->assertSame(
+            get_string('privacy:excluded:objection', 'local_datacurso_heatmap', 2),
+            report_page::privacy_note((int) $course->id, 0)['text']
+        );
+
+        foreach (['en' => 'One student is not included', 'es' => 'Un estudiante no se incluye'] as $lang => $start) {
+            $string = [];
+            include(__DIR__ . '/../../lang/' . $lang . '/local_datacurso_heatmap.php');
+            foreach (['objection', 'required'] as $mode) {
+                $this->assertStringStartsWith($start, $string['privacy:excluded:' . $mode . ':one'], "$lang $mode");
+            }
+        }
+    }
+
+    /**
      * The explanation that the report shows no figures because very few students consented is
      * given under the filters of every tab, without an exact small number.
      *
