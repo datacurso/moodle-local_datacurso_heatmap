@@ -36,6 +36,9 @@ final class periods_test extends \advanced_testcase {
 
     /**
      * H11: the period card names this tab's own maximum span.
+     *
+     * Case: MDL-UNIT-011.
+     * Case: MDL-UNIT-012.
      */
     public function test_period_card_states_the_tab_maximum(): void {
         $this->resetAfterTest();
@@ -55,6 +58,8 @@ final class periods_test extends \advanced_testcase {
     /**
      * The filter card already has its "Showing" heading: the summary under it must not repeat
      * "Showing:" again.
+     *
+     * Case: MDL-UNIT-023.
      */
     public function test_filter_card_summary_does_not_repeat_the_heading(): void {
         $this->resetAfterTest();
@@ -88,6 +93,8 @@ final class periods_test extends \advanced_testcase {
     /**
      * H08: the detail panel says which period its figures cover (the map's), since a finding can
      * describe another one.
+     *
+     * Case: MDL-UNIT-028.
      */
     public function test_detail_panel_names_its_period(): void {
         $this->resetAfterTest();
@@ -116,5 +123,52 @@ final class periods_test extends \advanced_testcase {
     private function renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('core');
+    }
+
+    /**
+     * A range longer than the tab maximum is cut to its last days and the tab says "Showing the
+     * last N days of the chosen range."; a range within the maximum shows no notice.
+     *
+     * Case: MDL-UNIT-012.
+     * Case: MDL-E2E-005.
+     */
+    public function test_clamped_range_shows_the_notice_and_a_short_range_does_not(): void {
+        $this->resetAfterTest();
+        $timezone = \core_date::get_user_timezone_object();
+        $today = new \DateTimeImmutable('today', $timezone);
+        $range = ['from' => 'a', 'to' => 'b'];
+        $presets = ['7' => $range, '30' => $range, 'all' => $range];
+        $labels = ['7' => '7', '30' => '30', 'all' => 'all'];
+
+        $long = report::date_filters(
+            $today->modify('-59 days')->format('Y-m-d'),
+            $today->format('Y-m-d'),
+            report::MAX_CALENDAR_RANGE_DAYS
+        );
+        $this->assertSame(31, (int) round(($long['end'] - $long['start']) / DAYSECS));
+        $context = filters_context::period_context('cal', 'calendar', $presets, $labels, $long, [], 2);
+        $this->assertTrue($context['rangeclamped']);
+        $this->assertSame(get_string('period:rangeclamped', 'local_datacurso_heatmap', 31), $context['clampednotice']);
+
+        $short = report::date_filters(
+            $today->modify('-9 days')->format('Y-m-d'),
+            $today->format('Y-m-d'),
+            report::MAX_CALENDAR_RANGE_DAYS
+        );
+        $context = filters_context::period_context('cal', 'calendar', $presets, $labels, $short, [], 2);
+        $this->assertFalse($context['rangeclamped']);
+        $this->assertSame('', $context['clampednotice']);
+    }
+
+    /**
+     * Malformed or reversed dates make the tab fall back to the last 30 days and say that the
+     * chosen dates were not valid, with a message that matches today's limits.
+     *
+     * Case: MDL-UNIT-012.
+     */
+    public function test_invalid_dates_are_announced_on_the_tab(): void {
+        $this->markTestSkipped('Pending in 1.0.2: an invalid date is silently replaced by the last 30 days and no '
+            . 'notice is shown; the planned notice still mentions a 366-day maximum.');
+        $this->assertStringNotContainsString('366', get_string('invaliddates', 'local_datacurso_heatmap'));
     }
 }

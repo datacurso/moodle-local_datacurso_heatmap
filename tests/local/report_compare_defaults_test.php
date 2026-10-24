@@ -29,6 +29,8 @@ namespace local_datacurso_heatmap\local;
 final class report_compare_defaults_test extends \advanced_testcase {
     /**
      * A 25-day range gets a 25-day "before" range ending the day before it starts.
+     *
+     * Case: MDL-UNIT-013.
      */
     public function test_default_range_is_the_equal_length_period_right_before_the_current_one(): void {
         $this->resetAfterTest();
@@ -41,6 +43,8 @@ final class report_compare_defaults_test extends \advanced_testcase {
 
     /**
      * A single-day range gets a single-day "before" range: the day right before it.
+     *
+     * Case: MDL-UNIT-013.
      */
     public function test_default_range_for_a_single_day_current_range(): void {
         $this->resetAfterTest();
@@ -53,6 +57,8 @@ final class report_compare_defaults_test extends \advanced_testcase {
 
     /**
      * The default range never overlaps the current one and always passes validation cleanly.
+     *
+     * Case: MDL-UNIT-013.
      */
     public function test_default_range_never_overlaps_the_current_range(): void {
         $this->resetAfterTest();
