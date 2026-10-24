@@ -157,6 +157,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Report-snapshots: an hourly merge bumps its course, and a snapshot of course A stays fresh.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_merge_on_course_b_keeps_course_a_snapshot_fresh(): void {
         global $DB;
@@ -207,6 +209,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Report-snapshots: a run with the snapshot layer on prebuilds a recently viewed, dirty course.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_run_prebuilds_recently_viewed_dirty_course(): void {
         global $DB;
@@ -227,6 +231,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Report-snapshots kill switch: no prebuild at all, and the aggregation itself is unchanged.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_run_with_kill_switch_never_prebuilds(): void {
         global $DB;
@@ -247,6 +253,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Re-running the aggregator over an already-merged range never double-counts.
+     *
+     * Case: MDL-INT-009.
      */
     public function test_rerun_same_batch_no_double_count(): void {
         global $DB;
@@ -274,6 +282,9 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * A row newer than the safety margin is left unmerged and does not advance the watermark.
+     *
+     * Case: MDL-INT-009.
+     * Case: MDL-E2E-001.
      */
     public function test_out_of_order_within_margin_skipped(): void {
         global $DB;
@@ -289,6 +300,9 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Once a skipped row ages past the safety margin, the next run merges it exactly once.
+     *
+     * Case: MDL-INT-009.
+     * Case: MDL-E2E-001.
      */
     public function test_out_of_order_picked_up_next_run(): void {
         global $DB;
@@ -325,6 +339,9 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Only genuine, non-anonymous, non-logged-in-as course_module views from a real course count.
+     *
+     * Case: MDL-INT-009.
+     * Case: MDL-INT-007.
      */
     public function test_logstore_filters(): void {
         global $DB;
@@ -376,6 +393,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * The report never queries the logstore directly: only aggregates and cache.
+     *
+     * Case: MDL-INT-009.
      */
     public function test_report_never_queries_logstore(): void {
         $source = file_get_contents(__DIR__ . '/../../classes/local/report.php');
@@ -384,6 +403,9 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * With the standard logstore disabled, its stage cleanly no-ops instead of erroring.
+     *
+     * Case: MDL-INT-018.
+     * Case: MDL-INT-053.
      */
     public function test_logstore_disabled_partial_notice(): void {
         global $DB;
@@ -405,6 +427,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * A shorter logstore retention than the requested range is detected for the partial notice.
+     *
+     * Case: MDL-INT-009.
      */
     public function test_logstore_lifetime_shorter_than_range(): void {
         $this->resetAfterTest();
@@ -420,6 +444,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Backfill from a zero watermark makes bounded progress per run and completes over several.
+     *
+     * Case: MDL-INT-009.
      */
     public function test_backfill_spans_multiple_runs(): void {
         global $DB;
@@ -467,6 +493,9 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Only closed hours are merged; distinct active users are correct.
+     *
+     * Case: MDL-INT-009.
+     * Case: MDL-INT-024.
      */
     public function test_hourly_distinct_and_open_hours_not_processed(): void {
         global $DB;
@@ -507,6 +536,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * A teacher's activity is excluded from the hourly active-user count.
+     *
+     * Case: MDL-INT-024.
      */
     public function test_hourly_excludes_viewreport_holders(): void {
         global $DB;
@@ -535,6 +566,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * A per-group row is written for the group a trackable active user belongs to.
+     *
+     * Case: MDL-INT-009.
      */
     public function test_hourly_writes_per_group_row(): void {
         global $DB;
@@ -703,6 +736,8 @@ final class aggregator_test extends \advanced_testcase {
      * Rageclick/deadclick raw events merge into `local_datacurso_heatmap_daily`'s
      * rageclicks/deadclicks columns, same idempotency
      * guarantees as every other counter merged by {@see aggregator::stage_raw()}.
+     *
+     * Case: MDL-INT-009.
      */
     public function test_frustration_events_merge_into_daily_counters(): void {
         global $DB;
@@ -735,6 +770,9 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * A visit updated after it was merged adds only what it gained since, and a rerun adds nothing.
+     *
+     * Case: MDL-INT-009.
+     * Case: MDL-INT-058.
      */
     public function test_updated_visit_merges_only_its_gain(): void {
         global $DB;
@@ -793,6 +831,9 @@ final class aggregator_test extends \advanced_testcase {
      * AND that activity has actually been ingested (never the wall clock alone) -- a single raw
      * event, safely inside the safety margin, both IS the return and pushes `wm_rawts` far enough
      * forward for this 8-day-old intervention's window to be considered fully ingested.
+     *
+     * Case: MDL-INT-030.
+     * Case: MDL-E2E-007.
      */
     public function test_close_interventions_marks_return_and_closes_expired_window(): void {
         global $DB;
@@ -826,6 +867,9 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * A recipient's return is marked while the window is still open, but nothing closes yet.
+     *
+     * Case: MDL-INT-030.
+     * Case: MDL-E2E-007.
      */
     public function test_intrecip_marked_returned_without_closing_when_window_still_open(): void {
         global $DB;
@@ -863,6 +907,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * No post-intervention activity at all: the window still closes (returnedcount 0), never stalls forever.
+     *
+     * Case: MDL-INT-030.
      */
     public function test_close_interventions_with_no_return_activity_closes_with_zero_returned(): void {
         global $DB;
@@ -900,6 +946,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Availability: a disabled course's logstore views are skipped by stage_log, others still merge.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_disabled_course_skipped_by_stage_log(): void {
         global $DB;
@@ -933,6 +981,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Availability: a disabled course's raw 'time' activity is excluded from the hourly merge.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_disabled_course_skipped_by_merge_hour_logstore_half(): void {
         global $DB;
@@ -966,6 +1016,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Availability: raw rows for a disabled course are still merged by stage_raw.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_disabled_course_raw_rows_still_merged(): void {
         global $DB;
@@ -986,6 +1038,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Availability: re-enabling a course after it was disabled resumes tracking without a backfill gap.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_reenabled_course_resumes_without_backfill(): void {
         global $DB;
@@ -1084,6 +1138,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * Activity on another activity of the course is not a return to the activity of the message.
+     *
+     * Case: MDL-INT-030.
      */
     public function test_return_requires_activity_on_the_intervention_activity(): void {
         $this->resetAfterTest();
@@ -1106,6 +1162,8 @@ final class aggregator_test extends \advanced_testcase {
 
     /**
      * A logged view of another activity is not a return; a view of the message's activity is.
+     *
+     * Case: MDL-INT-030.
      */
     public function test_logstore_return_requires_a_view_of_the_intervention_activity(): void {
         $this->resetAfterTest();
@@ -1177,6 +1235,8 @@ final class aggregator_test extends \advanced_testcase {
     /**
      * The merge reads and writes by batch: the number of queries does not grow with the number
      * of visits or of (user, activity, day) keys merged.
+     *
+     * Case: MDL-INT-009.
      */
     public function test_merge_queries_do_not_grow_with_volume(): void {
         $this->resetAfterTest();
@@ -1185,5 +1245,98 @@ final class aggregator_test extends \advanced_testcase {
         $counts = "small run: $small queries, large run: $large queries";
         $this->assertLessThan(60, $small, $counts);
         $this->assertLessThanOrEqual($small + 10, $large, $counts);
+    }
+
+    /**
+     * A return later than 7 days after the message is never counted, even when the cron that
+     * closes the follow-up runs late.
+     *
+     * Case: MDL-INT-030.
+     */
+    public function test_return_after_seven_days_is_not_counted_when_the_cron_runs_late(): void {
+        $this->markTestSkipped('Pending in 1.0.2: any return before the follow-up closes is counted, so a late cron '
+            . 'also counts returns after the 7 days.');
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled_stores', '', 'tool_log');
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_user();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $interventionid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => 0, 'criterion' => 'notviewed', 'criteriondata' => '{}',
+            'senderid' => $teacher->id, 'recipientcount' => 1, 'returnedcount' => null,
+            'timecreated' => time() - (10 * DAYSECS), 'closedat' => null,
+        ]);
+        $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
+            'interventionid' => $interventionid, 'userid' => $student->id, 'returnedat' => null,
+        ]);
+        // The student comes back 9 days after the message; the cron only runs now.
+        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 1]);
+
+        aggregator::run(time() + 5);
+
+        $intervention = $DB->get_record('local_datacurso_heatmap_interventions', ['id' => $interventionid]);
+        $this->assertSame(0, (int) $intervention->returnedcount);
+    }
+
+    /**
+     * Daily totals are grouped by UTC day: two visits on the same local evening that fall on both
+     * sides of UTC midnight land on two different daily rows, the documented known limit.
+     *
+     * Case: MDL-INT-052.
+     */
+    public function test_daily_totals_are_grouped_by_utc_day(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled_stores', '', 'tool_log');
+        $this->setTimezone('America/Bogota');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $midnight = (int) (floor((time() - 2 * DAYSECS) / DAYSECS) * DAYSECS);
+        $this->create_raw_logs($course, $student, [$midnight - 1800, $midnight + 1800]);
+        $local = \core_date::get_server_timezone_object();
+        $this->assertSame(
+            (new \DateTimeImmutable('@' . ($midnight - 1800)))->setTimezone($local)->format('Y-m-d'),
+            (new \DateTimeImmutable('@' . ($midnight + 1800)))->setTimezone($local)->format('Y-m-d'),
+            'both visits are on the same local day'
+        );
+
+        aggregator::run(time() + 5);
+
+        $days = $DB->get_fieldset_select(
+            'local_datacurso_heatmap_daily',
+            'day',
+            'courseid = :courseid AND userid = :userid',
+            ['courseid' => $course->id, 'userid' => $student->id]
+        );
+        $this->assertEqualsCanonicalizing([$midnight - DAYSECS, $midnight], array_map('intval', $days));
+    }
+
+    /**
+     * Without the scheduled tasks the site keeps saving visits, but the totals the report reads only
+     * receive them once the merge runs.
+     *
+     * Case: MDL-INT-037.
+     * Case: MDL-INT-009.
+     */
+    public function test_visits_are_kept_without_cron_and_merged_on_the_next_run(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled_stores', '', 'tool_log');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->create_raw_logs($course, $student, [time() - self::SAFETY_MARGIN - 60]);
+
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+
+        aggregator::run(time() + 5);
+
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]));
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_logs', ['courseid' => $course->id]));
     }
 }

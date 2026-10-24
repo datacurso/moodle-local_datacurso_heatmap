@@ -93,6 +93,8 @@ final class observer_test extends \advanced_testcase {
     /**
      * Course deletion cascades to daily and hourly aggregates, scoped to that course only, once the
      * background purge has run.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_course_deleted_cascades_to_daily_and_hourly(): void {
         global $DB;
@@ -125,6 +127,8 @@ final class observer_test extends \advanced_testcase {
 
     /**
      * Real course deletion dispatches the registered observer and preserves other courses.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_delete_course_removes_only_its_interactions(): void {
         global $DB;
@@ -183,6 +187,8 @@ final class observer_test extends \advanced_testcase {
      * Deleting a course never deletes its visits and daily rows inside the deletion itself: the
      * observer only queues the background purge, so the deletion page does not wait for it and no
      * single statement holds the tables locked.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_course_deleted_defers_the_bulk_purge(): void {
         global $DB;
@@ -206,6 +212,8 @@ final class observer_test extends \advanced_testcase {
     /**
      * The purge deletes by bounded batches and stops at its deadline; the task queues itself
      * again until nothing of the course is left.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_purge_runs_in_batches_until_done(): void {
         global $DB;
