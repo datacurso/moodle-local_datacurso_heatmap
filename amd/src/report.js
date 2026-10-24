@@ -27,9 +27,57 @@
  */
 
 /**
+ * Build the "new data" watcher of the refresh control: every `interval` ms it asks
+ * ajax/refresh_status.php for the course's data token (the last aggregation run and the course's
+ * last prepared view) and reloads the page as soon as the token differs from the one the page was
+ * rendered with, so the teacher never has to reload by hand. Stops after `maxtries` checks; a
+ * failed check just waits for the next one. A no-op without a status endpoint.
+ *
+ * @param {Object} config Init config: statusendpoint, token, interval, maxtries.
+ * @param {Object} button The refresh button (carries courseid and sesskey).
+ * @return {Function} Starts watching; calling it again while watching does nothing.
+ */
+const watchForNewData = (config, button) => {
+    let watching = false;
+    return () => {
+        if (watching || !config.statusendpoint) {
+            return;
+        }
+        watching = true;
+        const interval = config.interval || 15000;
+        const maxtries = config.maxtries || 40;
+        let tries = 0;
+        const check = async() => {
+            tries++;
+            try {
+                const response = await fetch(config.statusendpoint, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: new URLSearchParams({courseid: button.dataset.courseid, sesskey: button.dataset.sesskey}),
+                });
+                const payload = await response.json();
+                if (response.ok && payload.success && payload.token && payload.token !== config.token) {
+                    window.location.reload();
+                    return;
+                }
+            } catch (exception) {
+                // A failed check waits for the next one.
+            }
+            if (tries < maxtries) {
+                setTimeout(check, interval);
+            } else {
+                watching = false;
+            }
+        };
+        setTimeout(check, interval);
+    };
+};
+
+/**
  * Initialise the refresh control.
  *
- * @param {Object} config Localized labels for the refresh control's status text.
+ * @param {Object} config Localized labels for the refresh control's status text, plus the
+ *      status endpoint, data token, interval and maxtries of the "new data" watcher.
  */
 export const init = config => {
     const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
@@ -45,6 +93,11 @@ export const init = config => {
     const status = root.querySelector('[data-region="refresh-status"]');
     const labels = (config && config.labels) || {};
     let busy = false;
+    const watch = watchForNewData(config || {}, button);
+    // A view served while its data is updated in the background refreshes itself when it ends.
+    if (root.querySelector('[data-region="freshness-stale"]')) {
+        watch();
+    }
 
     button.addEventListener('click', async() => {
         if (busy) {
@@ -67,6 +120,7 @@ export const init = config => {
                 if (status) {
                     status.textContent = labels.refreshqueued || '';
                 }
+                watch();
             } else if (response.status === 429 && typeof payload.retryafter === 'number') {
                 if (status) {
                     status.textContent = (labels.refreshthrottled || '%d').replace('%d', String(payload.retryafter));

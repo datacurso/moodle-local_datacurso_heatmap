@@ -277,6 +277,12 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
         'refresherror' => get_string('refresherror', 'local_datacurso_heatmap'),
         'nodata' => get_string('nodata', 'local_datacurso_heatmap'),
     ],
+    // After "Refresh now", or while the data is updated in the background, the view reloads itself
+    // once the data token changes.
+    'statusendpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh_status.php'))->out(false),
+    'token' => \local_datacurso_heatmap\local\refresh::data_token($courseid),
+    'interval' => 15000,
+    'maxtries' => 40,
 ]]);
 if ($snapshotsavailable) {
     // Report snapshots: polls every per-tab "Calculando…" block and reloads once its build is

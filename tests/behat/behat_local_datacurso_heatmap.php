@@ -212,6 +212,17 @@ class behat_local_datacurso_heatmap extends behat_base {
     }
 
     /**
+     * Run one aggregation cycle now, as the cron run queued by "Refresh now" would.
+     *
+     * @Given /^the heatmap aggregation runs$/
+     */
+    public function the_heatmap_aggregation_runs(): void {
+        // A run in the same second as the page would keep the same data token.
+        \local_datacurso_heatmap\local\state::set('lastrun', time() - MINSECS);
+        \local_datacurso_heatmap\local\aggregator::run(time() + 30);
+    }
+
+    /**
      * Skip a scenario whose expected behaviour is a documented gap of the current release.
      *
      * @Given /^the heatmap case "(?P<case_string>[^"]+)" is still pending: (?P<reason_string>.+)$/

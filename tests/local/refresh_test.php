@@ -172,6 +172,37 @@ final class refresh_test extends \advanced_testcase {
     }
 
     /**
+     * The data token changes when an aggregation run ends or the course's views are prepared
+     * again, so the report knows when to show the new data by itself; the status endpoint returns
+     * it to the report's teachers only.
+     *
+     * Case: MDL-E2E-012.
+     */
+    public function test_data_token_changes_with_new_data(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $this->setUser($this->enrol_teacher($course));
+        state::set('lastrun', 1000);
+        $before = refresh::data_token($course->id);
+
+        state::set('lastrun', 2000);
+        $afterrun = refresh::data_token($course->id);
+        $this->assertNotSame($before, $afterrun);
+
+        course_revision::touch_viewed((int) $course->id);
+        $DB->set_field('local_datacurso_heatmap_crev', 'lastbuilt', 3000, ['courseid' => $course->id]);
+        course_revision::reset_cache();
+        $this->assertNotSame($afterrun, refresh::data_token($course->id));
+
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->setUser($student);
+        $this->expectException(\required_capability_exception::class);
+        refresh::data_token($course->id);
+    }
+
+    /**
      * Enrol a fresh user as a teacher (holder of `viewreport`, per db/access.php archetypes).
      *
      * @param \stdClass $course Course to enrol into.

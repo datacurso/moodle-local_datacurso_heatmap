@@ -108,6 +108,25 @@ final class ajax_endpoints_test extends \advanced_testcase {
     }
 
     /**
+     * Refresh status: a teacher gets the data token of the course, a student is denied without the
+     * reason being disclosed.
+     *
+     * Case: MDL-E2E-012.
+     */
+    public function test_refresh_status_answers_the_data_token(): void {
+        $this->setUser($this->teacher);
+        $response = $this->run_endpoint('ajax/refresh_status.php', ['courseid' => $this->course->id]);
+        $this->assertSame(200, $response['status'], $response['raw']);
+        $this->assertTrue($response['body']['success']);
+        $this->assertSame(refresh::data_token((int) $this->course->id), $response['body']['token']);
+
+        $this->setUser($this->student);
+        $response = $this->run_endpoint('ajax/refresh_status.php', ['courseid' => $this->course->id]);
+        $this->assertSame(403, $response['status']);
+        $this->assertSame('accessdenied', $response['body']['errorcode']);
+    }
+
+    /**
      * Refresh: a second request inside the throttle window answers 429 with a retry time.
      *
      * Case: MDL-INT-019.

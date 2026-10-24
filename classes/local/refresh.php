@@ -63,4 +63,16 @@ final class refresh {
         \core\task\manager::queue_adhoc_task(new \local_datacurso_heatmap\task\aggregate_now_adhoc(), true);
         return ['queued' => true, 'retryafter' => 0];
     }
+
+    /**
+     * A token of the data the report of a course shows: the last aggregation run and the last
+     * time the course's views were prepared. The report reloads itself when it changes.
+     *
+     * @param int $courseid Course id.
+     * @return string Opaque token.
+     */
+    public static function data_token(int $courseid): string {
+        require_capability('local/datacurso_heatmap:viewreport', \context_course::instance($courseid));
+        return state::get('lastrun', 0) . '-' . (int) course_revision::get($courseid)->lastbuilt;
+    }
 }
