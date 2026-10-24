@@ -320,7 +320,8 @@ final class legacy_adoption_test extends \advanced_testcase {
 
     /**
      * Adopted tables in the legacy layout end up exactly as db/install.xml defines them: the
-     * columns and redundant foreign-key indexes the current schema dropped are dropped too.
+     * columns and redundant foreign-key indexes the current schema dropped are dropped too, and
+     * the daily table gains its book chapter column inside its unique key.
      *
      * Case: MDL-INT-044.
      */
@@ -346,12 +347,26 @@ final class legacy_adoption_test extends \advanced_testcase {
                 $dbman->add_index($table, new \xmldb_index($indexfield, XMLDB_INDEX_NOTUNIQUE, [$indexfield]));
             }
         }
+        // The legacy daily table has no book chapter column, and its unique key leaves it out.
+        $legacydaily = new \xmldb_table(self::LEGACY . '_daily');
+        $dbman->drop_index($legacydaily, new \xmldb_index(
+            'courseid-day-cmid-chapterid-userid',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'day', 'cmid', 'chapterid', 'userid']
+        ));
+        $dbman->drop_field($legacydaily, new \xmldb_field('chapterid'));
+        $dbman->add_index($legacydaily, new \xmldb_index(
+            'courseid-day-cmid-userid',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'day', 'cmid', 'userid']
+        ));
         $this->make_legacy_registration(2026092900, ['flushinterval' => 45]);
 
         $this->assertSame(legacy_adoption::RESULT_ADOPTED, legacy_adoption::run());
 
         $this->assertSame([], $this->legacy_tables());
         $this->assertSame([], $this->schema_errors());
+        $this->assertSame(0, (int) $DB->get_field(self::CURRENT . '_daily', 'chapterid', []));
         $this->assertFalse($dbman->index_exists(
             new \xmldb_table(self::CURRENT . '_daily'),
             new \xmldb_index('courseid', XMLDB_INDEX_NOTUNIQUE, ['courseid'])

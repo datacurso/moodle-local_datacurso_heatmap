@@ -177,6 +177,7 @@ final class ingestor {
                 (!is_int($visit['seconds']) && !is_float($visit['seconds'])) ||
                 $visit['seconds'] < 0 || $visit['seconds'] > self::MAX_TIME_VALUE ||
                 (isset($visit['scroll']) && !is_int($visit['scroll']) && !is_float($visit['scroll'])) ||
+                (isset($visit['chapterid']) && (!is_int($visit['chapterid']) || $visit['chapterid'] < 0)) ||
                 (isset($visit['frustration']) && (!is_array($visit['frustration']) ||
                     !array_is_list($visit['frustration']) ||
                     count($visit['frustration']) > self::MAX_VISIT_FRUSTRATION))
@@ -192,6 +193,7 @@ final class ingestor {
                 'slot' => $slot,
                 'event_type' => $type,
                 'cmid' => $visit['cmid'],
+                'chapterid' => $visit['chapterid'] ?? 0,
                 'value' => $value,
             ];
             if ($kind !== null) {
@@ -248,6 +250,7 @@ final class ingestor {
         if (!$visits) {
             return 0;
         }
+        $visits = self::resolve_chapters($courseid, $visits);
 
         $factory = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap');
         $lock = $factory->get_lock('ingest-user-' . $USER->id, 2);
@@ -299,7 +302,7 @@ final class ingestor {
      *
      * @param int $courseid Validated course.
      * @param array[] $events Untrusted event arrays carrying `seq` and `slot`.
-     * @return array<string,array> Visit id => ['cmid' => ?int, 'segments' => [seq => totals]].
+     * @return array<string,array> Visit id => ['cmid' => ?int, 'chapterid' => int, 'segments' => [seq => totals]].
      */
     private static function fold_segments(int $courseid, array $events): array {
         global $USER;
@@ -322,7 +325,8 @@ final class ingestor {
             $seen[$key] = true;
 
             if (!isset($visits[$record->visitid])) {
-                $visits[$record->visitid] = ['cmid' => $record->cmid, 'segments' => []];
+                $visits[$record->visitid] = ['cmid' => $record->cmid, 'chapterid' => (int) ($event['chapterid'] ?? 0),
+                    'segments' => []];
             } else if ($visits[$record->visitid]['cmid'] !== $record->cmid) {
                 throw new \invalid_parameter_exception('Invalid heatmap visit.');
             }
@@ -339,6 +343,40 @@ final class ingestor {
                 $segment['deadclicks']++;
             }
             $visits[$record->visitid]['segments'][$seq] = $segment;
+        }
+        return $visits;
+    }
+
+    /**
+     * Keep a visit's book chapter only when it is a chapter of that visit's own book.
+     *
+     * The chapter comes from the browser, so it is untrusted: a chapter of another book, a deleted
+     * chapter or a chapter on an activity that is not a book is dropped (the visit is still kept,
+     * as time on the activity as a whole).
+     *
+     * @param int $courseid Validated course.
+     * @param array $visits Output of {@see self::fold_segments()}.
+     * @return array The same visits, each with a trusted chapter id (0 = none).
+     */
+    private static function resolve_chapters(int $courseid, array $visits): array {
+        global $DB, $USER;
+
+        $chapterids = array_values(array_unique(array_filter(array_column($visits, 'chapterid'))));
+        if (!$chapterids) {
+            return $visits;
+        }
+        $modules = get_fast_modinfo($courseid, $USER->id)->get_cms();
+        $bookofchapter = $DB->get_records_list('book_chapters', 'id', $chapterids, '', 'id, bookid');
+        foreach ($visits as $visitid => $visit) {
+            $chapterid = $visit['chapterid'];
+            if (!$chapterid) {
+                continue;
+            }
+            $cm = $visit['cmid'] !== null ? ($modules[$visit['cmid']] ?? null) : null;
+            $chapter = $bookofchapter[$chapterid] ?? null;
+            if (!$cm || $cm->modname !== 'book' || !$chapter || (int) $chapter->bookid !== (int) $cm->instance) {
+                $visits[$visitid]['chapterid'] = 0;
+            }
         }
         return $visits;
     }
@@ -378,7 +416,8 @@ final class ingestor {
             }
             $lastseq = $row ? (int) $row->lastseq : 0;
             ksort($visit['segments']);
-            $change = (object) ['row' => $row, 'cmid' => $visit['cmid'], 'seconds' => 0.0, 'scroll' => 0,
+            $change = (object) ['row' => $row, 'cmid' => $visit['cmid'], 'chapterid' => $visit['chapterid'], 'seconds' => 0.0,
+                'scroll' => 0,
                 'rageclicks' => 0, 'deadclicks' => 0, 'lastseq' => $lastseq];
             foreach ($visit['segments'] as $seq => $segment) {
                 if ($seq <= $lastseq) {
@@ -432,6 +471,7 @@ final class ingestor {
                 'courseid' => $courseid,
                 'userid' => $userid,
                 'cmid' => $change->cmid,
+                'chapterid' => $change->chapterid,
                 'visitid' => $visitid,
                 'lastseq' => $change->lastseq,
                 'seconds' => round($change->seconds, 2),

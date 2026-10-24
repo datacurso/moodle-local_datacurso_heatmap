@@ -32,7 +32,7 @@ This document is for developers and system administrators. It describes version 
 - the course module is visible to the user and not being deleted (`lib.php:67`),
 - the consent gate allows the user (`lib.php:71`).
 
-The server passes `courseid`, `cmid`, `userid` (only to key the browser-side copy described below), `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php`).
+The server passes `courseid`, `cmid`, `chapterid` (on a book page, the chapter on screen: the one in the page address, or the first visible chapter the book opens on; 0 elsewhere), `userid` (only to key the browser-side copy described below), `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php`).
 
 **What it records** (`amd/src/tracker.js`): one summary per page visit, never a row per gesture. Clicks are not recorded.
 
@@ -41,6 +41,7 @@ The server passes `courseid`, `cmid`, `userid` (only to key the browser-side cop
 | `visitid` | Random UUID created when the page loads |
 | `seq` | Segment number within the visit, from 1 |
 | `cmid` | The activity of the page, or null |
+| `chapterid` | Only on a book chapter page: the chapter on screen |
 | `seconds` | Whole active seconds measured in this segment. Time accrues only while the page is visible and focused, until `idle` ms after the last interaction (scroll, pointer press, key, or mouse movement, counted at most once per second), and a segment holds at most 3600 |
 | `scroll` | Deepest point reached so far, as the percentage of the page that has been on screen (0 to 100), or null when it did not grow since the previous segment. A page that fits the viewport counts as 100 |
 | `frustration` | Only when the `frustration` type is enabled: at most 20 readings per segment, each a `rageclick` (3 or more clicks within 1000 ms on the same non-interactive element inside `#region-main`, value = burst size up to 50) or a `deadclick` (value 1), with an `element_kind` from a closed list |
@@ -98,6 +99,8 @@ Read only when the consent switch is on (`classes/local/consent.php`). The plugi
 
 ### (e) Quiz, lesson and H5P durations
 
+A book keeps time and scroll per chapter. The ingestor keeps a visit's `chapterid` only when it is a chapter of that visit's own book (anything else is stored as 0, the book as a whole), and the merge writes a chapter visit to the daily row of that chapter instead of the book's `chapterid` 0 row. Adding up an activity's daily rows therefore still gives its totals, and every report that groups by activity and user reads the same figures as before. The report matrix adds, for a book, its figures per chapter (`report.php`, `compute_chapters_multi()`), which the detail panel lists.
+
 The active time of quizzes, lessons and H5P activities comes from Moodle's own durations, not from the browser tracker (`aggregator.php`, `DURATION_MODULES` and `stage_durations()`). Each merge run adds, on the UTC day they ended, finished quiz attempts (`{quiz_attempts}`, state `finished`, `preview = 0`, `timefinish - timestart`), completed lesson timers (`{lesson_timer}`, `completed = 1`, `lessontime - starttime`) and H5P attempts (`{h5pactivity_attempts}`, `duration > 0`). One duration counts for at most one day. The browser estimate of those activities is left out, and the first run starts at the browser-log watermark, so no time is counted twice. Consent and availability apply as in the other stages.
 
 ### (f) Submissions
@@ -149,8 +152,8 @@ All tables are created from `db/install.xml`. Only `logs`, `daily`, `intrecip` a
 
 | Table | One row is | Key columns | Retention | Written by | Read by |
 |---|---|---|---|---|---|
-| `local_datacurso_heatmap_logs` | One page visit, updated in place | `courseid`, `userid`, `cmid`, `visitid` (unique per user), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, merged counters, `timecreated`, `timemodified` (server times) | `retentiondays` (default 14) after the last update, only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
-| `local_datacurso_heatmap_daily` | One user, one course module (0 = course page), one UTC day | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; unique (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (default 365) | `aggregator` | report, findings, calendar trend, institutional build, follow-ups, privacy provider |
+| `local_datacurso_heatmap_logs` | One page visit, updated in place | `courseid`, `userid`, `cmid`, `chapterid` (book chapter, 0 = none), `visitid` (unique per user), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, merged counters, `timecreated`, `timemodified` (server times) | `retentiondays` (default 14) after the last update, only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
+| `local_datacurso_heatmap_daily` | One user, one course module (0 = course page), one UTC day | `courseid`, `cmid`, `chapterid` (book chapter, 0 = the activity as a whole), `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; unique (`courseid`, `day`, `cmid`, `chapterid`, `userid`) | `aggretentiondays` (default 365) | `aggregator` | report, findings, calendar trend, institutional build, follow-ups, privacy provider |
 | `local_datacurso_heatmap_hourly` | One course or group, one closed UTC hour, with activity | `courseid`, `groupid` (0 = whole course), `hourstart`, `activeusers` | `aggretentiondays` | `aggregator` | 7x24 calendar |
 | `local_datacurso_heatmap_state` | One named value | `name` (unique), `value`. Names include `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Kept | aggregator, purge, digest, institutional | Same, health panel |
 | `local_datacurso_heatmap_snap` | One prebuilt view payload | `courseid`, `groupid`, `viewkey`, `variant` (timezone, or timezone and language for findings), window, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, refused above 1 MB), `builtat` | Custom-range rows: 1 day. Other teacher rows: deleted when the course was not viewed for 2 x `snapshotkeepdays`. `inst:*` rows: by the institutional build | `snapshot`, `snapshot_builder`, institutional builder | Report, exports, digest, institutional build |

@@ -11,6 +11,7 @@
 - The report refreshes itself once the data requested with "Refresh now" is ready
 - The consent policy picker has a "Manage policies" link to Moodle's policy administration
 - Every download shows the data age in its filters section, with the same text as the screen
+- A book keeps active time and scroll depth per chapter, and its detail panel lists each chapter with its readers, average time and typical scroll depth (the plugin must be reinstalled: the visit and daily tables gain a chapter column)
 
 ### Changed
 

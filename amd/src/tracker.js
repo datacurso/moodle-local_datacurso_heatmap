@@ -52,6 +52,8 @@ export const init = config => {
     }
     initialized = true;
     const currentcm = Number(config.cmid) || null;
+    // The book chapter on screen, when this page is one; the server checks it belongs to the book.
+    const currentchapter = Number.isInteger(config.chapterid) && config.chapterid > 0 ? config.chapterid : null;
     const interval = Number.isFinite(config.interval) && config.interval > 0 ? config.interval : INTERVAL;
     const idle = Number.isFinite(config.idle) && config.idle > 0 ? config.idle : IDLE;
     const types = new Set(Array.isArray(config.types) ? config.types : ['scroll', 'time']);
@@ -342,7 +344,8 @@ export const init = config => {
             last.frustration.push(...readings);
         } else if (pending.length < MAX_PENDING) {
             seq += 1;
-            pending.push({visitid, seq, cmid: currentcm, seconds: whole, scroll, frustration: readings, sent: false});
+            pending.push({visitid, seq, cmid: currentcm, chapterid: currentchapter, seconds: whole, scroll,
+                frustration: readings, sent: false});
         } else {
             // Keep measuring in the open segment until a pending one is acknowledged.
             return;
@@ -352,7 +355,8 @@ export const init = config => {
         readings = [];
     };
 
-    // The wire shape of one segment: no internal flags, no empty frustration list.
+    // The wire shape of one segment: no internal flags, no empty frustration list, and a chapter
+    // only on a book chapter page.
     const summary = segment => {
         const wire = {
             visitid: segment.visitid,
@@ -361,6 +365,9 @@ export const init = config => {
             seconds: segment.seconds,
             scroll: segment.scroll,
         };
+        if (segment.chapterid) {
+            wire.chapterid = segment.chapterid;
+        }
         if (segment.frustration.length) {
             wire.frustration = segment.frustration;
         }
@@ -440,6 +447,7 @@ export const init = config => {
                             visitid: segment.visitid,
                             seq: segment.seq,
                             cmid: Number.isInteger(segment.cmid) ? segment.cmid : null,
+                            chapterid: Number.isInteger(segment.chapterid) && segment.chapterid > 0 ? segment.chapterid : null,
                             seconds: segment.seconds,
                             scroll: Number.isFinite(segment.scroll) ? segment.scroll : null,
                             frustration: Array.isArray(segment.frustration) ? segment.frustration : [],

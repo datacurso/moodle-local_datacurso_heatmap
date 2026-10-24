@@ -32,7 +32,7 @@ Este documento es para desarrolladores y administradores de sistemas. Describe l
 - el módulo es visible para el usuario y no se está borrando (`lib.php:67`),
 - el control de consentimiento permite al usuario (`lib.php:71`).
 
-El servidor pasa `courseid`, `cmid`, `userid` (solo para identificar la copia en el navegador que se describe abajo), `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php`).
+El servidor pasa `courseid`, `cmid`, `chapterid` (en la página de un libro, el capítulo en pantalla: el de la dirección de la página o el primer capítulo visible con el que abre el libro; 0 en las demás), `userid` (solo para identificar la copia en el navegador que se describe abajo), `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php`).
 
 **Qué registra** (`amd/src/tracker.js`): un resumen por visita a la página, nunca una fila por gesto. Los clics no se registran.
 
@@ -41,6 +41,7 @@ El servidor pasa `courseid`, `cmid`, `userid` (solo para identificar la copia en
 | `visitid` | UUID aleatorio creado al cargar la página |
 | `seq` | Número de segmento dentro de la visita, desde 1 |
 | `cmid` | La actividad de la página, o nulo |
+| `chapterid` | Solo en la página de un capítulo de libro: el capítulo en pantalla |
 | `seconds` | Segundos activos enteros medidos en este segmento. El tiempo se acumula solo con la página visible y con foco, hasta `idle` ms después de la última interacción (scroll, pulsación del puntero, tecla o movimiento del mouse, contado como máximo una vez por segundo), y un segmento tiene como máximo 3600 |
 | `scroll` | Punto más profundo alcanzado hasta el momento, como porcentaje de la página que estuvo en pantalla (0 a 100), o nulo si no creció desde el segmento anterior. Una página que entra entera en pantalla cuenta como 100 |
 | `frustration` | Solo con el tipo `frustration` habilitado: como máximo 20 lecturas por segmento, cada una un `rageclick` (3 o más clics en menos de 1000 ms sobre el mismo elemento no interactivo dentro de `#region-main`, valor = tamaño de la ráfaga hasta 50) o un `deadclick` (valor 1), con un `element_kind` de una lista cerrada |
@@ -98,6 +99,8 @@ Se lee solo con el consentimiento activado (`classes/local/consent.php`). El plu
 
 ### (e) Duraciones de cuestionarios, lecciones y H5P
 
+Un libro guarda el tiempo y el scroll por capítulo. El ingestor conserva el `chapterid` de una visita solo si es un capítulo del propio libro de esa visita (cualquier otro se guarda como 0, el libro entero), y la combinación escribe la visita de un capítulo en la fila diaria de ese capítulo en lugar de la fila `chapterid` 0 del libro. Por eso sumar las filas diarias de una actividad sigue dando sus totales, y todos los reportes que agrupan por actividad y usuario leen las mismas cifras que antes. La matriz del reporte agrega, para un libro, sus cifras por capítulo (`report.php`, `compute_chapters_multi()`), que el panel de detalle lista.
+
 El tiempo activo de los cuestionarios, las lecciones y las actividades H5P sale de las duraciones propias de Moodle, no del tracker del navegador (`aggregator.php`, `DURATION_MODULES` y `stage_durations()`). Cada ejecución de la combinación suma, en el día UTC en que terminaron, los intentos de cuestionario terminados (`{quiz_attempts}`, estado `finished`, `preview = 0`, `timefinish - timestart`), los temporizadores de lección completados (`{lesson_timer}`, `completed = 1`, `lessontime - starttime`) y los intentos de H5P (`{h5pactivity_attempts}`, `duration > 0`). Una duración cuenta como máximo un día. La estimación del navegador para esas actividades se deja afuera, y la primera ejecución empieza en la marca de agua del log del navegador, así que ningún tiempo se cuenta dos veces. El consentimiento y la disponibilidad se aplican igual que en las otras etapas.
 
 ### (f) Entregas
@@ -149,8 +152,8 @@ Todas las tablas se crean desde `db/install.xml`. Solo `logs`, `daily`, `intreci
 
 | Tabla | Una fila es | Columnas clave | Retención | La escribe | La lee |
 |---|---|---|---|---|---|
-| `local_datacurso_heatmap_logs` | Una visita a una página, actualizada en su lugar | `courseid`, `userid`, `cmid`, `visitid` (único por usuario), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, contadores ya combinados, `timecreated`, `timemodified` (horas del servidor) | `retentiondays` (por defecto 14) desde la última actualización, solo después de combinada | `ingestor` | `aggregator`, proveedor de privacidad, `purge_logs` |
-| `local_datacurso_heatmap_daily` | Un usuario, un módulo (0 = página del curso), un día UTC | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; único (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (por defecto 365) | `aggregator` | reporte, hallazgos, tendencia del calendario, construcción institucional, seguimientos, proveedor de privacidad |
+| `local_datacurso_heatmap_logs` | Una visita a una página, actualizada en su lugar | `courseid`, `userid`, `cmid`, `chapterid` (capítulo de libro, 0 = ninguno), `visitid` (único por usuario), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, contadores ya combinados, `timecreated`, `timemodified` (horas del servidor) | `retentiondays` (por defecto 14) desde la última actualización, solo después de combinada | `ingestor` | `aggregator`, proveedor de privacidad, `purge_logs` |
+| `local_datacurso_heatmap_daily` | Un usuario, un módulo (0 = página del curso), un día UTC | `courseid`, `cmid`, `chapterid` (capítulo de libro, 0 = la actividad entera), `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; único (`courseid`, `day`, `cmid`, `chapterid`, `userid`) | `aggretentiondays` (por defecto 365) | `aggregator` | reporte, hallazgos, tendencia del calendario, construcción institucional, seguimientos, proveedor de privacidad |
 | `local_datacurso_heatmap_hourly` | Un curso o grupo, una hora UTC cerrada, con actividad | `courseid`, `groupid` (0 = todo el curso), `hourstart`, `activeusers` | `aggretentiondays` | `aggregator` | Calendario 7×24 |
 | `local_datacurso_heatmap_state` | Un valor con nombre | `name` (único), `value`. Entre los nombres: `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Se conserva | agregación, purga, resumen, institucional | Los mismos, panel de salud |
 | `local_datacurso_heatmap_snap` | Una vista preparada | `courseid`, `groupid`, `viewkey`, `variant` (zona horaria, o zona horaria e idioma para hallazgos), ventana, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, se rechaza por encima de 1 MB), `builtat` | Filas de rango personalizado: 1 día. Otras filas de docentes: se borran cuando el curso no se vio durante 2 × `snapshotkeepdays`. Filas `inst:*`: las maneja la construcción institucional | `snapshot`, `snapshot_builder`, constructor institucional | Reporte, exportaciones, resumen, construcción institucional |

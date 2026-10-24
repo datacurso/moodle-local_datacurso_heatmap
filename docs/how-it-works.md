@@ -74,7 +74,7 @@ The map shows the course sections and their activities, built from the course st
 
 The first step is always a real zero. An activity with no data at all is drawn with a separate pattern, and so is an activity with views but no measured time on the Time on task metric ("No data", never "0 min"). Reach, time and scroll depth go from dark green to deep orange. Frustration has its own light-to-dark red scale, because more frustration is a worse result: the more intense the red, the worse. The legend says so when Frustration is selected.
 
-Clicking an activity opens a detail panel with its reach, average time, how many students have not opened it yet, a comparison between the high grades and at risk levels (only when both levels are large enough to show; when the course has no course total, it says there are no grade levels to compare), the trend against the period of the same length right before the map period, related findings and, for users who can send them, the follow-up message history and button.
+Clicking an activity opens a detail panel with its reach, average time, how many students have not opened it yet, a comparison between the high grades and at risk levels (only when both levels are large enough to show; when the course has no course total, it says there are no grade levels to compare), the trend against the period of the same length right before the map period, for a book its chapters, related findings and, for users who can send them, the follow-up message history and button.
 
 ### Activity per hour
 
@@ -108,6 +108,7 @@ How the tracker measures time and frustration:
 
 - **Active time** only counts while the page is visible and the window has focus, and stops 30 seconds after the student's last click, key press, pointer press or scroll (the idle timeout can be changed). A single sending reports at most one hour of time.
 - **Quizzes, lessons and H5P** take their active time from Moodle's own durations instead: a finished quiz attempt, a completed lesson and an H5P attempt, on the day they ended.
+- **A book** keeps its active time and scroll depth per chapter. The book's own figures still cover the whole book, and its detail panel lists each visible chapter with how many students read it, their average time and the median of their deepest scroll.
 - **Scroll depth** is the highest percentage of the page reached. It is sent only when it goes up.
 - **Rage click:** three or more clicks within one second on the same element, inside the main content area, when that element is not interactive. A burst is reported once, and its clicks are not also counted as dead clicks.
 - **Dead click:** a single click, inside the main content area, on an element that looks clickable (a link, button, form field, widget role or pointer cursor) but is not interactive (not a link with an address, an enabled button or form field, a label, a summary, an element with a button, link, tab or menu item role, an element with an onclick attribute or a non-negative tabindex).

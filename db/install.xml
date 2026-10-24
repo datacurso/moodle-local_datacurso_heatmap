@@ -9,6 +9,7 @@
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NULL = course page"/>
+        <FIELD NAME="chapterid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Book chapter the visit was on; 0 = not a book chapter"/>
         <FIELD NAME="visitid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Client visit UUID; an event of the previous tracker format keeps its own event UUID here"/>
         <FIELD NAME="lastseq" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Highest visit segment applied; a resent segment at or below it changes nothing"/>
         <FIELD NAME="seconds" TYPE="number" LENGTH="10" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Active seconds measured in the visit"/>
@@ -35,6 +36,7 @@
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 = course page, never NULL so the unique key stays enforceable cross-DB"/>
+        <FIELD NAME="chapterid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Book chapter of the measured time and scroll; 0 = the activity as a whole (every view, and every non-book activity)"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="day" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Midnight UTC as a unix timestamp"/>
         <FIELD NAME="clicks" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
@@ -49,7 +51,7 @@
         <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id" COMMENT="Privacy lookups by user; the course is covered by the unique index below"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="courseid-day-cmid-userid" UNIQUE="true" FIELDS="courseid, day, cmid, userid" COMMENT="Perf P0 (2026092800): same 4-column merge-lookup/idempotency-guard key as the old courseid-cmid-userid-day index, reordered so courseid (equality) then day (range) lead -- MariaDB can then use it directly for the report matrix's courseid+day-range query (report::compute_matrix()/compute_data(), findings::low_scroll()), instead of sometimes preferring the single-column userid FK-support index the way it did with the old column order. No separate courseid-day index is needed any more: it is now a strict prefix of this one."/>
+        <INDEX NAME="courseid-day-cmid-chapterid-userid" UNIQUE="true" FIELDS="courseid, day, cmid, chapterid, userid" COMMENT="Merge-lookup and idempotency key of the daily aggregates. courseid (equality) then day (range) lead, so the report matrix's courseid+day-range scans use it directly; a book keeps one row per chapter next to its chapterid 0 row"/>
         <INDEX NAME="day" UNIQUE="false" FIELDS="day" COMMENT="Retention purge scans across all courses, with no courseid predicate"/>
       </INDEXES>
     </TABLE>

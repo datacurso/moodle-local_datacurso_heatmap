@@ -437,7 +437,46 @@ final class ingestor_visit_test extends \advanced_testcase {
      * Case: MDL-INT-041.
      */
     public function test_book_time_is_kept_per_chapter(): void {
-        $this->markTestSkipped('Pending in 1.0.2: a book is treated as a single page; keeping time and depth per '
-            . 'chapter needs a schema change.');
+        $generator = $this->getDataGenerator();
+        $book = $generator->create_module('book', ['course' => $this->course->id]);
+        $bookgenerator = $generator->get_plugin_generator('mod_book');
+        $first = $bookgenerator->create_chapter(['bookid' => $book->id]);
+        $second = $bookgenerator->create_chapter(['bookid' => $book->id]);
+        $otherbook = $generator->create_module('book', ['course' => $this->course->id]);
+        $foreign = $bookgenerator->create_chapter(['bookid' => $otherbook->id]);
+        $visits = [
+            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000011', 'chapterid' => (int) $first->id, 'seconds' => 40],
+            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000012', 'chapterid' => (int) $second->id, 'seconds' => 20],
+            // A chapter of another book is never credited to this one.
+            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000013', 'chapterid' => (int) $foreign->id, 'seconds' => 10],
+        ];
+        foreach ($visits as $index => $visit) {
+            $visits[$index] = $this->visit(1, $visit + ['cmid' => (int) $book->cmid]);
+        }
+        // A page that is not a book never carries a chapter.
+        $visits[] = $this->visit(1, ['chapterid' => (int) $first->id, 'seconds' => 5]);
+
+        $this->assertSame(4, ingestor::save_visits($this->course->id, $visits));
+
+        $chapters = [];
+        foreach ($this->rows() as $row) {
+            $chapters[$row->visitid] = (int) $row->chapterid;
+        }
+        $this->assertSame([
+            'cccccccc-cccc-4ccc-8ccc-000000000011' => (int) $first->id,
+            'cccccccc-cccc-4ccc-8ccc-000000000012' => (int) $second->id,
+            'cccccccc-cccc-4ccc-8ccc-000000000013' => 0,
+            self::VISITID => 0,
+        ], $chapters);
+    }
+
+    /**
+     * A chapter that is not a whole number rejects the visit like any other malformed field.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_malformed_chapter_is_rejected(): void {
+        $this->expectException(\invalid_parameter_exception::class);
+        ingestor::save_visits($this->course->id, [$this->visit(1, ['chapterid' => '7'])]);
     }
 }

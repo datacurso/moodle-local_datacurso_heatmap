@@ -89,6 +89,44 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * A book page tells the tracker which chapter is on screen: the one in its address, or the
+     * first visible chapter the book opens on when the address names none. Any other activity
+     * page sends no chapter.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_tracker_receives_the_book_chapter_on_screen(): void {
+        global $PAGE, $COURSE;
+        [$course, $pagemod, $student] = $this->prepare();
+        $book = $this->getDataGenerator()->create_module('book', ['course' => $course->id]);
+        $bookgenerator = $this->getDataGenerator()->get_plugin_generator('mod_book');
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'pagenum' => 1, 'hidden' => 1]);
+        $firstvisible = $bookgenerator->create_chapter(['bookid' => $book->id, 'pagenum' => 2]);
+        $last = $bookgenerator->create_chapter(['bookid' => $book->id, 'pagenum' => 3]);
+        $this->setUser($student);
+        $modinfo = get_fast_modinfo($course);
+        $COURSE = $course;
+
+        $render = function (\cm_info $cm, string $pagetype, array $params): string {
+            global $PAGE;
+            $PAGE = new \moodle_page();
+            $PAGE->set_context(\context_module::instance($cm->id));
+            $PAGE->set_pagelayout('incourse');
+            $PAGE->set_pagetype($pagetype);
+            $PAGE->set_cm($cm, $cm->get_course());
+            $PAGE->set_url('/mod/' . $cm->modname . '/view.php', ['id' => $cm->id] + $params);
+            local_datacurso_heatmap_inject_tracker();
+            return $PAGE->requires->get_end_code();
+        };
+
+        $bookcm = $modinfo->get_cm($book->cmid);
+        $code = $render($bookcm, 'mod-book-view', ['chapterid' => $last->id]);
+        $this->assertStringContainsString('"chapterid":' . $last->id, $code);
+        $this->assertStringContainsString('"chapterid":' . $firstvisible->id, $render($bookcm, 'mod-book-view', []));
+        $this->assertStringContainsString('"chapterid":0', $render($modinfo->get_cm($pagemod->cmid), 'mod-page-view', []));
+    }
+
+    /**
      * A course-view-* overview page never queues the tracker.
      *
      * Case: MDL-INT-006.

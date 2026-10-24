@@ -52,6 +52,29 @@ final class schema_test extends \advanced_testcase {
     }
 
     /**
+     * A book keeps its figures per chapter: the visit and the daily aggregate both carry the
+     * chapter (0 = none), and the daily unique key tells chapters apart.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_visits_and_daily_aggregates_carry_the_book_chapter(): void {
+        global $DB;
+        $dbman = $DB->get_manager();
+        foreach (['local_datacurso_heatmap_logs', 'local_datacurso_heatmap_daily'] as $table) {
+            $this->assertTrue($dbman->field_exists($table, 'chapterid'), "$table.chapterid");
+            $this->assertEquals(0, $DB->get_columns($table)['chapterid']->default_value, "$table.chapterid default");
+        }
+        $this->assertTrue($dbman->index_exists(
+            new \xmldb_table('local_datacurso_heatmap_daily'),
+            new \xmldb_index(
+                'courseid-day-cmid-chapterid-userid',
+                XMLDB_INDEX_UNIQUE,
+                ['courseid', 'day', 'cmid', 'chapterid', 'userid']
+            )
+        ));
+    }
+
+    /**
      * Data nobody reads is not stored: the per-kind frustration table, the element selector and
      * the columns no report, download or task reads.
      */

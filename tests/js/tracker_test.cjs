@@ -174,6 +174,35 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.doesNotMatch(body.get('visits'), /click/);
     });
 
+    test(name + ': a book chapter page sends its chapter; other pages send none', async () => {
+        const book = harness(code, amd);
+        book.init({cmid: 11, chapterid: 5});
+        await book.tick(60000);
+        assert.equal(book.visits(0)[0].chapterid, 5);
+
+        const page = harness(code, amd);
+        page.init({cmid: 12, chapterid: 0});
+        await page.tick(60000);
+        assert.equal('chapterid' in page.visits(0)[0], false);
+    });
+
+    test(name + ': a stored book chapter summary keeps its chapter on the next visit', async () => {
+        const map = new Map();
+        const first = harness(code, amd);
+        first.context.window.localStorage = fakeStorage(map);
+        first.context.navigator.onLine = false;
+        first.context.fetch = offlineFetch(first);
+        first.init({cmid: 11, chapterid: 5, userid: 5});
+        await first.tick(20000);
+        first.event('window', 'pagehide');
+
+        const next = harness(code, amd);
+        next.context.window.localStorage = fakeStorage(map);
+        next.init({cmid: 12, userid: 5});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(next.visits(0).map(v => [v.cmid, v.chapterid]), [[11, 5]]);
+    });
+
     test(name + ': the course page (no cmid) is summarised without an activity', async () => {
         const h = harness(code, amd);
         h.init({cmid: 0});

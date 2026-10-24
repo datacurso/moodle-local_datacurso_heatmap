@@ -389,6 +389,7 @@ final class report_page implements \renderable, \templatable {
                     $interventionhistorybycmid[$cmid] ?? [],
                     $nextallowedbycmid[$cmid] ?? 0
                 );
+                $exported['detail'] += $this->export_chapters($cmid, $matrix['metrics'][$cmid] ?? null);
                 $cms[$cmid] = $exported;
             }
         }
@@ -1772,6 +1773,61 @@ final class report_page implements \renderable, \templatable {
             'interventionhistory' => $interventionhistory,
             'hasinterventionhistory' => (bool) $interventionhistory,
         ];
+    }
+
+    /**
+     * A book's chapter list for its detail panel: every visible chapter in book order (and a
+     * hidden one only when it has data), each with one pre-formatted line of its own figures.
+     *
+     * @param int $cmid Course module id.
+     * @param ?array $row This cm's {@see report::matrix()} row, or null when it has no data.
+     * @return array{chapters: array, haschapters: bool} Chapters as `title` and `text`; empty for
+     *      anything that is not a book.
+     */
+    private function export_chapters(int $cmid, ?array $row): array {
+        global $DB;
+        $cm = get_fast_modinfo($this->course)->cms[$cmid] ?? null;
+        if (!$cm || $cm->modname !== 'book') {
+            return ['chapters' => [], 'haschapters' => false];
+        }
+        $figures = $row['chapters'] ?? [];
+        $context = \context_module::instance($cmid);
+        $chapters = [];
+        $records = $DB->get_records('book_chapters', ['bookid' => $cm->instance], 'pagenum ASC, id ASC', 'id, title, hidden');
+        foreach ($records as $chapter) {
+            $chapterfigures = $figures[(int) $chapter->id] ?? null;
+            if ($chapter->hidden && !$chapterfigures) {
+                continue;
+            }
+            $chapters[] = [
+                'title' => format_string($chapter->title, true, ['context' => $context]),
+                'text' => self::chapter_text($chapterfigures),
+            ];
+        }
+        return ['chapters' => $chapters, 'haschapters' => (bool) $chapters];
+    }
+
+    /**
+     * One chapter's figures as a short line: readers, average time and typical scroll depth.
+     *
+     * @param ?array $figures The chapter's figures from {@see report::matrix()}, null when nobody read it.
+     * @return string
+     */
+    private static function chapter_text(?array $figures): string {
+        $readers = (int) ($figures['readers'] ?? 0);
+        if (!$readers) {
+            return get_string('detail:chapternotread', 'local_datacurso_heatmap');
+        }
+        $parts = [self::counted('detail:chapterreaders', $readers)];
+        if ((float) $figures['seconds'] > 0) {
+            $average = report::format_duration((int) round((float) $figures['seconds'] / $readers));
+            $parts[] = get_string('detail:chaptertime', 'local_datacurso_heatmap', $average);
+        }
+        if ((int) ($figures['scrollreach'] ?? 0) > 0) {
+            $scroll = (int) max(0, min(100, round((float) $figures['scroll'])));
+            $parts[] = get_string('detail:chapterscroll', 'local_datacurso_heatmap', $scroll);
+        }
+        return implode(' · ', $parts);
     }
 
     /**

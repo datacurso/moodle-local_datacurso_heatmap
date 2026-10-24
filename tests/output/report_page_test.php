@@ -685,6 +685,56 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * A book's detail panel lists its visible chapters in book order, each with how many students
+     * read it, their average time and the typical scroll depth; a chapter nobody read says so.
+     * Other activities have no chapter list.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_book_detail_lists_its_chapters_with_their_own_figures(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $book = $generator->create_module('book', ['course' => $course->id]);
+        $page = $generator->create_module('page', ['course' => $course->id]);
+        $bookgenerator = $generator->get_plugin_generator('mod_book');
+        $intro = $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Intro', 'pagenum' => 1]);
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Unread', 'pagenum' => 2]);
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Hidden', 'pagenum' => 3, 'hidden' => 1]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $now = time();
+        foreach ([[$book->cmid, (int) $intro->id, 90, 80], [$page->cmid, 0, 30, 50]] as [$cmid, $chapterid, $seconds, $scroll]) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $cmid, 'chapterid' => $chapterid, 'userid' => $student->id,
+                'day' => $now - ($now % DAYSECS), 'seconds' => $seconds, 'maxscroll' => $scroll, 'views' => 1,
+            ]);
+        }
+
+        $reportpage = new report_page($course, 'alcance', 'all', 0, $this->base_extra($now - 60, $now + 60));
+        $context = $reportpage->export_for_template($this->get_renderer());
+
+        $details = [];
+        foreach ($context['sections'][0]['children'] as $cm) {
+            $details[$cm['name']] = $cm['detail'];
+        }
+        $bookdetail = $details[$book->name];
+        $this->assertTrue($bookdetail['haschapters']);
+        $this->assertSame(['Intro', 'Unread'], array_column($bookdetail['chapters'], 'title'));
+        $duration = report::format_duration(90);
+        $this->assertSame(implode(' · ', [
+            get_string('detail:chapterreadersone', 'local_datacurso_heatmap'),
+            get_string('detail:chaptertime', 'local_datacurso_heatmap', $duration),
+            get_string('detail:chapterscroll', 'local_datacurso_heatmap', 80),
+        ]), $bookdetail['chapters'][0]['text']);
+        $this->assertSame(get_string('detail:chapternotread', 'local_datacurso_heatmap'), $bookdetail['chapters'][1]['text']);
+        $this->assertFalse($details[$page->name]['haschapters']);
+        $this->assertSame([], $details[$page->name]['chapters']);
+    }
+
+    /**
      * "Same colour = same meaning regardless of the dates": the "tiempo" metric's colour bucket must depend ONLY on
      * its own fixed, absolute
      * minute thresholds -- never on the current range's own observed maximum. Two cms with the SAME

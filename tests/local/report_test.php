@@ -479,6 +479,48 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
+     * A book's matrix row carries its figures per chapter (total time, students measured, median
+     * deepest scroll), and the book's own totals still add every chapter up.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_matrix_keeps_book_figures_per_chapter(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $book = $this->getDataGenerator()->create_module('book', ['course' => $course->id]);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $first = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $second = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $day = intdiv(time(), DAYSECS) * DAYSECS;
+        $rows = [
+            [$first, $book->cmid, 0, 0, 0, 2],
+            [$first, $book->cmid, 11, 120, 80, 0],
+            [$first, $book->cmid, 12, 60, 40, 0],
+            [$second, $book->cmid, 11, 60, 100, 0],
+            [$second, $page->cmid, 0, 30, 50, 1],
+        ];
+        foreach ($rows as [$student, $cmid, $chapterid, $seconds, $scroll, $views]) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $cmid, 'chapterid' => $chapterid, 'userid' => $student->id,
+                'day' => $day, 'seconds' => $seconds, 'maxscroll' => $scroll, 'views' => $views,
+            ]);
+        }
+
+        $metrics = report::matrix($course, time() - 7 * DAYSECS, time() + DAYSECS)['metrics'];
+
+        $this->assertEquals(240, $metrics[$book->cmid]['seconds']);
+        $this->assertSame(2, $metrics[$book->cmid]['timereach']);
+        $this->assertEquals([
+            11 => ['seconds' => 180.0, 'readers' => 2, 'scroll' => 90.0, 'scrollreach' => 2],
+            12 => ['seconds' => 60.0, 'readers' => 1, 'scroll' => 40.0, 'scrollreach' => 1],
+        ], $metrics[$book->cmid]['chapters']);
+        $this->assertArrayNotHasKey('chapters', $metrics[$page->cmid]);
+    }
+
+    /**
      * Insert a pre-aggregated daily row, as {@see \local_datacurso_heatmap\local\aggregator} would
      * have merged it, for the report tests.
      *

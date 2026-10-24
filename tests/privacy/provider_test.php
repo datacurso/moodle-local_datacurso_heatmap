@@ -126,14 +126,14 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             array_keys($bytable)
         );
         $this->assertEqualsCanonicalizing(
-            ['courseid', 'userid', 'cmid', 'visitid', 'seconds', 'maxscroll', 'rageclicks', 'deadclicks',
+            ['courseid', 'userid', 'cmid', 'chapterid', 'visitid', 'seconds', 'maxscroll', 'rageclicks', 'deadclicks',
                 'timecreated', 'timemodified'],
             array_keys($bytable['local_datacurso_heatmap_logs']->get_privacy_fields())
         );
         // Whether the declaration still lists a click count is checked by
         // test_metadata_describes_only_what_the_plugin_collects().
         $this->assertSame([], array_diff(
-            ['courseid', 'cmid', 'userid', 'day', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks'],
+            ['courseid', 'cmid', 'chapterid', 'userid', 'day', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks'],
             array_keys($bytable['local_datacurso_heatmap_daily']->get_privacy_fields())
         ));
         $this->assertEqualsCanonicalizing(
@@ -205,6 +205,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $data = $writer->get_data([get_string('privacy:export:daily', 'local_datacurso_heatmap'), '1']);
         $this->assertCount(1, $data->days);
         $this->assertEquals($mine->clicks, $data->days[0]->clicks);
+        // Case: MDL-INT-041. The book chapter of a row is part of the user's data.
+        $this->assertSame(0, (int) $data->days[0]->chapterid);
         $this->assertFalse(property_exists($data->days[0], 'userid'));
     }
 

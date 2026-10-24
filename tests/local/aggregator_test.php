@@ -1398,4 +1398,53 @@ final class aggregator_test extends \advanced_testcase {
         aggregator::run(time() + 5);
         $this->assertEquals(600, $DB->get_field('local_datacurso_heatmap_daily', 'seconds', ['cmid' => $quiz->cmid]));
     }
+    /**
+     * A book keeps its active time and deepest scroll per chapter: each chapter gets its own daily
+     * row, and the book's chapterid 0 row only keeps what belongs to no chapter, so adding the
+     * rows up still gives the book's totals.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_book_time_and_scroll_are_kept_per_chapter(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled_stores', '', 'tool_log');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        $book = $generator->create_module('book', ['course' => $course->id]);
+        $when = time() - self::SAFETY_MARGIN - HOURSECS;
+        $visits = [[11, 40.0, 60], [11, 20.0, 90], [12, 15.0, 30], [0, 5.0, 10]];
+        foreach ($visits as $index => [$chapterid, $seconds, $scroll]) {
+            $DB->insert_record('local_datacurso_heatmap_logs', (object) [
+                'courseid' => $course->id, 'userid' => $student->id, 'cmid' => $book->cmid, 'chapterid' => $chapterid,
+                'visitid' => sprintf('00000000-0000-4000-8000-%012d', 900 + $index), 'lastseq' => 1,
+                'seconds' => $seconds, 'maxscroll' => $scroll, 'timecreated' => $when, 'timemodified' => $when,
+            ]);
+        }
+
+        aggregator::run(time() + 5);
+
+        $rows = $DB->get_records(
+            'local_datacurso_heatmap_daily',
+            ['courseid' => $course->id, 'cmid' => $book->cmid],
+            'chapterid ASC',
+            'chapterid, seconds, maxscroll'
+        );
+        $this->assertSame([0, 11, 12], array_map('intval', array_keys($rows)));
+        $this->assertEquals([5, 10], [$rows[0]->seconds, $rows[0]->maxscroll]);
+        $this->assertEquals([60, 90], [$rows[11]->seconds, $rows[11]->maxscroll]);
+        $this->assertEquals([15, 30], [$rows[12]->seconds, $rows[12]->maxscroll]);
+
+        $total = $DB->get_record_sql(
+            'SELECT SUM(seconds) AS seconds, MAX(maxscroll) AS maxscroll FROM {local_datacurso_heatmap_daily} WHERE cmid = ?',
+            [$book->cmid]
+        );
+        $this->assertEquals([80, 90], [$total->seconds, $total->maxscroll]);
+
+        // A second run never counts the same visits again.
+        aggregator::run(time() + 5);
+        $this->assertEquals(60, $DB->get_field('local_datacurso_heatmap_daily', 'seconds', ['chapterid' => 11]));
+    }
 }

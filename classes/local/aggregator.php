@@ -543,7 +543,7 @@ final class aggregator {
         ['wm_rawts' => $wmts, 'wm_rawid' => $wmid] = state::get_many(['wm_rawts', 'wm_rawid']);
         [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsr');
         $rows = $DB->get_records_sql(
-            "SELECT id, courseid, COALESCE(cmid, 0) AS cmid, userid, seconds, maxscroll, rageclicks, deadclicks,
+            "SELECT id, courseid, COALESCE(cmid, 0) AS cmid, chapterid, userid, seconds, maxscroll, rageclicks, deadclicks,
                     mergedseconds, mergedrage, mergeddead, timemodified,
                     CASE WHEN $csql THEN 1 ELSE 0 END AS allowed
                FROM {local_datacurso_heatmap_logs}
@@ -580,13 +580,14 @@ final class aggregator {
                 continue;
             }
             $day = (int) $row->timemodified - ((int) $row->timemodified % DAYSECS);
+            // A book chapter visit goes to that chapter's own row (see merge_daily()).
             self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $day, [
                 'seconds' => isset($durationcmids[(int) $row->cmid])
                     ? 0.0 : max(0.0, (float) $row->seconds - (float) $row->mergedseconds),
                 'maxscroll' => (int) $row->maxscroll,
                 'rageclicks' => max(0, (int) $row->rageclicks - (int) $row->mergedrage),
                 'deadclicks' => max(0, (int) $row->deadclicks - (int) $row->mergeddead),
-            ]);
+            ], (int) $row->chapterid);
         }
 
         $transaction = $DB->start_delegated_transaction();
@@ -807,9 +808,9 @@ final class aggregator {
     }
 
     /**
-     * Add one contribution to the per-(course, cm, user, day) delta it belongs to.
+     * Add one contribution to the per-(course, cm, chapter, user, day) delta it belongs to.
      *
-     * @param array $deltas Deltas keyed by course, cm, user and day; updated in place.
+     * @param array $deltas Deltas keyed by course, cm, chapter, user and day; updated in place.
      *      Shape: array<string,\stdClass>.
      * @param int $courseid Course id.
      * @param int $cmid Course module id, 0 for the course page.
@@ -817,13 +818,23 @@ final class aggregator {
      * @param int $day Midnight UTC of the day.
      * @param array $values Sum columns to add, and maxscroll to keep the maximum of.
      *      Shape: array<string,int|float>.
+     * @param int $chapterid Book chapter the contribution was measured on, 0 for none.
      * @return void
      */
-    private static function add_delta(array &$deltas, int $courseid, int $cmid, int $userid, int $day, array $values): void {
-        $key = $courseid . '|' . $cmid . '|' . $userid . '|' . $day;
+    private static function add_delta(
+        array &$deltas,
+        int $courseid,
+        int $cmid,
+        int $userid,
+        int $day,
+        array $values,
+        int $chapterid = 0
+    ): void {
+        $key = $courseid . '|' . $cmid . '|' . $chapterid . '|' . $userid . '|' . $day;
         if (!isset($deltas[$key])) {
-            $deltas[$key] = (object) ['courseid' => $courseid, 'cmid' => $cmid, 'userid' => $userid, 'day' => $day,
-                'clicks' => 0, 'seconds' => 0.0, 'maxscroll' => 0, 'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0];
+            $deltas[$key] = (object) ['courseid' => $courseid, 'cmid' => $cmid, 'chapterid' => $chapterid,
+                'userid' => $userid, 'day' => $day, 'clicks' => 0, 'seconds' => 0.0, 'maxscroll' => 0, 'views' => 0,
+                'rageclicks' => 0, 'deadclicks' => 0];
         }
         $delta = $deltas[$key];
         foreach (self::DAILY_SUMS as $column) {
@@ -833,8 +844,12 @@ final class aggregator {
     }
 
     /**
-     * Apply per-(course, cm, user, day) deltas to the daily aggregates by batch: sum columns add
-     * up, scroll depth keeps the maximum, and a key seen for the first time gets a new row.
+     * Apply per-(course, cm, chapter, user, day) deltas to the daily aggregates by batch: sum
+     * columns add up, scroll depth keeps the maximum, and a key seen for the first time gets a new row.
+     *
+     * A book chapter's time and scroll live only in that chapter's row, never also in the book's
+     * chapterid 0 row, so adding up an activity's rows (as every report does) still gives its
+     * totals, and its deepest scroll is still the maximum over them.
      *
      * The existing rows are read with one query per chunk of users, the new keys are inserted in
      * bulk and the existing rows are updated with one statement per chunk. Runs inside the
@@ -870,10 +885,10 @@ final class aggregator {
                 "courseid $coursesql AND userid $usersql AND day >= :minday AND day <= :maxday",
                 $courseparams + $userparams + ['minday' => $minday, 'maxday' => $maxday],
                 '',
-                'id, courseid, cmid, userid, day, ' . implode(', ', self::DAILY_SUMS) . ', maxscroll'
+                'id, courseid, cmid, chapterid, userid, day, ' . implode(', ', self::DAILY_SUMS) . ', maxscroll'
             );
             foreach ($recordset as $row) {
-                $key = $row->courseid . '|' . $row->cmid . '|' . $row->userid . '|' . $row->day;
+                $key = $row->courseid . '|' . $row->cmid . '|' . $row->chapterid . '|' . $row->userid . '|' . $row->day;
                 if (isset($deltas[$key])) {
                     $existing[$key] = $row;
                 }
@@ -893,7 +908,7 @@ final class aggregator {
                 $updates[(int) $row->id] = $values;
             } else {
                 $inserts[] = (object) (['courseid' => $delta->courseid, 'cmid' => $delta->cmid,
-                    'userid' => $delta->userid, 'day' => $delta->day] + $values);
+                    'chapterid' => $delta->chapterid, 'userid' => $delta->userid, 'day' => $delta->day] + $values);
             }
         }
         foreach (array_chunk($inserts, self::CHUNK) as $chunk) {
