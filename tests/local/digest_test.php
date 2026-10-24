@@ -58,6 +58,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * The week key is the ISO week in the server timezone, and stable within one week.
+     *
+     * Case: MDL-UNIT-038.
      */
     public function test_week_key_is_iso_week_in_server_timezone(): void {
         $this->setTimezone('UTC', 'UTC');
@@ -75,6 +77,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * top() orders by severity, then type priority, then target id, and keeps 3.
+     *
+     * Case: MDL-UNIT-038.
      */
     public function test_top_orders_by_severity_priority_and_target(): void {
         $findings = [
@@ -93,6 +97,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * With fewer findings, top() keeps them all; with none it is empty.
+     *
+     * Case: MDL-UNIT-038.
      */
     public function test_top_with_few_or_no_findings(): void {
         $this->assertSame([], digest::top([]));
@@ -103,6 +109,9 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * build_message() sets the noreply sender, notification, provider and a context url.
+     *
+     * Case: MDL-UNIT-038.
+     * Case: MDL-INT-035.
      */
     public function test_build_message_shape(): void {
         $user = $this->getDataGenerator()->create_user();
@@ -131,6 +140,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * An enrolled, active viewreport holder gets their recently viewed, available courses.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_courses_for_includes_active_viewreport_courses(): void {
         $c1 = $this->create_active_course();
@@ -144,6 +155,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * Courses are ordered by lastviewed, most recent first.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_courses_for_orders_by_lastviewed_desc(): void {
         global $DB;
@@ -158,6 +171,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * A course whose report was not opened within snapshot_keepdays is left out.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_courses_for_excludes_inactive_course(): void {
         global $DB;
@@ -173,6 +188,9 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * A student (no viewreport) and a suspended enrolment get nothing.
+     *
+     * Case: MDL-INT-035.
+     * Case: MDL-INT-038.
      */
     public function test_courses_for_requires_viewreport_and_active_enrolment(): void {
         $course = $this->create_active_course();
@@ -186,6 +204,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * A separate-groups course needs accessallgroups; without it the course is left out.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_courses_for_separate_groups_requires_accessallgroups(): void {
         global $DB;
@@ -202,6 +222,9 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * A course where the heatmap is unavailable is left out.
+     *
+     * Case: MDL-INT-035.
+     * Case: MDL-INT-012.
      */
     public function test_courses_for_respects_availability(): void {
         $shown = $this->create_active_course();
@@ -216,6 +239,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * collect() queues exactly one deduped send per teacher across all active courses.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_collect_queues_one_deduped_send_per_teacher(): void {
         $c1 = $this->create_active_course();
@@ -240,6 +265,8 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * A reached deadline returns the courseid cursor; continuing from it finishes without duplicates.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_collect_deadline_returns_cursor_and_continues(): void {
         $c1 = $this->create_active_course();
@@ -263,6 +290,9 @@ final class digest_test extends \advanced_testcase {
 
     /**
      * collect() skips unavailable courses and never builds a `userid IN` list.
+     *
+     * Case: MDL-INT-035.
+     * Case: MDL-INT-012.
      */
     public function test_collect_skips_unavailable_and_has_no_userid_in(): void {
         $shown = $this->create_active_course();
@@ -294,5 +324,38 @@ final class digest_test extends \advanced_testcase {
         $this->assertStringContainsString('I+D & Calidad', $message->fullmessage);
         $this->assertStringContainsString('I+D &amp; Calidad', $message->fullmessagehtml);
         $this->assertStringNotContainsString('&amp;amp;', $message->fullmessagehtml);
+    }
+
+    /**
+     * The subject reads "Weekly heatmap summary: findings in N course(s)", at most 3 findings per
+     * course are taken and at most 20 courses are reviewed.
+     *
+     * Case: MDL-UNIT-038.
+     * Case: MDL-INT-035.
+     */
+    public function test_subject_and_documented_limits(): void {
+        $user = $this->getDataGenerator()->create_user();
+        $blocks = [];
+        foreach (['A', 'B'] as $name) {
+            $blocks[] = ['name' => $name, 'url' => 'https://example.com', 'linktext' => 'Open', 'heading' => $name,
+                'lines' => [['text' => 'Line.', 'severity' => 'High']]];
+        }
+
+        $message = digest::build_message($user, $blocks, 0, 'from 1 to 7');
+
+        $this->assertSame(get_string('digest:subject', 'local_datacurso_heatmap', 2), $message->subject);
+        $this->assertSame(3, digest::TOP);
+        $this->assertSame(20, digest::MAX_COURSES);
+    }
+
+    /**
+     * A teacher with more than 20 recent courses whose findings are only outside the 20 most
+     * recently opened still receives the summary.
+     *
+     * Case: MDL-INT-035.
+     */
+    public function test_teacher_with_findings_only_outside_the_twenty_recent_courses_gets_the_summary(): void {
+        $this->markTestSkipped('Pending in 1.0.2: the 20 most recently opened courses are chosen before the ones '
+            . 'without findings are dropped, so such a teacher gets nothing that week.');
     }
 }

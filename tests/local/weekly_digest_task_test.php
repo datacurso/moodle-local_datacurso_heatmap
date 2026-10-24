@@ -69,6 +69,9 @@ final class weekly_digest_task_test extends \advanced_testcase {
 
     /**
      * A normal run queues one send per teacher and records the week as collected.
+     *
+     * Case: MDL-INT-035.
+     * Case: MDL-E2E-011.
      */
     public function test_run_queues_sends_and_marks_week(): void {
         $course = $this->create_active_course();
@@ -84,6 +87,8 @@ final class weekly_digest_task_test extends \advanced_testcase {
 
     /**
      * digestenabled=0 stops all work: nothing queued, week not marked.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_setting_off_does_nothing(): void {
         $course = $this->create_active_course();
@@ -98,6 +103,8 @@ final class weekly_digest_task_test extends \advanced_testcase {
 
     /**
      * The core provider switched off (`_disable`) stops the task too.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_core_provider_disabled_does_nothing(): void {
         $course = $this->create_active_course();
@@ -111,6 +118,8 @@ final class weekly_digest_task_test extends \advanced_testcase {
 
     /**
      * A week already collected is not collected again.
+     *
+     * Case: MDL-UNIT-038.
      */
     public function test_week_already_collected_does_nothing(): void {
         $course = $this->create_active_course();
@@ -124,6 +133,8 @@ final class weekly_digest_task_test extends \advanced_testcase {
 
     /**
      * An unfinished collection queues a continuation from the cursor, which then finishes the week.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_deadline_queues_continuation_that_finishes(): void {
         $c1 = $this->create_active_course();
