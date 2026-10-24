@@ -98,6 +98,11 @@ final class pdf_writer_test extends \basic_testcase {
         return new document('Calendario - Demo', $headerlines, [$calendar]);
     }
 
+    /**
+     * Output starts with pdf header.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_output_starts_with_pdf_header(): void {
         $path = $this->temp_path();
         pdf_writer::write($this->build_calendar_document(), $path);

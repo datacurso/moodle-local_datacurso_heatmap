@@ -70,6 +70,12 @@ final class export_map_realdata_test extends \advanced_testcase {
         $this->fail('No row found for activity "' . $name . '" among ' . count($rows) . ' rows.');
     }
 
+    /**
+     * Populated and empty activities export correctly through the real pipeline.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-UNIT-035.
+     */
     public function test_populated_and_empty_activities_export_correctly_through_the_real_pipeline(): void {
         global $DB;
         $this->resetAfterTest();

@@ -88,6 +88,8 @@ final class institutional_exporter_test extends \advanced_testcase {
     /**
      * R9/serve-only: no catsnap row for the category yet -- build() must throw
      * {@see snapshot_pending}, never compute, and queue exactly ONE deduped adhoc.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_build_throws_pending_and_queues_one_deduped_adhoc(): void {
         global $DB;
@@ -107,6 +109,9 @@ final class institutional_exporter_test extends \advanced_testcase {
      * A real subtree rollup builds a document whose sections are, in order: Resumen,
      * Subcategorías, Cursos, Actividades frías, Política, Filtros -- and whose footerlabel is the
      * category's own display name.
+     *
+     * Case: MDL-INT-034.
+     * Case: MDL-E2E-010.
      */
     public function test_build_produces_the_six_sections_in_order_with_the_category_footer(): void {
         $manager = $this->getDataGenerator()->create_user();
@@ -125,6 +130,8 @@ final class institutional_exporter_test extends \advanced_testcase {
 
     /**
      * The 30-day trend in the export reads in points, like the page ("+40.0 points"), never "pp".
+     *
+     * Case: MDL-INT-034.
      */
     public function test_summary_trend_reads_in_points_like_the_page(): void {
         $manager = $this->getDataGenerator()->create_user();
@@ -146,6 +153,8 @@ final class institutional_exporter_test extends \advanced_testcase {
 
     /**
      * R7: a category total under k shows "pocos datos" in the summary, never a number.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_summary_shows_fewdata_under_k(): void {
         $manager = $this->getDataGenerator()->create_user();
@@ -170,6 +179,8 @@ final class institutional_exporter_test extends \advanced_testcase {
      * Spec scenario "suppression in cells": a fewstudents course's OWN row in "Cursos" shows its
      * status only, with no numbers at all -- while an aggregable sibling course in the SAME
      * category keeps its real figures (triangulation: the branch really depends on the status).
+     *
+     * Case: MDL-INT-034.
      */
     public function test_courses_section_suppresses_a_fewstudents_course_row(): void {
         $manager = $this->getDataGenerator()->create_user();
@@ -206,6 +217,8 @@ final class institutional_exporter_test extends \advanced_testcase {
     /**
      * R8 (anti-ranking): courses are sorted by fullname ASC, never by reach/population, even
      * though the low-reach course happens to sort first alphabetically here.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_courses_section_is_sorted_by_fullname_not_by_reach(): void {
         $manager = $this->getDataGenerator()->create_user();
@@ -229,6 +242,8 @@ final class institutional_exporter_test extends \advanced_testcase {
      * re-checked against the CURRENT k at export time, not just the status stored on it at the
      * last nightly build. A manager raising min_cohort_size after the build must not keep seeing
      * numbers for a course whose population now falls under the new k.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_courses_section_suppresses_a_course_under_the_current_k(): void {
         $manager = $this->getDataGenerator()->create_user();
@@ -258,6 +273,8 @@ final class institutional_exporter_test extends \advanced_testcase {
     /**
      * Categoryid 0 (the whole site) resolves to a generic site-wide label, never an empty string
      * (the generic pdf footer must always have a real label to fall back on).
+     *
+     * Case: MDL-INT-034.
      */
     public function test_site_wide_export_uses_a_generic_footer_label(): void {
         $this->setAdminUser();
@@ -273,6 +290,9 @@ final class institutional_exporter_test extends \advanced_testcase {
     /**
      * handle() enforces the R1 capability check before anything else: a user without
      * `viewinstitutional` at the category gets a required_capability_exception, never a document.
+     *
+     * Case: MDL-INT-034.
+     * Case: MDL-E2E-010.
      */
     public function test_handle_denies_a_user_without_the_capability(): void {
         $teacher = $this->getDataGenerator()->create_user();
@@ -286,6 +306,8 @@ final class institutional_exporter_test extends \advanced_testcase {
     /**
      * The kill switch (institutionalenabled = 0) redirects with the disabled notice instead of
      * ever building or streaming a file.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_handle_redirects_when_the_kill_switch_is_off(): void {
         set_config('institutionalenabled', 0, 'local_datacurso_heatmap');

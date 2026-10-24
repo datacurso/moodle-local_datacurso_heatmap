@@ -91,6 +91,11 @@ final class xlsx_writer_test extends \basic_testcase {
         return new document('Mapa - Demo', $headerlines, [$map, $filtros]);
     }
 
+    /**
+     * Sheet order is content then filtros.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_sheet_order_is_content_then_filtros(): void {
         $path = $this->temp_path();
         xlsx_writer::write($this->build_document(), $path);
