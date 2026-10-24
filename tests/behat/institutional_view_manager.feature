@@ -44,7 +44,8 @@ Feature: The category manager reads the institutional view
     And I should see "This view does not rank teachers or compare people"
     And I should not see "Theo Teacher"
     And I should not see "Stu One"
-    And I click on "No activity" "link"
+    # Quiet course has no enrolled students: the legend calls that "No students".
+    And I click on "No students" "link"
     And I should see "Quiet course"
     And I should not see "Busy course"
 

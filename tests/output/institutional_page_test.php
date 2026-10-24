@@ -196,7 +196,8 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * A course never computed (no data in the windows) shows a cheap status instead of the old
-     * "Not tracked" default, and the status filter finds it (R03).
+     * "Not tracked" default, and the status filter finds it (R03). As the legend defines it, a
+     * tracked course without enrolled students is "No students", not "No activity".
      *
      * Case: MDL-UNIT-036.
      */
@@ -205,6 +206,8 @@ final class institutional_page_test extends \advanced_testcase {
         $category = $this->getDataGenerator()->create_category();
         $this->seed_course((int) $category->id, 'active', 20, 10);
         $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zz empty']);
+        $enrolled = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zz enrolled']);
+        $this->getDataGenerator()->create_and_enrol($enrolled, 'student');
         $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zz hidden', 'visible' => 0]);
         rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
         $this->setAdminUser();
@@ -212,12 +215,15 @@ final class institutional_page_test extends \advanced_testcase {
 
         $all = (new institutional_page($cat, 2))->export_for_template($this->renderer());
         $statuses = array_column($all['courses'], 'status', 'fullname');
-        $this->assertSame('noactivity', $statuses['Zz empty']);
+        $this->assertSame('nostudents', $statuses['Zz empty']);
+        $this->assertSame('noactivity', $statuses['Zz enrolled']);
         $this->assertSame('outofperiod', $statuses['Zz hidden']);
         $this->assertNull($all['courses'][1]['population']);
 
-        $filtered = (new institutional_page($cat, 2, 0, 'noactivity'))->export_for_template($this->renderer());
+        $filtered = (new institutional_page($cat, 2, 0, 'nostudents'))->export_for_template($this->renderer());
         $this->assertSame(['Zz empty'], array_column($filtered['courses'], 'fullname'));
+        $filtered = (new institutional_page($cat, 2, 0, 'noactivity'))->export_for_template($this->renderer());
+        $this->assertSame(['Zz enrolled'], array_column($filtered['courses'], 'fullname'));
         $filtered = (new institutional_page($cat, 2, 0, 'outofperiod'))->export_for_template($this->renderer());
         $this->assertSame(['Zz hidden'], array_column($filtered['courses'], 'fullname'));
     }

@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- The institutional view shows "No students" for a tracked course without enrolled students that never had data, as its legend defines, instead of "No activity"
 - After "Refresh now", a teacher limited to one group sees the report reload once that group's views are rebuilt
 - A queued report build counts a group's current members, even in a long-running cron process
 - A group's report views are rebuilt when a student joins or leaves the group, and a deleted group's views are dropped

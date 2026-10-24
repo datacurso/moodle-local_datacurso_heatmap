@@ -240,7 +240,8 @@ final class institutional_rollup_test extends \advanced_testcase {
 
     /**
      * A course with no inst rows (never computed: no data, or tracking off) still enters the
-     * status counts through a cheap status, but never a number (R03).
+     * status counts through a cheap status, but never a number (R03). Without enrolled students
+     * that status is "No students", as the legend defines it.
      */
     public function test_fold_category_counts_courses_without_inst_rows(): void {
         global $DB;
@@ -252,6 +253,7 @@ final class institutional_rollup_test extends \advanced_testcase {
         foreach (['inst:last30', 'inst:prev30'] as $key) {
             snapshot::persist((int) $built->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', self::agg(10, 5));
         }
+        $gen->create_and_enrol($gen->create_course(['category' => $category->id]), 'student');
         $gen->create_course(['category' => $category->id]);
         $gen->create_course(['category' => $category->id, 'visible' => 0]);
         $untracked = $gen->create_course(['category' => $category->id]);
@@ -265,6 +267,7 @@ final class institutional_rollup_test extends \advanced_testcase {
         $data = json_decode($payload, true)['data'];
         $this->assertSame(1, $data['last']['counts']['active']);
         $this->assertSame(1, $data['last']['counts']['noactivity']);
+        $this->assertSame(1, $data['last']['counts']['nostudents']);
         $this->assertSame(1, $data['last']['counts']['outofperiod']);
         $this->assertSame(1, $data['last']['counts']['notracked']);
         $this->assertSame(1, $data['last']['nagg']);
