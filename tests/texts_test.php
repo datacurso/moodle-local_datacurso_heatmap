@@ -93,12 +93,11 @@ final class texts_test extends \advanced_testcase {
      * Case: MDL-UNIT-041.
      */
     public function test_spanish_texts_use_the_neutral_register(): void {
-        $this->markTestSkipped('Pending in 1.0.2: Spanish texts keep "voseo" forms and the messaging declaration '
-            . 'says "envian a traves".');
         $text = implode("\n", $this->strings('es'));
         $forms = [
             'Si lo desactivas', 'Deshabilitalo', 'Deshabilítalo', 'que elijas', 'Todavía no elegiste',
             'Alcanzaste el límite diario', 'envian a traves', 'envían a traves', 'envian a través',
+            'mensajeria',
         ];
         foreach ($forms as $form) {
             $this->assertStringNotContainsString($form, $text, $form);
