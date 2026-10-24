@@ -8,7 +8,7 @@ Cuando este seguimiento está activo en un curso, el sistema registra cómo usa 
 
 - hasta dónde baja en la página, como porcentaje;
 - cuánto tiempo la página está abierta, visible y en uso (el tiempo deja de contar después de 30 segundos sin actividad);
-- si la institución lo habilita, los clics sobre cosas que no responden, como texto o un botón deshabilitado. De estos solo se guarda una categoría general del elemento, por ejemplo "texto", "imagen" o "botón".
+- si la institución lo habilita, los clics sobre cosas que parecen clicables pero no responden, como un enlace sin destino o un botón deshabilitado, y los clics rápidos repetidos sobre el mismo elemento. De estos solo se guarda una categoría general del elemento, por ejemplo "enlace", "imagen" o "botón".
 
 El sistema también usa las vistas de actividades que Moodle ya guarda en su registro estándar.
 

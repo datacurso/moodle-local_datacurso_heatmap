@@ -431,18 +431,6 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * Frustration is only counted on elements that look clickable, and the first clicks of a burst
-     * that ends as a repeated click are not also counted as unanswered clicks.
-     *
-     * Case: MDL-UNIT-017.
-     */
-    public function test_frustration_is_not_overcounted_by_the_browser(): void {
-        $this->markTestSkipped('Pending in 1.0.2: any click on plain text or an image counts as an unanswered '
-            . 'click, and the first two clicks of a burst that ends as a repeated click are also counted as '
-            . 'unanswered clicks.');
-    }
-
-    /**
      * Quizzes, lessons and H5P use Moodle's own durations, and a book distinguishes its chapters.
      *
      * Case: MDL-INT-041.

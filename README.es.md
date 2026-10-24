@@ -31,7 +31,7 @@ El tracker corre solo en la página propia de cada actividad (una página, un cu
 - Clics: la cantidad de clics en la página de la actividad.
 - Profundidad de scroll: el porcentaje máximo de la página hasta el que bajó el estudiante.
 - Tiempo activo: los segundos con la página visible y con foco. El tiempo deja de contar después de 30 segundos sin interacción.
-- Clics de frustración: clics sobre cosas que parecen clicables pero no hacen nada, como texto, una imagen, un enlace sin destino o un botón deshabilitado. Tres o más sobre el mismo elemento en menos de un segundo cuentan como un clic repetido, y uno solo cuenta como un clic sin respuesta. Vienen desactivados. Se habilitan en **Tipos de eventos registrados**. De cada uno se guarda solo una categoría general del elemento, como texto, imagen, enlace o botón.
+- Clics de frustración: un clic sin respuesta es un clic sobre algo que parece clicable pero no hace nada, como un enlace sin destino, un botón deshabilitado o un elemento que se muestra con el cursor de mano; hacer clic en texto común o en una imagen sin enlace no cuenta. Tres o más clics sobre el mismo elemento no interactivo en menos de un segundo cuentan como un clic repetido, y los clics de esa ráfaga no cuentan además como clics sin respuesta. Vienen desactivados. Se habilitan en **Tipos de eventos registrados**. De cada uno se guarda solo una categoría general del elemento, como texto, imagen, enlace o botón.
 
 Nunca registra coordenadas, teclas, texto escrito, contenido de la página ni selectores CSS. No usa cookies ni almacenamiento del navegador.
 

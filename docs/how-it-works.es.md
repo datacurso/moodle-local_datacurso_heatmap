@@ -108,8 +108,8 @@ Cómo mide el tracker el tiempo y los clics:
 
 - **El tiempo activo** solo cuenta mientras la página está visible y la ventana tiene el foco, y se corta 30 segundos después del último clic, tecla, toque del puntero o scroll del estudiante (el tiempo de inactividad se puede cambiar). Un solo envío informa como máximo una hora de tiempo.
 - **La profundidad de scroll** es el mayor porcentaje de la página alcanzado. Solo se envía cuando sube.
-- **Clic repetido:** tres o más clics en menos de un segundo sobre el mismo elemento, dentro del área de contenido principal, cuando ese elemento no es interactivo. Cada ráfaga se informa una vez.
-- **Clic sin respuesta:** un clic suelto, dentro del área de contenido principal, sobre un elemento que no es interactivo (no es un enlace con dirección, un botón o campo de formulario habilitado, una etiqueta `label`, un `summary`, un elemento con rol de botón, enlace, pestaña o ítem de menú, un elemento con atributo onclick ni uno con tabindex no negativo).
+- **Clic repetido:** tres o más clics en menos de un segundo sobre el mismo elemento, dentro del área de contenido principal, cuando ese elemento no es interactivo. Cada ráfaga se informa una vez, y sus clics no se cuentan además como clics sin respuesta.
+- **Clic sin respuesta:** un clic suelto, dentro del área de contenido principal, sobre un elemento que parece clicable (un enlace, botón, campo de formulario, rol de control o cursor de mano) pero no es interactivo (no es un enlace con dirección, un botón o campo de formulario habilitado, una etiqueta `label`, un `summary`, un elemento con rol de botón, enlace, pestaña o ítem de menú, un elemento con atributo onclick ni uno con tabindex no negativo).
 
 De los clics repetidos y sin respuesta solo se guarda un tipo de elemento general, uno de: enlace, botón, imagen, multimedia, título, texto, campo de formulario, contenido incrustado, otro.
 

@@ -108,8 +108,8 @@ How the tracker measures time and clicks:
 
 - **Active time** only counts while the page is visible and the window has focus, and stops 30 seconds after the student's last click, key press, pointer press or scroll (the idle timeout can be changed). A single sending reports at most one hour of time.
 - **Scroll depth** is the highest percentage of the page reached. It is sent only when it goes up.
-- **Rage click:** three or more clicks within one second on the same element, inside the main content area, when that element is not interactive. A burst is reported once.
-- **Dead click:** a single click, inside the main content area, on an element that is not interactive (not a link with an address, an enabled button or form field, a label, a summary, an element with a button, link, tab or menu item role, an element with an onclick attribute or a non-negative tabindex).
+- **Rage click:** three or more clicks within one second on the same element, inside the main content area, when that element is not interactive. A burst is reported once, and its clicks are not also counted as dead clicks.
+- **Dead click:** a single click, inside the main content area, on an element that looks clickable (a link, button, form field, widget role or pointer cursor) but is not interactive (not a link with an address, an enabled button or form field, a label, a summary, an element with a button, link, tab or menu item role, an element with an onclick attribute or a non-negative tabindex).
 
 For rage and dead clicks only a coarse element type is stored, one of: link, button, image, media, heading, text, form field, embed, other.
 

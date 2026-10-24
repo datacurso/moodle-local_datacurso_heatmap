@@ -152,6 +152,34 @@ export const init = config => {
         return false;
     };
 
+    /**
+     * Whether a non-interactive element still LOOKS clickable, so a click on it that does nothing
+     * is an unanswered click: a link without destination, a disabled button or form control, a
+     * widget role, or anything the page styles with the pointer cursor. Plain text and images do
+     * not look clickable: clicking them (to select text, for instance) is not frustration.
+     *
+     * @param {Object} el Clicked element.
+     * @return {boolean} True if the element looks clickable.
+     */
+    const looksClickable = el => {
+        for (let node = el; node; node = node.parentElement || null) {
+            const tag = typeof node.tagName === 'string' ? node.tagName.toLowerCase() : '';
+            const role = node.getAttribute ? node.getAttribute('role') : null;
+            if (['a', 'button', 'input', 'select', 'textarea'].includes(tag) ||
+                    ['button', 'link', 'tab', 'menuitem'].includes(role)) {
+                return true;
+            }
+        }
+        if (typeof window.getComputedStyle === 'function') {
+            try {
+                return window.getComputedStyle(el).cursor === 'pointer';
+            } catch (error) {
+                return false;
+            }
+        }
+        return false;
+    };
+
     const classifyElementKind = el => {
         for (const [kind, selector] of KIND_SELECTORS) {
             if (closestMatch(el, selector)) {
@@ -195,6 +223,9 @@ export const init = config => {
     // spot are what "rage" means here, not unrelated clicks that merely share a coarse category.
     const clickbursts = frustrationEnabled ? new WeakMap() : null;
     const burstreported = frustrationEnabled ? new WeakSet() : null;
+    // Unanswered clicks wait until their burst window closes: a burst that turns into a repeated
+    // click is reported once as such, never also as the unanswered clicks that started it.
+    let pendingdead = [];
 
     const handleFrustrationClick = target => {
         if (!target || !region || (region.contains && !region.contains(target)) || isInteractiveElement(target)) {
@@ -210,18 +241,36 @@ export const init = config => {
         while (stamps.length && now - stamps[0] > FRUSTRATION_WINDOW) {
             stamps.shift();
         }
+        if (stamps.length === 1) {
+            // A new burst on this element can be reported again.
+            burstreported.delete(target);
+        }
         if (stamps.length >= RAGE_MIN_CLICKS) {
+            pendingdead = pendingdead.filter(entry => entry.target !== target);
             if (!burstreported.has(target)) {
                 recordFrustration('rageclick', Math.min(stamps.length, RAGE_MAX_CLICKS), classifyElementKind(target));
                 burstreported.add(target);
             }
-            // A burst in progress is reported as rage; the clicks that make it up are not also
-            // separately reported as dead clicks.
             return;
         }
-        // Below the rage threshold, a click on a non-interactive element is -- by the very
-        // definition of "non-interactive" used here -- one with no visible effect.
-        recordFrustration('deadclick', 1, classifyElementKind(target));
+        if (looksClickable(target)) {
+            pendingdead.push({target, kind: classifyElementKind(target), at: now});
+        }
+    };
+
+    // Record the unanswered clicks whose burst window has closed (all of them when leaving).
+    const settleDeadClicks = (all = false) => {
+        if (!pendingdead.length) {
+            return;
+        }
+        const now = performance.now();
+        pendingdead = pendingdead.filter(entry => {
+            if (!all && now - entry.at <= FRUSTRATION_WINDOW) {
+                return true;
+            }
+            recordFrustration('deadclick', 1, entry.kind);
+            return false;
+        });
     };
 
     const accrue = () => {
@@ -277,8 +326,9 @@ export const init = config => {
     // Close the open segment into the pending list. While the newest pending segment has never
     // been transmitted it absorbs the new readings, so a visit whose sends keep failing still
     // ends up as one summary.
-    const seal = () => {
+    const seal = (leaving = false) => {
         accrue();
+        settleDeadClicks(leaving);
         const whole = types.has('time') ? Math.floor(seconds) : 0;
         const scroll = types.has('scroll') && peakdepth > sentdepth ? peakdepth : null;
         if (!whole && scroll === null && !readings.length) {
@@ -419,7 +469,7 @@ export const init = config => {
         if (stopped) {
             return;
         }
-        seal();
+        seal(leaving);
         persist();
         if (!pending.length || (!leaving && busy) || pending.every(segment => leavinginflight.has(segment))) {
             return;

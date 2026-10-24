@@ -631,16 +631,61 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(rage[0].cmid, 11);
     });
 
-    test(name + ': fewer than 3 clicks on a non-interactive element are reported as dead clicks, not rage', async () => {
+    test(name + ': fewer than 3 clicks on an element that looks clickable are dead clicks, not rage', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
-        const target = fakeElement('img');
+        const target = fakeElement('a');
         h.click(target); h.click(target);
         await h.tick(60000);
         const dead = h.readings().filter(e => e.event_type === 'deadclick');
         assert.equal(dead.length, 2);
-        assert.ok(dead.every(e => e.element_kind === 'image' && e.value === 1));
+        assert.ok(dead.every(e => e.element_kind === 'link' && e.value === 1));
         assert.equal(h.readings().filter(e => e.event_type === 'rageclick').length, 0);
+    });
+
+    // Case: MDL-UNIT-017.
+    test(name + ': a click on plain text or an image without a link is not an unanswered click', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11, types: ['frustration']});
+        h.click(fakeElement('p'));
+        h.click(fakeElement('img'));
+        h.click(fakeElement('span', {}, fakeElement('p')));
+        await h.tick(60000);
+        assert.equal(h.readings().length, 0);
+    });
+
+    // Case: MDL-UNIT-017.
+    test(name + ': an image the page styles as clickable (pointer cursor) is an unanswered click', async () => {
+        const h = harness(code, amd);
+        h.context.window.getComputedStyle = el => ({cursor: el.cursor || 'auto'});
+        h.init({cmid: 11, types: ['frustration']});
+        const image = fakeElement('img');
+        image.cursor = 'pointer';
+        h.click(image);
+        h.click(fakeElement('img'));
+        await h.tick(60000);
+        assert.deepEqual(h.readings().map(e => [e.event_type, e.element_kind]), [['deadclick', 'image']]);
+    });
+
+    // Case: MDL-UNIT-017.
+    test(name + ': a burst that ends as a repeated click is one repeated click and no unanswered clicks', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11, types: ['frustration']});
+        const target = fakeElement('button', {disabled: ''});
+        h.click(target); h.click(target); h.click(target);
+        await h.tick(60000);
+        assert.deepEqual(h.readings().map(e => [e.event_type, e.value]), [['rageclick', 3]]);
+    });
+
+    // Case: MDL-UNIT-017.
+    test(name + ': an unanswered click still waiting for its burst window is sent when the student leaves', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11, types: ['frustration']});
+        h.click(fakeElement('a'));
+        h.event('window', 'pagehide');
+        await h.tick(0);
+        const sent = [...h.requests.map((r, i) => h.visits(i)), ...h.beacons.map((b, i) => h.beaconVisits(i))].flat();
+        assert.deepEqual(sent.flatMap(v => (v.frustration || []).map(r => r.event_type)), ['deadclick']);
     });
 
     test(name + ': a click on an interactive element never produces rage or dead-click readings', async () => {
@@ -681,9 +726,9 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
     test(name + ': classifies headings, media and embeds correctly', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
-        h.click(fakeElement('h2'));
-        h.click(fakeElement('video'));
-        h.click(fakeElement('iframe'));
+        for (const element of [fakeElement('h2'), fakeElement('video'), fakeElement('iframe')]) {
+            h.click(element); h.click(element); h.click(element);
+        }
         await h.tick(60000);
         assert.deepEqual(h.readings().map(e => e.element_kind), ['heading', 'media', 'embed']);
     });
@@ -711,7 +756,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
     test(name + ': the rage-click burst window resets once clicks are more than 1 second apart', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
-        const target = fakeElement('li');
+        const target = fakeElement('a');
         h.click(target); h.click(target);
         await h.tick(2000); // Past the 1-second burst window: the two earlier clicks fall off.
         h.click(target);
@@ -724,7 +769,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
         for (let i = 0; i < 50; i++) {
-            h.click(fakeElement('p'));
+            h.click(fakeElement('a'));
         }
         await h.tick(60000);
         assert.ok(h.allVisits().every(v => (v.frustration || []).length <= 20));

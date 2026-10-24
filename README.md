@@ -31,7 +31,7 @@ The tracker runs only on an activity's own page (a page, quiz, forum and so on),
 - Clicks: a count of clicks on the activity page.
 - Scroll depth: the maximum percentage of the page the student scrolled to.
 - Active time: seconds with the page visible and focused. Time stops counting after 30 seconds without interaction.
-- Frustration clicks: clicks on things that look clickable but do nothing, such as plain text, an image, a link without a destination or a disabled button. Three or more on the same element within one second count as one rage click, a single one counts as a dead click. These are off by default. Enable them under **Tracked event types**. For each one the plugin stores only a coarse element category such as text, image, link or button.
+- Frustration clicks: a dead click is a click on something that looks clickable but does nothing, such as a link without a destination, a disabled button or an element shown with the pointer cursor; clicking plain text or an image without a link does not count. Three or more clicks on the same non-interactive element within one second count as one rage click, and the clicks of that burst do not also count as dead clicks. These are off by default. Enable them under **Tracked event types**. For each one the plugin stores only a coarse element category such as text, image, link or button.
 
 It never records coordinates, keystrokes, typed text, page content or CSS selectors. It uses no cookies and no browser storage.
 

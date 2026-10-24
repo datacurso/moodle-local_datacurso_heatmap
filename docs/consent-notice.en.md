@@ -8,7 +8,7 @@ When this tracking is active in a course, the system records how you use the cou
 
 - how far down the page you scroll, as a percentage;
 - how long the page is open, visible and in use (time stops counting after 30 seconds without activity);
-- if the institution enables it, clicks on things that do not respond, such as plain text or a disabled button. For these, only a general element category is kept, for example "text", "image" or "button".
+- if the institution enables it, clicks on things that look clickable but do not respond, such as a link without a destination or a disabled button, and quick repeated clicks on the same element. For these, only a general element category is kept, for example "link", "image" or "button".
 
 The system also uses the activity views that Moodle already records in its standard log.
 
