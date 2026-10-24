@@ -127,6 +127,25 @@ final class ajax_endpoints_test extends \advanced_testcase {
     }
 
     /**
+     * Refresh status: the token covers the groups the page shows, and a group outside the
+     * teacher's scope is refused.
+     */
+    public function test_refresh_status_token_covers_the_page_groups(): void {
+        $group = $this->getDataGenerator()->create_group(['courseid' => $this->course->id]);
+        $foreign = $this->getDataGenerator()->create_group(['courseid' => $this->getDataGenerator()->create_course()->id]);
+        $this->setUser($this->teacher);
+
+        $response = $this->run_endpoint('ajax/refresh_status.php', ['courseid' => $this->course->id, 'groupids' => [$group->id]]);
+
+        $this->assertSame(200, $response['status'], $response['raw']);
+        $this->assertSame(refresh::data_token((int) $this->course->id, [(int) $group->id]), $response['body']['token']);
+        $this->assertNotSame(refresh::data_token((int) $this->course->id), $response['body']['token']);
+
+        $response = $this->run_endpoint('ajax/refresh_status.php', ['courseid' => $this->course->id, 'groupids' => [$foreign->id]]);
+        $this->assertSame(400, $response['status']);
+    }
+
+    /**
      * Refresh: a second request inside the throttle window answers 429 with a retry time.
      *
      * Case: MDL-INT-019.

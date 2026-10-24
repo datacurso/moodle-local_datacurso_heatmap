@@ -228,6 +228,15 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.ok(body.includes('courseid=2') && body.includes('sesskey=sk'), body);
     });
 
+    test(`${implementation}: the checks send the groups the page shows, so a group view rebuild reloads it`, async() => {
+        const fx = watchFixture({stale: true});
+        loadWatch(fx, ['115-9']).init({...watchconfig, groupids: [7, 9]});
+        await fx.tick();
+        const body = new URLSearchParams(fx.requests[0].options.body.toString());
+        assert.deepEqual(body.getAll('groupids[]'), ['7', '9']);
+        assert.equal(body.get('courseid'), '2');
+    });
+
     // Case: MDL-E2E-012.
     test(`${implementation}: with the background update notice the view reloads itself when it ends`, async() => {
         const fx = watchFixture({stale: true});

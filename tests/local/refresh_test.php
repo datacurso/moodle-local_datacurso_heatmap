@@ -203,6 +203,37 @@ final class refresh_test extends \advanced_testcase {
     }
 
     /**
+     * A teacher limited to one group sees that group's views, which only queued rebuilds prepare
+     * (never the course-wide build): the token of the page changes once one of them is rebuilt,
+     * and a group outside the teacher's scope is refused.
+     */
+    public function test_data_token_follows_the_rebuilt_views_of_the_teacher_group(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
+        $own = $generator->create_group(['courseid' => $course->id]);
+        $other = $generator->create_group(['courseid' => $course->id]);
+        $teacher = $generator->create_and_enrol($course, 'teacher');
+        $generator->create_group_member(['groupid' => $own->id, 'userid' => $teacher->id]);
+        $this->setUser($teacher);
+        state::set('lastrun', 1000);
+        $row = (object) [
+            'courseid' => $course->id, 'groupid' => $own->id, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
+            'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0, 'settingshash' => 'x',
+            'payload' => '{"v":1,"data":[]}', 'builtat' => 1000,
+        ];
+        $row->id = $DB->insert_record('local_datacurso_heatmap_snap', $row);
+        $before = refresh::data_token($course->id, [(int) $own->id]);
+
+        $DB->set_field('local_datacurso_heatmap_snap', 'builtat', 2000, ['id' => $row->id]);
+
+        $this->assertNotSame($before, refresh::data_token($course->id, [(int) $own->id]));
+        $this->expectException(\moodle_exception::class);
+        refresh::data_token($course->id, [(int) $other->id]);
+    }
+
+    /**
      * Enrol a fresh user as a teacher (holder of `viewreport`, per db/access.php archetypes).
      *
      * @param \stdClass $course Course to enrol into.

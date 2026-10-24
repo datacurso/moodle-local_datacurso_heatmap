@@ -264,6 +264,12 @@ $template = [
 
 $page = new report_page($course, $state->metric(), $map['cohort'], $groups['groupid'], $template);
 
+// The groups the tabs show: their views are rebuilt on their own, so the data token follows them.
+$tokengroupids = array_values(array_filter(array_unique(array_map(
+    fn(array $tab): int => (int) $tab['group']['groupid'],
+    [$map, $cal, $cmp, $fnd]
+))));
+
 // Each module is a small, independent AMD unit wired through DOM custom events rather than
 // RequireJS dependencies between them, so every module stays self-contained and testable.
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
@@ -276,7 +282,8 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
     // After "Refresh now", or while the data is updated in the background, the view reloads itself
     // once the data token changes.
     'statusendpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh_status.php'))->out(false),
-    'token' => \local_datacurso_heatmap\local\refresh::data_token($courseid),
+    'token' => \local_datacurso_heatmap\local\refresh::data_token($courseid, $tokengroupids),
+    'groupids' => $tokengroupids,
     'interval' => 15000,
     'maxtries' => 40,
 ]]);

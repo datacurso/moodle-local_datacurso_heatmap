@@ -41,11 +41,13 @@ header('Cache-Control: no-store');
 
 try {
     $courseid = required_param('courseid', PARAM_INT);
+    // The groups the page shows: their views are rebuilt on their own, outside the course build.
+    $groupids = optional_param_array('groupids', [], PARAM_INT);
     $course = get_course($courseid);
     require_login($course, false, null, false, true);
     require_sesskey();
 
-    echo json_encode(['success' => true, 'token' => \local_datacurso_heatmap\local\refresh::data_token($courseid)]);
+    echo json_encode(['success' => true, 'token' => \local_datacurso_heatmap\local\refresh::data_token($courseid, $groupids)]);
 } catch (\required_capability_exception $exception) {
     // Do not disclose why access was denied.
     http_response_code(403);

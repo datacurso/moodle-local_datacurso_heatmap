@@ -28,12 +28,13 @@
 
 /**
  * Build the "new data" watcher of the refresh control: every `interval` ms it asks
- * ajax/refresh_status.php for the course's data token (the last aggregation run and the course's
- * last prepared view) and reloads the page as soon as the token differs from the one the page was
- * rendered with, so the teacher never has to reload by hand. Stops after `maxtries` checks; a
+ * ajax/refresh_status.php for the course's data token (the last aggregation run, the course's
+ * last prepared view and the last rebuilt view of the groups the page shows) and reloads the
+ * page as soon as the token differs from the one the page was rendered with, so the teacher
+ * never has to reload by hand. Stops after `maxtries` checks; a
  * failed check just waits for the next one. A no-op without a status endpoint.
  *
- * @param {Object} config Init config: statusendpoint, token, interval, maxtries.
+ * @param {Object} config Init config: statusendpoint, token, groupids, interval, maxtries.
  * @param {Object} button The refresh button (carries courseid and sesskey).
  * @return {Function} Starts watching; calling it again while watching does nothing.
  */
@@ -47,13 +48,18 @@ const watchForNewData = (config, button) => {
         const interval = config.interval || 15000;
         const maxtries = config.maxtries || 40;
         let tries = 0;
+        const body = new URLSearchParams({courseid: button.dataset.courseid, sesskey: button.dataset.sesskey});
+        // The groups the page shows: their views are rebuilt on their own, outside the course build.
+        (Array.isArray(config.groupids) ? config.groupids : []).forEach(groupid => {
+            body.append('groupids[]', String(groupid));
+        });
         const check = async() => {
             tries++;
             try {
                 const response = await fetch(config.statusendpoint, {
                     method: 'POST',
                     credentials: 'same-origin',
-                    body: new URLSearchParams({courseid: button.dataset.courseid, sesskey: button.dataset.sesskey}),
+                    body,
                 });
                 const payload = await response.json();
                 if (response.ok && payload.success && payload.token && payload.token !== config.token) {

@@ -65,14 +65,34 @@ final class refresh {
     }
 
     /**
-     * A token of the data the report of a course shows: the last aggregation run and the last
-     * time the course's views were prepared. The report reloads itself when it changes.
+     * A token of the data the report of a course shows: the last aggregation run, the last time
+     * the course's views were prepared and, for the groups the page shows, the last time one of
+     * their views was rebuilt (a group's views are only ever prepared by queued rebuilds, never by
+     * the course-wide build). The report reloads itself when it changes.
      *
      * @param int $courseid Course id.
+     * @param int[] $groupids Groups the page shows; 0 (the whole course) is covered anyway.
      * @return string Opaque token.
+     * @throws \moodle_exception errornogroupaccess for a group outside the user's scope.
      */
-    public static function data_token(int $courseid): string {
+    public static function data_token(int $courseid, array $groupids = []): string {
+        global $DB;
         require_capability('local/datacurso_heatmap:viewreport', \context_course::instance($courseid));
-        return state::get('lastrun', 0) . '-' . (int) course_revision::get($courseid)->lastbuilt;
+        $token = state::get('lastrun', 0) . '-' . (int) course_revision::get($courseid)->lastbuilt;
+        $groupids = array_values(array_filter(array_unique(array_map('intval', $groupids))));
+        if (!$groupids) {
+            return $token;
+        }
+        foreach ($groupids as $groupid) {
+            report::require_group_scope($courseid, $groupid);
+        }
+        [$insql, $params] = $DB->get_in_or_equal($groupids, SQL_PARAMS_NAMED, 'tokgroup');
+        $groupbuilt = $DB->get_field_select(
+            'local_datacurso_heatmap_snap',
+            'MAX(builtat)',
+            "courseid = :courseid AND groupid $insql",
+            $params + ['courseid' => $courseid]
+        );
+        return $token . '-' . (int) $groupbuilt;
     }
 }
