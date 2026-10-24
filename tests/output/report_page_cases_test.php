@@ -162,16 +162,27 @@ final class report_page_cases_test extends \advanced_testcase {
      * Case: MDL-UNIT-048.
      */
     public function test_activity_with_views_and_no_measured_time_reads_no_data(): void {
-        $this->markTestSkipped('Pending in 1.0.2: an activity with views but no measured time shows "0 min" on the '
-            . 'Time metric instead of "no data".');
         $this->resetAfterTest();
         $this->setAdminUser();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         [$course, $cmid, $students] = $this->course_with_students(1);
         $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'maxscroll' => 40]);
 
         $cm = $this->export($course, 'tiempo')['sections'][0]['children'][0];
         $tiempo = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'tiempo'))[0];
         $this->assertTrue($tiempo['nodata']);
+        $this->assertFalse($cm['detail']['hasavgtimetext'], 'The panel does not show "0 min" either.');
+        $alcance = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'alcance'))[0];
+        $this->assertFalse($alcance['nodata'], 'The reach is unchanged.');
+
+        // A measured time still shows its value.
+        global $DB;
+        $DB->set_field('local_datacurso_heatmap_daily', 'seconds', 20, ['cmid' => $cmid]);
+        population::reset_cache();
+        report::reset_request_cache();
+        $cm = $this->export($course, 'tiempo')['sections'][0]['children'][0];
+        $tiempo = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'tiempo'))[0];
+        $this->assertFalse($tiempo['nodata']);
     }
 
     /**

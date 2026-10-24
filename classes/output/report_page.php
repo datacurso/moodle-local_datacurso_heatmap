@@ -1535,7 +1535,7 @@ final class report_page implements \renderable, \templatable {
         $avgtimetext = null;
         $avgtimeduration = null;
         $timereach = (int) ($row['timereach'] ?? 0);
-        if ($timereach > 0) {
+        if ($timereach > 0 && !self::metric_unmeasured('tiempo', $row)) {
             $avgseconds = (int) round((float) ($row['seconds'] ?? 0) / $timereach);
             $avgtimeduration = report::format_duration($avgseconds);
             $avgtimetext = get_string('detail:avgtime', 'local_datacurso_heatmap', $avgtimeduration);
@@ -1727,8 +1727,11 @@ final class report_page implements \renderable, \templatable {
     private static function metric_unmeasured(string $metricname, array $row): bool {
         switch ($metricname) {
             case 'tiempo':
+                // Views or a scroll reading without any active time (time capture off, or a page
+                // opened without the tracker) is no data, never a measured "0 min".
+                return (int) ($row['timereach'] ?? 0) === 0 || (float) ($row['seconds'] ?? 0) <= 0;
             case 'frustracion':
-                // Both only come from the browser tracker: nobody measured means no data.
+                // Only comes from the browser tracker: nobody measured means no data.
                 return (int) ($row['timereach'] ?? 0) === 0;
             case 'scroll':
                 return (int) ($row['scrollreach'] ?? 0) === 0;
