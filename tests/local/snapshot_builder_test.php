@@ -58,6 +58,8 @@ final class snapshot_builder_test extends \advanced_testcase {
 
     /**
      * A built row's payload is byte-identical to what the kill-switch (uncached) path computes.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_built_payload_matches_kill_switch_compute_equivalence(): void {
         global $DB;
@@ -213,6 +215,8 @@ final class snapshot_builder_test extends \advanced_testcase {
 
     /**
      * run_stage() only prebuilds courses viewed within the keepdays window (the prebuild gate).
+     *
+     * Case: MDL-INT-011.
      */
     public function test_run_stage_skips_courses_not_recently_viewed(): void {
         global $DB;
@@ -233,6 +237,8 @@ final class snapshot_builder_test extends \advanced_testcase {
 
     /**
      * Availability: run_stage() never prebuilds a course disabled after it was last viewed.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_run_stage_skips_disabled_course(): void {
         global $DB;
@@ -255,6 +261,8 @@ final class snapshot_builder_test extends \advanced_testcase {
 
     /**
      * run_stage() stops starting new courses once the deadline has already passed.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_run_stage_stops_at_deadline(): void {
         global $DB;
@@ -292,6 +300,8 @@ final class snapshot_builder_test extends \advanced_testcase {
 
     /**
      * cleanup removes every row of a course unviewed for 2x keepdays.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_run_stage_cleans_up_rows_of_long_unviewed_courses(): void {
         global $DB;

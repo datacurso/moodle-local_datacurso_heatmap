@@ -44,6 +44,8 @@ final class snapshot_serveonly_test extends \advanced_testcase {
 
     /**
      * A MISSING view under serve-only mode never invokes $compute, even for a 1-day window.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_missing_under_serveonly_never_computes_inline(): void {
         global $DB;
@@ -112,6 +114,8 @@ final class snapshot_serveonly_test extends \advanced_testcase {
 
     /**
      * A STALE row is still served (with its rebuild queued) under serve-only, same as normal.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_stale_row_still_served_under_serveonly(): void {
         $this->resetAfterTest();

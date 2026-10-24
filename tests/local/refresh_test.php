@@ -29,6 +29,8 @@ use local_datacurso_heatmap\task\aggregate_now_adhoc;
 final class refresh_test extends \advanced_testcase {
     /**
      * A request within the throttle window queues the global adhoc aggregation.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_refresh_within_limit_is_queued(): void {
         $this->resetAfterTest();
@@ -45,6 +47,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * A second request inside the throttle window is rejected with a retry time.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_refresh_throttled(): void {
         $this->resetAfterTest();
@@ -66,6 +70,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * The throttle is per-course: a second course is never blocked by the first's request.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_refresh_throttle_is_per_course(): void {
         $this->resetAfterTest();
@@ -85,6 +91,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * Report-snapshots: an accepted refresh marks the course dirty without faking a data change.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_refresh_marks_course_dirty_without_bumping_datarev(): void {
         global $DB;
@@ -103,6 +111,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * A throttled refresh does not even touch the dirty flag (same throttle, reused).
+     *
+     * Case: MDL-INT-019.
      */
     public function test_throttled_refresh_does_not_mark_dirty(): void {
         global $DB;
@@ -120,6 +130,9 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * A disabled course's refresh request is rejected and nothing is queued.
+     *
+     * Case: MDL-INT-012.
+     * Case: MDL-INT-019.
      */
     public function test_refresh_rejected_for_disabled_course(): void {
         $this->resetAfterTest();
@@ -140,6 +153,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * Without the capability, the request is rejected and nothing is queued.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_capability_required(): void {
         $this->resetAfterTest();

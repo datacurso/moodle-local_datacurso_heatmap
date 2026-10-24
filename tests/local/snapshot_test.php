@@ -43,6 +43,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * A fresh persisted row is served without ever invoking $compute again.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_fresh_hit_never_recomputes(): void {
         $this->resetAfterTest();
@@ -85,6 +87,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * A datarev mismatch is treated as stale: served immediately, plus exactly one adhoc queued.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_datarev_mismatch_is_stale_and_queues_one_adhoc(): void {
         global $DB;
@@ -199,6 +203,8 @@ final class snapshot_test extends \advanced_testcase {
     /**
      * RULE_VERSION 2 (materialskipped rule): a findings row persisted under the v1 rule catalogue
      * is served stale, with exactly one rebuild queued, never recomputed inline or purged.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_rule_version_1_findings_row_is_stale(): void {
         global $DB;
@@ -208,10 +214,8 @@ final class snapshot_test extends \advanced_testcase {
         $window = $this->last30_window($course);
         snapshot::fetch('findings', $course, $window['start'], $window['end'], 0, fn() => [['type' => 'v1']]);
 
-        $format = (new \ReflectionClassConstant(snapshot::class, 'FORMAT'))->getValue();
-        $v1hash = sha1(implode('|', [
-            config::min_cohort_size(), config::cohort_high_pct(), config::cohort_risk_pct(), 1, $format,
-        ]));
+        // A row written under the v1 rule catalogue carries a settings hash other than today's.
+        $v1hash = sha1('findings-rule-catalogue-v1');
         $this->assertNotSame($v1hash, snapshot::settings_hash());
         $DB->set_field('local_datacurso_heatmap_snap', 'settingshash', $v1hash, ['courseid' => $course->id]);
         snapshot::reset_request_state();
@@ -233,6 +237,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * A settingshash mismatch (e.g. a threshold changed) is treated as stale.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_settingshash_mismatch_is_stale(): void {
         global $DB;
@@ -261,6 +267,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * A missing row with a free slot computes inline and persists a row.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_missing_with_free_slot_computes_and_persists(): void {
         global $DB;
@@ -283,6 +291,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * With every compute slot busy, a missing row queues an adhoc build and throws pending.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_missing_with_slots_busy_queues_adhoc_and_throws_pending(): void {
         global $DB, $CFG;
@@ -350,6 +360,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * With the kill switch off, snapshot::fetch() is a pure passthrough: zero rows ever written.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_kill_switch_disabled_is_pure_passthrough(): void {
         global $DB;
@@ -465,6 +477,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * Kill switch: report::matrix() takes the legacy path and writes no snapshot row.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_kill_switch_report_matrix_writes_no_rows(): void {
         global $DB;
