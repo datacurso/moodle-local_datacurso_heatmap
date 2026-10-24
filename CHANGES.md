@@ -22,6 +22,7 @@
 
 ### Fixed
 
+- The availability summary in the settings names the selected categories as soon as the page opens
 - A confirmed deletion of data collected before consent completes once the policy is valid again
 - Keeping the data collected before consent is recorded as a final, dated decision
 - The site privacy declaration, the DPIA and the consent notice describe only the data 1.0.2 records
