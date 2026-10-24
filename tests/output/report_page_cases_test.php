@@ -192,13 +192,34 @@ final class report_page_cases_test extends \advanced_testcase {
      * Case: MDL-UNIT-026.
      */
     public function test_frustration_scale_reads_as_worse_with_more_colour(): void {
-        $this->markTestSkipped('Pending in 1.0.2: every metric uses the same green to orange scale, so more colour '
-            . 'on Frustration does not read as a worse result.');
+        global $PAGE;
         $this->resetAfterTest();
         $this->setAdminUser();
-        [$course] = $this->course_with_students(1);
-        $legend = $this->export($course, 'frustracion')['legend'];
-        $this->assertSame('worse', $legend['direction'] ?? null);
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
+        [$course, $cmid, $students] = $this->course_with_students(2);
+        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'seconds' => 20, 'rageclicks' => 1]);
+
+        $frustration = $this->export($course, 'frustracion');
+        $this->assertSame('worse', $frustration['legenddirection']);
+        $this->assertTrue($frustration['legendworse']);
+        $reach = $this->export($course, 'alcance');
+        $this->assertSame('better', $reach['legenddirection']);
+        $this->assertFalse($reach['legendworse']);
+
+        // The map and its legend carry the scale of the metric, also for a client-side switch.
+        $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
+        $this->assertStringContainsString('data-direction="worse"', $renderer->render_from_template(
+            'local_datacurso_heatmap/course_map',
+            $frustration
+        ));
+        $this->assertStringContainsString('data-direction="better"', $renderer->render_from_template(
+            'local_datacurso_heatmap/course_map',
+            $reach
+        ));
+        $directions = json_decode($reach['datajson'], true)['metricdirections'];
+        $this->assertSame('worse', $directions['frustracion']);
+        $this->assertSame('better', $directions['alcance']);
     }
 
     /**

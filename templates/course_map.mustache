@@ -28,10 +28,11 @@
         "issections": true,
         "issingle": false,
         "sections": [],
-        "singlecm": null
+        "singlecm": null,
+        "legenddirection": "better"
     }
 }}
-<section class="local-datacurso-heatmap-map" data-region="course-map" aria-label="{{#str}}coursemap, local_datacurso_heatmap{{/str}}">
+<section class="local-datacurso-heatmap-map" data-region="course-map" data-direction="{{legenddirection}}" aria-label="{{#str}}coursemap, local_datacurso_heatmap{{/str}}">
     {{#mappending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/mappending}}
     {{^mappending}}
     {{#consentemptytext}}

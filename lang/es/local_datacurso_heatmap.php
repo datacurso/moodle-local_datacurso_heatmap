@@ -371,6 +371,7 @@ $string['legend:percent:4'] = '40–60%';
 $string['legend:percent:5'] = '60–80%';
 $string['legend:percent:6'] = '80–100%';
 $string['legend:range'] = '{$a->min}–{$a->max}';
+$string['legend:worse'] = 'En esta métrica, más color significa un peor resultado: más señales de frustración.';
 $string['legend:zero'] = '0';
 $string['messageprovider:intervention'] = 'Intervención de seguimiento docente';
 $string['messageprovider:weeklydigest'] = 'Resumen semanal de hallazgos del mapa de calor';

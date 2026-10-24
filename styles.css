@@ -722,6 +722,29 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     color: var(--dchm-heat-6-text);
 }
 
+/*
+ * Frustration reads the other way round: more of it is worse. The course map and its legend get
+ * their own light-to-dark red scale through data-direction="worse" (report_page.php first paint,
+ * map.js on a client-side metric switch), so more colour reads as a worse result. Overriding the
+ * shared tokens on the map and legend sections leaves the calendar on the shared scale. Text
+ * colours are WCAG AA against each swatch: 1 #fbe3df 14.2:1, 2 #f6b8ad 10.3:1 and 3 #ee8a78
+ * 7.1:1 with #1a1a1a; 4 #c9452e 4.8:1, 5 #b03520 6.2:1 and 6 #7a1f12 10.3:1 with white.
+ */
+.local-datacurso-heatmap [data-direction="worse"] {
+    --dchm-heat-1: #fbe3df;
+    --dchm-heat-2: #f6b8ad;
+    --dchm-heat-3: #ee8a78;
+    --dchm-heat-4: #c9452e;
+    --dchm-heat-5: #b03520;
+    --dchm-heat-6: #7a1f12;
+    --dchm-heat-1-text: #1a1a1a;
+    --dchm-heat-2-text: #1a1a1a;
+    --dchm-heat-3-text: #1a1a1a;
+    --dchm-heat-4-text: #fff;
+    --dchm-heat-5-text: #fff;
+    --dchm-heat-6-text: #fff;
+}
+
 .local-datacurso-heatmap-cm-nodata {
     background: var(--dchm-surface);
     background-image: repeating-linear-gradient(45deg, var(--dchm-border) 0 2px, transparent 2px 8px);

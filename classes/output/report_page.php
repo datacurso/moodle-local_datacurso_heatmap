@@ -111,7 +111,7 @@ final class report_page implements \renderable, \templatable {
      */
     public function __construct(\stdClass $course, string $metric, string $cohort, int $groupid, array $extra) {
         $this->course = $course;
-        $this->metric = in_array($metric, self::CORE_METRICS, true) ? $metric : self::CORE_METRICS[0];
+        $this->metric = in_array($metric, [...self::CORE_METRICS, 'frustracion'], true) ? $metric : self::CORE_METRICS[0];
         $this->cohort = in_array($cohort, ['all', 'high', 'risk'], true) ? $cohort : 'all';
         $this->groupid = $groupid;
         $this->extra = $extra;
@@ -449,6 +449,8 @@ final class report_page implements \renderable, \templatable {
             'cohortneedsupdate' => $cohortsdata['needsupdate'],
             'suppressedmessage' => get_string('suppressedcohort', 'local_datacurso_heatmap', config::min_cohort_size()),
             'legendunit' => get_string('unitlabel:' . $this->metric, 'local_datacurso_heatmap'),
+            'legenddirection' => self::metric_direction($this->metric),
+            'legendworse' => self::metric_direction($this->metric) === 'worse',
             // This value is rendered straight into an inline <script> block by the mustache
             // template (never HTML-escaped the way a normal Mustache {{ }} variable would be), so
             // it must be safe to sit inside `<script>...</script>` on its own: JSON_HEX_TAG/AMP stop
@@ -481,6 +483,12 @@ final class report_page implements \renderable, \templatable {
                 // is this same table's other consumer, for the server-rendered first paint).
                 'metricswatchlabels' => array_combine($metricoptions, array_map(
                     fn($name) => array_column(self::legend_swatches($name), 'rangelabel'),
+                    $metricoptions
+                )),
+                // The colour scale of each metric, so a client-side switch repaints the map and the
+                // legend with the scale of the new metric.
+                'metricdirections' => array_combine($metricoptions, array_map(
+                    fn($name) => self::metric_direction($name),
                     $metricoptions
                 )),
                 // Localized labels amd/src/detail_panel.js needs
@@ -1355,6 +1363,17 @@ final class report_page implements \renderable, \templatable {
             $bucket++;
         }
         return max(1, min(self::LEVEL_BUCKETS, $bucket));
+    }
+
+    /**
+     * The reading direction of a metric's colour scale: on Frustration more colour means a worse
+     * result, so it gets its own scale; on the other metrics more colour means more of a good thing.
+     *
+     * @param string $metricname Metric name.
+     * @return string 'worse' or 'better'.
+     */
+    private static function metric_direction(string $metricname): string {
+        return $metricname === 'frustracion' ? 'worse' : 'better';
     }
 
     /**

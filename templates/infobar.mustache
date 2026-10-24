@@ -28,6 +28,8 @@
         "refreshurl": "/local/datacurso_heatmap/ajax/refresh.php",
         "sesskey": "example",
         "courseid": 2,
+        "legenddirection": "better",
+        "legendworse": false,
         "logstorepartial": false,
         "analysissubmitted": false,
         "analysis": "",
@@ -76,8 +78,9 @@
         The analysis result is escaped, so a provider response cannot inject HTML. The request form
         posts the filters of every tab, so the reloaded report keeps them, and the browser reopens
         the active tab. }}
-    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-sidebar-legend" data-region="sidebar-legend">
+    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-sidebar-legend" data-region="sidebar-legend" data-direction="{{legenddirection}}">
         {{> local_datacurso_heatmap/legend}}
+        <p class="local-datacurso-heatmap-legend-direction small mb-1" data-region="legend-direction"{{^legendworse}} hidden{{/legendworse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>
         <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
     </section>
 

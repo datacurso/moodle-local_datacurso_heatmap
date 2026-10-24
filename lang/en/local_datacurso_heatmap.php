@@ -371,6 +371,7 @@ $string['legend:percent:4'] = '40–60%';
 $string['legend:percent:5'] = '60–80%';
 $string['legend:percent:6'] = '80–100%';
 $string['legend:range'] = '{$a->min}–{$a->max}';
+$string['legend:worse'] = 'On this metric more colour means a worse result: more students showed signs of frustration.';
 $string['legend:zero'] = '0';
 $string['messageprovider:intervention'] = 'Teacher follow-up intervention';
 $string['messageprovider:weeklydigest'] = 'Weekly summary of heatmap findings';
