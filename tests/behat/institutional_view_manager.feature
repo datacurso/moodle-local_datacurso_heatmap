@@ -45,5 +45,5 @@ Feature: The category manager reads the institutional view
 
   @MDL-E2E-010 @MDL-INT-033
   Scenario: A teacher cannot open the institutional view of the category
-    When I am on the "FAC" "local_datacurso_heatmap > Institutional view" page logged in as "teacher1"
-    Then I should see "Sorry, but you do not currently have permissions to do that"
+    When I log in as "teacher1"
+    Then opening the "FAC" "local_datacurso_heatmap > Institutional view" page should be refused with "Sorry, but you do not currently have permissions to do that"

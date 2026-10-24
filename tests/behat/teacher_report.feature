@@ -35,5 +35,5 @@ Feature: Teachers open the course heatmap report
 
   @MDL-INT-018
   Scenario: A student cannot open the report
-    When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "student1"
-    Then I should see "Sorry, but you do not currently have permissions to do that"
+    When I log in as "student1"
+    Then opening the "C1" "local_datacurso_heatmap > Report" page should be refused with "Sorry, but you do not currently have permissions to do that"

@@ -32,5 +32,5 @@ Feature: Report downloads use the filters on screen
 
   @MDL-E2E-009 @MDL-INT-031
   Scenario: A download link opened from another site does not download
-    When I am on the "C1" "local_datacurso_heatmap > Forged download" page logged in as "teacher1"
-    Then I should see "Your session has most likely timed out"
+    When I log in as "teacher1"
+    Then opening the "C1" "local_datacurso_heatmap > Forged download" page should be refused with "Your session has most likely timed out"

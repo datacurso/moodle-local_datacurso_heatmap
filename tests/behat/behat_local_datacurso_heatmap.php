@@ -87,6 +87,32 @@ class behat_local_datacurso_heatmap extends behat_base {
     }
 
     /**
+     * Open a page of this plugin and check that Moodle refuses it with its error page.
+     *
+     * The error page is left right after the check: Behat fails every step that ends on a Moodle
+     * error page, and here that page is the expected result.
+     *
+     * @Then /^opening the "([^"]+)" "local_datacurso_heatmap > ([^"]+)" page should be refused with "([^"]+)"$/
+     * @param string $identifier Instance identifier, as for "I am on the ... page".
+     * @param string $type Page type, as for "I am on the ... page".
+     * @param string $message Text the error page must show.
+     * @throws ExpectationException When the page is not refused with that message.
+     */
+    public function opening_the_page_should_be_refused_with(string $identifier, string $type, string $message): void {
+        $url = $this->resolve_page_instance_url($type, $identifier);
+        $this->getSession()->visit($this->locate_path($url->out_as_local_url(false)));
+        $error = $this->getSession()->getPage()->find('xpath', "//div[@data-rel='fatalerror']");
+        $text = $error ? $error->getText() : '';
+        $this->getSession()->visit($this->locate_path('/'));
+        if (!$error) {
+            throw new ExpectationException('The page was not refused with a Moodle error page.', $this->getSession());
+        }
+        if (strpos($text, $message) === false) {
+            throw new ExpectationException("The error page does not say \"$message\": $text", $this->getSession());
+        }
+    }
+
+    /**
      * Check that the activity tracker module was started on the current page.
      *
      * @Then /^the heatmap tracker should be active$/
