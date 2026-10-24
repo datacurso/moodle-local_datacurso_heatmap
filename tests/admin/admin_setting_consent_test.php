@@ -348,8 +348,6 @@ final class admin_setting_consent_test extends \advanced_testcase {
      * "Keep existing data" is a one-time decision too: once saved it stays fixed and shows the date
      * it was applied, and a later Delete is ignored.
      *
-     * [Pendiente:fail] In 1.0.2 Keep never becomes fixed nor shows a date.
-     *
      * Case: MDL-INT-016.
      */
     public function test_keep_choice_becomes_fixed_and_dated(): void {

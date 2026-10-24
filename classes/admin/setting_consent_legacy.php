@@ -36,9 +36,10 @@ use local_datacurso_heatmap\task\consent_legacy_purge_adhoc;
  *    registered admin_setting (it shares this card's own `<form>` under `{fullname}_confirm`), so
  *    it is read directly off the raw submitted form data in {@see self::write_setting()}.
  *
+ * Saving 'keep' makes the decision final at once and records its date in `consentlegacydone`.
  * The purge is queued when 'delete' is saved; saving 'delete' again while it has not finished
  * brings a deferred run forward instead of queueing a duplicate. While it is pending the card says
- * so. Once `consentlegacydone` is set (by the task itself, on completion), the cards render
+ * so. Once `consentlegacydone` is set (by Keep, or by the task on completion), the cards render
  * disabled with a "done on X" notice instead of the confirmation checkbox.
  *
  * @package local_datacurso_heatmap
@@ -106,6 +107,10 @@ final class setting_consent_legacy extends setting_cards {
         }
 
         $result = parent::write_setting($data);
+        if ($result === '' && $data === 'keep') {
+            // Keeping needs no background work: the decision is final and dated as soon as it is saved.
+            set_config('consentlegacydone', time(), 'local_datacurso_heatmap');
+        }
         if ($result === '' && $data === 'delete') {
             // Queued on the transition into "delete"; saving "delete" again while the purge has not
             // finished brings a deferred run forward (or queues it again) without duplicating it.
@@ -114,6 +119,22 @@ final class setting_consent_legacy extends setting_cards {
             \core\task\manager::reschedule_or_queue_adhoc_task($task);
         }
         return $result;
+    }
+
+    /**
+     * Render the cards, disabled once the decision is final (Keep saved, or the purge finished).
+     *
+     * @param mixed $data The currently stored value.
+     * @param string $query Admin search query.
+     * @return string HTML.
+     */
+    public function output_html($data, $query = '') {
+        if (config::consent_legacy_done()) {
+            foreach (array_keys($this->meta) as $value) {
+                $this->meta[$value]['disabled'] = true;
+            }
+        }
+        return parent::output_html($data, $query);
     }
 
     /**
