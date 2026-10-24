@@ -377,6 +377,42 @@ final class pages_test extends \advanced_testcase {
      */
     public function test_ai_analysis_returns_an_analysis_and_keeps_the_tab_filters(): void {
         $this->markTestSkipped('Pending in 1.0.2: the analysis is not connected to any service: the button only '
-            . 'answers that AI analysis is not available yet, reloads the page and the tabs lose their own filters.');
+            . 'answers that AI analysis is not available yet.');
+    }
+
+    /**
+     * "Request AI analysis" sends every tab's own filters (metric, grade level, periods, sort), so
+     * the reloaded report keeps them; the browser reopens the active tab.
+     *
+     * Case: MDL-INT-042.
+     */
+    public function test_ai_analysis_button_keeps_every_tab_filter(): void {
+        $this->setUser($this->teacher);
+        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
+        $day = fn(int $offset): string => $today->modify($offset . ' days')->format('Y-m-d');
+        $filters = [
+            'courseid' => $this->course->id, 'metric' => 'tiempo', 'mapcohort' => 'high',
+            'mapfrom' => $day(-20), 'mapto' => $day(-2), 'calfrom' => $day(-9), 'calto' => $day(-1),
+            'cmpfrom' => $day(-6), 'cmpto' => $day(0), 'cmpcohort' => 'risk', 'comparefrom' => $day(-30),
+            'compareto' => $day(-24), 'fndfrom' => $day(-5), 'fndto' => $day(0), 'cmpsort' => 'desc',
+        ];
+
+        $raw = $this->run_endpoint('view.php', $filters, 'GET', false)['raw'];
+
+        $this->assertMatchesRegularExpression('/<form[^>]*data-region="analysis-form"/', $raw);
+        $form = substr($raw, strpos($raw, 'data-region="analysis-form"'));
+        $form = substr($form, 0, strpos($form, '</form>'));
+        unset($filters['courseid']);
+        foreach ($filters as $name => $value) {
+            $this->assertStringContainsString('name="' . $name . '" value="' . $value . '"', $form, $name);
+        }
+
+        // Pressing the button reloads the report with the same filters on every tab.
+        $raw = $this->run_endpoint('view.php', ['courseid' => $this->course->id, 'analysis' => 1] + $filters)['raw'];
+        $form = substr($raw, strpos($raw, 'data-region="analysis-form"'));
+        $form = substr($form, 0, strpos($form, '</form>'));
+        foreach ($filters as $name => $value) {
+            $this->assertStringContainsString('name="' . $name . '" value="' . $value . '"', $form, "after: $name");
+        }
     }
 }

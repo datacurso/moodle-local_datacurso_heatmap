@@ -70,6 +70,8 @@ function fixture({initialHash = ''} = {}) {
         map: makeForm('map'),
         compare: makeForm('compare'),
     };
+    const analysisform = makeForm('');
+    analysisform.action = 'https://example.test/view.php';
     const resetlinks = {
         map: makeResetLink('map'),
         compare: makeResetLink('compare'),
@@ -105,11 +107,14 @@ function fixture({initialHash = ''} = {}) {
             if (selector.includes('reset-filters')) {
                 return [resetlinks.map, resetlinks.compare];
             }
+            if (selector.includes('analysis-form')) {
+                return [analysisform];
+            }
             return [];
         },
     };
     const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
-    return {root, tabs, panels, forms, resetlinks, document, history, location};
+    return {root, tabs, panels, forms, resetlinks, analysisform, document, history, location};
 }
 
 const loadAmd = (document, history, location) => {
@@ -215,5 +220,13 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.ok(resetlinks.map.href.endsWith('#dchm-tab=map'), resetlinks.map.href);
         resetlinks.compare.fire('click');
         assert.ok(resetlinks.compare.href.endsWith('#dchm-tab=compare'), resetlinks.compare.href);
+    });
+
+    // Case: MDL-INT-042.
+    test(`${implementation}: the AI analysis request reopens the tab that is active when it is sent`, () => {
+        const {tabs, analysisform} = run();
+        tabs[2].fire('click');
+        analysisform.fire('submit');
+        assert.equal(analysisform.action, 'https://example.test/view.php#dchm-tab=' + tabs[2].dataset.tab);
     });
 }

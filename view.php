@@ -232,6 +232,12 @@ $template = [
     'sesskey' => sesskey(),
     'analysis' => $analysis,
     'analysissubmitted' => $analysissubmitted,
+    // Every tab's own filters ride along with the analysis request, so the reload keeps them.
+    'analysisfields' => array_map(
+        fn(string $name, $value): array => ['name' => $name, 'value' => (string) $value],
+        array_keys($state->to_params()),
+        array_values($state->to_params())
+    ),
     'freshnesstext' => $freshnesstext,
     'refreshurl' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh.php'))->out(false),
     'logstorepartial' => !$logstoreenabled,

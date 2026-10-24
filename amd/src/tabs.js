@@ -146,6 +146,16 @@ export const init = () => {
         });
     });
 
+    // The AI analysis request reloads the page: it reopens whichever tab is active when it is sent.
+    root.querySelectorAll('form[data-region="analysis-form"]').forEach(form => {
+        form.addEventListener('submit', () => {
+            if (!root.dataset.activeTab) {
+                return;
+            }
+            form.action = form.action.split('#')[0] + HASH_PREFIX + root.dataset.activeTab;
+        });
+    });
+
     // Same idea for every tab's own "Restablecer" link
     // (templates/tabfilters.mustache, `[data-region="reset-filters"]`): a plain anchor, not a form
     // submit, each carrying its own `data-tab-target` so resetting one tab's filters always
