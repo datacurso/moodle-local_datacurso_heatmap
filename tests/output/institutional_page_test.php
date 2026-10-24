@@ -560,8 +560,32 @@ final class institutional_page_test extends \advanced_testcase {
      * Case: MDL-INT-033.
      */
     public function test_reports_entry_is_only_for_site_administrators(): void {
-        $this->markTestSkipped('Pending in 1.0.2: anyone with the site-wide institutional capability, such as a '
-            . 'site-level manager, sees the Reports entry.');
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+        $visible = function (): bool {
+            $node = admin_get_root(true, true)->locate('local_datacurso_heatmap_institutional');
+            return $node !== null && $node->check_access() && !$node->is_hidden();
+        };
+
+        $this->setAdminUser();
+        $this->assertTrue($visible(), 'A site administrator sees the Reports entry.');
+
+        $manager = $this->getDataGenerator()->create_user();
+        $managerroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);
+        role_assign($managerroleid, $manager->id, \context_system::instance());
+        $this->setUser($manager);
+        $this->assertTrue(has_capability(self::CAP, \context_system::instance()));
+        $this->assertFalse($visible(), 'A site-level manager does not see the Reports entry.');
+
+        // Whoever has the capability in a category still reaches the view from that category.
+        $category = $this->getDataGenerator()->create_category();
+        $catmanager = $this->getDataGenerator()->create_user();
+        role_assign($managerroleid, $catmanager->id, \context_coursecat::instance($category->id));
+        $this->setUser($catmanager);
+        $navigation = new \navigation_node('test');
+        local_datacurso_heatmap_extend_navigation_category_settings($navigation, \context_coursecat::instance($category->id));
+        $this->assertNotFalse($navigation->find('local_datacurso_heatmap_institutional', null));
     }
 
     /**
