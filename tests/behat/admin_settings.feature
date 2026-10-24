@@ -12,7 +12,7 @@ Feature: Administrators configure the heatmap plugin
     And I should see "Privacy"
     And I should see "Enable tracking"
 
-  @MDL-INT-003 @MDL-E2E-002
+  @MDL-INT-003 @MDL-E2E-002 @javascript
   Scenario: An administrator turns tracking off and the setting is kept
     Given I log in as "admin"
     And I navigate to "Plugins > Local plugins > DataCurso Heatmap" in site administration
