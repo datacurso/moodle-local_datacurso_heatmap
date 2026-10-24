@@ -72,6 +72,9 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * The browser cannot choose the user, timestamp or stored selector.
+     *
+     * Case: MDL-UNIT-019.
+     * Case: MDL-INT-005.
      */
     public function test_server_owns_identity_and_selector(): void {
         global $DB;
@@ -91,6 +94,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Course-level scroll and time events are stored without an activity.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_course_level_events_and_boundaries(): void {
         global $DB;
@@ -111,6 +116,9 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Invalid values reject the entire batch, not just the bad event.
+     *
+     * Case: MDL-INT-005.
+     * Case: MDL-INT-056.
      */
     public function test_invalid_events_are_atomic(): void {
         global $DB;
@@ -145,6 +153,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * The number of events is bounded before any insert occurs.
+     *
+     * Case: MDL-INT-005.
      */
     public function test_batch_limit(): void {
         $events = [];
@@ -164,6 +174,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A list is required, not an associative JSON object.
+     *
+     * Case: MDL-INT-005.
      */
     public function test_associative_batch_rejected(): void {
         $this->expectException(\invalid_parameter_exception::class);
@@ -172,6 +184,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Cross-course module identifiers must not enter the selected course.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_outsider_module_rejected(): void {
         $course = $this->getDataGenerator()->create_course();
@@ -184,6 +198,9 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Hidden activities are not accessible tracking targets for students.
+     *
+     * Case: MDL-INT-007.
+     * Case: MDL-INT-056.
      */
     public function test_hidden_module_rejected(): void {
         $activity = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id, 'visible' => 0]);
@@ -195,6 +212,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Activities pending asynchronous deletion cannot receive new interactions.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_deleting_module_rejected(): void {
         global $DB;
@@ -207,6 +226,9 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Users not actively enrolled cannot contribute data.
+     *
+     * Case: MDL-INT-005.
+     * Case: MDL-INT-007.
      */
     public function test_non_enrolled_user_rejected(): void {
         $this->setUser($this->getDataGenerator()->create_user());
@@ -216,6 +238,9 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A "Log in as" session never stores events under the impersonated student.
+     *
+     * Case: MDL-INT-007.
+     * Case: MDL-E2E-001.
      */
     public function test_logged_in_as_session_rejected(): void {
         global $DB;
@@ -232,6 +257,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Suspended enrolments cannot contribute data.
+     *
+     * Case: MDL-INT-007.
      */
     public function test_suspended_enrolment_rejected(): void {
         global $DB;
@@ -243,6 +270,9 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Report viewers remain excluded even when also enrolled as students.
+     *
+     * Case: MDL-INT-007.
+     * Case: MDL-E2E-001.
      */
     public function test_teacher_also_enrolled_as_student_rejected(): void {
         $this->getDataGenerator()->enrol_user($this->student->id, $this->course->id, 'editingteacher');
@@ -252,6 +282,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Real teacher enrolment must not become learner telemetry through role simulation.
+     *
+     * Case: MDL-INT-007.
      */
     public function test_enrolled_teacher_switched_to_student_cannot_save_events(): void {
         global $DB;
@@ -298,6 +330,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Guests cannot contribute tracking data.
+     *
+     * Case: MDL-INT-007.
      */
     public function test_guest_rejected(): void {
         $this->setGuestUser();
@@ -307,6 +341,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Repeated events within a batch or retry request remain idempotent.
+     *
+     * Case: MDL-INT-058.
      */
     public function test_duplicate_events_and_retries(): void {
         global $DB;
@@ -319,6 +355,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A rolling ceiling bounds abuse while allowing retries of existing events.
+     *
+     * Case: MDL-INT-004.
      */
     public function test_rate_ceiling_preserves_retry_idempotency(): void {
         global $DB;
@@ -338,6 +376,9 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * The plugin ignores incoming events entirely while an administrator has disabled it.
+     *
+     * Case: MDL-INT-003.
+     * Case: MDL-E2E-002.
      */
     public function test_disabled_plugin_ignores_batch(): void {
         global $DB;
@@ -349,6 +390,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A disabled course rejects save_batch with errornotavailable and writes nothing.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_disabled_course_rejects_batch(): void {
         global $DB;
@@ -368,6 +411,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Global-off precedence: a globally disabled plugin ignores the batch even for a disabled course.
+     *
+     * Case: MDL-INT-003.
      */
     public function test_global_off_precedence_kept_over_course_disabled(): void {
         global $DB;
@@ -385,6 +430,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * An enabled course still accepts events once availability is configured but this course is not listed.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_enabled_course_unaffected_by_other_course_restriction(): void {
         set_config('coursemode', 'hide', 'local_datacurso_heatmap');
@@ -396,6 +443,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * The server-side rate limit follows the admin setting, not a fixed constant.
+     *
+     * Case: MDL-INT-004.
      */
     public function test_rate_limit_follows_configured_value(): void {
         global $DB;
@@ -412,6 +461,8 @@ final class ingestor_test extends \advanced_testcase {
     /**
      * The per-minute limit counts the student's events in every course: being enrolled in many
      * courses does not multiply it.
+     *
+     * Case: MDL-INT-004.
      */
     public function test_rate_limit_counts_every_course(): void {
         global $DB;
@@ -429,6 +480,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * An event type an administrator has disabled is dropped, not stored, even mid-batch.
+     *
+     * Case: MDL-INT-003.
      */
     public function test_disabled_track_type_is_dropped(): void {
         global $DB;
@@ -448,6 +501,8 @@ final class ingestor_test extends \advanced_testcase {
     /**
      * A click from a cached tracker script is validated but never stored: a visit row carries no
      * click count.
+     *
+     * Case: MDL-UNIT-019.
      */
     public function test_click_event_is_dropped(): void {
         global $DB;
@@ -477,6 +532,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A rage-click event becomes a visit with one rage click, keyed by its own event id.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_rageclick_counted_on_its_visit_row(): void {
         global $DB;
@@ -493,6 +550,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A dead-click event is counted the same way.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_deadclick_counted_on_its_visit_row(): void {
         global $DB;
@@ -506,6 +565,9 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Closed Vocabulary Enforcement: an element_kind outside config::VALID_ELEMENT_KINDS is rejected.
+     *
+     * Case: MDL-INT-056.
+     * Case: MDL-UNIT-017.
      */
     public function test_unknown_element_kind_rejected(): void {
         global $DB;
@@ -522,6 +584,8 @@ final class ingestor_test extends \advanced_testcase {
     /**
      * A frustration event without cmid is rejected: unlike scroll and time, there is no
      * course-page equivalent for a specific element's frustration.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_frustration_event_without_cmid_rejected(): void {
         set_config('tracktypes', 'frustration', 'local_datacurso_heatmap');
@@ -533,6 +597,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A rage-click burst value out of [3, 50] is rejected.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_rageclick_value_out_of_range_rejected(): void {
         global $DB;
@@ -550,6 +616,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A dead-click event must always report value 1; anything else is malformed.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_deadclick_value_other_than_one_rejected(): void {
         set_config('tracktypes', 'frustration', 'local_datacurso_heatmap');
@@ -559,6 +627,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * A non-frustration event carrying an element_kind is malformed, not just ignored.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_element_kind_on_non_frustration_event_rejected(): void {
         $event = $this->event();
@@ -608,6 +678,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Reported time can never exceed the real time elapsed since the last accepted time report.
+     *
+     * Case: MDL-INT-058.
      */
     public function test_time_capped_to_elapsed_since_last_report(): void {
         $this->previous_time_row($this->course->id, time() - 60);
@@ -620,6 +692,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * The elapsed budget is shared across courses: one person cannot be active in two places at once.
+     *
+     * Case: MDL-INT-058.
      */
     public function test_time_budget_shared_across_courses(): void {
         $other = $this->getDataGenerator()->create_course();
@@ -632,6 +706,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Several rows in one batch cannot add up to more than the budget (one hour without history).
+     *
+     * Case: MDL-INT-058.
      */
     public function test_time_batch_total_capped_without_history(): void {
         $events = [$this->timeevent(1, 3000), $this->timeevent(2, 3000), $this->timeevent(3, 3000)];
@@ -644,6 +720,8 @@ final class ingestor_test extends \advanced_testcase {
 
     /**
      * Legitimate time within the elapsed budget is stored unchanged.
+     *
+     * Case: MDL-INT-058.
      */
     public function test_time_within_elapsed_budget_is_kept(): void {
         $this->previous_time_row($this->course->id, time() - 120);

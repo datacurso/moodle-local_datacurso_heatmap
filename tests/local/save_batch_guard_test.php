@@ -51,6 +51,8 @@ final class save_batch_guard_test extends \advanced_testcase {
 
     /**
      * Sesskey must still be validated before the session lock is released.
+     *
+     * Case: MDL-INT-005.
      */
     public function test_sesskey_validated_before_write_close(): void {
         $source = $this->source();
@@ -67,6 +69,8 @@ final class save_batch_guard_test extends \advanced_testcase {
 
     /**
      * require_login() must also run before the session lock is released.
+     *
+     * Case: MDL-INT-005.
      */
     public function test_login_validated_before_write_close(): void {
         $source = $this->source();
@@ -82,6 +86,8 @@ final class save_batch_guard_test extends \advanced_testcase {
 
     /**
      * The endpoint takes the per-visit summaries and still takes the older event list.
+     *
+     * Case: MDL-UNIT-018.
      */
     public function test_visit_summaries_and_legacy_events_are_routed(): void {
         $source = $this->source();
