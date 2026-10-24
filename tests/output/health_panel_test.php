@@ -27,6 +27,8 @@ namespace local_datacurso_heatmap\output;
 final class health_panel_test extends \advanced_testcase {
     /**
      * A full summary (schema present) exports rows, and skips notices/warnings that don't apply.
+     *
+     * Case: MDL-INT-036.
      */
     public function test_available_summary_exports_rows_without_warnings(): void {
         $summary = $this->base_summary();
@@ -44,6 +46,8 @@ final class health_panel_test extends \advanced_testcase {
 
     /**
      * Warning identifiers are turned into their matching localized message, in order.
+     *
+     * Case: MDL-INT-053.
      */
     public function test_warnings_are_localized_in_order(): void {
         $summary = $this->base_summary();
@@ -71,6 +75,8 @@ final class health_panel_test extends \advanced_testcase {
 
     /**
      * Backfill-in-progress and retention-recommendation notices both surface when applicable.
+     *
+     * Case: MDL-INT-053.
      */
     public function test_notices_surface_when_applicable(): void {
         $summary = $this->base_summary();
@@ -95,6 +101,8 @@ final class health_panel_test extends \advanced_testcase {
      * A task running fine with simply no new events gets the milder
      * informational `nonewevents` notice (never the severe `stalelag` warning, which health.php
      * only sets when the task itself is not executing on schedule).
+     *
+     * Case: MDL-INT-053.
      */
     public function test_nonewevents_notice_surfaces_as_informational_not_a_warning(): void {
         $summary = $this->base_summary();
@@ -113,6 +121,8 @@ final class health_panel_test extends \advanced_testcase {
 
     /**
      * A never-run lag/purge/lastrun value renders the "Never" placeholder, not an empty string.
+     *
+     * Case: MDL-INT-036.
      */
     public function test_never_run_values_render_placeholder(): void {
         $summary = $this->base_summary();

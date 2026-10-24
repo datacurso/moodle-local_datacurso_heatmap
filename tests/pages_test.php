@@ -82,6 +82,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * The report page renders for a teacher, with the course name and the report shell.
+     *
+     * Case: MDL-INT-018.
      */
     public function test_view_renders_report_for_teacher(): void {
         $this->setUser($this->teacher);
@@ -94,6 +96,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A student cannot open the report page.
+     *
+     * Case: MDL-INT-018.
+     * Case: MDL-INT-038.
      */
     public function test_view_denied_for_student(): void {
         $this->setUser($this->student);
@@ -104,6 +109,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * An unknown tab is rejected before anything is read.
+     *
+     * Case: MDL-INT-031.
      */
     public function test_export_rejects_unknown_tab(): void {
         $this->setUser($this->teacher);
@@ -119,6 +126,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * An unknown file format is rejected before anything is read.
+     *
+     * Case: MDL-INT-031.
      */
     public function test_export_rejects_unknown_format(): void {
         $this->setUser($this->teacher);
@@ -134,6 +143,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A student cannot download the report.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-INT-038.
      */
     public function test_export_denied_for_student(): void {
         $this->setUser($this->student);
@@ -148,6 +160,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A download with a forged session key is refused: it builds data and logs an event.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-E2E-009.
      */
     public function test_export_requires_sesskey(): void {
         $this->setUser($this->teacher);
@@ -164,6 +179,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * The report's download buttons post to an export URL that carries the session key.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-UNIT-035.
      */
     public function test_view_export_buttons_post_with_sesskey(): void {
         $this->setUser($this->teacher);
@@ -179,6 +197,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * An institutional download with a forged session key is refused.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_institutional_export_requires_sesskey(): void {
         $this->setAdminUser();
@@ -190,6 +210,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * The institutional download buttons post to an export URL that carries the session key.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_institutional_export_buttons_post_with_sesskey(): void {
         $this->setAdminUser();
@@ -204,6 +226,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * The institutional view renders for an administrator.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_institutional_renders_for_admin(): void {
         $this->setAdminUser();
@@ -215,6 +239,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A teacher without the institutional capability cannot open the institutional view.
+     *
+     * Case: MDL-INT-033.
+     * Case: MDL-E2E-010.
      */
     public function test_institutional_denied_for_teacher(): void {
         $this->setUser($this->teacher);
@@ -225,6 +252,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A teacher without the institutional capability cannot download the institutional report.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_institutional_export_denied_for_teacher(): void {
         $this->setUser($this->teacher);
@@ -235,6 +264,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * An unknown institutional file format is rejected.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_institutional_export_rejects_unknown_format(): void {
         $this->setAdminUser();
@@ -242,5 +273,74 @@ final class pages_test extends \advanced_testcase {
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('invalidrequest', 'local_datacurso_heatmap'));
         $this->run_endpoint('institutional_export.php', ['format' => 'csv'], 'GET', false);
+    }
+
+    /**
+     * The report has the four tabs: course map, activity per hour, before / after and findings.
+     *
+     * Case: MDL-INT-018.
+     */
+    public function test_view_shows_the_four_report_tabs(): void {
+        $this->setUser($this->teacher);
+
+        $response = $this->run_endpoint('view.php', ['courseid' => $this->course->id], 'GET', false);
+
+        foreach (['tab:map', 'tab:calendar', 'tab:compare', 'tab:findings'] as $key) {
+            $this->assertStringContainsString(s(get_string($key, 'local_datacurso_heatmap')), $response['raw'], $key);
+        }
+    }
+
+    /**
+     * With the standard log disabled the report warns that the reach is not being recorded.
+     *
+     * Case: MDL-INT-018.
+     */
+    public function test_view_warns_when_the_standard_log_is_disabled(): void {
+        set_config('enabled_stores', '', 'tool_log');
+        $this->setUser($this->teacher);
+
+        $response = $this->run_endpoint('view.php', ['courseid' => $this->course->id], 'GET', false);
+
+        $this->assertStringContainsString(
+            s(get_string('health:warning:nologstore', 'local_datacurso_heatmap')),
+            $response['raw']
+        );
+    }
+
+    /**
+     * The direct link to the data health tab sends an administrator to it and refuses anyone else.
+     *
+     * Case: MDL-INT-036.
+     * Case: MDL-INT-038.
+     */
+    public function test_health_link_is_only_for_site_administrators(): void {
+        $this->setUser($this->teacher);
+        try {
+            $this->run_endpoint('health.php', [], 'GET', false);
+            $this->fail('A teacher must not open the data health tab.');
+        } catch (\required_capability_exception $exception) {
+            $this->assertSame('nopermissions', $exception->errorcode);
+        }
+
+        $this->setAdminUser();
+        try {
+            $this->run_endpoint('health.php', [], 'GET', false);
+            $this->fail('The administrator must be redirected to the data health tab.');
+        } catch (\moodle_exception $exception) {
+            $this->assertSame('redirecterrordetected', $exception->errorcode);
+        }
+    }
+
+    /**
+     * The template documents can only be opened by a site administrator.
+     *
+     * Case: MDL-INT-043.
+     * Case: MDL-INT-038.
+     */
+    public function test_template_documents_are_only_for_site_administrators(): void {
+        $this->setUser($this->teacher);
+
+        $this->expectException(\required_capability_exception::class);
+        $this->run_endpoint('docs.php', ['doc' => 'dpia-template'], 'GET', false);
     }
 }
