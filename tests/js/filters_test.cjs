@@ -25,6 +25,12 @@ function fixture(islandtext) {
     })};
     const unitnode = {textContent: ''};
     const metrichidden = {value: ''};
+    // Hidden metric fields and reset links of the other tabs' forms (calendar, compare, findings).
+    const otherhiddens = [{value: 'alcance'}, {value: 'alcance'}, {value: 'alcance'}];
+    const otherlinks = [
+        {href: 'https://example.com/local/datacurso_heatmap/view.php?courseid=2&metric=alcance&calfrom=2026-09-01#dchm-tab=calendar'},
+        {href: 'https://example.com/local/datacurso_heatmap/view.php?courseid=2&metric=alcance'},
+    ];
     const root = {
         dataset: {},
         dispatchEvent(event) { dispatched.push(event); },
@@ -43,12 +49,18 @@ function fixture(islandtext) {
             }
             return null;
         },
-        querySelectorAll() {
+        querySelectorAll(selector) {
+            if (selector.includes('name="metric"')) {
+                return [metrichidden, ...otherhiddens];
+            }
+            if (selector.includes('metric=')) {
+                return otherlinks;
+            }
             return [];
         },
     };
     const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
-    return {root, select, selectListeners, dispatched, document, unitnode, metrichidden};
+    return {root, select, selectListeners, dispatched, document, unitnode, metrichidden, otherhiddens, otherlinks};
 }
 
 /**
@@ -257,6 +269,17 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         select.value = 'tiempo';
         selectListeners.change.forEach(fn => fn());
         assert.equal(metrichidden.value, 'tiempo');
+    });
+
+    // Case: MDL-UNIT-014.
+    test(`${implementation}: changing the metric without reloading keeps it when another tab applies a filter`, () => {
+        const {select, selectListeners, otherhiddens, otherlinks} = run();
+        select.value = 'tiempo';
+        selectListeners.change.forEach(fn => fn());
+        otherhiddens.forEach(input => assert.equal(input.value, 'tiempo'));
+        assert.equal(otherlinks[0].href,
+            'https://example.com/local/datacurso_heatmap/view.php?courseid=2&metric=tiempo&calfrom=2026-09-01#dchm-tab=calendar');
+        assert.equal(otherlinks[1].href, 'https://example.com/local/datacurso_heatmap/view.php?courseid=2&metric=tiempo');
     });
 
     test(`${implementation}: a malformed JSON island doesn't throw and leaves the unit text untouched`, () => {

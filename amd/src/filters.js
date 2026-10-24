@@ -65,6 +65,24 @@ const queryAll = (element, selector) => (
 );
 
 /**
+ * Carry a metric chosen without reloading into every other tab's form and link: their hidden
+ * `metric` fields and the `metric` parameter of their links (reset links, presets without JS),
+ * so applying a filter on another tab comes back with the metric the teacher is looking at.
+ *
+ * @param {Element} root Report root element.
+ * @param {string} metric Newly selected metric name.
+ */
+const syncMetricElsewhere = (root, metric) => {
+    queryAll(root, 'input[type="hidden"][name="metric"]').forEach(input => {
+        input.value = metric;
+    });
+    const encoded = encodeURIComponent(metric);
+    queryAll(root, 'a[href*="metric="]').forEach(link => {
+        link.href = link.href.replace(/([?&])metric=[^&#]*/, `$1metric=${encoded}`);
+    });
+};
+
+/**
  * Wire the map tab's metric selector's live recolor (unchanged behaviour, see this module's own
  * docblock) plus keeping its own tab-filters form's hidden `metric` input (`[data-region=
  * "metric-hidden"]`) in sync, so a later auto-submit of any OTHER control in that same form (e.g.
@@ -90,6 +108,7 @@ const initMetricSelect = root => {
         if (hiddeninput) {
             hiddeninput.value = select.value;
         }
+        syncMetricElsewhere(root, select.value);
     });
 };
 

@@ -463,7 +463,16 @@ final class view_state_test extends \advanced_testcase {
      * Case: MDL-E2E-005.
      */
     public function test_metric_changed_without_reload_survives_another_tab_filter(): void {
-        $this->markTestSkipped('Pending in 1.0.2: when the metric changes without reloading and another tab applies '
-            . 'a filter, the page comes back with the previous metric.');
+        // The browser copies the metric chosen without reloading into every tab's hidden metric
+        // field (amd/src/filters.js, tests/js/filters_test.cjs); the calendar form then submits it.
+        $course = $this->course();
+        $state = view_state::from_array($course, [
+            'metric' => 'tiempo', 'mapcohort' => 'high', 'tab' => 'calendar',
+            'calfrom' => $this->day(-6), 'calto' => $this->day(0),
+        ]);
+        $this->assertSame('tiempo', $state->metric());
+        $this->assertSame('tiempo', $state->to_params()['metric']);
+        $this->assertSame('high', $state->to_params()['mapcohort']);
+        $this->assertSame($this->day(-6), $state->to_params()['calfrom']);
     }
 }
