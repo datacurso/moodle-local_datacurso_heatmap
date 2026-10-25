@@ -16,11 +16,16 @@
 
 namespace local_datacurso_heatmap\output;
 
+use local_datacurso_heatmap\local\consent;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\state;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../fixtures/consent_fixtures.php');
 
 /**
  * The institutional view page (institutional-view R1, R6, R8, R9): capability/kill-switch gating,
@@ -33,6 +38,8 @@ use local_datacurso_heatmap\local\state;
  * @covers \local_datacurso_heatmap\output\institutional_page
  */
 final class institutional_page_test extends \advanced_testcase {
+    use \local_datacurso_heatmap\consent_fixtures;
+
     /** @var string Capability under test. */
     private const CAP = 'local/datacurso_heatmap:viewinstitutional';
 
@@ -348,6 +355,34 @@ final class institutional_page_test extends \advanced_testcase {
         $this->assertNull($row['activeusers']);
         $this->assertNull($row['reachpct']);
         $this->assertNull($row['coldcount']);
+    }
+
+    /**
+     * A course row built under other consent settings never shows its numbers on the own-course
+     * table, even once the category itself is rebuilt: the course is listed by its cheap status
+     * until it is computed again, so no figure includes students the gate now leaves out.
+     *
+     * Case: MDL-INT-013.
+     * Case: MDL-UNIT-036.
+     */
+    public function test_own_courses_hide_a_course_built_under_other_consent_settings(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active', 20, 10);
+        $this->enable_consent('required', (int) $this->create_consent_policy()->get('policyid'));
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 0))
+            ->export_for_template($this->renderer());
+        consent::reset_cache();
+
+        $this->assertSame(1, $data['coursescount']);
+        $row = $data['courses'][0];
+        $this->assertFalse($row['aggregable']);
+        $this->assertNull($row['population']);
+        $this->assertNull($row['activeusers']);
+        $this->assertNull($row['reachpct']);
     }
 
     /**

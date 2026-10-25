@@ -242,8 +242,9 @@ final class snapshot {
             }
 
             // STALE: still serve it, labelled with its age, and queue a rebuild -- unless it was
-            // built under another minimum group size: its suppression no longer matches the
-            // current privacy floor, so it is treated as missing and never shown.
+            // built under another minimum group size or other consent settings: its suppression or
+            // its students no longer match the current privacy rules, so it is treated as missing
+            // and never shown.
             if ($row->settingshash === $settingshash || self::same_privacy_floor($row->payload)) {
                 self::$served[$fullkey] = ['builtat' => (int) $row->builtat, 'stale' => true];
                 self::queue_adhoc($course->id, $groupid, $timezone, $usebundle, $fullkey);
@@ -501,9 +502,7 @@ final class snapshot {
         array $data
     ): void {
         global $DB;
-        // The minimum group size the data was suppressed with, so a stale row built under another
-        // one is never served ({@see self::same_privacy_floor()}).
-        $payload = json_encode(['v' => 1, 'k' => config::min_cohort_size(), 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
+        $payload = self::encode($data);
         if (strlen($payload) > 1024 * 1024) {
             debugging(
                 'local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
@@ -581,15 +580,48 @@ final class snapshot {
     }
 
     /**
-     * Whether a persisted payload was built under the current minimum group size. A payload
-     * written before the floor was recorded in it counts as built under another one.
+     * Encode data as a persisted payload envelope, recording the privacy rules it was built under
+     * (the minimum group size and the consent fingerprint), so a stale row built under other ones
+     * is never served ({@see self::same_privacy_floor()}). Public: the institutional rollup stores
+     * its category rows with the same envelope.
      *
-     * @param string $payload JSON envelope written by {@see self::persist()}.
+     * @param array $data Data to persist.
+     * @return string
+     */
+    public static function encode(array $data): string {
+        return json_encode(
+            ['v' => 1, 'k' => config::min_cohort_size(), 'c' => consent::fingerprint(), 'data' => $data],
+            JSON_PRESERVE_ZERO_FRACTION
+        );
+    }
+
+    /**
+     * Whether a persisted payload was built under the current privacy rules: the same minimum
+     * group size and the same consent mode, policy and policy version. A payload written before
+     * those rules were recorded in it counts as built under other ones.
+     *
+     * @param string $payload JSON envelope written by {@see self::encode()}.
      * @return bool
      */
-    private static function same_privacy_floor(string $payload): bool {
+    public static function same_privacy_floor(string $payload): bool {
         $decoded = json_decode($payload, true);
-        return isset($decoded['k']) && (int) $decoded['k'] === config::min_cohort_size();
+        return isset($decoded['k']) && (int) $decoded['k'] === config::min_cohort_size()
+            && self::same_consent($payload);
+    }
+
+    /**
+     * Whether a persisted payload was built under the current consent settings (mode, policy and
+     * policy version), so it counts only students the gate still lets in. A payload written before
+     * those settings were recorded in it counts as built under other ones. Public: the
+     * institutional view, which applies the minimum group size again when it renders, checks only
+     * this part.
+     *
+     * @param string $payload JSON envelope written by {@see self::encode()}.
+     * @return bool
+     */
+    public static function same_consent(string $payload): bool {
+        $decoded = json_decode($payload, true);
+        return isset($decoded['c']) && $decoded['c'] === consent::fingerprint();
     }
 
     /**
