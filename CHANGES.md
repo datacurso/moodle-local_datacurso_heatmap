@@ -32,6 +32,7 @@
 - The weekly digest introduction reads correctly with its period in Spanish ("los hallazgos más relevantes del … al …") and in English ("findings from … to …")
 - When a teacher declines the consent policy with "Delete" selected, only the data recorded about them as a student is erased: the follow-up messages they sent keep their name and stay in their privacy export
 - A student's privacy export of daily totals no longer includes a clicks field that the plugin does not record nor declare
+- Right after the minimum group size is raised, a report view prepared under the old minimum is computed again instead of being shown while it is rebuilt, so the activity detail panel never compares a grade level smaller than the new minimum
 - A confirmed deletion of data collected before consent completes once the policy is valid again
 - Keeping the data collected before consent is recorded as a final, dated decision
 - The site privacy declaration, the DPIA and the consent notice describe only the data 1.0.2 records

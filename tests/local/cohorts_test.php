@@ -100,6 +100,39 @@ final class cohorts_test extends \advanced_testcase {
     }
 
     /**
+     * Raising the minimum group size hides a grade level at once, even while the views prepared
+     * under the old minimum are still stored: the detail panel's "High grades vs. At risk"
+     * comparison and the at-risk figures never show a level smaller than the current minimum.
+     *
+     * Case: MDL-INT-017.
+     */
+    public function test_raising_the_minimum_group_size_hides_a_prepared_grade_level(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $this->enrol_graded_students($course, 5, 90);
+        $this->enrol_graded_students($course, 4, 10);
+        $window = viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+
+        // Views prepared under the old minimum: the four at-risk students are shown.
+        $meta = \local_datacurso_heatmap\output\filters_context::cohort_meta($course->id, 0);
+        $this->assertFalse($meta['risk']['suppressed']);
+        $this->assertFalse(report::matrix($course, $window['start'], $window['end'], 0, 'risk')['suppressed']);
+
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        report::reset_request_cache();
+        population::reset_cache();
+
+        $meta = \local_datacurso_heatmap\output\filters_context::cohort_meta($course->id, 0);
+        $this->assertTrue($meta['risk']['suppressed'], 'The detail panel comparison must be hidden.');
+        $this->assertFalse($meta['high']['suppressed']);
+        $risk = report::matrix($course, $window['start'], $window['end'], 0, 'risk');
+        $this->assertTrue($risk['suppressed']);
+        $this->assertSame([], $risk['metrics']);
+    }
+
+    /**
      * A gradebook pending recalculation surfaces a warning via the needsupdate flag.
      *
      * Case: MDL-INT-017.

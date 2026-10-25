@@ -241,10 +241,14 @@ final class snapshot {
                 return self::$memo[$memokey] = self::decode($row->payload);
             }
 
-            // STALE: still serve it, labelled with its age, and queue a rebuild.
-            self::$served[$fullkey] = ['builtat' => (int) $row->builtat, 'stale' => true];
-            self::queue_adhoc($course->id, $groupid, $timezone, $usebundle, $fullkey);
-            return self::$memo[$memokey] = self::decode($row->payload);
+            // STALE: still serve it, labelled with its age, and queue a rebuild -- unless it was
+            // built under another minimum group size: its suppression no longer matches the
+            // current privacy floor, so it is treated as missing and never shown.
+            if ($row->settingshash === $settingshash || self::same_privacy_floor($row->payload)) {
+                self::$served[$fullkey] = ['builtat' => (int) $row->builtat, 'stale' => true];
+                self::queue_adhoc($course->id, $groupid, $timezone, $usebundle, $fullkey);
+                return self::$memo[$memokey] = self::decode($row->payload);
+            }
         }
 
         // MISSING.
@@ -497,7 +501,9 @@ final class snapshot {
         array $data
     ): void {
         global $DB;
-        $payload = json_encode(['v' => 1, 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
+        // The minimum group size the data was suppressed with, so a stale row built under another
+        // one is never served ({@see self::same_privacy_floor()}).
+        $payload = json_encode(['v' => 1, 'k' => config::min_cohort_size(), 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
         if (strlen($payload) > 1024 * 1024) {
             debugging(
                 'local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
@@ -572,6 +578,18 @@ final class snapshot {
             $parts[] = $fingerprint;
         }
         return sha1(implode('|', $parts));
+    }
+
+    /**
+     * Whether a persisted payload was built under the current minimum group size. A payload
+     * written before the floor was recorded in it counts as built under another one.
+     *
+     * @param string $payload JSON envelope written by {@see self::persist()}.
+     * @return bool
+     */
+    private static function same_privacy_floor(string $payload): bool {
+        $decoded = json_decode($payload, true);
+        return isset($decoded['k']) && (int) $decoded['k'] === config::min_cohort_size();
     }
 
     /**
