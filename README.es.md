@@ -4,148 +4,497 @@
 
 [Read in English](README.md)
 
-## Requisitos
+## Contenido
 
-- Moodle 4.5 a 5.1.
-- PHP: el que admita su versión de Moodle, es decir, 8.1 a 8.3 en Moodle 4.5 y 8.2 a 8.4 en Moodle 5.0 y 5.1.
-- MySQL, MariaDB o PostgreSQL, en las versiones que pida su versión de Moodle.
-- El cron tiene que estar corriendo. La agregación, la retención, las instantáneas, el resumen semanal y la vista institucional dependen de tareas programadas.
-- Conviene tener habilitado el registro estándar (`logstore_standard`). El alcance y las vistas salen de ahí.
+- [Requisitos previos](#requisitos-previos)
+- [Instalación subiendo el archivo ZIP](#instalación-subiendo-el-archivo-zip)
+- [Instalación manual](#instalación-manual)
+- [Actualización desde una versión anterior](#actualización-desde-una-versión-anterior)
+- [Configuración](#configuración)
+  - [Abrir la página de configuración](#abrir-la-página-de-configuración)
+  - [Pestaña General](#pestaña-general)
+  - [Pestaña Disponibilidad](#pestaña-disponibilidad)
+  - [Pestaña Privacidad (consentimiento)](#pestaña-privacidad-consentimiento)
+  - [Pestaña Retención y rendimiento](#pestaña-retención-y-rendimiento)
+  - [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)
+  - [Pestaña Salud de datos](#pestaña-salud-de-datos)
+  - [Capacidades](#capacidades)
+- [Uso del plugin](#uso-del-plugin)
+  - [Abrir el reporte del curso](#abrir-el-reporte-del-curso)
+  - [Filtros](#filtros)
+  - [Mapa del curso](#mapa-del-curso)
+  - [Panel de detalle de una actividad](#panel-de-detalle-de-una-actividad)
+  - [Mensajes de seguimiento](#mensajes-de-seguimiento)
+  - [Actividad por hora](#actividad-por-hora)
+  - [Antes / después](#antes--después)
+  - [Hallazgos](#hallazgos)
+  - [Descargas (Excel y PDF)](#descargas-excel-y-pdf)
+  - [Actualizar ahora](#actualizar-ahora)
+  - [Vista institucional](#vista-institucional)
+  - [Resumen semanal para docentes](#resumen-semanal-para-docentes)
+  - [Qué vive el estudiante](#qué-vive-el-estudiante)
+- [Qué se registra](#qué-se-registra)
+- [Tareas programadas](#tareas-programadas)
+- [Límites](#límites)
+- [Desinstalación](#desinstalación)
+- [Más documentación](#más-documentación)
+- [Licencia](#licencia)
 
-No necesita otros plugins.
+## Requisitos previos
+
+1. Moodle 4.5 a 5.1 (`version.php` exige Moodle 4.5, build 2024100700, y declara soporte hasta 5.1).
+2. PHP: el que admita su versión de Moodle, es decir, 8.1 a 8.3 en Moodle 4.5 y 8.2 a 8.4 en Moodle 5.0 y 5.1.
+3. MySQL, MariaDB o PostgreSQL, en las versiones que pida su versión de Moodle.
+4. El cron tiene que estar corriendo. La agregación, la retención, las instantáneas del reporte, el resumen semanal y la vista institucional dependen de tareas programadas. Vea [Tareas programadas](#tareas-programadas).
+5. Conviene tener habilitado el registro estándar (`logstore_standard`) en *Administración del sitio > Extensiones > Registros > Gestionar registros*. El alcance y las vistas salen de ahí; sin él, el reporte avisa que los datos son parciales.
+6. Opcional, solo si quiere verificar el consentimiento: la herramienta de políticas (`tool_policy`) como gestor de políticas del sitio, con una política opcional para usuarios con sesión iniciada. Vea [Pestaña Privacidad (consentimiento)](#pestaña-privacidad-consentimiento).
+
+No necesita otros plugins, claves de API ni servicios externos.
 
 Probado en Moodle 4.5 con PostgreSQL 14 y PHP 8.1, Moodle 5.0 con MySQL 8.4 y PHP 8.2, y Moodle 5.1 con PostgreSQL 16 y PHP 8.3 y con MariaDB 10.11 y PHP 8.4.
 
-## Instalación
+## Instalación subiendo el archivo ZIP
 
-Instálelo desde el ZIP en *Administración del sitio > Extensiones > Instalar complementos*. También puede descomprimirlo a mano en `local/datacurso_heatmap` (en Moodle 5.1 es `public/local/datacurso_heatmap`) y después ejecutar la actualización desde *Administración del sitio > Notificaciones* o con `php admin/cli/upgrade.php`.
+1. Inicie sesión en su sitio Moodle como administrador y vaya a *Administración del sitio > Extensiones > Instalar complementos*.
+2. Haga clic en **Seleccione un archivo...** (1), elija el ZIP del plugin (debe contener una sola carpeta `datacurso_heatmap`) y haga clic en **Instalar complemento desde archivo ZIP** (2). Solo se le piden datos adicionales si el tipo de plugin no se detecta automáticamente.
 
-El plugin no necesita claves de API ni servicios externos.
+   ![Instalar complemento desde archivo ZIP](__docs/images/install-plugins-es.png)
+
+3. Revise el informe de validación del plugin y haga clic en **Continuar** hasta terminar la instalación.
+4. Al final, Moodle muestra la configuración del plugin. Puede guardarla tal como está y revisarla después (vea [Configuración](#configuración)).
+
+> **El seguimiento empieza apenas termina la instalación.** Si primero quiere configurar el consentimiento o limitar el plugin a algunos cursos, desmarque **Habilitar el seguimiento** en cuanto termine la instalación (vea [Pestaña General](#pestaña-general)).
+
+## Instalación manual
+
+1. Descomprima el plugin y copie la carpeta `datacurso_heatmap` en:
+   - Moodle 4.5 y 5.0: `{su/moodle/dirroot}/local/datacurso_heatmap`
+   - Moodle 5.1: `{su/moodle/dirroot}/public/local/datacurso_heatmap` (en 5.1 la raíz web pasó a `public/`)
+
+   La carpeta tiene que llamarse exactamente `datacurso_heatmap` y tener `version.php` directamente adentro.
+2. Inicie sesión como administrador y vaya a *Administración del sitio > Notificaciones* para completar la instalación.
+
+   También puede completarla desde la línea de comandos, en la raíz de Moodle:
+
+   ```bash
+   php admin/cli/upgrade.php
+   ```
+
+## Actualización desde una versión anterior
+
+Desde la 1.0.2 el plugin no tiene pasos de actualización: sus tablas se definen solo al instalar.
+
+- **Una versión que cambia las tablas, como la propia 1.0.2, necesita reinstalar.** Primero desinstale la versión anterior (vea [Desinstalación](#desinstalación); esto borra sus datos) y después instale la nueva por ZIP o a mano. La configuración vuelve a los valores por defecto, así que anótela antes de desinstalar. Exporte los reportes que quiera conservar.
+- **Una versión que no cambia las tablas** se instala encima de la anterior: reemplace la carpeta y ejecute la actualización. Se conservan todos los datos.
+
+Las versiones anteriores a la 0.7.0 usaban el nombre de componente `local_datcursoheatmap`. La instalación nueva encuentra los datos viejos y los adopta: tablas, configuración, permisos, preferencias de mensajes y tareas. Hágalo en este orden:
+
+1. Haga una copia de seguridad de la base de datos.
+2. Borre la carpeta vieja `local/datcursoheatmap` (`public/local/datcursoheatmap` en Moodle 5.1). No desinstale el plugin viejo desde Moodle, porque eso elimina sus tablas.
+3. Agregue la carpeta nueva `local/datacurso_heatmap`.
+4. Ejecute la actualización.
+
+La instalación se detiene sin cambiar nada si la carpeta vieja sigue ahí.
+
+## Configuración
+
+Toda la configuración está en una sola página con seis pestañas. Solo los administradores del sitio pueden abrirla.
+
+### Abrir la página de configuración
+
+1. Vaya a *Administración del sitio > Extensiones*.
+2. En el bloque **Extensiones locales**, haga clic en **DataCurso Heatmap**.
+
+   ![DataCurso Heatmap en la lista de Extensiones locales](__docs/images/local-plugins-list-es.png)
+
+3. La página abre en la pestaña **General**. Todas las pestañas forman un solo formulario: el botón **Guardar cambios** del final guarda todas a la vez, así que puede cambiar varias pestañas y guardar una sola vez.
+
+### Pestaña General
+
+Ruta: *Administración del sitio > Extensiones > Extensiones locales > DataCurso Heatmap > General*.
+
+**Seguimiento**
+
+1. Haga clic en la pestaña **General** (1).
+2. **Habilitar el seguimiento** (2): activa o desactiva el seguimiento en todo el sitio. Queda activado al instalar. Mientras está desactivado, el tracker no se carga y el servidor descarta todo lo que recibe.
+3. **Tipos de eventos registrados** (3): marque qué registra el tracker. *Profundidad de scroll* y *Tiempo activo* vienen activados. *Frustración (clics repetidos o sin respuesta)* viene desactivado; márquelo para detectar clics que parecen no llevar a ninguna parte.
+4. Ajuste, si hace falta:
+   - **Intervalo de envío del cliente (segundos)**: cada cuánto envía el navegador lo medido mientras la página sigue abierta. Por defecto 60, de 5 a 300.
+   - **Tiempo de inactividad (segundos)**: segundos sin interacción tras los cuales deja de contar el tiempo activo. Por defecto 30, de 5 a 600.
+   - **Límite de eventos (por usuario y por minuto)**: se aplica en el servidor. Por defecto 600, de 60 a 10000.
+
+   ![Pestaña General: seguimiento](__docs/images/settings-general-tracking-es.png)
+
+**Resumen semanal y mensajes de seguimiento**
+
+5. **Resumen semanal para docentes** (1): envía a cada docente una notificación semanal con los hallazgos principales de los cursos cuyo reporte abrió hace poco. Activado por defecto. **Tiempo máximo del resumen semanal (segundos)** limita cada ejecución (por defecto 60).
+6. Límites de los [mensajes de seguimiento](#mensajes-de-seguimiento) (2):
+   - **Mensajes de seguimiento: destinatarios por mensaje**: por defecto 200, de 1 a 5000.
+   - **Mensajes de seguimiento: espera antes de otro mensaje sobre la misma actividad**: por defecto 1 día (24 horas), de 5 minutos a 30 días.
+   - **Mensajes de seguimiento: mensajes por docente y curso en 24 horas**: por defecto 10, de 1 a 500.
+
+   ![Pestaña General: resumen semanal y límites de seguimiento](__docs/images/settings-general-digest-followup-es.png)
+
+**Vista institucional**
+
+7. **Habilitar la vista institucional** (1): activa o desactiva la [vista institucional](#vista-institucional): su página, el enlace en la navegación de categorías y la construcción nocturna. Activada por defecto. **Tamaño de lote de construcción institucional (cursos)** (por defecto 50) y **Presupuesto de tiempo de construcción institucional (segundos)** (por defecto 60) controlan el tamaño de cada ejecución.
+8. Haga clic en **Guardar cambios** (2).
+
+   ![Pestaña General: vista institucional y Guardar cambios](__docs/images/settings-general-institutional-es.png)
+
+### Pestaña Disponibilidad
+
+Sirve para limitar el plugin a algunos cursos o categorías. Por defecto está activo en todos.
+
+1. Haga clic en la pestaña **Disponibilidad** (1).
+2. En **Disponibilidad por curso** (2), elija un modo:
+   - **Todos los cursos (por defecto)**: sin restricción.
+   - **Ocultar en cursos seleccionados**: desactivado solo en los cursos que elija.
+   - **Mostrar solo en cursos seleccionados**: activo solo en los cursos que elija.
+
+   Al elegir uno de los dos últimos aparece un selector de cursos debajo de las opciones. Escriba parte del nombre del curso y selecciónelo.
+3. En **Disponibilidad por categorías** (3), elija el mismo tipo de modo para categorías. Una categoría incluye todas sus subcategorías.
+4. Lea **Efecto actual** al final: resume qué hace su elección antes de guardar.
+5. Haga clic en **Guardar cambios**.
+
+![Pestaña Disponibilidad](__docs/images/settings-availability-es.png)
+
+Reglas:
+
+- Cuando un curso está en la tarjeta de cursos, decide la tarjeta de cursos, diga lo que diga la de categorías.
+- Cada tarjeta guarda hasta 500 elementos. "Mostrar solo en cursos/categorías seleccionados" con la lista vacía no se puede guardar.
+- En un curso desactivado el tracker no se carga, desaparece el enlace de navegación, el reporte muestra un aviso, se rechazan los mensajes de seguimiento y la actualización, el resumen semanal lo omite y la vista institucional lo muestra como "Sin seguimiento". Los datos ya registrados se conservan, pero la actividad del tiempo en que estuvo desactivado no se recupera.
+
+**Ejemplo:** para probar el plugin solo en dos cursos piloto, elija **Mostrar solo en cursos seleccionados**, seleccione los dos cursos y guarde. Deje la tarjeta de categorías en **Todas las categorías (por defecto)**.
+
+### Pestaña Privacidad (consentimiento)
+
+La verificación de consentimiento es opcional y viene **desactivada**. Mientras está desactivada, se registra a todos los estudiantes que se pueden registrar. Para activarla se necesita la herramienta de políticas (`tool_policy`) como gestor de políticas del sitio (*Administración del sitio > Usuarios > Privacidad y políticas > Configuración de políticas*, **Gestor de políticas del sitio** = *Políticas*) y una política opcional para usuarios con sesión iniciada con una versión vigente.
+
+1. Haga clic en la pestaña **Privacidad** (1). Arriba se ve el estado actual y un aviso si falta algo, por ejemplo cuando el gestor de políticas del sitio no es `tool_policy`. También hay enlaces a un **Modelo de aviso de consentimiento** y a una **Plantilla de DPIA** (vea más abajo).
+2. **Habilitar el seguimiento con consentimiento** (2): elija **Activado** para empezar a verificar el consentimiento, o deje **Desactivado (por defecto)**.
+3. **Modo de base legal** (3):
+   - **Requiere autorización**: solo se registra a los estudiantes que aceptaron la política elegida. Nadie queda registrado hasta que acepte.
+   - **Aviso + oposición**: se registra a todos los estudiantes salvo a los que rechazaron la política. Moodle muestra la política al iniciar sesión y los estudiantes pueden oponerse cuando quieran.
+4. **Política de privacidad** (4): elija la política opcional que sirve de base legal. Solo aparecen políticas opcionales, vigentes y para usuarios con sesión iniciada. **Gestionar políticas** abre la administración de políticas de Moodle.
+5. **Borrar datos al retirar el consentimiento** (5):
+   - **Borrar** (por defecto): cuando un estudiante rechaza o retira su aceptación, una tarea en segundo plano borra sus datos del mapa de calor.
+   - **Conservar**: los datos existentes se quedan; solo deja de registrarse actividad nueva.
+6. **Datos existentes** (6): una decisión única sobre los datos registrados antes de activar el consentimiento. **Conservar datos existentes** o **Borrar datos existentes** de los estudiantes que no dieron su consentimiento. Para borrar hay que marcar la casilla de confirmación, que indica cuántos estudiantes se ven afectados. No se borra nada hasta que se elija.
+7. Haga clic en **Guardar cambios**.
+
+![Pestaña Privacidad](__docs/images/settings-privacy-es.png)
+
+Los documentos modelo se abren dentro de Moodle y se pueden descargar, en inglés y en español. Son plantillas, no asesoría legal.
+
+![Modelo de aviso de consentimiento](__docs/images/consent-notice-document-es.png)
+
+Si la política no se puede leer (falta la herramienta de políticas, no se eligió ninguna o no tiene versión vigente), "Requiere autorización" no registra a nadie y "Aviso + oposición" registra a todos. Lo que ve el estudiante se describe en [Qué vive el estudiante](#qué-vive-el-estudiante).
+
+### Pestaña Retención y rendimiento
+
+1. Haga clic en la pestaña **Retención y rendimiento** (1).
+2. **Período de retención (días)** (2): cuánto se guardan los eventos crudos. Por defecto 14, de 1 a 3650. Solo se borran después de haberse agregado.
+3. **Retención agregada (días)** (3): cuánto se guardan los agregados diarios y por hora. Por defecto 365. Nunca puede ser menor que la retención de eventos crudos.
+4. **Habilitar instantáneas del reporte** (4): prepara las vistas del reporte por adelantado para que las pestañas abran rápido. Activado por defecto.
+5. Ajuste, si hace falta:
+   - **Tamaño de lote de agregación (filas)**: por defecto 50000, de 1000 a 200000.
+   - **Presupuesto de tiempo de agregación (segundos)**: por defecto 120, de 10 a 300.
+   - **Cálculos simultáneos bajo demanda**: cuántas vistas del reporte se pueden calcular a la vez. Por defecto 2, de 1 a 8.
+   - **Ventana de precálculo de instantáneas (días)**: durante cuántos días se preparan por adelantado los cursos vistos hace poco (y las categorías de la vista institucional). Por defecto 14, de 1 a 365.
+6. Haga clic en **Guardar cambios**.
+
+![Pestaña Retención y rendimiento](__docs/images/settings-retention-es.png)
+
+### Pestaña Niveles de calificación
+
+El filtro **Nivel de calificación** del reporte separa a los estudiantes según su total del curso en el libro de calificaciones. Se llama "nivel de calificación" para no confundirlo con las cohortes del sitio.
+
+1. Haga clic en la pestaña **Niveles de calificación** (1).
+2. **Umbral de notas altas (%)** (2): los estudiantes en o por encima de este porcentaje del rango de calificación del curso quedan en el nivel *Notas altas*. Por defecto 80.
+3. **Umbral de riesgo (%)** (3): los estudiantes por debajo de este porcentaje quedan *En riesgo*. Por defecto 60. Los que están en medio y los que no tienen total del curso no quedan en ningún nivel.
+4. **Tamaño mínimo de grupo** (4): los grupos y niveles con menos estudiantes que este número no se muestran, para proteger la privacidad. Por defecto 5, de 1 a 1000. Vale para el mapa, la comparación entre niveles, el calendario, la comparación antes/después, los hallazgos y los cursos de la vista institucional.
+5. Haga clic en **Guardar cambios**.
+
+![Pestaña Niveles de calificación](__docs/images/settings-grade-levels-es.png)
+
+### Pestaña Salud de datos
+
+1. Haga clic en la pestaña **Salud de datos** (1).
+2. Lea el mensaje de arriba: dice si la tarea de agregación corre a tiempo o avisa, por ejemplo, que "la tarea de agregación no se está ejecutando" cuando el cron se detuvo.
+3. La tabla muestra cantidades de filas, la última ejecución de la agregación y su duración, el retraso de los datos crudos y del registro, el avance del relleno histórico, si el registro estándar está habilitado, la última purga y la retención en uso.
+
+En esta pestaña no hay nada que guardar. Úsela para comprobar que el plugin funciona después de instalarlo, y cada vez que el reporte parezca desactualizado.
+
+![Pestaña Salud de datos](__docs/images/settings-data-health-es.png)
+
+### Capacidades
+
+| Capacidad | Contexto | Roles por defecto | Qué permite |
+|---|---|---|---|
+| `local/datacurso_heatmap:track` | Curso | Estudiante | Ser registrado. Los roles de estudiante personalizados también la necesitan. |
+| `local/datacurso_heatmap:viewreport` | Curso | Profesor sin permiso de edición, Profesor, Gestor | Abrir el reporte del curso, descargarlo y recibir el resumen semanal. |
+| `local/datacurso_heatmap:intervene` | Curso | Profesor, Gestor | Enviar un mensaje de seguimiento a los estudiantes que no abrieron una actividad. |
+| `local/datacurso_heatmap:viewinstitutional` | Categoría | Gestor | Abrir la vista institucional de una categoría y exportarla. |
+
+Se cambian en *Administración del sitio > Usuarios > Permisos > Definir roles*, o por curso en *Participantes > Permisos*. La configuración, la pestaña Salud de datos y los documentos modelo son solo para administradores del sitio.
+
+## Uso del plugin
+
+Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 21 estudiantes de prueba en dos grupos.
+
+### Abrir el reporte del curso
+
+1. Abra el curso como docente.
+2. En la navegación del curso, haga clic en **Más** (1) y luego en **DataCurso Heatmap** (2). En pantallas anchas el enlace puede aparecer directamente en la barra.
+
+   ![Enlace DataCurso Heatmap en la navegación del curso](__docs/images/course-navigation-link-es.png)
+
+3. El reporte abre en la pestaña **Mapa del curso**. Tiene tres zonas:
+   - (1) Las cuatro pestañas: **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**.
+   - (2) Los filtros de la pestaña actual, a la izquierda.
+   - (3) La tarjeta de estado con la antigüedad de los datos y **Actualizar ahora**, la tarjeta **Descargar**, la leyenda de colores y la tarjeta de análisis con IA, a la derecha.
+
+   ![Vista general del reporte](__docs/images/report-overview-es.png)
+
+La tarjeta de análisis con IA es provisional en esta versión: el plugin no trae ningún proveedor de IA, así que su botón responde que el análisis todavía no está disponible.
+
+Cuando una vista todavía no está lista, la pestaña muestra "Calculando… estamos preparando esta vista y se va a cargar sola." Espere en la página: carga sola, normalmente en pocos segundos.
+
+### Filtros
+
+Cada pestaña guarda sus propios filtros, así que cambiar una no cambia las demás. La tarjeta **Mostrando** de arriba resume los filtros aplicados y tiene un enlace **Restablecer**.
+
+1. **Período** (1): elija las fechas **Desde** y **Hasta** y haga clic en **Aplicar**, o use un atajo: **Últimos 7 días**, **Últimos 30 días** o **Desde el inicio del curso**. Cada pestaña tiene un período máximo (180 días para el mapa y los hallazgos, 31 para la actividad por hora, 90 para antes/después); un período más largo se recorta y la pestaña lo indica.
+2. **Nivel de calificación** (2): **Todos los participantes**, **Notas altas** o **En riesgo** (vea [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)). No está disponible si el curso no tiene total del curso. No aparece en Actividad por hora.
+3. **Grupo** (3): todos los participantes o un grupo. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
+4. **Métrica** (4), solo en el mapa: qué significan los colores.
+
+![Filtros del reporte](__docs/images/report-filters-es.png)
+
+**Ejemplo:** para ver cómo usaron el curso los estudiantes en riesgo del *Grupo Demo A* en el último mes, haga clic en **Últimos 30 días**, luego en **En riesgo** y elija *Grupo Demo A* en **Grupo**. Si la selección tiene menos estudiantes que el tamaño mínimo de grupo, el mapa se oculta con un mensaje de privacidad.
+
+### Mapa del curso
+
+El mapa muestra todas las secciones y actividades, coloreadas según la métrica elegida.
+
+1. Elija la métrica en **Métrica** (1): **Alcance (vistas)**, **Tiempo en la actividad (promedio por estudiante)**, **Profundidad de scroll**, o **Frustración** (solo si alguna actividad del período tiene datos de frustración).
+2. Cada recuadro (2) muestra el nombre de la actividad y su valor, por ejemplo `43% (9/21)`: la abrieron 9 de los 21 estudiantes.
+3. La leyenda (3) explica los colores. Alcance, tiempo y scroll van del verde oscuro (bajo) al naranja intenso (alto). Frustración tiene su propia escala roja, donde más intenso es peor. Las actividades sin datos se dibujan con un rayado.
+4. Haga clic en un recuadro para abrir su [panel de detalle](#panel-de-detalle-de-una-actividad).
+
+![Mapa del curso](__docs/images/report-course-map-es.png)
+
+| Métrica | Límites entre colores |
+|---|---|
+| Alcance | 20%, 40%, 60%, 80% |
+| Profundidad de scroll | 20%, 40%, 60%, 80% |
+| Tiempo en la actividad | 5, 15, 30, 60 minutos |
+| Frustración | 0,5, 1, 2, 4 eventos por estudiante |
+
+**Ejemplo:** en el curso de demostración, *Questions forum* aparece en verde oscuro con `19% (4/21)`: solo 4 de 21 estudiantes lo abrieron, un buen candidato para un recordatorio.
+
+### Panel de detalle de una actividad
+
+Haga clic en cualquier recuadro del mapa. El panel se abre a la derecha y muestra, para el período del mapa:
+
+1. **Resumen** (1): alcance, tiempo activo promedio por estudiante que la abrió y profundidad de scroll.
+2. Cuántos estudiantes todavía no abrieron la actividad y, para quien puede enviarlos, el botón **Enviar mensaje a los N estudiantes que aún no abren esta actividad** (2). Vea [Mensajes de seguimiento](#mensajes-de-seguimiento).
+3. **Notas altas vs. En riesgo** (3): alcance y tiempo de los dos niveles, solo cuando ambos son lo bastante grandes para mostrarse.
+4. **Tendencia** (4): el cambio de alcance frente al período de igual duración inmediatamente anterior.
+5. Los hallazgos relacionados y, si ya se enviaron mensajes, el historial de seguimiento ("N contactados, M volvieron").
+
+![Panel de detalle de una actividad](__docs/images/report-detail-panel-es.png)
+
+**Libros:** en un libro, el panel también lista sus **Capítulos**: cada capítulo visible con cuántos estudiantes lo leyeron, su tiempo promedio y la mediana del scroll más profundo. En el ejemplo, los estudiantes leyeron *Introduction* y *Key concepts*, pero pocos llegaron a *Worked examples* (profundidad de scroll 20%).
+
+![Capítulos del libro en el panel de detalle](__docs/images/report-detail-book-chapters-es.png)
+
+Cierre el panel con **×** o **Cerrar**.
+
+### Mensajes de seguimiento
+
+Los usuarios con `local/datacurso_heatmap:intervene` (por defecto, docentes con permiso de edición y gestores) pueden escribir a los estudiantes que no abrieron una actividad en el período elegido.
+
+1. Abra el [panel de detalle](#panel-de-detalle-de-una-actividad) de la actividad.
+2. Haga clic en **Enviar mensaje a los N estudiantes que aún no abren esta actividad**.
+3. En la ventana **Enviar mensaje de seguimiento**:
+   - **Destinatarios** (1): los estudiantes, con nombre, todos marcados. Desmarque los que quiera dejar fuera, o use **Seleccionar todos**.
+   - **Asunto** (2) y **Mensaje** (3): vienen precargados; edítelos a su gusto.
+   - Haga clic en **Enviar** (4), o en **Cancelar** para cerrar sin enviar.
+
+![Enviar mensaje de seguimiento](__docs/images/followup-message-es.png)
+
+Qué pasa después:
+
+- El servidor vuelve a armar la lista con los datos actuales y solo envía a los estudiantes que siguen en ella.
+- Los mensajes salen por la mensajería de Moodle como "Intervención de seguimiento docente", por defecto como notificación y por correo.
+- Durante 7 días el plugin observa si cada destinatario vuelve al curso. Después conserva solo "N contactados, M volvieron", que se ve en el panel de detalle, y borra las filas por estudiante.
+- Límites (en la [Pestaña General](#pestaña-general)): 200 destinatarios por mensaje, 10 mensajes por docente y curso en 24 horas, y 24 horas antes de volver a escribir sobre la misma actividad.
+
+Esta ventana es el único lugar donde el plugin muestra estudiantes individuales, y no la limita el tamaño mínimo de grupo.
+
+### Actividad por hora
+
+1. Haga clic en la pestaña **Actividad por hora** (1).
+2. La cuadrícula (2) tiene una fila por fecha y una columna por hora, en su propia zona horaria. Cada celda es la cantidad de estudiantes distintos activos en esa hora: los colores más cálidos indican más actividad. Las horas anteriores a los datos más antiguos conservados se marcan como fuera del período disponible.
+3. Debajo, el gráfico **Tendencia diaria** (3) muestra los estudiantes activos distintos por día.
+
+![Actividad por hora](__docs/images/report-activity-per-hour-es.png)
+
+**Ejemplo:** una columna siempre cálida entre las 20:00 y las 22:00 indica que los estudiantes estudian de noche, un buen momento para publicar avisos. El filtro de nivel de calificación no se aplica aquí, porque los totales por hora no guardan detalle por estudiante.
+
+### Antes / después
+
+1. Haga clic en la pestaña **Antes / después** (1).
+2. En **Comparar con** (2), deje **Período anterior** (el de igual duración inmediatamente antes) o elija **Personalizado** y defina las fechas de comparación. Los dos períodos no pueden superponerse.
+3. Las tarjetas de arriba (3) muestran el cambio promedio de alcance, el tiempo promedio en la actividad y cuántas actividades bajaron 20 puntos o más.
+4. La tabla lista cada actividad con vistas, tiempo promedio por estudiante y alcance antes → después. Haga clic en el encabezado de una columna para ordenar.
+
+![Antes / después](__docs/images/report-before-after-es.png)
+
+**Ejemplo:** después de reorganizar la unidad 2 a fines de septiembre, compare los últimos 30 días con los 30 anteriores: *Unit 2 reading* pasó de 5% a 33% de alcance.
+
+### Hallazgos
+
+1. Haga clic en la pestaña **Hallazgos** (1). La insignia de la pestaña indica cuántos hay.
+2. Elija el período (2). En el ejemplo, **Últimos 7 días**.
+3. Cada tarjeta (3) enuncia un hecho medido, agrupada por severidad (alta, advertencia, información). Haga clic en **Ver detalle** para abrir el panel de detalle de la actividad.
+4. Despliegue **Posibles causas** (4) para ver ideas de qué hacer.
+
+![Hallazgos](__docs/images/report-findings-es.png)
+
+| Hallazgo | Cuándo aparece |
+|---|---|
+| Actividad fría | Las vistas de una actividad están en o por debajo del 25% de la mediana de vistas de las actividades del curso. |
+| Caída en una sección | El alcance de una sección baja 40 puntos o más frente al período anterior de igual duración. |
+| Brecha entre niveles | El tiempo promedio del nivel en riesgo es la mitad o menos que el del nivel de notas altas. |
+| Lectura superficial | En una página o un libro, la mediana del scroll más profundo de los estudiantes queda por debajo del 40%. |
+| Frustración alta | El promedio de clics repetidos más clics sin respuesta por estudiante es 3 o más. |
+| Entrega sin material | El 30% o más de los estudiantes que entregaron una tarea o un cuestionario no habían visto el material ubicado antes en la misma sección. |
+| Tendencia antes/después | El alcance de una actividad cambia 20 puntos o más entre los dos períodos de la pestaña Antes / después, y al menos el tamaño mínimo de grupo de estudiantes la abrió en cada uno de los dos períodos. |
+
+Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo. La pestaña Antes / después puede mostrar un cambio de más de 20 puntos sin que aparezca el hallazgo de tendencia: la pestaña cuenta como 0 una actividad que nadie (o casi nadie) abrió en uno de los períodos, mientras que el hallazgo necesita suficientes estudiantes que la abrieron en ambos períodos. "No hay hallazgos para este período." significa que no se cumplió ninguna regla.
+
+### Descargas (Excel y PDF)
+
+1. Ajuste los filtros de la pestaña que quiere descargar.
+2. En la tarjeta **Descargar**, haga clic en **Excel** o **PDF**.
+
+![Botones de descarga](__docs/images/report-downloads-es.png)
+
+El archivo coincide con la vista en pantalla e incluye una sección de filtros: período, grupo, nivel de calificación, antigüedad de los datos, tamaño mínimo de grupo, la nota de consentimiento cuando la hay, quién lo exportó y cuándo. Si cambió un filtro sin hacer clic en **Aplicar**, la tarjeta se lo advierte primero. Una descarga nunca calcula nada: si la vista todavía se está preparando, vuelve al reporte con un mensaje para intentarlo en un momento. Cada descarga queda registrada como evento `report_exported`.
+
+### Actualizar ahora
+
+La tarjeta de estado muestra la antigüedad de los datos (1), por ejemplo "Datos de hace 4 minutos". El reporte se arma con totales que la tarea de agregación actualiza cada 15 minutos.
+
+1. Haga clic en **Actualizar ahora** (2) para pedirle a Moodle que ejecute la agregación en cuanto la tome el cron.
+2. El botón se puede usar una vez cada 5 minutos por curso. El reporte recarga sus vistas cuando los datos nuevos están listos.
+
+![Antigüedad de los datos y Actualizar ahora](__docs/images/report-refresh-now-es.png)
+
+Si la tarea de agregación nunca se ejecutó, la tarjeta dice "Todavía no se conoce la antigüedad de los datos."; revise la [Pestaña Salud de datos](#pestaña-salud-de-datos) y el cron.
+
+### Vista institucional
+
+Los gestores (`local/datacurso_heatmap:viewinstitutional`) tienen una vista agregada por categoría y otra de todo el sitio.
+
+1. Todo el sitio: vaya a *Administración del sitio > Informes* (1) y haga clic en **Vista institucional** (2). Para una categoría, abra la página de la categoría (por ejemplo desde *Cursos > Categorías de cursos*) y elija **Vista institucional** en su navegación (dentro de **Más** si no cabe).
+
+   ![Vista institucional en Administración del sitio > Informes](__docs/images/institutional-admin-link-es.png)
+
+2. La página muestra la participación, el alcance medio, los cursos sin actividad, las actividades frías y una tendencia de 30 días; después, las subcategorías y los cursos de la categoría con su estado.
+3. Use **Filtrar por estado** para listar solo los cursos de un estado, por ejemplo **Activo**.
+4. Descargue la vista con **Excel** o **PDF** en la tarjeta **Descargar**. La leyenda de la derecha explica cada estado.
+
+![Vista institucional de una categoría](__docs/images/institutional-view-es.png)
+
+Está pensada para no clasificar personas: los cursos se listan solo por nombre, solo se filtran por estado y un curso con muy pocos estudiantes muestra su estado sin cifras. La vista se construye de noche (03:15) y la primera vez que se abre una categoría; mientras tanto muestra "Calculando…". Solo se calculan los cursos con seguimiento activo y actividad en los últimos 60 días. Se puede desactivar en la [Pestaña General](#pestaña-general).
+
+### Resumen semanal para docentes
+
+Cada lunes entre las 06:00 y las 07:00 (hora del servidor) cada docente recibe una notificación, "Resumen semanal del mapa de calor", con los 3 hallazgos principales de los últimos 7 días de cada curso cuyo reporte abrió en los últimos 14 días. Las semanas sin hallazgos no se envía nada.
+
+![Notificación del resumen semanal](__docs/images/digest-notification-es.png)
+
+El mensaje enlaza con el reporte de hallazgos de cada curso. Solo contiene cifras agregadas, nunca estudiantes individuales. Para desactivarlo:
+
+- **Un docente:** en *Preferencias > Preferencias de notificación*, apague **Resumen semanal de hallazgos del mapa de calor** dentro de *DataCurso Heatmap*. En el mismo bloque está **Intervención de seguimiento docente**, para los mensajes de seguimiento.
+
+  ![Preferencias de notificación](__docs/images/notification-preferences-es.png)
+
+- **Todos:** desmarque **Resumen semanal para docentes** en la [Pestaña General](#pestaña-general).
+
+### Qué vive el estudiante
+
+El estudiante no ve páginas, botones ni avisos nuevos. El tracker funciona en silencio en las páginas de actividad y envía un pequeño resumen en segundo plano. Lo que cambia según el consentimiento:
+
+- **Consentimiento desactivado (por defecto):** se registra a todos los estudiantes matriculados con rol de estudiante en las páginas de actividad.
+- **Requiere autorización:** Moodle muestra la política elegida al iniciar sesión. Quien acepta queda registrado desde ese momento; mientras no acepte, ni siquiera se le carga el tracker.
+- **Aviso + oposición:** se registra al estudiante salvo que rechace la política. Puede oponerse cuando quiera en *Perfil > Políticas y acuerdos*.
+- **Retiro:** cuando un estudiante rechaza o revoca la política, una tarea en segundo plano borra sus datos del mapa de calor en la siguiente ejecución del cron (o solo deja de registrar actividad nueva, si el administrador eligió **Conservar**).
+
+Los docentes ven una nota debajo de los filtros de cada pestaña con cuántos estudiantes quedan fuera y por qué, por ejemplo "6 estudiantes no se incluyen porque se opusieron al seguimiento". La nota también se agrega a las descargas.
 
 ## Qué se registra
 
-El seguimiento queda activado apenas se instala el plugin. Desde ese momento se registra a todos los estudiantes matriculados en las páginas de actividad. Si primero quiere revisar la configuración, configurar el consentimiento o limitar el plugin a algunos cursos, desactívelo justo después de instalar: en *Administración del sitio > Extensiones > Extensiones locales > DataCurso Heatmap > General*, desmarque **Habilitar el seguimiento**. Mientras está desactivado, el tracker no se carga y el servidor descarta todo lo que recibe.
-
 El tracker corre solo en la página propia de cada actividad (una página, un cuestionario, un foro, etc.), no en la página del curso. Registra:
 
-- Profundidad de scroll: el porcentaje máximo de la página hasta el que bajó el estudiante.
-- Tiempo activo: los segundos con la página visible y con foco. El tiempo deja de contar después de 30 segundos sin interacción. Los cuestionarios, las lecciones y las actividades H5P toman en cambio su tiempo activo de las duraciones propias de Moodle: un intento de cuestionario terminado, una lección completada y un intento de H5P.
-- Clics de frustración: un clic sin respuesta es un clic sobre algo que parece clicable pero no hace nada, como un enlace sin destino, un botón deshabilitado o un elemento que se muestra con el cursor de mano; hacer clic en texto común o en una imagen sin enlace no cuenta. Tres o más clics sobre el mismo elemento no interactivo en menos de un segundo cuentan como un clic repetido, y los clics de esa ráfaga no cuentan además como clics sin respuesta. Vienen desactivados. Se habilitan en **Tipos de eventos registrados**. De cada uno se guarda solo una categoría general del elemento, como texto, imagen, enlace o botón.
+- **Profundidad de scroll**: el porcentaje máximo de la página hasta el que bajó el estudiante.
+- **Tiempo activo**: los segundos con la página visible y con foco. Deja de contar después de 30 segundos sin interacción. Los cuestionarios, las lecciones y las actividades H5P toman en cambio su tiempo activo de las duraciones propias de Moodle: un intento de cuestionario terminado, una lección completada y un intento de H5P. Un libro guarda tiempo y scroll por capítulo.
+- **Clics de frustración** (desactivados por defecto): un clic sin respuesta es un clic sobre algo que parece clicable pero no hace nada, como un enlace sin destino, un botón deshabilitado o un elemento con cursor de mano. Tres o más clics sobre el mismo elemento no interactivo en menos de un segundo cuentan como un clic repetido. De cada uno se guarda solo una categoría general del elemento, como texto, imagen, enlace o botón.
 
 Los clics comunes no se registran. Nunca registra coordenadas, teclas, texto escrito, contenido de la página ni selectores CSS. No usa cookies. Un resumen de visita que el sitio todavía no confirmó se guarda en el almacenamiento local del navegador hasta 7 días y se envía en la siguiente visita.
 
 Las vistas no las registra el tracker. Se leen del registro estándar de Moodle, así que también incluyen vistas anteriores a la instalación del plugin, hasta donde llegue ese registro.
 
-Solo se registra a quien cumple todo esto: tiene sesión iniciada y no es invitado, tiene matrícula activa en el curso, tiene `local/datacurso_heatmap:track`, no tiene `local/datacurso_heatmap:viewreport` y no está usando *Cambiar rol a*. A los docentes nunca se los registra.
+Solo se registra a quien cumple todo esto: tiene sesión iniciada y no es invitado, tiene matrícula activa en el curso, tiene `local/datacurso_heatmap:track`, no tiene `local/datacurso_heatmap:viewreport`, no está usando *Cambiar rol a* y, con el consentimiento activado, las reglas de consentimiento lo permiten. A los docentes nunca se los registra.
 
-Los eventos se envían en lotes, cada 60 segundos por defecto y cuando el estudiante sale de la página. La entrega no está garantizada. Si se cierra el navegador o se corta la red, se pueden perder eventos.
-
-## Consentimiento y privacidad
-
-La verificación de consentimiento es opcional y viene desactivada. Mientras está desactivada, se registra a todos los estudiantes que cumplen las condiciones de arriba. Para activarla se necesita la herramienta de políticas (`tool_policy`) como gestor de políticas del sitio, y una política opcional para usuarios con sesión iniciada con una versión vigente.
-
-La pestaña **Privacidad** de la configuración tiene dos modos:
-
-- **Requiere autorización**: solo se registra a los estudiantes que aceptaron la política elegida. Nadie queda registrado hasta que acepte.
-- **Aviso + oposición**: se registra a todos los estudiantes salvo a los que rechazaron la política. Los estudiantes ven la política y pueden oponerse cuando quieran.
-
-Cuando un estudiante rechaza o retira su aceptación, una tarea en segundo plano borra sus datos del mapa de calor. Se puede cambiar para conservar los datos existentes y solo dejar de registrar actividad nueva. La primera vez que se activa el consentimiento también se decide, una sola vez, qué pasa con los datos registrados hasta ese momento: conservarlos o borrar los de los estudiantes que no dieron su consentimiento. No se borra nada hasta que se elija.
-
-En la misma pestaña hay enlaces a un modelo de aviso de consentimiento y a una plantilla de DPIA, en inglés y en español. Son plantillas, no asesoría legal.
-
-Los grupos y los niveles de calificación con menos estudiantes que el **Tamaño mínimo de grupo** (5 por defecto) no se muestran. Esto vale para el mapa, la comparación entre niveles de calificación, el calendario, la comparación antes/después y los cursos de la vista institucional. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
+Los eventos se envían en lotes, cada 60 segundos por defecto y cuando el estudiante sale de la página. La entrega no está garantizada: si se cierra el navegador o se corta la red, se pueden perder eventos.
 
 El plugin implementa la Privacy API de Moodle: la exportación y el borrado de datos funcionan con las solicitudes de datos estándar.
 
-## Capacidades
-
-| Capacidad | Contexto | Roles por defecto | Qué permite |
-|---|---|---|---|
-| `local/datacurso_heatmap:track` | Curso | Estudiante | Ser registrado. Los roles de estudiante personalizados también la necesitan. |
-| `local/datacurso_heatmap:viewreport` | Curso | Profesor sin permiso de edición, Profesor, Gestor | Abrir el reporte del curso y descargarlo. |
-| `local/datacurso_heatmap:intervene` | Curso | Profesor, Gestor | Enviar un mensaje de seguimiento a los estudiantes que no abrieron una actividad. |
-| `local/datacurso_heatmap:viewinstitutional` | Categoría | Gestor | Abrir la vista institucional de una categoría. |
-
-La configuración, la pestaña Salud de datos y los documentos modelo son solo para administradores del sitio.
-
-Los docentes abren el reporte desde el enlace **DataCurso Heatmap** en la navegación del curso.
-
-## Configuración
-
-La página está en *Administración del sitio > Extensiones > Extensiones locales > DataCurso Heatmap* y tiene seis pestañas.
-
-- **General**: el interruptor del seguimiento, los tipos de eventos registrados, cada cuánto envía eventos el navegador (60 s), el tiempo de inactividad (30 s), un límite por usuario (600 eventos por minuto), el resumen semanal para docentes y la vista institucional, cada uno con su tiempo máximo, y los límites de los mensajes de seguimiento: 200 destinatarios por mensaje, 10 mensajes por docente por curso por día y 24 horas antes de volver a apuntar a la misma actividad.
-- **Disponibilidad**: active o desactive el mapa de calor por curso y por categoría. La regla del curso tiene prioridad sobre la de su categoría. En un curso desactivado no se registra nada y el reporte muestra un aviso. Los datos existentes se conservan.
-- **Privacidad**: el consentimiento, como se explica arriba.
-- **Retención y rendimiento**: los eventos crudos se conservan 14 días y los agregados diarios y horarios 365 días. Los agregados nunca pueden conservarse menos tiempo que los eventos crudos. Acá también están el tamaño de lote y el tiempo máximo de la agregación, las instantáneas del reporte, cuántas vistas del reporte se pueden calcular a la vez (2) y durante cuántos días se preparan por adelantado los cursos vistos hace poco (14).
-- **Niveles de calificación**: los umbrales de nota del nivel de notas altas (80% del rango de notas del curso o más) y del nivel en riesgo (menos de 60%), y el tamaño mínimo de grupo. El filtro del reporte se llama "Nivel de calificación" para no confundirlo con las cohortes del sitio.
-- **Salud de datos**: cantidad de filas, las últimas corridas de agregación y de purga, atraso, progreso del backfill y avisos, por ejemplo cuando el cron no está corriendo.
-
 ## Tareas programadas
 
-| Tarea | Horario por defecto | Qué hace |
+Se revisan en *Administración del sitio > Servidor > Tareas > Tareas programadas*.
+
+| Tarea | Programación por defecto | Qué hace |
 |---|---|---|
-| Combinar datos de interacción en agregados diarios | Cada 15 minutos | Combina los eventos nuevos y las vistas nuevas del registro en las tablas diarias y horarias, cierra la ventana de seguimiento de 7 días de los mensajes enviados y prepara el reporte de los cursos vistos hace poco. |
-| Eliminar datos vencidos del mapa de calor | Todos los días, entre las 03:00 y las 04:00 | Borra los eventos crudos más viejos que la retención de crudos, solo si ya se combinaron, y los agregados más viejos que la retención de agregados. |
-| Construir la vista institucional | Todos los días a las 03:15 | Reconstruye las categorías que un gestor abrió hace poco. |
-| Resumen semanal del mapa de calor para docentes | Los lunes, entre las 06:00 y las 07:00 | Le envía a cada docente una notificación con los hallazgos principales de los cursos cuyo reporte abrió hace poco. Las semanas sin hallazgos no envían nada. |
+| Combinar datos de interacción en agregados diarios | Cada 15 minutos | Combina los eventos nuevos y las vistas nuevas del registro en las tablas diaria y por hora, cierra la ventana de seguimiento de 7 días de los mensajes enviados y prepara el reporte de los cursos vistos hace poco. |
+| Borrar datos vencidos del mapa de calor | Diaria, entre las 03:00 y las 04:00 | Borra los eventos crudos más viejos que la retención, solo cuando ya se combinaron, y los agregados más viejos que la retención de agregados. |
+| Construir la vista institucional | Diaria a las 03:15 | Reconstruye las categorías que un gestor abrió hace poco. |
+| Resumen semanal del mapa de calor para docentes | Lunes, entre las 06:00 y las 07:00 | Envía a cada docente una notificación con los hallazgos principales de los cursos cuyo reporte abrió hace poco. |
 
-El trabajo más largo sigue en tareas ad hoc, y el botón **Actualizar ahora** del reporte encola una corrida de agregación. Cada docente puede desactivar el resumen semanal en sus preferencias de notificaciones.
-
-## El reporte
-
-El reporte del curso tiene cuatro pestañas, cada una con sus propios filtros:
-
-- **Mapa del curso**: cada sección y actividad coloreada según alcance, tiempo, profundidad de scroll o frustración. Frustración tiene su propia escala roja, donde más color significa un peor resultado. Al hacer clic en una actividad se abre un panel de detalle.
-- **Actividad por hora**: estudiantes activos por hora para cada fecha, más una tendencia diaria. Las horas anteriores a los datos conservados se marcan como fuera del período disponible.
-- **Antes / después**: cada actividad en el período actual contra el anterior o contra un período a elección.
-- **Hallazgos**: observaciones basadas en reglas, como actividades frías, caídas en una sección, lectura superficial, frustración alta, brechas entre niveles de calificación y entregas hechas sin ver el material. Cada una trae posibles causas.
-
-El reporte también tiene una tarjeta de análisis con IA. Esta versión no incluye ningún proveedor de IA, así que el botón muestra un mensaje que dice que el análisis todavía no está disponible.
-
-## Vista institucional
-
-Los gestores tienen una vista agregada por categoría, y una de todo el sitio en *Administración del sitio > Informes > Vista institucional*. Muestra participación, alcance promedio, cursos sin actividad, actividades frías y una tendencia de 30 días, y después las subcategorías y los cursos de la categoría con su estado.
-
-Está pensada para no clasificar personas. Los cursos se listan solo por nombre, se filtran solo por estado, y un curso con pocos estudiantes muestra su estado sin números. El alcance cuenta matrículas, no personas.
-
-La vista se construye de noche y la primera vez que se abre una categoría. Solo se calculan los cursos con seguimiento y con actividad en los últimos 60 días; los demás muestran su estado (sin seguimiento, fuera de período o sin actividad) sin números, y los cursos sin actividad no cuentan en la participación ni en el alcance promedio. Se puede desactivar en la pestaña General.
-
-## Exportaciones
-
-Cada pestaña del reporte tiene una descarga en Excel y en PDF que coincide con la vista en pantalla, con los filtros aplicados. La vista institucional tiene su propia exportación en Excel y PDF. Cada descarga queda registrada como evento.
+El trabajo más largo continúa en tareas ad hoc, y el botón **Actualizar ahora** encola una ejecución de la agregación. Si el cron se detiene, el reporte sigue mostrando los últimos datos combinados con una antigüedad cada vez mayor, los eventos crudos no se purgan, no sale el resumen semanal y la pestaña Salud de datos avisa que la agregación no se está ejecutando.
 
 ## Límites
 
 - Las cifras diarias se agrupan por día UTC. En sitios fuera de UTC, los números diarios cerca de la medianoche pueden caer en el día vecino. El calendario usa datos por hora y es exacto en la zona horaria del docente.
-- El tiempo activo es una estimación. No mide atención, asistencia ni aprendizaje.
-- Los datos salen del navegador del estudiante. Los límites y los controles del servidor reducen el abuso, pero un estudiante igual puede alterar sus propios eventos.
-- Los clics de frustración se detectan dentro de la región principal de la página (`#region-main`). Los temas que eliminan esa región no generan datos de frustración.
-
-## Actualización
-
-Desde 1.0.2, el plugin no tiene pasos de actualización: sus tablas se definen solo al instalarlo. Una versión que cambia las tablas, como la propia 1.0.2, requiere reinstalarlo: desinstale el plugin (esto borra sus datos), agregue la carpeta nueva y ejecute la actualización. La configuración vuelve a sus valores por defecto, así que anótela antes. Una versión que no cambia las tablas se instala encima de la anterior reemplazando la carpeta y ejecutando la actualización, y conserva todos los datos.
-
-Las versiones anteriores a 0.7.0 usaban el nombre de componente `local_datcursoheatmap`. La instalación nueva encuentra los datos viejos y los adopta: tablas, configuración, permisos, preferencias de mensajería y tareas. Hágalo en este orden:
-
-1. Haga un backup de la base de datos.
-2. Borre la carpeta vieja `local/datcursoheatmap` (`public/local/datcursoheatmap` en Moodle 5.1). No desinstale el plugin viejo desde Moodle, porque eso borra sus tablas.
-3. Agregue la carpeta nueva `local/datacurso_heatmap`.
-4. Ejecute la actualización.
-
-Si la carpeta vieja sigue ahí, la instalación se detiene sin cambiar nada.
+- El tiempo activo es una estimación. No es atención, asistencia ni prueba de aprendizaje.
+- Los datos vienen del navegador del estudiante. Los límites de envío y las validaciones del servidor reducen el abuso, pero un estudiante igual puede alterar sus propios eventos.
+- Sin JavaScript no hay datos de tiempo, scroll ni frustración de ese estudiante; las vistas siguen saliendo del registro estándar.
+- Los clics de frustración se detectan dentro de la región principal de la página (`#region-main`). Los temas que quitan esa región no tienen datos de frustración.
+- El tracker no arranca cuando la página de la actividad se carga dentro de un iframe.
 
 ## Desinstalación
 
-Desinstálelo desde *Administración del sitio > Extensiones > Vista general de extensiones*. Moodle borra las tablas del plugin, así que se pierden todos los datos del mapa de calor. Exporte antes lo que quiera conservar. Los mensajes ya enviados a estudiantes y docentes quedan en sus mensajes de Moodle.
+1. Exporte los reportes que quiera conservar.
+2. Vaya a *Administración del sitio > Extensiones > Vista general de extensiones*, busque **DataCurso Heatmap** y haga clic en **Desinstalar**.
 
-## Documentación
+   ![Desinstalar desde Vista general de extensiones](__docs/images/plugins-overview-uninstall-es.png)
+
+3. Confirme. Moodle elimina las tablas del plugin, así que se borran todos los datos del mapa de calor. Los mensajes ya enviados a estudiantes y docentes quedan en sus mensajes de Moodle.
+4. Si lo instaló a mano, borre también la carpeta del plugin para que Moodle no lo vuelva a instalar.
+
+## Más documentación
 
 - [Cómo funciona](docs/how-it-works.es.md): vistas, métricas, privacidad, consentimiento, disponibilidad, exportaciones, el resumen semanal y los mensajes de seguimiento, para administradores y docentes. [In English](docs/how-it-works.md).
-- [Referencia técnica](docs/technical.es.md): fuentes de datos, flujo de datos, tablas, tareas, opciones que afectan la carga y consumo de recursos medido, para desarrolladores y administradores de sistemas. [In English](docs/technical.md).
+- [Referencia técnica](docs/technical.es.md): fuentes de datos, flujo de datos, tablas, tareas, configuración que afecta la carga y uso de recursos medido, para desarrolladores y administradores de sistemas. [In English](docs/technical.md).
+- [Modelo de aviso de consentimiento](docs/consent-notice.es.md) y [plantilla de DPIA](docs/dpia-template.es.md).
 
 ## Licencia
 
-GNU GPL v3 o posterior. Ver [LICENSE.txt](LICENSE.txt).
+GNU GPL v3 o posterior. Vea [LICENSE.txt](LICENSE.txt).
 
 Copyright 2026 DataCurso.
