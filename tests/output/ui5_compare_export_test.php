@@ -137,12 +137,19 @@ final class ui5_compare_export_test extends \advanced_testcase {
         ]];
         $extra = $this->base_extra(time() - 60, time() + 60);
 
-        $descending = (new report_page($course, 'alcance', 'all', 0, ['cmpsort' => 'desc'] + $extra))->compare_context($raw);
+        $sorted = fn(string $cmpsort): ?array => (new report_page(
+            $course,
+            'alcance',
+            'all',
+            0,
+            ['cmpfilters' => ['cmpsort' => $cmpsort]] + $extra
+        ))->compare_context($raw);
+        $descending = $sorted('desc');
         $this->assertSame([$gain, $flat, $drop], array_column($descending['rows'], 'cmid'));
         $this->assertSame('descending', $descending['sortdirection']);
 
         foreach (['asc', ''] as $cmpsort) {
-            $ascending = (new report_page($course, 'alcance', 'all', 0, ['cmpsort' => $cmpsort] + $extra))->compare_context($raw);
+            $ascending = $sorted($cmpsort);
             $this->assertSame([$drop, $flat, $gain], array_column($ascending['rows'], 'cmid'), $cmpsort);
             $this->assertSame('ascending', $ascending['sortdirection'], $cmpsort);
         }
