@@ -45,7 +45,8 @@
                  "beforeviews": 5, "afterviews": 12, "beforeseconds": "1 min", "afterseconds": "3 mins",
                  "beforereachpct": 40, "afterreachpct": 60, "deltareachpp": 20.5, "deltadirection": "up",
                  "deltaup": true, "deltadown": false, "deltadisplay": "from 40% to 60% (+20 points, +50%)"}
-            ]
+            ],
+            "sortdirection": "ascending"
         }
     }
 }}
@@ -97,7 +98,7 @@
                                 <th scope="col">{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}</th>
                                 <th scope="col" class="local-datacurso-heatmap-num">{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}</th>
                                 <th scope="col" class="local-datacurso-heatmap-num">{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" class="local-datacurso-heatmap-num" aria-sort="ascending"
+                                <th scope="col" class="local-datacurso-heatmap-num" aria-sort="{{compare.sortdirection}}"
                                     data-region="compare-sort-header" tabindex="0" role="button">
                                     {{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}
                                     <span class="local-datacurso-heatmap-sort-indicator" aria-hidden="true"></span>

@@ -28,6 +28,7 @@
 - A queued report build counts a group's current members, even in a long-running cron process
 - A group's report views are rebuilt when a student joins or leaves the group, and a deleted group's views are dropped
 - The availability summary in the settings names the selected categories as soon as the page opens
+- After the comparison page reloads (for example after choosing another period), the table keeps the sort chosen on its "Reach change" header, so the table and the next download always show the same order
 - A confirmed deletion of data collected before consent completes once the policy is valid again
 - Keeping the data collected before consent is recorded as a final, dated decision
 - The site privacy declaration, the DPIA and the consent notice describe only the data 1.0.2 records

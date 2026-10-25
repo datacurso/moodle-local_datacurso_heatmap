@@ -113,6 +113,48 @@ final class ui5_compare_export_test extends \advanced_testcase {
     }
 
     /**
+     * The table opens in the sort the teacher chose before the page reloaded (the same sort the
+     * download uses), and the sortable header says which direction is applied.
+     *
+     * Case: MDL-E2E-009.
+     */
+    public function test_compare_rows_follow_the_saved_sort(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $gain = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $drop = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $flat = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $side = ['suppressed' => false, 'population' => 20, 'metrics' => []];
+        $row = fn(int $before, int $after): array => [
+            'before' => ['reach' => $before, 'views' => $before, 'seconds' => 0, 'timereach' => 0],
+            'after' => ['reach' => $after, 'views' => $after, 'seconds' => 0, 'timereach' => 0],
+            'deltareachpp' => ($after - $before) / 20 * 100,
+        ];
+        $raw = ['before' => $side, 'after' => $side, 'rows' => [
+            $gain => $row(10, 12), $drop => $row(15, 7), $flat => $row(10, 10),
+        ]];
+        $extra = $this->base_extra(time() - 60, time() + 60);
+
+        $descending = (new report_page($course, 'alcance', 'all', 0, ['cmpsort' => 'desc'] + $extra))->compare_context($raw);
+        $this->assertSame([$gain, $flat, $drop], array_column($descending['rows'], 'cmid'));
+        $this->assertSame('descending', $descending['sortdirection']);
+
+        foreach (['asc', ''] as $cmpsort) {
+            $ascending = (new report_page($course, 'alcance', 'all', 0, ['cmpsort' => $cmpsort] + $extra))->compare_context($raw);
+            $this->assertSame([$drop, $flat, $gain], array_column($ascending['rows'], 'cmid'), $cmpsort);
+            $this->assertSame('ascending', $ascending['sortdirection'], $cmpsort);
+        }
+
+        $html = $PAGE->get_renderer('core')->render_from_template('local_datacurso_heatmap/compare', [
+            'hascompare' => true,
+            'compare' => $descending,
+        ]);
+        $this->assertMatchesRegularExpression('/aria-sort="descending"\s+data-region="compare-sort-header"/', $html);
+    }
+
+    /**
      * A real cm's section name must appear on its own compare row (a plain COLUMN, per
      * {@see report_page::export_compare()}'s own documented "column vs group headers" choice), and
      * the course page (no cm at all) must carry no section name.

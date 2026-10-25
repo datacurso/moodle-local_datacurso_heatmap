@@ -259,6 +259,8 @@ $template = [
     'mapnoaccess' => $state->group_empty('map'),
     'calnoaccess' => $caldata['noaccess'],
     'cmpnoaccess' => $cmpdata['noaccess'],
+    // The comparison table opens in the sort the export form carries, so both always match.
+    'cmpsort' => $state->cmpsort(),
     'fndnoaccess' => $fnddata['noaccess'],
 ];
 

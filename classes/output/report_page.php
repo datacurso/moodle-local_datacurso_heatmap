@@ -1188,8 +1188,13 @@ final class report_page implements \renderable, \templatable {
                     'deltareachpp' => $deltapp,
                 ] + $change;
             }
-            // Largest drop first.
-            usort($rows, fn(array $a, array $b): int => $a['deltareachpp'] <=> $b['deltareachpp'] ?: $a['cmid'] <=> $b['cmid']);
+            // Largest drop first, unless the teacher sorted the table the other way before the page
+            // reloaded: the table opens in the same sort the download uses.
+            $descending = ($this->extra['cmpsort'] ?? '') === 'desc';
+            usort($rows, function (array $a, array $b) use ($descending): int {
+                $delta = $a['deltareachpp'] <=> $b['deltareachpp'];
+                return ($descending ? -$delta : $delta) ?: $a['cmid'] <=> $b['cmid'];
+            });
         }
 
         $rowcount = count($rows);
@@ -1205,6 +1210,8 @@ final class report_page implements \renderable, \templatable {
                 : '',
             'rows' => $rows,
             'hasrows' => (bool) $rows,
+            // The direction applied to the rows, for the sortable header's aria-sort.
+            'sortdirection' => ($this->extra['cmpsort'] ?? '') === 'desc' ? 'descending' : 'ascending',
             'beforepopulation' => $beforepopulation,
             'afterpopulation' => $afterpopulation,
             'kpi' => [
