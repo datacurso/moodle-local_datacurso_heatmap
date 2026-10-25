@@ -372,9 +372,9 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 | Lectura superficial | En una página o un libro, la mediana del scroll más profundo de los estudiantes queda por debajo del 40%. |
 | Frustración alta | El promedio de clics repetidos más clics sin respuesta por estudiante es 3 o más. |
 | Entrega sin material | El 30% o más de los estudiantes que entregaron una tarea o un cuestionario no habían visto el material ubicado antes en la misma sección. |
-| Tendencia antes/después | El alcance de una actividad cambia 20 puntos o más entre los dos períodos de la pestaña Antes / después. |
+| Tendencia antes/después | El alcance de una actividad cambia 20 puntos o más entre los dos períodos de la pestaña Antes / después, y al menos el tamaño mínimo de grupo de estudiantes la abrió en cada uno de los dos períodos. |
 
-Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo. "No hay hallazgos para este período." significa que no se cumplió ninguna regla.
+Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo. La pestaña Antes / después puede mostrar un cambio de más de 20 puntos sin que aparezca el hallazgo de tendencia: la pestaña cuenta como 0 una actividad que nadie (o casi nadie) abrió en uno de los períodos, mientras que el hallazgo necesita suficientes estudiantes que la abrieron en ambos períodos. "No hay hallazgos para este período." significa que no se cumplió ninguna regla.
 
 ### Descargas (Excel y PDF)
 

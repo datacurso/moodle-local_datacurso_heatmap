@@ -177,6 +177,58 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
+     * The before/after tab counts an activity missing from one period as zero reach, but the trend
+     * finding needs at least the minimum group size of students reaching the activity in EACH
+     * period: a rise from 1 (or 0) reached students to 7 shows a large delta in the tab and still
+     * raises no trend finding, while a rise from 5 to 10 does.
+     *
+     * Case: MDL-INT-026.
+     */
+    public function test_trend_needs_the_minimum_group_reached_in_both_periods(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $fewbefore = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $nonebefore = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $enoughboth = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $today = intdiv(time(), DAYSECS) * DAYSECS;
+        $earlier = $today - 10 * DAYSECS;
+        for ($i = 0; $i < 10; $i++) {
+            $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+            $visits = [];
+            if ($i < 1) {
+                $visits[] = [$fewbefore->cmid, $earlier];
+            }
+            if ($i < 7) {
+                $visits[] = [$fewbefore->cmid, $today];
+                $visits[] = [$nonebefore->cmid, $today];
+            }
+            if ($i < 5) {
+                $visits[] = [$enoughboth->cmid, $earlier];
+            }
+            $visits[] = [$enoughboth->cmid, $today];
+            foreach ($visits as [$cmid, $day]) {
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                    'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id,
+                    'day' => $day, 'views' => 1, 'timemodified' => time(),
+                ]);
+            }
+        }
+        $before = ['start' => $today - 11 * DAYSECS, 'end' => $today - 9 * DAYSECS];
+        $after = ['start' => $today, 'end' => $today + DAYSECS];
+
+        $compare = report::compare($course, $before, $after);
+        $trend = findings::trend($course, $before, $after);
+
+        $this->assertEqualsWithDelta(60.0, $compare['rows'][$fewbefore->cmid]['deltareachpp'], 0.01);
+        $this->assertEqualsWithDelta(70.0, $compare['rows'][$nonebefore->cmid]['deltareachpp'], 0.01);
+        $this->assertEqualsWithDelta(50.0, $compare['rows'][$enoughboth->cmid]['deltareachpp'], 0.01);
+        $this->assertSame([(int) $enoughboth->cmid], array_map(fn(array $finding): int => (int) $finding['cmid'], $trend));
+    }
+
+    /**
      * A high per-student median scroll depth never fires the finding, whether or not the query
      * correctly keeps every student's row -- this is the companion "should stay quiet" case for
      * the collapse-bug regression above.

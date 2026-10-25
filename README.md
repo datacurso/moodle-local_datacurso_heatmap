@@ -372,9 +372,9 @@ This window is the only place where the plugin shows individual students, and it
 | Shallow reading | On a page or book, the median of the students' deepest scroll is below 40%. |
 | High frustration | The average of rage plus dead clicks per student is 3 or more. |
 | Submitted without material | 30% or more of the students who submitted an assignment or quiz had not viewed the material placed before it in the same section. |
-| Before/after trend | An activity's reach changes by 20 points or more between the two periods of the Before / after tab. |
+| Before/after trend | An activity's reach changes by 20 points or more between the two periods of the Before / after tab, and at least the minimum group size of students reached it in each of the two periods. |
 
-Every rule is skipped when there are fewer students than the minimum group size. "No findings for this period." means no rule fired.
+Every rule is skipped when there are fewer students than the minimum group size. The Before / after tab can show a bigger change than 20 points with no trend finding: the tab counts an activity nobody (or almost nobody) opened in one period as 0, while the finding needs enough students who reached the activity in both periods. "No findings for this period." means no rule fired.
 
 ### Downloads (Excel and PDF)
 
