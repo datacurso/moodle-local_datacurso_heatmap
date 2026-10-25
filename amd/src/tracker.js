@@ -19,6 +19,7 @@
  * One summary per page visit carries the active time and the deepest scroll reached, plus the
  * rage and dead click readings only when an administrator turned frustration capture on. It is
  * sent when the student leaves the page, with a periodic backup send while the page stays open.
+ * A summary leaves the browser only once the server confirmed it stored it.
  * The server stores each summary as the same 'time' and 'scroll' rows it always stored.
  *
  * @module     local_datacurso_heatmap/tracker
@@ -51,6 +52,8 @@ export const init = config => {
     }
     initialized = true;
     const currentcm = Number(config.cmid) || null;
+    // The book chapter on screen, when this page is one; the server checks it belongs to the book.
+    const currentchapter = Number.isInteger(config.chapterid) && config.chapterid > 0 ? config.chapterid : null;
     const interval = Number.isFinite(config.interval) && config.interval > 0 ? config.interval : INTERVAL;
     const idle = Number.isFinite(config.idle) && config.idle > 0 ? config.idle : IDLE;
     const types = new Set(Array.isArray(config.types) ? config.types : ['scroll', 'time']);
@@ -59,6 +62,9 @@ export const init = config => {
     // row identifiers, so it is only ever resent unchanged.
     let pending = [];
     let busy = false;
+    // Segments carried by an exit (keepalive) request still waiting for its answer, so the
+    // several lifecycle signals of one exit do not send them again.
+    const leavinginflight = new Set();
     let stopped = false;
     let lastsample = performance.now();
     let lastactivity = lastsample;
@@ -148,6 +154,34 @@ export const init = config => {
         return false;
     };
 
+    /**
+     * Whether a non-interactive element still LOOKS clickable, so a click on it that does nothing
+     * is an unanswered click: a link without destination, a disabled button or form control, a
+     * widget role, or anything the page styles with the pointer cursor. Plain text and images do
+     * not look clickable: clicking them (to select text, for instance) is not frustration.
+     *
+     * @param {Object} el Clicked element.
+     * @return {boolean} True if the element looks clickable.
+     */
+    const looksClickable = el => {
+        for (let node = el; node; node = node.parentElement || null) {
+            const tag = typeof node.tagName === 'string' ? node.tagName.toLowerCase() : '';
+            const role = node.getAttribute ? node.getAttribute('role') : null;
+            if (['a', 'button', 'input', 'select', 'textarea'].includes(tag) ||
+                    ['button', 'link', 'tab', 'menuitem'].includes(role)) {
+                return true;
+            }
+        }
+        if (typeof window.getComputedStyle === 'function') {
+            try {
+                return window.getComputedStyle(el).cursor === 'pointer';
+            } catch (error) {
+                return false;
+            }
+        }
+        return false;
+    };
+
     const classifyElementKind = el => {
         for (const [kind, selector] of KIND_SELECTORS) {
             if (closestMatch(el, selector)) {
@@ -191,6 +225,9 @@ export const init = config => {
     // spot are what "rage" means here, not unrelated clicks that merely share a coarse category.
     const clickbursts = frustrationEnabled ? new WeakMap() : null;
     const burstreported = frustrationEnabled ? new WeakSet() : null;
+    // Unanswered clicks wait until their burst window closes: a burst that turns into a repeated
+    // click is reported once as such, never also as the unanswered clicks that started it.
+    let pendingdead = [];
 
     const handleFrustrationClick = target => {
         if (!target || !region || (region.contains && !region.contains(target)) || isInteractiveElement(target)) {
@@ -206,18 +243,36 @@ export const init = config => {
         while (stamps.length && now - stamps[0] > FRUSTRATION_WINDOW) {
             stamps.shift();
         }
+        if (stamps.length === 1) {
+            // A new burst on this element can be reported again.
+            burstreported.delete(target);
+        }
         if (stamps.length >= RAGE_MIN_CLICKS) {
+            pendingdead = pendingdead.filter(entry => entry.target !== target);
             if (!burstreported.has(target)) {
                 recordFrustration('rageclick', Math.min(stamps.length, RAGE_MAX_CLICKS), classifyElementKind(target));
                 burstreported.add(target);
             }
-            // A burst in progress is reported as rage; the clicks that make it up are not also
-            // separately reported as dead clicks.
             return;
         }
-        // Below the rage threshold, a click on a non-interactive element is -- by the very
-        // definition of "non-interactive" used here -- one with no visible effect.
-        recordFrustration('deadclick', 1, classifyElementKind(target));
+        if (looksClickable(target)) {
+            pendingdead.push({target, kind: classifyElementKind(target), at: now});
+        }
+    };
+
+    // Record the unanswered clicks whose burst window has closed (all of them when leaving).
+    const settleDeadClicks = (all = false) => {
+        if (!pendingdead.length) {
+            return;
+        }
+        const now = performance.now();
+        pendingdead = pendingdead.filter(entry => {
+            if (!all && now - entry.at <= FRUSTRATION_WINDOW) {
+                return true;
+            }
+            recordFrustration('deadclick', 1, entry.kind);
+            return false;
+        });
     };
 
     const accrue = () => {
@@ -273,8 +328,9 @@ export const init = config => {
     // Close the open segment into the pending list. While the newest pending segment has never
     // been transmitted it absorbs the new readings, so a visit whose sends keep failing still
     // ends up as one summary.
-    const seal = () => {
+    const seal = (leaving = false) => {
         accrue();
+        settleDeadClicks(leaving);
         const whole = types.has('time') ? Math.floor(seconds) : 0;
         const scroll = types.has('scroll') && peakdepth > sentdepth ? peakdepth : null;
         if (!whole && scroll === null && !readings.length) {
@@ -288,7 +344,8 @@ export const init = config => {
             last.frustration.push(...readings);
         } else if (pending.length < MAX_PENDING) {
             seq += 1;
-            pending.push({visitid, seq, cmid: currentcm, seconds: whole, scroll, frustration: readings, sent: false});
+            pending.push({visitid, seq, cmid: currentcm, chapterid: currentchapter, seconds: whole, scroll,
+                frustration: readings, sent: false});
         } else {
             // Keep measuring in the open segment until a pending one is acknowledged.
             return;
@@ -298,7 +355,8 @@ export const init = config => {
         readings = [];
     };
 
-    // The wire shape of one segment: no internal flags, no empty frustration list.
+    // The wire shape of one segment: no internal flags, no empty frustration list, and a chapter
+    // only on a book chapter page.
     const summary = segment => {
         const wire = {
             visitid: segment.visitid,
@@ -307,6 +365,9 @@ export const init = config => {
             seconds: segment.seconds,
             scroll: segment.scroll,
         };
+        if (segment.chapterid) {
+            wire.chapterid = segment.chapterid;
+        }
         if (segment.frustration.length) {
             wire.frustration = segment.frustration;
         }
@@ -386,6 +447,7 @@ export const init = config => {
                             visitid: segment.visitid,
                             seq: segment.seq,
                             cmid: Number.isInteger(segment.cmid) ? segment.cmid : null,
+                            chapterid: Number.isInteger(segment.chapterid) && segment.chapterid > 0 ? segment.chapterid : null,
                             seconds: segment.seconds,
                             scroll: Number.isFinite(segment.scroll) ? segment.scroll : null,
                             frustration: Array.isArray(segment.frustration) ? segment.frustration : [],
@@ -415,9 +477,9 @@ export const init = config => {
         if (stopped) {
             return;
         }
-        seal();
+        seal(leaving);
         persist();
-        if (!pending.length || (!leaving && busy)) {
+        if (!pending.length || (!leaving && busy) || pending.every(segment => leavinginflight.has(segment))) {
             return;
         }
         // Every pending segment travels in one request: leaving the page sends all of them.
@@ -427,7 +489,7 @@ export const init = config => {
         });
         persist();
         if (leaving && navigator.onLine === false) {
-            // A beacon queued while offline is lost: keep the segments for the next visit.
+            // A request queued while offline is lost: keep the segments for the next visit.
             return;
         }
         const body = new URLSearchParams({
@@ -436,28 +498,36 @@ export const init = config => {
             visits: JSON.stringify(batch.map(summary)),
         });
 
-        if (leaving && typeof navigator.sendBeacon === 'function') {
-            try {
-                if (navigator.sendBeacon(config.endpoint, body)) {
-                    // A queued beacon is NOT a server acknowledgement. Delivery is best effort.
-                    discard(batch);
-                    return;
-                }
-            } catch {
-                // Some browser policies reject beacons. Fall back to a keepalive request.
-            }
+        // A segment only leaves the queue (and the browser storage) once the server confirmed it
+        // stored it. On exit a keepalive request still gets that answer while the browser keeps
+        // the page alive; when it does not, the segments stay stored for the next visit, where the
+        // server stores them once.
+        if (leaving) {
+            batch.forEach(segment => leavinginflight.add(segment));
+        } else {
+            busy = true;
         }
-        if (busy) {
-            return;
-        }
-        busy = true;
         try {
-            const response = await fetch(config.endpoint, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body,
-                keepalive: leaving,
-            });
+            let response;
+            try {
+                response = await fetch(config.endpoint, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body,
+                    keepalive: leaving,
+                });
+            } catch (error) {
+                if (leaving && typeof navigator.sendBeacon === 'function') {
+                    // A refused keepalive request (size or browser policy) still gets a best-effort
+                    // beacon, but a queued beacon is no acknowledgement: the segments stay stored.
+                    try {
+                        navigator.sendBeacon(config.endpoint, body);
+                    } catch {
+                        // Never block navigation.
+                    }
+                }
+                return;
+            }
             if (response.ok && (await response.json()).success === true) {
                 discard(batch);
             } else if ([400, 401, 403, 413].includes(response.status)) {
@@ -472,7 +542,11 @@ export const init = config => {
         } catch {
             // Keep the frozen segments for the next send; never block navigation.
         } finally {
-            busy = false;
+            if (leaving) {
+                batch.forEach(segment => leavinginflight.delete(segment));
+            } else {
+                busy = false;
+            }
         }
     };
 

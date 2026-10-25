@@ -167,6 +167,8 @@ export const init = () => {
     const trendbody = panel.querySelector('[data-region="detail-trend-body"]');
     const findingssection = panel.querySelector('[data-region="detail-findings"]');
     const findingslist = panel.querySelector('[data-region="detail-findings-list"]');
+    const chapterssection = panel.querySelector('[data-region="detail-chapters"]');
+    const chapterslist = panel.querySelector('[data-region="detail-chapters-list"]');
     const closebutton = panel.querySelector('[data-region="detail-close"]');
     const closeiconbutton = panel.querySelector('[data-region="detail-close-icon"]');
     const intervenesection = panel.querySelector('[data-region="detail-intervene"]');
@@ -387,6 +389,18 @@ export const init = () => {
             findingssection.hidden = findings.length === 0;
         }
 
+        // A book's chapters, each with its own pre-formatted figures.
+        const chapters = detail.haschapters && Array.isArray(detail.chapters) ? detail.chapters : [];
+        hideSection(chapterssection, chapterslist);
+        if (chapters.length && chapterssection && chapterslist) {
+            chapters.forEach(chapter => {
+                const li = document.createElement('li');
+                li.textContent = (chapter.title || '') + ': ' + (chapter.text || '');
+                chapterslist.appendChild(li);
+            });
+            chapterssection.hidden = false;
+        }
+
         finishOpen();
     };
 
@@ -478,6 +492,7 @@ export const init = () => {
         }
         hideSection(intervenesection, null);
         hideSection(intervenehistory, null);
+        hideSection(chapterssection, chapterslist);
 
         if (findingssection && findingslist) {
             findingslist.innerHTML = '';

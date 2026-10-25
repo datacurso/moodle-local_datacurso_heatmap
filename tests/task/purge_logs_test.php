@@ -70,6 +70,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * Records exactly at the cutoff are retained, once already aggregated.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_purge_before_preserves_cutoff_and_recent_data(): void {
         global $DB;
@@ -87,6 +89,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * More than one deletion batch is fully removed without skipping rows.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_purge_before_deletes_multiple_batches(): void {
         global $DB;
@@ -102,6 +106,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * A row old enough by the clock, but past the visit watermark, survives: not yet aggregated.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_purge_before_respects_raw_watermark(): void {
         global $DB;
@@ -123,6 +129,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * A row old enough and merged, but not yet inside a closed hour, also survives.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_purge_before_respects_hourly_watermark(): void {
         global $DB;
@@ -142,6 +150,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * With neither watermark ever set (fresh state rows), nothing is purged yet.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_purge_before_purges_nothing_before_first_aggregator_run(): void {
         global $DB;
@@ -154,6 +164,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * The scheduled task uses a safe default without admin configuration.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_execute_defaults_to_fourteen_days(): void {
         global $DB;
@@ -170,6 +182,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * An administrator-configured retention window is honoured by the scheduled task.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_execute_honours_configured_retention(): void {
         global $DB;
@@ -186,6 +200,9 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * An out-of-range configured retention window is clamped before it is used.
+     *
+     * Case: MDL-INT-010.
+     * Case: MDL-UNIT-003.
      */
     public function test_execute_clamps_out_of_range_retention(): void {
         global $DB;
@@ -206,6 +223,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * Daily aggregates older than aggretentiondays are purged; recent ones survive.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_execute_purges_stale_daily_aggregates(): void {
         global $DB;
@@ -290,6 +309,8 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * Hourly aggregates older than aggretentiondays are purged the same way.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_execute_purges_stale_hourly_aggregates(): void {
         global $DB;
@@ -315,6 +336,8 @@ final class purge_logs_test extends \advanced_testcase {
     /**
      * Follow-up messages older than the aggregate retention are deleted with their recipients;
      * recent ones are kept.
+     *
+     * Case: MDL-INT-010.
      */
     public function test_execute_purges_followups_past_aggregate_retention(): void {
         global $DB;
@@ -386,6 +409,8 @@ final class purge_logs_test extends \advanced_testcase {
      * The revision row of a course nobody viewed for twice the snapshot lifetime is deleted once
      * the course has no snapshot left; a course that still has snapshots, or was viewed recently,
      * keeps it.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_execute_purges_revisions_of_inactive_courses(): void {
         global $DB;
@@ -439,6 +464,9 @@ final class purge_logs_test extends \advanced_testcase {
 
     /**
      * execute() records purge bookkeeping in state, for the health panel.
+     *
+     * Case: MDL-INT-010.
+     * Case: MDL-INT-036.
      */
     public function test_execute_updates_purge_state(): void {
         $this->resetAfterTest();

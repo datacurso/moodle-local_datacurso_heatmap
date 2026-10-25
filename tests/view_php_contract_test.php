@@ -70,7 +70,8 @@ final class view_php_contract_test extends \basic_testcase {
                 'comparerange_context', 'hidden_fields', 'reset_url', 'tabfilters', 'pending', 'cohort_meta'] as $method
         ) {
             $this->assertTrue(method_exists(output\filters_context::class, $method), $method);
-            $this->assertTrue((new \ReflectionMethod(output\filters_context::class, $method))->isStatic(), $method);
+            // A class-string callable is only callable when the method is static.
+            $this->assertTrue(is_callable([output\filters_context::class, $method]), $method);
         }
     }
 }

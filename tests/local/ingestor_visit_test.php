@@ -104,6 +104,9 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * One summary becomes one visit row with its time and scroll, and nothing else identifying.
+     *
+     * Case: MDL-UNIT-019.
+     * Case: MDL-INT-009.
      */
     public function test_summary_is_stored_as_one_visit_row(): void {
         $before = time();
@@ -126,6 +129,9 @@ final class ingestor_visit_test extends \advanced_testcase {
     /**
      * Later segments of the same visit update its row in place: time adds up, scroll keeps the
      * deepest reading, and the last applied segment is remembered.
+     *
+     * Case: MDL-INT-058.
+     * Case: MDL-UNIT-016.
      */
     public function test_later_segments_update_the_same_row(): void {
         ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 30, 'scroll' => 40])]);
@@ -145,6 +151,9 @@ final class ingestor_visit_test extends \advanced_testcase {
     /**
      * A resent segment (a retry, or a beacon followed by a resend) changes nothing, while a new
      * segment travelling with it is still applied.
+     *
+     * Case: MDL-INT-058.
+     * Case: MDL-UNIT-018.
      */
     public function test_resent_segment_is_applied_once(): void {
         $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit()]));
@@ -160,6 +169,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * Two different visits are two rows.
+     *
+     * Case: MDL-INT-058.
      */
     public function test_each_visit_is_its_own_row(): void {
         $other = 'cccccccc-cccc-4ccc-8ccc-000000000002';
@@ -172,6 +183,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * A segment with nothing measured stores nothing.
+     *
+     * Case: MDL-UNIT-018.
      */
     public function test_empty_segment_stores_nothing(): void {
         $this->assertSame(0, ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 0, 'scroll' => null])]));
@@ -189,6 +202,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * Segments of one visit must all be about the same page.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_visit_cannot_change_activity(): void {
         ingestor::save_visits($this->course->id, [$this->visit()]);
@@ -198,6 +213,9 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * Malformed summaries are rejected as a whole and nothing is written.
+     *
+     * Case: MDL-INT-005.
+     * Case: MDL-INT-056.
      */
     public function test_invalid_summaries_are_rejected(): void {
         $invalid = [
@@ -224,6 +242,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * A summary without its required fields is rejected.
+     *
+     * Case: MDL-INT-005.
      */
     public function test_missing_fields_rejected(): void {
         $visit = $this->visit();
@@ -234,6 +254,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * The request carries a bounded list of summaries.
+     *
+     * Case: MDL-INT-005.
      */
     public function test_visit_list_limit(): void {
         $visits = [];
@@ -246,6 +268,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * An associative list is rejected and an empty one stores nothing.
+     *
+     * Case: MDL-INT-005.
      */
     public function test_list_shape(): void {
         $this->assertSame(0, ingestor::save_visits($this->course->id, []));
@@ -256,6 +280,9 @@ final class ingestor_visit_test extends \advanced_testcase {
     /**
      * The elapsed-time cap applies to visit time: a user's total never exceeds the real time
      * elapsed since their last report.
+     *
+     * Case: MDL-INT-058.
+     * Case: MDL-UNIT-015.
      */
     public function test_summary_time_capped_to_elapsed(): void {
         global $DB;
@@ -270,6 +297,9 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * Frustration readings ride along with the summary only when the administrator enabled them.
+     *
+     * Case: MDL-INT-003.
+     * Case: MDL-UNIT-017.
      */
     public function test_frustration_is_dropped_unless_enabled(): void {
         set_config('tracktypes', 'scroll,time', 'local_datacurso_heatmap');
@@ -282,6 +312,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * With frustration enabled, the visit row counts its rage and dead clicks.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_frustration_counted_when_enabled(): void {
         set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
@@ -301,6 +333,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * A frustration reading with an unknown kind or too many readings is rejected.
+     *
+     * Case: MDL-INT-056.
      */
     public function test_invalid_frustration_rejected(): void {
         set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
@@ -320,6 +354,8 @@ final class ingestor_visit_test extends \advanced_testcase {
 
     /**
      * The same access checks as the event format apply: a non-enrolled user is rejected.
+     *
+     * Case: MDL-INT-005.
      */
     public function test_non_enrolled_user_rejected(): void {
         $this->setUser($this->getDataGenerator()->create_user());
@@ -330,6 +366,8 @@ final class ingestor_visit_test extends \advanced_testcase {
     /**
      * The old event format is still accepted, so a browser with the previous script cached keeps
      * working: each event is stored once, as a one-segment visit keyed by its own event id.
+     *
+     * Case: MDL-UNIT-018.
      */
     public function test_event_format_still_accepted(): void {
         $event = [
@@ -345,5 +383,100 @@ final class ingestor_visit_test extends \advanced_testcase {
         $this->assertCount(2, $rows);
         $this->assertSame('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', $rows[0]->visitid);
         $this->assertEquals(12, $rows[0]->seconds);
+    }
+
+    /**
+     * A visit with zero seconds is accepted and adds no time, while its scroll is kept.
+     *
+     * Case: MDL-INT-056.
+     */
+    public function test_zero_seconds_visit_is_accepted_without_time(): void {
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 0, 'scroll' => 30])]));
+
+        $rows = $this->rows();
+        $this->assertCount(1, $rows);
+        $this->assertEquals(0, $rows[0]->seconds);
+        $this->assertEquals(30, $rows[0]->maxscroll);
+    }
+
+    /**
+     * With the "Active time" type unchecked, a visit carrying time is accepted but its time is not
+     * stored.
+     *
+     * Case: MDL-INT-003.
+     * Case: MDL-UNIT-015.
+     */
+    public function test_time_is_not_stored_when_the_time_type_is_unchecked(): void {
+        set_config('tracktypes', 'scroll', 'local_datacurso_heatmap');
+
+        ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 40, 'scroll' => 60])]);
+
+        foreach ($this->rows() as $row) {
+            $this->assertEquals(0, $row->seconds);
+        }
+    }
+
+    /**
+     * With tracking disabled a visit that still arrives, for example from a tab opened before the
+     * change, is answered as accepted but stores nothing.
+     *
+     * Case: MDL-INT-003.
+     */
+    public function test_visit_is_discarded_while_tracking_is_disabled(): void {
+        set_config('enabled', 0, 'local_datacurso_heatmap');
+
+        ingestor::save_visits($this->course->id, [$this->visit()]);
+
+        $this->assertCount(0, $this->rows());
+    }
+
+    /**
+     * A book distinguishes its chapters (quizzes, lessons and H5P already use Moodle's own
+     * durations: see aggregator_test).
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_book_time_is_kept_per_chapter(): void {
+        $generator = $this->getDataGenerator();
+        $book = $generator->create_module('book', ['course' => $this->course->id]);
+        $bookgenerator = $generator->get_plugin_generator('mod_book');
+        $first = $bookgenerator->create_chapter(['bookid' => $book->id]);
+        $second = $bookgenerator->create_chapter(['bookid' => $book->id]);
+        $otherbook = $generator->create_module('book', ['course' => $this->course->id]);
+        $foreign = $bookgenerator->create_chapter(['bookid' => $otherbook->id]);
+        $visits = [
+            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000011', 'chapterid' => (int) $first->id, 'seconds' => 40],
+            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000012', 'chapterid' => (int) $second->id, 'seconds' => 20],
+            // A chapter of another book is never credited to this one.
+            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000013', 'chapterid' => (int) $foreign->id, 'seconds' => 10],
+        ];
+        foreach ($visits as $index => $visit) {
+            $visits[$index] = $this->visit(1, $visit + ['cmid' => (int) $book->cmid]);
+        }
+        // A page that is not a book never carries a chapter.
+        $visits[] = $this->visit(1, ['chapterid' => (int) $first->id, 'seconds' => 5]);
+
+        $this->assertSame(4, ingestor::save_visits($this->course->id, $visits));
+
+        $chapters = [];
+        foreach ($this->rows() as $row) {
+            $chapters[$row->visitid] = (int) $row->chapterid;
+        }
+        $this->assertSame([
+            'cccccccc-cccc-4ccc-8ccc-000000000011' => (int) $first->id,
+            'cccccccc-cccc-4ccc-8ccc-000000000012' => (int) $second->id,
+            'cccccccc-cccc-4ccc-8ccc-000000000013' => 0,
+            self::VISITID => 0,
+        ], $chapters);
+    }
+
+    /**
+     * A chapter that is not a whole number rejects the visit like any other malformed field.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_malformed_chapter_is_rejected(): void {
+        $this->expectException(\invalid_parameter_exception::class);
+        ingestor::save_visits($this->course->id, [$this->visit(1, ['chapterid' => '7'])]);
     }
 }

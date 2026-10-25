@@ -63,6 +63,9 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * Switch off: same population as before, zero excluded.
+     *
+     * Case: MDL-INT-008.
+     * Case: MDL-INT-013.
      */
     public function test_off_unchanged(): void {
         $this->resetAfterTest();
@@ -77,6 +80,9 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * Required mode: only acceptors count, the rest are reported as excluded.
+     *
+     * Case: MDL-INT-008.
+     * Case: MDL-INT-013.
      */
     public function test_required_mode_excludes_and_counts(): void {
         $this->resetAfterTest();
@@ -93,6 +99,8 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * Objection mode: only decliners are excluded.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_objection_mode(): void {
         $this->resetAfterTest();
@@ -110,6 +118,8 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * A viewreport holder is never counted as "excluded for privacy" (they were never tracked).
+     *
+     * Case: MDL-INT-008.
      */
     public function test_viewreport_holder_not_counted(): void {
         global $DB;
@@ -131,6 +141,8 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * Group scope: excluded count is per group.
+     *
+     * Case: MDL-INT-008.
      */
     public function test_group_scope(): void {
         $this->resetAfterTest();
@@ -150,6 +162,8 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * k-anonymity: consent exclusion pushes a cohort under the floor and it is suppressed.
+     *
+     * Case: MDL-INT-050.
      */
     public function test_consent_exclusion_triggers_k_anonymity(): void {
         global $CFG;

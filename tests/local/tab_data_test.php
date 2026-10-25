@@ -73,6 +73,11 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertSame(0, snapshot::computecount());
     }
 
+    /**
+     * Calendar loads grid and trend like view php.
+     *
+     * Case: MDL-INT-024.
+     */
     public function test_calendar_loads_grid_and_trend_like_view_php(): void {
         [$course] = $this->course();
         $state = view_state::from_array($course, []);
@@ -85,6 +90,11 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertEquals(calendar::daily_trend($course, $dates['start'], $dates['end'], 0), $loaded['raw']['trend']);
     }
 
+    /**
+     * Compare loads the compare result only.
+     *
+     * Case: MDL-INT-025.
+     */
     public function test_compare_loads_the_compare_result_only(): void {
         [$course, $cmid] = $this->course();
         $state = view_state::from_array($course, ['cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0)]);
@@ -100,6 +110,12 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('trend', $loaded['raw'], 'Trend findings belong to the findings tab.');
     }
 
+    /**
+     * Compare later custom range is the after side.
+     *
+     * Case: MDL-UNIT-013.
+     * Case: MDL-E2E-008.
+     */
     public function test_compare_later_custom_range_is_the_after_side(): void {
         [$course, $cmid] = $this->course();
         $state = view_state::from_array($course, [
@@ -112,6 +128,11 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertNull($loaded['raw']['compare']['rows'][$cmid]['before']);
     }
 
+    /**
+     * Compare submitted overlap is an error not data.
+     *
+     * Case: MDL-UNIT-013.
+     */
     public function test_compare_submitted_overlap_is_an_error_not_data(): void {
         [$course] = $this->course();
         $state = view_state::from_array($course, [
@@ -124,6 +145,11 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertNull($loaded['pending']);
     }
 
+    /**
+     * Compare invalid submitted range never queries.
+     *
+     * Case: MDL-UNIT-013.
+     */
     public function test_compare_invalid_submitted_range_never_queries(): void {
         [$course] = $this->course();
         $state = view_state::from_array($course, ['comparefrom' => 'bad', 'compareto' => 'worse']);
@@ -133,6 +159,11 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertSame(0, snapshot::computecount());
     }
 
+    /**
+     * Findings loads findings and trend from compare params.
+     *
+     * Case: MDL-UNIT-031.
+     */
     public function test_findings_loads_findings_and_trend_from_compare_params(): void {
         [$course] = $this->course();
         $state = view_state::from_array($course, ['cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0)]);
@@ -157,6 +188,11 @@ final class tab_data_test extends \advanced_testcase {
         ), $loaded['raw']['trend']);
     }
 
+    /**
+     * Findings trend reports a rise when the current period has more reach.
+     *
+     * Case: MDL-INT-026.
+     */
     public function test_findings_trend_reports_a_rise_when_the_current_period_has_more_reach(): void {
         global $DB;
         [$course, $cmid] = $this->course();
@@ -184,6 +220,11 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertStringStartsWith(explode('@@', $expected)[0], $finding['text']);
     }
 
+    /**
+     * Findings cohort filter keeps agnostic and matching only.
+     *
+     * Case: MDL-INT-017.
+     */
     public function test_findings_cohort_filter_keeps_agnostic_and_matching_only(): void {
         [$course] = $this->course();
         $state = view_state::from_array($course, ['fndcohort' => 'high']);
@@ -194,6 +235,12 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertSame(array_values($loaded['raw']['findings']), $loaded['raw']['findings'], 'List, re-indexed.');
     }
 
+    /**
+     * Long custom findings range is pending with poll context.
+     *
+     * Case: MDL-UNIT-021.
+     * Case: MDL-INT-011.
+     */
     public function test_long_custom_findings_range_is_pending_with_poll_context(): void {
         [$course] = $this->course();
         $since = time();

@@ -12,16 +12,15 @@ The structure follows article 35(7) of the GDPR. Sections marked **[FILL IN]** n
 
 ### 1.1 Nature of the processing
 
-A script in the student's browser (`amd/src/tracker.js`) records interaction events on an activity's own page. It does not run on the course page. The events are:
+A script in the student's browser (`amd/src/tracker.js`) keeps one summary per visit to an activity's own page. It does not run on the course page. The summary holds:
 
-- **click**: a count of clicks on the page;
 - **scroll**: the maximum scroll depth reached, as a percentage of the page;
-- **time**: estimated active seconds with the page visible and focused. Time stops accruing after 30 seconds without interaction and is capped at one hour per batch;
-- **rage click** and **dead click** (off by default, enabled by the administrator): clicks on elements that are not interactive, such as text, an image, a link without a destination or a disabled button. Three or more clicks on the same element within one second are one rage click. A single click is a dead click. Each event carries only a category from a closed list (`link`, `button`, `image`, `media`, `heading`, `text`, `formfield`, `embed`, `other`).
+- **time**: estimated active seconds with the page visible and focused. Time stops accruing after 30 seconds without interaction and is capped at one hour per sending;
+- **rage click** and **dead click** (off by default, enabled by the administrator): a dead click is a click on an element that looks clickable but does not respond, such as a link without a destination, a disabled button or an element the page shows with the pointer cursor; clicks on plain text or on an image without a link are not counted. Three or more clicks on the same non-interactive element within one second are one rage click, and the clicks of that burst are not also counted as dead clicks. Each reading carries only a category from a closed list (`link`, `button`, `image`, `media`, `heading`, `text`, `formfield`, `embed`, `other`).
 
-The browser sends the events in batches (every 60 seconds by default, and when the page is left) to `ajax/save_batch.php`. The server checks the session, the course, the enrolment, the capabilities and the event format again, and stores the events in `local_datacurso_heatmap_logs`. The server, not the browser, sets the user and the time, and it checks that the activity belongs to the course and is visible to the student.
+The browser sends the summary of the visit (every 60 seconds by default, and when the page is left) to `ajax/save_batch.php`. The server checks the session, the course, the enrolment, the capabilities and the summary format again, and stores one row per visit in `local_datacurso_heatmap_logs`, updated as the visit goes on. The server, not the browser, sets the user and the time, and it checks that the activity belongs to the course and is visible to the student.
 
-The plugin also reads activity views from Moodle's standard log (`logstore_standard`). It does not create these records. Moodle already keeps them.
+The plugin also reads activity views from Moodle's standard log (`logstore_standard`) and, for quizzes, lessons and H5P activities, the durations Moodle already records (finished quiz attempts, completed lessons, H5P attempts) instead of the browser estimate. It does not create these records. Moodle already keeps them.
 
 A scheduled task (`classes/local/aggregator.php`) merges both sources into:
 
@@ -42,10 +41,10 @@ Moodle stores and delivers these messages (popup notification and email by defau
 ### 1.3 Categories of data
 
 - User, course and activity identifiers.
-- Event type, value (count, percentage or seconds) and the time the server received it.
+- Per visit: active seconds, deepest scroll percentage, the number of rage and dead clicks, and the times the server received the summary.
 - For frustration clicks, the element category from the closed list.
-- A random event identifier used to discard duplicate network retries.
-- Views taken from Moodle's standard log.
+- A random visit identifier used to discard duplicate network retries.
+- Views taken from Moodle's standard log, and the durations of quiz attempts, lessons and H5P attempts.
 - For follow-up messages: the sender, the recipients for 7 days, the counts, and the message itself in Moodle's messaging tables.
 - **Not processed**: screen or mouse coordinates, keystrokes, typed text, page content, CSS selectors, or any special category of data under article 9 of the GDPR.
 
@@ -73,16 +72,16 @@ A master switch (`consentenabled`) is off by default. While it is off, consent i
 
 ### 2.1 Data minimisation
 
-- Only the event types listed in 1.1 exist. The administrator can switch each one off, and the server drops a disabled type even if an old browser session still sends it.
+- Only the measures listed in 1.1 exist. The administrator can switch each one off, and the server drops a disabled type even if an old browser session still sends it.
 - The element categories are a closed list. The server rejects any value outside it.
-- The tracker uses no cookies and no browser storage (`localStorage`, `sessionStorage`).
+- The tracker uses no cookies. It keeps the visit summaries not yet confirmed by the server in the browser's `localStorage`, keyed by user, course and visit, so they can be sent on a later visit; a summary is removed once the server stores it, and anything older than 7 days is discarded.
 - Teachers are never tracked: anyone who can view the report is excluded, as are guests, users who are not actively enrolled and users who switched role.
 - Tracking can be turned off per course and per category.
 
 ### 2.2 Retention
 
-- Raw events: 14 days by default (`retentiondays`, 1 to 3650). They are deleted only after they have been merged into the aggregates.
-- Daily and hourly aggregates: 365 days by default (`aggretentiondays`). They can never be kept for less time than the raw events.
+- Visit summaries: 14 days by default (`retentiondays`, 1 to 3650). They are deleted only after they have been merged into the aggregates.
+- Daily and hourly aggregates: 365 days by default (`aggretentiondays`). They can never be kept for less time than the visit summaries.
 - Per-recipient follow-up rows: 7 days.
 - A scheduled task (`classes/task/purge_logs.php`) deletes expired rows every day.
 - Views in Moodle's standard log follow Moodle's own log retention, not the plugin's.

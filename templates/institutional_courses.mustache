@@ -25,7 +25,7 @@
     {
         "coursescount": 1,
         "courses": [{"id": 3, "fullname": "Álgebra I", "status": "active", "statuslabel": "Activo",
-            "aggregable": true, "population": 30, "activeusers": 18, "reachpct": 60.0, "coldcount": 1}],
+            "aggregable": true, "population": 30, "activeusers": 18, "reachpct": 60.0, "reachpcttext": "60.0", "coldcount": 1}],
         "pagination": {"page": 1, "totalpages": 1, "total": 1, "hasprev": false, "hasnext": false,
             "prevurl": "#", "nexturl": "#"},
         "filters": {"label": "Filtrar por estado",
@@ -65,7 +65,7 @@
                 <td>{{statuslabel}}</td>
                 {{#aggregable}}
                 <td>{{population}}</td>
-                <td>{{reachpct}}%</td>
+                <td>{{reachpcttext}}%</td>
                 <td>{{coldcount}}</td>
                 {{/aggregable}}
                 {{^aggregable}}

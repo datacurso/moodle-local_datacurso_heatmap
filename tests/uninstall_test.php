@@ -43,6 +43,8 @@ final class uninstall_test extends \advanced_testcase {
 
     /**
      * The digest-week marker preference is deleted for every user who has one.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_uninstall_deletes_digest_week_preference_for_every_user(): void {
         global $DB;
@@ -62,6 +64,8 @@ final class uninstall_test extends \advanced_testcase {
 
     /**
      * Uninstalling on a site where nobody has the preference yet must not error.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_uninstall_is_safe_with_no_preferences_set(): void {
         $this->resetAfterTest();

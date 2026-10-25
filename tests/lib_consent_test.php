@@ -40,15 +40,13 @@ final class lib_consent_test extends \advanced_testcase {
     }
 
     /**
-     * Queued AMD module names (see lib_test::queued_amd_modules()).
+     * Queued AMD module names, read from the page footer JavaScript the public API renders.
      *
      * @param \page_requirements_manager $requires Requirements manager.
      * @return string[]
      */
     private function queued(\page_requirements_manager $requires): array {
-        $property = new \ReflectionProperty(\page_requirements_manager::class, 'amdjscode');
-        $property->setAccessible(true);
-        preg_match_all('/require\(\[\'([^\']+)\'\]/', implode("\n", (array) $property->getValue($requires)), $matches);
+        preg_match_all('/require\(\[\'([^\']+)\'\]/', $requires->get_end_code(), $matches);
         return $matches[1];
     }
 
@@ -91,6 +89,9 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Required mode, declined: not injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
      */
     public function test_required_declined_not_injected(): void {
         $this->assertFalse($this->injected('required', false));
@@ -98,6 +99,9 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Required mode, never answered: not injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
      */
     public function test_required_unanswered_not_injected(): void {
         $this->assertFalse($this->injected('required', null));
@@ -105,6 +109,9 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Required mode, accepted: injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
      */
     public function test_required_accepted_injected(): void {
         $this->assertTrue($this->injected('required', true));
@@ -112,6 +119,9 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Objection mode, never answered: injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
      */
     public function test_objection_unanswered_injected(): void {
         $this->assertTrue($this->injected('objection', null));
@@ -119,6 +129,10 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Objection mode, declined: not injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
+     * Case: MDL-INT-007.
      */
     public function test_objection_declined_not_injected(): void {
         $this->assertFalse($this->injected('objection', false));

@@ -93,6 +93,8 @@ final class aggregator_consent_test extends \advanced_testcase {
 
     /**
      * stage_raw and stage_log skip a declined user; the watermarks still advance.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_declined_user_excluded_watermarks_advance(): void {
         global $DB;
@@ -127,6 +129,8 @@ final class aggregator_consent_test extends \advanced_testcase {
 
     /**
      * The frustration counts of a declined user are never merged either.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_frustration_excludes_declined_user(): void {
         global $DB;
@@ -146,6 +150,8 @@ final class aggregator_consent_test extends \advanced_testcase {
 
     /**
      * A re-accept resumes tracking from new events only (the skipped window is never backfilled).
+     *
+     * Case: MDL-INT-013.
      */
     public function test_reaccept_resumes_without_backfill(): void {
         global $DB;

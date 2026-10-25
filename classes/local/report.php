@@ -42,7 +42,7 @@ final class report {
      * @var int Shape version of a {@see self::matrix()} row. Bump snapshot::FORMAT along with it,
      * so persisted rows of an older shape are never served.
      */
-    public const MATRIX_FORMAT = 4;
+    public const MATRIX_FORMAT = 5;
 
     /**
      * @var array<string,bool> Per-request memo of group scopes {@see self::require_group_scope()}
@@ -179,7 +179,7 @@ final class report {
      * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar: "Últimos 7/30/90 días" plus
      * "Todo el curso" (the course's own start date
      * through today), each already run through {@see self::date_filters()} so every preset is
-     * guaranteed well-formed and within the 366-day span that method enforces. The caller (view.php)
+     * guaranteed well-formed and within the tab maximum that method enforces. The caller (view.php)
      * marks a preset "active" by comparing its own `from`/`to` against the CURRENT request's
      * `from`/`to` -- there is no separate "which preset was picked" request parameter, since the
      * preset's own computed dates are exactly what the request already carries once a chip is
@@ -221,6 +221,12 @@ final class report {
             ? (new \DateTimeImmutable('@' . $course->startdate))->setTimezone($timezone)->format('Y-m-d')
             : $todaystr;
         $coursestart = \DateTimeImmutable::createFromFormat('!Y-m-d', $coursestartstr, $timezone);
+        // A course that has not started yet has nothing before today: the shortcut shows only
+        // today instead of an inverted range.
+        if ($coursestart > $today) {
+            $coursestart = $today;
+            $coursestartstr = $todaystr;
+        }
         $capped = !$hasrealstart || $coursestart->diff($today)->days > ($maxdays - 1);
         $allfrom = $capped ? $today->modify('-' . ($maxdays - 1) . ' days')->format('Y-m-d') : $coursestartstr;
         $presets['all'] = self::date_filters($allfrom, $todaystr, $maxdays) + ['capped' => $capped];
@@ -580,10 +586,93 @@ final class report {
                   FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
+        $modinfo = get_fast_modinfo($course);
         $recordset = $DB->get_recordset_sql($sql, $params);
-        $result = self::fold_matrix_rows_multi($recordset, get_fast_modinfo($course), true, $sets);
+        $result = self::fold_matrix_rows_multi($recordset, $modinfo, true, $sets);
         $recordset->close();
+        foreach (self::compute_chapters_multi($course, $modinfo, $params, $sets) as $name => $bycm) {
+            foreach ($bycm as $cmid => $chapters) {
+                if (isset($result[$name][$cmid])) {
+                    $result[$name][$cmid]['chapters'] = $chapters;
+                }
+            }
+        }
         return array_map(fn(array $metrics): array => self::finalize_metrics($metrics), $result);
+    }
+
+    /**
+     * Per book chapter figures of every active set, from the daily rows that carry a chapter.
+     *
+     * Per chapter: the total active seconds, `readers` (students the tracker measured on it, the
+     * denominator of its average time), and the median of the per-student deepest scroll with
+     * `scrollreach`, the number of students it is the median of.
+     *
+     * @param \stdClass $course Course record.
+     * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
+     * @param array $params Window parameters of {@see self::compute_matrix_multi()}'s query.
+     * @param array $sets Set name => userid-keyed hash set.
+     *      Shape: array<string,array<int,int>>.
+     * @return array Set name => cmid => chapter id => figures.
+     */
+    private static function compute_chapters_multi(\stdClass $course, \course_modinfo $modinfo, array $params, array $sets): array {
+        global $DB;
+        $recordset = $DB->get_recordset_sql(
+            "SELECT cmid, chapterid, userid, SUM(seconds) AS seconds, MAX(maxscroll) AS maxscroll
+               FROM {local_datacurso_heatmap_daily}
+              WHERE courseid = :courseid AND day < :end AND day > :periodstart AND chapterid > 0
+           GROUP BY cmid, chapterid, userid",
+            $params
+        );
+        $result = array_fill_keys(array_keys($sets), []);
+        foreach ($recordset as $record) {
+            $cmid = (int) $record->cmid;
+            if (!isset($modinfo->cms[$cmid])) {
+                continue;
+            }
+            $seconds = (float) $record->seconds;
+            $scroll = (float) $record->maxscroll;
+            foreach ($sets as $name => $set) {
+                if (!isset($set[(int) $record->userid])) {
+                    continue;
+                }
+                $entry = $result[$name][$cmid][(int) $record->chapterid] ??
+                    ['seconds' => 0.0, 'readers' => 0, 'scrollsamples' => []];
+                $entry['seconds'] += $seconds;
+                $entry['readers'] += ($seconds > 0 || $scroll > 0) ? 1 : 0;
+                if ($scroll > 0) {
+                    $entry['scrollsamples'][] = $scroll;
+                }
+                $result[$name][$cmid][(int) $record->chapterid] = $entry;
+            }
+        }
+        $recordset->close();
+        foreach ($result as $name => $bycm) {
+            foreach ($bycm as $cmid => $chapters) {
+                ksort($chapters);
+                foreach ($chapters as $chapterid => $entry) {
+                    $chapters[$chapterid] = ['seconds' => $entry['seconds'], 'readers' => $entry['readers'],
+                        'scroll' => self::median($entry['scrollsamples']), 'scrollreach' => count($entry['scrollsamples'])];
+                }
+                $result[$name][$cmid] = $chapters;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * The median of some numbers, 0.0 when there are none.
+     *
+     * @param float[] $samples Numbers, in any order.
+     * @return float
+     */
+    private static function median(array $samples): float {
+        sort($samples);
+        $count = count($samples);
+        if (!$count) {
+            return 0.0;
+        }
+        $middle = intdiv($count, 2);
+        return (float) ($count % 2 ? $samples[$middle] : ($samples[$middle - 1] + $samples[$middle]) / 2);
     }
 
     /**
@@ -675,16 +764,9 @@ final class report {
     private static function finalize_metrics(array $metrics): array {
         foreach ($metrics as $cmid => $entry) {
             $samples = $entry['scrollsamples'] ?? [];
-            sort($samples);
-            $count = count($samples);
-            $median = 0.0;
-            if ($count) {
-                $middle = intdiv($count, 2);
-                $median = $count % 2 ? $samples[$middle] : ($samples[$middle - 1] + $samples[$middle]) / 2;
-            }
             unset($entry['scrollsamples']);
-            $entry['scroll'] = (float) $median;
-            $entry['scrollreach'] = $count;
+            $entry['scroll'] = self::median($samples);
+            $entry['scrollreach'] = count($samples);
             $metrics[$cmid] = $entry;
         }
         return $metrics;

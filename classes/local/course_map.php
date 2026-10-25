@@ -35,6 +35,9 @@ namespace local_datacurso_heatmap\local;
  *   teacher-facing heat report — every trackable cm in the course is flattened into `cms`
  *   with no section nesting, and `singlecmid` points at the first one found.
  *
+ * Items without a page of their own (labels and the like, {@see \core_course\cm_info::has_view()}
+ * false) are left out entirely: the plugin can never record a visit to them.
+ *
  * A course module that itself delegates a section (currently only `mod_subsection`) never
  * appears as a `cms` entry: it has no view page of its own to hold heat data for
  * ({@see \core_course\cm_info::has_view()} is false), so it is replaced in the tree by a nested
@@ -62,7 +65,7 @@ final class course_map {
             $singlecmid = null;
             foreach ($modinfo->get_listed_section_info_all() as $section) {
                 foreach ($section->get_sequence_cm_infos() as $cm) {
-                    if ($cm->deletioninprogress || $cm->get_delegated_section_info() !== null) {
+                    if ($cm->deletioninprogress || $cm->get_delegated_section_info() !== null || !$cm->has_view()) {
                         continue;
                     }
                     self::add_cm($cms, $cm);
@@ -110,6 +113,10 @@ final class course_map {
             $delegated = $cm->get_delegated_section_info();
             if ($delegated !== null) {
                 $children[] = ['type' => 'section'] + self::build_section_node($course, $delegated, $cms);
+                continue;
+            }
+            // Labels and other items without a page of their own never hold visits: not a card.
+            if (!$cm->has_view()) {
                 continue;
             }
             self::add_cm($cms, $cm);

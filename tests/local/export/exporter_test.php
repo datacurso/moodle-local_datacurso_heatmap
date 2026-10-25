@@ -67,6 +67,12 @@ final class exporter_test extends \advanced_testcase {
         ]);
     }
 
+    /**
+     * Map document has map then filtros sections.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-UNIT-035.
+     */
     public function test_map_document_has_map_then_filtros_sections(): void {
         [$course, $renderer] = $this->course_and_renderer();
         $state = view_state::from_array($course, []);
@@ -79,6 +85,11 @@ final class exporter_test extends \advanced_testcase {
         $this->assertSame(get_string('export:title', 'local_datacurso_heatmap'), $document->title);
     }
 
+    /**
+     * Calendar document has calendar trend then filtros sections.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_calendar_document_has_calendar_trend_then_filtros_sections(): void {
         [$course, $renderer] = $this->course_and_renderer();
         $state = view_state::from_array($course, []);
@@ -92,6 +103,11 @@ final class exporter_test extends \advanced_testcase {
         $this->assertGreaterThanOrEqual(1, count($document->sections[0]->columns));
     }
 
+    /**
+     * Compare document has compare then filtros sections.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_compare_document_has_compare_then_filtros_sections(): void {
         [$course, $renderer] = $this->course_and_renderer();
         $state = view_state::from_array($course, []);
@@ -102,6 +118,11 @@ final class exporter_test extends \advanced_testcase {
         $this->assertSame(['compare', 'filtros'], array_map(fn($s) => $s->key, $document->sections));
     }
 
+    /**
+     * Findings document has findings then filtros sections.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_findings_document_has_findings_then_filtros_sections(): void {
         [$course, $renderer] = $this->course_and_renderer();
         $state = view_state::from_array($course, []);
@@ -112,6 +133,11 @@ final class exporter_test extends \advanced_testcase {
         $this->assertSame(['findings', 'filtros'], array_map(fn($s) => $s->key, $document->sections));
     }
 
+    /**
+     * Filtros section has no header row.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_filtros_section_has_no_header_row(): void {
         [$course, $renderer] = $this->course_and_renderer();
         $state = view_state::from_array($course, []);
@@ -133,5 +159,73 @@ final class exporter_test extends \advanced_testcase {
 
         $this->expectException(\coding_exception::class);
         exporter::build($state, 'bogus', $reportpage, $renderer);
+    }
+
+    /**
+     * The filters section names the course, the view, the period, the group, the grade level, the
+     * metric, the minimum group size, who generated the file and when.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-E2E-009.
+     */
+    public function test_filters_section_lists_the_documented_filters(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        $state = view_state::from_array($course, ['metric' => 'scroll', 'mapcohort' => 'all']);
+
+        $document = exporter::build($state, 'map', $this->report_page_for($course, $state, 'map'), $renderer);
+
+        $labels = array_column($document->headerlines, 'label');
+        foreach (['course', 'tab', 'period', 'cohort', 'group', 'metric', 'generatedby', 'generated', 'privacy'] as $key) {
+            $this->assertContains(get_string('export:filter:' . $key, 'local_datacurso_heatmap'), $labels, $key);
+        }
+        $values = array_column($document->headerlines, 'value', 'label');
+        $metric = get_string('export:filter:metric', 'local_datacurso_heatmap');
+        $this->assertSame(get_string('metric:scroll', 'local_datacurso_heatmap'), $values[$metric]);
+        $this->assertSame('5', $values[get_string('export:filter:privacy', 'local_datacurso_heatmap')]);
+    }
+
+    /**
+     * The comparison download names its sort order, like the screen.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-UNIT-035.
+     */
+    public function test_compare_filters_section_names_the_sort_order(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        $state = view_state::from_array($course, ['cmpsort' => 'asc']);
+        $this->assertSame('asc', $state->cmpsort());
+
+        $document = exporter::build($state, 'compare', $this->report_page_for($course, $state, 'compare'), $renderer);
+
+        $this->assertContains(
+            get_string('export:filter:sort', 'local_datacurso_heatmap'),
+            array_column($document->headerlines, 'label')
+        );
+    }
+
+    /**
+     * The filters section of every download shows the data age with the same text as the screen.
+     *
+     * Case: MDL-INT-032.
+     */
+    public function test_filters_section_shows_the_data_age_like_the_screen(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        \local_datacurso_heatmap\local\state::set('lastrun', time() - 10 * MINSECS);
+        $state = view_state::from_array($course, []);
+        $label = get_string('export:filter:freshness', 'local_datacurso_heatmap');
+        foreach (['map', 'calendar', 'compare', 'findings'] as $tab) {
+            $document = exporter::build($state, $tab, $this->report_page_for($course, $state, $tab), $renderer);
+            $lines = array_column($document->headerlines, 'value', 'label');
+            $this->assertArrayHasKey($label, $lines, $tab);
+            // The same text as the status card: the oldest prepared view served, or the last
+            // aggregation when none was served.
+            $this->assertSame(report_page::freshness_text(), $lines[$label], $tab);
+        }
+
+        // Without prepared views, the data age is the time since the last aggregation.
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        snapshot::reset_request_state();
+        $document = exporter::build($state, 'map', $this->report_page_for($course, $state, 'map'), $renderer);
+        $this->assertStringStartsWith('Updated 10 mins', array_column($document->headerlines, 'value', 'label')[$label]);
     }
 }

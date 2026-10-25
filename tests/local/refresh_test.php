@@ -29,6 +29,8 @@ use local_datacurso_heatmap\task\aggregate_now_adhoc;
 final class refresh_test extends \advanced_testcase {
     /**
      * A request within the throttle window queues the global adhoc aggregation.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_refresh_within_limit_is_queued(): void {
         $this->resetAfterTest();
@@ -45,6 +47,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * A second request inside the throttle window is rejected with a retry time.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_refresh_throttled(): void {
         $this->resetAfterTest();
@@ -66,6 +70,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * The throttle is per-course: a second course is never blocked by the first's request.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_refresh_throttle_is_per_course(): void {
         $this->resetAfterTest();
@@ -85,6 +91,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * Report-snapshots: an accepted refresh marks the course dirty without faking a data change.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_refresh_marks_course_dirty_without_bumping_datarev(): void {
         global $DB;
@@ -103,6 +111,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * A throttled refresh does not even touch the dirty flag (same throttle, reused).
+     *
+     * Case: MDL-INT-019.
      */
     public function test_throttled_refresh_does_not_mark_dirty(): void {
         global $DB;
@@ -120,6 +130,9 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * A disabled course's refresh request is rejected and nothing is queued.
+     *
+     * Case: MDL-INT-012.
+     * Case: MDL-INT-019.
      */
     public function test_refresh_rejected_for_disabled_course(): void {
         $this->resetAfterTest();
@@ -140,6 +153,8 @@ final class refresh_test extends \advanced_testcase {
 
     /**
      * Without the capability, the request is rejected and nothing is queued.
+     *
+     * Case: MDL-INT-019.
      */
     public function test_capability_required(): void {
         $this->resetAfterTest();
@@ -154,6 +169,68 @@ final class refresh_test extends \advanced_testcase {
         } finally {
             $this->assertEmpty(\core\task\manager::get_adhoc_tasks(aggregate_now_adhoc::class));
         }
+    }
+
+    /**
+     * The data token changes when an aggregation run ends or the course's views are prepared
+     * again, so the report knows when to show the new data by itself; the status endpoint returns
+     * it to the report's teachers only.
+     *
+     * Case: MDL-E2E-012.
+     */
+    public function test_data_token_changes_with_new_data(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $this->setUser($this->enrol_teacher($course));
+        state::set('lastrun', 1000);
+        $before = refresh::data_token($course->id);
+
+        state::set('lastrun', 2000);
+        $afterrun = refresh::data_token($course->id);
+        $this->assertNotSame($before, $afterrun);
+
+        course_revision::touch_viewed((int) $course->id);
+        $DB->set_field('local_datacurso_heatmap_crev', 'lastbuilt', 3000, ['courseid' => $course->id]);
+        course_revision::reset_cache();
+        $this->assertNotSame($afterrun, refresh::data_token($course->id));
+
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->setUser($student);
+        $this->expectException(\required_capability_exception::class);
+        refresh::data_token($course->id);
+    }
+
+    /**
+     * A teacher limited to one group sees that group's views, which only queued rebuilds prepare
+     * (never the course-wide build): the token of the page changes once one of them is rebuilt,
+     * and a group outside the teacher's scope is refused.
+     */
+    public function test_data_token_follows_the_rebuilt_views_of_the_teacher_group(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
+        $own = $generator->create_group(['courseid' => $course->id]);
+        $other = $generator->create_group(['courseid' => $course->id]);
+        $teacher = $generator->create_and_enrol($course, 'teacher');
+        $generator->create_group_member(['groupid' => $own->id, 'userid' => $teacher->id]);
+        $this->setUser($teacher);
+        state::set('lastrun', 1000);
+        $row = (object) [
+            'courseid' => $course->id, 'groupid' => $own->id, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
+            'windowstart' => 0, 'windowend' => 1, 'datarev' => 0, 'cacherev' => 0, 'settingshash' => 'x',
+            'payload' => '{"v":1,"data":[]}', 'builtat' => 1000,
+        ];
+        $row->id = $DB->insert_record('local_datacurso_heatmap_snap', $row);
+        $before = refresh::data_token($course->id, [(int) $own->id]);
+
+        $DB->set_field('local_datacurso_heatmap_snap', 'builtat', 2000, ['id' => $row->id]);
+
+        $this->assertNotSame($before, refresh::data_token($course->id, [(int) $own->id]));
+        $this->expectException(\moodle_exception::class);
+        refresh::data_token($course->id, [(int) $other->id]);
     }
 
     /**

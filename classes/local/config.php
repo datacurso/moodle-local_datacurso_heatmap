@@ -174,10 +174,8 @@ final class config {
     private const MAX_COHORT_SIZE = 1000;
 
     /**
-     * @var int Default maximum number of recipients a single intervention send may target. Kept
-     * as a plain get_config()-backed getter (no settings.php UI wired yet -- adding one later is a
-     * pure additive settings.php change, never a schema one) so a site can still override it via
-     * CLI/DB without a version bump.
+     * @var int Default maximum number of recipients a single intervention send may target
+     * (General settings tab, clamped by {@see self::intervention_max_recipients()}).
      */
     public const DEFAULT_INTERVENTION_MAX_RECIPIENTS = 200;
 
@@ -738,6 +736,20 @@ final class config {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
         sort($ids, SORT_NUMERIC);
         return implode(',', $ids);
+    }
+
+    /**
+     * Settings callback of `retentiondays`: a stored aggregate retention lower than the new
+     * retention period is raised to it, so the page never keeps a pair the plugin would not apply.
+     *
+     * @param string $fullname Full name of the setting that changed (unused).
+     * @return void
+     */
+    public static function align_aggregate_retention(string $fullname = ''): void {
+        $stored = get_config(self::COMPONENT, 'aggretentiondays');
+        if ($stored !== false && $stored !== '' && (int) $stored < self::retention_days()) {
+            set_config('aggretentiondays', self::retention_days(), self::COMPONENT);
+        }
     }
 
     /**

@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\admin;
 
 use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\institutional\builder;
 
 /**
  * One "Disponibilidad por curso/categoría" card: a multi-key admin_setting storing a mode
@@ -198,10 +199,19 @@ final class setting_availability extends \admin_setting {
      * @return string '' on success, otherwise a localized error message.
      */
     private function persist(string $mode, array $ids): string {
+        $formatted = config::format_ids($ids);
+        $changed = (string) $this->config_read("{$this->kind}mode") !== $mode
+            || (string) $this->config_read("{$this->kind}ids") !== $formatted;
         $modeok = $this->config_write("{$this->kind}mode", $mode);
-        $idsok = $this->config_write("{$this->kind}ids", config::format_ids($ids));
-
-        return ($modeok && $idsok) ? '' : get_string('errorsetting', 'admin');
+        $idsok = $this->config_write("{$this->kind}ids", $formatted);
+        if (!$modeok || !$idsok) {
+            return get_string('errorsetting', 'admin');
+        }
+        // The institutional view reflects the change on the next cron run, not the nightly build.
+        if ($changed && builder::available()) {
+            builder::queue(null);
+        }
+        return '';
     }
 
     /**

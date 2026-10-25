@@ -126,6 +126,35 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
     }
 
     /**
+     * One cron process runs many tasks: a build never counts a group's members from a list an
+     * earlier task of the same process memoized before the membership changed.
+     */
+    public function test_build_reads_the_current_group_members(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['groupmode' => SEPARATEGROUPS]);
+        $group = $generator->create_group(['courseid' => $course->id]);
+        $first = $generator->create_and_enrol($course, 'student');
+        $second = $generator->create_and_enrol($course, 'student');
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $first->id]);
+        // An earlier task of this process memoized the group with one member; the second joins
+        // from another process, so this one sees no event.
+        $this->assertCount(1, \local_datacurso_heatmap\local\population::trackable_userids($course->id, $group->id));
+        $DB->insert_record('groups_members', (object) ['groupid' => $group->id, 'userid' => $second->id, 'timeadded' => time()]);
+
+        $task = new snapshot_build_adhoc();
+        $task->set_custom_data([
+            'courseid' => $course->id, 'groupid' => $group->id, 'tz' => 'UTC', 'lang' => 'en',
+            'mode' => 'custom', 'viewkey' => 'matrix:c:20260101-20260110',
+        ]);
+        $task->execute();
+
+        $row = $DB->get_record('local_datacurso_heatmap_snap', ['courseid' => $course->id, 'groupid' => $group->id]);
+        $this->assertSame(2, json_decode($row->payload, true)['data']['all']['population']);
+    }
+
+    /**
      * The window-less cohortmeta key is rebuilt as `cohortmeta:-` with a 0/0 window.
      */
     public function test_custom_mode_cohortmeta_uses_the_windowless_key(): void {

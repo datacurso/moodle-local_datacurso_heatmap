@@ -12,16 +12,15 @@ La estructura sigue el artículo 35(7) del RGPD. Las secciones marcadas con **[C
 
 ### 1.1 Naturaleza del tratamiento
 
-Un script en el navegador del estudiante (`amd/src/tracker.js`) registra eventos de interacción en la página propia de cada actividad. No corre en la página del curso. Los eventos son:
+Un script en el navegador del estudiante (`amd/src/tracker.js`) lleva un resumen por cada visita a la página propia de una actividad. No corre en la página del curso. El resumen contiene:
 
-- **click**: la cantidad de clics en la página;
 - **scroll**: la profundidad máxima de scroll alcanzada, como porcentaje de la página;
-- **time**: los segundos activos estimados con la página visible y con foco. El tiempo deja de sumar después de 30 segundos sin interacción y tiene un tope de una hora por lote;
-- **rage click** y **dead click** (desactivados por defecto, los habilita el administrador): clics sobre elementos que no son interactivos, como texto, una imagen, un enlace sin destino o un botón deshabilitado. Tres o más clics sobre el mismo elemento en menos de un segundo son un clic repetido (rage click). Un clic suelto es un clic sin respuesta (dead click). Cada evento lleva solo una categoría de una lista cerrada (`link`, `button`, `image`, `media`, `heading`, `text`, `formfield`, `embed`, `other`).
+- **time**: los segundos activos estimados con la página visible y con foco. El tiempo deja de sumar después de 30 segundos sin interacción y tiene un tope de una hora por envío;
+- **rage click** y **dead click** (desactivados por defecto, los habilita el administrador): un clic sin respuesta (dead click) es un clic sobre un elemento que parece clicable pero no responde, como un enlace sin destino, un botón deshabilitado o un elemento que la página muestra con el cursor de mano; los clics sobre texto común o sobre una imagen sin enlace no se cuentan. Tres o más clics sobre el mismo elemento no interactivo en menos de un segundo son un clic repetido (rage click), y los clics de esa ráfaga no se cuentan además como clics sin respuesta. Cada lectura lleva solo una categoría de una lista cerrada (`link`, `button`, `image`, `media`, `heading`, `text`, `formfield`, `embed`, `other`).
 
-El navegador envía los eventos por lotes (cada 60 segundos por defecto y al salir de la página) a `ajax/save_batch.php`. El servidor vuelve a verificar la sesión, el curso, la matrícula, las capacidades y el formato del evento, y guarda los eventos en `local_datacurso_heatmap_logs`. El usuario y la hora los fija el servidor, no el navegador, y el servidor verifica que la actividad sea del curso y que el estudiante pueda verla.
+El navegador envía el resumen de la visita (cada 60 segundos por defecto y al salir de la página) a `ajax/save_batch.php`. El servidor vuelve a verificar la sesión, el curso, la matrícula, las capacidades y el formato del resumen, y guarda una fila por visita en `local_datacurso_heatmap_logs`, que se actualiza mientras la visita sigue. El usuario y la hora los fija el servidor, no el navegador, y el servidor verifica que la actividad sea del curso y que el estudiante pueda verla.
 
-El plugin además lee las vistas de actividades del registro estándar de Moodle (`logstore_standard`). No crea esos registros. Moodle ya los guarda.
+El plugin además lee las vistas de actividades del registro estándar de Moodle (`logstore_standard`) y, para cuestionarios, lecciones y actividades H5P, las duraciones que Moodle ya registra (intentos de cuestionario terminados, lecciones completadas, intentos de H5P) en lugar de la estimación del navegador. No crea esos registros. Moodle ya los guarda.
 
 Una tarea programada (`classes/local/aggregator.php`) combina las dos fuentes en:
 
@@ -42,10 +41,10 @@ Moodle guarda y entrega estos mensajes (notificación emergente y correo por def
 ### 1.3 Categorías de datos
 
 - Identificadores de usuario, curso y actividad.
-- Tipo de evento, valor (cantidad, porcentaje o segundos) y hora en que lo recibió el servidor.
+- Por visita: segundos activos, porcentaje máximo de scroll, la cantidad de clics repetidos y sin respuesta, y las horas en que el servidor recibió el resumen.
 - Para los clics de frustración, la categoría del elemento de la lista cerrada.
-- Un identificador aleatorio del evento para descartar reintentos de red duplicados.
-- Vistas tomadas del registro estándar de Moodle.
+- Un identificador aleatorio de la visita para descartar reintentos de red duplicados.
+- Vistas tomadas del registro estándar de Moodle y las duraciones de intentos de cuestionario, lecciones e intentos de H5P.
 - Para los mensajes de seguimiento: el remitente, los destinatarios durante 7 días, las cantidades y el mensaje en las tablas de mensajería de Moodle.
 - **No se tratan**: coordenadas de pantalla o del mouse, teclas, texto escrito, contenido de la página, selectores CSS ni ninguna categoría especial de datos del artículo 9 del RGPD.
 
@@ -73,16 +72,16 @@ Un interruptor general (`consentenabled`) viene desactivado. Mientras está desa
 
 ### 2.1 Minimización de datos
 
-- Solo existen los tipos de evento de 1.1. El administrador puede desactivar cada uno, y el servidor descarta un tipo desactivado aunque una sesión vieja del navegador lo siga enviando.
+- Solo existen las medidas de 1.1. El administrador puede desactivar cada uno, y el servidor descarta un tipo desactivado aunque una sesión vieja del navegador lo siga enviando.
 - Las categorías de elemento son una lista cerrada. El servidor rechaza cualquier valor que no esté en ella.
-- El tracker no usa cookies ni almacenamiento del navegador (`localStorage`, `sessionStorage`).
+- El tracker no usa cookies. Guarda en el `localStorage` del navegador los resúmenes de visita que el servidor todavía no confirmó, identificados por usuario, curso y visita, para enviarlos en una visita posterior; un resumen se elimina cuando el servidor lo guarda, y todo lo que tenga más de 7 días se descarta.
 - A los docentes nunca se los registra: quedan excluidos quienes pueden ver el reporte, los invitados, los usuarios sin matrícula activa y los que cambiaron de rol.
 - El seguimiento se puede desactivar por curso y por categoría.
 
 ### 2.2 Retención
 
-- Eventos crudos: 14 días por defecto (`retentiondays`, de 1 a 3650). Se borran recién cuando ya se combinaron en los agregados.
-- Agregados diarios y por hora: 365 días por defecto (`aggretentiondays`). Nunca pueden conservarse menos tiempo que los eventos crudos.
+- Resúmenes de visita: 14 días por defecto (`retentiondays`, de 1 a 3650). Se borran recién cuando ya se combinaron en los agregados.
+- Agregados diarios y por hora: 365 días por defecto (`aggretentiondays`). Nunca pueden conservarse menos tiempo que los resúmenes de visita.
 - Filas de seguimiento por destinatario: 7 días.
 - Una tarea programada (`classes/task/purge_logs.php`) borra todos los días las filas vencidas.
 - Las vistas del registro estándar de Moodle siguen la retención de registros de Moodle, no la del plugin.
@@ -100,7 +99,7 @@ Un interruptor general (`consentenabled`) viene desactivado. Mientras está desa
 | Perfilado del comportamiento de aprendizaje | Los agregados y los hallazgos podrían usarse para etiquetar estudiantes más allá del fin pedagógico declarado. | **[COMPLETAR]** |
 | Menores de edad | A los estudiantes menores se los puede registrar como a cualquiera. La aceptación o la oposición en su nombre usa la opción estándar de Moodle en `tool_policy`. El plugin no verifica la edad. | **[COMPLETAR]** |
 | Efecto disuasorio | Saber que la actividad se observa, aunque sea en forma agregada, podría hacer que los estudiantes exploren el material con menos libertad. | **[COMPLETAR]** |
-| Reidentificación en grupos chicos | Una cifra de un grupo muy chico podría revelar lo que hizo una persona. | Reducido por el tamaño mínimo de grupo (ver 4.1). No eliminado en todos los casos, por ejemplo cuando el docente sabe exactamente quién está en un grupo. |
+| Reidentificación en grupos pequeños | Una cifra de un grupo muy pequeño podría revelar lo que hizo una persona. | Reducido por el tamaño mínimo de grupo (ver 4.1). No eliminado en todos los casos, por ejemplo cuando el docente sabe exactamente quién está en un grupo. |
 | Identificación de quienes no abrieron una actividad | Un docente que envía un mensaje de seguimiento ve qué estudiantes no abrieron una actividad. | Limitado a `local/datacurso_heatmap:intervene` (profesores con permiso de edición y gestores por defecto) y a ese único dato. **[COMPLETAR]** |
 | Mensajes no deseados o excesivos | Se podrían enviar mensajes de seguimiento con demasiada frecuencia. | Reducido por límites por envío y por día (ver 4.1). Los destinatarios pueden gestionar la notificación en sus preferencias. |
 | Evaluación del personal | Los agregados podrían usarse para comparar o clasificar docentes según la actividad de sus cursos. | Reducido por diseño (ver 4.1). El plugin no genera ningún ranking de docentes. |

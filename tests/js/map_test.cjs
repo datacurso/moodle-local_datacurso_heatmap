@@ -1,5 +1,6 @@
 /* Unit tests for the course-map cell selection module. */
 'use strict';
+// Cases: MDL-UNIT-023, MDL-UNIT-025, MDL-UNIT-026.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -67,6 +68,7 @@ function fixture(cmcount = 3) {
     const island = {
         textContent: JSON.stringify({
             labels: {nodata: 'Sin datos'},
+            metricdirections: {alcance: 'better', tiempo: 'better', frustracion: 'worse'},
             cms: cells.map((cell, index) => ({
                 cmid: index + 1,
                 name: `Activity ${index + 1}`,
@@ -82,15 +84,27 @@ function fixture(cmcount = 3) {
         }),
     };
 
+    const region = () => ({
+        hidden: true,
+        attributes: {},
+        setAttribute(name, value) { this.attributes[name] = value; },
+    });
+    const regions = {
+        'course-map': region(),
+        'sidebar-legend': region(),
+        'legend-direction': region(),
+    };
     const root = {
         dataset: {},
+        regions,
         addEventListener(name, fn) { addListener('root', name, fn); },
         dispatchEvent(event) { dispatched.push(event); (listeners.get('root:' + event.type) || []).forEach(fn => fn(event)); },
         querySelector(selector) {
             if (selector.includes('dchm-data')) {
                 return island;
             }
-            return null;
+            const match = selector.match(/^\[data-region="([\w-]+)"\]$/);
+            return match && regions[match[1]] ? regions[match[1]] : null;
         },
         querySelectorAll(selector) {
             assert.equal(selector, '[data-region="map-cm"]');
@@ -206,6 +220,18 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(cells[0]._bucket, '2');
         root.dispatchEvent({type: 'dchm:metric', detail: {metric: 'tiempo'}});
         assert.equal(cells[0]._bucket, undefined, 'nodata must never leave a stale colour bucket behind');
+    });
+
+    test(`${implementation}: switching to Frustration paints the map and legend with the worse-is-more scale`, () => {
+        const {root} = run();
+        root.dispatchEvent({type: 'dchm:metric', detail: {metric: 'frustracion'}});
+        assert.equal(root.regions['course-map'].attributes['data-direction'], 'worse');
+        assert.equal(root.regions['sidebar-legend'].attributes['data-direction'], 'worse');
+        assert.equal(root.regions['legend-direction'].hidden, false);
+        root.dispatchEvent({type: 'dchm:metric', detail: {metric: 'alcance'}});
+        assert.equal(root.regions['course-map'].attributes['data-direction'], 'better');
+        assert.equal(root.regions['sidebar-legend'].attributes['data-direction'], 'better');
+        assert.equal(root.regions['legend-direction'].hidden, true);
     });
 
     test(`${implementation}: does not initialize twice and no-ops with zero cells`, () => {

@@ -42,7 +42,7 @@ require_once($CFG->libdir . '/ddllib.php');
  *    ones in {@see self::DROPPED}, whose legacy rows no longer fit the current schema.
  * 2. Replay the legacy upgrade steps the legacy install never reached (idempotent helpers), then
  *    bring the adopted tables to the current schema: drop the columns and redundant indexes the
- *    current db/install.xml no longer has.
+ *    current db/install.xml no longer has, and add the daily book chapter column it gained.
  * 3. One DML transaction: config, capabilities, role capabilities, message provider, message
  *    preferences, scheduled/adhoc tasks. Retention defaults are evaluated right after the config
  *    move, against the migrated legacy values.
@@ -647,7 +647,8 @@ final class legacy_adoption {
     }
 
     /**
-     * Drop the columns and redundant indexes of adopted tables that db/install.xml no longer has.
+     * Drop the columns and redundant indexes of adopted tables that db/install.xml no longer has,
+     * and add the daily table's book chapter column.
      *
      * Every drop is guarded, so a rerun, or a table that never had them, is a no-op.
      *
@@ -655,6 +656,7 @@ final class legacy_adoption {
      * @return void
      */
     private static function converge_schema(database_manager $dbman): void {
+        self::add_daily_chapter($dbman);
         foreach (self::DROPPED_FIELDS as $short => $fields) {
             $table = new xmldb_table(self::table($short));
             foreach ($fields as $name) {
@@ -670,6 +672,36 @@ final class legacy_adoption {
             if ($dbman->index_exists($table, $index)) {
                 $dbman->drop_index($table, $index);
             }
+        }
+    }
+
+    /**
+     * Give the adopted daily table its book chapter column (1.0.2), inside its unique key: the
+     * legacy (courseid, day, cmid, userid) unique index is replaced by
+     * (courseid, day, cmid, chapterid, userid). Every adopted row belongs to no chapter (0).
+     *
+     * Every step is guarded, so a rerun, or a table that already has the column, is a no-op.
+     *
+     * @param database_manager $dbman Manager bound to the current DB connection.
+     * @return void
+     */
+    private static function add_daily_chapter(database_manager $dbman): void {
+        $daily = new xmldb_table(self::table('daily'));
+        $field = new xmldb_field('chapterid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'cmid');
+        if (!$dbman->field_exists($daily, $field)) {
+            $dbman->add_field($daily, $field);
+        }
+        $old = new xmldb_index('courseid-day-cmid-userid', XMLDB_INDEX_UNIQUE, ['courseid', 'day', 'cmid', 'userid']);
+        if ($dbman->index_exists($daily, $old)) {
+            $dbman->drop_index($daily, $old);
+        }
+        $new = new xmldb_index(
+            'courseid-day-cmid-chapterid-userid',
+            XMLDB_INDEX_UNIQUE,
+            ['courseid', 'day', 'cmid', 'chapterid', 'userid']
+        );
+        if (!$dbman->index_exists($daily, $new)) {
+            $dbman->add_index($daily, $new);
         }
     }
 

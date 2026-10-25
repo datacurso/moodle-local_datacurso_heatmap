@@ -19,8 +19,8 @@
 
     Empty shell for the activity detail panel. amd/src/detail_panel.js fills it from the data
     already on the page, without another request: summary cards, the number of students who have
-    not opened the activity, the high grades vs. at risk comparison, the trend and related
-    findings. Nothing in the panel links to the course.
+    not opened the activity, the high grades vs. at risk comparison, the trend, a book's chapters
+    and related findings. Nothing in the panel links to the course.
 
     The panel and its backdrop start hidden. While the panel is open, focus stays inside it.
     Esc, the close buttons or a click on the backdrop close it and return focus to the control
@@ -66,6 +66,12 @@
         aria-labelledby="datacurso-heatmap-detail-trend-heading">
         <h4 class="h6" id="datacurso-heatmap-detail-trend-heading">{{#str}}detail:trendheading, local_datacurso_heatmap{{/str}}</h4>
         <p data-region="detail-trend-body"></p>
+    </section>
+
+    <section class="local-datacurso-heatmap-detail-chapters" data-region="detail-chapters" hidden
+        aria-labelledby="datacurso-heatmap-detail-chapters-heading">
+        <h4 class="h6" id="datacurso-heatmap-detail-chapters-heading">{{#str}}detail:chaptersheading, local_datacurso_heatmap{{/str}}</h4>
+        <ul data-region="detail-chapters-list"></ul>
     </section>
 
     <section class="local-datacurso-heatmap-detail-findings" data-region="detail-findings" hidden>

@@ -39,16 +39,16 @@
         "exportdisabled": false,
         "exportcategoryid": 5,
         "kpis": {
-            "participation": 62.5, "meanreach": 58.2, "noactivity": 3, "cold": 4, "coldpct": 10.0,
+            "participation": 62.5, "participationpct": "62.5", "meanreach": 58.2, "meanreachpct": "58.2", "noactivity": 3, "cold": 4, "coldpct": 10.0,
             "aggregable": 12, "cms": 40, "fewdata": false, "entering": 1, "leaving": 0,
             "trend": {"participation": 2.1, "meanreach": 1.4, "noactivity": -1, "cold": 1, "courses": 10, "participationtext": "+2.1 points", "meanreachtext": "+1.4 points"}
         },
         "legend": [{"status": "active", "label": "Activo", "help": "Curso con seguimiento y con actividad."}],
         "haschildren": true,
-        "children": [{"id": 7, "name": "Matemática", "url": "#", "kpis": {"participation": 40.0, "noactivity": 1, "fewdata": false} }],
+        "children": [{"id": 7, "name": "Matemática", "url": "#", "kpis": {"participation": 40.0, "participationpct": "40.0", "noactivity": 1, "fewdata": false} }],
         "coursescount": 1,
         "courses": [{"id": 3, "fullname": "Álgebra I", "status": "active", "statuslabel": "Activo",
-            "aggregable": true, "population": 30, "activeusers": 18, "reachpct": 60.0, "coldcount": 1}],
+            "aggregable": true, "population": 30, "activeusers": 18, "reachpct": 60.0, "reachpcttext": "60.0", "coldcount": 1}],
         "pagination": {"page": 1, "totalpages": 1, "total": 1, "hasprev": false, "hasnext": false},
         "filters": {"label": "Filtrar por estado", "options": [{"value": "", "label": "Todos los estados", "active": true, "url": "#"}]}
     }
@@ -86,11 +86,11 @@
                     {{^fewdata}}
                     <div class="local-datacurso-heatmap-institutional-kpis" data-region="institutional-kpis">
                         <div class="local-datacurso-heatmap-institutional-kpi" data-region="kpi-participation">
-                            <span class="local-datacurso-heatmap-institutional-kpi-value">{{kpis.participation}}%</span>
+                            <span class="local-datacurso-heatmap-institutional-kpi-value">{{kpis.participationpct}}%</span>
                             <span class="local-datacurso-heatmap-institutional-kpi-label">{{#str}}inst:kpi:participation, local_datacurso_heatmap{{/str}}</span>
                         </div>
                         <div class="local-datacurso-heatmap-institutional-kpi" data-region="kpi-meanreach">
-                            <span class="local-datacurso-heatmap-institutional-kpi-value">{{kpis.meanreach}}%</span>
+                            <span class="local-datacurso-heatmap-institutional-kpi-value">{{kpis.meanreachpct}}%</span>
                             <span class="local-datacurso-heatmap-institutional-kpi-label">{{#str}}inst:kpi:meanreach, local_datacurso_heatmap{{/str}}</span>
                         </div>
                         <div class="local-datacurso-heatmap-institutional-kpi" data-region="kpi-noactivity">
@@ -126,7 +126,7 @@
                                 <a href="{{url}}">{{name}}</a>
                                 {{#kpis.fewdata}}<span class="text-muted">· {{#str}}inst:fewdata, local_datacurso_heatmap{{/str}}</span>{{/kpis.fewdata}}
                                 {{^kpis.fewdata}}
-                                <span class="text-muted">· {{#str}}inst:kpi:participation, local_datacurso_heatmap{{/str}}: {{kpis.participation}}%
+                                <span class="text-muted">· {{#str}}inst:kpi:participation, local_datacurso_heatmap{{/str}}: {{kpis.participationpct}}%
                                     · {{#str}}inst:kpi:noactivity, local_datacurso_heatmap{{/str}}: {{kpis.noactivity}}</span>
                                 {{/kpis.fewdata}}
                             </li>

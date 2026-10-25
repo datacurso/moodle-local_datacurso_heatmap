@@ -122,8 +122,8 @@ final class course_stats {
 
     /**
      * The status of a course that was never computed (no inst rows): tracking off, out of the
-     * window's period, or else no activity. No population is read, so the payload carries the
-     * status alone and never enters a numeric total (R03).
+     * window's period, no enrolled students, or else no activity. No population is computed, so
+     * the payload carries the status alone and never enters a numeric total (R03).
      *
      * @param \stdClass $course Course record (id, category, visible, startdate, enddate).
      * @param array $window Half-open window.
@@ -131,10 +131,19 @@ final class course_stats {
      * @return array{status:string}
      */
     public static function quick_payload(\stdClass $course, array $window): array {
+        global $DB;
         if (!availability::is_enabled((int) $course->id, (int) $course->category)) {
             return ['status' => 'notracked'];
         }
-        return ['status' => self::in_period($course, $window) ? 'noactivity' : 'outofperiod'];
+        if (!self::in_period($course, $window)) {
+            return ['status' => 'outofperiod'];
+        }
+        [$studentssql, $params] = population::has_students_sql('c');
+        $hasstudents = $DB->record_exists_sql(
+            "SELECT 1 FROM {course} c WHERE c.id = :instquickcourse AND $studentssql",
+            $params + ['instquickcourse' => (int) $course->id]
+        );
+        return ['status' => $hasstudents ? 'noactivity' : 'nostudents'];
     }
 
     /**
@@ -157,7 +166,10 @@ final class course_stats {
             case 'outofperiod':
                 return ["($avsql) AND NOT $inperiod", $params + $periodparams];
             case 'noactivity':
-                return ["($avsql) AND $inperiod", $params + $periodparams];
+            case 'nostudents':
+                [$studentssql, $studentsparams] = population::has_students_sql($alias);
+                $students = $status === 'noactivity' ? $studentssql : "NOT ($studentssql)";
+                return ["($avsql) AND $inperiod AND $students", $params + $periodparams + $studentsparams];
             default:
                 return ['1 = 0', []];
         }

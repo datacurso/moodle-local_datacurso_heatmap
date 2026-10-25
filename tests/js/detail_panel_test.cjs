@@ -2,6 +2,7 @@
    an accessible overlay drawer -- focus trap, return-focus-on-close, backdrop click closes;
    metric-card grid, notyet callout, cohort bars, trend arrow). */
 'use strict';
+// Cases: MDL-UNIT-028.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -115,6 +116,8 @@ function fixture() {
     const trendbody = listContainer();
     const findingslist = listContainer();
     const findingssection = {hidden: true};
+    const chapterslist = listContainer();
+    const chapterssection = {hidden: true};
     const intervenesection = {hidden: true};
     const intervenehistory = listContainer();
     intervenehistory.hidden = true;
@@ -177,6 +180,12 @@ function fixture() {
             if (selector.includes('detail-trend')) {
                 return trendsection;
             }
+            if (selector.includes('detail-chapters-list')) {
+                return chapterslist;
+            }
+            if (selector.includes('detail-chapters')) {
+                return chapterssection;
+            }
             if (selector.includes('detail-findings-list')) {
                 return findingslist;
             }
@@ -218,7 +227,7 @@ function fixture() {
     };
     return {
         root, panel, title, icon, cards, callout, cohortsection, cohortbody, trendsection, trendbody,
-        findingssection, findingslist, closebutton, closeiconbutton, backdrop,
+        findingssection, findingslist, chapterssection, chapterslist, closebutton, closeiconbutton, backdrop,
         closeListeners, closeIconListeners, panelListeners, backdropListeners, document, triggerbutton,
         intervenesection, intervenebutton, intervenehistory, interveneListeners,
     };
@@ -490,6 +499,29 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
 
         root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {findings: []}}}});
         assert.equal(findingssection.hidden, true);
+    });
+
+    test(`${implementation}: a book lists its chapters; other activities and sections hide the list`, () => {
+        const {root, chapterssection, chapterslist} = run();
+        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Book', detail: {haschapters: true, chapters: [
+            {title: 'Intro', text: 'Read by 2 students · 1 min on average · scroll depth 80%'},
+            {title: 'Unread', text: 'Nobody has read it yet'},
+        ]}}}});
+        assert.equal(chapterssection.hidden, false);
+        assert.deepEqual(chapterslist._children.map(item => item.textContent), [
+            'Intro: Read by 2 students · 1 min on average · scroll depth 80%',
+            'Unread: Nobody has read it yet',
+        ]);
+
+        root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page', detail: {haschapters: false, chapters: []}}}});
+        assert.equal(chapterssection.hidden, true);
+        assert.equal(chapterslist._children.length, 0);
+
+        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Book', detail: {haschapters: true, chapters: [
+            {title: 'Intro', text: 'x'},
+        ]}}}});
+        root.fire('dchm:select', {detail: {type: 'section', id: 3, text: ''}});
+        assert.equal(chapterssection.hidden, true);
     });
 
     test(`${implementation}: opening moves focus into the panel and remembers the trigger`, () => {

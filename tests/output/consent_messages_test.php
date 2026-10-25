@@ -55,6 +55,10 @@ final class consent_messages_test extends \advanced_testcase {
     /**
      * With "Requires authorisation" and nobody accepted yet, the note names the cause and the map
      * says it is empty because of consent, instead of an unexplained grid of dashes.
+     *
+     * Case: MDL-INT-013.
+     * Case: MDL-INT-050.
+     * Case: MDL-E2E-004.
      */
     public function test_required_mode_explains_an_empty_report(): void {
         $this->setAdminUser();
@@ -82,6 +86,9 @@ final class consent_messages_test extends \advanced_testcase {
 
     /**
      * With "Notice + objection", the note says the left-out students objected.
+     *
+     * Case: MDL-INT-013.
+     * Case: MDL-INT-050.
      */
     public function test_objection_mode_note_names_the_objection(): void {
         $this->setAdminUser();
@@ -105,6 +112,8 @@ final class consent_messages_test extends \advanced_testcase {
     /**
      * H22: while the gate is still off, the existing-data card already counts the students the
      * configured mode would leave out, instead of 0.
+     *
+     * Case: MDL-INT-016.
      */
     public function test_affected_count_is_known_before_the_gate_is_saved(): void {
         global $DB;
@@ -131,5 +140,120 @@ final class consent_messages_test extends \advanced_testcase {
     private function renderer(): \renderer_base {
         global $PAGE;
         return $PAGE->get_renderer('core');
+    }
+
+    /**
+     * Without the consent switch, or without anybody left out, there is no note.
+     *
+     * Case: MDL-INT-050.
+     */
+    public function test_no_note_when_consent_is_off_or_nobody_is_left_out(): void {
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $students = [];
+        for ($i = 0; $i < 5; $i++) {
+            $students[] = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        $this->assertNull(report_page::privacy_note((int) $course->id, 0), 'switch off');
+
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+        population::reset_cache();
+        $this->assertNull(report_page::privacy_note((int) $course->id, 0), 'nobody objected');
+    }
+
+    /**
+     * When only a few students are left out the note says "Fewer than N" instead of the exact
+     * number, and with enough of them it gives the number.
+     *
+     * Case: MDL-INT-050.
+     */
+    public function test_small_exclusions_read_fewer_than_the_minimum(): void {
+        $this->setAdminUser();
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+        $course = $this->getDataGenerator()->create_course();
+        $students = [];
+        for ($i = 0; $i < 12; $i++) {
+            $students[] = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        foreach (array_slice($students, 0, 6) as $student) {
+            $this->decline_policy((int) $version->get('id'), (int) $student->id);
+        }
+        population::reset_cache();
+
+        $note = report_page::privacy_note((int) $course->id, 0);
+
+        $this->assertSame(get_string('privacy:excluded:objection', 'local_datacurso_heatmap', 6), $note['text']);
+    }
+
+    /**
+     * One excluded student reads in the singular and several in the plural, in both modes and in
+     * both languages.
+     *
+     * Case: MDL-INT-050.
+     */
+    public function test_one_excluded_student_reads_in_the_singular(): void {
+        $this->setAdminUser();
+        // A minimum group size of 1 is the only case where an exact count of one is shown.
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $version = $this->create_consent_policy(true, 0);
+        $course = $this->getDataGenerator()->create_course();
+        $students = [];
+        for ($i = 0; $i < 3; $i++) {
+            $students[] = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+        $this->decline_policy((int) $version->get('id'), (int) $students[0]->id);
+        population::reset_cache();
+        $this->assertSame(
+            get_string('privacy:excluded:objection:one', 'local_datacurso_heatmap'),
+            report_page::privacy_note((int) $course->id, 0)['text']
+        );
+
+        $this->decline_policy((int) $version->get('id'), (int) $students[1]->id);
+        population::reset_cache();
+        $this->assertSame(
+            get_string('privacy:excluded:objection', 'local_datacurso_heatmap', 2),
+            report_page::privacy_note((int) $course->id, 0)['text']
+        );
+
+        foreach (['en' => 'One student is not included', 'es' => 'Un estudiante no se incluye'] as $lang => $start) {
+            $string = [];
+            include(__DIR__ . '/../../lang/' . $lang . '/local_datacurso_heatmap.php');
+            foreach (['objection', 'required'] as $mode) {
+                $this->assertStringStartsWith($start, $string['privacy:excluded:' . $mode . ':one'], "$lang $mode");
+            }
+        }
+    }
+
+    /**
+     * The explanation that the report shows no figures because very few students consented is
+     * given under the filters of every tab, without an exact small number.
+     *
+     * Case: MDL-INT-050.
+     */
+    public function test_empty_report_explanation_on_every_tab(): void {
+        global $PAGE;
+        $this->setAdminUser();
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $course = $this->getDataGenerator()->create_course();
+        for ($i = 0; $i < 3; $i++) {
+            $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+
+        $note = report_page::privacy_note((int) $course->id, 0);
+        $explanation = get_string('consent:emptyreport', 'local_datacurso_heatmap');
+        $this->assertSame($explanation, $note['emptytext']);
+        $this->assertSame(get_string('privacy:excluded:required:few', 'local_datacurso_heatmap', 5), $note['text']);
+
+        // Every tab renders the same filters partial with its own note.
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
+            'local_datacurso_heatmap/tabfilters',
+            ['tabname' => 'findings', 'privacynote' => $note]
+        );
+        $this->assertStringContainsString(s($explanation), $html);
+        $this->assertStringNotContainsString('3 students', $html);
     }
 }

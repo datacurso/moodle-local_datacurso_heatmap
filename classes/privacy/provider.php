@@ -84,6 +84,7 @@ class provider implements
             'courseid' => 'privacy:metadata:logs:courseid',
             'userid' => 'privacy:metadata:logs:userid',
             'cmid' => 'privacy:metadata:logs:cmid',
+            'chapterid' => 'privacy:metadata:logs:chapterid',
             'visitid' => 'privacy:metadata:logs:visitid',
             'seconds' => 'privacy:metadata:logs:seconds',
             'maxscroll' => 'privacy:metadata:logs:maxscroll',
@@ -96,9 +97,9 @@ class provider implements
         $collection->add_database_table(self::DAILY_TABLE, [
             'courseid' => 'privacy:metadata:daily:courseid',
             'cmid' => 'privacy:metadata:daily:cmid',
+            'chapterid' => 'privacy:metadata:daily:chapterid',
             'userid' => 'privacy:metadata:daily:userid',
             'day' => 'privacy:metadata:daily:day',
-            'clicks' => 'privacy:metadata:daily:clicks',
             'seconds' => 'privacy:metadata:daily:seconds',
             'maxscroll' => 'privacy:metadata:daily:maxscroll',
             'views' => 'privacy:metadata:daily:views',

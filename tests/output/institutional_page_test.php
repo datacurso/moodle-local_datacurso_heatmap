@@ -102,6 +102,8 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * Scenario "kill switch": disabled means the page shows the disabled context, before any
      * subtree read (no adhoc queued, no numbers).
+     *
+     * Case: MDL-INT-033.
      */
     public function test_disabled_context_when_institutional_off(): void {
         global $DB;
@@ -121,6 +123,9 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * Scenario "first view": ten page renders of the same never-built category leave exactly one
      * deduped adhoc, and every one of them reports pending (R9: the page never computes).
+     *
+     * Case: MDL-INT-034.
+     * Case: MDL-E2E-010.
      */
     public function test_pending_on_first_view_dedupes_the_adhoc(): void {
         global $DB;
@@ -142,6 +147,8 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * R8: own courses are paginated at 50, ordered by fullname, regardless of a requested sort.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_own_courses_are_paginated_at_fifty(): void {
         $this->resetAfterTest();
@@ -168,6 +175,9 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * A status filter narrows the own-course list without touching the total page size guarantee.
+     *
+     * Case: MDL-INT-033.
+     * Case: MDL-E2E-010.
      */
     public function test_status_filter_narrows_the_course_list(): void {
         $this->resetAfterTest();
@@ -186,13 +196,18 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * A course never computed (no data in the windows) shows a cheap status instead of the old
-     * "Not tracked" default, and the status filter finds it (R03).
+     * "Not tracked" default, and the status filter finds it (R03). As the legend defines it, a
+     * tracked course without enrolled students is "No students", not "No activity".
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_course_without_inst_rows_shows_its_cheap_status(): void {
         $this->resetAfterTest();
         $category = $this->getDataGenerator()->create_category();
         $this->seed_course((int) $category->id, 'active', 20, 10);
         $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zz empty']);
+        $enrolled = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zz enrolled']);
+        $this->getDataGenerator()->create_and_enrol($enrolled, 'student');
         $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zz hidden', 'visible' => 0]);
         rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
         $this->setAdminUser();
@@ -200,12 +215,15 @@ final class institutional_page_test extends \advanced_testcase {
 
         $all = (new institutional_page($cat, 2))->export_for_template($this->renderer());
         $statuses = array_column($all['courses'], 'status', 'fullname');
-        $this->assertSame('noactivity', $statuses['Zz empty']);
+        $this->assertSame('nostudents', $statuses['Zz empty']);
+        $this->assertSame('noactivity', $statuses['Zz enrolled']);
         $this->assertSame('outofperiod', $statuses['Zz hidden']);
         $this->assertNull($all['courses'][1]['population']);
 
-        $filtered = (new institutional_page($cat, 2, 0, 'noactivity'))->export_for_template($this->renderer());
+        $filtered = (new institutional_page($cat, 2, 0, 'nostudents'))->export_for_template($this->renderer());
         $this->assertSame(['Zz empty'], array_column($filtered['courses'], 'fullname'));
+        $filtered = (new institutional_page($cat, 2, 0, 'noactivity'))->export_for_template($this->renderer());
+        $this->assertSame(['Zz enrolled'], array_column($filtered['courses'], 'fullname'));
         $filtered = (new institutional_page($cat, 2, 0, 'outofperiod'))->export_for_template($this->renderer());
         $this->assertSame(['Zz hidden'], array_column($filtered['courses'], 'fullname'));
     }
@@ -213,18 +231,29 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * The 30-day trend reads in points, like the rest of the plugin ("−9.5 points"), not a raw
      * "-9.5pp" glued in the template.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_trend_is_shown_in_signed_points(): void {
         $this->resetAfterTest();
         $category = $this->getDataGenerator()->create_category();
-        $page = new institutional_page(\core_course_category::get((int) $category->id), 2);
-        $method = new \ReflectionMethod($page, 'kpis_context');
-        $method->setAccessible(true);
-        $kpis = ['participation' => 50.0, 'meanreach' => 40.0, 'noactivity' => 0, 'cold' => 0, 'cms' => 4,
-            'coldpct' => 0.0, 'fewdata' => false, 'aggregable' => 1, 'entering' => 0, 'leaving' => 0,
-            'trend' => ['participation' => -9.5, 'meanreach' => 2.0, 'noactivity' => 0, 'cold' => 0]];
-        $context = $method->invoke($page, $kpis);
-        $down = get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(9.5, 1));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $tz = \core_date::get_server_timezone_object();
+        $windows = [
+            'inst:last30' => ['population' => 10, 'activeusers' => 5, 'reachpct' => 50.0],
+            'inst:prev30' => ['population' => 10, 'activeusers' => 6, 'reachpct' => 48.0],
+        ];
+        foreach ($windows as $key => $figures) {
+            $payload = ['status' => 'active', 'trackablecms' => 4, 'coldcount' => 0, 'cold' => [], 'bymod' => []] + $figures;
+            snapshot::persist((int) $course->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', $payload);
+        }
+        rollup::fold_category((int) $category->id, $tz);
+        $this->setAdminUser();
+
+        $context = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($this->renderer())['kpis'];
+
+        $down = get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(10.0, 1));
         $up = get_string('inst:trendpoints', 'local_datacurso_heatmap', '+' . format_float(2.0, 1));
         $this->assertSame($down, $context['trend']['participationtext']);
         $this->assertSame($up, $context['trend']['meanreachtext']);
@@ -235,6 +264,8 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * A category whose totals are under the minimum group size still lists its subcategories:
      * otherwise their courses can only be reached by typing the URL.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_few_data_category_still_links_its_subcategories(): void {
         global $PAGE;
@@ -263,6 +294,8 @@ final class institutional_page_test extends \advanced_testcase {
     /**
      * H23: the policy note names the current k, the cold KPI carries its activity total, and every
      * legend status comes with its explanation.
+     *
+     * Case: MDL-INT-057.
      */
     public function test_texts_context_is_complete(): void {
         $this->resetAfterTest();
@@ -288,6 +321,8 @@ final class institutional_page_test extends \advanced_testcase {
      * raising min_cohort_size after the build must not keep seeing numbers for a course whose
      * population now falls under the new k -- on the page's own own-course table, same as the
      * export ({@see \local_datacurso_heatmap\local\export\institutional_exporter_test::test_courses_section_suppresses_a_course_under_the_current_k()}).
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_own_courses_suppress_a_course_under_the_current_k(): void {
         $this->resetAfterTest();
@@ -361,6 +396,9 @@ final class institutional_page_test extends \advanced_testcase {
      * editingteacher assigned the same context is not. Skipped before release: the capability
      * lands in db/access.php only with the 0.10.0 commit, so has_capability() would otherwise
      * always be false regardless of role.
+     *
+     * Case: MDL-INT-033.
+     * Case: MDL-INT-038.
      */
     public function test_capability_matrix_manager_allowed_teacher_denied(): void {
         global $DB;
@@ -421,6 +459,8 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * The freshness card follows the last aggregation when the category was built after it.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_freshness_follows_an_old_aggregation(): void {
         $this->resetAfterTest();
@@ -462,6 +502,8 @@ final class institutional_page_test extends \advanced_testcase {
 
     /**
      * Category and course names are escaped once by the template, never twice.
+     *
+     * Case: MDL-INT-057.
      */
     public function test_names_are_plain_text(): void {
         $this->resetAfterTest();
@@ -481,5 +523,160 @@ final class institutional_page_test extends \advanced_testcase {
         $this->assertSame('I+D & Calidad', $data['categoryname']);
         $this->assertSame(['Q&A'], array_column($data['children'], 'name'));
         $this->assertSame('Física & Química', $data['courses'][0]['fullname']);
+    }
+
+    /**
+     * The course list has the Course, Status, Enrolments, Reach and Cold activities columns, and the
+     * page says the view does not classify people and that the reach counts enrolments.
+     *
+     * Case: MDL-INT-057.
+     */
+    public function test_course_list_columns_and_policy_notice_are_rendered(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active');
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+        $renderer = $this->renderer();
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))->export_for_template($renderer);
+
+        $html = $renderer->render_from_template('local_datacurso_heatmap/institutional', $data);
+
+        foreach (['course', 'status', 'population', 'reach', 'cold'] as $column) {
+            $this->assertStringContainsString(get_string('inst:col:' . $column, 'local_datacurso_heatmap'), $html, $column);
+        }
+        $this->assertStringContainsString(s(get_string('inst:policy', 'local_datacurso_heatmap', 5)), $html);
+    }
+
+    /**
+     * Percentages of the institutional view use the decimal separator of the user's language, like
+     * its trend.
+     *
+     * Case: MDL-UNIT-042.
+     */
+    public function test_percentages_use_the_language_decimal_separator(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $child = $this->getDataGenerator()->create_category(['parent' => $category->id]);
+        // Four of six enrolments active: 66.7% everywhere.
+        $this->seed_course((int) $category->id, 'active', 6, 4);
+        $this->seed_course((int) $child->id, 'active', 6, 4);
+        $tz = \core_date::get_server_timezone_object();
+        rollup::fold_category((int) $child->id, $tz);
+        rollup::fold_category((int) $category->id, $tz);
+        $this->setAdminUser();
+        $render = function (): string {
+            global $PAGE;
+            $data = (new institutional_page(\core_course_category::get((int) func_get_arg(0)), 2))
+                ->export_for_template($this->renderer());
+            return $PAGE->get_renderer('local_datacurso_heatmap')
+                ->render_from_template('local_datacurso_heatmap/institutional', $data);
+        };
+
+        // English keeps the point.
+        $html = $render($category->id);
+        $this->assertStringContainsString('66.7%', $html);
+
+        // A language with a decimal comma uses it in the KPIs, the subcategories and the course list.
+        $this->get_mocked_string_manager()->mock_string('decsep', 'langconfig', ',');
+        $html = $render($category->id);
+        $this->assertStringNotContainsString('66.7', $html);
+        $this->assertSame(4, substr_count($html, '66,7%'), 'participation, mean reach, subcategory and course reach');
+    }
+
+    /**
+     * The Site administration > Reports entry of the institutional view is only for site
+     * administrators, also against a manager assigned at site level.
+     *
+     * Case: MDL-INT-033.
+     */
+    public function test_reports_entry_is_only_for_site_administrators(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+        $visible = function (): bool {
+            $node = admin_get_root(true, true)->locate('local_datacurso_heatmap_institutional');
+            return $node !== null && $node->check_access() && !$node->is_hidden();
+        };
+
+        $this->setAdminUser();
+        $this->assertTrue($visible(), 'A site administrator sees the Reports entry.');
+
+        $manager = $this->getDataGenerator()->create_user();
+        $managerroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);
+        role_assign($managerroleid, $manager->id, \context_system::instance());
+        $this->setUser($manager);
+        $this->assertTrue(has_capability(self::CAP, \context_system::instance()));
+        $this->assertFalse($visible(), 'A site-level manager does not see the Reports entry.');
+
+        // Whoever has the capability in a category still reaches the view from that category.
+        $category = $this->getDataGenerator()->create_category();
+        $catmanager = $this->getDataGenerator()->create_user();
+        role_assign($managerroleid, $catmanager->id, \context_coursecat::instance($category->id));
+        $this->setUser($catmanager);
+        $navigation = new \navigation_node('test');
+        local_datacurso_heatmap_extend_navigation_category_settings($navigation, \context_coursecat::instance($category->id));
+        $this->assertNotFalse($navigation->find('local_datacurso_heatmap_institutional', null));
+    }
+
+    /**
+     * The site-wide download leaves out the site front page, like the screen.
+     *
+     * Case: MDL-INT-034.
+     */
+    public function test_site_wide_download_leaves_out_the_front_page(): void {
+        global $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        rollup::fold_category(0, \core_date::get_server_timezone_object());
+
+        $document = \local_datacurso_heatmap\local\export\institutional_exporter::build(0, (int) $USER->id);
+        $courses = array_values(array_filter($document->sections, fn($section): bool => $section->key === 'courses'))[0];
+        $exported = array_map(fn(array $row): string => $row[0]->text, $courses->rows);
+        $page = (new institutional_page(\core_course_category::get(0), (int) $USER->id))->export_for_template($this->renderer());
+
+        $this->assertNotContains(format_string(get_site()->fullname), $exported);
+        $this->assertSame(array_column($page['courses'], 'fullname'), $exported);
+    }
+
+    /**
+     * After an availability change the institutional view shows the new state of a course within
+     * about 20 minutes, without waiting for the nightly build.
+     *
+     * Case: MDL-INT-012.
+     */
+    public function test_availability_change_reaches_the_institutional_view_within_minutes(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $course = $this->seed_course((int) $category->id, 'active');
+        $tz = \core_date::get_server_timezone_object();
+        rollup::fold_category((int) $category->id, $tz);
+        state::set(rollup::SITE_STATE, time());
+        $this->setAdminUser();
+        $statuses = fn(): array => array_column(
+            (new institutional_page(\core_course_category::get((int) $category->id), 2))
+                ->export_for_template($this->renderer())['courses'],
+            'status',
+            'id'
+        );
+        $this->assertSame('active', $statuses()[$course->id] ?? null);
+
+        // The administrator disables the course on the Availability tab.
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        $setting = new \local_datacurso_heatmap\admin\setting_availability(
+            'local_datacurso_heatmap/courseavailability',
+            'Courses',
+            '',
+            'course'
+        );
+        $this->assertSame('', $setting->write_setting(['mode' => 'hide', 'ids' => [$course->id]]));
+
+        // The next cron run (every few minutes) rebuilds the view: no nightly build needed.
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks('\\local_datacurso_heatmap\\task\\institutional_build_adhoc'));
+        \local_datacurso_heatmap\local\availability::reset_cache();
+        $this->runAdhocTasks('\\local_datacurso_heatmap\\task\\institutional_build_adhoc');
+        $this->assertSame('notracked', $statuses()[$course->id] ?? null);
     }
 }

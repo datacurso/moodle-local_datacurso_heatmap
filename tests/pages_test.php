@@ -82,6 +82,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * The report page renders for a teacher, with the course name and the report shell.
+     *
+     * Case: MDL-INT-018.
      */
     public function test_view_renders_report_for_teacher(): void {
         $this->setUser($this->teacher);
@@ -94,6 +96,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A student cannot open the report page.
+     *
+     * Case: MDL-INT-018.
+     * Case: MDL-INT-038.
      */
     public function test_view_denied_for_student(): void {
         $this->setUser($this->student);
@@ -104,6 +109,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * An unknown tab is rejected before anything is read.
+     *
+     * Case: MDL-INT-031.
      */
     public function test_export_rejects_unknown_tab(): void {
         $this->setUser($this->teacher);
@@ -119,6 +126,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * An unknown file format is rejected before anything is read.
+     *
+     * Case: MDL-INT-031.
      */
     public function test_export_rejects_unknown_format(): void {
         $this->setUser($this->teacher);
@@ -134,6 +143,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A student cannot download the report.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-INT-038.
      */
     public function test_export_denied_for_student(): void {
         $this->setUser($this->student);
@@ -148,6 +160,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A download with a forged session key is refused: it builds data and logs an event.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-E2E-009.
      */
     public function test_export_requires_sesskey(): void {
         $this->setUser($this->teacher);
@@ -164,6 +179,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * The report's download buttons post to an export URL that carries the session key.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-UNIT-035.
      */
     public function test_view_export_buttons_post_with_sesskey(): void {
         $this->setUser($this->teacher);
@@ -179,6 +197,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * An institutional download with a forged session key is refused.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_institutional_export_requires_sesskey(): void {
         $this->setAdminUser();
@@ -190,6 +210,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * The institutional download buttons post to an export URL that carries the session key.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_institutional_export_buttons_post_with_sesskey(): void {
         $this->setAdminUser();
@@ -204,6 +226,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * The institutional view renders for an administrator.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_institutional_renders_for_admin(): void {
         $this->setAdminUser();
@@ -215,6 +239,9 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A teacher without the institutional capability cannot open the institutional view.
+     *
+     * Case: MDL-INT-033.
+     * Case: MDL-E2E-010.
      */
     public function test_institutional_denied_for_teacher(): void {
         $this->setUser($this->teacher);
@@ -225,6 +252,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * A teacher without the institutional capability cannot download the institutional report.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_institutional_export_denied_for_teacher(): void {
         $this->setUser($this->teacher);
@@ -235,6 +264,8 @@ final class pages_test extends \advanced_testcase {
 
     /**
      * An unknown institutional file format is rejected.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_institutional_export_rejects_unknown_format(): void {
         $this->setAdminUser();
@@ -242,5 +273,146 @@ final class pages_test extends \advanced_testcase {
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('invalidrequest', 'local_datacurso_heatmap'));
         $this->run_endpoint('institutional_export.php', ['format' => 'csv'], 'GET', false);
+    }
+
+    /**
+     * The report has the four tabs: course map, activity per hour, before / after and findings.
+     *
+     * Case: MDL-INT-018.
+     */
+    public function test_view_shows_the_four_report_tabs(): void {
+        $this->setUser($this->teacher);
+
+        $response = $this->run_endpoint('view.php', ['courseid' => $this->course->id], 'GET', false);
+
+        foreach (['tab:map', 'tab:calendar', 'tab:compare', 'tab:findings'] as $key) {
+            $this->assertStringContainsString(s(get_string($key, 'local_datacurso_heatmap')), $response['raw'], $key);
+        }
+    }
+
+    /**
+     * With the standard log disabled the report warns that the reach is not being recorded.
+     *
+     * Case: MDL-INT-018.
+     */
+    public function test_view_warns_when_the_standard_log_is_disabled(): void {
+        set_config('enabled_stores', '', 'tool_log');
+        $this->setUser($this->teacher);
+
+        $response = $this->run_endpoint('view.php', ['courseid' => $this->course->id], 'GET', false);
+
+        $this->assertStringContainsString(
+            s(get_string('health:warning:nologstore', 'local_datacurso_heatmap')),
+            $response['raw']
+        );
+    }
+
+    /**
+     * The direct link to the data health tab sends an administrator to it and refuses anyone else.
+     *
+     * Case: MDL-INT-036.
+     * Case: MDL-INT-038.
+     */
+    public function test_health_link_is_only_for_site_administrators(): void {
+        $this->setUser($this->teacher);
+        try {
+            $this->run_endpoint('health.php', [], 'GET', false);
+            $this->fail('A teacher must not open the data health tab.');
+        } catch (\required_capability_exception $exception) {
+            $this->assertSame('nopermissions', $exception->errorcode);
+        }
+
+        $this->setAdminUser();
+        try {
+            $this->run_endpoint('health.php', [], 'GET', false);
+            $this->fail('The administrator must be redirected to the data health tab.');
+        } catch (\moodle_exception $exception) {
+            $this->assertSame('redirecterrordetected', $exception->errorcode);
+        }
+    }
+
+    /**
+     * The template documents can only be opened by a site administrator.
+     *
+     * Case: MDL-INT-043.
+     * Case: MDL-INT-038.
+     */
+    public function test_template_documents_are_only_for_site_administrators(): void {
+        $this->setUser($this->teacher);
+
+        $this->expectException(\required_capability_exception::class);
+        $this->run_endpoint('docs.php', ['doc' => 'dpia-template'], 'GET', false);
+    }
+
+    /**
+     * The side column of the report has the AI analysis card with its explanation and button,
+     * the data age, "Refresh now", the download card, the metric legend and the number of
+     * contributing students.
+     *
+     * Case: MDL-INT-054.
+     */
+    public function test_report_side_column_has_every_documented_piece(): void {
+        $this->setUser($this->teacher);
+
+        $raw = $this->run_endpoint('view.php', ['courseid' => $this->course->id], 'GET', false)['raw'];
+
+        $this->assertStringContainsString('data-region="analysis-section"', $raw);
+        $this->assertStringContainsString(s(get_string('analysisheading', 'local_datacurso_heatmap')), $raw);
+        // The explanation may hold an apostrophe that each renderer escapes its own way.
+        $explain = strtok(get_string('analysisexplain', 'local_datacurso_heatmap'), "'");
+        $this->assertStringContainsString($explain, $raw);
+        $this->assertStringContainsString(s(get_string('analysisbutton', 'local_datacurso_heatmap')), $raw);
+        $this->assertStringContainsString('data-region="freshness"', $raw);
+        $this->assertStringContainsString('data-region="refresh-button"', $raw);
+        $this->assertStringContainsString('data-region="infobar-download-map"', $raw);
+        $this->assertStringContainsString('data-region="sidebar-legend"', $raw);
+        $this->assertStringContainsString('local-datacurso-heatmap-maptoolbar-population', $raw);
+    }
+
+    /**
+     * "Request AI analysis" returns an analysis built from aggregated data without names, and the
+     * tabs keep their own metric, grade level and periods.
+     *
+     * Case: MDL-INT-042.
+     */
+    public function test_ai_analysis_returns_an_analysis_and_keeps_the_tab_filters(): void {
+        $this->markTestSkipped('Pending in 1.0.2: the analysis is not connected to any service: the button only '
+            . 'answers that AI analysis is not available yet.');
+    }
+
+    /**
+     * "Request AI analysis" sends every tab's own filters (metric, grade level, periods, sort), so
+     * the reloaded report keeps them; the browser reopens the active tab.
+     *
+     * Case: MDL-INT-042.
+     */
+    public function test_ai_analysis_button_keeps_every_tab_filter(): void {
+        $this->setUser($this->teacher);
+        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
+        $day = fn(int $offset): string => $today->modify($offset . ' days')->format('Y-m-d');
+        $filters = [
+            'courseid' => $this->course->id, 'metric' => 'tiempo', 'mapcohort' => 'high',
+            'mapfrom' => $day(-20), 'mapto' => $day(-2), 'calfrom' => $day(-9), 'calto' => $day(-1),
+            'cmpfrom' => $day(-6), 'cmpto' => $day(0), 'cmpcohort' => 'risk', 'comparefrom' => $day(-30),
+            'compareto' => $day(-24), 'fndfrom' => $day(-5), 'fndto' => $day(0), 'cmpsort' => 'desc',
+        ];
+
+        $raw = $this->run_endpoint('view.php', $filters, 'GET', false)['raw'];
+
+        $this->assertMatchesRegularExpression('/<form[^>]*data-region="analysis-form"/', $raw);
+        $form = substr($raw, strpos($raw, 'data-region="analysis-form"'));
+        $form = substr($form, 0, strpos($form, '</form>'));
+        unset($filters['courseid']);
+        foreach ($filters as $name => $value) {
+            $this->assertStringContainsString('name="' . $name . '" value="' . $value . '"', $form, $name);
+        }
+
+        // Pressing the button reloads the report with the same filters on every tab.
+        $raw = $this->run_endpoint('view.php', ['courseid' => $this->course->id, 'analysis' => 1] + $filters)['raw'];
+        $form = substr($raw, strpos($raw, 'data-region="analysis-form"'));
+        $form = substr($form, 0, strpos($form, '</form>'));
+        foreach ($filters as $name => $value) {
+            $this->assertStringContainsString('name="' . $name . '" value="' . $value . '"', $form, "after: $name");
+        }
     }
 }

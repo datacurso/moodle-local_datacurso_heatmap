@@ -13,6 +13,7 @@
  * Run: node --test public/local/datacurso_heatmap/tests/js/sidebar_filters_test.cjs
  */
 'use strict';
+// Cases: MDL-UNIT-023.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

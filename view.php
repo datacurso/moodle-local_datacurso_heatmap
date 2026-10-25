@@ -41,7 +41,6 @@ use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\logstore;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
-use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\local\tab_data;
 use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\filters_context;
@@ -216,11 +215,8 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
 
 // Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
 // report_page replaces it with "Datos de hace X" from the oldest snapshot actually served.
-$lastrun = state::get('lastrun', 0);
 $logstoreenabled = logstore::is_enabled();
-$freshnesstext = $lastrun
-    ? get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $lastrun))
-    : get_string('freshnessunknown', 'local_datacurso_heatmap');
+$freshnesstext = report_page::fallback_freshness_text();
 
 $template = [
     'courseid' => $courseid,
@@ -232,6 +228,12 @@ $template = [
     'sesskey' => sesskey(),
     'analysis' => $analysis,
     'analysissubmitted' => $analysissubmitted,
+    // Every tab's own filters ride along with the analysis request, so the reload keeps them.
+    'analysisfields' => array_map(
+        fn(string $name, $value): array => ['name' => $name, 'value' => (string) $value],
+        array_keys($state->to_params()),
+        array_values($state->to_params())
+    ),
     'freshnesstext' => $freshnesstext,
     'refreshurl' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh.php'))->out(false),
     'logstorepartial' => !$logstoreenabled,
@@ -262,6 +264,12 @@ $template = [
 
 $page = new report_page($course, $state->metric(), $map['cohort'], $groups['groupid'], $template);
 
+// The groups the tabs show: their views are rebuilt on their own, so the data token follows them.
+$tokengroupids = array_values(array_filter(array_unique(array_map(
+    fn(array $tab): int => (int) $tab['group']['groupid'],
+    [$map, $cal, $cmp, $fnd]
+))));
+
 // Each module is a small, independent AMD unit wired through DOM custom events rather than
 // RequireJS dependencies between them, so every module stays self-contained and testable.
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
@@ -271,6 +279,13 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
         'refresherror' => get_string('refresherror', 'local_datacurso_heatmap'),
         'nodata' => get_string('nodata', 'local_datacurso_heatmap'),
     ],
+    // After "Refresh now", or while the data is updated in the background, the view reloads itself
+    // once the data token changes.
+    'statusendpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh_status.php'))->out(false),
+    'token' => \local_datacurso_heatmap\local\refresh::data_token($courseid, $tokengroupids),
+    'groupids' => $tokengroupids,
+    'interval' => 15000,
+    'maxtries' => 40,
 ]]);
 if ($snapshotsavailable) {
     // Report snapshots: polls every per-tab "Calculando…" block and reloads once its build is

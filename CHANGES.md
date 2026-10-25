@@ -1,5 +1,60 @@
 # Changelog
 
+## Unreleased
+
+**Compatibility note:** This version is compatible from **Moodle 4.5** to **Moodle 5.1**.
+
+### Added
+
+- Administrators can set the three follow-up message limits in the General tab of the plugin settings
+- Quizzes, lessons and H5P activities take their active time from Moodle's own durations (finished quiz attempts, completed lessons and H5P attempts) instead of the browser estimate
+- The report refreshes itself once the data requested with "Refresh now" is ready
+- The consent policy picker has a "Manage policies" link to Moodle's policy administration
+- Every download shows the data age in its filters section, with the same text as the screen
+- A book keeps active time and scroll depth per chapter, and its detail panel lists each chapter with its readers, average time and typical scroll depth (the plugin must be reinstalled: the visit and daily tables gain a chapter column)
+
+### Changed
+
+- Frustration has its own red colour scale on the course map, where more colour means a worse result, and the legend says so
+- Every tab explains under its filters why consent leaves the report without figures, not only the course map
+- The grade level help explains that students without a course total are in no level
+- Every Spanish text uses the neutral "usted" register with correct accents
+- The README and the How it works and Technical reference guides describe release 1.0.2 in English and Spanish
+
+### Fixed
+
+- The institutional view shows "No students" for a tracked course without enrolled students that never had data, as its legend defines, instead of "No activity"
+- After "Refresh now", a teacher limited to one group sees the report reload once that group's views are rebuilt
+- A queued report build counts a group's current members, even in a long-running cron process
+- A group's report views are rebuilt when a student joins or leaves the group, and a deleted group's views are dropped
+- The availability summary in the settings names the selected categories as soon as the page opens
+- A confirmed deletion of data collected before consent completes once the policy is valid again
+- Keeping the data collected before consent is recorded as a final, dated decision
+- The site privacy declaration, the DPIA and the consent notice describe only the data 1.0.2 records
+- Spanish variants receive the Spanish model documents
+- Visit summaries sent when leaving a page stay queued until the site confirms them
+- The course start shortcut of a course that has not started shows only today, so the report opens
+- Each tab announces when an invalid date is replaced by the default period
+- The map metric is kept when another tab applies a filter
+- Frustration counts only clicks on elements that look clickable, and a burst only once
+- The detail panel trend compares the map period with the period of the same length right before it
+- An activity with views but no measured time shows "No data" instead of "0 min"
+- An availability change reaches the institutional view on the next cron run
+- The before / after row time is an average per student, like its indicator
+- The follow-up recipients list only the students of the chosen grade level
+- Only returns within 7 days of a follow-up message are counted
+- The site-wide institutional download leaves out the front page
+- The weekly summary uses the 20 most recent courses that have findings
+- Requesting the AI analysis keeps every tab filter and the active tab
+- The aggregate retention is raised with the retention period so it is never lower
+- The data health tab warns that the aggregation is not running when its task is disabled
+- Labels and other items without their own page are left out of the course map
+- The detail panel says there are no grade levels to compare when the course has no course total, instead of blaming privacy
+- The institutional view percentages use the decimal separator of the user's language
+- The link of the course unavailable notice opens the Availability tab of the settings
+- The consent note reads in the singular when one student is left out
+- A selected Frustration metric is kept when the page reloads
+
 ## 1.0.2
 
 **Compatibility note:** This version is compatible from **Moodle 4.5** to **Moodle 5.1**.

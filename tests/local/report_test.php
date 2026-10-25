@@ -68,6 +68,8 @@ final class report_test extends \advanced_testcase {
     /**
      * H16: the browser tracker only runs on activity pages, so the course page (cmid 0) is never a
      * map row, a compare row or a finding target, even if old rows for it exist.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_matrix_has_no_course_page_row(): void {
         global $DB;
@@ -92,6 +94,9 @@ final class report_test extends \advanced_testcase {
 
     /**
      * H16/R14: one reach share formula, clamped to 0-100 and 0 without a population.
+     *
+     * Case: MDL-INT-020.
+     * Case: MDL-INT-008.
      */
     public function test_reach_share_is_one_clamped_formula(): void {
         $this->assertSame(75.0, report::reach_share(3, 4));
@@ -101,6 +106,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Date filters use an exclusive end and reject invalid input.
+     *
+     * Case: MDL-UNIT-012.
      */
     public function test_date_filters(): void {
         $this->resetAfterTest();
@@ -115,6 +122,8 @@ final class report_test extends \advanced_testcase {
      * A range longer than $maxdays is CLAMPED to end
      * at the requested "to" date, never rejected with an exception -- the old "reject windows over
      * 365 days" behaviour this replaces.
+     *
+     * Case: MDL-UNIT-012.
      */
     public function test_date_range_over_the_cap_is_clamped_not_rejected(): void {
         $this->resetAfterTest();
@@ -128,6 +137,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * A range within the cap is never clamped.
+     *
+     * Case: MDL-UNIT-012.
      */
     public function test_date_range_within_the_cap_is_not_clamped(): void {
         $this->resetAfterTest();
@@ -139,6 +150,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * An end before the beginning is invalid.
+     *
+     * Case: MDL-UNIT-012.
      */
     public function test_reversed_date_filters(): void {
         $this->resetAfterTest();
@@ -149,6 +162,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Groups from another course can never be used as a filter.
+     *
+     * Case: MDL-INT-022.
      */
     public function test_foreign_course_group_is_rejected(): void {
         $this->resetAfterTest();
@@ -162,6 +177,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Reports isolate courses and keep page metrics separate from modules.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_aggregates_and_course_isolation(): void {
         $this->resetAfterTest();
@@ -199,6 +216,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * A viewreport holder's own activity is never counted, even if daily rows exist for them.
+     *
+     * Case: MDL-INT-008.
      */
     public function test_viewreport_holder_own_activity_excluded(): void {
         $this->resetAfterTest();
@@ -249,6 +268,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Separate groups never expose all users to a restricted teacher.
+     *
+     * Case: MDL-INT-022.
      */
     public function test_separate_groups_restrict_teacher(): void {
         global $DB;
@@ -286,6 +307,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * A restricted teacher without groups gets no rows.
+     *
+     * Case: MDL-INT-022.
      */
     public function test_separate_groups_without_membership_returns_empty(): void {
         global $DB;
@@ -306,6 +329,9 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Matrix: separate groups and a cohort filter compose.
+     *
+     * Case: MDL-INT-017.
+     * Case: MDL-INT-008.
      */
     public function test_matrix_group_and_cohort_combined(): void {
         global $DB;
@@ -342,6 +368,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Matrix never filters by the viewing teacher's own uservisible.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_matrix_includes_hidden_activity_data(): void {
         $this->resetAfterTest();
@@ -359,6 +387,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * A population below the k-anonymity floor is suppressed with a true count, no metrics.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_matrix_suppressed_under_k_anonymity(): void {
         $this->resetAfterTest();
@@ -396,6 +426,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * An invalid cohort argument is rejected before any query runs.
+     *
+     * Case: MDL-INT-017.
      */
     public function test_matrix_rejects_invalid_cohort(): void {
         $this->resetAfterTest();
@@ -444,6 +476,48 @@ final class report_test extends \advanced_testcase {
             $matrix['metrics'][$activity->cmid]['views'],
             'Views must be the SUM across all three students (2 + 3 + 4), not one student\'s value.'
         );
+    }
+
+    /**
+     * A book's matrix row carries its figures per chapter (total time, students measured, median
+     * deepest scroll), and the book's own totals still add every chapter up.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_matrix_keeps_book_figures_per_chapter(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $book = $this->getDataGenerator()->create_module('book', ['course' => $course->id]);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $first = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $second = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $day = intdiv(time(), DAYSECS) * DAYSECS;
+        $rows = [
+            [$first, $book->cmid, 0, 0, 0, 2],
+            [$first, $book->cmid, 11, 120, 80, 0],
+            [$first, $book->cmid, 12, 60, 40, 0],
+            [$second, $book->cmid, 11, 60, 100, 0],
+            [$second, $page->cmid, 0, 30, 50, 1],
+        ];
+        foreach ($rows as [$student, $cmid, $chapterid, $seconds, $scroll, $views]) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $cmid, 'chapterid' => $chapterid, 'userid' => $student->id,
+                'day' => $day, 'seconds' => $seconds, 'maxscroll' => $scroll, 'views' => $views,
+            ]);
+        }
+
+        $metrics = report::matrix($course, time() - 7 * DAYSECS, time() + DAYSECS)['metrics'];
+
+        $this->assertEquals(240, $metrics[$book->cmid]['seconds']);
+        $this->assertSame(2, $metrics[$book->cmid]['timereach']);
+        $this->assertEquals([
+            11 => ['seconds' => 180.0, 'readers' => 2, 'scroll' => 90.0, 'scrollreach' => 2],
+            12 => ['seconds' => 60.0, 'readers' => 1, 'scroll' => 40.0, 'scrollreach' => 1],
+        ], $metrics[$book->cmid]['chapters']);
+        $this->assertArrayNotHasKey('chapters', $metrics[$page->cmid]);
     }
 
     /**

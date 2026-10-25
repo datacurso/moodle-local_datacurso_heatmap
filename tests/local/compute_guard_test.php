@@ -27,6 +27,8 @@ namespace local_datacurso_heatmap\local;
 final class compute_guard_test extends \advanced_testcase {
     /**
      * With every global slot already held, run() returns null instead of computing.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_returns_null_when_all_slots_busy(): void {
         global $CFG;
@@ -60,6 +62,8 @@ final class compute_guard_test extends \advanced_testcase {
 
     /**
      * With a free slot and no competing single-flight lock, run() actually computes and returns.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_computes_and_returns_when_slot_and_key_free(): void {
         $this->resetAfterTest();

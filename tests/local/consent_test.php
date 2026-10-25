@@ -54,6 +54,8 @@ final class consent_test extends \advanced_testcase {
     /**
      * Truth table: required tracks only status 1; objection tracks all but status 0.
      *
+     * Case: MDL-UNIT-010.
+     *
      * @dataProvider evaluate_provider
      * @param string $mode Mode.
      * @param ?int $status Acceptance status.
@@ -83,6 +85,8 @@ final class consent_test extends \advanced_testcase {
     /**
      * Switch off (default): every check is true and costs zero DB reads.
      *
+     * Case: MDL-INT-013.
+     *
      * @return void
      */
     public function test_off_path_costs_zero_reads(): void {
@@ -105,20 +109,28 @@ final class consent_test extends \advanced_testcase {
     /**
      * Switch off leaves the snapshot settings hash byte-identical (no mass rebuild on upgrade).
      *
+     * Case: MDL-INT-013.
+     *
      * @return void
      */
     public function test_off_path_keeps_settings_hash(): void {
         $this->resetAfterTest();
-        $reflection = new \ReflectionClassConstant(snapshot::class, 'FORMAT');
-        $expected = sha1(implode('|', [
-            config::min_cohort_size(), config::cohort_high_pct(), config::cohort_risk_pct(),
-            findings::RULE_VERSION, $reflection->getValue(),
-        ]));
-        $this->assertSame($expected, snapshot::settings_hash());
+        set_config('consentenabled', 0, 'local_datacurso_heatmap');
+        consent::reset_cache();
+        $baseline = snapshot::settings_hash();
+
+        // Picking a mode and a policy while the switch stays off changes nothing.
+        set_config('consentmode', 'objection', 'local_datacurso_heatmap');
+        set_config('consentpolicyid', 12345, 'local_datacurso_heatmap');
+        consent::reset_cache();
+        $this->assertSame('', consent::fingerprint());
+        $this->assertSame($baseline, snapshot::settings_hash());
     }
 
     /**
      * Parity: is_consented() and sql_filter() agree for every user state in both modes.
+     *
+     * Case: MDL-UNIT-010.
      *
      * @dataProvider mode_provider
      * @param string $mode Mode.
@@ -164,6 +176,8 @@ final class consent_test extends \advanced_testcase {
     /**
      * No policy picked: required fails closed, objection fails open, both with no SQL on tool_policy.
      *
+     * Case: MDL-UNIT-010.
+     *
      * @return void
      */
     public function test_no_policy_selected(): void {
@@ -182,6 +196,8 @@ final class consent_test extends \advanced_testcase {
 
     /**
      * A deleted policy or one without a current version behaves as "never answered".
+     *
+     * Case: MDL-UNIT-010.
      *
      * @return void
      */
@@ -211,6 +227,8 @@ final class consent_test extends \advanced_testcase {
     /**
      * A compulsory policy is reported as not usable.
      *
+     * Case: MDL-INT-014.
+     *
      * @return void
      */
     public function test_policy_state_notoptional(): void {
@@ -222,6 +240,8 @@ final class consent_test extends \advanced_testcase {
 
     /**
      * A new current version resets every acceptance: required mode pauses tracking (no delete).
+     *
+     * Case: MDL-UNIT-010.
      *
      * @return void
      */

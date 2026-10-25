@@ -1,6 +1,7 @@
 /* H32: the grade filter must not be called "cohort", a name Moodle uses for site-wide user
    cohorts. Only user-facing strings change; identifiers and stored settings keep their names. */
 'use strict';
+// Cases: MDL-UNIT-023.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

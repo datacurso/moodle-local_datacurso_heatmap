@@ -64,7 +64,7 @@
         "exportdisabled": false,
         "cmpsort": "",
         "noaccess": false,
-        "privacynote": {"text": "3 estudiantes no incluidos (privacidad)."}
+        "privacynote": {"text": "3 estudiantes no incluidos (privacidad).", "emptytext": ""}
     }
 }}
 <form action="{{formurl}}" method="get" class="local-datacurso-heatmap-tabfilters" id="{{formid}}"
@@ -85,11 +85,15 @@
             </a>
         </div>
         {{! Note for teachers on how many students are excluded because of consent, for the group of
-            this tab. Empty when consent is off, nobody is excluded or the tab has no access. }}
+            this tab, and why the tab shows no figures when too few students remain. Empty when consent
+            is off, nobody is excluded or the tab has no access. }}
         {{#privacynote}}
             <p class="local-datacurso-heatmap-privacynote" role="note" data-region="tabfilters-privacynote">
                 <i class="fa fa-user-shield" aria-hidden="true"></i> {{text}}
             </p>
+            {{#emptytext}}
+            <p class="local-datacurso-heatmap-privacynote" role="note" data-region="tabfilters-consentempty">{{emptytext}}</p>
+            {{/emptytext}}
         {{/privacynote}}
     </div>
 

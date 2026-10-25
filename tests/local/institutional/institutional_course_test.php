@@ -76,6 +76,8 @@ final class institutional_course_test extends \advanced_testcase {
     /**
      * Exactly one status per course, first match wins (R2).
      *
+     * Case: MDL-UNIT-036.
+     *
      * @dataProvider status_provider
      * @param bool $tracked Availability on.
      * @param bool $inperiod Course in period.
@@ -99,6 +101,8 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * Hidden, not yet started and already ended courses are out of period.
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_in_period(): void {
         $window = ['start' => 1000 * DAYSECS, 'end' => 1030 * DAYSECS];
@@ -112,6 +116,9 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * Active users are distinct trackable students with any view, time or click in the window.
+     *
+     * Case: MDL-UNIT-036.
+     * Case: MDL-UNIT-037.
      */
     public function test_active_course_counts_active_users_and_reach(): void {
         $this->resetAfterTest();
@@ -156,6 +163,8 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * A student who is not trackable (a teacher) never counts, nor does an unknown cmid.
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_untrackable_users_and_stale_cms_are_ignored(): void {
         $this->resetAfterTest();
@@ -175,6 +184,9 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * Availability off: notracked in both windows, with no numbers at all.
+     *
+     * Case: MDL-UNIT-036.
+     * Case: MDL-INT-012.
      */
     public function test_disabled_course_is_notracked_without_numbers(): void {
         $this->resetAfterTest();
@@ -192,6 +204,8 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * A hidden course is out of period, with no numbers.
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_hidden_course_is_out_of_period(): void {
         $this->resetAfterTest();
@@ -205,6 +219,8 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * Scenario "consent drives privacy, not noactivity": 6 enrolled, 2 declined, k=5, no views.
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_consent_under_k_is_privacy_not_noactivity(): void {
         $this->resetAfterTest();
@@ -223,6 +239,8 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * A course under k keeps only its status: no population, no reach, no cold list.
+     *
+     * Case: MDL-UNIT-036.
      */
     public function test_few_students_payload_has_no_numbers(): void {
         $this->resetAfterTest();
@@ -237,6 +255,9 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * R11: no key anywhere in either payload names a user.
+     *
+     * Case: MDL-INT-039.
+     * Case: MDL-INT-057.
      */
     public function test_payload_has_no_userids(): void {
         $this->resetAfterTest();
@@ -250,6 +271,8 @@ final class institutional_course_test extends \advanced_testcase {
 
     /**
      * R5 parity: the build flags the same cmids with the same pct as the teacher findings.
+     *
+     * Case: MDL-UNIT-037.
      */
     public function test_cold_parity_with_findings(): void {
         $this->resetAfterTest();

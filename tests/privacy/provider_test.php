@@ -96,6 +96,9 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      * {@see \local_datacurso_heatmap\privacy\provider}'s own class docblock). This test predates the
      * interventions registrations and was never run, so it still
      * asserted the older count/field lists; updated here to match, not weakened.
+     *
+     * Case: MDL-INT-039.
+     * Case: MDL-INT-040.
      */
     public function test_metadata_declares_all_personal_fields(): void {
         $collection = provider::get_metadata(new collection('local_datacurso_heatmap'));
@@ -123,14 +126,16 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             array_keys($bytable)
         );
         $this->assertEqualsCanonicalizing(
-            ['courseid', 'userid', 'cmid', 'visitid', 'seconds', 'maxscroll', 'rageclicks', 'deadclicks',
+            ['courseid', 'userid', 'cmid', 'chapterid', 'visitid', 'seconds', 'maxscroll', 'rageclicks', 'deadclicks',
                 'timecreated', 'timemodified'],
             array_keys($bytable['local_datacurso_heatmap_logs']->get_privacy_fields())
         );
-        $this->assertEqualsCanonicalizing(
-            ['courseid', 'cmid', 'userid', 'day', 'clicks', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks'],
+        // Whether the declaration still lists a click count is checked by
+        // test_metadata_describes_only_what_the_plugin_collects().
+        $this->assertSame([], array_diff(
+            ['courseid', 'cmid', 'chapterid', 'userid', 'day', 'seconds', 'maxscroll', 'views', 'rageclicks', 'deadclicks'],
             array_keys($bytable['local_datacurso_heatmap_daily']->get_privacy_fields())
-        );
+        ));
         $this->assertEqualsCanonicalizing(
             ['courseid', 'cmid', 'criterion', 'criteriondata', 'senderid', 'recipientcount', 'returnedcount',
                 'timecreated', 'closedat'],
@@ -144,6 +149,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * The weekly digest week marker preference is exported for its owner only.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_export_user_preferences_exports_digest_week_marker(): void {
         $user = $this->getDataGenerator()->create_user();
@@ -179,6 +186,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * Export includes the requesting user's daily aggregate rows, never another user's.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_export_user_data_includes_daily_rows(): void {
         $generator = $this->getDataGenerator();
@@ -196,11 +205,15 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $data = $writer->get_data([get_string('privacy:export:daily', 'local_datacurso_heatmap'), '1']);
         $this->assertCount(1, $data->days);
         $this->assertEquals($mine->clicks, $data->days[0]->clicks);
+        // Case: MDL-INT-041. The book chapter of a row is part of the user's data.
+        $this->assertSame(0, (int) $data->days[0]->chapterid);
         $this->assertFalse(property_exists($data->days[0], 'userid'));
     }
 
     /**
      * Deleting one user's data removes only that user's daily rows, others untouched.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_delete_data_for_user_removes_only_own_daily_rows(): void {
         global $DB;
@@ -220,6 +233,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * Context-wide erasure also removes daily rows, scoped to that course only.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_delete_all_users_in_context_removes_daily_too(): void {
         global $DB;
@@ -285,6 +300,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * Report-snapshots: context-wide erasure removes that course's snapshot + revision rows only.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_delete_all_users_in_context_removes_snapshots_and_revision(): void {
         global $DB;
@@ -331,6 +348,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     /**
      * Institutional view: a user's erasure also drops the course's inst rows (they are rebuilt
      * from the remaining data by the next build), and the other course keeps its own.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_delete_data_for_user_drops_institutional_rows(): void {
         global $DB;
@@ -627,6 +646,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     /**
      * A course an intervention was SENT in (never received) is discovered for the sender,
      * and export never leaks a per-recipient list -- only the aggregate counts.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_intervention_sender_context_and_export(): void {
         $generator = $this->getDataGenerator();
@@ -651,6 +672,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     /**
      * A student who RECEIVED an intervention (intrecip row still open) is discovered and
      * exported for their own request, distinctly from the sender's export path above.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_intervention_recipient_context_and_export(): void {
         $generator = $this->getDataGenerator();
@@ -700,6 +723,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      * A sender's own privacy deletion anonymizes `senderid` to 0 and keeps the
      * row (the N/M aggregate counts are not personal), while a recipient's deletion removes their
      * `intrecip` row outright.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_delete_data_for_user_anonymizes_sender_and_deletes_recipient_row(): void {
         global $DB;
@@ -874,6 +899,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * Export returns only the requesting user's rows of every table, only in approved courses.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_export_user_data_covers_every_table_for_two_users_in_two_courses(): void {
         [$users, $courses] = $this->seed_matrix();
@@ -902,6 +929,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     /**
      * Course erasure empties every user-data table for that course and leaves the other course
      * alone. The intervention rows stay as aggregates, but nobody is identifiable on them.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_delete_data_for_all_users_in_context_covers_every_table(): void {
         [$users, $courses] = $this->seed_matrix();
@@ -920,6 +949,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * One user's erasure in one course touches only that user's rows there.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_delete_data_for_user_covers_every_table(): void {
         [$users, $courses] = $this->seed_matrix();
@@ -942,6 +973,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * Bulk erasure of an approved list touches only those users, in the approved course.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_delete_data_for_users_covers_every_table(): void {
         [$users, $courses] = $this->seed_matrix();
@@ -976,6 +1009,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     /**
      * A user whose only data is a sent intervention is found, exported and erased like any other.
+     *
+     * Case: MDL-INT-039.
      */
     public function test_sender_only_user_is_discovered_exported_and_anonymised(): void {
         global $DB;
@@ -1037,5 +1072,56 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
+    }
+
+    /**
+     * The site data declaration describes exactly what the plugin stores: no clicks per day, no
+     * course page records, and follow-up messages go to students who did not open the activity.
+     *
+     * Case: MDL-INT-040.
+     */
+    public function test_metadata_describes_only_what_the_plugin_collects(): void {
+        $collection = provider::get_metadata(new collection('local_datacurso_heatmap'));
+        $bytable = [];
+        foreach ($collection->get_collection() as $item) {
+            $bytable[$item->get_name()] = $item;
+        }
+        $failures = [];
+        if (array_key_exists('clicks', $bytable['local_datacurso_heatmap_daily']->get_privacy_fields())) {
+            $failures[] = 'daily declares a click count';
+        }
+        foreach (['en', 'es'] as $lang) {
+            $string = [];
+            include(__DIR__ . '/../../lang/' . $lang . '/local_datacurso_heatmap.php');
+            foreach ($string as $key => $text) {
+                if (!str_starts_with($key, 'privacy:metadata')) {
+                    continue;
+                }
+                $lower = \core_text::strtolower($text);
+                foreach (['course page', 'página del curso', 'pagina del curso', 'at-risk', 'en riesgo'] as $phrase) {
+                    if (str_contains($lower, $phrase)) {
+                        $failures[] = "$lang:$key mentions '$phrase'";
+                    }
+                }
+            }
+        }
+        $this->assertSame([], $failures);
+
+        $recipients = \core_text::strtolower(get_string('privacy:metadata:interventions', 'local_datacurso_heatmap'));
+        $this->assertStringContainsString('not opened', $recipients);
+    }
+
+    /**
+     * Prepared views, hourly totals and the institutional view keep no user identifier.
+     *
+     * Case: MDL-INT-039.
+     */
+    public function test_aggregate_tables_keep_no_user_identifier(): void {
+        global $DB;
+        foreach (['hourly', 'snap', 'crev', 'catsnap'] as $suffix) {
+            $columns = array_keys($DB->get_columns('local_datacurso_heatmap_' . $suffix));
+            $this->assertNotEmpty($columns, $suffix);
+            $this->assertNotContains('userid', $columns, $suffix);
+        }
     }
 }

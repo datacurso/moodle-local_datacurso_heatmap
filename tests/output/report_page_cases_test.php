@@ -1,0 +1,338 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\output;
+
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\report;
+
+/**
+ * Report page behaviours of the 1.0.2 case definitions not covered elsewhere: the metric offer,
+ * the comparison with an empty previous period and the documented gaps of the map and its panel.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datacurso_heatmap\output\report_page
+ */
+final class report_page_cases_test extends \advanced_testcase {
+    /**
+     * Clear the per-request caches that survive between tests.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        population::reset_cache();
+        report::reset_request_cache();
+    }
+
+    /**
+     * Minimal $extra a real view.php would supply.
+     *
+     * @return array
+     */
+    private function base_extra(): array {
+        return [
+            'start' => time() - 60,
+            'end' => time() + 60,
+            'rawfindings' => [],
+            'rawtrendfindings' => [],
+            'rawcalendar' => null,
+            'rawcompare' => null,
+        ];
+    }
+
+    /**
+     * A course with one page and enrolled students, the minimum group size relaxed to 1.
+     *
+     * @param int $count Number of students.
+     * @return array{0: \stdClass, 1: int, 2: \stdClass[]} Course, page cmid and students.
+     */
+    private function course_with_students(int $count): array {
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $students = [];
+        for ($i = 0; $i < $count; $i++) {
+            $students[] = $this->getDataGenerator()->create_user();
+            $this->getDataGenerator()->enrol_user(end($students)->id, $course->id, 'student');
+        }
+        return [$course, $cmid, $students];
+    }
+
+    /**
+     * Insert one daily row of a student on an activity, today.
+     *
+     * @param \stdClass $course Course.
+     * @param int $cmid Course module id.
+     * @param \stdClass $student Student.
+     * @param array $values Column values over the zero defaults.
+     */
+    private function daily_row(\stdClass $course, int $cmid, \stdClass $student, array $values): void {
+        global $DB;
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) array_merge([
+            'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id,
+            'day' => (int) (floor(time() / DAYSECS) * DAYSECS), 'seconds' => 0, 'maxscroll' => 0,
+            'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+        ], $values));
+    }
+
+    /**
+     * Export the report page of a course.
+     *
+     * @param \stdClass $course Course.
+     * @param string $metric Selected metric.
+     * @return array Template context.
+     */
+    private function export(\stdClass $course, string $metric = 'alcance'): array {
+        global $PAGE;
+        $page = new report_page($course, $metric, 'all', 0, $this->base_extra());
+        return $page->export_for_template($PAGE->get_renderer('local_datacurso_heatmap'));
+    }
+
+    /**
+     * The metric selector offers Frustration only when an activity of the period has frustration
+     * data; otherwise it offers reach, time and scroll depth only.
+     *
+     * Case: MDL-INT-051.
+     */
+    public function test_frustration_metric_is_offered_only_with_frustration_data(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        // Compute on every export: a prepared view would keep serving the first result.
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
+        [$course, $cmid, $students] = $this->course_with_students(2);
+        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'seconds' => 30]);
+
+        $values = array_column($this->export($course)['metricoptions'], 'value');
+        $this->assertSame(['alcance', 'tiempo', 'scroll'], $values);
+
+        $this->daily_row($course, $cmid, $students[1], ['views' => 1, 'seconds' => 20, 'rageclicks' => 1]);
+        population::reset_cache();
+        report::reset_request_cache();
+        $values = array_column($this->export($course)['metricoptions'], 'value');
+        $this->assertSame(['alcance', 'tiempo', 'scroll', 'frustracion'], $values);
+    }
+
+    /**
+     * A previous reach of zero never produces an infinite percentage nor an error in the
+     * comparison.
+     *
+     * Case: MDL-UNIT-029.
+     */
+    public function test_compare_with_zero_previous_reach_has_no_infinite_percentage(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $side = ['suppressed' => false, 'population' => 20, 'metrics' => []];
+        $raw = ['before' => $side, 'after' => $side, 'rows' => [
+            $cmid => [
+                'before' => ['reach' => 0, 'views' => 0, 'seconds' => 0, 'timereach' => 0],
+                'after' => ['reach' => 10, 'views' => 10, 'seconds' => 0, 'timereach' => 0],
+                'deltareachpp' => 50.0,
+            ],
+        ]];
+
+        $compare = (new report_page($course, 'alcance', 'all', 0, $this->base_extra()))->compare_context($raw);
+
+        $display = $compare['rows'][0]['deltadisplay'];
+        $this->assertStringContainsString('+50 points', $display);
+        $this->assertStringNotContainsString('INF', $display);
+        $this->assertStringNotContainsString('NAN', strtoupper($display));
+    }
+
+    /**
+     * An activity with views but no measured time, for example opened without JavaScript, reads
+     * "no data" on the Time metric, never "0 min", also when its scroll depth was read.
+     *
+     * Case: MDL-UNIT-048.
+     */
+    public function test_activity_with_views_and_no_measured_time_reads_no_data(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        [$course, $cmid, $students] = $this->course_with_students(1);
+        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'maxscroll' => 40]);
+
+        $cm = $this->export($course, 'tiempo')['sections'][0]['children'][0];
+        $tiempo = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'tiempo'))[0];
+        $this->assertTrue($tiempo['nodata']);
+        $this->assertFalse($cm['detail']['hasavgtimetext'], 'The panel does not show "0 min" either.');
+        $alcance = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'alcance'))[0];
+        $this->assertFalse($alcance['nodata'], 'The reach is unchanged.');
+
+        // A measured time still shows its value.
+        global $DB;
+        $DB->set_field('local_datacurso_heatmap_daily', 'seconds', 20, ['cmid' => $cmid]);
+        population::reset_cache();
+        report::reset_request_cache();
+        $cm = $this->export($course, 'tiempo')['sections'][0]['children'][0];
+        $tiempo = array_values(array_filter($cm['metrics'], fn(array $metric): bool => $metric['name'] === 'tiempo'))[0];
+        $this->assertFalse($tiempo['nodata']);
+    }
+
+    /**
+     * On the Frustration metric more colour means a worse result, unlike Reach, and the legend
+     * explains the direction of each metric.
+     *
+     * Case: MDL-UNIT-026.
+     */
+    public function test_frustration_scale_reads_as_worse_with_more_colour(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
+        [$course, $cmid, $students] = $this->course_with_students(2);
+        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'seconds' => 20, 'rageclicks' => 1]);
+
+        $frustration = $this->export($course, 'frustracion');
+        $this->assertSame('worse', $frustration['legenddirection']);
+        $this->assertTrue($frustration['legendworse']);
+        $reach = $this->export($course, 'alcance');
+        $this->assertSame('better', $reach['legenddirection']);
+        $this->assertFalse($reach['legendworse']);
+
+        // The map and its legend carry the scale of the metric, also for a client-side switch.
+        $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
+        $this->assertStringContainsString('data-direction="worse"', $renderer->render_from_template(
+            'local_datacurso_heatmap/course_map',
+            $frustration
+        ));
+        $this->assertStringContainsString('data-direction="better"', $renderer->render_from_template(
+            'local_datacurso_heatmap/course_map',
+            $reach
+        ));
+        $directions = json_decode($reach['datajson'], true)['metricdirections'];
+        $this->assertSame('worse', $directions['frustracion']);
+        $this->assertSame('better', $directions['alcance']);
+    }
+
+    /**
+     * The panel trend compares the reach with the period right before the map period, and a course
+     * without a course total says there are no grade levels instead of hiding them for privacy.
+     *
+     * Case: MDL-UNIT-028.
+     * Case: MDL-INT-023.
+     */
+    public function test_detail_trend_compares_with_the_period_before_the_map(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        [$course, $cmid, $students] = $this->course_with_students(2);
+        $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
+        // Map period: the last 10 days. One of two students opened the page in it, nobody in the
+        // 10 days before: reach went up 50 points.
+        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'day' => $utcday - 3 * DAYSECS]);
+        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
+        $start = $today->modify('-9 days')->getTimestamp();
+        $end = $today->modify('+1 day')->getTimestamp();
+        // The Before / after tab compares other periods, where both students opened it: no change.
+        $side = ['suppressed' => false, 'population' => 2, 'metrics' => []];
+        $rawcompare = ['before' => $side, 'after' => $side, 'rows' => [
+            $cmid => ['before' => null, 'after' => null, 'deltaviews' => 0, 'deltaseconds' => 0.0, 'deltareachpp' => -100.0],
+        ]];
+        $extra = ['start' => $start, 'end' => $end, 'rawcompare' => $rawcompare] + $this->base_extra();
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->export_for_template($PAGE->get_renderer('local_datacurso_heatmap'));
+        $detail = $context['sections'][0]['children'][0]['detail'];
+
+        $this->assertSame(
+            get_string('detail:trendup', 'local_datacurso_heatmap', format_float(50, 1, true, true)),
+            $detail['trendtext']
+        );
+    }
+
+    /**
+     * Each row time of the comparison is expressed like the indicator above it: per student.
+     *
+     * Case: MDL-INT-025.
+     */
+    public function test_compare_row_time_is_per_student_like_the_indicator(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $side = ['suppressed' => false, 'population' => 4, 'metrics' => []];
+        $raw = ['before' => $side, 'after' => $side, 'rows' => [
+            $cmid => [
+                'before' => ['reach' => 4, 'views' => 4, 'seconds' => 480, 'timereach' => 4],
+                'after' => ['reach' => 4, 'views' => 4, 'seconds' => 240, 'timereach' => 4],
+                'deltareachpp' => 0.0,
+            ],
+        ]];
+        $row = (new report_page($course, 'alcance', 'all', 0, $this->base_extra()))->compare_context($raw)['rows'][0];
+        $this->assertSame(report::format_duration(120), $row['beforeseconds']);
+        $this->assertSame(report::format_duration(60), $row['afterseconds']);
+        $this->assertSame(120.0, $row['beforeavgseconds']);
+        $this->assertSame(60.0, $row['afteravgseconds']);
+
+        // The table column and the download columns say it is an average per student.
+        foreach (['en' => 'per student', 'es' => 'por estudiante'] as $lang => $phrase) {
+            $string = [];
+            include(__DIR__ . "/../../lang/$lang/local_datacurso_heatmap.php");
+            foreach (['compare:column:seconds', 'export:col:timebefore', 'export:col:timeafter'] as $key) {
+                $this->assertStringContainsString($phrase, $string[$key], "$lang $key");
+            }
+        }
+    }
+
+    /**
+     * Labels and other elements without a page of their own never appear as map cards, also in a
+     * section that has other activities.
+     *
+     * Case: MDL-INT-055.
+     */
+    public function test_label_in_a_section_with_activities_is_not_a_map_card(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$course, $cmid] = $this->course_with_students(1);
+        $label = (int) $this->getDataGenerator()->create_module('label', ['course' => $course->id])->cmid;
+        $cmids = array_column($this->export($course)['sections'][0]['children'], 'cmid');
+        $this->assertContains($cmid, $cmids);
+        $this->assertNotContains($label, $cmids);
+
+        // The course map every download and the section panel are built from leaves it out too.
+        $map = \local_datacurso_heatmap\local\course_map::build($course);
+        $this->assertArrayNotHasKey($label, $map['cms']);
+        $this->assertSame([$cmid], array_column($map['sections'][0]['children'], 'cmid'));
+    }
+
+    /**
+     * Without findings the tab shows "No findings for this period.".
+     *
+     * Case: MDL-UNIT-031.
+     */
+    public function test_findings_tab_without_findings_says_so(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra());
+
+        $context = $page->findings_context([], [], get_fast_modinfo($course));
+
+        $this->assertFalse($context['hasfindings']);
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
+            'local_datacurso_heatmap/findings',
+            $context
+        );
+        $this->assertStringContainsString(get_string('finding:empty', 'local_datacurso_heatmap'), $html);
+    }
+}

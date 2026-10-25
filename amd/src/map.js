@@ -65,6 +65,7 @@ export const init = () => {
     const cms = new Map();
     (Array.isArray(data.cms) ? data.cms : []).forEach(cm => cms.set(String(cm.cmid), cm));
     const metricswatchlabels = data.metricswatchlabels || {};
+    const metricdirections = data.metricdirections || {};
 
     let activeindex = cells.findIndex(cell => cell.getAttribute('aria-pressed') === 'true');
     if (activeindex < 0) {
@@ -182,8 +183,33 @@ export const init = () => {
         });
     };
 
+    /**
+     * Frustration has its own colour scale, where more colour means a worse result: switching to
+     * or from it repaints the map and its legend with the scale of the new metric, and shows the
+     * legend note only for that scale.
+     *
+     * @param {string} metric Newly selected metric name.
+     */
+    const updateDirection = metric => {
+        const direction = metricdirections[metric] || 'better';
+        const targets = [
+            root.querySelector('[data-region="course-map"]'),
+            root.querySelector('[data-region="sidebar-legend"]'),
+        ];
+        targets.forEach(node => {
+            if (node) {
+                node.setAttribute('data-direction', direction);
+            }
+        });
+        const note = root.querySelector('[data-region="legend-direction"]');
+        if (note) {
+            note.hidden = direction !== 'worse';
+        }
+    };
+
     root.addEventListener('dchm:metric', event => {
         recolor(event.detail.metric);
         updateLegendLabels(event.detail.metric);
+        updateDirection(event.detail.metric);
     });
 };

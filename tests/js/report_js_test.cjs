@@ -7,6 +7,7 @@
  * Run: node --test public/local/datacurso_heatmap/tests/js/report_js_test.cjs
  */
 'use strict';
+// Cases: MDL-UNIT-021, MDL-E2E-012.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -175,6 +176,85 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         exportsobj.init(config);
         exportsobj.init(config);
         assert.equal(listeners.click.length, 1, 'listener bound exactly once despite two init() calls');
+    });
+
+    // ---- "Refresh now": the view refreshes itself once the new data is there ----
+
+    const watchFixture = ({stale = false} = {}) => {
+        const fx = fixture();
+        const query = fx.root.querySelector;
+        fx.root.querySelector = selector => (selector.includes('freshness-stale') ? (stale ? {} : null) : query(selector));
+        fx.timers = [];
+        fx.reloads = [];
+        fx.requests = [];
+        fx.window = {location: {reload() { fx.reloads.push(true); }}};
+        fx.setTimeout = (fn, delay) => { fx.timers.push({fn, delay}); return fx.timers.length; };
+        fx.tick = async() => {
+            const next = fx.timers.shift();
+            assert.ok(next, 'expected a scheduled check');
+            await next.fn();
+            for (let i = 0; i < 5; i++) {
+                await Promise.resolve();
+            }
+            return next;
+        };
+        return fx;
+    };
+    const watchconfig = {...config, statusendpoint: '/local/datacurso_heatmap/ajax/refresh_status.php',
+        token: '100-5', interval: 15000, maxtries: 3};
+    const loadWatch = (fx, tokens) => loadModule(amd, {
+        document: fx.document, window: fx.window, setTimeout: fx.setTimeout,
+        fetch: async(url, options) => {
+            fx.requests.push({url, options});
+            if (url.includes('refresh.php')) {
+                return {ok: true, json: async() => ({success: true, queued: true, retryafter: 0})};
+            }
+            return {ok: true, json: async() => ({success: true, token: tokens.shift()})};
+        },
+    });
+
+    // Case: MDL-E2E-012.
+    test(`${implementation}: after a queued refresh the view reloads itself once the data changed`, async() => {
+        const fx = watchFixture();
+        loadWatch(fx, ['100-5', '115-9']).init(watchconfig);
+        await fx.listeners.click[0]();
+        assert.equal(fx.timers.length, 1);
+        assert.equal(fx.timers[0].delay, 15000);
+        await fx.tick();
+        assert.equal(fx.reloads.length, 0, 'same data: no reload yet');
+        await fx.tick();
+        assert.equal(fx.reloads.length, 1, 'new data: the view reloads itself');
+        const body = fx.requests[1].options.body.toString();
+        assert.ok(body.includes('courseid=2') && body.includes('sesskey=sk'), body);
+    });
+
+    test(`${implementation}: the checks send the groups the page shows, so a group view rebuild reloads it`, async() => {
+        const fx = watchFixture({stale: true});
+        loadWatch(fx, ['115-9']).init({...watchconfig, groupids: [7, 9]});
+        await fx.tick();
+        const body = new URLSearchParams(fx.requests[0].options.body.toString());
+        assert.deepEqual(body.getAll('groupids[]'), ['7', '9']);
+        assert.equal(body.get('courseid'), '2');
+    });
+
+    // Case: MDL-E2E-012.
+    test(`${implementation}: with the background update notice the view reloads itself when it ends`, async() => {
+        const fx = watchFixture({stale: true});
+        loadWatch(fx, ['115-9']).init(watchconfig);
+        assert.equal(fx.timers.length, 1, 'checks without any click');
+        await fx.tick();
+        assert.equal(fx.reloads.length, 1);
+    });
+
+    // Case: MDL-E2E-012.
+    test(`${implementation}: the checks stop after maxtries without new data`, async() => {
+        const fx = watchFixture({stale: true});
+        loadWatch(fx, ['100-5', '100-5', '100-5', '100-5']).init(watchconfig);
+        for (let i = 0; i < 3; i++) {
+            await fx.tick();
+        }
+        assert.equal(fx.timers.length, 0);
+        assert.equal(fx.reloads.length, 0);
     });
 
     // ---- snapshots: initPending() ----

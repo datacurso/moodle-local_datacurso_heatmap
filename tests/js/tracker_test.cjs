@@ -1,4 +1,5 @@
 /* Unit tests for the browser tracker, using only the Node standard library. */
+// Cases: MDL-UNIT-015, MDL-UNIT-016, MDL-UNIT-017, MDL-UNIT-018, MDL-UNIT-019.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -173,6 +174,35 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.doesNotMatch(body.get('visits'), /click/);
     });
 
+    test(name + ': a book chapter page sends its chapter; other pages send none', async () => {
+        const book = harness(code, amd);
+        book.init({cmid: 11, chapterid: 5});
+        await book.tick(60000);
+        assert.equal(book.visits(0)[0].chapterid, 5);
+
+        const page = harness(code, amd);
+        page.init({cmid: 12, chapterid: 0});
+        await page.tick(60000);
+        assert.equal('chapterid' in page.visits(0)[0], false);
+    });
+
+    test(name + ': a stored book chapter summary keeps its chapter on the next visit', async () => {
+        const map = new Map();
+        const first = harness(code, amd);
+        first.context.window.localStorage = fakeStorage(map);
+        first.context.navigator.onLine = false;
+        first.context.fetch = offlineFetch(first);
+        first.init({cmid: 11, chapterid: 5, userid: 5});
+        await first.tick(20000);
+        first.event('window', 'pagehide');
+
+        const next = harness(code, amd);
+        next.context.window.localStorage = fakeStorage(map);
+        next.init({cmid: 12, userid: 5});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(next.visits(0).map(v => [v.cmid, v.chapterid]), [[11, 5]]);
+    });
+
     test(name + ': the course page (no cmid) is summarised without an activity', async () => {
         const h = harness(code, amd);
         h.init({cmid: 0});
@@ -180,18 +210,20 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.visits(0)[0].cmid, null);
     });
 
-    test(name + ': hidden page sends via beacon and excludes hidden time', async () => {
+    test(name + ': hidden page sends a keepalive request and excludes hidden time', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11});
         h.scrollTo(1000);
         h.document.visibilityState = 'hidden';
         h.event('document', 'visibilitychange');
-        assert.equal(h.beacons.length, 1);
-        assert.equal(h.beaconVisits(0)[0].scroll, 100);
+        assert.equal(h.requests.length, 1);
+        assert.equal(h.requests[0].options.keepalive, true);
+        assert.equal(h.visits(0)[0].scroll, 100);
         h.event('window', 'pagehide');
-        assert.equal(h.beacons.length, 1, 'lifecycle signals do not repeat a queued beacon');
+        assert.equal(h.requests.length, 1, 'lifecycle signals do not repeat an exit request');
         await h.tick(20000);
-        assert.equal(h.requests.length, 0);
+        assert.equal(h.requests.length, 1);
+        assert.equal(h.beacons.length, 0);
     });
 
     test(name + ': idle time is bounded to 30 seconds without interactions', async () => {
@@ -337,7 +369,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.ok(h.requests.every(request => request.options.body.toString().length <= 32768));
     });
 
-    test(name + ': leaving the page sends every pending segment in one request', async () => {
+    test(name + ': leaving the page sends every pending segment in one request, by beacon when keepalive fails', async () => {
         const h = harness(code, amd);
         h.context.fetch = async (url, options) => {h.requests.push({url, options}); throw new Error('offline');};
         h.init({cmid: 11});
@@ -346,6 +378,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
             await h.tick(20000);
         }
         h.event('window', 'pagehide');
+        await new Promise(resolve => setImmediate(resolve));
         assert.equal(h.beacons.length, 1);
         assert.deepEqual(h.beaconVisits(0).map(v => v.seq), [1, 2, 3, 4, 5]);
     });
@@ -360,9 +393,8 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.timers.length, 1);
     });
 
-    test(name + ': rejected beacon falls back to same-origin keepalive', async () => {
+    test(name + ': leaving the page sends a same-origin keepalive request', async () => {
         const h = harness(code, amd);
-        h.context.navigator.sendBeacon = () => false;
         h.init({cmid: 11});
         h.scrollTo(1000);
         h.document.visibilityState = 'hidden';
@@ -371,6 +403,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.requests.length, 1);
         assert.equal(h.requests[0].options.keepalive, true);
         assert.equal(h.requests[0].options.credentials, 'same-origin');
+        assert.equal(h.beacons.length, 0);
     });
 
     test(name + ': a forbidden response stops tracking rather than retrying forever', async () => {
@@ -433,23 +466,26 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(h.requests.length, 0);
     });
 
-    test(name + ': in-flight fetch and exit beacon carry the same segment for server deduplication', async () => {
+    test(name + ': an exit while a backup send is in flight resends the same segments for server deduplication', async () => {
         const h = harness(code, amd);
-        let complete;
+        const answers = [];
         h.context.fetch = (url, options) => {
             h.requests.push({url, options});
-            return new Promise(resolve => {complete = resolve;});
+            return new Promise(resolve => answers.push(resolve));
         };
         h.init({cmid: 11});
         await h.tick(20000);
         h.document.visibilityState = 'hidden';
         h.event('document', 'visibilitychange');
-        assert.equal(h.beacons.length, 1);
-        assert.deepEqual(h.beaconVisits(0), h.visits(0));
-        complete({ok: true, status: 200, json: async () => ({success: true})});
+        assert.equal(h.requests.length, 2);
+        assert.equal(h.requests[1].options.keepalive, true);
+        assert.deepEqual(h.visits(1), h.visits(0));
+        h.event('window', 'pagehide');
+        assert.equal(h.requests.length, 2, 'lifecycle signals do not repeat an exit request');
+        answers.forEach(resolve => resolve({ok: true, status: 200, json: async () => ({success: true})}));
         await new Promise(resolve => setImmediate(resolve));
         await h.tick(20000);
-        assert.equal(h.requests.length, 1);
+        assert.equal(h.requests.length, 2);
     });
 
     // --- Unsent summaries kept in the browser (closing the tab offline) ----------------
@@ -488,16 +524,53 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(map.size, 0);
     });
 
-    test(name + ': an exit beacon while online counts as delivered and leaves nothing stored', async () => {
+    test(name + ': an acknowledged exit summary leaves nothing stored and is not sent again', async () => {
+        // Case: MDL-UNIT-018.
         const map = new Map();
         const h = harness(code, amd);
         h.context.window.localStorage = fakeStorage(map);
         h.init({cmid: 11, userid: 5});
         h.scrollTo(1000);
         h.event('window', 'pagehide');
-        assert.equal(h.beacons.length, 1);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(h.requests.length, 1);
         assert.equal(map.size, 0);
+
+        const next = harness(code, amd);
+        next.context.window.localStorage = fakeStorage(map);
+        next.init({cmid: 12, userid: 5});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(next.requests.length, 0, 'a summary the site stored is not sent twice');
     });
+
+    for (const [label, status, payload] of [
+        ['retry later', 429, {success: false, errorcode: 'retrylater'}],
+        ['save failed', 500, {success: false}],
+    ]) {
+        test(name + ': an exit summary the site rejects with "' + label + '" stays stored for the next visit', async () => {
+            // Case: MDL-UNIT-018.
+            const map = new Map();
+            const first = harness(code, amd);
+            first.context.window.localStorage = fakeStorage(map);
+            first.context.fetch = async (url, options) => {
+                first.requests.push({url, options});
+                return {ok: false, status, json: async () => payload};
+            };
+            first.init({cmid: 11, userid: 5});
+            first.scrollTo(1000);
+            first.event('window', 'pagehide');
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(map.size, 1, 'the rejected summary is still stored');
+
+            const next = harness(code, amd);
+            next.context.window.localStorage = fakeStorage(map);
+            next.init({cmid: 12, userid: 5});
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(next.requests.length, 1, 'sent again on the next visit');
+            assert.deepEqual(next.visits(0).map(v => [v.cmid, v.scroll]), [[11, 100]]);
+            assert.equal(map.size, 0, 'once acknowledged it leaves the browser');
+        });
+    }
 
     test(name + ': stored summaries of another student or course are never sent', async () => {
         const map = new Map();
@@ -587,16 +660,61 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         assert.equal(rage[0].cmid, 11);
     });
 
-    test(name + ': fewer than 3 clicks on a non-interactive element are reported as dead clicks, not rage', async () => {
+    test(name + ': fewer than 3 clicks on an element that looks clickable are dead clicks, not rage', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
-        const target = fakeElement('img');
+        const target = fakeElement('a');
         h.click(target); h.click(target);
         await h.tick(60000);
         const dead = h.readings().filter(e => e.event_type === 'deadclick');
         assert.equal(dead.length, 2);
-        assert.ok(dead.every(e => e.element_kind === 'image' && e.value === 1));
+        assert.ok(dead.every(e => e.element_kind === 'link' && e.value === 1));
         assert.equal(h.readings().filter(e => e.event_type === 'rageclick').length, 0);
+    });
+
+    // Case: MDL-UNIT-017.
+    test(name + ': a click on plain text or an image without a link is not an unanswered click', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11, types: ['frustration']});
+        h.click(fakeElement('p'));
+        h.click(fakeElement('img'));
+        h.click(fakeElement('span', {}, fakeElement('p')));
+        await h.tick(60000);
+        assert.equal(h.readings().length, 0);
+    });
+
+    // Case: MDL-UNIT-017.
+    test(name + ': an image the page styles as clickable (pointer cursor) is an unanswered click', async () => {
+        const h = harness(code, amd);
+        h.context.window.getComputedStyle = el => ({cursor: el.cursor || 'auto'});
+        h.init({cmid: 11, types: ['frustration']});
+        const image = fakeElement('img');
+        image.cursor = 'pointer';
+        h.click(image);
+        h.click(fakeElement('img'));
+        await h.tick(60000);
+        assert.deepEqual(h.readings().map(e => [e.event_type, e.element_kind]), [['deadclick', 'image']]);
+    });
+
+    // Case: MDL-UNIT-017.
+    test(name + ': a burst that ends as a repeated click is one repeated click and no unanswered clicks', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11, types: ['frustration']});
+        const target = fakeElement('button', {disabled: ''});
+        h.click(target); h.click(target); h.click(target);
+        await h.tick(60000);
+        assert.deepEqual(h.readings().map(e => [e.event_type, e.value]), [['rageclick', 3]]);
+    });
+
+    // Case: MDL-UNIT-017.
+    test(name + ': an unanswered click still waiting for its burst window is sent when the student leaves', async () => {
+        const h = harness(code, amd);
+        h.init({cmid: 11, types: ['frustration']});
+        h.click(fakeElement('a'));
+        h.event('window', 'pagehide');
+        await h.tick(0);
+        const sent = [...h.requests.map((r, i) => h.visits(i)), ...h.beacons.map((b, i) => h.beaconVisits(i))].flat();
+        assert.deepEqual(sent.flatMap(v => (v.frustration || []).map(r => r.event_type)), ['deadclick']);
     });
 
     test(name + ': a click on an interactive element never produces rage or dead-click readings', async () => {
@@ -637,9 +755,9 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
     test(name + ': classifies headings, media and embeds correctly', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
-        h.click(fakeElement('h2'));
-        h.click(fakeElement('video'));
-        h.click(fakeElement('iframe'));
+        for (const element of [fakeElement('h2'), fakeElement('video'), fakeElement('iframe')]) {
+            h.click(element); h.click(element); h.click(element);
+        }
         await h.tick(60000);
         assert.deepEqual(h.readings().map(e => e.element_kind), ['heading', 'media', 'embed']);
     });
@@ -667,7 +785,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
     test(name + ': the rage-click burst window resets once clicks are more than 1 second apart', async () => {
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
-        const target = fakeElement('li');
+        const target = fakeElement('a');
         h.click(target); h.click(target);
         await h.tick(2000); // Past the 1-second burst window: the two earlier clicks fall off.
         h.click(target);
@@ -680,7 +798,7 @@ for (const [name, code, amd] of [['source', source, false], ['distribution', run
         const h = harness(code, amd);
         h.init({cmid: 11, types: ['frustration']});
         for (let i = 0; i < 50; i++) {
-            h.click(fakeElement('p'));
+            h.click(fakeElement('a'));
         }
         await h.tick(60000);
         assert.ok(h.allVisits().every(v => (v.frustration || []).length <= 20));

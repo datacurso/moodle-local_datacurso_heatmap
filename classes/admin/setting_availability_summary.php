@@ -83,7 +83,9 @@ final class setting_availability_summary extends \admin_setting {
     public function output_html($data, $query = '') {
         global $OUTPUT, $PAGE;
 
-        $summarylines = availability::describe();
+        $rules = availability::rules();
+        $labels = $rules['kmode'] === 'all' ? [] : availability::category_labels($rules['kids']);
+        $summarylines = availability::describe($rules, $labels);
 
         $effects = array_map(
             static fn(string $key): array => [

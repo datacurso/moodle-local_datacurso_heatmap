@@ -62,6 +62,8 @@ final class report_freshness_test extends \advanced_testcase {
 
     /**
      * A snapshot built now on top of a 3 day old aggregation reads as about 3 days.
+     *
+     * Case: MDL-INT-049.
      */
     public function test_label_follows_an_old_aggregation_even_when_the_snapshot_is_new(): void {
         $this->serve_fresh_snapshot();
@@ -74,6 +76,8 @@ final class report_freshness_test extends \advanced_testcase {
 
     /**
      * A recent aggregation does not hide an old snapshot: the older of the two wins.
+     *
+     * Case: MDL-INT-049.
      */
     public function test_label_uses_the_snapshot_age_when_it_is_older_than_the_aggregation(): void {
         global $DB;
@@ -91,6 +95,8 @@ final class report_freshness_test extends \advanced_testcase {
 
     /**
      * Within the last hour the label counts minutes, from the aggregation time.
+     *
+     * Case: MDL-INT-049.
      */
     public function test_label_counts_minutes_from_the_aggregation(): void {
         $this->serve_fresh_snapshot();
@@ -103,6 +109,8 @@ final class report_freshness_test extends \advanced_testcase {
 
     /**
      * With no aggregation ever recorded, no age is claimed and the caller shows "unknown".
+     *
+     * Case: MDL-INT-049.
      */
     public function test_no_label_before_the_first_aggregation(): void {
         $this->serve_fresh_snapshot();
@@ -112,6 +120,8 @@ final class report_freshness_test extends \advanced_testcase {
 
     /**
      * The helper never reports data newer than the snapshot or the last merge allow.
+     *
+     * Case: MDL-INT-049.
      */
     public function test_state_data_current_as_of(): void {
         $now = time();
@@ -119,5 +129,35 @@ final class report_freshness_test extends \advanced_testcase {
         state::set('lastrun', $now - 100);
         $this->assertSame($now - 100, state::data_current_as_of($now));
         $this->assertSame($now - 500, state::data_current_as_of($now - 500));
+    }
+
+    /**
+     * A view served from an out-of-date snapshot still shows, flagged so the page adds the
+     * "Updating in the background" notice, and an age under a minute reads as one minute.
+     *
+     * Case: MDL-INT-011.
+     * Case: MDL-INT-049.
+     */
+    public function test_stale_snapshot_is_served_with_the_background_update_flag(): void {
+        $course = $this->serve_fresh_snapshot();
+        state::set('lastrun', time());
+        $this->assertFalse(report_page::freshness()['freshnessstale']);
+        $this->assertSame(
+            get_string('snapshotageminute', 'local_datacurso_heatmap'),
+            report_page::freshness()['freshnesstext']
+        );
+
+        course_revision::bump([(int) $course->id]);
+        snapshot::reset_request_state();
+        $calls = 0;
+        $window = viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
+        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, function () use (&$calls) {
+            $calls++;
+            return [];
+        });
+
+        $this->assertSame(0, $calls, 'the out-of-date view is shown, not recomputed');
+        $this->assertTrue(report_page::freshness()['freshnessstale']);
+        $this->assertNotEmpty(get_string('snapshotstale', 'local_datacurso_heatmap'));
     }
 }

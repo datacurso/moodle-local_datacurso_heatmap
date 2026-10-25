@@ -77,6 +77,10 @@ final class ui5_compare_export_test extends \advanced_testcase {
     /**
      * Compare change display: largest drop first, both points and percent, and no arrow for a
      * change that rounds to zero. Alert thresholds stay in points.
+     *
+     * Case: MDL-UNIT-029.
+     * Case: MDL-INT-025.
+     * Case: MDL-E2E-008.
      */
     public function test_compare_rows_show_points_and_percent_ordered_by_largest_drop(): void {
         $this->resetAfterTest();
@@ -112,6 +116,8 @@ final class ui5_compare_export_test extends \advanced_testcase {
      * A real cm's section name must appear on its own compare row (a plain COLUMN, per
      * {@see report_page::export_compare()}'s own documented "column vs group headers" choice), and
      * the course page (no cm at all) must carry no section name.
+     *
+     * Case: MDL-UNIT-029.
      */
     public function test_compare_rows_carry_their_own_section_name(): void {
         global $DB;
@@ -166,6 +172,8 @@ final class ui5_compare_export_test extends \advanced_testcase {
     /**
      * The KPI strip's "activities with a reach drop of 20pp or more" count is computed
      * server-side, over every row actually returned, from each row's own rounded `deltareachpp`.
+     *
+     * Case: MDL-INT-025.
      */
     public function test_compare_kpi_bigdropcount_counts_rows_at_or_past_the_20pp_threshold(): void {
         global $DB;
@@ -221,6 +229,9 @@ final class ui5_compare_export_test extends \advanced_testcase {
      * Findings are grouped by severity into named sections, a group with
      * zero cards is never present at all (never a heading over an empty list), and the trend
      * findings become their own fourth group.
+     *
+     * Case: MDL-UNIT-031.
+     * Case: MDL-E2E-008.
      */
     public function test_findings_are_grouped_by_severity_and_empty_groups_are_omitted(): void {
         $this->resetAfterTest();

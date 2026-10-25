@@ -38,7 +38,13 @@ final class snapshot {
      * @var int Payload format version; part of {@see self::settings_hash()}. Bump it together with
      * {@see report::MATRIX_FORMAT} whenever a persisted payload changes shape.
      */
-    private const FORMAT = 4;
+    private const FORMAT = 5;
+
+    /**
+     * @var int Data revision of a row marked for rebuild: never a real course data revision (they
+     * start at 0 and only grow), so the row is never fresh again until it is rebuilt.
+     */
+    private const STALE_DATAREV = -1;
 
     /** @var int Longest custom-range span (inclusive days) computed inline; longer goes adhoc. */
     public const MAX_INLINE_CUSTOM_DAYS = 31;
@@ -606,6 +612,34 @@ final class snapshot {
         global $DB;
         $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         course_revision::delete($courseid);
+        self::$memo = [];
+    }
+
+    /**
+     * Mark the prepared views of one group for rebuild, leaving the course's other views alone
+     * (a group membership change). The rows stay servable as stale, exactly like rows whose data
+     * changed: the next view serves them labelled with their age and queues their rebuild.
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID.
+     * @return void
+     */
+    public static function invalidate_group(int $courseid, int $groupid): void {
+        global $DB;
+        $DB->set_field(self::TABLE, 'datarev', self::STALE_DATAREV, ['courseid' => $courseid, 'groupid' => $groupid]);
+        self::$memo = [];
+    }
+
+    /**
+     * Drop the prepared views of a deleted group.
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID.
+     * @return void
+     */
+    public static function purge_group(int $courseid, int $groupid): void {
+        global $DB;
+        $DB->delete_records(self::TABLE, ['courseid' => $courseid, 'groupid' => $groupid]);
         self::$memo = [];
     }
 

@@ -41,6 +41,11 @@ final class export_findings_labels_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
+    /**
+     * Findings export uses localized labels and capitalized causes.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_findings_export_uses_localized_labels_and_capitalized_causes(): void {
         global $DB, $PAGE;
         $this->resetAfterTest();

@@ -1,6 +1,6 @@
 # DataCurso Heatmap: technical reference
 
-This document is for developers and system administrators. It describes version 1.0.1 (`2026100501`). Every file reference points to that release. The resource measurements were taken on 1.0.0; see [Resource consumption](#resource-consumption) for why they still apply. Behaviour for teachers and administrators is described in [how-it-works.md](how-it-works.md).
+This document is for developers and system administrators. It describes version 1.0.2 (`2026102300`). The resource measurements were taken on 1.0.0 and have not been repeated on 1.0.2; see [Resource consumption](#resource-consumption). Behaviour for teachers and administrators is described in [how-it-works.md](how-it-works.md).
 
 [Leer en español](technical.es.md)
 
@@ -32,7 +32,7 @@ This document is for developers and system administrators. It describes version 
 - the course module is visible to the user and not being deleted (`lib.php:67`),
 - the consent gate allows the user (`lib.php:71`).
 
-The server passes `courseid`, `cmid`, `userid` (only to key the browser-side copy described below), `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php`).
+The server passes `courseid`, `cmid`, `chapterid` (on a book page, the chapter on screen: the one in the page address, or the first visible chapter the book opens on; 0 elsewhere), `userid` (only to key the browser-side copy described below), `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php`).
 
 **What it records** (`amd/src/tracker.js`): one summary per page visit, never a row per gesture. Clicks are not recorded.
 
@@ -41,6 +41,7 @@ The server passes `courseid`, `cmid`, `userid` (only to key the browser-side cop
 | `visitid` | Random UUID created when the page loads |
 | `seq` | Segment number within the visit, from 1 |
 | `cmid` | The activity of the page, or null |
+| `chapterid` | Only on a book chapter page: the chapter on screen |
 | `seconds` | Whole active seconds measured in this segment. Time accrues only while the page is visible and focused, until `idle` ms after the last interaction (scroll, pointer press, key, or mouse movement, counted at most once per second), and a segment holds at most 3600 |
 | `scroll` | Deepest point reached so far, as the percentage of the page that has been on screen (0 to 100), or null when it did not grow since the previous segment. A page that fits the viewport counts as 100 |
 | `frustration` | Only when the `frustration` type is enabled: at most 20 readings per segment, each a `rageclick` (3 or more clicks within 1000 ms on the same non-interactive element inside `#region-main`, value = burst size up to 50) or a `deadclick` (value 1), with an `element_kind` from a closed list |
@@ -87,16 +88,22 @@ The report never reads the standard log directly. It reads the plugin's aggregat
 
 ### (c) Gradebook
 
-Used for the high grade and at risk cohorts:
+Used for the high grades and at risk grade levels:
 
-- `classes/local/cohorts.php:50-81` reads the course grade item (`grade_items.itemtype = 'course'`) and `grade_grades.finalgrade`. The percentage is `(finalgrade - grademin) / (grademax - grademin) * 100`. Students with no final grade are in neither cohort.
+- `classes/local/cohorts.php:50-81` reads the course grade item (`grade_items.itemtype = 'course'`) and `grade_grades.finalgrade`. The percentage is `(finalgrade - grademin) / (grademax - grademin) * 100`. Students with no final grade are in neither level.
 - `classes/local/course_revision.php:298-326` stores a fingerprint of that grade item (its `timemodified` and `needsupdate`, plus `MAX(timemodified)` and `COUNT(id)` of its grades) for courses about to be prebuilt. A change marks the course's snapshots stale.
 
 ### (d) Policies tool (`tool_policy`)
 
 Read only when the consent switch is on (`classes/local/consent.php`). The plugin reads `tool_policy.currentversionid`, `tool_policy_acceptances.status` for that version (`consent.php:160-184`, `236-255`) and `tool_policy_versions.optional` for the status panel (`consent.php:274-300`). It observes `\tool_policy\event\acceptance_created` and `acceptance_updated` (`db/events.php:37-46`); a status 0 on the current version queues `consent_withdrawn_adhoc` (`classes/observer.php:90-107`).
 
-### (e) Submissions
+### (e) Quiz, lesson and H5P durations
+
+A book keeps time and scroll per chapter. The ingestor keeps a visit's `chapterid` only when it is a chapter of that visit's own book (anything else is stored as 0, the book as a whole), and the merge writes a chapter visit to the daily row of that chapter instead of the book's `chapterid` 0 row. Adding up an activity's daily rows therefore still gives its totals, and every report that groups by activity and user reads the same figures as before. The report matrix adds, for a book, its figures per chapter (`report.php`, `compute_chapters_multi()`), which the detail panel lists.
+
+The active time of quizzes, lessons and H5P activities comes from Moodle's own durations, not from the browser tracker (`aggregator.php`, `DURATION_MODULES` and `stage_durations()`). Each merge run adds, on the UTC day they ended, finished quiz attempts (`{quiz_attempts}`, state `finished`, `preview = 0`, `timefinish - timestart`), completed lesson timers (`{lesson_timer}`, `completed = 1`, `lessontime - starttime`) and H5P attempts (`{h5pactivity_attempts}`, `duration > 0`). One duration counts for at most one day. The browser estimate of those activities is left out, and the first run starts at the browser-log watermark, so no time is counted twice. Consent and availability apply as in the other stages.
+
+### (f) Submissions
 
 The "submitted without material" finding reads first submissions from `{assign_submission}` (status `submitted`, no team assignments) and `{quiz_attempts}` (state `finished`, `preview = 0`) (`classes/local/findings.php:775-830`).
 
@@ -145,8 +152,8 @@ All tables are created from `db/install.xml`. Only `logs`, `daily`, `intrecip` a
 
 | Table | One row is | Key columns | Retention | Written by | Read by |
 |---|---|---|---|---|---|
-| `local_datacurso_heatmap_logs` | One page visit, updated in place | `courseid`, `userid`, `cmid`, `visitid` (unique per user), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, merged counters, `timecreated`, `timemodified` (server times) | `retentiondays` (default 14) after the last update, only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
-| `local_datacurso_heatmap_daily` | One user, one course module (0 = course page), one UTC day | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; unique (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (default 365) | `aggregator` | report, findings, calendar trend, institutional build, follow-ups, privacy provider |
+| `local_datacurso_heatmap_logs` | One page visit, updated in place | `courseid`, `userid`, `cmid`, `chapterid` (book chapter, 0 = none), `visitid` (unique per user), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, merged counters, `timecreated`, `timemodified` (server times) | `retentiondays` (default 14) after the last update, only once merged | `ingestor` | `aggregator`, privacy provider, `purge_logs` |
+| `local_datacurso_heatmap_daily` | One user, one course module (0 = course page), one UTC day | `courseid`, `cmid`, `chapterid` (book chapter, 0 = the activity as a whole), `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; unique (`courseid`, `day`, `cmid`, `chapterid`, `userid`) | `aggretentiondays` (default 365) | `aggregator` | report, findings, calendar trend, institutional build, follow-ups, privacy provider |
 | `local_datacurso_heatmap_hourly` | One course or group, one closed UTC hour, with activity | `courseid`, `groupid` (0 = whole course), `hourstart`, `activeusers` | `aggretentiondays` | `aggregator` | 7x24 calendar |
 | `local_datacurso_heatmap_state` | One named value | `name` (unique), `value`. Names include `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Kept | aggregator, purge, digest, institutional | Same, health panel |
 | `local_datacurso_heatmap_snap` | One prebuilt view payload | `courseid`, `groupid`, `viewkey`, `variant` (timezone, or timezone and language for findings), window, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, refused above 1 MB), `builtat` | Custom-range rows: 1 day. Other teacher rows: deleted when the course was not viewed for 2 x `snapshotkeepdays`. `inst:*` rows: by the institutional build | `snapshot`, `snapshot_builder`, institutional builder | Report, exports, digest, institutional build |
@@ -221,7 +228,7 @@ Defaults come from `classes/local/config.php` and are the values `settings.php` 
 | `flushinterval` | 60 s | 5 to 300 | How often each open activity page sends a request |
 | `idletimeout` | 30 s | 5 to 600 | How long time keeps accruing after the last interaction |
 | `ratelimit` | 600 | 60 to 10000 | Events accepted per user per minute |
-| `tracktypes` | click, scroll, time | | Fewer types, fewer rows |
+| `tracktypes` | scroll, time (frustration off) | | Fewer types, smaller visit summaries |
 | `retentiondays` | 14 | 1 to 3650 | Size of the raw table |
 | `aggretentiondays` | 365 | 1 to 3650, not below `retentiondays` | Size of `daily`, `hourly` and the follow-up messages. Below 362 days, a purge that deletes daily rows marks every course's snapshots stale (`purge_logs.php:55`, `86-88`) |
 | `aggregatebatch` | 50000 | 1000 to 200000 | Rows read per merge batch |
@@ -237,13 +244,13 @@ Defaults come from `classes/local/config.php` and are the values `settings.php` 
 
 ### Environment and method
 
-All numbers in this section were measured on 1.0.0, not on 1.0.1. `git diff origin/main origin/fix/1.0.1 --stat` lists changes only in `classes/local/state.php` (a new helper), `classes/local/userdata.php`, `classes/privacy/provider.php`, `classes/output/report_page.php`, `classes/output/institutional_page.php`, the language files, `version.php`, `CHANGES.md` and tests. The tracker (`amd/`), the endpoints (`ajax/`), `ingestor.php`, `aggregator.php`, the snapshot classes and `db/` did not change. One difference touches a measured page: in 1.0.1 the report's freshness label reads `lastrun` from the state table (`state.php:102-105`), so a report page load in 1.0.1 may make one more DB read than the counts below show. They were not measured again.
+All numbers in this section were measured on 1.0.0. They have not been measured again on 1.0.2, which changed the tracker (one summary per page visit), the raw table (one row per visit, updated in place) and the merge (Moodle's own durations for quizzes, lessons and H5P). The raw row counts and sizes below therefore describe 1.0.0; a measurement of 1.0.2 is pending.
 
 The measurements were taken on 4 October 2026 on one isolated test stack, with the 1.0.0 release ZIP (SHA-256 `e7022b34b655434b8f95867b1fb66a722c52a2eb473038b622dff924c1a13a95`, same plugin code as `main@2e5043f`):
 
 - Moodle 5.1.7+ (Build 20260928), PHP 8.3.35, PostgreSQL 16.15, nginx and php-fpm in Docker on WSL2, host with 12 vCPU and 32 GB RAM.
 - Fresh database for each phase, plugin installed with its defaults.
-- Seeded courses with 5 pages and 30 or 300 students. For each student: 80 synthetic raw rows inserted directly into the logs table (60 `time`, 5 `scroll`, 15 `click`) with timestamps spread over a 2-hour window ending 1 hour before the run, and one real `\mod_page\event\course_module_viewed` event per page, written by the standard log store and then moved into the same window.
+- Seeded courses with 5 pages and 30 or 300 students. For each student: 80 synthetic raw rows inserted directly into the 1.0.0 logs table (60 time, 5 scroll and 15 click rows) with timestamps spread over a 2-hour window ending 1 hour before the run, and one real `\mod_page\event\course_module_viewed` event per page, written by the standard log store and then moved into the same window.
 - Aggregation measured with `aggregator::run()` (the call `aggregate_task` makes) and Moodle's `$DB` read and write counters. HTTP measured with `curl` against the stack, logged in as a seeded student or teacher. Page queries and time come from Moodle's performance footer (`perfdebug = 15`).
 - Table sizes from PostgreSQL `pg_relation_size` and `pg_indexes_size`, right after the inserts and the merge, without a `VACUUM`.
 
@@ -286,7 +293,7 @@ This was not observed in a real browser.
 
 ### Raw rows per student-hour
 
-Derived from the code: per segment, at most one `time` row and at most one `scroll` row (only when the depth went up), plus, if enabled, one row per rage burst or dead click. Clicks add no rows. A segment is sealed at each backup send (every 60 s by default) only when something new was measured, and on leaving the page, so one hour of continuous activity on one page gives at most 60 `time` rows and 60 `scroll` rows, and a short visit gives one of each. The 80 rows per student-hour used in the measurements are a synthetic mix, not a measurement of real students.
+Derived from the 1.0.2 code: the raw table holds one row per page visit, updated in place as its segments arrive (see [Database tables](#database-tables)), so one hour of continuous activity on one page is one row, and every new page visit adds one. Clicks add no rows. The 80 rows per student-hour used in the measurements are the 1.0.0 synthetic mix, not a measurement of real students, so the storage estimate below follows the 1.0.0 row layout and may not match 1.0.2.
 
 ### Storage estimate
 
@@ -301,7 +308,7 @@ daily     <= students x activities touched per UTC day x days kept x 513 B
                                                          every activity every day for a year)
 ```
 
-`hourly` holds at most one row per course per active hour, plus one per group with active members. Its row size was not measured with enough rows to give a figure. `snap` holds 10 rows per viewed course for the default bundle, plus rows for other groups, cohorts and custom ranges that teachers open. The measured payloads were 4644 and 4728 bytes for a 5-page course; payloads carry one entry per activity, so they grow with the number of activities.
+`hourly` holds at most one row per course per active hour, plus one per group with active members. Its row size was not measured with enough rows to give a figure. `snap` holds 10 rows per viewed course for the default bundle, plus rows for other groups, grade levels and custom ranges that teachers open. The measured payloads were 4644 and 4728 bytes for a 5-page course; payloads carry one entry per activity, so they grow with the number of activities.
 
 ### Earlier measurement of the institutional view (0.10.0)
 
@@ -349,4 +356,4 @@ Both 1.0.0 and 1.0.1 passed the release matrix on the four combinations below. E
 | 4.5.14+ | PostgreSQL 14 | 8.1 |
 | 5.1.7+ | MariaDB 10.11 | 8.4 |
 
-No other combination has been tested.
+No other combination has been tested. 1.0.2 has not been run through this matrix yet.

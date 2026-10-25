@@ -56,6 +56,11 @@ final class institutional_exported_event_test extends \advanced_testcase {
         $this->assertSame(\core\event\base::LEVEL_OTHER, $event->edulevel);
     }
 
+    /**
+     * Event fires at the category context with categoryid and format.
+     *
+     * Case: MDL-INT-034.
+     */
     public function test_event_fires_at_the_category_context_with_categoryid_and_format(): void {
         $this->setAdminUser();
         $category = $this->getDataGenerator()->create_category();
@@ -75,6 +80,8 @@ final class institutional_exported_event_test extends \advanced_testcase {
     /**
      * Triangulation: categoryid 0 (the whole site) fires at the system context, never a
      * non-existent category-0 coursecat context.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_site_wide_export_fires_at_the_system_context(): void {
         $this->setAdminUser();

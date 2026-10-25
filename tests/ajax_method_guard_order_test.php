@@ -81,6 +81,10 @@ final class ajax_method_guard_order_test extends \advanced_testcase {
     /**
      * The 405 response body and headers stay unchanged.
      *
+     * Case: MDL-INT-005.
+     * Case: MDL-CTR-001.
+     * Case: MDL-CTR-003.
+     *
      * @dataProvider endpoint_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('endpoint_provider')]

@@ -34,6 +34,12 @@ final class export_request_test extends \advanced_testcase {
         snapshot::reset_request_state();
     }
 
+    /**
+     * Denied without capability.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-INT-038.
+     */
     public function test_denied_without_capability(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -45,6 +51,11 @@ final class export_request_test extends \advanced_testcase {
         request::handle($course, 'map', 'xlsx');
     }
 
+    /**
+     * Denied for foreign group redirects with notice.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_denied_for_foreign_group_redirects_with_notice(): void {
         global $DB;
         $this->resetAfterTest();
@@ -60,6 +71,12 @@ final class export_request_test extends \advanced_testcase {
         $this->assertSame(\core\output\notification::NOTIFY_WARNING, $result['level']);
     }
 
+    /**
+     * Successful xlsx export produces a real file and fires the event.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-E2E-009.
+     */
     public function test_successful_xlsx_export_produces_a_real_file_and_fires_the_event(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -89,6 +106,12 @@ final class export_request_test extends \advanced_testcase {
         $this->assertSame((int) $course->id, (int) $reportevents[0]->courseid);
     }
 
+    /**
+     * Successful pdf export produces a real pdf file.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-E2E-009.
+     */
     public function test_successful_pdf_export_produces_a_real_pdf_file(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -105,6 +128,11 @@ final class export_request_test extends \advanced_testcase {
         $this->assertStringStartsWith('%PDF', $bytes);
     }
 
+    /**
+     * Filename carries the compare range only for the compare tab.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_filename_carries_the_compare_range_only_for_the_compare_tab(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -116,5 +144,24 @@ final class export_request_test extends \advanced_testcase {
 
         $compareresult = request::handle($course, 'compare', 'xlsx');
         $this->assertStringContainsString('-vs-', $compareresult['filename']);
+    }
+
+    /**
+     * When the view is still being prepared the download goes back to the report with "This view
+     * is still being prepared. Try downloading it again in a moment.".
+     *
+     * Case: MDL-INT-031.
+     */
+    public function test_download_of_a_view_still_being_prepared_returns_to_the_report(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+
+        $result = request::handle($course, 'map', 'xlsx');
+
+        $this->assertArrayHasKey('redirect', $result);
+        $this->assertSame(get_string('export:pending', 'local_datacurso_heatmap'), $result['message']);
+        $this->assertStringContainsString('/local/datacurso_heatmap/view.php', $result['redirect']->out(false));
     }
 }

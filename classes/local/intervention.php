@@ -119,6 +119,8 @@ final class intervention {
      * @param int $start Inclusive Unix timestamp for the criterion's own lookback window.
      * @param int $end Exclusive Unix timestamp.
      * @param int $groupid Requested group id; 0 = every group the teacher can access.
+     * @param string $cohort Grade level of the map ('all', 'high' or 'risk'): only its students
+     *      are listed, the same ones the button counts.
      * @return array{id:int,fullname:string}[] Candidates, sorted by full name.
      */
     public static function candidates(
@@ -127,7 +129,8 @@ final class intervention {
         string $criterion,
         int $start,
         int $end,
-        int $groupid = 0
+        int $groupid = 0,
+        string $cohort = 'all'
     ): array {
         self::require_intervene($course->id);
         self::validate_criterion($criterion);
@@ -153,6 +156,9 @@ final class intervention {
         }
 
         $userids = self::match_criterion($course, $cmid, $criterion, $start, $end, $filter['groupid']);
+        if ($userids && $cohort !== 'all') {
+            $userids = self::in_cohort($course->id, $filter['groupid'], $cohort, $userids);
+        }
         if (!$userids) {
             return [];
         }
@@ -165,6 +171,27 @@ final class intervention {
         }
         usort($out, fn(array $left, array $right): int => strcoll($left['fullname'], $right['fullname']));
         return $out;
+    }
+
+    /**
+     * Keep only the students of one grade level, exactly as the map computes it: nobody when the
+     * levels are unavailable or the level is hidden under the minimum group size.
+     *
+     * @param int $courseid Course id.
+     * @param int $groupid Resolved group id.
+     * @param string $cohort 'high' or 'risk'.
+     * @param int[] $userids Students matching the criterion.
+     * @return int[]
+     */
+    private static function in_cohort(int $courseid, int $groupid, string $cohort, array $userids): array {
+        if (!in_array($cohort, ['high', 'risk'], true)) {
+            throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
+        }
+        $buckets = cohorts::compute($courseid, $groupid);
+        if (!$buckets['available'] || $buckets[$cohort]['suppressed']) {
+            return [];
+        }
+        return array_values(array_intersect($userids, $buckets[$cohort]['userids']));
     }
 
     /**

@@ -106,6 +106,8 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
 
     /**
      * Delete: only untrackable users' rows go, in every course, and the done flag is set.
+     *
+     * Case: MDL-INT-016.
      */
     public function test_purges_untrackable_only_and_sets_done(): void {
         $this->resetAfterTest();
@@ -120,6 +122,8 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
 
     /**
      * Out of time after the first course: it requeues itself from the next course on.
+     *
+     * Case: MDL-INT-016.
      */
     public function test_requeues_on_deadline(): void {
         $this->resetAfterTest();
@@ -143,6 +147,8 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
 
     /**
      * keep, pending, switch off or already done: nothing is deleted.
+     *
+     * Case: MDL-INT-016.
      */
     public function test_noop_states(): void {
         $this->resetAfterTest();
@@ -168,6 +174,8 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
 
     /**
      * A policy that is not usable (no current version) never triggers a purge.
+     *
+     * Case: MDL-INT-016.
      */
     public function test_noop_when_policy_not_ready(): void {
         $this->resetAfterTest();
@@ -178,5 +186,53 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
         (new consent_legacy_purge_adhoc())->execute();
 
         $this->assertSame(4, $this->rows($silent));
+    }
+
+    /**
+     * A "Delete existing data" choice always ends: when the policy stopped being valid before the
+     * cron ran, the card shows the deletion as pending, and fixing the policy and saving Delete
+     * again completes the deletion.
+     *
+     * Case: MDL-INT-016.
+     */
+    public function test_delete_choice_completes_after_the_policy_was_invalid_when_cron_ran(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+        [$accepted, $silent] = $this->scenario('pending');
+        $policyid = (int) get_config('local_datacurso_heatmap', 'consentpolicyid');
+        $versionid = (int) \tool_policy\api::get_current_versions_ids()[$policyid];
+        $setting = new \local_datacurso_heatmap\admin\setting_consent_legacy(
+            'local_datacurso_heatmap/consentlegacy',
+            'Existing data',
+            'desc'
+        );
+        $_POST['s_local_datacurso_heatmap_consentlegacy_confirm'] = '1';
+        $this->assertSame('', $setting->write_setting('delete'));
+
+        // The policy becomes invalid (no longer optional) before the cron runs: the queued purge
+        // cannot delete anything.
+        $DB->set_field('tool_policy_versions', 'optional', 0, ['id' => $versionid]);
+        consent::reset_cache();
+        $this->assertSame('notoptional', consent::policy_state());
+        $this->runAdhocTasks(consent_legacy_purge_adhoc::class);
+        $this->assertSame(4, $this->rows($silent));
+        $this->assertStringContainsString(
+            get_string('setting:consent:legacy:deletepending', 'local_datacurso_heatmap'),
+            $setting->output_html('delete'),
+            'the card must show that the deletion is pending'
+        );
+
+        // The administrator fixes the policy and saves Delete again.
+        $DB->set_field('tool_policy_versions', 'optional', 1, ['id' => $versionid]);
+        consent::reset_cache();
+        $this->assertSame('ok', consent::policy_state());
+        $this->assertSame('', $setting->write_setting('delete'));
+        unset($_POST['s_local_datacurso_heatmap_consentlegacy_confirm']);
+        $this->runAdhocTasks(consent_legacy_purge_adhoc::class);
+
+        $this->assertSame(0, $this->rows($silent), 'the deletion the administrator chose must complete');
+        $this->assertSame(4, $this->rows($accepted));
+        $this->assertGreaterThan(0, (int) get_config('local_datacurso_heatmap', 'consentlegacydone'));
     }
 }

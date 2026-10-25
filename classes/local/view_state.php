@@ -354,7 +354,8 @@ final class view_state {
      * @param string $from Requested "from" date (already defaulted from the legacy param upstream).
      * @param string $to Requested "to" date (already defaulted from the legacy param upstream).
      * @param int $maxdays Longest span (inclusive days) this tab allows.
-     * @return array{dates: array, error: string} {@see report::date_filters()} result plus an error
+     * @return array{dates: array, error: string} {@see report::date_filters()} result (with
+     *              `invalid` set when the request was replaced by the default) plus an error
      *              string (empty when the range was valid).
      */
     private static function dates(string $from, string $to, int $maxdays): array {
@@ -362,7 +363,7 @@ final class view_state {
             return ['dates' => report::date_filters($from, $to, $maxdays), 'error' => ''];
         } catch (\moodle_exception $exception) {
             return [
-                'dates' => report::date_filters('', '', $maxdays),
+                'dates' => report::date_filters('', '', $maxdays) + ['invalid' => true],
                 'error' => get_string('invaliddates', 'local_datacurso_heatmap'),
             ];
         }

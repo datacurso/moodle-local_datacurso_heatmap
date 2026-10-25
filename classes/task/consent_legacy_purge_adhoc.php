@@ -33,7 +33,9 @@ use local_datacurso_heatmap\local\userdata;
  *
  * Every run re-checks that the gate is on, the choice is still "delete" and the policy resolves
  * ({@see consent::policy_state()} is ok): an unusable policy in required mode would otherwise
- * reject everyone and erase everything.
+ * reject everyone and erase everything. While the gate or the policy is not usable the confirmed
+ * deletion stays pending: the run queues a copy that tries again an hour later, and saving
+ * "Delete" again on the Privacy tab brings it forward.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -42,6 +44,9 @@ use local_datacurso_heatmap\local\userdata;
 class consent_legacy_purge_adhoc extends \core\task\adhoc_task {
     /** @var int Default time budget per run, in seconds. */
     private const TIMELIMIT = 60;
+
+    /** @var int Delay before a deferred deletion tries again, in seconds. */
+    private const RETRYDELAY = HOURSECS;
 
     /** @var int Time budget of this run, in seconds. */
     private int $timelimit = self::TIMELIMIT;
@@ -73,14 +78,15 @@ class consent_legacy_purge_adhoc extends \core\task\adhoc_task {
     public function execute(): void {
         consent::reset_cache();
         population::reset_cache();
-        if (!consent::is_active() || config::consent_legacy() !== 'delete' || config::consent_legacy_done() > 0) {
-            return;
-        }
-        if (consent::policy_state() !== 'ok') {
+        if (config::consent_legacy() !== 'delete' || config::consent_legacy_done() > 0) {
             return;
         }
         $data = (object) $this->get_custom_data();
         $after = (int) ($data->after ?? 0);
+        if (!consent::is_active() || consent::policy_state() !== 'ok') {
+            $this->defer($after);
+            return;
+        }
         $deadline = time() + $this->timelimit;
 
         $courseids = userdata::courses_with_data($after);
@@ -95,5 +101,22 @@ class consent_legacy_purge_adhoc extends \core\task\adhoc_task {
             }
         }
         set_config('consentlegacydone', time(), 'local_datacurso_heatmap');
+    }
+
+    /**
+     * Keep a confirmed deletion pending while the gate or the policy is not usable: queue a copy
+     * that tries again later (saving "Delete" again brings it forward).
+     *
+     * @param int $after Last fully purged course id, 0 to start from the first course.
+     * @return void
+     */
+    private function defer(int $after): void {
+        $next = new consent_legacy_purge_adhoc();
+        if ($after > 0) {
+            $next->set_custom_data(['after' => $after]);
+        }
+        $next->set_next_run_time(time() + self::RETRYDELAY);
+        // Plain queue: a reschedule would match this very run's record, which is deleted on completion.
+        \core\task\manager::queue_adhoc_task($next);
     }
 }

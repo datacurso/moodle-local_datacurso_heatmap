@@ -51,8 +51,12 @@ final class unavailable_notice implements \renderable, \templatable {
             'body' => get_string('notavailable:body', 'local_datacurso_heatmap'),
         ];
         if ($this->canconfigure) {
-            $context['settingsurl'] = (new \moodle_url('/admin/settings.php', ['section' => 'local_datacurso_heatmap']))
-                ->out(false);
+            // The fragment makes Boost's tabbed settings page open the Availability tab.
+            $context['settingsurl'] = (new \moodle_url(
+                '/admin/settings.php',
+                ['section' => 'local_datacurso_heatmap'],
+                'local_datacurso_heatmap_availability'
+            ))->out(false);
         }
         return $context;
     }

@@ -185,7 +185,9 @@ final class institutional_page implements \renderable, \templatable {
     private function kpis_context(array $kpis): array {
         return [
             'participation' => $kpis['participation'],
+            'participationpct' => self::percent_number($kpis['participation']),
             'meanreach' => $kpis['meanreach'],
+            'meanreachpct' => self::percent_number($kpis['meanreach']),
             'noactivity' => $kpis['noactivity'],
             'cold' => $kpis['cold'],
             'cms' => $kpis['cms'],
@@ -199,6 +201,17 @@ final class institutional_page implements \renderable, \templatable {
                 'meanreachtext' => self::trend_points((float) $kpis['trend']['meanreach']),
             ],
         ];
+    }
+
+    /**
+     * A percentage number with one decimal and the decimal separator of the user's language, like
+     * the trend ("66,7" in Spanish, "66.7" in English); null stays null (few data).
+     *
+     * @param float|null $value Percentage.
+     * @return string|null
+     */
+    private static function percent_number(?float $value): ?string {
+        return $value === null ? null : format_float($value, 1);
     }
 
     /**
@@ -365,6 +378,7 @@ final class institutional_page implements \renderable, \templatable {
             'population' => $aggregable ? (int) $data['population'] : null,
             'activeusers' => $aggregable ? (int) $data['activeusers'] : null,
             'reachpct' => $aggregable ? $data['reachpct'] : null,
+            'reachpcttext' => $aggregable ? self::percent_number((float) $data['reachpct']) : null,
             'coldcount' => $aggregable ? (int) $data['coldcount'] : null,
         ];
     }

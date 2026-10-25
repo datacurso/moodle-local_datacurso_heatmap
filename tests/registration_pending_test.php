@@ -74,6 +74,8 @@ final class registration_pending_test extends \advanced_testcase {
     /**
      * Institutional view: the capability is registered in exactly one file, at category level,
      * read-only and granted to the manager archetype only.
+     *
+     * Case: MDL-INT-038.
      */
     public function test_institutional_capability_registered_once(): void {
         $dir = __DIR__ . '/../db/';
@@ -139,6 +141,8 @@ final class registration_pending_test extends \advanced_testcase {
 
     /**
      * The provider is registered in exactly one file, with viewreport and permitted defaults.
+     *
+     * Case: MDL-INT-029.
      */
     public function test_provider_registered_once(): void {
         $dir = __DIR__ . '/../db/';
@@ -158,6 +162,8 @@ final class registration_pending_test extends \advanced_testcase {
 
     /**
      * The scheduled task is registered in exactly one file, weekly on Monday, non-blocking.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_task_registered_once(): void {
         $dir = __DIR__ . '/../db/';

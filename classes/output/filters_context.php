@@ -153,6 +153,14 @@ final class filters_context {
         $clampednotice = $rangeclamped
             ? get_string('period:rangeclamped', 'local_datacurso_heatmap', $dates['maxdays'] ?? 0)
             : '';
+        // An invalid request was replaced by the tab default: say so instead of changing it silently.
+        if (!empty($dates['invalid'])) {
+            $rangeclamped = true;
+            $clampednotice = get_string('period:invaliddates', 'local_datacurso_heatmap', (object) [
+                'days' => (int) round(($dates['end'] - $dates['start']) / DAYSECS),
+                'max' => (int) ($dates['maxdays'] ?? 0),
+            ]);
+        }
 
         return [
             'periodpresets' => $periodpresets,

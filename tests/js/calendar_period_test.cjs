@@ -1,6 +1,7 @@
 /* H19: the calendar is named for what it shows (activity per hour, one row per date), and hours
    before the kept data read "outside the available period" instead of "no data". */
 'use strict';
+// Cases: MDL-UNIT-030.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

@@ -91,6 +91,41 @@ final class population {
     }
 
     /**
+     * SQL true when a course has at least one student: an active enrolment of a user who holds,
+     * in the course, a role that allows tracking. Cheap enough for every course of a list, at the
+     * price of ignoring permission overrides (the computed status, from the real population, has
+     * the final word once the course has data). Kept here, next to the rest of the population
+     * rules, so the institutional view never reads role assignments itself.
+     *
+     * @param string $alias Course table alias.
+     * @return array{0:string,1:array} [SQL fragment, named params].
+     */
+    public static function has_students_sql(string $alias): array {
+        global $DB;
+        $roleids = array_keys(get_roles_with_capability('local/datacurso_heatmap:track', CAP_ALLOW, \context_system::instance()));
+        if (!$roleids) {
+            return ['1 = 0', []];
+        }
+        [$rolesql, $params] = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED, 'instquickrole');
+        $now = time();
+        $sql = "EXISTS (SELECT 1
+                          FROM {enrol} qe
+                          JOIN {user_enrolments} que ON que.enrolid = qe.id
+                          JOIN {context} qctx ON qctx.instanceid = qe.courseid AND qctx.contextlevel = :instquickctxlevel
+                          JOIN {role_assignments} qra ON qra.contextid = qctx.id AND qra.userid = que.userid
+                         WHERE qe.courseid = $alias.id AND qe.status = :instquickenrol AND que.status = :instquickactive
+                               AND que.timestart <= :instquicknow1 AND (que.timeend = 0 OR que.timeend > :instquicknow2)
+                               AND qra.roleid $rolesql)";
+        return [$sql, $params + [
+            'instquickctxlevel' => CONTEXT_COURSE,
+            'instquickenrol' => ENROL_INSTANCE_ENABLED,
+            'instquickactive' => ENROL_USER_ACTIVE,
+            'instquicknow1' => $now,
+            'instquicknow2' => $now,
+        ]];
+    }
+
+    /**
      * Compute the trackable population for one (courseid, groupid) pair.
      *
      * A courseid can legitimately reach here for a course that no longer exists — raw

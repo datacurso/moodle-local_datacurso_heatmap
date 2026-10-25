@@ -15,6 +15,7 @@
    DOM-containment `querySelector`. Mirrors filters_test.cjs's own fixture conventions (plain
    objects, no real DOM). */
 'use strict';
+// Cases: MDL-UNIT-035.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

@@ -28,13 +28,13 @@
         "refreshurl": "/local/datacurso_heatmap/ajax/refresh.php",
         "sesskey": "example",
         "courseid": 2,
+        "legenddirection": "better",
+        "legendworse": false,
         "logstorepartial": false,
         "analysissubmitted": false,
         "analysis": "",
         "formurl": "/local/datacurso_heatmap/view.php",
-        "from": "2026-08-27",
-        "to": "2026-09-25",
-        "groupid": 0,
+        "analysisfields": [{"name": "mapfrom", "value": "2026-08-27"}, {"name": "metric", "value": "alcance"}],
         "mapfilters": {"tabname": "map",
             "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map&sesskey=example", "exportdisabled": false}
     }
@@ -76,9 +76,11 @@
 
     {{! Do not write two closing curly braces in a row in this comment, or Mustache ends it early.
         The analysis result is escaped, so a provider response cannot inject HTML. The request form
-        posts the dates and group of the map tab, because the analysis covers the whole course. }}
-    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-sidebar-legend" data-region="sidebar-legend">
+        posts the filters of every tab, so the reloaded report keeps them, and the browser reopens
+        the active tab. }}
+    <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-sidebar-legend" data-region="sidebar-legend" data-direction="{{legenddirection}}">
         {{> local_datacurso_heatmap/legend}}
+        <p class="local-datacurso-heatmap-legend-direction small mb-1" data-region="legend-direction"{{^legendworse}} hidden{{/legendworse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>
         <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
     </section>
 
@@ -99,11 +101,11 @@
         data-region="analysis-section" aria-labelledby="datacurso-heatmap-analysis-heading">
         <h3 id="datacurso-heatmap-analysis-heading" class="h6">{{#str}}analysisheading, local_datacurso_heatmap{{/str}}</h3>
         <p class="small text-muted local-datacurso-heatmap-analysis-explain">{{#str}}analysisexplain, local_datacurso_heatmap{{/str}}</p>
-        <form action="{{formurl}}" method="post">
+        <form action="{{formurl}}" method="post" data-region="analysis-form">
             <input type="hidden" name="courseid" value="{{courseid}}">
-            <input type="hidden" name="from" value="{{from}}">
-            <input type="hidden" name="to" value="{{to}}">
-            <input type="hidden" name="groupid" value="{{groupid}}">
+            {{#analysisfields}}
+                <input type="hidden" name="{{name}}" value="{{value}}">
+            {{/analysisfields}}
             <input type="hidden" name="sesskey" value="{{sesskey}}">
             <input type="hidden" name="analysis" value="1">
             <button type="submit" class="btn btn-outline-primary btn-sm">{{#str}}analysisbutton, local_datacurso_heatmap{{/str}}</button>

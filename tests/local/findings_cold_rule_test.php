@@ -41,6 +41,8 @@ final class findings_cold_rule_test extends \advanced_testcase {
 
     /**
      * A cm at or below 25% of the median is cold; the pct is returned unrounded.
+     *
+     * Case: MDL-UNIT-032.
      */
     public function test_flags_cms_at_or_below_a_quarter_of_the_median(): void {
         $this->resetAfterTest();
@@ -52,6 +54,8 @@ final class findings_cold_rule_test extends \advanced_testcase {
 
     /**
      * Exactly 25% is still cold (the rule skips only pct > 25), and the order follows the input.
+     *
+     * Case: MDL-UNIT-032.
      */
     public function test_boundary_is_inclusive_and_order_is_stable(): void {
         $this->resetAfterTest();
@@ -84,6 +88,8 @@ final class findings_cold_rule_test extends \advanced_testcase {
 
     /**
      * A population under k never flags anything.
+     *
+     * Case: MDL-UNIT-032.
      */
     public function test_population_under_k_is_empty(): void {
         $this->resetAfterTest();
@@ -95,6 +101,9 @@ final class findings_cold_rule_test extends \advanced_testcase {
     /**
      * Golden parity: the teacher findings' cold entries are exactly what they were before the
      * extraction (values captured from the pre-change rule on this same fixture).
+     *
+     * Case: MDL-UNIT-032.
+     * Case: MDL-INT-026.
      */
     public function test_findings_cold_output_is_unchanged(): void {
         $this->resetAfterTest();

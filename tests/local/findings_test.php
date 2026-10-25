@@ -50,6 +50,8 @@ final class findings_test extends \advanced_testcase {
      * `{$a}` (a scalar), and the call site must pass `round($median)` directly, not an object with
      * a `->pct` property — passing an object there would literally print "{$a->pct}%" instead of
      * a number, since Moodle's get_string() does not resolve object property access inside `{$a}`.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_low_scroll_uses_every_students_maxscroll_for_the_median(): void {
         $this->resetAfterTest();
@@ -89,6 +91,9 @@ final class findings_test extends \advanced_testcase {
      * H31/R38: every rule maps "how far past its own threshold" to the same tiers (info just past,
      * warn at 1.5x, high at 2x). A trend that just reaches 20pp is info, not high.
      *
+     * Case: MDL-UNIT-032.
+     * Case: MDL-INT-026.
+     *
      * @dataProvider trend_severity_provider
      * @param int $reachedafter Students (of 10) who reached the activity in the second range.
      * @param string $expected Expected severity.
@@ -126,6 +131,9 @@ final class findings_test extends \advanced_testcase {
     /**
      * H08: a trend finding names the two ranges it compares, so it never contradicts a detail panel
      * that shows another period.
+     *
+     * Case: MDL-UNIT-031.
+     * Case: MDL-INT-026.
      */
     public function test_trend_text_names_both_ranges(): void {
         global $DB;
@@ -172,6 +180,8 @@ final class findings_test extends \advanced_testcase {
      * A high per-student median scroll depth never fires the finding, whether or not the query
      * correctly keeps every student's row -- this is the companion "should stay quiet" case for
      * the collapse-bug regression above.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_low_scroll_silent_when_median_meets_threshold(): void {
         $this->resetAfterTest();
@@ -229,6 +239,8 @@ final class findings_test extends \advanced_testcase {
      * Companion to {@see self::test_low_scroll_skips_activity_with_zero_recorded_scroll_rows()}:
      * students with no real scroll sample must not count toward the k-anonymity floor either, and
      * must never be folded into the median once enough OTHER students do have real data.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_low_scroll_ignores_no_data_students_for_both_k_anonymity_and_median(): void {
         $this->resetAfterTest();
@@ -312,6 +324,8 @@ final class findings_test extends \advanced_testcase {
      * reach, per the same reach/frustrationreach distinction fixed elsewhere) and
      * asserts the rendered message uses `local_datacurso_heatmap\local\report::format_duration()`'s
      * explicit zero-duration string, never the word "now".
+     *
+     * Case: MDL-INT-026.
      */
     public function test_cohort_gap_zero_second_average_never_reads_as_now(): void {
         global $DB;
@@ -359,6 +373,9 @@ final class findings_test extends \advanced_testcase {
      *
      * One activity in section 1: the student reached it in the prior (yesterday) window but not
      * at all in the current (today) window, a 100pp drop, well past SECTION_DROP_PP (40).
+     *
+     * Case: MDL-INT-026.
+     * Case: MDL-UNIT-031.
      */
     public function test_section_drop_carries_sectionid_and_cmid_zero(): void {
         global $DB;
@@ -499,6 +516,8 @@ final class findings_test extends \advanced_testcase {
      * real data. This end-to-end test seeds RAW rageclick events (not the daily table directly,
      * unlike {@see self::insert_daily_scroll()}) and runs the real aggregator, proving the whole
      * chain now works: raw log -> aggregator::stage_raw() -> daily.rageclicks -> this finding.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_high_frustration_fires_once_aggregated_from_raw_events(): void {
         global $DB;
@@ -545,6 +564,8 @@ final class findings_test extends \advanced_testcase {
      * students), giving 18/5 = 3.6 instead — both cross HIGH_FRUSTRATION_AVG's threshold, so this
      * assertion is on the exact averaged value, not merely whether the finding fires, to catch the
      * regression precisely.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_high_frustration_denominator_counts_frustration_only_students(): void {
         global $DB;

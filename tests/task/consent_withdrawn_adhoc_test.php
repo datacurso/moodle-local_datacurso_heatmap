@@ -96,6 +96,9 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
 
     /**
      * A declined user's data goes in every course; other users stay; datarev is bumped.
+     *
+     * Case: MDL-INT-015.
+     * Case: MDL-E2E-004.
      */
     public function test_deletes_in_every_course(): void {
         global $DB;
@@ -125,6 +128,8 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
 
     /**
      * A user who only SENT an intervention in a course is anonymised there on withdrawal.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_withdrawal_anonymises_a_sender_only_course(): void {
         global $DB;
@@ -146,6 +151,8 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
 
     /**
      * deleteonwithdrawal = 0: data is kept, snapshots are only invalidated.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_keep_only_invalidates(): void {
         global $DB;
@@ -168,6 +175,8 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
 
     /**
      * Re-accepted before cron ran: nothing is deleted.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_reaccept_race_is_noop(): void {
         $this->resetAfterTest();
@@ -186,6 +195,8 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
 
     /**
      * Switched off after queueing: nothing is deleted.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_switch_off_is_noop(): void {
         $this->resetAfterTest();

@@ -80,6 +80,7 @@ function local_datacurso_heatmap_inject_tracker(): void {
     $PAGE->requires->js_call_amd('local_datacurso_heatmap/tracker', 'init', [[
         'courseid' => (int)$COURSE->id,
         'cmid' => (int)$cm->id,
+        'chapterid' => local_datacurso_heatmap_book_chapter($cm),
         // Only keys the browser-side copy of unsent summaries; the server never trusts it.
         'userid' => (int)$USER->id,
         'sesskey' => sesskey(),
@@ -88,6 +89,29 @@ function local_datacurso_heatmap_inject_tracker(): void {
         'idle' => \local_datacurso_heatmap\local\config::idle_timeout() * 1000,
         'types' => $types,
     ]]);
+}
+
+/**
+ * The book chapter on screen, so the tracker can keep time and scroll per chapter.
+ *
+ * mod/book/view.php names the chapter in the page address; without one it opens the first
+ * chapter the student can see, in book order.
+ *
+ * @param cm_info $cm Activity of the current page.
+ * @return int Chapter id, 0 when the page is not a book chapter.
+ */
+function local_datacurso_heatmap_book_chapter(cm_info $cm): int {
+    global $DB, $PAGE;
+
+    if ($cm->modname !== 'book' || $PAGE->pagetype !== 'mod-book-view') {
+        return 0;
+    }
+    $chapterid = (int) $PAGE->url->get_param('chapterid');
+    if ($chapterid) {
+        return $chapterid;
+    }
+    $first = $DB->get_records('book_chapters', ['bookid' => $cm->instance, 'hidden' => 0], 'pagenum ASC', 'id', 0, 1);
+    return $first ? (int) array_key_first($first) : 0;
 }
 
 /**

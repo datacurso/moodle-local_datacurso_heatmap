@@ -1,6 +1,6 @@
 # DataCurso Heatmap: referencia técnica
 
-Este documento es para desarrolladores y administradores de sistemas. Describe la versión 1.0.1 (`2026100501`). Todas las referencias a archivos apuntan a esa versión. Las mediciones de recursos se tomaron con la 1.0.0; en [Consumo de recursos](#consumo-de-recursos) se explica por qué siguen valiendo. El comportamiento para docentes y administradores está en [how-it-works.es.md](how-it-works.es.md).
+Este documento es para desarrolladores y administradores de sistemas. Describe la versión 1.0.2 (`2026102300`). Las mediciones de recursos se tomaron con la 1.0.0 y no se repitieron con la 1.0.2; consulte [Consumo de recursos](#consumo-de-recursos). El comportamiento para docentes y administradores está en [how-it-works.es.md](how-it-works.es.md).
 
 [Read in English](technical.md)
 
@@ -32,7 +32,7 @@ Este documento es para desarrolladores y administradores de sistemas. Describe l
 - el módulo es visible para el usuario y no se está borrando (`lib.php:67`),
 - el control de consentimiento permite al usuario (`lib.php:71`).
 
-El servidor pasa `courseid`, `cmid`, `userid` (solo para identificar la copia en el navegador que se describe abajo), `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php`).
+El servidor pasa `courseid`, `cmid`, `chapterid` (en la página de un libro, el capítulo en pantalla: el de la dirección de la página o el primer capítulo visible con el que abre el libro; 0 en las demás), `userid` (solo para identificar la copia en el navegador que se describe abajo), `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php`).
 
 **Qué registra** (`amd/src/tracker.js`): un resumen por visita a la página, nunca una fila por gesto. Los clics no se registran.
 
@@ -41,6 +41,7 @@ El servidor pasa `courseid`, `cmid`, `userid` (solo para identificar la copia en
 | `visitid` | UUID aleatorio creado al cargar la página |
 | `seq` | Número de segmento dentro de la visita, desde 1 |
 | `cmid` | La actividad de la página, o nulo |
+| `chapterid` | Solo en la página de un capítulo de libro: el capítulo en pantalla |
 | `seconds` | Segundos activos enteros medidos en este segmento. El tiempo se acumula solo con la página visible y con foco, hasta `idle` ms después de la última interacción (scroll, pulsación del puntero, tecla o movimiento del mouse, contado como máximo una vez por segundo), y un segmento tiene como máximo 3600 |
 | `scroll` | Punto más profundo alcanzado hasta el momento, como porcentaje de la página que estuvo en pantalla (0 a 100), o nulo si no creció desde el segmento anterior. Una página que entra entera en pantalla cuenta como 100 |
 | `frustration` | Solo con el tipo `frustration` habilitado: como máximo 20 lecturas por segmento, cada una un `rageclick` (3 o más clics en menos de 1000 ms sobre el mismo elemento no interactivo dentro de `#region-main`, valor = tamaño de la ráfaga hasta 50) o un `deadclick` (valor 1), con un `element_kind` de una lista cerrada |
@@ -87,16 +88,22 @@ El reporte nunca lee el log estándar directamente. Lee los agregados del plugin
 
 ### (c) Libro de calificaciones
 
-Se usa para las cohortes de notas altas y en riesgo:
+Se usa para los niveles de calificación de notas altas y en riesgo:
 
-- `classes/local/cohorts.php:50-81` lee el ítem de calificación del curso (`grade_items.itemtype = 'course'`) y `grade_grades.finalgrade`. El porcentaje es `(finalgrade - grademin) / (grademax - grademin) * 100`. Los estudiantes sin calificación final no están en ninguna cohorte.
+- `classes/local/cohorts.php:50-81` lee el ítem de calificación del curso (`grade_items.itemtype = 'course'`) y `grade_grades.finalgrade`. El porcentaje es `(finalgrade - grademin) / (grademax - grademin) * 100`. Los estudiantes sin calificación final no están en ningún nivel.
 - `classes/local/course_revision.php:298-326` guarda una huella de ese ítem (su `timemodified` y `needsupdate`, más `MAX(timemodified)` y `COUNT(id)` de sus calificaciones) para los cursos que se van a preparar. Si cambia, las instantáneas del curso pasan a estar desactualizadas.
 
 ### (d) Herramienta de políticas (`tool_policy`)
 
 Se lee solo con el consentimiento activado (`classes/local/consent.php`). El plugin lee `tool_policy.currentversionid`, `tool_policy_acceptances.status` de esa versión (`consent.php:160-184`, `236-255`) y `tool_policy_versions.optional` para el panel de estado (`consent.php:274-300`). Observa `\tool_policy\event\acceptance_created` y `acceptance_updated` (`db/events.php:37-46`); un estado 0 en la versión actual encola `consent_withdrawn_adhoc` (`classes/observer.php:90-107`).
 
-### (e) Entregas
+### (e) Duraciones de cuestionarios, lecciones y H5P
+
+Un libro guarda el tiempo y el scroll por capítulo. El ingestor conserva el `chapterid` de una visita solo si es un capítulo del propio libro de esa visita (cualquier otro se guarda como 0, el libro entero), y la combinación escribe la visita de un capítulo en la fila diaria de ese capítulo en lugar de la fila `chapterid` 0 del libro. Por eso sumar las filas diarias de una actividad sigue dando sus totales, y todos los reportes que agrupan por actividad y usuario leen las mismas cifras que antes. La matriz del reporte agrega, para un libro, sus cifras por capítulo (`report.php`, `compute_chapters_multi()`), que el panel de detalle lista.
+
+El tiempo activo de los cuestionarios, las lecciones y las actividades H5P sale de las duraciones propias de Moodle, no del tracker del navegador (`aggregator.php`, `DURATION_MODULES` y `stage_durations()`). Cada ejecución de la combinación suma, en el día UTC en que terminaron, los intentos de cuestionario terminados (`{quiz_attempts}`, estado `finished`, `preview = 0`, `timefinish - timestart`), los temporizadores de lección completados (`{lesson_timer}`, `completed = 1`, `lessontime - starttime`) y los intentos de H5P (`{h5pactivity_attempts}`, `duration > 0`). Una duración cuenta como máximo un día. La estimación del navegador para esas actividades se deja afuera, y la primera ejecución empieza en la marca de agua del log del navegador, así que ningún tiempo se cuenta dos veces. El consentimiento y la disponibilidad se aplican igual que en las otras etapas.
+
+### (f) Entregas
 
 El hallazgo "entregó sin ver el material" lee las primeras entregas de `{assign_submission}` (estado `submitted`, sin tareas en equipo) y de `{quiz_attempts}` (estado `finished`, `preview = 0`) (`classes/local/findings.php:775-830`).
 
@@ -145,8 +152,8 @@ Todas las tablas se crean desde `db/install.xml`. Solo `logs`, `daily`, `intreci
 
 | Tabla | Una fila es | Columnas clave | Retención | La escribe | La lee |
 |---|---|---|---|---|---|
-| `local_datacurso_heatmap_logs` | Una visita a una página, actualizada en su lugar | `courseid`, `userid`, `cmid`, `visitid` (único por usuario), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, contadores ya combinados, `timecreated`, `timemodified` (horas del servidor) | `retentiondays` (por defecto 14) desde la última actualización, solo después de combinada | `ingestor` | `aggregator`, proveedor de privacidad, `purge_logs` |
-| `local_datacurso_heatmap_daily` | Un usuario, un módulo (0 = página del curso), un día UTC | `courseid`, `cmid`, `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; único (`courseid`, `day`, `cmid`, `userid`) | `aggretentiondays` (por defecto 365) | `aggregator` | reporte, hallazgos, tendencia del calendario, construcción institucional, seguimientos, proveedor de privacidad |
+| `local_datacurso_heatmap_logs` | Una visita a una página, actualizada en su lugar | `courseid`, `userid`, `cmid`, `chapterid` (capítulo de libro, 0 = ninguno), `visitid` (único por usuario), `lastseq`, `seconds`, `maxscroll`, `rageclicks`, `deadclicks`, contadores ya combinados, `timecreated`, `timemodified` (horas del servidor) | `retentiondays` (por defecto 14) desde la última actualización, solo después de combinada | `ingestor` | `aggregator`, proveedor de privacidad, `purge_logs` |
+| `local_datacurso_heatmap_daily` | Un usuario, un módulo (0 = página del curso), un día UTC | `courseid`, `cmid`, `chapterid` (capítulo de libro, 0 = la actividad entera), `userid`, `day`, `clicks`, `seconds`, `maxscroll`, `views`, `rageclicks`, `deadclicks`; único (`courseid`, `day`, `cmid`, `chapterid`, `userid`) | `aggretentiondays` (por defecto 365) | `aggregator` | reporte, hallazgos, tendencia del calendario, construcción institucional, seguimientos, proveedor de privacidad |
 | `local_datacurso_heatmap_hourly` | Un curso o grupo, una hora UTC cerrada, con actividad | `courseid`, `groupid` (0 = todo el curso), `hourstart`, `activeusers` | `aggretentiondays` | `aggregator` | Calendario 7×24 |
 | `local_datacurso_heatmap_state` | Un valor con nombre | `name` (único), `value`. Entre los nombres: `wm_rawid`, `wm_logid`, `wm_hour`, `wm_rawts`, `wm_logts`, `aggrevision`, `lastrun`, `lastrunduration`, `lastpurge`, `lastpurgerows`, `backfilldone` | Se conserva | agregación, purga, resumen, institucional | Los mismos, panel de salud |
 | `local_datacurso_heatmap_snap` | Una vista preparada | `courseid`, `groupid`, `viewkey`, `variant` (zona horaria, o zona horaria e idioma para hallazgos), ventana, `datarev`, `cacherev`, `settingshash`, `payload` (JSON, se rechaza por encima de 1 MB), `builtat` | Filas de rango personalizado: 1 día. Otras filas de docentes: se borran cuando el curso no se vio durante 2 × `snapshotkeepdays`. Filas `inst:*`: las maneja la construcción institucional | `snapshot`, `snapshot_builder`, constructor institucional | Reporte, exportaciones, resumen, construcción institucional |
@@ -221,7 +228,7 @@ Los valores por defecto salen de `classes/local/config.php` y son los que `setti
 | `flushinterval` | 60 s | 5 a 300 | Cada cuánto envía una solicitud cada página de actividad abierta |
 | `idletimeout` | 30 s | 5 a 600 | Cuánto sigue sumando tiempo después de la última interacción |
 | `ratelimit` | 600 | 60 a 10000 | Eventos aceptados por usuario por minuto |
-| `tracktypes` | click, scroll, time | | Menos tipos, menos filas |
+| `tracktypes` | scroll, time (frustración desactivada) | | Menos tipos, resúmenes de visita más pequeños |
 | `retentiondays` | 14 | 1 a 3650 | Tamaño de la tabla de eventos crudos |
 | `aggretentiondays` | 365 | 1 a 3650, no menos que `retentiondays` | Tamaño de `daily`, `hourly` y los mensajes de seguimiento. Por debajo de 362 días, una purga que borra filas diarias marca como desactualizadas las instantáneas de todos los cursos (`purge_logs.php:55`, `86-88`) |
 | `aggregatebatch` | 50000 | 1000 a 200000 | Filas leídas por lote de combinación |
@@ -237,13 +244,13 @@ Los valores por defecto salen de `classes/local/config.php` y son los que `setti
 
 ### Entorno y método
 
-Todos los números de esta sección se midieron con la 1.0.0, no con la 1.0.1. `git diff origin/main origin/fix/1.0.1 --stat` muestra cambios solo en `classes/local/state.php` (una función auxiliar nueva), `classes/local/userdata.php`, `classes/privacy/provider.php`, `classes/output/report_page.php`, `classes/output/institutional_page.php`, los archivos de idioma, `version.php`, `CHANGES.md` y tests. El tracker (`amd/`), los endpoints (`ajax/`), `ingestor.php`, `aggregator.php`, las clases de instantáneas y `db/` no cambiaron. Una diferencia toca una página medida: en la 1.0.1 el texto de antigüedad del reporte lee `lastrun` de la tabla de estado (`state.php:102-105`), así que una carga del reporte en la 1.0.1 puede hacer una lectura más que lo que muestran los conteos de abajo. No se volvieron a medir.
+Todos los números de esta sección se midieron con la 1.0.0. No se volvieron a medir con la 1.0.2, que cambió el tracker (un resumen por visita a la página), la tabla cruda (una fila por visita, actualizada en su lugar) y la combinación (duraciones propias de Moodle para cuestionarios, lecciones y H5P). Por eso los conteos y tamaños de filas crudas de abajo describen la 1.0.0; una medición de la 1.0.2 queda pendiente.
 
 Las mediciones se tomaron el 4 de octubre de 2026 en un único entorno de prueba aislado, con el ZIP de la versión 1.0.0 (SHA-256 `e7022b34b655434b8f95867b1fb66a722c52a2eb473038b622dff924c1a13a95`, mismo código del plugin que `main@2e5043f`):
 
 - Moodle 5.1.7+ (Build 20260928), PHP 8.3.35, PostgreSQL 16.15, nginx y php-fpm en Docker sobre WSL2, equipo con 12 vCPU y 32 GB de RAM.
 - Base de datos nueva en cada fase, plugin instalado con sus valores por defecto.
-- Cursos sembrados con 5 páginas y 30 o 300 estudiantes. Por estudiante: 80 filas crudas sintéticas insertadas directamente en la tabla de eventos (60 `time`, 5 `scroll`, 15 `click`) con fechas repartidas en una ventana de 2 horas que termina 1 hora antes de la ejecución, y un evento real `\mod_page\event\course_module_viewed` por página, escrito por el log estándar y después movido a la misma ventana.
+- Cursos sembrados con 5 páginas y 30 o 300 estudiantes. Por estudiante: 80 filas crudas sintéticas insertadas directamente en la tabla de eventos de la 1.0.0 (60 filas de tiempo, 5 de scroll y 15 de clics) con fechas repartidas en una ventana de 2 horas que termina 1 hora antes de la ejecución, y un evento real `\mod_page\event\course_module_viewed` por página, escrito por el log estándar y después movido a la misma ventana.
 - Agregación medida con `aggregator::run()` (la llamada que hace `aggregate_task`) y los contadores de lecturas y escrituras de `$DB` de Moodle. HTTP medido con `curl` contra el entorno, con sesión de un estudiante o docente sembrado. Consultas y tiempo de las páginas tomados del pie de rendimiento de Moodle (`perfdebug = 15`).
 - Tamaños de tabla de `pg_relation_size` y `pg_indexes_size` de PostgreSQL, justo después de las inserciones y la combinación, sin `VACUUM`.
 
@@ -286,7 +293,7 @@ Esto no se observó en un navegador real.
 
 ### Filas crudas por hora de estudiante
 
-Derivado del código: en cada segmento, como máximo una fila `time` y como máximo una fila `scroll` (solo si la profundidad subió), más, si está activado, una por ráfaga de clics repetidos o por clic sin respuesta. Los clics no agregan filas. Un segmento se cierra en cada envío de respaldo (cada 60 s por defecto) solo si se midió algo nuevo, y al salir de la página, así que una hora de actividad continua en una página da como máximo 60 filas `time` y 60 filas `scroll`, y una visita corta da una de cada una. Las 80 filas por hora de estudiante de las mediciones son una mezcla sintética, no una medición de estudiantes reales.
+Derivado del código de la 1.0.2: la tabla cruda guarda una fila por visita a la página, actualizada en su lugar a medida que llegan sus segmentos (vea [Tablas de la base de datos](#tablas-de-la-base-de-datos)), así que una hora de actividad continua en una página es una fila, y cada visita nueva suma una. Los clics no agregan filas. Las 80 filas por hora de estudiante de las mediciones son la mezcla sintética de la 1.0.0, no una medición de estudiantes reales, así que la estimación de almacenamiento de abajo sigue la estructura de filas de la 1.0.0 y puede no coincidir con la 1.0.2.
 
 ### Estimación de almacenamiento
 
@@ -301,7 +308,7 @@ daily         <= estudiantes x actividades tocadas por día UTC x días guardado
                                                              cada actividad todos los días durante un año)
 ```
 
-`hourly` guarda como máximo una fila por curso por hora con actividad, más una por grupo con miembros activos. Su tamaño por fila no se midió con suficientes filas como para dar una cifra. `snap` guarda 10 filas por curso visto para el paquete por defecto, más filas para otros grupos, cohortes y rangos personalizados que abran los docentes. Las cargas medidas fueron de 4644 y 4728 bytes para un curso de 5 páginas; las cargas llevan una entrada por actividad, así que crecen con la cantidad de actividades.
+`hourly` guarda como máximo una fila por curso por hora con actividad, más una por grupo con miembros activos. Su tamaño por fila no se midió con suficientes filas como para dar una cifra. `snap` guarda 10 filas por curso visto para el paquete por defecto, más filas para otros grupos, niveles de calificación y rangos personalizados que abran los docentes. Las cargas medidas fueron de 4644 y 4728 bytes para un curso de 5 páginas; las cargas llevan una entrada por actividad, así que crecen con la cantidad de actividades.
 
 ### Medición anterior de la vista institucional (0.10.0)
 
@@ -349,4 +356,4 @@ La 1.0.0 y la 1.0.1 pasaron la matriz de la versión en las cuatro combinaciones
 | 4.5.14+ | PostgreSQL 14 | 8.1 |
 | 5.1.7+ | MariaDB 10.11 | 8.4 |
 
-No se probó ninguna otra combinación.
+No se probó ninguna otra combinación. La 1.0.2 todavía no pasó por esta matriz.

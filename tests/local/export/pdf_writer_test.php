@@ -98,6 +98,11 @@ final class pdf_writer_test extends \basic_testcase {
         return new document('Calendario - Demo', $headerlines, [$calendar]);
     }
 
+    /**
+     * Output starts with pdf header.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_output_starts_with_pdf_header(): void {
         $path = $this->temp_path();
         pdf_writer::write($this->build_calendar_document(), $path);
@@ -179,48 +184,49 @@ final class pdf_writer_test extends \basic_testcase {
     }
 
     public function test_wrapped_column_header_label_grows_the_header_row_height(): void {
-        // A long column label used to draw over the
-        // first data row because the header row height was a FIXED constant, ignoring how many
-        // lines the label itself actually wrapped onto. Exercises the private
-        // column_header_height() directly (a black-box PDF-byte proxy for "taller" turned out to
-        // be unreliable: TCPDF's fill-rectangle draw COUNT per cell does not vary with height,
-        // only its numeric h operand does, which is not worth pattern-matching against TCPDF's own
-        // internal PDF number formatting).
-        global $CFG;
-        require_once($CFG->libdir . '/pdflib.php');
-        $pdf = new \pdf('L', 'mm', 'A4', true, 'UTF-8');
-        $method = new \ReflectionMethod(pdf_writer::class, 'column_header_height');
-        $method->setAccessible(true);
-        $widthsmethod = new \ReflectionMethod(pdf_writer::class, 'column_widths');
-        $widthsmethod->setAccessible(true);
-
-        // PDF column widths come from `weight` alone ({@see pdf_writer::column_widths()}, 'width'
-        // is xlsx-only) -- a heavily lopsided ratio (20:1.2 of the 277mm printable width, ~16mm
-        // for the label column) matches the real map export's own metric-column proportions
-        // closely enough to reproduce the exact wrap this bug report was about.
-        $wrappedcolumns = [
+        // A long column label used to draw over the first data row because the header row height
+        // was a FIXED constant, ignoring how many lines the label itself wrapped onto. The header
+        // cells are drawn as filled rectangles in the header fill colour, so the drawn height of
+        // the first header rectangle is read back from the written PDF.
+        // PDF column widths come from `weight` alone ('width' is xlsx-only): a heavily lopsided
+        // ratio (20:1.2 of the 277mm printable width, ~16mm for the label column) matches the real
+        // map export's own metric-column proportions closely enough to reproduce the wrap.
+        $wrappedheight = $this->header_row_height([
             ['label' => 'Sección', 'width' => 20.0, 'weight' => 20.0],
             ['label' => 'Tiempo en la actividad (promedio por estudiante)', 'width' => 14.0, 'weight' => 1.2],
-        ];
-        $wrappedsection = new section('map', 'Mapa', $wrappedcolumns, [], 1, null);
-        $wrappedwidths = $widthsmethod->invoke(null, $wrappedcolumns);
-        $wrappedheight = $method->invoke(null, $pdf, $wrappedsection, $wrappedwidths);
-
-        $shortcolumns = [
+        ]);
+        $shortheight = $this->header_row_height([
             ['label' => 'Sección', 'width' => 20.0, 'weight' => 20.0],
             ['label' => 'Tiempo', 'width' => 14.0, 'weight' => 1.2],
-        ];
-        $shortsection = new section('map', 'Mapa', $shortcolumns, [], 1, null);
-        $shortwidths = $widthsmethod->invoke(null, $shortcolumns);
-        $shortheight = $method->invoke(null, $pdf, $shortsection, $shortwidths);
+        ]);
 
         $this->assertGreaterThan(
             $shortheight,
             $wrappedheight,
-            'a 3-line-wrapped header label must compute a TALLER header row height than a 1-line one, ' .
+            'a wrapped header label must draw a TALLER header row than a 1-line one, ' .
             'never the same fixed height that would draw over the row below it'
         );
         $this->assertEqualsWithDelta(6.0, $shortheight, 0.01, 'a 1-line label keeps the default row height');
+    }
+
+    /**
+     * Write a one-row map section with the given columns and return the drawn height, in mm, of
+     * its first header cell.
+     *
+     * @param array $columns Section columns.
+     * @return float Header row height in millimetres.
+     */
+    private function header_row_height(array $columns): float {
+        $section = new section('map', 'Mapa', $columns, [[cell::text('a'), cell::text('b')]], 1, null);
+        $path = $this->temp_path();
+        pdf_writer::write(new document('Mapa', [], [$section]), $path);
+        $bytes = file_get_contents($path);
+        $headerfill = sprintf('%.6F %.6F %.6F rg', 0xf1 / 255, 0xf3 / 255, 0xf5 / 255);
+        $offset = strpos($bytes, $headerfill);
+        $this->assertNotFalse($offset, 'the header fill must be drawn');
+        preg_match('/(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) re/', $bytes, $match, 0, $offset);
+        // PDF user space is in points; 72 points per inch, 25.4 mm per inch.
+        return abs((float) $match[4]) * 25.4 / 72;
     }
 
     public function test_compare_kpi_and_table_share_one_pdf_page(): void {
@@ -253,61 +259,67 @@ final class pdf_writer_test extends \basic_testcase {
      * (map/calendar/compare/findings all build their document exactly this way).
      */
     public function test_course_export_footer_falls_back_to_the_course_header_line(): void {
-        $method = new \ReflectionMethod(pdf_writer::class, 'resolve_footer_label');
-        $method->setAccessible(true);
         $headerlines = [
             ['label' => get_string('export:filter:course', 'local_datacurso_heatmap'), 'value' => 'Curso de Revisión'],
             ['label' => get_string('export:filter:generated', 'local_datacurso_heatmap'), 'value' => '2026-09-29 10:00'],
         ];
-        $document = new document('Reporte', $headerlines, []);
+        $bytes = $this->write_document(new document('Reporte', $headerlines, []));
 
-        $label = $method->invoke(null, $document);
-
-        $this->assertSame('Curso de Revisión', $label, 'no footerlabel set: must fall back to the course header line');
+        $this->assertStringContainsString(
+            $this->pdf_text(' · Curso de Revisión · '),
+            $bytes,
+            'no footerlabel set: the footer must fall back to the course header line'
+        );
     }
 
     /**
      * Scenario "institutional footer": the institutional exporter always sets its own
      * {@see document::$footerlabel} (a category name) explicitly, since it has no
-     * `export:filter:course` header line at all to fall back to -- the resolved label must be
-     * EXACTLY that category name, never '' (which would leave an empty "· ·" gap in the rendered
-     * `export:footer` string).
+     * `export:filter:course` header line at all to fall back to -- the footer must carry EXACTLY
+     * that category name, never '' (which would leave an empty "· ·" gap in the footer).
      */
     public function test_institutional_export_footer_uses_its_own_label(): void {
-        $method = new \ReflectionMethod(pdf_writer::class, 'resolve_footer_label');
-        $method->setAccessible(true);
         // Deliberately NO 'export:filter:course' header line here: an institutional document has
         // a category header line instead, never a course one.
         $headerlines = [
             ['label' => get_string('export:filter:generated', 'local_datacurso_heatmap'), 'value' => '2026-09-29 10:00'],
         ];
-        $document = new document('Reporte institucional', $headerlines, [], 'Ciencias de la Salud');
+        $bytes = $this->write_document(new document('Reporte institucional', $headerlines, [], 'Ciencias de la Salud'));
 
-        $label = $method->invoke(null, $document);
-
-        $this->assertSame('Ciencias de la Salud', $label);
-
-        // The rendered footer string must never carry an empty separator ("· ·"): it only can if
-        // the resolved label were '' -- prove that end to end through the SAME lang string
-        // {@see heatmap_pdf::Footer()} itself renders.
-        $rendered = get_string('export:footer', 'local_datacurso_heatmap', (object) [
-            'page' => 1, 'total' => 1, 'course' => $label, 'generated' => '2026-09-29 10:00',
-        ]);
-        $this->assertStringNotContainsString('· ·', $rendered, 'a real label must never leave an empty separator gap');
-        $this->assertStringContainsString('Ciencias de la Salud', $rendered);
+        $this->assertStringContainsString($this->pdf_text(' · Ciencias de la Salud · '), $bytes);
+        $this->assertStringNotContainsString($this->pdf_text(' ·  · '), $bytes, 'a real label never leaves an empty gap');
     }
 
     /**
-     * Triangulation: a course export whose OWN header lines happen to hold no
-     * 'export:filter:course' line at all (malformed/edge case) resolves to '', proving
-     * {@see pdf_writer::resolve_footer_label()} genuinely branches on $footerlabel rather than
-     * always returning a hardcoded non-empty string.
+     * Triangulation: a course export whose OWN header lines hold no 'export:filter:course' line at
+     * all (malformed/edge case) gets an empty label in the footer, proving the footer genuinely
+     * branches on $footerlabel rather than always printing a hardcoded non-empty string.
      */
     public function test_footer_label_resolves_to_empty_string_when_neither_source_is_set(): void {
-        $method = new \ReflectionMethod(pdf_writer::class, 'resolve_footer_label');
-        $method->setAccessible(true);
-        $document = new document('Reporte', [], []);
+        $bytes = $this->write_document(new document('Reporte', [], []));
 
-        $this->assertSame('', $method->invoke(null, $document));
+        $this->assertStringContainsString($this->pdf_text(' ·  · '), $bytes);
+    }
+
+    /**
+     * Write a document and return the PDF bytes.
+     *
+     * @param document $document Document to write.
+     * @return string PDF bytes.
+     */
+    private function write_document(document $document): string {
+        $path = $this->temp_path();
+        pdf_writer::write($document, $path);
+        return file_get_contents($path);
+    }
+
+    /**
+     * How a text appears in the uncompressed PDF: the Unicode font draws UTF-16BE code units.
+     *
+     * @param string $text Plain text.
+     * @return string Byte sequence to search for.
+     */
+    private function pdf_text(string $text): string {
+        return \core_text::convert($text, 'utf-8', 'utf-16be');
     }
 }

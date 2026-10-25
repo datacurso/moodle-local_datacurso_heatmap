@@ -38,6 +38,8 @@ final class snapshot_consent_test extends \advanced_testcase {
 
     /**
      * The hash changes when the gate turns on, on a mode change and on a new policy version.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_hash_follows_fingerprint(): void {
         $this->resetAfterTest();
