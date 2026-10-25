@@ -285,7 +285,8 @@ class provider implements
             $rows = [];
             foreach ($records as $record) {
                 $lastid = (int) $record->id;
-                unset($record->id, $record->userid);
+                // The clicks column is no longer filled (always 0) nor declared in get_metadata().
+                unset($record->id, $record->userid, $record->clicks);
                 $record->day = transform::date($record->day);
                 $rows[] = $record;
             }

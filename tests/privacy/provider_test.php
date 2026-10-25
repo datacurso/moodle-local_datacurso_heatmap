@@ -204,7 +204,9 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $writer = writer::with_context($context);
         $data = $writer->get_data([get_string('privacy:export:daily', 'local_datacurso_heatmap'), '1']);
         $this->assertCount(1, $data->days);
-        $this->assertEquals($mine->clicks, $data->days[0]->clicks);
+        $this->assertEquals($mine->seconds, $data->days[0]->seconds);
+        // The clicks column is no longer filled nor declared: the export leaves it out.
+        $this->assertFalse(property_exists($data->days[0], 'clicks'));
         // Case: MDL-INT-041. The book chapter of a row is part of the user's data.
         $this->assertSame(0, (int) $data->days[0]->chapterid);
         $this->assertFalse(property_exists($data->days[0], 'userid'));
