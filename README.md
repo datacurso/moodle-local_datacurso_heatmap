@@ -4,127 +4,88 @@
 
 [Leer en español](README.es.md)
 
-## Requirements
+## Contents
 
-- Moodle 4.5 to 5.1.
-- PHP: whatever your Moodle version supports, that is 8.1 to 8.3 on Moodle 4.5 and 8.2 to 8.4 on Moodle 5.0 and 5.1.
-- MySQL, MariaDB or PostgreSQL, in the versions required by your Moodle release.
-- Cron must run. Aggregation, retention, snapshots, the weekly summary and the institutional view all depend on scheduled tasks.
-- The standard log store (`logstore_standard`) should be enabled. Reach and views come from it.
+- [Prerequisites](#prerequisites)
+- [Installation by uploading the ZIP file](#installation-by-uploading-the-zip-file)
+- [Manual installation](#manual-installation)
+- [Upgrading from an earlier version](#upgrading-from-an-earlier-version)
+- [Configuration](#configuration)
+  - [Open the settings page](#open-the-settings-page)
+  - [General tab](#general-tab)
+  - [Availability tab](#availability-tab)
+  - [Privacy tab (consent)](#privacy-tab-consent)
+  - [Retention & performance tab](#retention--performance-tab)
+  - [Grade levels tab](#grade-levels-tab)
+  - [Data health tab](#data-health-tab)
+  - [Capabilities](#capabilities)
+- [Using the plugin](#using-the-plugin)
+  - [Open the course report](#open-the-course-report)
+  - [Filters](#filters)
+  - [Course map](#course-map)
+  - [Activity detail panel](#activity-detail-panel)
+  - [Follow-up messages](#follow-up-messages)
+  - [Activity per hour](#activity-per-hour)
+  - [Before / after](#before--after)
+  - [Findings](#findings)
+  - [Downloads (Excel and PDF)](#downloads-excel-and-pdf)
+  - [Refresh now](#refresh-now)
+  - [Institutional view](#institutional-view)
+  - [Weekly summary for teachers](#weekly-summary-for-teachers)
+  - [What students experience](#what-students-experience)
+- [What gets collected](#what-gets-collected)
+- [Scheduled tasks](#scheduled-tasks)
+- [Limits](#limits)
+- [Uninstalling](#uninstalling)
+- [Further documentation](#further-documentation)
+- [License](#license)
 
-No other plugins are required.
+## Prerequisites
+
+1. Moodle 4.5 to 5.1 (`version.php` requires Moodle 4.5, build 2024100700, and declares support up to 5.1).
+2. PHP: whatever your Moodle version supports, that is 8.1 to 8.3 on Moodle 4.5 and 8.2 to 8.4 on Moodle 5.0 and 5.1.
+3. MySQL, MariaDB or PostgreSQL, in the versions required by your Moodle release.
+4. Cron must run. Aggregation, retention, report snapshots, the weekly summary and the institutional view all depend on scheduled tasks. See [Scheduled tasks](#scheduled-tasks).
+5. The standard log store (`logstore_standard`) should be enabled in *Site administration > Plugins > Logging > Manage log stores*. Reach and views come from it; without it the report says the data is partial.
+6. Optional, only if you want consent checking: the Policies admin tool (`tool_policy`) set as the site policy handler, with an optional policy for logged-in users. See [Privacy tab (consent)](#privacy-tab-consent).
+
+No other plugins, API keys or external services are required.
 
 Tested on Moodle 4.5 with PostgreSQL 14 and PHP 8.1, Moodle 5.0 with MySQL 8.4 and PHP 8.2, and Moodle 5.1 with PostgreSQL 16 and PHP 8.3 and with MariaDB 10.11 and PHP 8.4.
 
-## Installation
+## Installation by uploading the ZIP file
 
-Install from the ZIP in *Site administration > Plugins > Install plugins*. You can also unzip it by hand into `local/datacurso_heatmap` (on Moodle 5.1 that is `public/local/datacurso_heatmap`) and then run the upgrade from *Site administration > Notifications* or with `php admin/cli/upgrade.php`.
+1. Log in to your Moodle site as an administrator and go to *Site administration > Plugins > Install plugins*.
+2. Click **Choose a file...** (1), select the plugin ZIP file (it must contain a single `datacurso_heatmap` folder) and click **Install plugin from the ZIP file** (2). You are only asked for extra details if the plugin type is not detected automatically.
 
-The plugin needs no API keys or external services.
+   ![Install plugin from ZIP file](__docs/images/install-plugins.png)
 
-## What gets collected
+3. Check the plugin validation report and click **Continue** until the installation finishes.
+4. Moodle shows the plugin settings at the end of the installation. You can save them as they are and review them later (see [Configuration](#configuration)).
 
-Tracking is on as soon as the plugin is installed. From that moment, every student enrolled in a course starts being tracked on activity pages. If you want to review the settings, set up consent or limit the plugin to some courses first, turn it off right after installing: *Site administration > Plugins > Local plugins > DataCurso Heatmap > General*, uncheck **Enable tracking**. While it is off, the tracker is not loaded and the server discards anything it receives.
+> **Tracking starts right after installation.** If you want to set up consent or limit the plugin to some courses first, turn **Enable tracking** off as soon as the installation finishes (see [General tab](#general-tab)).
 
-The tracker runs only on an activity's own page (a page, quiz, forum and so on), not on the course page. It records:
+## Manual installation
 
-- Scroll depth: the maximum percentage of the page the student scrolled to.
-- Active time: seconds with the page visible and focused. Time stops counting after 30 seconds without interaction. Quizzes, lessons and H5P activities take their active time from Moodle's own durations instead: a finished quiz attempt, a completed lesson and an H5P attempt.
-- Frustration clicks: a dead click is a click on something that looks clickable but does nothing, such as a link without a destination, a disabled button or an element shown with the pointer cursor; clicking plain text or an image without a link does not count. Three or more clicks on the same non-interactive element within one second count as one rage click, and the clicks of that burst do not also count as dead clicks. These are off by default. Enable them under **Tracked event types**. For each one the plugin stores only a coarse element category such as text, image, link or button.
+1. Unzip the plugin and copy the `datacurso_heatmap` folder to:
+   - Moodle 4.5 and 5.0: `{your/moodle/dirroot}/local/datacurso_heatmap`
+   - Moodle 5.1: `{your/moodle/dirroot}/public/local/datacurso_heatmap` (5.1 moved the web root to `public/`)
 
-Ordinary clicks are not recorded. It never records coordinates, keystrokes, typed text, page content or CSS selectors. It uses no cookies. A visit summary the site has not confirmed yet is kept in the browser's local storage for up to 7 days and sent on the next visit.
+   The folder must be named exactly `datacurso_heatmap` and contain `version.php` directly.
+2. Log in as an administrator and go to *Site administration > Notifications* to complete the installation.
 
-Views are not collected by the tracker. They are read from Moodle's standard log, so they also cover views logged before the plugin was installed, as far back as the log goes.
+   Alternatively, run this from the Moodle root to complete the installation from the command line:
 
-Only users who meet all of these are tracked: logged in and not a guest, actively enrolled in the course, holding `local/datacurso_heatmap:track`, not holding `local/datacurso_heatmap:viewreport`, and not using *Switch role to*. Teachers are never tracked.
+   ```bash
+   php admin/cli/upgrade.php
+   ```
 
-Events are sent in batches every 60 seconds by default, and when the student leaves the page. Delivery is best effort. If the browser closes or the network drops, some events can be lost.
+## Upgrading from an earlier version
 
-## Consent and privacy
+From 1.0.2 on, the plugin has no upgrade steps: its database tables are defined only at install time.
 
-Consent checking is optional and off by default. When it is off, every student who meets the conditions above is tracked. To turn it on you need the Policies admin tool (`tool_policy`) set as the site policy handler, and an optional policy for logged-in users with a current version.
-
-The **Privacy** tab of the settings has two modes:
-
-- **Requires authorization**: only students who accepted the chosen policy are tracked. Nobody is tracked until they accept.
-- **Notice + objection**: every student is tracked unless they declined the policy. Students see the policy and can object at any time.
-
-When a student declines or withdraws, their heatmap data is deleted by a background task. You can change that to keep existing data and only stop new tracking. When you first turn consent on, you also decide once what happens to the data collected before that point: keep it, or delete the data of the students who have not consented. Nothing is deleted until you make that choice.
-
-The same tab links to a model consent notice and a DPIA template, in English and Spanish. They are templates, not legal advice.
-
-Groups and grade levels with fewer students than the **Minimum group size** (5 by default) are not shown. This applies to the map, the grade level comparison, the calendar, the before/after comparison and the courses of the institutional view. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
-
-The plugin implements the Moodle Privacy API: data export and deletion work through the standard data requests.
-
-## Capabilities
-
-| Capability | Context | Default roles | What it allows |
-|---|---|---|---|
-| `local/datacurso_heatmap:track` | Course | Student | Being tracked. Custom student roles need it too. |
-| `local/datacurso_heatmap:viewreport` | Course | Teacher, Editing teacher, Manager | Opening the course report and downloading it. |
-| `local/datacurso_heatmap:intervene` | Course | Editing teacher, Manager | Sending a follow-up message to the students who have not opened an activity. |
-| `local/datacurso_heatmap:viewinstitutional` | Category | Manager | Opening the institutional view of a category. |
-
-The settings, the Data health tab and the model documents are for site administrators only.
-
-Teachers open the report from the **DataCurso Heatmap** link in the course navigation.
-
-## Settings
-
-The settings page is in *Site administration > Plugins > Local plugins > DataCurso Heatmap* and has six tabs.
-
-- **General**: the tracking switch, the tracked event types, how often the browser sends events (60 s), the idle timeout (30 s), a rate limit per user (600 events per minute), the weekly summary for teachers and the institutional view, each with its time budget, and the follow-up message limits: 200 recipients per message, 10 messages per teacher per course per day and 24 hours before the same activity can be targeted again.
-- **Availability**: turn the heatmap on or off per course and per category. A course rule wins over its category rule. In a disabled course nothing is tracked and the report shows a notice. Existing data is kept.
-- **Privacy**: consent, as described above.
-- **Retention & performance**: raw events are kept 14 days and daily and hourly aggregates 365 days. Aggregates can never be kept for less time than raw events. This tab also has the aggregation batch size and time budget, report snapshots, how many report views can be calculated at the same time (2), and for how many days recently viewed courses are prepared in advance (14).
-- **Grade levels**: the grade thresholds for the high grades level (80% of the course grade range and above) and the at-risk level (below 60%), and the minimum group size. The report filter is called "Grade level" so it is not confused with site cohorts.
-- **Data health**: row counts, the last aggregation and purge runs, lag, backfill progress and warnings, for example when cron is not running.
-
-## Scheduled tasks
-
-| Task | Default schedule | What it does |
-|---|---|---|
-| Merge interaction data into daily aggregates | Every 15 minutes | Merges new events and new log views into the daily and hourly tables, closes the 7-day follow-up window of sent messages and prepares the report of courses viewed recently. |
-| Delete expired heatmap data | Daily, between 03:00 and 04:00 | Deletes raw events older than the raw retention, only once they have been merged, and aggregates older than the aggregate retention. |
-| Build the institutional view | Daily at 03:15 | Rebuilds the categories that a manager opened recently. |
-| Weekly heatmap summary for teachers | Mondays, between 06:00 and 07:00 | Sends each teacher one notification with the main findings of the courses whose report they opened recently. Weeks without findings send nothing. |
-
-Longer work continues in ad hoc tasks, and the **Refresh now** button in the report queues one aggregation run. Teachers can turn the weekly summary off in their notification preferences.
-
-## The report
-
-The course report has four tabs, each with its own filters:
-
-- **Course map**: every section and activity coloured by reach, time, scroll depth or frustration. Frustration has its own red scale, where more colour means a worse result. Clicking an activity opens a detail panel.
-- **Activity per hour**: active students per hour for each date, plus a daily trend. Hours before the oldest kept data are marked as outside the available period.
-- **Before / after**: each activity in the current period against the previous or a custom period.
-- **Findings**: rule-based observations such as cold activities, drops in a section, shallow reading, high frustration, gaps between grade levels and submissions made without viewing the material. Each one lists possible causes.
-
-The report also has an AI analysis card. This release ships no AI provider, so the button shows a message saying the analysis is not available yet.
-
-## Institutional view
-
-Managers get an aggregated view per category, and a site-wide one in *Site administration > Reports > Institutional view*. It shows participation, mean reach, courses without activity, cold activities and a 30-day trend, then the subcategories and the courses of the category with their status.
-
-It is built to avoid ranking people. Courses are listed by name only, can only be filtered by status, and a course with too few students shows its status without numbers. Reach counts enrolments, not people.
-
-The view is built at night and the first time a category is opened. Only courses with tracking on and activity in the last 60 days are computed; the rest show their status (not tracked, out of period or no activity) without numbers, and courses with no activity do not count towards participation or mean reach. You can turn it off in the General tab.
-
-## Exports
-
-Every report tab has an Excel and a PDF download that matches the view on screen, with the filters that were applied. The institutional view has its own Excel and PDF export. Each download is logged as an event.
-
-## Limits
-
-- Daily figures are grouped by UTC day. On sites outside UTC, daily numbers near midnight can fall on the neighbouring day. The calendar uses hourly data and is exact in the teacher's time zone.
-- Active time is an estimate. It is not attention, attendance or proof of learning.
-- The data comes from the student's browser. Rate limits and server checks reduce abuse, but a student can still alter their own events.
-- Frustration clicks are detected inside the page's main region (`#region-main`). Themes that remove that region get no frustration data.
-
-## Upgrading
-
-From 1.0.2 on, the plugin has no upgrade steps: its database tables are defined only at install time. A release that changes the tables, such as 1.0.2 itself, needs a reinstall: uninstall the plugin (this deletes its data), add the new folder and run the upgrade. Settings return to their defaults, so note them first. A release that does not change the tables installs over the previous one by replacing the folder and running the upgrade, keeping all data.
+- **A release that changes the tables, such as 1.0.2 itself, needs a reinstall.** Uninstall the previous version first (see [Uninstalling](#uninstalling); this deletes its data), then install the new one by ZIP or by hand. Settings return to their defaults, so note them down before uninstalling. Export any report you want to keep.
+- **A release that does not change the tables** installs over the previous one: replace the folder and run the upgrade. All data is kept.
 
 Versions before 0.7.0 used the component name `local_datcursoheatmap`. The new install finds the old data and adopts it: tables, settings, permissions, message preferences and tasks. Do it in this order:
 
@@ -135,14 +96,402 @@ Versions before 0.7.0 used the component name `local_datcursoheatmap`. The new i
 
 The install stops without changing anything if the old folder is still there.
 
+## Configuration
+
+All settings are on one page with six tabs. Only site administrators can open it.
+
+### Open the settings page
+
+1. Go to *Site administration > Plugins*.
+2. In the **Local plugins** block, click **DataCurso Heatmap**.
+
+   ![DataCurso Heatmap in the Local plugins list](__docs/images/local-plugins-list.png)
+
+3. The settings page opens on the **General** tab. All tabs belong to one form: the **Save changes** button at the bottom saves every tab at once, so you can change several tabs and save once.
+
+### General tab
+
+Path: *Site administration > Plugins > Local plugins > DataCurso Heatmap > General*.
+
+**Tracking**
+
+1. Click the **General** tab (1).
+2. **Enable tracking** (2): turns tracking on or off for the whole site. It is on after installation. When it is off, the tracker is not loaded and the server drops anything it receives.
+3. **Tracked event types** (3): check what the tracker records. *Scroll depth* and *Active time* are on by default. *Frustration (rage/dead clicks)* is off by default; check it to detect clicks that seem to go nowhere.
+4. Adjust, if needed:
+   - **Client flush interval (seconds)**: how often the browser sends what it measured while the page stays open. Default 60, from 5 to 300.
+   - **Idle timeout (seconds)**: seconds without interaction after which active time stops counting. Default 30, from 5 to 600.
+   - **Rate limit (events per user per minute)**: enforced on the server. Default 600, from 60 to 10000.
+
+   ![General tab: tracking settings](__docs/images/settings-general-tracking.png)
+
+**Weekly summary and follow-up messages**
+
+5. **Weekly summary for teachers** (1): sends each teacher one weekly notification with the main findings of the courses whose report they opened recently. On by default. **Weekly summary time budget (seconds)** limits one run (default 60).
+6. Follow-up message limits (2), used by the [follow-up messages](#follow-up-messages):
+   - **Follow-up messages: recipients per message**: default 200, from 1 to 5000.
+   - **Follow-up messages: wait before another message about the same activity**: default 1 day (24 hours), from 5 minutes to 30 days.
+   - **Follow-up messages: messages per teacher and course in 24 hours**: default 10, from 1 to 500.
+
+   ![General tab: weekly summary and follow-up limits](__docs/images/settings-general-digest-followup.png)
+
+**Institutional view**
+
+7. **Enable the institutional view** (1): turns the [institutional view](#institutional-view) on or off: its page, the category navigation link and the nightly build. On by default. **Institutional build batch size (courses)** (default 50) and **Institutional build time budget (seconds)** (default 60) control the size of each build run.
+8. Click **Save changes** (2).
+
+   ![General tab: institutional view and Save changes](__docs/images/settings-general-institutional.png)
+
+### Availability tab
+
+Use it to limit the plugin to some courses or categories. By default it is on everywhere.
+
+1. Click the **Availability** tab (1).
+2. In **Availability by course** (2), choose one mode:
+   - **All courses (default)**: no restriction.
+   - **Hide in selected courses**: off only in the courses you pick.
+   - **Show only in selected courses**: on only in the courses you pick.
+
+   When you choose one of the last two, a course picker appears under the options. Type part of a course name and select it.
+3. In **Availability by category** (3), choose the same kind of mode for categories. A category includes all its subcategories.
+4. Read **Current effect** at the bottom: it summarises what your choice does before you save.
+5. Click **Save changes**.
+
+![Availability tab](__docs/images/settings-availability.png)
+
+Rules:
+
+- When a course is listed in the course card, the course card decides, whatever the category card says.
+- Each card keeps at most 500 entries. "Show only in selected" with an empty list cannot be saved.
+- In a disabled course the tracker is not loaded, the navigation link disappears, the report shows a notice, follow-up messages and refresh are refused, the weekly summary skips it and the institutional view shows it as "Not tracked". Data already recorded is kept, but activity from the time the course was off is not recovered.
+
+**Example:** to try the plugin in two pilot courses only, choose **Show only in selected courses**, pick the two courses and save. Leave the category card on **All categories (default)**.
+
+### Privacy tab (consent)
+
+Consent checking is optional and **off** by default. While it is off, every student who can be tracked is tracked. To turn it on you need the Policies admin tool (`tool_policy`) set as the site policy handler (*Site administration > Users > Privacy and policies > Policy settings*, **Site policy handler** = *Policies*) and an optional policy for logged-in users with a current version.
+
+1. Click the **Privacy** tab (1). The top of the tab shows the current state and warns about anything missing, for example when the site policy handler is not `tool_policy`. It also links to a **Model consent notice** and a **DPIA template** (see below).
+2. **Enable consent tracking** (2): choose **On** to start checking consent, or leave **Off (default)**.
+3. **Legal basis mode** (3):
+   - **Requires authorization**: only students who accepted the chosen policy are tracked. Nobody is tracked until they accept.
+   - **Notice + objection**: every student is tracked unless they declined the policy. Moodle shows the policy at login and students can object at any time.
+4. **Privacy policy** (4): pick the optional policy that serves as the legal basis. Only current-version, optional policies for logged-in users are listed. **Manage policies** opens Moodle's policy administration.
+5. **Delete data when consent is withdrawn** (5):
+   - **Delete** (default): when a student declines or withdraws, a background task deletes their heatmap data.
+   - **Keep**: existing data stays; only new tracking stops.
+6. **Existing data** (6): a one-time decision about data collected before consent was turned on. **Keep existing data**, or **Delete existing data** of the students who have not consented. Deleting requires ticking the confirmation checkbox, which shows how many students are affected. Nothing is deleted until you choose.
+7. Click **Save changes**.
+
+![Privacy tab](__docs/images/settings-privacy.png)
+
+The model documents open inside Moodle and can be downloaded, in English and Spanish. They are templates, not legal advice.
+
+![Model consent notice](__docs/images/consent-notice-document.png)
+
+If the policy cannot be read (the policies tool is missing, no policy is picked, or the policy has no current version), "Requires authorization" tracks nobody and "Notice + objection" tracks everybody. What students see is described in [What students experience](#what-students-experience).
+
+### Retention & performance tab
+
+1. Click the **Retention & performance** tab (1).
+2. **Retention period (days)** (2): how long raw events are kept. Default 14, from 1 to 3650. Raw events are deleted only after they have been merged.
+3. **Aggregate retention (days)** (3): how long daily and hourly aggregates are kept. Default 365. It can never be lower than the raw retention.
+4. **Enable report snapshots** (4): prepares report views in advance so tabs open fast. On by default.
+5. Adjust, if needed:
+   - **Aggregation batch size (rows)**: default 50000, from 1000 to 200000.
+   - **Aggregation time budget (seconds)**: default 120, from 10 to 300.
+   - **On-demand compute slots**: how many report views can be calculated at the same time. Default 2, from 1 to 8.
+   - **Snapshot prebuild window (days)**: for how many days recently viewed courses (and categories of the institutional view) are prepared in advance. Default 14, from 1 to 365.
+6. Click **Save changes**.
+
+![Retention & performance tab](__docs/images/settings-retention.png)
+
+### Grade levels tab
+
+The report's **Grade level** filter splits students by their course total in the gradebook. It is called "grade level" so it is not confused with site cohorts.
+
+1. Click the **Grade levels** tab (1).
+2. **High grades threshold (%)** (2): students at or above this percentage of the course grade range are in the *High grades* level. Default 80.
+3. **At-risk threshold (%)** (3): students below this percentage are *At risk*. Default 60. Students in between, and students without a course total, are in neither level.
+4. **Minimum group size** (4): groups and grade levels with fewer students than this are not shown, to protect privacy. Default 5, from 1 to 1000. It applies to the map, the grade level comparison, the calendar, the before/after comparison, the findings and the courses of the institutional view.
+5. Click **Save changes**.
+
+![Grade levels tab](__docs/images/settings-grade-levels.png)
+
+### Data health tab
+
+1. Click the **Data health** tab (1).
+2. Read the message at the top: it says whether the aggregation task runs on schedule, or warns, for example, "The aggregation task is not running" when cron has stopped.
+3. The table shows row counts, the last aggregation run and its duration, raw data and log store lag, backfill progress, whether the log store is enabled, the last purge and the retention in use.
+
+There is nothing to save on this tab. Use it to check the plugin is working after installation, and whenever the report looks out of date.
+
+![Data health tab](__docs/images/settings-data-health.png)
+
+### Capabilities
+
+| Capability | Context | Default roles | What it allows |
+|---|---|---|---|
+| `local/datacurso_heatmap:track` | Course | Student | Being tracked. Custom student roles need it too. |
+| `local/datacurso_heatmap:viewreport` | Course | Non-editing teacher, Teacher, Manager | Opening the course report, downloading it and receiving the weekly summary. |
+| `local/datacurso_heatmap:intervene` | Course | Teacher, Manager | Sending a follow-up message to the students who have not opened an activity. |
+| `local/datacurso_heatmap:viewinstitutional` | Category | Manager | Opening the institutional view of a category and exporting it. |
+
+Change them in *Site administration > Users > Permissions > Define roles*, or per course in *Participants > Permissions*. The settings, the Data health tab and the model documents are for site administrators only.
+
+## Using the plugin
+
+The examples below use a demo course, *Heatmap analysis course*, with 21 demo students in two groups.
+
+### Open the course report
+
+1. Open the course as a teacher.
+2. In the course navigation, click **More** (1) and then **DataCurso Heatmap** (2). On a wide screen the link can appear directly in the navigation bar.
+
+   ![DataCurso Heatmap link in the course navigation](__docs/images/course-navigation-link.png)
+
+3. The report opens on the **Course map** tab. It has three areas:
+   - (1) The four tabs: **Course map**, **Activity per hour**, **Before / after** and **Findings**.
+   - (2) The filters of the current tab, on the left.
+   - (3) The status card with the data age and **Refresh now**, the **Download** card, the colour legend and the AI analysis card, on the right.
+
+   ![Course report overview](__docs/images/report-overview.png)
+
+The AI analysis card is a placeholder in this release: no AI provider ships with the plugin, so its button answers that the analysis is not available yet.
+
+When a view is not ready yet, the tab shows "Calculating… this view is being prepared and will load automatically." Wait on the page: it loads by itself, usually within a few seconds.
+
+### Filters
+
+Each tab keeps its own filters, so changing one tab does not change the others. The **Showing** card at the top summarises the filters applied and has a **Reset** link.
+
+1. **Period** (1): pick **From** and **To** dates and click **Apply**, or use a shortcut: **Last 7 days**, **Last 30 days** or **Since the start of the course**. Each tab has a maximum period (180 days for the map and findings, 31 for activity per hour, 90 for before/after); a longer period is shortened and the tab says so.
+2. **Grade level** (2): **All participants**, **High grades** or **At risk** (see [Grade levels tab](#grade-levels-tab)). Unavailable when the course has no course total. Not offered in Activity per hour.
+3. **Group** (3): all participants or one group. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
+4. **Metric** (4), course map only: what the colours mean.
+
+![Report filters](__docs/images/report-filters.png)
+
+**Example:** to see how the at-risk students of *Grupo Demo A* used the course in the last month, click **Last 30 days**, then **At risk**, and choose *Grupo Demo A* in **Group**. If the selection has fewer students than the minimum group size, the map is hidden with a privacy message.
+
+### Course map
+
+The map shows every section and activity, coloured by the metric you pick.
+
+1. Choose the metric in **Metric** (1): **Reach (views)**, **Time on task (avg. per student)**, **Scroll depth**, or **Frustration** (only when some activity in the period has frustration data).
+2. Each tile (2) shows the activity name and its value, for example `43% (9/21)`: 9 of the 21 students opened it.
+3. The legend (3) explains the colours. Reach, time and scroll go from dark green (low) to deep orange (high). Frustration has its own red scale, where more intense means worse. Activities with no data are drawn with a hatched pattern.
+4. Click a tile to open its [detail panel](#activity-detail-panel).
+
+![Course map](__docs/images/report-course-map.png)
+
+| Metric | Limits between colours |
+|---|---|
+| Reach | 20%, 40%, 60%, 80% |
+| Scroll depth | 20%, 40%, 60%, 80% |
+| Time on task | 5, 15, 30, 60 minutes |
+| Frustration | 0.5, 1, 2, 4 events per student |
+
+**Example:** in the demo course, *Questions forum* is dark green with `19% (4/21)`: only 4 of 21 students opened it, a candidate for a reminder.
+
+### Activity detail panel
+
+Click any tile of the course map. The panel opens on the right and shows, for the map period:
+
+1. **Summary** (1): reach, average active time per student who opened it, and scroll depth.
+2. How many students have not opened the activity yet and, for users who can send them, the **Send a message to the N students who have not opened this activity yet** button (2). See [Follow-up messages](#follow-up-messages).
+3. **High grades vs. At risk** (3): reach and time of both grade levels, only when both are large enough to show.
+4. **Trend** (4): the change in reach against the period of the same length right before.
+5. Related findings and, once messages were sent, the follow-up history ("N contacted, M came back").
+
+![Activity detail panel](__docs/images/report-detail-panel.png)
+
+**Books:** for a book, the panel also lists its **Chapters**: each visible chapter with how many students read it, their average time and the median of their deepest scroll. In the example, students read *Introduction* and *Key concepts* but few reached *Worked examples* (scroll depth 20%).
+
+![Book chapters in the detail panel](__docs/images/report-detail-book-chapters.png)
+
+Close the panel with **×** or **Close**.
+
+### Follow-up messages
+
+Users with `local/datacurso_heatmap:intervene` (editing teachers and managers by default) can message the students who have not opened an activity in the chosen period.
+
+1. Open the [detail panel](#activity-detail-panel) of the activity.
+2. Click **Send a message to the N students who have not opened this activity yet**.
+3. In the **Send follow-up message** window:
+   - **Recipients** (1): the students, by name, all checked. Uncheck the ones you want to leave out, or use **Select all**.
+   - **Subject** (2) and **Message** (3): prefilled; edit them as you like.
+   - Click **Send** (4), or **Cancel** to close without sending.
+
+![Send follow-up message](__docs/images/followup-message.png)
+
+What happens next:
+
+- The server rebuilds the list from current data and only sends to students who are still on it.
+- Messages go through Moodle messaging as "Teacher follow-up intervention", by default as a notification and by email.
+- For 7 days the plugin watches whether each recipient comes back to the course. After that it keeps only "N contacted, M came back", shown in the detail panel, and deletes the per-student rows.
+- Limits (set in the [General tab](#general-tab)): 200 recipients per message, 10 messages per teacher per course in 24 hours, and 24 hours before the same activity can be targeted again.
+
+This window is the only place where the plugin shows individual students, and it is not limited by the minimum group size.
+
+### Activity per hour
+
+1. Click the **Activity per hour** tab (1).
+2. The grid (2) has one row per date and one column per hour, in your own time zone. Each cell is the number of different students active in that hour: warmer colours mean more activity. Hours before the oldest kept data are marked as outside the available period.
+3. Below, the **Daily trend** chart (3) shows different active students per day.
+
+![Activity per hour](__docs/images/report-activity-per-hour.png)
+
+**Example:** a column that is consistently warm at 20:00–22:00 tells you students study in the evening, a good time to publish announcements. The grade level filter does not apply here, because hourly totals keep no per-student detail.
+
+### Before / after
+
+1. Click the **Before / after** tab (1).
+2. In **Compare with** (2), keep **Previous period** (the period of the same length right before) or choose **Custom** and set the comparison dates. The two periods must not overlap.
+3. The cards at the top (3) show the average reach change, the average time on task and how many activities dropped 20 points or more.
+4. The table lists each activity with views, average time per student and reach before → after. Click a column header to sort.
+
+![Before / after](__docs/images/report-before-after.png)
+
+**Example:** after reorganising unit 2 at the end of September, compare the last 30 days with the previous 30: *Unit 2 reading* rose from 5% to 33% reach.
+
+### Findings
+
+1. Click the **Findings** tab (1). The badge on the tab shows how many findings there are.
+2. Choose the period (2). In the example, **Last 7 days**.
+3. Each finding card (3) states a measured fact, grouped by severity (high, warning, information). Click **View detail** to open the activity's detail panel.
+4. Expand **Possible causes** (4) for ideas on what to do.
+
+![Findings](__docs/images/report-findings.png)
+
+| Finding | When it appears |
+|---|---|
+| Cold activity | An activity's views are at or below 25% of the median views of the course's activities. |
+| Section drop | A section's reach falls 40 points or more compared with the previous period of the same length. |
+| Grade level gap | The at-risk level's average time is at or below half of the high grades level's. |
+| Shallow reading | On a page or book, the median of the students' deepest scroll is below 40%. |
+| High frustration | The average of rage plus dead clicks per student is 3 or more. |
+| Submitted without material | 30% or more of the students who submitted an assignment or quiz had not viewed the material placed before it in the same section. |
+| Before/after trend | An activity's reach changes by 20 points or more between the two periods of the Before / after tab. |
+
+Every rule is skipped when there are fewer students than the minimum group size. "No findings for this period." means no rule fired.
+
+### Downloads (Excel and PDF)
+
+1. Set the filters of the tab you want to download.
+2. In the **Download** card, click **Excel** or **PDF**.
+
+![Download buttons](__docs/images/report-downloads.png)
+
+The file matches the view on screen and includes a filters section: period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. If you changed a filter but did not click **Apply**, the card warns you first. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
+
+### Refresh now
+
+The status card shows how old the data is (1), for example "Data from 4 minutes ago". The report is built from totals the merge task updates every 15 minutes.
+
+1. Click **Refresh now** (2) to ask Moodle to run the merge task as soon as cron picks it up.
+2. The button can be used once every 5 minutes per course. The report reloads its views when the new data is ready.
+
+![Data age and Refresh now](__docs/images/report-refresh-now.png)
+
+If the merge task has never run, the card says "Data freshness unknown yet."; check the [Data health tab](#data-health-tab) and cron.
+
+### Institutional view
+
+Managers (`local/datacurso_heatmap:viewinstitutional`) get an aggregated view per category, and a site-wide one.
+
+1. Site-wide: go to *Site administration > Reports* (1) and click **Institutional view** (2). For one category, open the category page (for example from *Courses > Course categories*) and choose **Institutional view** in the category navigation (under **More** when it does not fit).
+
+   ![Institutional view in Site administration > Reports](__docs/images/institutional-admin-link.png)
+
+2. The page shows participation, mean reach, courses without activity, cold activities and a 30-day trend, then the subcategories and the courses of the category with their status.
+3. Use **Filter by status** to list only courses in one status, for example **Active**.
+4. Download the view with **Excel** or **PDF** in the **Download** card. The legend on the right explains each status.
+
+![Institutional view of a category](__docs/images/institutional-view.png)
+
+It is built to avoid ranking people: courses are listed by name only, can only be filtered by status, and a course with too few students shows its status without numbers. The view is built at night (03:15) and the first time a category is opened; until then it shows "Calculating…". Only courses with tracking on and activity in the last 60 days are computed. You can turn it off in the [General tab](#general-tab).
+
+### Weekly summary for teachers
+
+Every Monday between 06:00 and 07:00 (server time) each teacher receives one notification, "Weekly heatmap summary", with the top 3 findings of the last 7 days of each course whose report they opened in the last 14 days. Weeks without findings send nothing.
+
+![Weekly summary notification](__docs/images/digest-notification.png)
+
+The message links to the findings report of each course. It only contains aggregate figures, never individual students. To turn it off:
+
+- **One teacher:** in *Preferences > Notification preferences*, switch off **Weekly summary of heatmap findings** under *DataCurso Heatmap*. The same block holds **Teacher follow-up intervention** for follow-up messages.
+
+  ![Notification preferences](__docs/images/notification-preferences.png)
+
+- **Everyone:** uncheck **Weekly summary for teachers** in the [General tab](#general-tab).
+
+### What students experience
+
+Students see no new pages, buttons or banners. The tracker runs silently on activity pages and sends a small summary in the background. What changes with the consent settings:
+
+- **Consent off (default):** every enrolled student with the student role is tracked on activity pages.
+- **Requires authorization:** Moodle shows the chosen policy at login. A student who accepts is tracked from then on; until they accept, the tracker is not even loaded for them.
+- **Notice + objection:** the student is tracked unless they decline the policy. They can object at any time in *Profile > Policies and agreements*.
+- **Withdrawal:** when a student declines or revokes the policy, a background task deletes their heatmap data on the next cron run (or only stops new tracking, if the administrator chose **Keep**).
+
+Teachers see a note under the filters of every tab with how many students are not included and why, for example "6 students are not included because they objected to the tracking". The note is also added to downloads.
+
+## What gets collected
+
+The tracker runs only on an activity's own page (a page, quiz, forum and so on), not on the course page. It records:
+
+- **Scroll depth**: the maximum percentage of the page the student scrolled to.
+- **Active time**: seconds with the page visible and focused. Time stops counting after 30 seconds without interaction. Quizzes, lessons and H5P activities take their active time from Moodle's own durations instead: a finished quiz attempt, a completed lesson and an H5P attempt. A book keeps time and scroll per chapter.
+- **Frustration clicks** (off by default): a dead click is a click on something that looks clickable but does nothing, such as a link without a destination, a disabled button or an element shown with the pointer cursor. Three or more clicks on the same non-interactive element within one second count as one rage click. For each one the plugin stores only a coarse element category such as text, image, link or button.
+
+Ordinary clicks are not recorded. It never records coordinates, keystrokes, typed text, page content or CSS selectors. It uses no cookies. A visit summary the site has not confirmed yet is kept in the browser's local storage for up to 7 days and sent on the next visit.
+
+Views are not collected by the tracker. They are read from Moodle's standard log, so they also cover views logged before the plugin was installed, as far back as the log goes.
+
+Only users who meet all of these are tracked: logged in and not a guest, actively enrolled in the course, holding `local/datacurso_heatmap:track`, not holding `local/datacurso_heatmap:viewreport`, not using *Switch role to*, and allowed by the consent rules when consent is on. Teachers are never tracked.
+
+Events are sent in batches every 60 seconds by default, and when the student leaves the page. Delivery is best effort: if the browser closes or the network drops, some events can be lost.
+
+The plugin implements the Moodle Privacy API: data export and deletion work through the standard data requests.
+
+## Scheduled tasks
+
+Check them in *Site administration > Server > Tasks > Scheduled tasks*.
+
+| Task | Default schedule | What it does |
+|---|---|---|
+| Merge interaction data into daily aggregates | Every 15 minutes | Merges new events and new log views into the daily and hourly tables, closes the 7-day follow-up window of sent messages and prepares the report of courses viewed recently. |
+| Delete expired heatmap data | Daily, between 03:00 and 04:00 | Deletes raw events older than the raw retention, only once they have been merged, and aggregates older than the aggregate retention. |
+| Build the institutional view | Daily at 03:15 | Rebuilds the categories that a manager opened recently. |
+| Weekly heatmap summary for teachers | Mondays, between 06:00 and 07:00 | Sends each teacher one notification with the main findings of the courses whose report they opened recently. |
+
+Longer work continues in ad hoc tasks, and the **Refresh now** button queues one aggregation run. If cron stops, the report keeps showing the last merged data with its growing age, raw events are not purged, no weekly summary is sent and the Data health tab warns that the aggregation task is not running.
+
+## Limits
+
+- Daily figures are grouped by UTC day. On sites outside UTC, daily numbers near midnight can fall on the neighbouring day. The calendar uses hourly data and is exact in the teacher's time zone.
+- Active time is an estimate. It is not attention, attendance or proof of learning.
+- The data comes from the student's browser. Rate limits and server checks reduce abuse, but a student can still alter their own events.
+- Without JavaScript there are no time, scroll or frustration data for that student; views still come from the standard log.
+- Frustration clicks are detected inside the page's main region (`#region-main`). Themes that remove that region get no frustration data.
+- The tracker does not start when the activity page is loaded inside an iframe.
+
 ## Uninstalling
 
-Uninstall from *Site administration > Plugins > Plugins overview*. Moodle drops the plugin's tables, so all heatmap data is deleted. Export anything you want to keep first. Messages already sent to students and teachers stay in their Moodle messages.
+1. Export any report you want to keep.
+2. Go to *Site administration > Plugins > Plugins overview*, find **DataCurso Heatmap** and click **Uninstall**.
 
-## Documentation
+   ![Uninstall from Plugins overview](__docs/images/plugins-overview-uninstall.png)
+
+3. Confirm. Moodle drops the plugin's tables, so all heatmap data is deleted. Messages already sent to students and teachers stay in their Moodle messages.
+4. If you installed by hand, delete the plugin folder too, so Moodle does not install it again.
+
+## Further documentation
 
 - [How it works](docs/how-it-works.md): views, metrics, privacy, consent, availability, exports, the weekly summary and follow-up messages, for administrators and teachers. [En español](docs/how-it-works.es.md).
 - [Technical reference](docs/technical.md): data sources, data flow, tables, tasks, settings that affect load and measured resource use, for developers and sysadmins. [En español](docs/technical.es.md).
+- [Model consent notice](docs/consent-notice.en.md) and [DPIA template](docs/dpia-template.en.md).
 
 ## License
 
