@@ -16,7 +16,13 @@
 
 namespace local_datacurso_heatmap\local\institutional;
 
+use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\consent;
 use local_datacurso_heatmap\local\snapshot;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../../fixtures/consent_fixtures.php');
 
 /**
  * Category rollup of the institutional view.
@@ -27,6 +33,8 @@ use local_datacurso_heatmap\local\snapshot;
  * @covers \local_datacurso_heatmap\local\institutional\rollup
  */
 final class institutional_rollup_test extends \advanced_testcase {
+    use \local_datacurso_heatmap\consent_fixtures;
+
     /**
      * @var string Capability under test.
      */
@@ -211,6 +219,58 @@ final class institutional_rollup_test extends \advanced_testcase {
     }
 
     /**
+     * A category rollup built under other consent settings is never shown: the page shows pending
+     * (and queues a rebuild) instead of figures that may count students the gate now leaves out.
+     *
+     * Case: MDL-INT-013.
+     * Case: MDL-INT-033.
+     */
+    public function test_subtree_built_under_other_consent_settings_is_not_shown(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $gen = $this->getDataGenerator();
+        $k = $gen->create_category();
+        $child = $gen->create_category(['parent' => $k->id]);
+        $tz = \core_date::get_server_timezone_object();
+        $this->insert_catsnap((int) $k->id, $tz, rollup::course_sums(self::agg(10, 5), self::agg(10, 5)));
+        $this->insert_catsnap((int) $child->id, $tz, rollup::course_sums(self::agg(20, 5), self::agg(20, 5)));
+        $this->assertNotNull(rollup::subtree(\core_course_category::get($k->id), 2));
+
+        $this->enable_consent('required', (int) $this->create_consent_policy()->get('policyid'));
+
+        $this->assertNull(rollup::subtree(\core_course_category::get($k->id), 2));
+        consent::reset_cache();
+    }
+
+    /**
+     * A course inst row built under other consent settings never enters a category fold with its
+     * numbers: the course is counted by its cheap status only, until it is computed again.
+     *
+     * Case: MDL-INT-013.
+     * Case: MDL-INT-033.
+     */
+    public function test_fold_category_skips_inst_rows_built_under_other_consent_settings(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $category = $gen->create_category();
+        $tz = \core_date::get_server_timezone_object();
+        $course = $gen->create_course(['category' => $category->id]);
+        foreach (['inst:last30', 'inst:prev30'] as $key) {
+            snapshot::persist((int) $course->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', self::agg(10, 5));
+        }
+
+        $this->enable_consent('required', (int) $this->create_consent_policy()->get('policyid'));
+        rollup::fold_category((int) $category->id, $tz);
+        consent::reset_cache();
+
+        $payload = $DB->get_field('local_datacurso_heatmap_catsnap', 'payload', ['categoryid' => $category->id]);
+        $data = json_decode($payload, true)['data'];
+        $this->assertSame(0, $data['last']['nagg']);
+        $this->assertSame(0, $data['last']['pop']);
+    }
+
+    /**
      * fold_category() sums the category's own inst rows only, never a child's.
      *
      * Case: MDL-INT-033.
@@ -287,7 +347,10 @@ final class institutional_rollup_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_catsnap', (object) [
             'categoryid' => $categoryid, 'viewkey' => rollup::VIEWKEY, 'variant' => $tz->getName(),
             'windowstart' => 0, 'windowend' => 1, 'settingshash' => 'x',
-            'payload' => json_encode(['v' => 1, 'data' => $data]), 'builtat' => time(),
+            'payload' => json_encode([
+                'v' => 1, 'k' => config::min_cohort_size(), 'c' => consent::fingerprint(), 'data' => $data,
+            ]),
+            'builtat' => time(),
             'lastviewed' => time(),
         ]);
     }

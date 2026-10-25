@@ -22,6 +22,7 @@ use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\names;
+use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
 use local_datacurso_heatmap\local\viewkey;
 use local_datacurso_heatmap\output\institutional_page;
@@ -490,7 +491,8 @@ final class institutional_exporter {
         foreach ($recordset as $row) {
             $courses[] = [
                 'fullname' => names::course($row),
-                'payload' => $row->payload !== null
+                // A row built under other consent settings is read as no row, like the page does.
+                'payload' => $row->payload !== null && snapshot::same_consent($row->payload)
                     ? (json_decode($row->payload, true)['data'] ?? [])
                     : course_stats::quick_payload($row, $window),
             ];

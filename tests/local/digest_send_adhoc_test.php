@@ -168,6 +168,7 @@ final class digest_send_adhoc_test extends \advanced_testcase {
      * es and en recipients each get their own language from the same snapshot; cron lang is restored.
      *
      * Case: MDL-INT-035.
+     * Case: MDL-E2E-011.
      */
     public function test_each_recipient_gets_own_language(): void {
         $this->require_provider();
@@ -195,6 +196,11 @@ final class digest_send_adhoc_test extends \advanced_testcase {
         $this->assertStringContainsString($esstr, $byuser[(int) $es->id]->fullmessage);
         $this->assertStringNotContainsString($enstr, $byuser[(int) $es->id]->fullmessage);
         $this->assertSame($before, current_language());
+
+        // The period reads as part of the intro sentence in both languages (no "de del ...").
+        $this->assertStringContainsString('hallazgos más relevantes del ', $byuser[(int) $es->id]->fullmessage);
+        $this->assertStringNotContainsString(' de del ', $byuser[(int) $es->id]->fullmessage);
+        $this->assertStringContainsString('most relevant findings from ', $byuser[(int) $en->id]->fullmessage);
     }
 
     /**

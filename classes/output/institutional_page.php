@@ -21,6 +21,7 @@ use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\names;
+use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\local\viewkey;
 
@@ -363,7 +364,9 @@ final class institutional_page implements \renderable, \templatable {
      * @return array
      */
     private function course_row(\stdClass $record, int $k): array {
-        $data = $record->payload
+        // A row built under other consent settings is read as no row (cheap status only): its
+        // numbers may include students the gate now leaves out.
+        $data = $record->payload && snapshot::same_consent($record->payload)
             ? (json_decode($record->payload, true)['data'] ?? null)
             : course_stats::quick_payload($record, $this->last30_window());
         $status = is_array($data) && in_array($data['status'] ?? '', course_stats::STATUSES, true)

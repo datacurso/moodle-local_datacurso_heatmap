@@ -18,7 +18,9 @@ namespace local_datacurso_heatmap\local;
 
 /**
  * The one place that erases personal heatmap data, shared by the Privacy API provider, the
- * consent-withdrawal task and the legacy purge, so the three can never drift apart.
+ * consent-withdrawal task and the legacy purge, so the three can never drift apart. A consent
+ * withdrawal only erases the tracking data recorded about the user as a student; the Privacy API
+ * also anonymises the interventions the user sent.
  *
  * Personal data lives in the raw logs, the daily aggregates, the intervention sender id
  * (anonymised to 0, the row's aggregate counts are not personal) and the transitory intervention
@@ -57,6 +59,33 @@ final class userdata {
         if (!$userids) {
             return;
         }
+        foreach (array_chunk($userids, self::CHUNK) as $chunk) {
+            [$insql, $params] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'user');
+            $params['courseid'] = $courseid;
+            // Sender identity is personal data: anonymise, never delete the row itself.
+            $DB->execute("UPDATE {" . self::INTERVENTIONS_TABLE . "}
+                             SET senderid = 0
+                           WHERE courseid = :courseid AND senderid {$insql}", $params);
+        }
+        self::delete_tracking_in_course($userids, $courseid);
+    }
+
+    /**
+     * Erase some users' own tracking data in one course (raw logs, daily aggregates and the rows
+     * that name them as recipients of a follow-up message), then invalidate that course's
+     * snapshots. The interventions they sent keep naming them: a consent withdrawal only concerns
+     * the data recorded about a user as a student.
+     *
+     * @param int[] $userids User ids.
+     * @param int $courseid Course id.
+     * @return void
+     */
+    public static function delete_tracking_in_course(array $userids, int $courseid): void {
+        global $DB;
+        $userids = array_values(array_unique(array_map('intval', $userids)));
+        if (!$userids) {
+            return;
+        }
         $interventionids = $DB->get_fieldset_select(
             self::INTERVENTIONS_TABLE,
             'id',
@@ -69,10 +98,6 @@ final class userdata {
             $params['courseid'] = $courseid;
             $DB->delete_records_select(self::LOGS_TABLE, "courseid = :courseid AND userid {$insql}", $params);
             $DB->delete_records_select(self::DAILY_TABLE, "courseid = :courseid AND userid {$insql}", $params);
-            // Sender identity is personal data: anonymise, never delete the row itself.
-            $DB->execute("UPDATE {" . self::INTERVENTIONS_TABLE . "}
-                             SET senderid = 0
-                           WHERE courseid = :courseid AND senderid {$insql}", $params);
             if ($interventionids) {
                 [$ivinsql, $ivparams] = $DB->get_in_or_equal($interventionids, SQL_PARAMS_NAMED, 'iv');
                 [$userinsql, $userparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'recipient');
@@ -112,6 +137,27 @@ final class userdata {
      */
     public static function courses_for_user(int $userid): array {
         global $DB;
+        // As the sender: senderid is personal data on the intervention row itself.
+        $sentcourseids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT courseid FROM {' . self::INTERVENTIONS_TABLE . '} WHERE senderid = :userid',
+            ['userid' => $userid]
+        );
+        $ids = array_merge(self::tracked_courses_for_user($userid), $sentcourseids);
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        sort($ids, SORT_NUMERIC);
+        return $ids;
+    }
+
+    /**
+     * Every course holding tracking data recorded about one user as a student: raw logs, daily
+     * aggregates or follow-up messages received. Courses where the user only sent messages are
+     * not included.
+     *
+     * @param int $userid User id.
+     * @return int[] Course ids, ascending.
+     */
+    public static function tracked_courses_for_user(int $userid): array {
+        global $DB;
         $ids = $DB->get_fieldset_sql(
             'SELECT DISTINCT courseid FROM {' . self::LOGS_TABLE . '} WHERE userid = :userid',
             ['userid' => $userid]
@@ -120,7 +166,6 @@ final class userdata {
             'SELECT DISTINCT courseid FROM {' . self::DAILY_TABLE . '} WHERE userid = :userid',
             ['userid' => $userid]
         );
-        $ids = array_merge($ids, $dailyids);
         $ivcourseids = $DB->get_fieldset_sql(
             'SELECT DISTINCT iv.courseid
                FROM {' . self::INTERVENTIONS_TABLE . '} iv
@@ -128,14 +173,7 @@ final class userdata {
               WHERE ir.userid = :userid',
             ['userid' => $userid]
         );
-        $ids = array_merge($ids, $ivcourseids);
-        // As the sender: senderid is personal data on the intervention row itself.
-        $sentcourseids = $DB->get_fieldset_sql(
-            'SELECT DISTINCT courseid FROM {' . self::INTERVENTIONS_TABLE . '} WHERE senderid = :userid',
-            ['userid' => $userid]
-        );
-        $ids = array_merge($ids, $sentcourseids);
-        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $ids = array_values(array_unique(array_map('intval', array_merge($ids, $dailyids, $ivcourseids))));
         sort($ids, SORT_NUMERIC);
         return $ids;
     }

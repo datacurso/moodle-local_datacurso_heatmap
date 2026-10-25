@@ -56,7 +56,7 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
-     * Insert one catsnap row (same helper shape as {@see institutional_rollup_test}).
+     * Insert one catsnap row the way the rollup writes it, recording the current privacy rules.
      *
      * @param int $categoryid Category id.
      * @param array $data Payload data (a {@see rollup::course_sums()} shape).
@@ -68,7 +68,7 @@ final class institutional_exporter_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_catsnap', (object) [
             'categoryid' => $categoryid, 'viewkey' => rollup::VIEWKEY, 'variant' => $tz->getName(),
             'windowstart' => 0, 'windowend' => 1, 'settingshash' => 'x',
-            'payload' => json_encode(['v' => 1, 'data' => $data]), 'builtat' => time(),
+            'payload' => snapshot::encode($data), 'builtat' => time(),
             'lastviewed' => time(),
         ]);
     }

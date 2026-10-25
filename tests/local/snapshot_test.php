@@ -266,6 +266,33 @@ final class snapshot_test extends \advanced_testcase {
     }
 
     /**
+     * A row built under another minimum group size is never served stale: its suppression no
+     * longer matches the current privacy floor, so it is computed again like a missing row.
+     *
+     * Case: MDL-INT-011.
+     * Case: MDL-INT-017.
+     */
+    public function test_row_built_under_another_minimum_group_size_is_not_served(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $window = $this->last30_window($course);
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 4]);
+
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        snapshot::reset_request_state();
+        $calls = 0;
+        $result = snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, function () use (&$calls) {
+            $calls++;
+            return ['population' => 0];
+        });
+
+        $this->assertSame(1, $calls);
+        $this->assertSame(['population' => 0], $result);
+        $this->assertFalse(snapshot::served()['matrix:last30']['stale']);
+    }
+
+    /**
      * A missing row with a free slot computes inline and persists a row.
      *
      * Case: MDL-INT-011.

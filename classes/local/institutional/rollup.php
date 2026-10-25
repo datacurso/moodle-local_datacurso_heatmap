@@ -177,6 +177,11 @@ final class rollup {
         $bycourse = [];
         $recordset = $DB->get_recordset_sql($sql, $params);
         foreach ($recordset as $row) {
+            // A row built under other consent settings is left out: the course is then counted by its
+            // cheap status only, never by numbers that may include students the gate leaves out.
+            if (!snapshot::same_consent($row->payload)) {
+                continue;
+            }
             $bycourse[(int) $row->courseid][substr($row->viewkey, 5)] = json_decode($row->payload, true)['data'] ?? [];
         }
         $recordset->close();
@@ -220,6 +225,14 @@ final class rollup {
         $rootid = (int) $category->id;
         if (!$rows || ($rootid && !isset($rows[$rootid]))) {
             return null;
+        }
+        // Rows built under other consent settings are never shown, not even while they are rebuilt:
+        // the whole subtree is treated as missing (the minimum group size is applied again at
+        // render time).
+        foreach ($rows as $row) {
+            if (!snapshot::same_consent($row->payload)) {
+                return null;
+            }
         }
         // Categoryid 0 (the front page course's pseudo-category) has no course_categories row, so
         // context_coursecat::instance(0) would throw; the site-wide row is checked at the system
@@ -460,7 +473,7 @@ final class rollup {
         $record = (object) ($conditions + [
             'windowstart' => $window['start'], 'windowend' => $window['end'],
             'settingshash' => snapshot::settings_hash(),
-            'payload' => json_encode(['v' => 1, 'data' => $sums], JSON_PRESERVE_ZERO_FRACTION),
+            'payload' => snapshot::encode($sums),
             'builtat' => time(),
         ]);
         $existing = $DB->get_record(self::TABLE, $conditions, 'id');

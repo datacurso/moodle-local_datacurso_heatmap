@@ -675,6 +675,17 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * Whether the comparison table opens sorted largest gain first: the sort the compare tab's
+     * export form carries ({@see filters_context}, `cmpsort`), so the table and the download
+     * always match.
+     *
+     * @return bool
+     */
+    private function compare_descending(): bool {
+        return ($this->extra['cmpfilters']['cmpsort'] ?? '') === 'desc';
+    }
+
+    /**
      * The compare tab's own before/after context.
      *
      * @param ?array $raw {@see \local_datacurso_heatmap\local\report::compare()} result, or null.
@@ -1188,8 +1199,13 @@ final class report_page implements \renderable, \templatable {
                     'deltareachpp' => $deltapp,
                 ] + $change;
             }
-            // Largest drop first.
-            usort($rows, fn(array $a, array $b): int => $a['deltareachpp'] <=> $b['deltareachpp'] ?: $a['cmid'] <=> $b['cmid']);
+            // Largest drop first, unless the teacher sorted the table the other way before the page
+            // reloaded: the table opens in the same sort the download uses.
+            $descending = $this->compare_descending();
+            usort($rows, function (array $a, array $b) use ($descending): int {
+                $delta = $a['deltareachpp'] <=> $b['deltareachpp'];
+                return ($descending ? -$delta : $delta) ?: $a['cmid'] <=> $b['cmid'];
+            });
         }
 
         $rowcount = count($rows);
@@ -1205,6 +1221,8 @@ final class report_page implements \renderable, \templatable {
                 : '',
             'rows' => $rows,
             'hasrows' => (bool) $rows,
+            // The direction applied to the rows, for the sortable header's aria-sort.
+            'sortdirection' => $this->compare_descending() ? 'descending' : 'ascending',
             'beforepopulation' => $beforepopulation,
             'afterpopulation' => $afterpopulation,
             'kpi' => [
