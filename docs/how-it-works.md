@@ -82,7 +82,7 @@ One row per real date (up to 31) and one column per hour, in the viewer's own ti
 
 ### Before / after
 
-Compares the tab's period with a second period that must not overlap it. For each activity it shows reach before and after, the change in percentage points, and the average time per reached student. It also shows the average of those values across activities.
+Compares the tab's period with a second period that must not overlap it. For each activity it shows views before and after, reach before and after, the change in reach and the average time per student with measured time. The change is given in percentage points and as a relative percentage, for example "from 75% to 35% (−40 points, −53%)"; the relative percentage is left out when the first value is 0. The indicators above the table show the average reach and the average time across activities, and how many activities lost 20 points of reach or more.
 
 ### Findings
 
@@ -100,13 +100,13 @@ Some views are prepared in advance. When a view is not ready yet, the tab shows 
 |---|---|---|
 | Reach | How many students touched the activity | Students with at least one view in the standard log, or some recorded active time on that activity in the period, divided by the trackable population. Shown as a percentage and as "reached / population". |
 | Time on task | How long students spent on it | Total recorded active seconds on the activity, divided by the number of students with measured time. With views but no measured time it shows "No data". |
-| Scroll depth | How far down the page students got | The highest scroll depth recorded by any student in the period. Scroll depth is how much of the page has been on screen, as a percentage of its height. A page shorter than the window counts as 100%. |
+| Scroll depth | How far down the page students got | The median of each student's deepest scroll in the period, over the students with a scroll reading. Scroll depth is how much of the page has been on screen, as a percentage of its height. A page shorter than the window counts as 100%. |
 | Frustration | Clicks that seem to go nowhere | Rage clicks plus dead clicks on the activity, divided by the students with any signal on it, frustration included. Only when frustration tracking is on. |
 | Views | How often the activity was opened | Number of "course module viewed" entries in the standard log. Used by the cold activity finding. |
 
 How the tracker measures time and frustration:
 
-- **Active time** only counts while the page is visible and the window has focus, and stops 30 seconds after the student's last click, key press, pointer press or scroll (the idle timeout can be changed). A single sending reports at most one hour of time.
+- **Active time** only counts while the page is visible and the window has focus, and stops when the idle timeout (30 seconds by default, set by the administrator between 5 and 600) has passed since the student's last key press, pointer press, scroll or mouse movement. A single sending reports at most one hour of time.
 - **Quizzes, lessons and H5P** take their active time from Moodle's own durations instead: a finished quiz attempt, a completed lesson and an H5P attempt, on the day they ended.
 - **A book** keeps its active time and scroll depth per chapter. The book's own figures still cover the whole book, and its detail panel lists each visible chapter with how many students read it, their average time and the median of their deepest scroll.
 - **Scroll depth** is the highest percentage of the page reached. It is sent only when it goes up.
@@ -180,7 +180,7 @@ The follow-up message window lists the students, by name, who have not opened th
 
 ### What is not stored
 
-The tracker sends no user id (the server takes it from the session), no page text, no form values, no coordinates and no CSS selectors. The server replaces whatever selector it receives with one built from the activity id. Reports, snapshots, hourly totals and the institutional view keep no user ids.
+The tracker sends no user id (the server takes it from the session), no page text, no form values, no coordinates and no CSS selectors. If an older version of the tracker still sends a selector, the server checks it and discards it; nothing taken from the page is stored. Reports, snapshots, hourly totals and the institutional view keep no user ids.
 
 ## Consent
 
@@ -197,7 +197,7 @@ For a student who may not be tracked: the tracker is not loaded, anything sent i
 
 Every tab shows a note under the filters with how many students are not included and why, for example "6 students are not included because they objected to the tracking" ("One student is not included..." when there is only one), or "Fewer than N students..." when the number is below the minimum group size. When so few students remain that the report shows no figures, the note says so on every tab. The note is also added to exports.
 
-**Withdrawal.** When a student declines or revokes the chosen policy, a background task runs on the next cron. By default it deletes that student's heatmap data in every course. If the administrator chose to keep data on withdrawal, the data stays, the student is no longer counted and the course's prepared views are discarded.
+**Withdrawal.** When a student declines or revokes the chosen policy, a background task runs on the next cron. By default it deletes, in every course, the data recorded about that student: their visit summaries, their daily totals and the follow-up rows that name them as a recipient. Follow-up messages they sent as a teacher are kept and still name them as sender, because the consent policy is about being tracked. If the administrator chose to keep data on withdrawal, the data stays, the student is no longer counted and the course's prepared views are discarded.
 
 **Data collected before consent was turned on.** The administrator decides once whether to keep it or delete it. Deleting runs in the background, course by course, and only when the policy is in a valid state.
 
@@ -246,7 +246,7 @@ From the detail panel of an activity, a user with `local/datacurso_heatmap:inter
 - Messages go through Moodle messaging as "Teacher follow-up intervention", by default as a notification and by email.
 - For 7 days the plugin watches whether each recipient comes back to the course; only returns within those 7 days count. After that it keeps only "N contacted, M came back" and deletes the per-student follow-up rows. That history is visible next to the button.
 - Each sending is logged as an `intervention_sent` event, with the number of recipients but not their names.
-- The stored record of a sending holds the activity, the rule, the date window and group, the sender and the counts. It does not store the subject or the text. When a course's data is erased with Moodle's privacy tools, these records stay with their counts and the sender is removed.
+- The stored record of a sending holds the activity, the rule, the date window and group, the sender and the counts. It does not store the subject or the text. When a course's data is erased with Moodle's privacy tools, these records stay with their counts and the sender is removed. The same happens to a teacher's own records when that teacher's data is erased.
 
 ## What administrators configure
 
@@ -301,7 +301,7 @@ Almost everything after the visit depends on Moodle's scheduled tasks. If cron s
 - The tracker keeps sending and the server keeps storing raw events.
 - Nothing new reaches the report, because the merge task does not run. The report keeps showing the data merged up to the last run. Its "Data from ... ago" text is never newer than that last run, so the age it shows keeps growing. The **Data health** tab also shows when the merge last ran.
 - The **Refresh now** button queues a task that also needs cron.
-- Views that are missing are still built when a teacher opens or waits on a tab. Views that are out of date keep being shown with their age, because their rebuild runs in the background.
+- Views that are missing are still built when a teacher opens or waits on a tab. Views that are out of date keep being shown with their age, because their rebuild runs in the background. The exception is a view built under a different minimum group size or different consent settings: it is never shown, and is built again like a missing view.
 - Raw events are never deleted, so the raw events table keeps growing. The retention task also needs cron, and it only deletes events that the merge has already processed.
 - No weekly summary is sent, the institutional view is not rebuilt (a category opened for the first time stays on "Calculating…"), follow-up windows are not closed and consent withdrawals are not acted on.
 - The **Data health** tab warns "The aggregation task is not running" when the merge task has never run, or its last run is more than 30 minutes old. It also warns when an administrator disabled the merge task.
