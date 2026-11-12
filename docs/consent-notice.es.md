@@ -7,7 +7,7 @@ Esta es una plantilla general, no asesoría legal. El área jurídica o el deleg
 Cuando este seguimiento está activo en un curso, el sistema registra cómo usa usted las actividades del curso. Solo funciona en la página propia de cada actividad, como una página, un cuestionario o un foro, y registra:
 
 - hasta dónde baja en la página, como porcentaje;
-- cuánto tiempo la página está abierta, visible y en uso (el tiempo deja de contar después de 30 segundos sin actividad);
+- cuánto tiempo la página está abierta, visible y en uso (el tiempo deja de contar después de un período sin actividad que fija la institución, 30 segundos por defecto);
 - si la institución lo habilita, los clics sobre cosas que parecen clicables pero no responden, como un enlace sin destino o un botón deshabilitado, y los clics rápidos repetidos sobre el mismo elemento. De estos solo se guarda una categoría general del elemento, por ejemplo "enlace", "imagen" o "botón".
 
 El sistema también usa las vistas de actividades que Moodle ya guarda en su registro estándar.
