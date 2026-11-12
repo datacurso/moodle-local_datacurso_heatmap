@@ -483,6 +483,7 @@ final class report_test extends \advanced_testcase {
      * deepest scroll), and the book's own totals still add every chapter up.
      *
      * Case: MDL-INT-041.
+     * Case: MDL-INT-060.
      */
     public function test_matrix_keeps_book_figures_per_chapter(): void {
         global $DB;
@@ -518,6 +519,65 @@ final class report_test extends \advanced_testcase {
             12 => ['seconds' => 60.0, 'readers' => 1, 'scroll' => 40.0, 'scrollreach' => 1],
         ], $metrics[$book->cmid]['chapters']);
         $this->assertArrayNotHasKey('chapters', $metrics[$page->cmid]);
+    }
+
+    /**
+     * A book's chapter figures follow the map filters: only the period's days, only the selected
+     * group's members and only the selected grade level are counted per chapter.
+     *
+     * Case: MDL-INT-060.
+     */
+    public function test_book_chapter_figures_follow_period_group_and_grade_level(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $book = $generator->create_module('book', ['course' => $course->id]);
+        $high = $generator->create_and_enrol($course, 'student');
+        $risk = $generator->create_and_enrol($course, 'student');
+        $outsider = $generator->create_and_enrol($course, 'student');
+        $group = $generator->create_group(['courseid' => $course->id]);
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $high->id]);
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $risk->id]);
+        $gradeitem = $this->create_course_grade_item($course->id);
+        $this->set_final_grade($gradeitem, $high->id, 90);
+        $this->set_final_grade($gradeitem, $risk->id, 10);
+        $this->set_final_grade($gradeitem, $outsider->id, 10);
+        $today = intdiv(time(), DAYSECS) * DAYSECS;
+        $rows = [
+            [$high, 11, 120, 80, $today],
+            [$risk, 11, 60, 40, $today],
+            [$outsider, 11, 600, 100, $today],
+            // Read twenty days ago: outside a one-week period, inside a thirty-day one.
+            [$high, 12, 30, 50, $today - 20 * DAYSECS],
+        ];
+        foreach ($rows as [$student, $chapterid, $seconds, $scroll, $day]) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $book->cmid, 'chapterid' => $chapterid, 'userid' => $student->id,
+                'day' => $day, 'seconds' => $seconds, 'maxscroll' => $scroll, 'views' => 1,
+            ]);
+        }
+        $end = $today + DAYSECS;
+        $chapters = fn(int $start, int $groupid, string $cohort): array =>
+            report::matrix($course, $start, $end, $groupid, $cohort)['metrics'][$book->cmid]['chapters'];
+
+        $week = $chapters($end - 7 * DAYSECS, 0, 'all');
+        $this->assertSame([11], array_keys($week));
+        $this->assertSame(3, $week[11]['readers']);
+        $month = $chapters($end - 30 * DAYSECS, 0, 'all');
+        $this->assertSame([11, 12], array_keys($month));
+        $this->assertSame(1, $month[12]['readers']);
+
+        $ingroup = $chapters($end - 7 * DAYSECS, (int) $group->id, 'all');
+        $this->assertSame(2, $ingroup[11]['readers']);
+        $this->assertEquals(180.0, $ingroup[11]['seconds']);
+
+        $groupatrisk = $chapters($end - 7 * DAYSECS, (int) $group->id, 'risk');
+        $this->assertEquals(['seconds' => 60.0, 'readers' => 1, 'scroll' => 40.0, 'scrollreach' => 1], $groupatrisk[11]);
+        $coursehigh = $chapters($end - 7 * DAYSECS, 0, 'high');
+        $this->assertEquals(['seconds' => 120.0, 'readers' => 1, 'scroll' => 80.0, 'scrollreach' => 1], $coursehigh[11]);
     }
 
     /**
