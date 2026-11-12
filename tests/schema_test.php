@@ -75,6 +75,19 @@ final class schema_test extends \advanced_testcase {
     }
 
     /**
+     * The student's last time report (the elapsed-time cap of every ingested batch) is read
+     * through an index that leads with the user and orders by the receipt time, instead of
+     * scanning every visit the user ever made.
+     */
+    public function test_last_time_report_lookup_is_indexed(): void {
+        global $DB;
+        $this->assertTrue($DB->get_manager()->index_exists(
+            new \xmldb_table('local_datacurso_heatmap_logs'),
+            new \xmldb_index('userid-timemodified', XMLDB_INDEX_NOTUNIQUE, ['userid', 'timemodified'])
+        ));
+    }
+
+    /**
      * Data nobody reads is not stored: the per-kind frustration table, the element selector and
      * the columns no report, download or task reads.
      */
