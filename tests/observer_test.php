@@ -333,6 +333,8 @@ final class observer_test extends \advanced_testcase {
     /**
      * Adding a student to a group marks only that group's prepared views for rebuild; the
      * whole-course and other group views stay current.
+     *
+     * Case: MDL-INT-059.
      */
     public function test_group_member_added_marks_that_group_views_for_rebuild(): void {
         $this->resetAfterTest();
@@ -348,6 +350,8 @@ final class observer_test extends \advanced_testcase {
 
     /**
      * Removing a student from a group marks only that group's prepared views for rebuild.
+     *
+     * Case: MDL-INT-059.
      */
     public function test_group_member_removed_marks_that_group_views_for_rebuild(): void {
         global $DB;
@@ -368,6 +372,8 @@ final class observer_test extends \advanced_testcase {
 
     /**
      * A deleted group's prepared views are dropped: nobody can open them any more.
+     *
+     * Case: MDL-INT-059.
      */
     public function test_group_deleted_drops_its_views(): void {
         $this->resetAfterTest();
