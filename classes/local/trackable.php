@@ -36,7 +36,7 @@ final class trackable {
      * @return bool
      */
     public static function is_trackable(int $userid, int $courseid, ?int $categoryid = null): bool {
-        return availability::is_enabled($courseid, $categoryid) && consent::is_consented($userid);
+        return availability::is_enabled($courseid, $categoryid) && consent::is_consented($userid, $courseid, $categoryid);
     }
 
     /**
@@ -50,6 +50,6 @@ final class trackable {
      */
     public static function require_trackable(int $userid, int $courseid, ?int $categoryid = null): void {
         availability::require_enabled($courseid, $categoryid);
-        consent::require_consented($userid);
+        consent::require_consented($userid, $courseid, $categoryid);
     }
 }

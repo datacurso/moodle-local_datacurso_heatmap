@@ -541,7 +541,7 @@ final class aggregator {
         global $DB;
 
         ['wm_rawts' => $wmts, 'wm_rawid' => $wmid] = state::get_many(['wm_rawts', 'wm_rawid']);
-        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsr');
+        [$csql, $cparams] = consent::sql_filter('userid', 'courseid', 'dchmcsr');
         $rows = $DB->get_records_sql(
             "SELECT id, courseid, COALESCE(cmid, 0) AS cmid, chapterid, userid, seconds, maxscroll, rageclicks, deadclicks,
                     mergedseconds, mergedrage, mergeddead, timemodified,
@@ -658,7 +658,7 @@ final class aggregator {
         }
         $moduleids = $DB->get_records_list('modules', 'name', self::DURATION_MODULES, '', 'name, id');
         [$avsql, $avparams] = availability::sql_filter('cm.course', 'dchmavd');
-        [$csql, $cparams] = consent::sql_filter('a.userid', 'dchmcsd');
+        [$csql, $cparams] = consent::sql_filter('a.userid', 'cm.course', 'dchmcsd');
         $filters = "AND cm.course > 1 AND $avsql AND $csql";
         $sources = [
             'quiz' => "SELECT a.id, cm.course AS courseid, cm.id AS cmid, a.userid, a.timefinish AS ended,
@@ -756,7 +756,7 @@ final class aggregator {
         // delta rows actually merged below are. Excluded events are therefore
         // permanently skipped past the watermark, not merely deferred.
         [$avsql, $avparams] = availability::sql_filter('l.courseid', 'dchmavl');
-        [$csql, $cparams] = consent::sql_filter('l.userid', 'dchmcsl');
+        [$csql, $cparams] = consent::sql_filter('l.userid', 'l.courseid', 'dchmcsl');
 
         $dayexpr = '(l.timecreated - ' . $DB->sql_modulo('l.timecreated', DAYSECS) . ')';
         $sql = "SELECT l.courseid, l.contextinstanceid AS cmid, l.userid, $dayexpr AS day,

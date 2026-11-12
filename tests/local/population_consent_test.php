@@ -98,6 +98,29 @@ final class population_consent_test extends \advanced_testcase {
     }
 
     /**
+     * Consent limited to another course: nobody is left out here and every student counts.
+     *
+     * @return void
+     */
+    public function test_out_of_scope_course_excludes_nobody(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $selected = $this->getDataGenerator()->create_course();
+        $ids = $this->students($course, 3);
+        $this->students($selected, 2);
+        $version = $this->create_consent_policy();
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $selected->id]);
+
+        $trackable = population::trackable_userids((int) $course->id);
+        sort($trackable);
+        $this->assertSame($ids, $trackable);
+        $this->assertSame(0, population::excluded_count((int) $course->id));
+        $this->assertSame([], population::trackable_userids((int) $selected->id));
+        $this->assertSame(2, population::excluded_count((int) $selected->id));
+    }
+
+    /**
      * Objection mode: only decliners are excluded.
      *
      * Case: MDL-INT-013.

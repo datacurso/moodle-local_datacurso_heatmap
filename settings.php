@@ -269,6 +269,12 @@ if ($hassiteconfig) {
         get_string('setting:consent:policy_desc', 'local_datacurso_heatmap')
     ));
 
+    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_scope(
+        'local_datacurso_heatmap/consentscope',
+        get_string('setting:consent:scope', 'local_datacurso_heatmap'),
+        get_string('setting:consent:scope_desc', 'local_datacurso_heatmap')
+    ));
+
     $privacy->add(new \local_datacurso_heatmap\admin\setting_cards(
         'local_datacurso_heatmap/consentdeleteonwithdrawal',
         get_string('setting:consent:deleteonwithdrawal', 'local_datacurso_heatmap'),

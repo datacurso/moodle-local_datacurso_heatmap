@@ -173,6 +173,32 @@ final class consent_legacy_purge_adhoc_test extends \advanced_testcase {
     }
 
     /**
+     * Consent limited to one course: the purge erases the untrackable users' data there only and
+     * leaves the courses outside the selection untouched.
+     *
+     * @return void
+     */
+    public function test_purge_skips_courses_outside_the_scope(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $inside = $this->getDataGenerator()->create_course();
+        $outside = $this->getDataGenerator()->create_course();
+        $silent = $this->getDataGenerator()->create_user();
+        $this->seed((int) $inside->id, (int) $silent->id);
+        $this->seed((int) $outside->id, (int) $silent->id);
+        $version = $this->create_consent_policy();
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $inside->id]);
+        set_config('consentlegacy', 'delete', 'local_datacurso_heatmap');
+
+        (new consent_legacy_purge_adhoc())->execute();
+
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $inside->id]));
+        $this->assertSame(2, $this->rows((int) $silent->id), 'The course outside the selection keeps its data.');
+        $this->assertGreaterThan(0, (int) get_config('local_datacurso_heatmap', 'consentlegacydone'));
+    }
+
+    /**
      * A policy that is not usable (no current version) never triggers a purge.
      *
      * Case: MDL-INT-016.

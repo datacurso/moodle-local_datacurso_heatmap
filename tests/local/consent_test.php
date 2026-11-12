@@ -31,6 +31,9 @@ require_once(__DIR__ . '/../fixtures/consent_fixtures.php');
 final class consent_test extends \advanced_testcase {
     use \local_datacurso_heatmap\consent_fixtures;
 
+    /** @var int Any course id: with the default whole-site scope the course never changes the answer. */
+    private const ANYCOURSE = 0;
+
     /**
      * Reset the consent memo before each test, on top of the standard sandbox setup.
      *
@@ -99,10 +102,10 @@ final class consent_test extends \advanced_testcase {
 
         $reads = $DB->perf_get_reads();
         $this->assertFalse(consent::is_active());
-        $this->assertTrue(consent::is_consented((int) $user->id));
-        $this->assertSame(['1=1', []], consent::sql_filter('u.id'));
+        $this->assertTrue(consent::is_consented((int) $user->id, self::ANYCOURSE));
+        $this->assertSame(['1=1', []], consent::sql_filter('u.id', 'u.id'));
         $this->assertSame('', consent::fingerprint());
-        consent::require_consented((int) $user->id);
+        consent::require_consented((int) $user->id, self::ANYCOURSE);
         $this->assertSame($reads, $DB->perf_get_reads(), 'Switch off must never touch the database.');
     }
 
@@ -148,9 +151,9 @@ final class consent_test extends \advanced_testcase {
         $this->enable_consent($mode, (int) $version->get('policyid'));
 
         $ids = [(int) $never->id, (int) $declined->id, (int) $accepted->id];
-        $php = array_values(array_filter($ids, fn($id) => consent::is_consented($id)));
+        $php = array_values(array_filter($ids, fn($id) => consent::is_consented($id, self::ANYCOURSE)));
         [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'uid');
-        [$csql, $cparams] = consent::sql_filter('u.id');
+        [$csql, $cparams] = consent::sql_filter('u.id', 'u.id');
         $sqlids = $DB->get_fieldset_sql(
             "SELECT u.id FROM {user} u WHERE u.id $insql AND $csql ORDER BY u.id",
             $inparams + $cparams
@@ -185,13 +188,13 @@ final class consent_test extends \advanced_testcase {
         $this->resetAfterTest();
         $user = $this->getDataGenerator()->create_user();
         $this->enable_consent('required', 0);
-        $this->assertFalse(consent::is_consented((int) $user->id));
-        $this->assertSame(['1=0', []], consent::sql_filter('u.id'));
+        $this->assertFalse(consent::is_consented((int) $user->id, self::ANYCOURSE));
+        $this->assertSame(['1=0', []], consent::sql_filter('u.id', 'u.id'));
         $this->assertSame('nopolicy', consent::policy_state());
 
         $this->enable_consent('objection', 0);
-        $this->assertTrue(consent::is_consented((int) $user->id));
-        $this->assertSame(['1=1', []], consent::sql_filter('u.id'));
+        $this->assertTrue(consent::is_consented((int) $user->id, self::ANYCOURSE));
+        $this->assertSame(['1=1', []], consent::sql_filter('u.id', 'u.id'));
     }
 
     /**
@@ -210,17 +213,17 @@ final class consent_test extends \advanced_testcase {
         $policyid = (int) $version->get('policyid');
 
         $this->enable_consent('required', $policyid);
-        $this->assertTrue(consent::is_consented((int) $user->id));
+        $this->assertTrue(consent::is_consented((int) $user->id, self::ANYCOURSE));
         $this->assertSame('ok', consent::policy_state());
 
         \tool_policy\api::inactivate($policyid);
         consent::reset_cache();
-        $this->assertFalse(consent::is_consented((int) $user->id));
+        $this->assertFalse(consent::is_consented((int) $user->id, self::ANYCOURSE));
         $this->assertNull(consent::current_versionid());
         $this->assertSame('nocurrent', consent::policy_state());
 
         $this->enable_consent('required', $policyid + 1000);
-        $this->assertFalse(consent::is_consented((int) $user->id));
+        $this->assertFalse(consent::is_consented((int) $user->id, self::ANYCOURSE));
         $this->assertSame('missing', consent::policy_state());
     }
 
@@ -252,14 +255,14 @@ final class consent_test extends \advanced_testcase {
         $this->accept_policy($version->get('id'), (int) $user->id);
         $policyid = (int) $version->get('policyid');
         $this->enable_consent('required', $policyid);
-        $this->assertTrue(consent::is_consented((int) $user->id));
+        $this->assertTrue(consent::is_consented((int) $user->id, self::ANYCOURSE));
         $before = consent::fingerprint();
 
         $newvid = $this->publish_new_version($policyid);
         consent::reset_cache();
 
         $this->assertNull(consent::status((int) $user->id));
-        $this->assertFalse(consent::is_consented((int) $user->id));
+        $this->assertFalse(consent::is_consented((int) $user->id, self::ANYCOURSE));
         $this->assertSame($newvid, consent::current_versionid());
         $this->assertNotSame($before, consent::fingerprint(), 'A new version must invalidate every snapshot.');
         $this->assertSame("c|required|$policyid|$newvid", consent::fingerprint());
@@ -284,7 +287,7 @@ final class consent_test extends \advanced_testcase {
         $reads = $DB->perf_get_reads();
         $this->assertSame(1, consent::status((int) $user->id));
         $this->assertSame(1, consent::status((int) $user->id));
-        $this->assertTrue(consent::is_consented((int) $user->id));
+        $this->assertTrue(consent::is_consented((int) $user->id, self::ANYCOURSE));
         $this->assertSame($reads + 1, $DB->perf_get_reads(), 'One query per user per request.');
 
         // A decline through tool_policy's own API fires the acceptance_updated observer, which
@@ -321,7 +324,7 @@ final class consent_test extends \advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('errornoconsent', 'local_datacurso_heatmap'));
-        consent::require_consented((int) $user->id);
+        consent::require_consented((int) $user->id, self::ANYCOURSE);
     }
 
     /**
@@ -344,8 +347,8 @@ final class consent_test extends \advanced_testcase {
         $this->resetAfterTest();
         $version = $this->create_consent_policy();
         $this->enable_consent('objection', (int) $version->get('policyid'));
-        [$a, $ap] = consent::sql_filter('u.id', 'dchmcsa');
-        [$b, $bp] = consent::sql_filter('u.id', 'dchmcsb');
+        [$a, $ap] = consent::sql_filter('u.id', 'u.id', 'dchmcsa');
+        [$b, $bp] = consent::sql_filter('u.id', 'u.id', 'dchmcsb');
         $this->assertStringContainsString('dchmcsaa', $a);
         $this->assertSame([], array_intersect_key($ap, $bp));
         $count = $DB->count_records_sql("SELECT COUNT(1) FROM {user} u WHERE $a AND $b", $ap + $bp);

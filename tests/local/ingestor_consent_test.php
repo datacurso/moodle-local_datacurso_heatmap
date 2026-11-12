@@ -121,6 +121,29 @@ final class ingestor_consent_test extends \advanced_testcase {
     }
 
     /**
+     * Consent limited to another course: this course stores without acceptance; once the course
+     * itself is selected it is rejected.
+     *
+     * @return void
+     */
+    public function test_selected_scope_accepts_outside_and_rejects_inside(): void {
+        global $DB;
+        $other = $this->getDataGenerator()->create_course();
+        $this->enable_consent('required', (int) $this->version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $other->id]);
+        $this->assertSame(1, ingestor::save_batch((int) $this->course->id, [$this->event()]));
+
+        $this->set_consent_scope('selected', [(int) $this->course->id]);
+        try {
+            ingestor::save_batch((int) $this->course->id, [$this->event()]);
+            $this->fail('Expected errornoconsent.');
+        } catch (\moodle_exception $exception) {
+            $this->assertSame('errornoconsent', $exception->errorcode);
+        }
+        $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_logs'));
+    }
+
+    /**
      * Global off keeps its silent precedence over the consent gate.
      *
      * Case: MDL-INT-013.

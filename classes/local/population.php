@@ -72,8 +72,10 @@ final class population {
      * @return array{ids:int[],excluded:int}
      */
     private static function memo(int $courseid, int $groupid): array {
-        // Config-only key (no DB read): a consent switch/mode/policy change never serves a stale set.
-        $consentkey = consent::is_active() ? consent::mode() . '|' . consent::policyid() : '';
+        // Config-only key (no DB read): a consent switch/mode/policy/scope change never serves a stale set.
+        $consentkey = consent::is_active()
+            ? consent::mode() . '|' . consent::policyid() . '|' . consent::scope_key()
+            : '';
         $key = $courseid . ':' . $groupid . ':' . $consentkey;
         if (!array_key_exists($key, self::$cache)) {
             self::$cache[$key] = self::compute($courseid, $groupid);
@@ -159,8 +161,9 @@ final class population {
         }
 
         [$trackedsql, $trackedparams] = get_enrolled_sql($context, 'local/datacurso_heatmap:track', $groupid, true);
-        if (consent::is_active()) {
-            [$csql, $cparams] = consent::sql_filter('t.id', 'dchmcsp');
+        // A course outside the consent scope is computed as with the gate off.
+        if (consent::is_active() && consent::applies_to($courseid)) {
+            [$csql, $cparams] = consent::sql_filter('t.id', (string) $courseid, 'dchmcsp');
             $flags = $DB->get_records_sql_menu(
                 "SELECT t.id, CASE WHEN $csql THEN 1 ELSE 0 END AS ok FROM ($trackedsql) t",
                 $trackedparams + $cparams

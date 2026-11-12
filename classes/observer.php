@@ -17,8 +17,9 @@
 namespace local_datacurso_heatmap;
 
 /**
- * Maintain interaction-data lifecycle when core removes its owning course, and keep prepared
- * group views in step with group membership.
+ * Maintain interaction-data lifecycle when core removes its owning course, keep prepared
+ * group views in step with group membership, and keep the consent scope in step with courses and
+ * categories that move or disappear.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -59,6 +60,57 @@ class observer {
         $DB->delete_records('local_datacurso_heatmap_interventions', ['courseid' => $courseid]);
         // Report-snapshots (spec/Privacy: "Course deletion cascades"): snapshot + revision rows.
         \local_datacurso_heatmap\local\snapshot::purge_course($courseid);
+        // A deleted course leaves the consent selection.
+        \local_datacurso_heatmap\local\consent_scope_sync::course_deleted($courseid);
+    }
+
+    /**
+     * A course moved to another category may enter or leave the consent selection.
+     *
+     * Core lists the changed fields, with the new category only, in other['updatedfields'] (both
+     * update_course() and move_courses()); any other edit is ignored.
+     *
+     * @param \core\event\course_updated $event The updated course event.
+     * @return void
+     */
+    public static function course_updated(\core\event\course_updated $event): void {
+        $updated = (array) ($event->other['updatedfields'] ?? []);
+        if (!array_key_exists('category', $updated)) {
+            return;
+        }
+        \local_datacurso_heatmap\local\consent_scope_sync::course_moved((int) $event->objectid);
+    }
+
+    /**
+     * A deleted category leaves the consent selection.
+     *
+     * @param \core\event\course_category_deleted $event The deleted category event.
+     * @return void
+     */
+    public static function course_category_deleted(\core\event\course_category_deleted $event): void {
+        \local_datacurso_heatmap\local\consent_scope_sync::category_deleted((int) $event->objectid);
+    }
+
+    /**
+     * A category moved to another parent may bring its courses into the consent selection or take
+     * them out. The event carries no changed fields (a rename fires it too), so the scope sync
+     * compares against its record of covered categories.
+     *
+     * @param \core\event\course_category_updated $event The updated category event.
+     * @return void
+     */
+    public static function course_category_updated(\core\event\course_category_updated $event): void {
+        \local_datacurso_heatmap\local\consent_scope_sync::category_updated((int) $event->objectid);
+    }
+
+    /**
+     * A category created inside the consent selection is added to the record of covered ones.
+     *
+     * @param \core\event\course_category_created $event The created category event.
+     * @return void
+     */
+    public static function course_category_created(\core\event\course_category_created $event): void {
+        \local_datacurso_heatmap\local\consent_scope_sync::sync_coverage();
     }
 
     /**

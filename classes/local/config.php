@@ -667,6 +667,37 @@ final class config {
     }
 
     /**
+     * Where the consent gate applies, as stored.
+     *
+     * @return string 'selected' when the admin limited it to some courses and categories,
+     *      otherwise 'site'. See {@see \local_datacurso_heatmap\local\consent::scope()} for the
+     *      effective value.
+     */
+    public static function consent_scope(): string {
+        return get_config(self::COMPONENT, 'consentscope') === 'selected' ? 'selected' : 'site';
+    }
+
+    /**
+     * Course ids selected for the consent scope.
+     *
+     * @return int[] Positive, unique, sorted ids.
+     */
+    public static function consent_course_ids(): array {
+        $stored = get_config(self::COMPONENT, 'consentcourseids');
+        return is_string($stored) && $stored !== '' ? self::parse_ids($stored) : [];
+    }
+
+    /**
+     * Category ids selected for the consent scope (their subcategories are included).
+     *
+     * @return int[] Positive, unique, sorted ids.
+     */
+    public static function consent_category_ids(): array {
+        $stored = get_config(self::COMPONENT, 'consentcategoryids');
+        return is_string($stored) && $stored !== '' ? self::parse_ids($stored) : [];
+    }
+
+    /**
      * Effective availability mode for a course or category card.
      *
      * @param string $kind 'course' or 'category'.

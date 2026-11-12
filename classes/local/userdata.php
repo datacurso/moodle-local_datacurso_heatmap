@@ -180,15 +180,18 @@ final class userdata {
 
     /**
      * Legacy purge of one course: erase, set-based, every row whose user the consent filter
-     * rejects. A no-op while the gate is off (the filter is then 1=1).
+     * rejects. A no-op while the gate is off (the filter is then 1=1) and in a course outside the
+     * consent scope.
      *
      * @param int $courseid Course id.
      * @return void
      */
     public static function delete_not_consented_in_course(int $courseid): void {
         global $DB;
-        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsd');
-        if ($csql === '1=1') {
+        // The course is fixed (and in scope past the check below), so its id stands for the course
+        // column: the recipients table has none.
+        [$csql, $cparams] = consent::sql_filter('userid', (string) $courseid, 'dchmcsd');
+        if ($csql === '1=1' || !consent::applies_to($courseid)) {
             return;
         }
         $params = ['courseid' => $courseid] + $cparams;
@@ -205,14 +208,15 @@ final class userdata {
 
     /**
      * How many distinct users hold daily data the consent filter rejects (the legacy card's
-     * "affected students" count), using the configured mode and policy even while the gate is
-     * still off, so the admin sees the real number before saving (H22).
+     * "affected students" count), using the configured mode, policy and scope even while the gate
+     * is still off, so the admin sees the real number before saving (H22). Only data in courses
+     * inside the consent scope counts.
      *
      * @return int
      */
     public static function count_not_consented_users(): int {
         global $DB;
-        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsn', true);
+        [$csql, $cparams] = consent::sql_filter('userid', 'courseid', 'dchmcsn', true);
         if ($csql === '1=1') {
             return 0;
         }

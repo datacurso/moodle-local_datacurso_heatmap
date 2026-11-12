@@ -2173,3 +2173,7 @@ body.local-datacurso-heatmap-noscroll {
 [data-bs-theme="dark"] .local-datacurso-heatmap-institutional-filter {
     border-color: var(--bs-border-color, #495057);
 }
+
+.local-datacurso-heatmap-availability-pickerfield + .local-datacurso-heatmap-availability-pickerfield {
+    margin-top: 1rem;
+}

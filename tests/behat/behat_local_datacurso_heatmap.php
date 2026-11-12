@@ -308,6 +308,19 @@ class behat_local_datacurso_heatmap extends behat_base {
     }
 
     /**
+     * Limit the consent gate to one course, as the Privacy tab's scope card would.
+     *
+     * @Given /^heatmap consent is required only in the course "(?P<course_string>[^"]+)"$/
+     * @param string $course Course shortname.
+     */
+    public function heatmap_consent_is_required_only_in_the_course(string $course): void {
+        set_config('consentscope', 'selected', 'local_datacurso_heatmap');
+        set_config('consentcourseids', (string) $this->get_course_id($course), 'local_datacurso_heatmap');
+        set_config('consentcategoryids', '', 'local_datacurso_heatmap');
+        \local_datacurso_heatmap\local\consent::reset_cache();
+    }
+
+    /**
      * Record a student's answer to the current version of a policy, through tool_policy.
      *
      * @Given /^the user "(?P<user>[^"]+)" has (?P<answer>accepted|declined) the policy "(?P<policy>[^"]+)"$/
