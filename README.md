@@ -34,6 +34,7 @@
   - [Weekly summary for teachers](#weekly-summary-for-teachers)
   - [What students experience](#what-students-experience)
 - [What gets collected](#what-gets-collected)
+  - [Export and deletion](#export-and-deletion)
 - [Scheduled tasks](#scheduled-tasks)
 - [Limits](#limits)
 - [Uninstalling](#uninstalling)
@@ -179,7 +180,7 @@ Consent checking is optional and **off** by default. While it is off, every stud
 4. **Privacy policy** (4): pick the optional policy that serves as the legal basis. Only current-version, optional policies for logged-in users are listed. **Manage policies** opens Moodle's policy administration.
 5. **Delete data when consent is withdrawn** (5):
    - **Delete** (default): when a student declines or withdraws, a background task deletes their heatmap data.
-   - **Keep**: existing data stays; only new tracking stops.
+   - **Keep**: existing data stays, but the student is no longer counted in the reports and no new activity is recorded.
 6. **Existing data** (6): a one-time decision about data collected before consent was turned on. **Keep existing data**, or **Delete existing data** of the students who have not consented. Deleting requires ticking the confirmation checkbox, which shows how many students are affected. Nothing is deleted until you choose.
 7. Click **Save changes**.
 
@@ -433,7 +434,7 @@ Students see no new pages, buttons or banners. The tracker runs silently on acti
 - **Consent off (default):** every enrolled student with the student role is tracked on activity pages.
 - **Requires authorization:** Moodle shows the chosen policy at login. A student who accepts is tracked from then on; until they accept, the tracker is not even loaded for them.
 - **Notice + objection:** the student is tracked unless they decline the policy. They can object at any time in *Profile > Policies and agreements*.
-- **Withdrawal:** when a student declines or revokes the policy, a background task deletes their heatmap data on the next cron run (or only stops new tracking, if the administrator chose **Keep**).
+- **Withdrawal:** when a student declines or revokes the policy, a background task deletes the tracking data recorded about them on the next cron run. With **Keep**, the data stays but the student is no longer counted in the reports. In both cases no new activity is recorded. See [Export and deletion](#export-and-deletion).
 
 Teachers see a note under the filters of every tab with how many students are not included and why, for example "6 students are not included because they objected to the tracking". The note is also added to downloads.
 
@@ -442,18 +443,53 @@ Teachers see a note under the filters of every tab with how many students are no
 The tracker runs only on an activity's own page (a page, quiz, forum and so on), not on the course page. It records:
 
 - **Scroll depth**: the maximum percentage of the page the student scrolled to.
-- **Active time**: seconds with the page visible and focused. Time stops counting after 30 seconds without interaction. Quizzes, lessons and H5P activities take their active time from Moodle's own durations instead: a finished quiz attempt, a completed lesson and an H5P attempt. A book keeps time and scroll per chapter.
+- **Active time**: seconds with the page visible and focused. Time stops counting after a period without interaction set by the administrator (**Idle timeout**, 30 seconds by default, from 5 to 600). Quizzes, lessons and H5P activities take their active time from Moodle's own durations instead: a finished quiz attempt, a completed lesson and an H5P attempt. A book keeps time and scroll per chapter.
 - **Frustration clicks** (off by default): a dead click is a click on something that looks clickable but does nothing, such as a link without a destination, a disabled button or an element shown with the pointer cursor. Three or more clicks on the same non-interactive element within one second count as one rage click. For each one the plugin stores only a coarse element category such as text, image, link or button.
 
 Ordinary clicks are not recorded. It never records coordinates, keystrokes, typed text, page content or CSS selectors. It uses no cookies. A visit summary the site has not confirmed yet is kept in the browser's local storage for up to 7 days and sent on the next visit.
 
 Views are not collected by the tracker. They are read from Moodle's standard log, so they also cover views logged before the plugin was installed, as far back as the log goes.
 
-Only users who meet all of these are tracked: logged in and not a guest, actively enrolled in the course, holding `local/datacurso_heatmap:track`, not holding `local/datacurso_heatmap:viewreport`, not using *Switch role to*, and allowed by the consent rules when consent is on. Teachers are never tracked.
+Only users who meet all of these are tracked: logged in and not a guest, actively enrolled in the course, holding `local/datacurso_heatmap:track`, not holding `local/datacurso_heatmap:viewreport`, not using *Switch role to*, not in a *Log in as* session, and allowed by the consent rules when consent is on. Teachers are never tracked.
 
 Events are sent in batches every 60 seconds by default, and when the student leaves the page. Delivery is best effort: if the browser closes or the network drops, some events can be lost.
 
-The plugin implements the Moodle Privacy API: data export and deletion work through the standard data requests.
+### Export and deletion
+
+The plugin implements Moodle's Privacy API (`classes/privacy/provider.php`). Export and deletion requests go through Moodle's standard data requests (*Site administration > Users > Privacy and policies > Data requests*), and the result is part of the standard Moodle data request export.
+
+**What is exported.** For each course where the user has data:
+
+- their visit summaries (time, scroll depth, frustration counts, activity and chapter, visit times), in pages of 500 rows;
+- their daily totals per activity (time, scroll depth, views, frustration counts), in pages of 500 rows;
+- the follow-up messages they sent as a teacher: activity, rule, date window and group, number of recipients and how many came back, with no recipient names;
+- the follow-up messages they received while the 7-day follow-up window is still open: activity, rule, sending date and return date.
+
+The weekly summary preference (the last week a summary was sent to them) is exported as a user preference. The text of messages is kept by Moodle messaging and exported by Moodle's own messaging privacy provider.
+
+**Deletion types.**
+
+| Request | What is deleted |
+|---|---|
+| One user, in the approved courses | Their visit summaries, daily totals and follow-up recipient rows. On the follow-up messages they sent, the sender is set to 0 (anonymised); the rows and their counts stay. The course's prepared views are discarded. |
+| All users in one course | Every visit summary, daily total and follow-up recipient row of the course. The sender of every follow-up message of the course is anonymised; the rows and their counts stay. All prepared views of the course are deleted. |
+| A list of users in one course | The same as one user, for each user on the list. |
+
+Follow-up message records are never deleted by a data request: they hold the activity, the rule, the date window, the group and the counts, never the message text or the recipients.
+
+**Consent withdrawal.** When consent is on and a student declines or revokes the chosen policy, a background task runs on the next cron. It checks again that consent is still on and that the student has not accepted again. Then, in every course with tracking data about the student:
+
+- **Delete** (default): deletes their visit summaries, daily totals and follow-up recipient rows, and discards the course's prepared views. Follow-up messages they sent as a teacher are kept and still name them as sender, because the consent policy is about being tracked.
+- **Keep**: the data stays, the course's prepared views are discarded and the student is no longer counted in the reports.
+
+In both cases no new activity is recorded for the student.
+
+**What is not declared, and why.**
+
+- Hourly totals (`local_datacurso_heatmap_hourly`): only the number of different active students per course, group and hour, with no user id.
+- Prepared views (`local_datacurso_heatmap_snap`) and institutional category views (`local_datacurso_heatmap_catsnap`): aggregate figures per course or category, with no user id. When a user's data is deleted, the course's prepared views are discarded; the category sums keep that user's contribution, without identifying anyone, until the next nightly build.
+- Processing bookkeeping (`local_datacurso_heatmap_state`, `local_datacurso_heatmap_crev`): watermarks, run times and course revisions, with no user id.
+- The internal counters of the visit table (last segment received and amounts already merged): they only repeat the measured values. The `clicks` column of the daily table is no longer filled and is not exported.
 
 ## Scheduled tasks
 
