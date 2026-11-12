@@ -335,6 +335,100 @@ final class institutional_rollup_test extends \advanced_testcase {
     }
 
     /**
+     * Create courses without inst rows in a category, every other one with an enrolled student.
+     *
+     * @param int $categoryid Category id.
+     * @param int $count Number of courses.
+     * @return \stdClass[] The courses, keyed by id.
+     */
+    private function create_uncomputed_courses(int $categoryid, int $count): array {
+        $gen = $this->getDataGenerator();
+        $courses = [];
+        for ($i = 0; $i < $count; $i++) {
+            // Started long ago, so the course is running in both windows.
+            $course = $gen->create_course(['category' => $categoryid, 'startdate' => time() - 120 * DAYSECS, 'enddate' => 0]);
+            if ($i % 2 === 0) {
+                $gen->create_and_enrol($course, 'student');
+            }
+            $courses[(int) $course->id] = $course;
+        }
+        return $courses;
+    }
+
+    /**
+     * The cheap status of courses without inst rows costs a fixed number of reads per category:
+     * folding twice as many courses reads the database exactly as often, and the counts still
+     * tell courses with students from courses without.
+     */
+    public function test_fold_category_reads_do_not_grow_with_course_count(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $tz = \core_date::get_server_timezone_object();
+        $small = $gen->create_category();
+        $large = $gen->create_category();
+        $this->create_uncomputed_courses((int) $small->id, 4);
+        $this->create_uncomputed_courses((int) $large->id, 8);
+        builder::reset();
+        // Warm up the per-request memos (configuration, roles) so both folds start equal.
+        rollup::fold_category((int) $small->id, $tz);
+
+        $reads = [];
+        foreach (['small' => $small, 'large' => $large] as $name => $category) {
+            $before = $DB->perf_get_reads();
+            rollup::fold_category((int) $category->id, $tz);
+            $reads[$name] = $DB->perf_get_reads() - $before;
+        }
+
+        $this->assertSame($reads['small'], $reads['large'], 'Reads per fold: ' . json_encode($reads));
+        $payload = $DB->get_field('local_datacurso_heatmap_catsnap', 'payload', ['categoryid' => $large->id]);
+        $data = json_decode($payload, true)['data'];
+        foreach (['last', 'prev'] as $window) {
+            $this->assertSame(4, $data[$window]['counts']['noactivity'], $window);
+            $this->assertSame(4, $data[$window]['counts']['nostudents'], $window);
+        }
+    }
+
+    /**
+     * Resolving the students of many courses at once gives every course the same cheap status as
+     * asking for it alone: with and without students, hidden, and with tracking off.
+     */
+    public function test_batched_quick_payloads_match_single_course_payloads(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $category = $gen->create_category();
+        $courses = $this->create_uncomputed_courses((int) $category->id, 4);
+        $hidden = $gen->create_course(['category' => $category->id, 'visible' => 0]);
+        $gen->create_and_enrol($hidden, 'student');
+        $untracked = $gen->create_course(['category' => $category->id]);
+        $gen->create_and_enrol($untracked, 'student');
+        set_config('coursemode', 'hide', 'local_datacurso_heatmap');
+        set_config('courseids', (string) $untracked->id, 'local_datacurso_heatmap');
+        builder::reset();
+        $records = $DB->get_records_select(
+            'course',
+            'category = :categoryid',
+            ['categoryid' => $category->id],
+            '',
+            'id, category, visible, startdate, enddate'
+        );
+        $this->assertCount(count($courses) + 2, $records);
+        $window = \local_datacurso_heatmap\local\viewkey::window((object) ['startdate' => 0], 'last30', builder::timezone());
+
+        $withstudents = course_stats::with_students($records);
+
+        $statuses = [];
+        foreach ($records as $id => $record) {
+            $single = course_stats::quick_payload($record, $window);
+            $this->assertSame($single, course_stats::quick_payload($record, $window, $withstudents), "Course $id");
+            $statuses[] = $single['status'];
+        }
+        sort($statuses);
+        $this->assertSame(['noactivity', 'noactivity', 'nostudents', 'nostudents', 'notracked', 'outofperiod'], $statuses);
+    }
+
+    /**
      * Insert one catsnap row.
      *
      * @param int $categoryid Category id.

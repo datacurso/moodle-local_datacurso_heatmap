@@ -202,10 +202,13 @@ final class rollup {
             '',
             'id, category, visible, startdate, enddate'
         );
-        foreach (array_diff_key($courses, $bycourse) as $course) {
+        $uncomputed = array_diff_key($courses, $bycourse);
+        // Whether a course has students does not depend on the window: one query for all of them.
+        $withstudents = course_stats::with_students($uncomputed);
+        foreach ($uncomputed as $course) {
             $sums = self::add($sums, self::course_sums(
-                course_stats::quick_payload($course, viewkey::window($course, 'last30', $tz)),
-                course_stats::quick_payload($course, viewkey::window($course, 'prev30', $tz))
+                course_stats::quick_payload($course, viewkey::window($course, 'last30', $tz), $withstudents),
+                course_stats::quick_payload($course, viewkey::window($course, 'prev30', $tz), $withstudents)
             ));
         }
         $window = viewkey::window((object) ['startdate' => 0], self::VIEWKEY, $tz);

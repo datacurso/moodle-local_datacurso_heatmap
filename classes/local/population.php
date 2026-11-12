@@ -41,6 +41,12 @@ final class population {
      */
     private static array $cache = [];
 
+    /** @var ?int[] Memoized ids of the roles that allow tracking, null until first read. */
+    private static ?array $trackroleids = null;
+
+    /** @var int Largest course id list per IN clause of {@see self::courses_with_students()}. */
+    private const CHUNK = 500;
+
     /**
      * Trackable user ids for a course, optionally restricted to one group.
      *
@@ -90,6 +96,7 @@ final class population {
      */
     public static function reset_cache(): void {
         self::$cache = [];
+        self::$trackroleids = null;
     }
 
     /**
@@ -104,7 +111,7 @@ final class population {
      */
     public static function has_students_sql(string $alias): array {
         global $DB;
-        $roleids = array_keys(get_roles_with_capability('local/datacurso_heatmap:track', CAP_ALLOW, \context_system::instance()));
+        $roleids = self::track_roleids();
         if (!$roleids) {
             return ['1 = 0', []];
         }
@@ -125,6 +132,48 @@ final class population {
             'instquicknow1' => $now,
             'instquicknow2' => $now,
         ]];
+    }
+
+    /**
+     * The courses of a list that have at least one student ({@see self::has_students_sql()}), in
+     * one query per {@see self::CHUNK} ids rather than one per course.
+     *
+     * @param int[] $courseids Course ids.
+     * @return array<int,true> The ids of the courses with students, as keys.
+     */
+    public static function courses_with_students(array $courseids): array {
+        global $DB;
+        $courseids = array_values(array_unique(array_map('intval', $courseids)));
+        if (!$courseids) {
+            return [];
+        }
+        [$studentssql, $params] = self::has_students_sql('c');
+        $found = [];
+        foreach (array_chunk($courseids, self::CHUNK) as $chunk) {
+            [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'popstudentcourse');
+            $ids = $DB->get_fieldset_sql(
+                "SELECT c.id FROM {course} c WHERE c.id $insql AND $studentssql",
+                $params + $inparams
+            );
+            foreach ($ids as $id) {
+                $found[(int) $id] = true;
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * Ids of the roles that allow tracking, read once per request ({@see self::reset_cache()}).
+     *
+     * @return int[]
+     */
+    private static function track_roleids(): array {
+        if (self::$trackroleids === null) {
+            self::$trackroleids = array_keys(
+                get_roles_with_capability('local/datacurso_heatmap:track', CAP_ALLOW, \context_system::instance())
+            );
+        }
+        return self::$trackroleids;
     }
 
     /**
