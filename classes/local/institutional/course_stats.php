@@ -128,22 +128,38 @@ final class course_stats {
      * @param \stdClass $course Course record (id, category, visible, startdate, enddate).
      * @param array $window Half-open window.
      *      Shape: array{start:int,end:int}.
+     * @param ?array $withstudents Courses known to have students ({@see self::with_students()}),
+     *      resolved once for a whole list; null asks the database for this course alone.
+     *      Shape: array<int,true>.
      * @return array{status:string}
      */
-    public static function quick_payload(\stdClass $course, array $window): array {
-        global $DB;
+    public static function quick_payload(\stdClass $course, array $window, ?array $withstudents = null): array {
         if (!availability::is_enabled((int) $course->id, (int) $course->category)) {
             return ['status' => 'notracked'];
         }
         if (!self::in_period($course, $window)) {
             return ['status' => 'outofperiod'];
         }
-        [$studentssql, $params] = population::has_students_sql('c');
-        $hasstudents = $DB->record_exists_sql(
-            "SELECT 1 FROM {course} c WHERE c.id = :instquickcourse AND $studentssql",
-            $params + ['instquickcourse' => (int) $course->id]
-        );
-        return ['status' => $hasstudents ? 'noactivity' : 'nostudents'];
+        $withstudents ??= population::courses_with_students([(int) $course->id]);
+        return ['status' => isset($withstudents[(int) $course->id]) ? 'noactivity' : 'nostudents'];
+    }
+
+    /**
+     * Which courses of a list have students, resolved in one query for the whole list, to pass to
+     * {@see self::quick_payload()} for each of them (any window). Courses with tracking off never
+     * reach that check, so they are left out of the query.
+     *
+     * @param \stdClass[] $courses Course records (id, category).
+     * @return array<int,true> The ids of the courses with students, as keys.
+     */
+    public static function with_students(array $courses): array {
+        $ids = [];
+        foreach ($courses as $course) {
+            if (availability::is_enabled((int) $course->id, (int) $course->category)) {
+                $ids[] = (int) $course->id;
+            }
+        }
+        return population::courses_with_students($ids);
     }
 
     /**

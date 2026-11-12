@@ -29,6 +29,7 @@
       <INDEXES>
         <INDEX NAME="userid-visitid" UNIQUE="true" FIELDS="userid, visitid" COMMENT="One row per visit; lookup of the visit a segment updates, and privacy lookups by user"/>
         <INDEX NAME="timemodified" UNIQUE="false" FIELDS="timemodified" COMMENT="Aggregation watermark, hourly fold and retention purge"/>
+        <INDEX NAME="userid-timemodified" UNIQUE="false" FIELDS="userid, timemodified" COMMENT="The user's last time report, read on every ingested batch to cap reported time: userid (equality) then timemodified, so the newest report is read from the end of the user's range instead of scanning every visit"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="local_datacurso_heatmap_daily" COMMENT="Per-user daily aggregates merged incrementally from raw logs and the standard logstore">

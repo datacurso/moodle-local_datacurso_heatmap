@@ -309,9 +309,11 @@ final class institutional_page implements \renderable, \templatable {
             $this->page * self::PER_PAGE,
             self::PER_PAGE
         );
+        $uncomputed = array_filter($records, fn(\stdClass $record): bool => !self::usable_payload($record));
+        $withstudents = course_stats::with_students($uncomputed);
         $rows = [];
         foreach ($records as $record) {
-            $rows[] = $this->course_row($record, $k);
+            $rows[] = $this->course_row($record, $k, $withstudents);
         }
         return [$rows, $total];
     }
@@ -361,14 +363,14 @@ final class institutional_page implements \renderable, \templatable {
      *
      * @param \stdClass $record {id, fullname, category, visible, startdate, enddate, payload}.
      * @param int $k k-anonymity floor.
+     * @param array $withstudents Courses of the page with students ({@see course_stats::with_students()}).
+     *      Shape: array<int,true>.
      * @return array
      */
-    private function course_row(\stdClass $record, int $k): array {
-        // A row built under other consent settings is read as no row (cheap status only): its
-        // numbers may include students the gate now leaves out.
-        $data = $record->payload && snapshot::same_consent($record->payload)
+    private function course_row(\stdClass $record, int $k, array $withstudents): array {
+        $data = self::usable_payload($record)
             ? (json_decode($record->payload, true)['data'] ?? null)
-            : course_stats::quick_payload($record, $this->last30_window());
+            : course_stats::quick_payload($record, $this->last30_window(), $withstudents);
         $status = is_array($data) && in_array($data['status'] ?? '', course_stats::STATUSES, true)
             ? $data['status'] : 'notracked';
         $aggregable = in_array($status, course_stats::AGGREGABLE, true) && (int) ($data['population'] ?? 0) >= $k;
@@ -384,6 +386,18 @@ final class institutional_page implements \renderable, \templatable {
             'reachpcttext' => $aggregable ? self::percent_number((float) $data['reachpct']) : null,
             'coldcount' => $aggregable ? (int) $data['coldcount'] : null,
         ];
+    }
+
+    /**
+     * Whether a course-list record carries an inst row the page may read. A row built under other
+     * consent settings is read as no row (cheap status only): its numbers may include students
+     * the gate now leaves out.
+     *
+     * @param \stdClass $record {payload, ...}.
+     * @return bool
+     */
+    private static function usable_payload(\stdClass $record): bool {
+        return $record->payload && snapshot::same_consent($record->payload);
     }
 
     /**

@@ -35,6 +35,11 @@ use local_datacurso_heatmap\local\state;
  * is the revision row of a course nobody viewed for twice the snapshot lifetime once the course
  * has no snapshot left.
  *
+ * A run has a time budget (the purgetimelimit setting, {@see config::purge_timelimit()}), checked
+ * between deletion batches:
+ * once it is spent, the run stops and leaves the rest of each table for the next run, so a large
+ * backlog is worked off over several runs instead of holding the cron for a long time.
+ *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -55,6 +60,15 @@ class purge_logs extends \core\task\scheduled_task {
      */
     private const SNAPSHOT_SAFE_RETENTION_DAYS = 362;
 
+    /** @var int Default seconds one run may spend deleting before it leaves the rest for the next run. */
+    public const TIME_BUDGET_SECONDS = config::DEFAULT_PURGE_TIMELIMIT;
+
+    /** @var ?int Time budget of this run, in seconds; null reads the purgetimelimit setting. */
+    private ?int $timebudget = null;
+
+    /** @var ?float Time at which this run stops starting new batches; null outside execute(). */
+    private ?float $deadline = null;
+
     /**
      * Return the localized name shown in Moodle's scheduled task list.
      *
@@ -72,6 +86,7 @@ class purge_logs extends \core\task\scheduled_task {
      */
     public function execute(): void {
         $now = time();
+        $this->deadline = microtime(true) + $this->get_time_budget();
         $deleted = $this->purge_before($now - config::retention_days() * DAYSECS);
 
         $aggcutoff = $now - config::aggretentiondays() * DAYSECS;
@@ -90,6 +105,47 @@ class purge_logs extends \core\task\scheduled_task {
 
         state::set('lastpurge', $now);
         state::set('lastpurgerows', $deleted);
+        $this->deadline = null;
+    }
+
+    /**
+     * The time budget of a run: the purgetimelimit setting, unless {@see self::set_time_budget()}
+     * overrode it.
+     *
+     * @return int Seconds.
+     */
+    public function get_time_budget(): int {
+        return $this->timebudget ?? config::purge_timelimit();
+    }
+
+    /**
+     * Override the time budget of the next execute(), below the setting's own minimum if needed
+     * (tests use a budget of 0: one batch per table).
+     *
+     * @param int $seconds Seconds a run may spend deleting.
+     * @return void
+     */
+    public function set_time_budget(int $seconds): void {
+        $this->timebudget = max(0, $seconds);
+    }
+
+    /**
+     * Whether the run must stop before its next batch of a table, because its time budget is
+     * spent. When it stops, it logs how many rows of the table are left for the next run.
+     *
+     * @param string $table Table name, without the Moodle prefix.
+     * @param string $where Condition of the rows still to delete.
+     * @param array $params Parameters of the condition.
+     * @return bool True when the run must stop deleting from this table.
+     */
+    private function out_of_time(string $table, string $where, array $params): bool {
+        global $DB;
+        if ($this->deadline === null || microtime(true) < $this->deadline) {
+            return false;
+        }
+        $left = $DB->count_records_select($table, $where, $params);
+        mtrace("Time budget of {$this->get_time_budget()} s spent: $left rows of $table left for the next run.");
+        return true;
     }
 
     /**
@@ -115,14 +171,16 @@ class purge_logs extends \core\task\scheduled_task {
         }
         $safecutoff = min($cutoff, $wmhour);
 
+        // Merged means at or before the visit watermark: an earlier update time, or the same
+        // second with an id the watermark already passed.
+        $where = 'timemodified < :cutoff AND (timemodified < :wmts1 OR (timemodified = :wmts2 AND id <= :wmid))';
+        $params = ['cutoff' => $safecutoff, 'wmts1' => $wmrawts, 'wmts2' => $wmrawts, 'wmid' => $wmrawid];
         $deleted = 0;
         do {
-            // Merged means at or before the visit watermark: an earlier update time, or the same
-            // second with an id the watermark already passed.
             $records = $DB->get_records_select(
                 'local_datacurso_heatmap_logs',
-                'timemodified < :cutoff AND (timemodified < :wmts1 OR (timemodified = :wmts2 AND id <= :wmid))',
-                ['cutoff' => $safecutoff, 'wmts1' => $wmrawts, 'wmts2' => $wmrawts, 'wmid' => $wmrawid],
+                $where,
+                $params,
                 'timemodified ASC, id ASC',
                 'id',
                 0,
@@ -133,7 +191,10 @@ class purge_logs extends \core\task\scheduled_task {
             }
             $DB->delete_records_list('local_datacurso_heatmap_logs', 'id', array_keys($records));
             $deleted += count($records);
-        } while (count($records) === self::DELETE_BATCH_SIZE);
+        } while (
+            count($records) === self::DELETE_BATCH_SIZE &&
+            !$this->out_of_time('local_datacurso_heatmap_logs', $where, $params)
+        );
         return $deleted;
     }
 
@@ -165,7 +226,10 @@ class purge_logs extends \core\task\scheduled_task {
             }
             $DB->delete_records_list($table, 'id', array_keys($records));
             $deleted += count($records);
-        } while (count($records) === self::DELETE_BATCH_SIZE);
+        } while (
+            count($records) === self::DELETE_BATCH_SIZE &&
+            !$this->out_of_time($table, "$column < :cutoff", ['cutoff' => $cutoff])
+        );
         return $deleted;
     }
 
@@ -194,7 +258,10 @@ class purge_logs extends \core\task\scheduled_task {
             $DB->delete_records_list('local_datacurso_heatmap_intrecip', 'interventionid', $ids);
             $DB->delete_records_list('local_datacurso_heatmap_interventions', 'id', $ids);
             $deleted += count($ids);
-        } while (count($ids) === self::DELETE_BATCH_SIZE);
+        } while (
+            count($ids) === self::DELETE_BATCH_SIZE &&
+            !$this->out_of_time('local_datacurso_heatmap_interventions', 'timecreated < :cutoff', ['cutoff' => $cutoff])
+        );
         return $deleted;
     }
 

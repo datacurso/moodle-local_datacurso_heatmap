@@ -590,6 +590,42 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
+     * Anti-spam under concurrency: while another send of the same course holds the course lock,
+     * a send is refused with the retryable cooldown error, writes nothing and messages nobody.
+     */
+    public function test_send_refused_while_another_send_of_the_course_holds_the_lock(): void {
+        global $CFG, $DB;
+        [$course, $activity, $teacher, $students] = $this->course_with_students(2);
+        $this->setUser($teacher);
+        $sink = $this->redirectMessages();
+        // GET_LOCK() is reentrant for the same MySQL connection: use the row-based factory so the
+        // lock held here is a real mutex for the send below.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
+        $held = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap')
+            ->get_lock('intervention-' . $course->id, 0);
+        $this->assertNotFalse($held);
+
+        try {
+            $this->assert_throws_errorcode('interventioncooldown', fn() => intervention::send(
+                $course,
+                $activity->cmid,
+                intervention::CRITERION_NOTVIEWED,
+                time() - 2 * DAYSECS,
+                time() + DAYSECS,
+                0,
+                [$students[0]->id],
+                'Subject',
+                'Body'
+            ));
+        } finally {
+            $held->release();
+        }
+
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_interventions'));
+        $this->assertSame(0, $sink->count());
+    }
+
+    /**
      * Anti-spam: a single send cannot exceed the configured recipient cap.
      *
      * Case: MDL-INT-027.

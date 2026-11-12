@@ -485,19 +485,29 @@ final class institutional_exporter {
             'variant' => builder::timezone()->getName(),
             'viewkey' => builder::KIND . ':last30',
         ];
-        $courses = [];
         $window = viewkey::window((object) ['startdate' => 0], 'last30', builder::timezone());
+        $rows = [];
+        $uncomputed = [];
         $recordset = $DB->get_recordset_sql($sql, $params);
         foreach ($recordset as $row) {
-            $courses[] = [
-                'fullname' => names::course($row),
-                // A row built under other consent settings is read as no row, like the page does.
-                'payload' => $row->payload !== null && snapshot::same_consent($row->payload)
-                    ? (json_decode($row->payload, true)['data'] ?? [])
-                    : course_stats::quick_payload($row, $window),
-            ];
+            // A row built under other consent settings is read as no row, like the page does.
+            $row->usable = $row->payload !== null && snapshot::same_consent($row->payload);
+            $rows[] = $row;
+            if (!$row->usable) {
+                $uncomputed[] = $row;
+            }
         }
         $recordset->close();
+        $withstudents = course_stats::with_students($uncomputed);
+        $courses = [];
+        foreach ($rows as $row) {
+            $courses[] = [
+                'fullname' => names::course($row),
+                'payload' => $row->usable
+                    ? (json_decode($row->payload, true)['data'] ?? [])
+                    : course_stats::quick_payload($row, $window, $withstudents),
+            ];
+        }
         return $courses;
     }
 }

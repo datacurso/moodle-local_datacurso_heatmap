@@ -515,12 +515,18 @@ final class ingestor {
             return $changes;
         }
 
-        $lastreport = (int) $DB->get_field_sql(
-            "SELECT MAX(timemodified)
+        // Newest first with a limit, rather than MAX(): the userid-timemodified index is read
+        // backwards and stops at the first visit with time, instead of visiting all of them.
+        $latest = $DB->get_records_sql(
+            "SELECT id, timemodified
                FROM {local_datacurso_heatmap_logs}
-              WHERE userid = :userid AND seconds > 0",
-            ['userid' => $userid]
+              WHERE userid = :userid AND seconds > 0
+           ORDER BY timemodified DESC, id DESC",
+            ['userid' => $userid],
+            0,
+            1
         );
+        $lastreport = $latest ? (int) reset($latest)->timemodified : 0;
         $since = max($lastreport, (int) ($USER->currentlogin ?? 0), $now - self::MAX_TIME_VALUE);
         $budget = max(0, $now - $since) + self::ELAPSED_GRACE_SECONDS;
 
