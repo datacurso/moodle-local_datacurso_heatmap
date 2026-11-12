@@ -184,6 +184,13 @@ Consent checking is optional and **off** by default. While it is off, every stud
 6. **Existing data** (6): a one-time decision about data collected before consent was turned on. **Keep existing data**, or **Delete existing data** of the students who have not consented. Deleting requires ticking the confirmation checkbox, which shows how many students are affected. Nothing is deleted until you choose.
 7. Click **Save changes**.
 
+**Where consent is required.** The same tab has a card to choose where the single policy applies:
+
+- **Whole site** (default): every course asks for consent, as described above.
+- **Selected courses and categories**: only the chosen courses, and the courses of the chosen categories and their subcategories, ask for consent. Pick courses, categories or both; saving this option with nothing chosen is refused, and if the selection ends up empty (for example because the chosen courses were deleted) the plugin applies consent to the whole site.
+
+Courses outside the selection track students without asking, exactly as if consent were off; their reports show no consent note and a withdrawal does not touch their data. Moving a course to another category can bring it into the selection or take it out, and that change applies at once. A course that comes into the selection through a selected category reopens the **Existing data** decision; a course that leaves it is tracked without asking from then on. Moving a whole category under a selected one, or out of it, does the same for all its courses. Deleting a selected course or category removes it from the selection, and deleting the last selected item returns consent to the whole site and reopens the decision. Widening the selection, going back to the whole site, or turning consent on again reopens the **Existing data** decision, which then counts only the students of courses inside the selection. Courses that leave the selection keep their data.
+
 ![Privacy tab](__docs/images/settings-privacy.png)
 
 The model documents open inside Moodle and can be downloaded, in English and Spanish. They are templates, not legal advice.
@@ -191,6 +198,8 @@ The model documents open inside Moodle and can be downloaded, in English and Spa
 ![Model consent notice](__docs/images/consent-notice-document.png)
 
 If the policy cannot be read (the policies tool is missing, no policy is picked, or the policy has no current version), "Requires authorization" tracks nobody and "Notice + objection" tracks everybody. What students see is described in [What students experience](#what-students-experience).
+
+**How the notice reaches students.** The plugin shows no notice of its own: Moodle presents the site policy. It appears at login and, while the student has not answered it, Moodle sends them to the policy from any page, every course included, even when consent is required only in some courses. Once they accept or decline, it does not appear again until a new version of the policy is published.
 
 ### Retention & performance tab
 
@@ -434,6 +443,7 @@ Students see no new pages, buttons or banners. The tracker runs silently on acti
 - **Consent off (default):** every enrolled student with the student role is tracked on activity pages.
 - **Requires authorization:** Moodle shows the chosen policy at login. A student who accepts is tracked from then on; until they accept, the tracker is not even loaded for them.
 - **Notice + objection:** the student is tracked unless they decline the policy. They can object at any time in *Profile > Policies and agreements*.
+- **Consent in selected courses only:** the rules above apply in the selected courses; in every other course the student is tracked without being asked. Moodle still shows the policy itself as described in [Privacy tab (consent)](#privacy-tab-consent).
 - **Withdrawal:** when a student declines or revokes the policy, a background task deletes the tracking data recorded about them on the next cron run. With **Keep**, the data stays but the student is no longer counted in the reports. In both cases no new activity is recorded. See [Export and deletion](#export-and-deletion).
 
 Teachers see a note under the filters of every tab with how many students are not included and why, for example "6 students are not included because they objected to the tracking". The note is also added to downloads.

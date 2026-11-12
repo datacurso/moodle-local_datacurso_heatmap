@@ -184,6 +184,13 @@ La verificación de consentimiento es opcional y viene **desactivada**. Mientras
 6. **Datos existentes** (6): una decisión única sobre los datos registrados antes de activar el consentimiento. **Conservar datos existentes** o **Borrar datos existentes** de los estudiantes que no dieron su consentimiento. Para borrar hay que marcar la casilla de confirmación, que indica cuántos estudiantes se ven afectados. No se borra nada hasta que se elija.
 7. Haga clic en **Guardar cambios**.
 
+**Dónde se pide el consentimiento.** La misma pestaña tiene una tarjeta para elegir dónde se aplica la única política:
+
+- **Todo el sitio** (por defecto): todos los cursos piden consentimiento, como se describe arriba.
+- **Cursos y categorías seleccionados**: solo piden consentimiento los cursos elegidos y los cursos de las categorías elegidas y sus subcategorías. Elija cursos, categorías o ambos; no se puede guardar esta opción sin elegir nada, y si la selección queda vacía (por ejemplo porque se borraron los cursos elegidos) el plugin aplica el consentimiento a todo el sitio.
+
+Los cursos fuera de la selección registran a los estudiantes sin preguntar, igual que con el consentimiento desactivado; sus reportes no muestran la nota de consentimiento y un retiro no toca sus datos. Mover un curso a otra categoría puede dejarlo dentro o fuera de la selección, y ese cambio se aplica de inmediato. Un curso que entra en la selección por una categoría seleccionada reabre la decisión de **Datos existentes**; un curso que sale de ella se registra sin preguntar desde ese momento. Mover una categoría completa dentro o fuera de una categoría seleccionada hace lo mismo con todos sus cursos. Borrar un curso o una categoría seleccionados los quita de la selección, y borrar el último elemento seleccionado devuelve el consentimiento a todo el sitio y reabre la decisión. Ampliar la selección, volver a todo el sitio o volver a activar el consentimiento reabre la decisión de **Datos existentes**, que entonces cuenta solo a los estudiantes de los cursos dentro de la selección. Los cursos que salen de la selección conservan sus datos.
+
 ![Pestaña Privacidad](__docs/images/settings-privacy-es.png)
 
 Los documentos modelo se abren dentro de Moodle y se pueden descargar, en inglés y en español. Son plantillas, no asesoría legal.
@@ -191,6 +198,8 @@ Los documentos modelo se abren dentro de Moodle y se pueden descargar, en inglé
 ![Modelo de aviso de consentimiento](__docs/images/consent-notice-document-es.png)
 
 Si la política no se puede leer (falta la herramienta de políticas, no se eligió ninguna o no tiene versión vigente), "Requiere autorización" no registra a nadie y "Aviso + oposición" registra a todos. Lo que ve el estudiante se describe en [Qué vive el estudiante](#qué-vive-el-estudiante).
+
+**Cómo llega el aviso al estudiante.** El plugin no muestra ningún aviso propio: Moodle presenta la política del sitio. Aparece al iniciar sesión y, mientras el estudiante no la responda, Moodle lo lleva a la política desde cualquier página, incluidos todos los cursos, aunque el consentimiento se pida solo en algunos. Una vez que acepta o rechaza, no vuelve a aparecer hasta que se publique una nueva versión de la política.
 
 ### Pestaña Retención y rendimiento
 
@@ -434,6 +443,7 @@ El estudiante no ve páginas, botones ni avisos nuevos. El tracker funciona en s
 - **Consentimiento desactivado (por defecto):** se registra a todos los estudiantes matriculados con rol de estudiante en las páginas de actividad.
 - **Requiere autorización:** Moodle muestra la política elegida al iniciar sesión. Quien acepta queda registrado desde ese momento; mientras no acepte, ni siquiera se le carga el tracker.
 - **Aviso + oposición:** se registra al estudiante salvo que rechace la política. Puede oponerse cuando quiera en *Perfil > Políticas y acuerdos*.
+- **Consentimiento solo en cursos seleccionados:** las reglas anteriores se aplican en los cursos seleccionados; en los demás cursos se registra al estudiante sin preguntarle. Moodle igual muestra la política como se describe en [Pestaña Privacidad (consentimiento)](#pestaña-privacidad-consentimiento).
 - **Retiro:** cuando un estudiante rechaza o revoca la política, una tarea en segundo plano borra los datos de seguimiento registrados sobre él en la siguiente ejecución del cron. Con **Conservar**, los datos se quedan, pero el estudiante deja de contarse en los reportes. En ambos casos no se registra actividad nueva. Vea [Exportación y borrado](#exportación-y-borrado).
 
 Los docentes ven una nota debajo de los filtros de cada pestaña con cuántos estudiantes quedan fuera y por qué, por ejemplo "6 estudiantes no se incluyen porque se opusieron al seguimiento". La nota también se agrega a las descargas.
