@@ -12,6 +12,7 @@
 - The consent policy picker has a "Manage policies" link to Moodle's policy administration
 - Every download shows the data age in its filters section, with the same text as the screen
 - A book keeps active time and scroll depth per chapter, and its detail panel lists each chapter with its readers, average time and typical scroll depth (the plugin must be reinstalled: the visit and daily tables gain a chapter column)
+- Administrators can set the maximum time of each cleanup run in the Retention tab; a run stops at that time and the next one continues
 
 ### Changed
 
@@ -20,9 +21,12 @@
 - The grade level help explains that students without a course total are in no level
 - Every Spanish text uses the neutral "usted" register with correct accents
 - The README and the How it works and Technical reference guides describe release 1.0.2 in English and Spanish
+- Saving a visit reads the student's last reported time through a new index instead of all their visits (the plugin must be reinstalled: the visit table gains an index)
+- Building the institutional view checks which courses have students in one query per category instead of several per course
 
 ### Fixed
 
+- Two follow-up messages sent at the same time in a course can no longer both pass the waiting time and daily limits
 - The institutional view shows "No students" for a tracked course without enrolled students that never had data, as its legend defines, instead of "No activity"
 - After "Refresh now", a teacher limited to one group sees the report reload once that group's views are rebuilt
 - A queued report build counts a group's current members, even in a long-running cron process
