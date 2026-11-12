@@ -103,7 +103,7 @@ final class settings_test extends \advanced_testcase {
 
     /**
      * General has 13 fields (the 10 of the scope plus the 3 follow-up message limits), Retention
-     * and performance 7 and Grade levels 3.
+     * and performance 8 and Grade levels 3.
      *
      * Case: MDL-INT-002.
      */
@@ -118,7 +118,7 @@ final class settings_test extends \advanced_testcase {
             'interventionmaxperday', 'institutionalenabled', 'institutionalbatch', 'institutionaltimelimit',
         ], array_keys($this->settings_of($tabs['local_datacurso_heatmap_general'])));
         $this->assertSame([
-            'retentiondays', 'aggretentiondays', 'aggregatebatch', 'aggregatetimelimit',
+            'retentiondays', 'aggretentiondays', 'purgetimelimit', 'aggregatebatch', 'aggregatetimelimit',
             'snapshotsenabled', 'computeslots', 'snapshotkeepdays',
         ], array_keys($this->settings_of($tabs['local_datacurso_heatmap_retention'])));
         $this->assertSame(
@@ -168,7 +168,7 @@ final class settings_test extends \advanced_testcase {
             'enabled' => 1, 'flushinterval' => 60, 'idletimeout' => 30, 'ratelimit' => 600,
             'digestenabled' => 1, 'digesttimelimit' => 60, 'institutionalenabled' => 1,
             'institutionalbatch' => 50, 'institutionaltimelimit' => 60, 'retentiondays' => 14,
-            'aggretentiondays' => 365, 'aggregatebatch' => 50000, 'aggregatetimelimit' => 120,
+            'aggretentiondays' => 365, 'purgetimelimit' => 300, 'aggregatebatch' => 50000, 'aggregatetimelimit' => 120,
             'snapshotsenabled' => 1, 'computeslots' => 2, 'snapshotkeepdays' => 14,
             'cohorthighpct' => 80, 'cohortriskpct' => 60, 'mincohortsize' => 5,
         ];

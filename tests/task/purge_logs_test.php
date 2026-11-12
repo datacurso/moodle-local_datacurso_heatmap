@@ -478,6 +478,66 @@ final class purge_logs_test extends \advanced_testcase {
     }
 
     /**
+     * A run stops between batches once its time budget is spent, says how many rows are left, and
+     * the next run carries on where it stopped.
+     */
+    public function test_execute_stops_at_the_time_budget_and_the_next_run_finishes(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $old = time() - 100 * DAYSECS;
+        $this->create_logs(array_fill(0, 2500, $old));
+        $this->mark_everything_aggregated();
+
+        $first = new purge_logs();
+        $first->set_time_budget(0);
+        $first->execute();
+
+        $this->assertEquals(1500, $DB->count_records('local_datacurso_heatmap_logs'));
+        $this->expectOutputRegex('/1500 .*local_datacurso_heatmap_logs.*next run/');
+
+        (new purge_logs())->execute();
+
+        $this->assertEquals(0, $DB->count_records('local_datacurso_heatmap_logs'));
+    }
+
+    /**
+     * The aggregate and follow-up purges share the same budget: a spent budget stops each table
+     * after one batch, and nothing is ever left half deleted.
+     */
+    public function test_time_budget_also_bounds_the_aggregate_purge(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $day = time() - 1000 * DAYSECS;
+        $rows = [];
+        for ($i = 0; $i < 1200; $i++) {
+            $rows[] = (object) ['courseid' => $course->id, 'cmid' => $i, 'chapterid' => 0, 'userid' => 2, 'day' => $day];
+        }
+        $DB->insert_records('local_datacurso_heatmap_daily', $rows);
+
+        $task = new purge_logs();
+        $task->set_time_budget(0);
+        $task->execute();
+
+        $this->assertEquals(200, $DB->count_records('local_datacurso_heatmap_daily'));
+        $this->expectOutputRegex('/200 .*local_datacurso_heatmap_daily.*next run/');
+    }
+
+    /**
+     * Each run gets the time budget configured in the settings (purgetimelimit), and tells it
+     * when it stops early.
+     */
+    public function test_execute_uses_the_configured_time_budget(): void {
+        $this->resetAfterTest();
+        set_config('purgetimelimit', 600, 'local_datacurso_heatmap');
+
+        $this->assertSame(600, (new purge_logs())->get_time_budget());
+
+        unset_config('purgetimelimit', 'local_datacurso_heatmap');
+        $this->assertSame(purge_logs::TIME_BUDGET_SECONDS, (new purge_logs())->get_time_budget());
+    }
+
+    /**
      * Recreate a plugin table from db/install.xml after a test intentionally dropped it.
      *
      * @param string $tablename Table name, without prefix.

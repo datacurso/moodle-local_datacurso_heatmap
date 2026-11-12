@@ -47,6 +47,21 @@ final class config_test extends \advanced_testcase {
     }
 
     /**
+     * The purge time budget is 5 minutes unless an admin set a value between 1 minute and
+     * 1 hour; a value outside that range (or 0) falls back to the default.
+     */
+    public function test_purge_time_limit_default_and_out_of_range_fallback(): void {
+        $this->resetAfterTest();
+        $this->assertSame(300, config::purge_timelimit());
+        foreach ([60 => 60, 900 => 900, 3600 => 3600, 0 => 300, 59 => 300, 3601 => 300, -5 => 300] as $stored => $expected) {
+            set_config('purgetimelimit', $stored, 'local_datacurso_heatmap');
+            $this->assertSame($expected, config::purge_timelimit(), "Stored $stored");
+        }
+        set_config('purgetimelimit', '', 'local_datacurso_heatmap');
+        $this->assertSame(300, config::purge_timelimit());
+    }
+
+    /**
      * Frustration capture stays off when the setting was never stored.
 
      * Case: MDL-UNIT-002.

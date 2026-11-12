@@ -333,6 +333,14 @@ if ($hassiteconfig) {
         [\local_datacurso_heatmap\local\config::class, 'validate_aggretentiondays']
     ));
 
+    $retention->add(new admin_setting_configduration(
+        'local_datacurso_heatmap/purgetimelimit',
+        get_string('setting:purgetimelimit', 'local_datacurso_heatmap'),
+        get_string('setting:purgetimelimit_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_PURGE_TIMELIMIT,
+        MINSECS
+    ));
+
     $retention->add(new admin_setting_configtext(
         'local_datacurso_heatmap/aggregatebatch',
         get_string('setting:aggregatebatch', 'local_datacurso_heatmap'),

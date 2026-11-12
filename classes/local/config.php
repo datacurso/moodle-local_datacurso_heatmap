@@ -55,6 +55,15 @@ final class config {
     /** @var int Maximum aggregate retention window in days. */
     private const MAX_AGGREGATE_RETENTION_DAYS = 3650;
 
+    /** @var int Default time budget of one purge task run, in seconds. */
+    public const DEFAULT_PURGE_TIMELIMIT = 300;
+
+    /** @var int Shortest purge time budget an admin may set, in seconds. */
+    private const MIN_PURGE_TIMELIMIT = 60;
+
+    /** @var int Longest purge time budget an admin may set, in seconds. */
+    private const MAX_PURGE_TIMELIMIT = 3600;
+
     /**
      * @var int Default number of raw/logstore ids the aggregation task merges per batch.
      *
@@ -287,6 +296,24 @@ final class config {
             self::MIN_RETENTION_DAYS,
             self::MAX_RETENTION_DAYS
         );
+    }
+
+    /**
+     * Time budget of one purge task run: once spent, the run stops between batches and the next
+     * run continues. A value never saved, or outside 1 minute to 1 hour, gives the default.
+     *
+     * @return int Seconds.
+     */
+    public static function purge_timelimit(): int {
+        $stored = get_config(self::COMPONENT, 'purgetimelimit');
+        if ($stored === false || $stored === '' || !is_numeric($stored)) {
+            return self::DEFAULT_PURGE_TIMELIMIT;
+        }
+        $value = (int) $stored;
+        if ($value < self::MIN_PURGE_TIMELIMIT || $value > self::MAX_PURGE_TIMELIMIT) {
+            return self::DEFAULT_PURGE_TIMELIMIT;
+        }
+        return $value;
     }
 
     /**
