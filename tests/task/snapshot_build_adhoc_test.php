@@ -128,6 +128,8 @@ final class snapshot_build_adhoc_test extends \advanced_testcase {
     /**
      * One cron process runs many tasks: a build never counts a group's members from a list an
      * earlier task of the same process memoized before the membership changed.
+     *
+     * Case: MDL-INT-059.
      */
     public function test_build_reads_the_current_group_members(): void {
         global $DB;

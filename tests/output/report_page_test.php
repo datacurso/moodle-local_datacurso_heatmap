@@ -690,6 +690,7 @@ final class report_page_test extends \advanced_testcase {
      * Other activities have no chapter list.
      *
      * Case: MDL-INT-041.
+     * Case: MDL-INT-060.
      */
     public function test_book_detail_lists_its_chapters_with_their_own_figures(): void {
         global $DB;
@@ -732,6 +733,41 @@ final class report_page_test extends \advanced_testcase {
         $this->assertSame(get_string('detail:chapternotread', 'local_datacurso_heatmap'), $bookdetail['chapters'][1]['text']);
         $this->assertFalse($details[$page->name]['haschapters']);
         $this->assertSame([], $details[$page->name]['chapters']);
+    }
+
+    /**
+     * A hidden chapter is listed in the book's detail panel once it has data, in book order.
+     *
+     * Case: MDL-INT-060.
+     */
+    public function test_book_detail_lists_a_hidden_chapter_that_has_data(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $book = $generator->create_module('book', ['course' => $course->id]);
+        $bookgenerator = $generator->get_plugin_generator('mod_book');
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Intro', 'pagenum' => 1]);
+        $hidden = $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Hidden', 'pagenum' => 2, 'hidden' => 1]);
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Closing', 'pagenum' => 3]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $now = time();
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $book->cmid, 'chapterid' => (int) $hidden->id, 'userid' => $student->id,
+            'day' => $now - ($now % DAYSECS), 'seconds' => 90, 'maxscroll' => 70, 'views' => 1,
+        ]);
+
+        $reportpage = new report_page($course, 'alcance', 'all', 0, $this->base_extra($now - 60, $now + 60));
+        $context = $reportpage->export_for_template($this->get_renderer());
+
+        $detail = $context['sections'][0]['children'][0]['detail'];
+        $this->assertSame(['Intro', 'Hidden', 'Closing'], array_column($detail['chapters'], 'title'));
+        $this->assertStringStartsWith(
+            get_string('detail:chapterreadersone', 'local_datacurso_heatmap'),
+            $detail['chapters'][1]['text']
+        );
     }
 
     /**
