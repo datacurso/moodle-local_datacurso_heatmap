@@ -7,7 +7,7 @@ This is a general template, not legal advice. Your institution's legal team or d
 When this tracking is active in a course, the system records how you use the course activities. It only runs on an activity's own page, such as a page, a quiz or a forum, and it records:
 
 - how far down the page you scroll, as a percentage;
-- how long the page is open, visible and in use (time stops counting after 30 seconds without activity);
+- how long the page is open, visible and in use (time stops counting after a period without activity set by the institution, 30 seconds by default);
 - if the institution enables it, clicks on things that look clickable but do not respond, such as a link without a destination or a disabled button, and quick repeated clicks on the same element. For these, only a general element category is kept, for example "link", "image" or "button".
 
 The system also uses the activity views that Moodle already records in its standard log.

@@ -82,7 +82,7 @@ Una fila por cada fecha real (hasta 31) y una columna por hora, en la zona horar
 
 ### Antes / después
 
-Compara el período de la pestaña con un segundo período que no se puede superponer con el primero. Para cada actividad muestra el alcance antes y después, el cambio en puntos porcentuales y el tiempo promedio por estudiante alcanzado. También muestra el promedio de esos valores entre todas las actividades.
+Compara el período de la pestaña con un segundo período que no se puede superponer con el primero. Para cada actividad muestra las vistas antes y después, el alcance antes y después, el cambio de alcance y el tiempo promedio por estudiante con tiempo medido. El cambio se da en puntos porcentuales y como porcentaje relativo, por ejemplo "de 75% a 35% (−40 puntos, −53%)"; el porcentaje relativo se omite cuando el primer valor es 0. Los indicadores sobre la tabla muestran el alcance promedio y el tiempo promedio entre las actividades, y cuántas actividades perdieron 20 puntos de alcance o más.
 
 ### Hallazgos
 
@@ -100,13 +100,13 @@ Algunas vistas se preparan de antemano. Cuando una vista todavía no está lista
 |---|---|---|
 | Alcance | Cuántos estudiantes pasaron por la actividad | Estudiantes con al menos una vista en el log estándar, o algo de tiempo activo registrado en esa actividad en el período, dividido por la población rastreable. Se muestra como porcentaje y como "alcanzados / población". |
 | Tiempo en la actividad | Cuánto tiempo le dedicaron | Total de segundos activos registrados en la actividad, dividido por la cantidad de estudiantes con tiempo medido. Con vistas pero sin tiempo medido muestra "Sin datos". |
-| Profundidad de scroll | Hasta dónde bajaron en la página | La mayor profundidad de scroll registrada por algún estudiante en el período. La profundidad de scroll es cuánto de la página estuvo en pantalla, como porcentaje de su alto. Una página más corta que la ventana cuenta como 100%. |
+| Profundidad de scroll | Hasta dónde bajaron en la página | La mediana del scroll más profundo de cada estudiante en el período, entre los estudiantes con una lectura de scroll. La profundidad de scroll es cuánto de la página estuvo en pantalla, como porcentaje de su alto. Una página más corta que la ventana cuenta como 100%. |
 | Frustración | Clics que parecen no llevar a nada | Clics repetidos más clics sin respuesta en la actividad, divididos por los estudiantes con alguna señal en ella, frustración incluida. Solo si el seguimiento de frustración está activo. |
 | Vistas | Cuántas veces se abrió la actividad | Cantidad de entradas "course module viewed" en el log estándar. La usa el hallazgo de actividad fría. |
 
 Cómo mide el tracker el tiempo y la frustración:
 
-- **El tiempo activo** solo cuenta mientras la página está visible y la ventana tiene el foco, y se corta 30 segundos después del último clic, tecla, toque del puntero o scroll del estudiante (el tiempo de inactividad se puede cambiar). Un solo envío informa como máximo una hora de tiempo.
+- **El tiempo activo** solo cuenta mientras la página está visible y la ventana tiene el foco, y se corta cuando pasa el tiempo de inactividad (30 segundos por defecto, que el administrador puede fijar entre 5 y 600) desde la última tecla, pulsación del puntero, scroll o movimiento del mouse del estudiante. Un solo envío informa como máximo una hora de tiempo.
 - **Los cuestionarios, las lecciones y los H5P** toman en cambio su tiempo activo de las duraciones propias de Moodle: un intento de cuestionario terminado, una lección completada y un intento de H5P, en el día en que terminaron.
 - **Un libro** guarda su tiempo activo y su profundidad de scroll por capítulo. Las cifras del libro siguen cubriendo el libro entero, y su panel de detalle lista cada capítulo visible con cuántos estudiantes lo leyeron, su tiempo promedio y la mediana de su scroll más profundo.
 - **La profundidad de scroll** es el mayor porcentaje de la página alcanzado. Solo se envía cuando sube.
@@ -180,7 +180,7 @@ La ventana de mensajes de seguimiento lista, con su nombre, a los estudiantes qu
 
 ### Qué no se guarda
 
-El tracker no envía ningún id de usuario (el servidor lo toma de la sesión), ni texto de la página, ni valores de formularios, ni coordenadas, ni selectores CSS. El servidor reemplaza el selector que reciba por uno armado con el id de la actividad. Los reportes, las instantáneas, los totales por hora y la vista institucional no guardan ids de usuario.
+El tracker no envía ningún id de usuario (el servidor lo toma de la sesión), ni texto de la página, ni valores de formularios, ni coordenadas, ni selectores CSS. Si una versión anterior del tracker todavía envía un selector, el servidor lo revisa y lo descarta; no se guarda nada tomado de la página. Los reportes, las instantáneas, los totales por hora y la vista institucional no guardan ids de usuario.
 
 ## Consentimiento
 
@@ -197,7 +197,7 @@ Para un estudiante que no se puede rastrear: el tracker no se carga, lo que se e
 
 Cada pestaña muestra una nota debajo de los filtros con cuántos estudiantes no se incluyen y por qué, por ejemplo "6 estudiantes no se incluyen porque se opusieron al seguimiento" ("Un estudiante no se incluye..." cuando hay uno solo), o "Menos de N estudiantes..." cuando el número es menor que el tamaño mínimo de grupo. Cuando quedan tan pocos estudiantes que el reporte no muestra cifras, la nota lo explica en todas las pestañas. La nota también se agrega a las exportaciones.
 
-**Retiro.** Cuando un estudiante rechaza o revoca la política elegida, corre una tarea en segundo plano en el siguiente cron. Por defecto borra los datos del mapa de calor de ese estudiante en todos los cursos. Si el administrador eligió conservar los datos al retirar el consentimiento, los datos quedan, el estudiante deja de contarse y se descartan las vistas preparadas del curso.
+**Retiro.** Cuando un estudiante rechaza o revoca la política elegida, corre una tarea en segundo plano en el siguiente cron. Por defecto borra, en todos los cursos, los datos registrados sobre ese estudiante: sus resúmenes de visita, sus totales diarios y las filas de seguimiento que lo nombran como destinatario. Los mensajes de seguimiento que envió como docente se conservan y lo siguen nombrando como remitente, porque la política de consentimiento trata sobre el seguimiento de su actividad. Si el administrador eligió conservar los datos al retirar el consentimiento, los datos quedan, el estudiante deja de contarse y se descartan las vistas preparadas del curso.
 
 **Datos juntados antes de activar el consentimiento.** El administrador decide una sola vez si conservarlos o borrarlos. El borrado corre en segundo plano, curso por curso, y solo cuando la política está en un estado válido.
 
@@ -246,7 +246,7 @@ Desde el panel de detalle de una actividad, un usuario con `local/datacurso_heat
 - Los mensajes salen por la mensajería de Moodle como "Intervención de seguimiento docente", por defecto como notificación y por correo.
 - Durante 7 días el plugin observa si cada destinatario vuelve al curso; solo cuentan los regresos dentro de esos 7 días. Después guarda solo "N contactados, M volvieron" y borra las filas de seguimiento por estudiante. Ese historial se ve junto al botón.
 - Cada envío queda registrado como un evento `intervention_sent`, con la cantidad de destinatarios pero sin sus nombres.
-- El registro guardado de un envío tiene la actividad, la regla, la ventana de fechas y el grupo, el remitente y los conteos. No guarda el asunto ni el texto. Cuando se borran los datos de un curso con las herramientas de privacidad de Moodle, estos registros quedan con sus conteos y se quita el remitente.
+- El registro guardado de un envío tiene la actividad, la regla, la ventana de fechas y el grupo, el remitente y los conteos. No guarda el asunto ni el texto. Cuando se borran los datos de un curso con las herramientas de privacidad de Moodle, estos registros quedan con sus conteos y se quita el remitente. Lo mismo pasa con los registros de un docente cuando se borran sus datos.
 
 ## Qué configura el administrador
 
@@ -301,7 +301,7 @@ Casi todo lo que pasa después de la visita depende de las tareas programadas de
 - El tracker sigue enviando y el servidor sigue guardando eventos crudos.
 - No llega nada nuevo al reporte, porque la tarea de combinación no corre. El reporte sigue mostrando lo combinado hasta la última ejecución. Su texto "Datos de hace ..." nunca es más nuevo que esa última ejecución, así que la antigüedad que muestra sigue creciendo. La pestaña **Salud de datos** también muestra cuándo corrió la última combinación.
 - El botón **Actualizar ahora** encola una tarea que también necesita el cron.
-- Las vistas que faltan se siguen armando cuando un docente abre una pestaña o espera en ella. Las vistas desactualizadas se siguen mostrando con su antigüedad, porque se reconstruyen en segundo plano.
+- Las vistas que faltan se siguen armando cuando un docente abre una pestaña o espera en ella. Las vistas desactualizadas se siguen mostrando con su antigüedad, porque se reconstruyen en segundo plano. La excepción es una vista armada con otro tamaño mínimo de grupo u otra configuración de consentimiento: nunca se muestra y se vuelve a armar como una vista faltante.
 - Los eventos crudos nunca se borran, así que la tabla de eventos crudos sigue creciendo. La tarea de retención también necesita el cron, y solo borra eventos que la combinación ya procesó.
 - No se envía el resumen semanal, la vista institucional no se reconstruye (una categoría abierta por primera vez queda en "Calculando…"), no se cierran los seguimientos y no se procesan los retiros de consentimiento.
 - La pestaña **Salud de datos** avisa "La tarea de agregación no se está ejecutando" cuando la tarea nunca corrió o su última ejecución tiene más de 30 minutos. También avisa cuando un administrador deshabilitó la tarea de combinación.

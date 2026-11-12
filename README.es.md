@@ -34,6 +34,7 @@
   - [Resumen semanal para docentes](#resumen-semanal-para-docentes)
   - [Qué vive el estudiante](#qué-vive-el-estudiante)
 - [Qué se registra](#qué-se-registra)
+  - [Exportación y borrado](#exportación-y-borrado)
 - [Tareas programadas](#tareas-programadas)
 - [Límites](#límites)
 - [Desinstalación](#desinstalación)
@@ -179,7 +180,7 @@ La verificación de consentimiento es opcional y viene **desactivada**. Mientras
 4. **Política de privacidad** (4): elija la política opcional que sirve de base legal. Solo aparecen políticas opcionales, vigentes y para usuarios con sesión iniciada. **Gestionar políticas** abre la administración de políticas de Moodle.
 5. **Borrar datos al retirar el consentimiento** (5):
    - **Borrar** (por defecto): cuando un estudiante rechaza o retira su aceptación, una tarea en segundo plano borra sus datos del mapa de calor.
-   - **Conservar**: los datos existentes se quedan; solo deja de registrarse actividad nueva.
+   - **Conservar**: los datos existentes se quedan, pero el estudiante deja de contarse en los reportes y no se registra actividad nueva.
 6. **Datos existentes** (6): una decisión única sobre los datos registrados antes de activar el consentimiento. **Conservar datos existentes** o **Borrar datos existentes** de los estudiantes que no dieron su consentimiento. Para borrar hay que marcar la casilla de confirmación, que indica cuántos estudiantes se ven afectados. No se borra nada hasta que se elija.
 7. Haga clic en **Guardar cambios**.
 
@@ -433,7 +434,7 @@ El estudiante no ve páginas, botones ni avisos nuevos. El tracker funciona en s
 - **Consentimiento desactivado (por defecto):** se registra a todos los estudiantes matriculados con rol de estudiante en las páginas de actividad.
 - **Requiere autorización:** Moodle muestra la política elegida al iniciar sesión. Quien acepta queda registrado desde ese momento; mientras no acepte, ni siquiera se le carga el tracker.
 - **Aviso + oposición:** se registra al estudiante salvo que rechace la política. Puede oponerse cuando quiera en *Perfil > Políticas y acuerdos*.
-- **Retiro:** cuando un estudiante rechaza o revoca la política, una tarea en segundo plano borra sus datos del mapa de calor en la siguiente ejecución del cron (o solo deja de registrar actividad nueva, si el administrador eligió **Conservar**).
+- **Retiro:** cuando un estudiante rechaza o revoca la política, una tarea en segundo plano borra los datos de seguimiento registrados sobre él en la siguiente ejecución del cron. Con **Conservar**, los datos se quedan, pero el estudiante deja de contarse en los reportes. En ambos casos no se registra actividad nueva. Vea [Exportación y borrado](#exportación-y-borrado).
 
 Los docentes ven una nota debajo de los filtros de cada pestaña con cuántos estudiantes quedan fuera y por qué, por ejemplo "6 estudiantes no se incluyen porque se opusieron al seguimiento". La nota también se agrega a las descargas.
 
@@ -442,18 +443,53 @@ Los docentes ven una nota debajo de los filtros de cada pestaña con cuántos es
 El tracker corre solo en la página propia de cada actividad (una página, un cuestionario, un foro, etc.), no en la página del curso. Registra:
 
 - **Profundidad de scroll**: el porcentaje máximo de la página hasta el que bajó el estudiante.
-- **Tiempo activo**: los segundos con la página visible y con foco. Deja de contar después de 30 segundos sin interacción. Los cuestionarios, las lecciones y las actividades H5P toman en cambio su tiempo activo de las duraciones propias de Moodle: un intento de cuestionario terminado, una lección completada y un intento de H5P. Un libro guarda tiempo y scroll por capítulo.
+- **Tiempo activo**: los segundos con la página visible y con foco. Deja de contar después de un período sin interacción que fija el administrador (**Tiempo de inactividad**, 30 segundos por defecto, de 5 a 600). Los cuestionarios, las lecciones y las actividades H5P toman en cambio su tiempo activo de las duraciones propias de Moodle: un intento de cuestionario terminado, una lección completada y un intento de H5P. Un libro guarda tiempo y scroll por capítulo.
 - **Clics de frustración** (desactivados por defecto): un clic sin respuesta es un clic sobre algo que parece clicable pero no hace nada, como un enlace sin destino, un botón deshabilitado o un elemento con cursor de mano. Tres o más clics sobre el mismo elemento no interactivo en menos de un segundo cuentan como un clic repetido. De cada uno se guarda solo una categoría general del elemento, como texto, imagen, enlace o botón.
 
 Los clics comunes no se registran. Nunca registra coordenadas, teclas, texto escrito, contenido de la página ni selectores CSS. No usa cookies. Un resumen de visita que el sitio todavía no confirmó se guarda en el almacenamiento local del navegador hasta 7 días y se envía en la siguiente visita.
 
 Las vistas no las registra el tracker. Se leen del registro estándar de Moodle, así que también incluyen vistas anteriores a la instalación del plugin, hasta donde llegue ese registro.
 
-Solo se registra a quien cumple todo esto: tiene sesión iniciada y no es invitado, tiene matrícula activa en el curso, tiene `local/datacurso_heatmap:track`, no tiene `local/datacurso_heatmap:viewreport`, no está usando *Cambiar rol a* y, con el consentimiento activado, las reglas de consentimiento lo permiten. A los docentes nunca se los registra.
+Solo se registra a quien cumple todo esto: tiene sesión iniciada y no es invitado, tiene matrícula activa en el curso, tiene `local/datacurso_heatmap:track`, no tiene `local/datacurso_heatmap:viewreport`, no está usando *Cambiar rol a*, no está en una sesión de *Entrar como* y, con el consentimiento activado, las reglas de consentimiento lo permiten. A los docentes nunca se los registra.
 
 Los eventos se envían en lotes, cada 60 segundos por defecto y cuando el estudiante sale de la página. La entrega no está garantizada: si se cierra el navegador o se corta la red, se pueden perder eventos.
 
-El plugin implementa la Privacy API de Moodle: la exportación y el borrado de datos funcionan con las solicitudes de datos estándar.
+### Exportación y borrado
+
+El plugin implementa la Privacy API de Moodle (`classes/privacy/provider.php`). Las solicitudes de exportación y de borrado se hacen con las solicitudes de datos estándar de Moodle (*Administración del sitio > Usuarios > Privacidad y políticas > Solicitudes de datos*), y el resultado forma parte de la exportación estándar de la solicitud de datos de Moodle.
+
+**Qué se exporta.** Por cada curso donde el usuario tiene datos:
+
+- sus resúmenes de visita (tiempo, profundidad de scroll, conteos de frustración, actividad y capítulo, horas de la visita), por páginas de 500 filas;
+- sus totales diarios por actividad (tiempo, profundidad de scroll, vistas, conteos de frustración), por páginas de 500 filas;
+- los mensajes de seguimiento que envió como docente: actividad, regla, ventana de fechas y grupo, cantidad de destinatarios y cuántos regresaron, sin nombres de destinatarios;
+- los mensajes de seguimiento que recibió mientras la ventana de seguimiento de 7 días sigue abierta: actividad, regla, fecha de envío y fecha de regreso.
+
+La preferencia del resumen semanal (la última semana en que se le envió un resumen) se exporta como preferencia de usuario. El texto de los mensajes lo guarda la mensajería de Moodle y lo exporta el proveedor de privacidad de la propia mensajería de Moodle.
+
+**Tipos de borrado.**
+
+| Solicitud | Qué se borra |
+|---|---|
+| Un usuario, en los cursos aprobados | Sus resúmenes de visita, totales diarios y filas de destinatario de seguimientos. En los mensajes de seguimiento que envió, el remitente pasa a 0 (anonimizado); las filas y sus conteos se conservan. Se descartan las vistas preparadas del curso. |
+| Todos los usuarios de un curso | Todos los resúmenes de visita, totales diarios y filas de destinatario de seguimientos del curso. Se anonimiza el remitente de todos los mensajes de seguimiento del curso; las filas y sus conteos se conservan. Se borran todas las vistas preparadas del curso. |
+| Una lista de usuarios de un curso | Lo mismo que para un usuario, para cada usuario de la lista. |
+
+Una solicitud de datos nunca borra los registros de los mensajes de seguimiento: guardan la actividad, la regla, la ventana de fechas, el grupo y los conteos, nunca el texto del mensaje ni los destinatarios.
+
+**Retiro del consentimiento.** Con el consentimiento activado, cuando un estudiante rechaza o revoca la política elegida, corre una tarea en segundo plano en la siguiente ejecución del cron. La tarea vuelve a comprobar que el consentimiento sigue activado y que el estudiante no volvió a aceptar. Después, en cada curso con datos de seguimiento del estudiante:
+
+- **Borrar** (por defecto): borra sus resúmenes de visita, totales diarios y filas de destinatario de seguimientos, y descarta las vistas preparadas del curso. Los mensajes de seguimiento que envió como docente se conservan y lo siguen nombrando como remitente, porque la política de consentimiento trata sobre el seguimiento de su actividad.
+- **Conservar**: los datos se quedan, se descartan las vistas preparadas del curso y el estudiante deja de contarse en los reportes.
+
+En ambos casos no se registra actividad nueva del estudiante.
+
+**Qué no se declara y por qué.**
+
+- Totales por hora (`local_datacurso_heatmap_hourly`): solo la cantidad de estudiantes activos distintos por curso, grupo y hora, sin id de usuario.
+- Vistas preparadas (`local_datacurso_heatmap_snap`) y vistas institucionales por categoría (`local_datacurso_heatmap_catsnap`): cifras agregadas por curso o por categoría, sin id de usuario. Cuando se borran los datos de un usuario, se descartan las vistas preparadas del curso; las sumas por categoría conservan el aporte de ese usuario, sin identificar a nadie, hasta la siguiente construcción nocturna.
+- Datos de control del procesamiento (`local_datacurso_heatmap_state`, `local_datacurso_heatmap_crev`): marcas de agua, horas de ejecución y revisiones de curso, sin id de usuario.
+- Los contadores internos de la tabla de visitas (último segmento recibido y cantidades ya combinadas): solo repiten los valores medidos. La columna `clicks` de la tabla diaria ya no se llena y no se exporta.
 
 ## Tareas programadas
 
