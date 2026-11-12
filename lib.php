@@ -72,8 +72,10 @@ function local_datacurso_heatmap_inject_tracker(): void {
     if (!$cm->uservisible || $cm->deletioninprogress) {
         return;
     }
-    // Consent gate (student-consent): zero reads while the admin switch is off.
-    if (!\local_datacurso_heatmap\local\consent::is_consented((int) $USER->id)) {
+    // Consent gate (student-consent): zero reads while the admin switch is off; courses outside the
+    // consent scope track without asking.
+    $categoryid = (int) ($COURSE->category ?? 0);
+    if (!\local_datacurso_heatmap\local\consent::is_consented((int) $USER->id, (int) $COURSE->id, $categoryid)) {
         return;
     }
 

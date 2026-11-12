@@ -751,6 +751,7 @@ final class report_page implements \renderable, \templatable {
         if (
             !class_exists(\local_datacurso_heatmap\local\consent::class)
                 || !\local_datacurso_heatmap\local\consent::is_active()
+                || !\local_datacurso_heatmap\local\consent::applies_to($courseid)
         ) {
             return null;
         }

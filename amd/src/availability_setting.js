@@ -129,7 +129,8 @@ export const readState = root => {
 };
 
 /**
- * Initialise both availability cards and the summary panel.
+ * Initialise the availability cards, the consent scope card and the summary panel. The summary
+ * only describes the 'course' and 'category' cards.
  */
 export const init = () => {
     if (document.body && document.body.dataset.availabilityInitialised) {
@@ -176,11 +177,13 @@ export const init = () => {
         });
         const radios = Array.from(card.querySelectorAll('input[type="radio"]'));
         const checked = radios.find(radio => radio.checked);
-        const mode = checked ? checked.value : 'all';
-        const picker = card.querySelector('[data-region="dchm-availability-picker"]');
-        if (picker) {
-            picker.hidden = mode === 'all';
-        }
+        // The consent scope card (setting_consent_scope.mustache) names the option that hides its
+        // pickers; the availability cards hide theirs under "all".
+        const closedmode = (card.dataset && card.dataset.closedmode) || 'all';
+        const mode = checked ? checked.value : closedmode;
+        Array.from(card.querySelectorAll('[data-region="dchm-availability-picker"]')).forEach(picker => {
+            picker.hidden = mode === closedmode;
+        });
     };
 
     cards.forEach(card => {

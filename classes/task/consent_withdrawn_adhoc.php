@@ -31,7 +31,8 @@ use local_datacurso_heatmap\local\userdata;
  * deleteonwithdrawal on, the user's own tracking data is erased in every course where it was
  * recorded (the interventions the user sent as a teacher are kept); with it off, the data is
  * kept and only the courses' snapshots are invalidated, so the reports stop counting the user
- * right away.
+ * right away. Only courses inside the consent scope are touched: elsewhere the user is tracked
+ * without consent, so a withdrawal does not concern them.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -60,14 +61,17 @@ class consent_withdrawn_adhoc extends \core\task\adhoc_task {
         }
         $data = (object) $this->get_custom_data();
         $userid = (int) ($data->userid ?? 0);
-        if ($userid <= 0 || consent::is_consented($userid)) {
-            // Re-accepted before cron ran (or bad data): nothing to do.
+        if ($userid <= 0) {
             return;
         }
         $delete = config::consent_deleteonwithdrawal();
         // Only the tracking data recorded about the user as a student: the follow-up messages a
         // teacher sent keep naming them (the consent policy is about being tracked).
         foreach (userdata::tracked_courses_for_user($userid) as $courseid) {
+            if (consent::is_consented($userid, $courseid)) {
+                // Re-accepted before cron ran, or a course outside the consent scope.
+                continue;
+            }
             if ($delete) {
                 userdata::delete_tracking_in_course([$userid], $courseid);
             } else {

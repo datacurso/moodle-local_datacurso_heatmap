@@ -90,17 +90,18 @@ function makeOption(text) {
     return {text};
 }
 
-function makeCard(kind, {mode = 'all', options = []} = {}) {
+function makeCard(kind, {mode = 'all', options = [], modes = ['all', 'hide', 'only'], closedmode, pickers = 1} = {}) {
     const listeners = {};
-    const radios = ['all', 'hide', 'only'].map(m => makeRadio(m, m === mode));
+    const radios = modes.map(m => makeRadio(m, m === mode));
     const optioncards = radios.map(radio => ({
         classList: {_selected: false, toggle(name, force) { this._selected = force; }},
         querySelector: sel => (sel.includes('radio') ? radio : null),
     }));
     const select = {selectedOptions: options.map(makeOption)};
-    const picker = {hidden: mode === 'all'};
+    const pickerlist = Array.from({length: pickers}, () => ({hidden: mode === (closedmode || 'all')}));
+    const picker = pickerlist[0];
     const card = {
-        dataset: {kind},
+        dataset: closedmode ? {kind, closedmode} : {kind},
         addEventListener(evt, fn) { listeners[evt] = [...(listeners[evt] || []), fn]; },
         fire(evt) { (listeners[evt] || []).forEach(fn => fn()); },
         querySelectorAll(sel) {
@@ -109,6 +110,9 @@ function makeCard(kind, {mode = 'all', options = []} = {}) {
             }
             if (sel.includes('radio')) {
                 return radios;
+            }
+            if (sel.includes('picker')) {
+                return pickerlist;
             }
             return [];
         },
@@ -122,7 +126,7 @@ function makeCard(kind, {mode = 'all', options = []} = {}) {
             return null;
         },
     };
-    return {card, radios, optioncards, select, picker};
+    return {card, radios, optioncards, select, picker, pickerlist};
 }
 
 function documentFixture(cards) {
@@ -191,6 +195,28 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(summary._children.length, 2);
         assert.equal(summary._children[0].textContent, 'Hidden in 2 selected course(s).');
         assert.equal(summary._children[1].textContent, fixture.strings.rest_on);
+    });
+
+    test(`${implementation}: the consent scope card shows both pickers only for "selected"`, () => {
+        const courseCard = makeCard('course', {mode: 'all'});
+        const scopeCard = makeCard('consentscope', {
+            mode: 'site', modes: ['site', 'selected'], closedmode: 'site', pickers: 2,
+        });
+        const {document: doc, summary} = documentFixture([courseCard, scopeCard]);
+        const {init} = load(code, amd, {document: doc});
+        init();
+        assert.deepEqual(scopeCard.pickerlist.map(p => p.hidden), [true, true]);
+
+        scopeCard.radios.forEach(radio => { radio.checked = (radio.value === 'selected'); });
+        scopeCard.card.fire('change');
+        assert.deepEqual(scopeCard.pickerlist.map(p => p.hidden), [false, false]);
+        assert.equal(scopeCard.optioncards[1].classList._selected, true);
+        // The availability summary only describes the availability cards.
+        assert.equal(summary._children[0].textContent, fixture.strings.all);
+
+        scopeCard.radios.forEach(radio => { radio.checked = (radio.value === 'site'); });
+        scopeCard.card.fire('change');
+        assert.deepEqual(scopeCard.pickerlist.map(p => p.hidden), [true, true]);
     });
 
     test(`${implementation}: init() is idempotent (a second call does not double-bind)`, () => {

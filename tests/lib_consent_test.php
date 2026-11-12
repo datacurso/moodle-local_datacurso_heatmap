@@ -137,4 +137,40 @@ final class lib_consent_test extends \advanced_testcase {
     public function test_objection_declined_not_injected(): void {
         $this->assertFalse($this->injected('objection', false));
     }
+
+    /**
+     * Consent limited to one course: a student who never answered gets no tracker there and gets
+     * it in another course.
+     *
+     * @return void
+     */
+    public function test_selected_scope_injects_only_outside_the_selection(): void {
+        global $PAGE, $COURSE;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $inside = $generator->create_course();
+        $outside = $generator->create_course();
+        $student = $generator->create_user();
+        $version = $this->create_consent_policy();
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $inside->id]);
+
+        $results = [];
+        foreach (['inside' => $inside, 'outside' => $outside] as $label => $course) {
+            $pagemod = $generator->create_module('page', ['course' => $course->id]);
+            $generator->enrol_user($student->id, $course->id, 'student');
+            $this->setUser($student);
+            $cm = get_fast_modinfo($course)->get_cm($pagemod->cmid);
+            $PAGE = new \moodle_page();
+            $PAGE->set_context(\context_module::instance($cm->id));
+            $PAGE->set_pagelayout('incourse');
+            $PAGE->set_pagetype('mod-page-view');
+            $PAGE->set_cm($cm, $course);
+            $COURSE = $course;
+            local_datacurso_heatmap_inject_tracker();
+            $results[$label] = in_array('local_datacurso_heatmap/tracker', $this->queued($PAGE->requires), true);
+        }
+
+        $this->assertSame(['inside' => false, 'outside' => true], $results);
+    }
 }

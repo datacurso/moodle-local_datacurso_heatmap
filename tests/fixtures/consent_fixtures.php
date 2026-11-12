@@ -100,6 +100,21 @@ trait consent_fixtures {
     }
 
     /**
+     * Limit the consent gate to some courses and categories, or apply it to the whole site.
+     *
+     * @param string $scope 'site' or 'selected'.
+     * @param int[] $courseids Selected course ids.
+     * @param int[] $categoryids Selected category ids.
+     * @return void
+     */
+    protected function set_consent_scope(string $scope, array $courseids = [], array $categoryids = []): void {
+        set_config('consentscope', $scope, 'local_datacurso_heatmap');
+        set_config('consentcourseids', implode(',', $courseids), 'local_datacurso_heatmap');
+        set_config('consentcategoryids', implode(',', $categoryids), 'local_datacurso_heatmap');
+        consent::reset_cache();
+    }
+
+    /**
      * Record an acceptance (status 1) for a user, as an admin acting on their behalf.
      *
      * @param int $versionid Policy version id.

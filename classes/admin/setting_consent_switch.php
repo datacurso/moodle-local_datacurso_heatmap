@@ -65,7 +65,8 @@ final class setting_consent_switch extends setting_cards {
     }
 
     /**
-     * Validate then persist, refusing to enable below {@see consent::REQUIRED_VERSION}.
+     * Validate then persist, refusing to enable below {@see consent::REQUIRED_VERSION}. Turning the
+     * gate on brings every in-scope course under it, so the existing-data decision is asked again.
      *
      * @param mixed $data Posted value ('0' or '1').
      * @return string '' on success, otherwise a localized error message.
@@ -74,6 +75,11 @@ final class setting_consent_switch extends setting_cards {
         if ((string) $data === '1' && (int) get_config('local_datacurso_heatmap', 'version') < consent::REQUIRED_VERSION) {
             return get_string('setting:consent:error:needsupgrade', 'local_datacurso_heatmap');
         }
-        return parent::write_setting($data);
+        $wason = consent::is_active();
+        $result = parent::write_setting($data);
+        if ($result === '' && (string) $data === '1' && !$wason) {
+            consent::reopen_legacy_decision();
+        }
+        return $result;
     }
 }

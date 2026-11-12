@@ -127,6 +127,31 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
     }
 
     /**
+     * Consent limited to one course: a withdrawal erases the user's data there only.
+     *
+     * @return void
+     */
+    public function test_withdrawal_deletes_only_in_scope_courses(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $inside = $this->getDataGenerator()->create_course();
+        $outside = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->seed((int) $inside->id, (int) $user->id);
+        $this->seed((int) $outside->id, (int) $user->id);
+        $version = $this->create_consent_policy();
+        $this->decline_policy($version->get('id'), (int) $user->id);
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $inside->id]);
+
+        $this->run_task((int) $user->id);
+
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs', ['courseid' => $inside->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $inside->id]));
+        $this->assertSame(2, $this->rows((int) $user->id), 'The course outside the selection keeps its data.');
+    }
+
+    /**
      * A teacher who declines the policy keeps their name on the follow-up messages they sent, in
      * a course where they only sent messages and in one where they also have tracking data: only
      * their own tracking data as a student is erased. A student's recipient rows are erased.

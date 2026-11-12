@@ -65,6 +65,33 @@ final class snapshot_consent_test extends \advanced_testcase {
     }
 
     /**
+     * A row built under another consent scope is computed again instead of being served.
+     *
+     * @return void
+     */
+    public function test_row_built_under_another_scope_is_not_served(): void {
+        $this->resetAfterTest();
+        snapshot::reset_request_state();
+        $course = $this->getDataGenerator()->create_course();
+        $window = viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
+        $this->enable_consent('required', (int) $this->create_consent_policy()->get('policyid'));
+        $sitehash = snapshot::settings_hash();
+        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 9]);
+
+        $this->set_consent_scope('selected', [(int) $course->id]);
+        snapshot::reset_request_state();
+        $calls = 0;
+        $result = snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, function () use (&$calls) {
+            $calls++;
+            return ['population' => 4];
+        });
+
+        $this->assertNotSame($sitehash, snapshot::settings_hash());
+        $this->assertSame(1, $calls);
+        $this->assertSame(['population' => 4], $result);
+    }
+
+    /**
      * A row built under other consent settings is never served stale: the students it counts no
      * longer match the ones the gate lets in, so it is computed again like a missing row. Checked
      * when the gate turns on, on a mode change and on a policy change.

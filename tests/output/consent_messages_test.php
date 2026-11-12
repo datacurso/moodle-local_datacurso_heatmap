@@ -85,6 +85,29 @@ final class consent_messages_test extends \advanced_testcase {
     }
 
     /**
+     * Consent limited to one course: only that course's report shows the left-out note.
+     *
+     * @return void
+     */
+    public function test_note_only_in_courses_inside_the_scope(): void {
+        $this->setAdminUser();
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $inside = $this->getDataGenerator()->create_course();
+        $outside = $this->getDataGenerator()->create_course();
+        foreach ([$inside, $outside] as $course) {
+            for ($i = 0; $i < 6; $i++) {
+                $this->getDataGenerator()->create_and_enrol($course, 'student');
+            }
+        }
+        $this->set_consent_scope('selected', [(int) $inside->id]);
+        population::reset_cache();
+
+        $this->assertNotNull(report_page::privacy_note((int) $inside->id, 0));
+        $this->assertNull(report_page::privacy_note((int) $outside->id, 0));
+    }
+
+    /**
      * With "Notice + objection", the note says the left-out students objected.
      *
      * Case: MDL-INT-013.
