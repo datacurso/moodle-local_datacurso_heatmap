@@ -15,7 +15,10 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Supported output hook registration (Moodle 4.5 and later).
+ * Hook callbacks (Moodle 4.5 and later).
+ *
+ * Jedomi's tool registry hook may not exist on a site (Jedomi missing or older): Moodle keeps the
+ * callback and never calls it, so the registration needs no check here.
  *
  * @package    local_datacurso_heatmap
  * @copyright  2026 DataCurso
@@ -27,5 +30,9 @@ $callbacks = [
     [
         'hook' => \core\hook\output\before_standard_head_html_generation::class,
         'callback' => [\local_datacurso_heatmap\hook_callbacks::class, 'before_standard_head_html_generation'],
+    ],
+    [
+        'hook' => \local_jedomi\hook\tool_registry::class,
+        'callback' => [\local_datacurso_heatmap\local\ai\jedomi_hook::class, 'tool_registry'],
     ],
 ];

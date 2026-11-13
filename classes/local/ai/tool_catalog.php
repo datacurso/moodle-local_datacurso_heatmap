@@ -1,0 +1,268 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\local\ai;
+
+use core_external\external_api;
+use core_external\external_description;
+use core_external\external_function_parameters;
+use core_external\external_multiple_structure;
+use core_external\external_single_structure;
+use core_external\external_value;
+use local_datacurso_heatmap\local\availability;
+
+/**
+ * The Heatmap tools an AI assistant can register: one per read-only web service function.
+ *
+ * Nothing here depends on the assistant. Each tool is built from its function's own declaration
+ * (`db/services.php` for the description and the capability, `execute_parameters()` for the JSON
+ * Schema of its arguments), so a tool never says something different from its function. Running a
+ * tool runs the function as the current user, and the function checks everything again on its
+ * own: {@see self::is_available()} only decides to whom the assistant offers the tool.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class tool_catalog {
+    /** @var string Prefix of every web service function of the plugin. */
+    private const FUNCTION_PREFIX = 'local_datacurso_heatmap_';
+
+    /** @var string Prefix of every tool name. */
+    private const TOOL_PREFIX = 'heatmap_';
+
+    /** @var string Capability of the course report. */
+    private const COURSE_CAPABILITY = 'local/datacurso_heatmap:viewreport';
+
+    /** @var string Capability of the institutional view. */
+    private const INSTITUTIONAL_CAPABILITY = 'local/datacurso_heatmap:viewinstitutional';
+
+    /**
+     * Every tool, in the order of `db/services.php`.
+     *
+     * @return array<string, array{name: string, function: string, classname: string, description: string,
+     *      capability: string, scope: string, parameters: array}> Keyed by tool name.
+     */
+    public static function tools(): array {
+        $tools = [];
+        foreach (self::declared_functions() as $function => $declaration) {
+            $name = self::TOOL_PREFIX . substr($function, strlen(self::FUNCTION_PREFIX));
+            $capability = (string) $declaration['capabilities'];
+            $tools[$name] = [
+                'name' => $name,
+                'function' => $function,
+                'classname' => (string) $declaration['classname'],
+                'description' => (string) $declaration['description'],
+                'capability' => $capability,
+                'scope' => $capability === self::INSTITUTIONAL_CAPABILITY ? 'institutional' : 'course',
+                'parameters' => self::schema($declaration['classname']::execute_parameters()),
+            ];
+        }
+        return $tools;
+    }
+
+    /**
+     * One tool in the OpenAI function-calling format.
+     *
+     * @param string $name Tool name.
+     * @return array{type: string, function: array{name: string, description: string, parameters: array}}
+     * @throws \moodle_exception When the tool does not exist.
+     */
+    public static function definition(string $name): array {
+        $tool = self::tool($name);
+        return [
+            'type' => 'function',
+            'function' => [
+                'name' => $tool['name'],
+                'description' => $tool['description'],
+                'parameters' => $tool['parameters'],
+            ],
+        ];
+    }
+
+    /**
+     * Whether the assistant should offer a tool to a user on a page.
+     *
+     * A course tool needs the report capability and the course AI setting; in a course (or one of
+     * its activities) the heatmap must also be available there, and anywhere else (the site page,
+     * a chat outside Moodle, a scheduled agent) the user must be able to see the report of at
+     * least one course. The institutional tool needs the institutional AI setting and its
+     * capability in that context, or, outside any category or course, in at least one category.
+     * Unknown tools are never offered.
+     *
+     * @param string $name Tool name.
+     * @param int $userid User id.
+     * @param \context $context Context the assistant is used in.
+     * @return bool
+     */
+    public static function is_available(string $name, int $userid, \context $context): bool {
+        $tools = self::tools();
+        if (!isset($tools[$name])) {
+            return false;
+        }
+        if ($tools[$name]['scope'] === 'institutional') {
+            return ai_access::allows_institutional($userid) && self::institutional_available($context, $userid);
+        }
+        if (!ai_access::allows_course($userid)) {
+            return false;
+        }
+        $coursecontext = $context->get_course_context(false);
+        if ($coursecontext) {
+            return self::course_available($coursecontext, $userid);
+        }
+        return (bool) get_user_capability_course(self::COURSE_CAPABILITY, $userid, false, '', '', 1);
+    }
+
+    /**
+     * Run a tool: its web service function as the current user, with the parameters validated,
+     * missing ones filled with their defaults and the answer cleaned to the declared structure.
+     *
+     * @param string $name Tool name.
+     * @param array $args Arguments by parameter name.
+     * @return array The function's answer.
+     * @throws \moodle_exception When the tool does not exist, an argument is invalid or the
+     *      function refuses the user.
+     */
+    public static function run(string $name, array $args): array {
+        $tool = self::tool($name);
+        $info = external_api::external_function_info($tool['function']);
+        $params = external_api::validate_parameters($info->parameters_desc, $args);
+        $result = call_user_func_array([$info->classname, $info->methodname], array_values($params));
+        return external_api::clean_returnvalue($info->returns_desc, $result);
+    }
+
+    /**
+     * One tool, or an exception when it does not exist.
+     *
+     * @param string $name Tool name.
+     * @return array
+     * @throws \moodle_exception
+     */
+    private static function tool(string $name): array {
+        $tools = self::tools();
+        if (!isset($tools[$name])) {
+            throw new \moodle_exception('invalidparameter', 'debug', '', null, 'Unknown Heatmap tool: ' . $name);
+        }
+        return $tools[$name];
+    }
+
+    /**
+     * Whether a course tool can be used in one course.
+     *
+     * @param \context $coursecontext Course context.
+     * @param int $userid User id.
+     * @return bool
+     */
+    private static function course_available(\context $coursecontext, int $userid): bool {
+        if (!has_capability(self::COURSE_CAPABILITY, $coursecontext, $userid)) {
+            return false;
+        }
+        $course = get_course($coursecontext->instanceid);
+        return availability::is_enabled((int) $course->id, (int) $course->category);
+    }
+
+    /**
+     * Whether the institutional tool can be used in a context.
+     *
+     * @param \context $context Context the assistant is used in.
+     * @param int $userid User id.
+     * @return bool
+     */
+    private static function institutional_available(\context $context, int $userid): bool {
+        if (has_capability(self::INSTITUTIONAL_CAPABILITY, $context, $userid)) {
+            return true;
+        }
+        if ($context->get_course_context(false) || $context->contextlevel == CONTEXT_COURSECAT) {
+            return false;
+        }
+        [$categories] = get_user_capability_contexts(self::INSTITUTIONAL_CAPABILITY, true, $userid, true, '', '', '', '', 1);
+        return !empty($categories);
+    }
+
+    /**
+     * The function declarations of `db/services.php`.
+     *
+     * @return array Function name => declaration.
+     */
+    private static function declared_functions(): array {
+        $functions = [];
+        include(__DIR__ . '/../../../db/services.php');
+        return $functions;
+    }
+
+    /**
+     * JSON Schema of a function's parameters.
+     *
+     * @param external_function_parameters $parameters Parameters of the function.
+     * @return array{type: string, properties: array, required: string[]}
+     */
+    private static function schema(external_function_parameters $parameters): array {
+        $properties = [];
+        $required = [];
+        foreach ($parameters->keys as $key => $description) {
+            $properties[$key] = self::property($description);
+            if ($description->required === VALUE_REQUIRED) {
+                $required[] = $key;
+            }
+        }
+        return ['type' => 'object', 'properties' => $properties, 'required' => $required];
+    }
+
+    /**
+     * JSON Schema of one parameter.
+     *
+     * @param external_description $description Parameter description.
+     * @return array
+     */
+    private static function property(external_description $description): array {
+        if ($description instanceof external_multiple_structure) {
+            return ['type' => 'array', 'description' => $description->desc, 'items' => self::property($description->content)];
+        }
+        if ($description instanceof external_single_structure) {
+            return ['type' => 'object', 'description' => $description->desc, 'properties' => array_map(
+                [self::class, 'property'],
+                $description->keys
+            )];
+        }
+        $property = ['type' => self::json_type($description), 'description' => $description->desc];
+        if ($description->required === VALUE_DEFAULT) {
+            $property['default'] = $description->default;
+        }
+        return $property;
+    }
+
+    /**
+     * JSON type of a scalar parameter.
+     *
+     * @param external_description $description Parameter description.
+     * @return string
+     */
+    private static function json_type(external_description $description): string {
+        if (!$description instanceof external_value) {
+            return 'string';
+        }
+        if ($description->type === PARAM_INT) {
+            return 'integer';
+        }
+        if ($description->type === PARAM_FLOAT) {
+            return 'number';
+        }
+        if ($description->type === PARAM_BOOL) {
+            return 'boolean';
+        }
+        return 'string';
+    }
+}

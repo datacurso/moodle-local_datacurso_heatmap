@@ -240,6 +240,8 @@ Ad hoc (encoladas sin duplicados con `queue_adhoc_task(..., true)`):
 
 Las fechas van en `YYYY-MM-DD`; una fecha o un grupo vacío significa el valor por defecto del reporte. Cada respuesta de curso empieza con un bloque `meta`: curso, periodo, grupo, nivel de calificación, población (0 cuando está bajo el mínimo), `suppressed`, `minsize`, `pending` (datos en preparación, nunca un error), `truncated`, antigüedad de los datos, nota de consentimiento, mensaje y códigos de aviso.
 
+**Herramientas para Jedomi** (`classes/local/ai/tool_catalog.php`, `db/hooks.php`): las mismas siete funciones como herramientas de IA llamadas `heatmap_get_report_overview`, `heatmap_get_course_map`, `heatmap_get_findings`, `heatmap_compare_periods`, `heatmap_get_activity_calendar`, `heatmap_get_activity_detail` y `heatmap_get_institutional_summary`. Cada herramienta toma su descripción y su capacidad de `db/services.php` y su esquema JSON de los parámetros de la función, y al ejecutarla se ejecuta la función como el usuario actual. Una herramienta se ofrece a quien tiene `viewreport` y el ajuste de IA de cursos (en un curso donde el heatmap está disponible o, fuera de un curso, en al menos un curso), o `viewinstitutional` y el ajuste de IA institucional. Se registran con el hook `\local_jedomi\hook\tool_registry` de Jedomi; mientras Jedomi no tenga ese hook, Moodle guarda la función de respuesta sin llamarla y nada cambia.
+
 ## Opciones que afectan la carga
 
 Los valores por defecto salen de `classes/local/config.php` y son los que `settings.php` guarda al instalar.
