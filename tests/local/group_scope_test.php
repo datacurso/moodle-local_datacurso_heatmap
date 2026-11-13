@@ -21,7 +21,7 @@ use local_datacurso_heatmap\output\report_page;
 /**
  * Security regression (report-export change, spec "Separate-groups teacher with no groups gets no
  * data, never whole-course"): {@see report::group_filter()} resolves such a teacher to groupid 0
- * with `empty` set, and only {@see report::get_data()} honoured that flag -- every other data path
+ * with `empty` set, and only the former `report::get_data()` honoured that flag -- every other data path
  * (matrix, calendar, compare, findings, cohorts) read groupid 0 as "whole course" and leaked
  * course-wide aggregates. Primary guard: {@see view_state::group_empty()} (nothing is fetched).
  * Defensive guard: {@see report::require_group_scope()} inside every primitive.

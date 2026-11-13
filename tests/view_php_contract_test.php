@@ -53,12 +53,13 @@ final class view_php_contract_test extends \basic_testcase {
     }
 
     /**
-     * The old AI route is gone: view.php no longer reads the unsuppressed report::get_data()
-     * aggregates, and the empty provider class it handed them to no longer exists.
+     * The old AI route is gone: the unsuppressed report::get_data() aggregates it read no longer
+     * exist, and neither does the empty provider class it handed them to.
      */
     public function test_view_php_has_no_legacy_ai_route(): void {
         $source = $this->source();
         $this->assertStringNotContainsString('report::get_data(', $source);
+        $this->assertFalse(method_exists(\local_datacurso_heatmap\local\report::class, 'get_data'));
         $this->assertStringNotContainsString('datacurso_provider', $source);
         $this->assertFalse(class_exists('\\local_datacurso_heatmap\\ai\\datacurso_provider'));
         $this->assertFileDoesNotExist(__DIR__ . '/../classes/ai/datacurso_provider.php');

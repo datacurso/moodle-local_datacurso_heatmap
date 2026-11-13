@@ -195,7 +195,7 @@ Ad hoc (encoladas sin duplicados con `queue_adhoc_task(..., true)`):
 
 | Nombre | Modo | TTL | Uso |
 |---|---|---|---|
-| `reportdata` | Aplicación | 900 s | Matrices del reporte cuando la capa de instantáneas está apagada (`report::get_data()`) |
+| `reportdata` | Aplicación | 900 s | Sin uso desde que se quitó la función de datos del reporte; se quita con la próxima versión |
 | `refreshthrottle` | Aplicación | 300 s | Límite del botón Actualizar ahora por curso (`refresh::request()`) |
 
 **Eventos que dispara:**
@@ -256,7 +256,7 @@ Los valores por defecto salen de `classes/local/config.php` y son los que `setti
 | `aggretentiondays` | 365 | 1 a 3650, no menos que `retentiondays` | Tamaño de `daily`, `hourly` y los mensajes de seguimiento. Por debajo de 362 días, una purga que borra filas diarias marca como desactualizadas las instantáneas de todos los cursos (`purge_logs::execute()`) |
 | `aggregatebatch` | 50000 | 1000 a 200000 | Filas leídas por lote de combinación |
 | `aggregatetimelimit` | 120 s | 10 a 300 | Presupuesto de una ejecución de agregación |
-| `snapshotsenabled` | Activado | | Apagado: cada vista del reporte calcula desde los agregados, con la caché `reportdata` |
+| `snapshotsenabled` | Activado | | Apagado: cada vista del reporte calcula desde los agregados |
 | `computeslots` | 2 | 1 a 8 | Cálculos pesados simultáneos en todo el sitio (web, precálculo, ad hoc, institucional) |
 | `snapshotkeepdays` | 14 | 1 a 365 | Qué cursos se preparan y se resumen, y cuándo se van las filas viejas de instantáneas |
 | `institutionalbatch` | 50 | 1 a 1000 | Cursos por página de construcción institucional |
