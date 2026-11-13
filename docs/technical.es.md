@@ -226,6 +226,20 @@ Ad hoc (encoladas sin duplicados con `queue_adhoc_task(..., true)`):
 
 **Hooks** (`db/hooks.php`): un callback en `\core\hook\output\before_standard_head_html_generation`. No se usa el callback viejo `before_standard_html_head`. La navegación se agrega con `local_datacurso_heatmap_extend_navigation_course()` y `local_datacurso_heatmap_extend_navigation_category_settings()` en `lib.php`.
 
+**Funciones de servicio web** (`db/services.php`, `classes/external/`): siete funciones de solo lectura para un asistente de IA (Jedomi), todas `type` read y `ajax` true. Cada una valida sus parámetros y su contexto y llama a `\local_datacurso_heatmap\local\ai\report_tools`, que comprueba `viewreport` (o `viewinstitutional` en la categoría), la disponibilidad del heatmap, los ajustes de IA (`ai_access`) y los grupos del usuario, y lee las mismas vistas que las pantallas (`snapshot::fetch()`), con el tamaño mínimo de grupo y el filtro de consentimiento. Las respuestas traen solo los campos declarados, ninguna identidad de estudiante y listas de 50 filas como máximo por defecto (200 como tope).
+
+| Función | Parámetros |
+|---|---|
+| `local_datacurso_heatmap_get_report_overview` | `courseid`, `from`, `to`, `groupid` |
+| `local_datacurso_heatmap_get_course_map` | `courseid`, `from`, `to`, `groupid`, `cohort`, `metric`, `limit` |
+| `local_datacurso_heatmap_get_findings` | `courseid`, `from`, `to`, `groupid`, `cohort`, `limit` |
+| `local_datacurso_heatmap_compare_periods` | `courseid`, `from`, `to`, `comparefrom`, `compareto`, `groupid`, `cohort`, `limit` |
+| `local_datacurso_heatmap_get_activity_calendar` | `courseid`, `from`, `to` (31 días como máximo), `groupid` |
+| `local_datacurso_heatmap_get_activity_detail` | `courseid`, `cmid`, `from`, `to`, `groupid` |
+| `local_datacurso_heatmap_get_institutional_summary` | `categoryid` (0 = sitio), `status` |
+
+Las fechas van en `YYYY-MM-DD`; una fecha o un grupo vacío significa el valor por defecto del reporte. Cada respuesta de curso empieza con un bloque `meta`: curso, periodo, grupo, nivel de calificación, población (0 cuando está bajo el mínimo), `suppressed`, `minsize`, `pending` (datos en preparación, nunca un error), `truncated`, antigüedad de los datos, nota de consentimiento, mensaje y códigos de aviso.
+
 ## Opciones que afectan la carga
 
 Los valores por defecto salen de `classes/local/config.php` y son los que `settings.php` guarda al instalar.
@@ -324,6 +338,8 @@ El 29 de septiembre de 2026 se midió la versión 0.10.0 en otro entorno aislado
 ## Llamadas externas
 
 El código PHP del plugin no hace llamadas de red salientes. Una búsqueda en todos los archivos PHP fuera de `tests/` de `curl`, `download_file_content`, `file_get_contents`, `fopen`, `fsockopen`, `stream_context`, sockets y clientes HTTP solo encuentra `docs::render()`, que lee un archivo local de la carpeta `docs/` del plugin, limitado a los nombres `consent-notice` y `dpia-template` (`docs::ALLOWED`).
+
+El asistente de IA Jedomi (`local_jedomi`) puede llamar a las funciones de servicio web de solo lectura cuando está instalado y los ajustes de IA lo permiten. Jedomi envía sus respuestas, con la conversación, al servicio de IA de Datacurso a través de `aiprovider_datacurso` y declara esa ubicación externa en su propia Privacy API. Heatmap no envía nada por su cuenta.
 
 El JavaScript solo llama a los endpoints del propio plugin, con URLs armadas por el servidor: `ajax/save_batch.php` (tracker), `ajax/snapshot_status.php`, `ajax/refresh.php` y `ajax/refresh_status.php` (reporte), `ajax/get_recipients.php` y `ajax/send_intervention.php` (seguimientos).
 

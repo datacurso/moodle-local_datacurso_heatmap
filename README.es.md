@@ -17,6 +17,7 @@
   - [Pestaña Privacidad (consentimiento)](#pestaña-privacidad-consentimiento)
   - [Pestaña Retención y rendimiento](#pestaña-retención-y-rendimiento)
   - [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)
+  - [Pestaña Análisis con IA](#pestaña-análisis-con-ia)
   - [Pestaña Salud de datos](#pestaña-salud-de-datos)
   - [Capacidades](#capacidades)
 - [Uso del plugin](#uso-del-plugin)
@@ -31,6 +32,7 @@
   - [Descargas (Excel y PDF)](#descargas-excel-y-pdf)
   - [Actualizar ahora](#actualizar-ahora)
   - [Vista institucional](#vista-institucional)
+  - [Análisis con IA con Jedomi](#análisis-con-ia-con-jedomi)
   - [Resumen semanal para docentes](#resumen-semanal-para-docentes)
   - [Qué vive el estudiante](#qué-vive-el-estudiante)
 - [Qué se registra](#qué-se-registra)
@@ -228,6 +230,18 @@ El filtro **Nivel de calificación** del reporte separa a los estudiantes según
 
 ![Pestaña Niveles de calificación](__docs/images/settings-grade-levels-es.png)
 
+### Pestaña Análisis con IA
+
+El reporte se puede analizar con el asistente de IA del sitio, Jedomi (`local_jedomi`), cuando está instalado. Sin Jedomi el plugin funciona igual.
+
+1. Haga clic en la pestaña **Análisis con IA**.
+2. **Análisis con IA para docentes en sus cursos**: permite que los usuarios que ven el reporte de un curso usen el asistente de IA sobre ese reporte. Apagado por defecto.
+3. **Análisis con IA en la vista institucional**: permite que los usuarios que abren la vista institucional usen el asistente de IA sobre las cifras de las categorías que pueden ver. Apagado por defecto.
+4. **Prompt sugerido**: el texto que el reporte sugiere en el asistente. El docente lo puede cambiar antes de enviarlo. Déjelo vacío para usar el texto por defecto en el idioma de cada usuario.
+5. Haga clic en **Guardar cambios**.
+
+Los administradores del sitio siempre pueden usar el análisis con IA, aunque los dos ajustes estén apagados. Con un ajuste apagado, el asistente recibe la respuesta "El administrador no habilitó el análisis con IA." para esa parte del reporte.
+
 ### Pestaña Salud de datos
 
 1. Haga clic en la pestaña **Salud de datos** (1).
@@ -420,6 +434,48 @@ Los gestores (`local/datacurso_heatmap:viewinstitutional`) tienen una vista agre
 
 Está pensada para no clasificar personas: los cursos se listan solo por nombre, solo se filtran por estado y un curso con muy pocos estudiantes muestra su estado sin cifras. La vista se construye de noche (03:15) y la primera vez que se abre una categoría; mientras tanto muestra "Calculando…". Solo se calculan los cursos con seguimiento activo y actividad en los últimos 60 días. Se puede desactivar en la [Pestaña General](#pestaña-general).
 
+### Análisis con IA con Jedomi
+
+Jedomi lee el reporte con siete funciones de solo lectura de este plugin y responde en el chat. Las ejecuta como el usuario que conversa, así que solo ve los cursos y grupos que ese usuario ve en el reporte.
+
+| Función | Qué le da al asistente |
+|---|---|
+| `local_datacurso_heatmap_get_report_overview` | Periodo, grupos que el usuario puede elegir, estudiantes contados, niveles de calificación que se pueden usar |
+| `local_datacurso_heatmap_get_course_map` | Alcance, vistas, tiempo activo, profundidad de scroll y frustración de cada actividad, de peor a mejor |
+| `local_datacurso_heatmap_get_findings` | Los hallazgos del periodo, del más grave al menos grave, con sus causas posibles |
+| `local_datacurso_heatmap_compare_periods` | Dos periodos lado a lado, actividad por actividad, y los hallazgos de tendencia |
+| `local_datacurso_heatmap_get_activity_calendar` | Estudiantes activos por hora del día, por día de la semana y por día (hasta 31 días) |
+| `local_datacurso_heatmap_get_activity_detail` | Una actividad: sus cifras, el periodo anterior, los niveles de calificación y sus hallazgos |
+| `local_datacurso_heatmap_get_institutional_summary` | La vista institucional de una categoría o del sitio, con los cursos listados por nombre |
+
+Para configurarlo:
+
+1. Encienda los ajustes de la pestaña **Análisis con IA** (vea [Pestaña Análisis con IA](#pestaña-análisis-con-ia)).
+2. En Jedomi, abra sus ajustes, pestaña **APIs**, y agregue las siete funciones a la lista de cada rol que las debe usar (teacher, manager). Un administrador del sitio sin una lista guardada puede usar todas las funciones y no necesita nada.
+3. Abra el reporte Heatmap de un curso y pregúntele a Jedomi, por ejemplo: "¿Qué actividades debo revisar en este curso y por qué?".
+
+Qué se le puede pedir:
+
+- Qué actividades abrieron pocos estudiantes, se leyeron poco o les costaron, y las causas posibles que dan los hallazgos.
+- Cómo le fue a una actividad, un grupo o un nivel de calificación en un periodo, y cómo se comparan dos periodos.
+- A qué horas y qué días los estudiantes están más activos.
+- Para una categoría (vista institucional): participación, alcance medio, cursos por estado y actividades con poco alcance por tipo.
+
+Qué no puede hacer:
+
+- Nombrar estudiantes, listar quién abrió o no una actividad, ni dar una cifra de un estudiante. Las funciones nunca lo devuelven.
+- Dar cifras de grupos, niveles de calificación o cursos con menos estudiantes que el tamaño mínimo de grupo. Responde "menos de N estudiantes".
+- Ordenar cursos o docentes en un ranking: las cifras institucionales no se ordenan por números y el asistente no debe comparar docentes.
+- Enviar mensajes de seguimiento, cambiar el curso o cambiar un ajuste. Las funciones solo leen.
+- Ver datos que el usuario no ve en el reporte: otros cursos, otros grupos con grupos separados o un curso donde el heatmap no está disponible.
+
+Límites actuales de Jedomi (a resolver del lado de Jedomi):
+
+- Jedomi solo ejecuta funciones de servicio web para sus roles admin, manager y teacher. Un profesor sin permiso de edición, y un gestor de categoría sin `moodle/user:update` en el sitio, son "estudiantes" para Jedomi y no pueden usar las funciones, aunque vean el reporte.
+- El reporte todavía no tiene un botón que abra Jedomi. Abra Jedomi con su propio botón en la página del reporte.
+
+Jedomi envía las respuestas de las funciones al servicio de IA de Datacurso (vea [Qué se registra](#qué-se-registra)).
+
 ### Resumen semanal para docentes
 
 Cada lunes entre las 06:00 y las 07:00 (hora del servidor) cada docente recibe una notificación, "Resumen semanal del mapa de calor", con los 3 hallazgos principales de los últimos 7 días de cada curso cuyo reporte abrió en los últimos 14 días. Las semanas sin hallazgos no se envía nada.
@@ -461,6 +517,8 @@ Las vistas no las registra el tracker. Se leen del registro estándar de Moodle,
 Solo se registra a quien cumple todo esto: tiene sesión iniciada y no es invitado, tiene matrícula activa en el curso, tiene `local/datacurso_heatmap:track`, no tiene `local/datacurso_heatmap:viewreport`, no está usando *Cambiar rol a*, no está en una sesión de *Entrar como* y, con el consentimiento activado, las reglas de consentimiento lo permiten. A los docentes nunca se los registra.
 
 Los eventos se envían en lotes, cada 60 segundos por defecto y cuando el estudiante sale de la página. La entrega no está garantizada: si se cierra el navegador o se corta la red, se pueden perder eventos.
+
+El plugin no hace ninguna llamada de red. Cuando el análisis con IA está encendido y el sitio usa Jedomi, Jedomi envía las respuestas de las funciones de solo lectura del plugin (cifras agregadas y nombres de cursos, secciones, actividades y grupos, nunca datos de un estudiante) al servicio de IA de Datacurso, junto con la conversación. Vea [Análisis con IA con Jedomi](#análisis-con-ia-con-jedomi).
 
 ### Exportación y borrado
 
@@ -520,6 +578,7 @@ El trabajo más largo continúa en tareas ad hoc, y el botón **Actualizar ahora
 - Sin JavaScript no hay datos de tiempo, scroll ni frustración de ese estudiante; las vistas siguen saliendo del registro estándar.
 - Los clics de frustración se detectan dentro de la región principal de la página (`#region-main`). Los temas que quitan esa región no tienen datos de frustración.
 - El tracker no arranca cuando la página de la actividad se carga dentro de un iframe.
+- El análisis con IA necesita Jedomi, y las reglas de roles de Jedomi deciden quién puede llamar a las funciones (vea [Análisis con IA con Jedomi](#análisis-con-ia-con-jedomi)). El reporte todavía no tiene un botón que abra Jedomi.
 
 ## Desinstalación
 

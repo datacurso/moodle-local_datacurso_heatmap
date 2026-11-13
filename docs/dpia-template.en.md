@@ -66,6 +66,22 @@ A master switch (`consentenabled`) is off by default. While it is off, consent i
 
 **[FILL IN]** Name of the data controller (the institution) and of the data protection officer or contact point, if there is one.
 
+### 1.7 Optional AI assistant
+
+This section applies only when the site uses the AI assistant Jedomi (`local_jedomi`) and the administrator turned on one of the switches of the plugin's **AI analysis** tab (both are off by default; site administrators can always use it).
+
+- **What the plugin does**: it offers seven read-only web service functions (`db/services.php`, `classes/external/`) that return the same aggregated figures as the report: reach, views, average active time, scroll depth, frustration and findings per activity, active students per hour and per day, the comparison of two periods and the institutional figures per category. The plugin itself makes no network call.
+- **What leaves the site**: Jedomi runs these functions as the user who is chatting and sends their results, together with the conversation, to the Datacurso AI service through the `aiprovider_datacurso` provider. The results contain course, section, activity and category names, group names, counts and percentages. They never contain a student's name, email, user name, identifier or any figure about one student, and never the list of students who did not open an activity.
+- **Recipient**: the Datacurso AI service, through Jedomi. Jedomi declares this external location in its own Privacy API (`jedomi_ai_service`). **[FILL IN]** Role of the provider (processor), location of its servers, retention of the conversations and results, and the contract or data processing agreement that covers it.
+- **Measures**:
+  - The same rules as the report: minimum group size (no figure under it, "fewer than N students" instead), the consent filter and separate groups. Each function checks on its own the report capability (`viewreport`, or `viewinstitutional` per category), the availability of the heatmap in the course, the AI setting and the user's groups, without trusting the assistant.
+  - Only aggregated data: the answers are tested so that they never carry a key or value that identifies a student.
+  - Lists are cut to 50 rows by default (200 at most).
+  - The institutional figures are not ordered by number and the function tells the assistant not to rank teachers.
+  - Jedomi anonymises names and emails in every result before sending it, and at its strictest level also identifiers and long free text.
+- **The AI suggests, it does not act**: the functions only read. The assistant cannot send follow-up messages, change the course or change settings. Any decision about a course or a student stays with a person.
+- **Residual risk**: the AI service receives course, section and activity names, which may describe the content of the course. If a user asks for it, the assistant could still order courses by the figures it received; the institutional view and this DPIA say that this must not be used to evaluate teachers.
+
 ---
 
 ## 2. Necessity and proportionality
@@ -103,6 +119,7 @@ A master switch (`consentenabled`) is off by default. While it is off, consent i
 | Identification of non-openers | A teacher sending a follow-up message sees which students have not opened an activity. | Limited to `local/datacurso_heatmap:intervene` (editing teachers and managers by default) and to that one fact. **[FILL IN]** |
 | Unwanted or excessive messages | Follow-up messages could be sent too often. | Reduced by per-send and per-day limits (see 4.1). Recipients can manage the notification in their preferences. |
 | Evaluation of staff | Aggregates could be used to compare or rank teachers by their courses' activity. | Reduced by design (see 4.1). The plugin produces no teacher ranking. |
+| Analysis by an external AI service | With the optional AI analysis on, aggregated figures and course, section and activity names reach the Datacurso AI service through Jedomi (see 1.7). | Reduced by the measures in 1.7. **[FILL IN]** |
 | Automated decisions (GDPR article 22) | A finding could lead to an academic or disciplinary consequence without a person involved. | Reduced by design (see 4.1). No such automation exists. |
 
 ---
@@ -131,6 +148,7 @@ A master switch (`consentenabled`) is off by default. While it is off, consent i
 - Whether prior consultation with the supervisory authority is needed because residual risk is high (GDPR article 36): YES/NO and why.
 - Final text of the student notice (see `docs/consent-notice.en.md`), approved by the legal team.
 - Who handles data subject requests and how (a real contact, not the placeholder in the notice).
+- Whether the AI analysis is turned on, for whom, and the contract with the AI service provider (section 1.7).
 
 ---
 
