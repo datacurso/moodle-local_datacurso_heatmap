@@ -265,7 +265,7 @@ Change them in *Site administration > Users > Permissions > Define roles*, or pe
 
 ## Using the plugin
 
-The examples below use a demo course, *Heatmap analysis course*, with 21 demo students in two groups.
+The examples below use a demo course, *Heatmap analysis course*, with 22 demo students in two groups.
 
 ### Open the course report
 
@@ -301,7 +301,7 @@ Each tab keeps its own filters, so changing one tab does not change the others. 
 The map shows every section and activity, coloured by the metric you pick.
 
 1. Choose the metric in **Metric** (1): **Reach (views)**, **Time on task (avg. per student)**, **Scroll depth**, or **Frustration** (only when some activity in the period has frustration data).
-2. Each tile (2) shows the activity name and its value, for example `43% (9/21)`: 9 of the 21 students opened it.
+2. Each tile (2) shows the activity name and its value, for example `77% (17/22)`: 17 of the 22 students opened it.
 3. The legend (3) explains the colours. Reach, time and scroll go from dark green (low) to deep orange (high). Frustration has its own red scale, where more intense means worse. Activities with no data are drawn with a hatched pattern.
 4. Click a tile to open its [detail panel](#activity-detail-panel).
 
@@ -314,7 +314,7 @@ The map shows every section and activity, coloured by the metric you pick.
 | Time on task | 5, 15, 30, 60 minutes |
 | Frustration | 0.5, 1, 2, 4 events per student |
 
-**Example:** in the demo course, *Questions forum* is dark green with `19% (4/21)`: only 4 of 21 students opened it, a candidate for a reminder.
+**Example:** in the demo course, *Final review* and *Extra material* are light green with `23% (5/22)`: only 5 of 22 students opened them, candidates for a reminder.
 
 ### Activity detail panel
 
@@ -375,7 +375,7 @@ This window is the only place where the plugin shows individual students, and it
 
 ![Before / after](__docs/images/report-before-after.png)
 
-**Example:** after reorganising unit 2 at the end of September, compare the last 30 days with the previous 30: *Unit 2 reading* rose from 5% to 33% reach.
+**Example:** after reorganising unit 2 at the end of September, compare the last 30 days with the previous 30: *Unit 2 reading* rose from 23% to 55% reach.
 
 ### Findings
 

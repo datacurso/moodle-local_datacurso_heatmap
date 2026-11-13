@@ -195,7 +195,7 @@ Ad hoc (queued, deduplicated with `queue_adhoc_task(..., true)`):
 
 | Name | Mode | TTL | Use |
 |---|---|---|---|
-| `reportdata` | Application | 900 s | Report matrices when the snapshot layer is off (`report::get_data()`) |
+| `reportdata` | Application | 900 s | Not used since the report data function was removed; dropped with the next version |
 | `refreshthrottle` | Application | 300 s | Refresh button throttle per course (`refresh::request()`) |
 
 **Events triggered:**
@@ -256,7 +256,7 @@ Defaults come from `classes/local/config.php` and are the values `settings.php` 
 | `aggretentiondays` | 365 | 1 to 3650, not below `retentiondays` | Size of `daily`, `hourly` and the follow-up messages. Below 362 days, a purge that deletes daily rows marks every course's snapshots stale (`purge_logs::execute()`) |
 | `aggregatebatch` | 50000 | 1000 to 200000 | Rows read per merge batch |
 | `aggregatetimelimit` | 120 s | 10 to 300 | Budget of one aggregation run |
-| `snapshotsenabled` | On | | Off: every page view computes from the aggregates, with the `reportdata` cache |
+| `snapshotsenabled` | On | | Off: every page view computes from the aggregates |
 | `computeslots` | 2 | 1 to 8 | Site-wide concurrent heavy computations (web, prebuild, ad hoc, institutional) |
 | `snapshotkeepdays` | 14 | 1 to 365 | Which courses get prebuilt and summarized, and when old snapshot rows go |
 | `institutionalbatch` | 50 | 1 to 1000 | Courses per institutional build page |

@@ -22,6 +22,7 @@
 ### Removed
 
 - The "AI analysis" card and its request in the course report: it was a placeholder that answered that the analysis was not available, and the figures it prepared did not apply the minimum group size
+- The report data function that only that card used
 
 ### Changed
 

@@ -265,7 +265,7 @@ Se cambian en *Administración del sitio > Usuarios > Permisos > Definir roles*,
 
 ## Uso del plugin
 
-Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 21 estudiantes de prueba en dos grupos.
+Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 22 estudiantes de prueba en dos grupos.
 
 ### Abrir el reporte del curso
 
@@ -301,7 +301,7 @@ Cada pestaña guarda sus propios filtros, así que cambiar una no cambia las dem
 El mapa muestra todas las secciones y actividades, coloreadas según la métrica elegida.
 
 1. Elija la métrica en **Métrica** (1): **Alcance (vistas)**, **Tiempo en la actividad (promedio por estudiante)**, **Profundidad de scroll**, o **Frustración** (solo si alguna actividad del período tiene datos de frustración).
-2. Cada recuadro (2) muestra el nombre de la actividad y su valor, por ejemplo `43% (9/21)`: la abrieron 9 de los 21 estudiantes.
+2. Cada recuadro (2) muestra el nombre de la actividad y su valor, por ejemplo `77% (17/22)`: la abrieron 17 de los 22 estudiantes.
 3. La leyenda (3) explica los colores. Alcance, tiempo y scroll van del verde oscuro (bajo) al naranja intenso (alto). Frustración tiene su propia escala roja, donde más intenso es peor. Las actividades sin datos se dibujan con un rayado.
 4. Haga clic en un recuadro para abrir su [panel de detalle](#panel-de-detalle-de-una-actividad).
 
@@ -314,7 +314,7 @@ El mapa muestra todas las secciones y actividades, coloreadas según la métrica
 | Tiempo en la actividad | 5, 15, 30, 60 minutos |
 | Frustración | 0,5, 1, 2, 4 eventos por estudiante |
 
-**Ejemplo:** en el curso de demostración, *Questions forum* aparece en verde oscuro con `19% (4/21)`: solo 4 de 21 estudiantes lo abrieron, un buen candidato para un recordatorio.
+**Ejemplo:** en el curso de demostración, *Final review* y *Extra material* aparecen en verde claro con `23% (5/22)`: solo 5 de 22 estudiantes las abrieron, buenas candidatas para un recordatorio.
 
 ### Panel de detalle de una actividad
 
@@ -375,7 +375,7 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 
 ![Antes / después](__docs/images/report-before-after-es.png)
 
-**Ejemplo:** después de reorganizar la unidad 2 a fines de septiembre, compare los últimos 30 días con los 30 anteriores: *Unit 2 reading* pasó de 5% a 33% de alcance.
+**Ejemplo:** después de reorganizar la unidad 2 a fines de septiembre, compare los últimos 30 días con los 30 anteriores: *Unit 2 reading* pasó de 23% a 55% de alcance.
 
 ### Hallazgos
 
