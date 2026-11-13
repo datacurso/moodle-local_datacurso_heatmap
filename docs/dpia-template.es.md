@@ -66,6 +66,22 @@ Un interruptor general (`consentenabled`) viene desactivado. Mientras está desa
 
 **[COMPLETAR]** Nombre del responsable del tratamiento (la institución) y del delegado de protección de datos o punto de contacto, si lo hay.
 
+### 1.7 Asistente de IA (opcional)
+
+Esta sección aplica solo cuando el sitio usa el asistente de IA Jedomi (`local_jedomi`) y el administrador encendió uno de los ajustes de la pestaña **Análisis con IA** del plugin (los dos están apagados por defecto; los administradores del sitio siempre pueden usarlo).
+
+- **Qué hace el plugin**: ofrece siete funciones de servicio web de solo lectura (`db/services.php`, `classes/external/`) que devuelven las mismas cifras agregadas que el reporte: alcance, vistas, tiempo activo medio, profundidad de scroll, frustración y hallazgos por actividad, estudiantes activos por hora y por día, la comparación de dos periodos y las cifras institucionales por categoría. El plugin no hace ninguna llamada de red.
+- **Qué sale del sitio**: Jedomi ejecuta estas funciones como el usuario que conversa y envía sus resultados, junto con la conversación, al servicio de IA de Datacurso a través del proveedor `aiprovider_datacurso`. Los resultados contienen nombres de cursos, secciones, actividades, categorías y grupos, conteos y porcentajes. Nunca contienen el nombre, el correo, el usuario, el identificador ni una cifra de un estudiante, ni la lista de estudiantes que no abrieron una actividad.
+- **Destinatario**: el servicio de IA de Datacurso, a través de Jedomi. Jedomi declara esta ubicación externa en su propia Privacy API (`jedomi_ai_service`). **[COMPLETAR]** Rol del proveedor (encargado del tratamiento), ubicación de sus servidores, retención de las conversaciones y resultados, y el contrato o acuerdo de tratamiento de datos que lo cubre.
+- **Medidas**:
+  - Las mismas reglas del reporte: tamaño mínimo de grupo (ninguna cifra por debajo, "menos de N estudiantes" en su lugar), el filtro de consentimiento y los grupos separados. Cada función comprueba por su cuenta la capacidad del reporte (`viewreport`, o `viewinstitutional` por categoría), la disponibilidad del heatmap en el curso, el ajuste de IA y los grupos del usuario, sin confiar en el asistente.
+  - Solo datos agregados: hay pruebas que fallan si una respuesta lleva una clave o un valor que identifique a un estudiante.
+  - Las listas se cortan a 50 filas por defecto (200 como máximo).
+  - Las cifras institucionales no se ordenan por números y la función le indica al asistente que no ordene docentes.
+  - Jedomi anonimiza nombres y correos en cada resultado antes de enviarlo y, en su nivel más estricto, también identificadores y texto libre largo.
+- **La IA sugiere, no actúa**: las funciones solo leen. El asistente no puede enviar mensajes de seguimiento, cambiar el curso ni cambiar ajustes. Toda decisión sobre un curso o un estudiante queda en manos de una persona.
+- **Riesgo residual**: el servicio de IA recibe nombres de cursos, secciones y actividades, que pueden describir el contenido del curso. Si un usuario lo pide, el asistente igual podría ordenar los cursos por las cifras que recibió; la vista institucional y esta DPIA dicen que eso no debe usarse para evaluar docentes.
+
 ---
 
 ## 2. Necesidad y proporcionalidad
@@ -103,6 +119,7 @@ Un interruptor general (`consentenabled`) viene desactivado. Mientras está desa
 | Identificación de quienes no abrieron una actividad | Un docente que envía un mensaje de seguimiento ve qué estudiantes no abrieron una actividad. | Limitado a `local/datacurso_heatmap:intervene` (profesores con permiso de edición y gestores por defecto) y a ese único dato. **[COMPLETAR]** |
 | Mensajes no deseados o excesivos | Se podrían enviar mensajes de seguimiento con demasiada frecuencia. | Reducido por límites por envío y por día (ver 4.1). Los destinatarios pueden gestionar la notificación en sus preferencias. |
 | Evaluación del personal | Los agregados podrían usarse para comparar o clasificar docentes según la actividad de sus cursos. | Reducido por diseño (ver 4.1). El plugin no genera ningún ranking de docentes. |
+| Análisis por un servicio de IA externo | Con el análisis con IA opcional encendido, cifras agregadas y nombres de cursos, secciones y actividades llegan al servicio de IA de Datacurso a través de Jedomi (ver 1.7). | Reducido por las medidas de 1.7. **[COMPLETAR]** |
 | Decisiones automatizadas (artículo 22 del RGPD) | Un hallazgo podría derivar en una consecuencia académica o disciplinaria sin intervención de una persona. | Reducido por diseño (ver 4.1). No existe esa automatización. |
 
 ---
@@ -131,6 +148,7 @@ Un interruptor general (`consentenabled`) viene desactivado. Mientras está desa
 - Si hace falta una consulta previa a la autoridad de control porque el riesgo residual es alto (artículo 36 del RGPD): SÍ/NO y por qué.
 - Texto final del aviso a estudiantes (ver `docs/consent-notice.es.md`), aprobado por el área jurídica.
 - Quién atiende las solicitudes de los interesados y cómo (un contacto real, no el marcador del aviso).
+- Si se enciende el análisis con IA, para quién, y el contrato con el proveedor del servicio de IA (sección 1.7).
 
 ---
 
