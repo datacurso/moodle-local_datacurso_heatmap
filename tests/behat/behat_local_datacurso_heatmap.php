@@ -400,4 +400,60 @@ class behat_local_datacurso_heatmap extends behat_base {
         set_config('categoryids', (string) $categoryid, 'local_datacurso_heatmap');
         \local_datacurso_heatmap\local\availability::reset_cache();
     }
+
+    /**
+     * Offer the Jedomi chat on the site: Jedomi enabled in the Datacurso AI provider. The scenario is
+     * skipped when Jedomi with its public API (or the provider) is not installed.
+     *
+     * @Given /^the Jedomi chat is available$/
+     * @throws SkippedException Without Jedomi's public API.
+     */
+    public function the_jedomi_chat_is_available(): void {
+        if (!$this->jedomi_installed()) {
+            throw new SkippedException('local_jedomi with its public API and aiprovider_datacurso are needed.');
+        }
+        \aiprovider_datacurso\local\plugin_settings::set_enabled('local_jedomi', true);
+    }
+
+    /**
+     * Make sure the Jedomi chat is not offered: Jedomi disabled in the Datacurso AI provider, when it
+     * is installed at all.
+     *
+     * @Given /^the Jedomi chat is not available$/
+     */
+    public function the_jedomi_chat_is_not_available(): void {
+        if ($this->jedomi_installed()) {
+            \aiprovider_datacurso\local\plugin_settings::set_enabled('local_jedomi', false);
+        }
+    }
+
+    /**
+     * Check that the message field of the Jedomi panel includes a text, waiting for the panel.
+     *
+     * @Then /^the Jedomi message field should include "(?P<text_string>(?:[^"]|\\")*)"$/
+     * @param string $text Text expected inside the field.
+     * @throws ExpectationException When the field does not get the text.
+     */
+    public function the_jedomi_message_field_should_include(string $text): void {
+        $exception = new ExpectationException("The Jedomi message field does not include \"$text\"", $this->getSession());
+        $this->spin(
+            function () use ($text): bool {
+                $field = $this->getSession()->getPage()->find('css', '#jedomi-input');
+                return $field !== null && str_contains((string) $field->getValue(), $text);
+            },
+            [],
+            behat_base::get_extended_timeout(),
+            $exception
+        );
+    }
+
+    /**
+     * Whether Jedomi with its public API and the Datacurso AI provider are installed.
+     *
+     * @return bool
+     */
+    protected function jedomi_installed(): bool {
+        return class_exists(\local_jedomi\public_api::class)
+            && class_exists(\aiprovider_datacurso\local\plugin_settings::class);
+    }
 }
