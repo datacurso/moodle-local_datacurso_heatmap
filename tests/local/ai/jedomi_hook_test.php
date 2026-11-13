@@ -120,4 +120,13 @@ final class jedomi_hook_test extends \advanced_testcase {
         $this->assertSame(['error'], array_keys($refused));
         $this->assertNotSame('', $refused['error']);
     }
+
+    public function test_jedomi_tool_declares_it_only_reads(): void {
+        if (!interface_exists(\local_jedomi\agent\tool\agent_tool::class)) {
+            $this->markTestSkipped('Jedomi is not installed.');
+        }
+        foreach (array_keys(tool_catalog::tools()) as $name) {
+            $this->assertTrue((new jedomi_tool($name))->is_read_only(), "$name must only read");
+        }
+    }
 }

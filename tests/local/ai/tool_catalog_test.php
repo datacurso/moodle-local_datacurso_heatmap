@@ -190,4 +190,12 @@ final class tool_catalog_test extends \advanced_testcase {
         $this->expectException(\invalid_parameter_exception::class);
         tool_catalog::run('heatmap_get_course_map', ['courseid' => (int) $fixture['course']->id, 'from' => "1' OR 1=1"]);
     }
+
+    public function test_a_tool_only_reads_when_its_function_is_declared_as_read(): void {
+        foreach (array_keys(tool_catalog::tools()) as $name) {
+            $this->assertTrue(tool_catalog::is_read_only($name), "$name must only read");
+        }
+        $this->expectException(\moodle_exception::class);
+        tool_catalog::is_read_only('heatmap_no_such_tool');
+    }
 }
