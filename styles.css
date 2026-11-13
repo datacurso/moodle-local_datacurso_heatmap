@@ -58,8 +58,8 @@
 
 /*
  * Three-column layout: left sidebar (~25%) with the active tab's filter cards, the tabbed content
- * in the middle, and a right infobar (~25%) with status/refresh, the active tab's legend and the AI
- * analysis. Both side columns are sticky with their own scroll on desktop. Below 992px everything
+ * in the middle, and a right infobar (~25%) with status/refresh, the download card and the active
+ * tab's legend. Both side columns are sticky with their own scroll on desktop. Below 992px everything
  * stacks: filters, then info, then the content.
  */
 .local-datacurso-heatmap-layout {
@@ -76,7 +76,7 @@
 .local-datacurso-heatmap-sidebar {
     /*
      * Every tab's own filters render here as stacked cards (see .local-datacurso-heatmap-filtercard
-     * below); status, legends and the AI analysis live in the right-hand infobar.
+     * below); status and legends live in the right-hand infobar.
      */
     flex: 0 0 25%;
     max-width: 19rem;
@@ -799,11 +799,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 .local-datacurso-heatmap-cm:focus-visible {
     outline: 3px solid var(--dchm-accent);
     outline-offset: 2px;
-}
-
-.local-datacurso-heatmap-analysis {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {

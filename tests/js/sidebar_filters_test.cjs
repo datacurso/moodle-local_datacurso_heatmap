@@ -50,21 +50,22 @@ test('sidebar.mustache reads the calendar tab\'s filters from the nested calenda
     );
 });
 
-test('filters live in the left sidebar; status, legends and AI live in the right infobar', () => {
+test('filters live in the left sidebar; status and legends live in the right infobar', () => {
     const sidebar = readTemplate('sidebar.mustache');
     const infobar = readTemplate('infobar.mustache');
     const report = readTemplate('report.mustache');
     for (const tab of TABS) {
         assert.ok(sidebar.includes(`data-region="sidebar-filters-${tab}"`), `sidebar must carry the ${tab} filters.`);
     }
-    for (const region of ['status-section', 'sidebar-legend', 'sidebar-calendar-legend', 'analysis-section']) {
+    for (const region of ['status-section', 'sidebar-legend', 'sidebar-calendar-legend']) {
         assert.ok(!sidebar.includes(`data-region="${region}"`), `${region} must not be in the filters sidebar.`);
         assert.ok(infobar.includes(`data-region="${region}"`), `${region} must be in the right infobar.`);
     }
     const statusidx = infobar.indexOf('data-region="status-section"');
     const legendidx = infobar.indexOf('data-region="sidebar-legend"');
-    const aiidx = infobar.indexOf('data-region="analysis-section"');
-    assert.ok(statusidx < legendidx && legendidx < aiidx, 'infobar order must be status, legend, AI.');
+    assert.ok(statusidx < legendidx, 'infobar order must be status, then legend.');
+    assert.ok(!infobar.includes('data-region="analysis-section"'), 'the old AI analysis card must be gone.');
+    assert.ok(!infobar.includes('analysis-form'), 'the old AI analysis form must be gone.');
     const sidebaridx = report.indexOf('local_datacurso_heatmap/sidebar');
     const mainidx = report.indexOf('data-region="main"');
     const infobaridx = report.indexOf('local_datacurso_heatmap/infobar');

@@ -345,9 +345,8 @@ final class pages_test extends \advanced_testcase {
     }
 
     /**
-     * The side column of the report has the AI analysis card with its explanation and button,
-     * the data age, "Refresh now", the download card, the metric legend and the number of
-     * contributing students.
+     * The side column of the report has the data age, "Refresh now", the download card, the
+     * metric legend and the number of contributing students. The old AI analysis card is gone.
      *
      * Case: MDL-INT-054.
      */
@@ -356,63 +355,28 @@ final class pages_test extends \advanced_testcase {
 
         $raw = $this->run_endpoint('view.php', ['courseid' => $this->course->id], 'GET', false)['raw'];
 
-        $this->assertStringContainsString('data-region="analysis-section"', $raw);
-        $this->assertStringContainsString(s(get_string('analysisheading', 'local_datacurso_heatmap')), $raw);
-        // The explanation may hold an apostrophe that each renderer escapes its own way.
-        $explain = strtok(get_string('analysisexplain', 'local_datacurso_heatmap'), "'");
-        $this->assertStringContainsString($explain, $raw);
-        $this->assertStringContainsString(s(get_string('analysisbutton', 'local_datacurso_heatmap')), $raw);
         $this->assertStringContainsString('data-region="freshness"', $raw);
         $this->assertStringContainsString('data-region="refresh-button"', $raw);
         $this->assertStringContainsString('data-region="infobar-download-map"', $raw);
         $this->assertStringContainsString('data-region="sidebar-legend"', $raw);
         $this->assertStringContainsString('local-datacurso-heatmap-maptoolbar-population', $raw);
+        $this->assertStringNotContainsString('data-region="analysis-section"', $raw);
+        $this->assertStringNotContainsString('data-region="analysis-form"', $raw);
     }
 
     /**
-     * "Request AI analysis" returns an analysis built from aggregated data without names, and the
-     * tabs keep their own metric, grade level and periods.
+     * A request with the old `analysis` flag is just a report view: no analysis is built, nothing
+     * reaches an AI provider and no "not available" answer is shown.
      *
      * Case: MDL-INT-042.
      */
-    public function test_ai_analysis_returns_an_analysis_and_keeps_the_tab_filters(): void {
-        $this->markTestSkipped('Pending in 1.0.2: the analysis is not connected to any service: the button only '
-            . 'answers that AI analysis is not available yet.');
-    }
-
-    /**
-     * "Request AI analysis" sends every tab's own filters (metric, grade level, periods, sort), so
-     * the reloaded report keeps them; the browser reopens the active tab.
-     *
-     * Case: MDL-INT-042.
-     */
-    public function test_ai_analysis_button_keeps_every_tab_filter(): void {
+    public function test_old_ai_analysis_request_only_shows_the_report(): void {
         $this->setUser($this->teacher);
-        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
-        $day = fn(int $offset): string => $today->modify($offset . ' days')->format('Y-m-d');
-        $filters = [
-            'courseid' => $this->course->id, 'metric' => 'tiempo', 'mapcohort' => 'high',
-            'mapfrom' => $day(-20), 'mapto' => $day(-2), 'calfrom' => $day(-9), 'calto' => $day(-1),
-            'cmpfrom' => $day(-6), 'cmpto' => $day(0), 'cmpcohort' => 'risk', 'comparefrom' => $day(-30),
-            'compareto' => $day(-24), 'fndfrom' => $day(-5), 'fndto' => $day(0), 'cmpsort' => 'desc',
-        ];
 
-        $raw = $this->run_endpoint('view.php', $filters, 'GET', false)['raw'];
+        $raw = $this->run_endpoint('view.php', ['courseid' => $this->course->id, 'analysis' => 1])['raw'];
 
-        $this->assertMatchesRegularExpression('/<form[^>]*data-region="analysis-form"/', $raw);
-        $form = substr($raw, strpos($raw, 'data-region="analysis-form"'));
-        $form = substr($form, 0, strpos($form, '</form>'));
-        unset($filters['courseid']);
-        foreach ($filters as $name => $value) {
-            $this->assertStringContainsString('name="' . $name . '" value="' . $value . '"', $form, $name);
-        }
-
-        // Pressing the button reloads the report with the same filters on every tab.
-        $raw = $this->run_endpoint('view.php', ['courseid' => $this->course->id, 'analysis' => 1] + $filters)['raw'];
-        $form = substr($raw, strpos($raw, 'data-region="analysis-form"'));
-        $form = substr($form, 0, strpos($form, '</form>'));
-        foreach ($filters as $name => $value) {
-            $this->assertStringContainsString('name="' . $name . '" value="' . $value . '"', $form, "after: $name");
-        }
+        $this->assertStringContainsString('data-region="freshness"', $raw);
+        $this->assertStringNotContainsString('local-datacurso-heatmap-analysis', $raw);
+        $this->assertStringNotContainsString('AI analysis is not available', $raw);
     }
 }
