@@ -1,0 +1,38 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/askjedomi
+
+    "Ask Jedomi" card of one tab, in the right-hand column under its download card. The button
+    opens the Jedomi chat with the suggested question in the message field; the teacher can
+    change it and sends it. It is disabled until local_datacurso_heatmap/ask_jedomi listens to it. Rendered only when the button is offered (jedomi_button::is_offered()).
+
+    Example context (json):
+    {
+        "askjedomi": {"prompt": "Analyse the Heatmap report of this course.\n\nTab: Findings. Filters on screen: Last 30 days."}
+    }
+}}
+{{#askjedomi}}
+<section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-askjedomi" data-region="ask-jedomi">
+    <h3 class="h6">{{#str}}ai:askjedomi:heading, local_datacurso_heatmap{{/str}}</h3>
+    <p class="small text-muted">{{#str}}ai:askjedomi:help, local_datacurso_heatmap{{/str}}</p>
+    <button type="button" class="btn btn-primary btn-sm" data-action="local_datacurso_heatmap/ask-jedomi" data-prompt="{{prompt}}" disabled>
+        {{#str}}ai:askjedomi, local_datacurso_heatmap{{/str}}
+    </button>
+    <p class="small text-danger mb-0" data-region="ask-jedomi-status" role="status" aria-live="polite"></p>
+</section>
+{{/askjedomi}}

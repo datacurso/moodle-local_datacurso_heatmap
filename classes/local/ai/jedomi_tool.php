@@ -70,6 +70,15 @@ final class jedomi_tool implements \local_jedomi\agent\tool\agent_tool {
     }
 
     /**
+     * Whether the tool only reads, so Jedomi runs it without asking the user for confirmation.
+     *
+     * @return bool
+     */
+    public function is_read_only(): bool {
+        return tool_catalog::is_read_only($this->name);
+    }
+
+    /**
      * Run the tool as the current user.
      *
      * @param \stdClass $params Arguments decoded from the assistant's tool call.

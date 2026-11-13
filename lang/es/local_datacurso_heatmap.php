@@ -23,8 +23,13 @@
  */
 defined('MOODLE_INTERNAL') || die();
 
+$string['ai:askjedomi'] = 'Preguntar a Jedomi';
+$string['ai:askjedomi:heading'] = 'Análisis con IA';
+$string['ai:askjedomi:help'] = 'Jedomi se abre con una pregunta sugerida sobre esta pestaña y sus filtros. Puede cambiarla antes de enviarla. Jedomi responde con las cifras del reporte, nunca sobre estudiantes en particular.';
+$string['ai:askjedomi:unavailable'] = 'No se pudo abrir Jedomi en esta página. Recargue la página e intente de nuevo.';
 $string['ai:disabled'] = 'El administrador no habilitó el análisis con IA.';
 $string['ai:pending'] = 'Los datos se están preparando. Vuelva a preguntar en un minuto.';
+$string['ai:promptcontext'] = 'Pestaña: {$a->tab}. Filtros en pantalla: {$a->filters}.';
 $string['ai:suppressed'] = 'Menos de {$a} estudiantes: el reporte no muestra cifras para esta selección.';
 $string['alcancedisplay'] = '{$a->pct}% ({$a->reach}/{$a->population})';
 $string['applyfilters'] = 'Aplicar filtros';

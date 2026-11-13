@@ -54,7 +54,7 @@ final class tool_catalog {
      * Every tool, in the order of `db/services.php`.
      *
      * @return array<string, array{name: string, function: string, classname: string, description: string,
-     *      capability: string, scope: string, parameters: array}> Keyed by tool name.
+     *      capability: string, scope: string, type: string, parameters: array}> Keyed by tool name.
      */
     public static function tools(): array {
         $tools = [];
@@ -68,6 +68,7 @@ final class tool_catalog {
                 'description' => (string) $declaration['description'],
                 'capability' => $capability,
                 'scope' => $capability === self::INSTITUTIONAL_CAPABILITY ? 'institutional' : 'course',
+                'type' => (string) ($declaration['type'] ?? ''),
                 'parameters' => self::schema($declaration['classname']::execute_parameters()),
             ];
         }
@@ -91,6 +92,18 @@ final class tool_catalog {
                 'parameters' => $tool['parameters'],
             ],
         ];
+    }
+
+    /**
+     * Whether a tool only reads: its function is declared with the type read in `db/services.php`.
+     * The assistant asks the user to confirm any other tool before it runs.
+     *
+     * @param string $name Tool name.
+     * @return bool
+     * @throws \moodle_exception When the tool does not exist.
+     */
+    public static function is_read_only(string $name): bool {
+        return self::tool($name)['type'] === 'read';
     }
 
     /**

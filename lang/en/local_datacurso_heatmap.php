@@ -23,8 +23,13 @@
  */
 defined('MOODLE_INTERNAL') || die();
 
+$string['ai:askjedomi'] = 'Ask Jedomi';
+$string['ai:askjedomi:heading'] = 'AI analysis';
+$string['ai:askjedomi:help'] = 'Jedomi opens with a suggested question about this tab and its filters. You can change it before sending it. Jedomi answers with the figures of the report, never about individual students.';
+$string['ai:askjedomi:unavailable'] = 'Jedomi could not be opened on this page. Reload the page and try again.';
 $string['ai:disabled'] = 'The administrator has not enabled AI analysis.';
 $string['ai:pending'] = 'The data is being prepared. Ask again in a minute.';
+$string['ai:promptcontext'] = 'Tab: {$a->tab}. Filters on screen: {$a->filters}.';
 $string['ai:suppressed'] = 'Fewer than {$a} students: the report shows no figures for this selection.';
 $string['alcancedisplay'] = '{$a->pct}% ({$a->reach}/{$a->population})';
 $string['applyfilters'] = 'Apply filters';

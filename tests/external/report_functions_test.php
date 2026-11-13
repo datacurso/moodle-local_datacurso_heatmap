@@ -241,6 +241,9 @@ final class report_functions_test extends \externallib_advanced_testcase {
                         continue;
                     }
                 }
+                // Jedomi validates the arguments like a web service call: only the declared ones are sent.
+                $declared = $method->getDeclaringClass()->getName()::execute_parameters()->keys;
+                $args = array_intersect_key($args, $declared);
                 $answer = \local_jedomi\local\ws_runner::call($method, $args);
                 $this->assertIsArray($answer, $name);
                 $json = json_encode($answer);
