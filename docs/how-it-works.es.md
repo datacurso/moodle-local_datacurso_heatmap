@@ -314,4 +314,3 @@ Casi todo lo que pasa después de la visita depende de las tareas programadas de
 - **Las vistas necesitan el log estándar.** Si `logstore_standard` está deshabilitado, no se registran vistas y el reporte avisa que los datos son parciales.
 - **No dentro de marcos.** El tracker no arranca cuando la página de la actividad se carga dentro de un iframe.
 - **Un tracker por página.** Cada página de actividad abierta corre su propio tracker y envía por su cuenta.
-- **El análisis con IA no está disponible.** El reporte muestra una tarjeta "Análisis con IA". En la 1.0.2 el análisis no está conectado a ningún servicio, y el botón solo responde que todavía no está disponible en el sitio.

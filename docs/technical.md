@@ -323,10 +323,7 @@ On 29 September 2026, version 0.10.0 was benchmarked on a different isolated sta
 
 ## External calls
 
-The plugin's PHP code makes no outbound network calls. A search of every PHP file outside `tests/` for `curl`, `download_file_content`, `file_get_contents`, `fopen`, `fsockopen`, `stream_context`, socket and HTTP client use finds only:
-
-- a comment in `classes/ai/datacurso_provider.php` describing how a provider could be written. The method `datacurso_provider::get_course_analysis()` returns `null` and makes no call,
-- `docs::render()`, which reads a local file from the plugin's own `docs/` folder, limited to the names `consent-notice` and `dpia-template` (`docs::ALLOWED`).
+The plugin's PHP code makes no outbound network calls. A search of every PHP file outside `tests/` for `curl`, `download_file_content`, `file_get_contents`, `fopen`, `fsockopen`, `stream_context`, socket and HTTP client use finds only `docs::render()`, which reads a local file from the plugin's own `docs/` folder, limited to the names `consent-notice` and `dpia-template` (`docs::ALLOWED`).
 
 The JavaScript calls only the plugin's own endpoints, with URLs built by the server: `ajax/save_batch.php` (tracker), `ajax/snapshot_status.php`, `ajax/refresh.php` and `ajax/refresh_status.php` (report), `ajax/get_recipients.php` and `ajax/send_intervention.php` (follow-ups).
 
