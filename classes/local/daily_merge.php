@@ -26,9 +26,10 @@ namespace local_datacurso_heatmap\local;
  * The existing rows are read by course and day window only, never by user: a query filtered by a
  * long user list let the database choose between the (courseid, day, ...) index and the userid
  * index from sampled statistics, and the userid plan read every daily row of the course on each
- * batch. With only an equality on courseid and a day range, the unique (courseid, day, ...) index
- * is the only plan on every supported database. The rows read are matched to the batch keys in
- * PHP while they stream, so memory holds only the rows the batch changes.
+ * batch. With only an equality on courseid and a day range, every index the database can choose
+ * (the unique (courseid, day, ...) index or the day index) bounds the read by the day window, so a
+ * batch never reads a course's whole history. The rows read are matched to the batch keys in PHP
+ * while they stream, so memory holds only the rows the batch changes.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
