@@ -413,7 +413,7 @@ final class findings {
                 // Note: amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
                 // `peakdepth > sentdepth` (sentdepth starts at 0), so the tracker can NEVER send a
                 // genuine scroll depth of 0 -- a stored maxscroll of exactly 0 here is always
-                // merge_daily()'s own "no scroll event this day" SQL default (MAX(CASE WHEN
+                // daily_merge::apply()'s own "no scroll event this day" SQL default (MAX(CASE WHEN
                 // event_type = 'scroll' ...)), never a real recorded reading. Counting it as a
                 // real 0% data point poisoned the median toward "low" (often firing a false
                 // "high" severity finding) for any activity with no scroll tracking at all, e.g.

@@ -256,7 +256,7 @@ final class findings_test extends \advanced_testcase {
     /**
      * amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
      * `peakdepth > sentdepth` (which starts at 0), so a stored `maxscroll` of exactly 0 can NEVER
-     * be a genuine recorded scroll depth -- it is always merge_daily()'s own "no scroll event this
+     * be a genuine recorded scroll depth -- it is always daily_merge::apply()'s own "no scroll event this
      * day" SQL default. Before the fix, {@see findings::low_scroll()} treated that default as a
      * real 0% reading, so any activity with daily rows from clicks/views but NO actual scroll
      * tracking (the common case for most activity types, or a page browsed too briefly to ever
@@ -564,7 +564,7 @@ final class findings_test extends \advanced_testcase {
      * The High Frustration rule has existed, dormant -- it reads
      * `metrics[cmid]['frustration']`, which folds `daily.rageclicks + daily.deadclicks`
      * ({@see report::fold_matrix_rows()}), but those two columns were always merged as a hardcoded
-     * 0 by {@see aggregator::merge_daily()}, so the rule could never fire on
+     * 0 by {@see daily_merge::apply()}, so the rule could never fire on
      * real data. This end-to-end test seeds RAW rageclick events (not the daily table directly,
      * unlike {@see self::insert_daily_scroll()}) and runs the real aggregator, proving the whole
      * chain now works: raw log -> aggregator::stage_raw() -> daily.rageclicks -> this finding.

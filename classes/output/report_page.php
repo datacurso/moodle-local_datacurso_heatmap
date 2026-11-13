@@ -1738,7 +1738,7 @@ final class report_page implements \renderable, \templatable {
         // {@see \local_datacurso_heatmap\local\findings::shallow_read()}:
         // amd/src/tracker.js's sample() only ever enqueues a 'scroll' event once peakdepth > 0, so
         // the tracker can NEVER report a genuine depth of exactly 0 -- a stored aggregate of exactly
-        // 0.0 here is always merge_daily()'s SQL default for "no scroll event at all", never a real
+        // 0.0 here is always daily_merge::apply()'s SQL default for "no scroll event at all", never a real
         // reading. "Has data" therefore means "a real, positive scroll sample exists", not merely
         // "someone opened it".
         $hasscrolldata = $row !== null && (int) ($row['scrollreach'] ?? 0) > 0;

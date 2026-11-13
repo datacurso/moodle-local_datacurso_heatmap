@@ -56,9 +56,6 @@ final class aggregator {
     /** @var int Rows read or written per statement by the batch merge. */
     private const CHUNK = 500;
 
-    /** @var string[] Daily columns a merge adds to. */
-    private const DAILY_SUMS = ['clicks', 'seconds', 'views', 'rageclicks', 'deadclicks'];
-
     /** @var string[] Activities whose active time comes from Moodle's own durations, not the browser. */
     public const DURATION_MODULES = ['quiz', 'lesson', 'h5pactivity'];
 
@@ -580,8 +577,8 @@ final class aggregator {
                 continue;
             }
             $day = (int) $row->timemodified - ((int) $row->timemodified % DAYSECS);
-            // A book chapter visit goes to that chapter's own row (see merge_daily()).
-            self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $day, [
+            // A book chapter visit goes to that chapter's own row (see daily_merge).
+            daily_merge::add($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $day, [
                 'seconds' => isset($durationcmids[(int) $row->cmid])
                     ? 0.0 : max(0.0, (float) $row->seconds - (float) $row->mergedseconds),
                 'maxscroll' => (int) $row->maxscroll,
@@ -592,9 +589,9 @@ final class aggregator {
 
         $transaction = $DB->start_delegated_transaction();
         try {
-            self::merge_daily($deltas);
+            daily_merge::apply($deltas);
             foreach (array_chunk($merged, self::CHUNK, true) as $chunk) {
-                self::update_by_id('local_datacurso_heatmap_logs', $chunk);
+                batch_update::by_id('local_datacurso_heatmap_logs', $chunk);
             }
             course_revision::bump(self::courseids_of($deltas));
             state::set_many(['wm_rawts' => (int) $last->timemodified, 'wm_rawid' => (int) $last->id]);
@@ -689,7 +686,7 @@ final class aggregator {
             $recordset = $DB->get_recordset_sql($sql, $params);
             foreach ($recordset as $row) {
                 $ended = (int) $row->ended;
-                self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $ended - ($ended % DAYSECS), [
+                daily_merge::add($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $ended - ($ended % DAYSECS), [
                     'seconds' => (float) min(self::MAX_DURATION_SECONDS, max(0, (int) $row->seconds)),
                 ]);
             }
@@ -698,7 +695,7 @@ final class aggregator {
 
         $transaction = $DB->start_delegated_transaction();
         try {
-            self::merge_daily($deltas);
+            daily_merge::apply($deltas);
             course_revision::bump(self::courseids_of($deltas));
             state::set('wm_durts', $safe);
             $transaction->allow_commit();
@@ -786,7 +783,7 @@ final class aggregator {
         $deltas = [];
         $recordset = $DB->get_recordset_sql($sql, $params);
         foreach ($recordset as $row) {
-            self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, (int) $row->day, [
+            daily_merge::add($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, (int) $row->day, [
                 'views' => (int) $row->views,
             ]);
         }
@@ -797,7 +794,7 @@ final class aggregator {
         // watermark's progress must not depend on content filters matching anything.
         $transaction = $DB->start_delegated_transaction();
         try {
-            self::merge_daily($deltas);
+            daily_merge::apply($deltas);
             course_revision::bump(self::courseids_of($deltas));
             state::set_many(['wm_logid' => $upper, 'wm_logts' => max($watermarkts, $uppertimecreated)]);
             $transaction->allow_commit();
@@ -805,146 +802,5 @@ final class aggregator {
             $transaction->rollback($exception);
         }
         return true;
-    }
-
-    /**
-     * Add one contribution to the per-(course, cm, chapter, user, day) delta it belongs to.
-     *
-     * @param array $deltas Deltas keyed by course, cm, chapter, user and day; updated in place.
-     *      Shape: array<string,\stdClass>.
-     * @param int $courseid Course id.
-     * @param int $cmid Course module id, 0 for the course page.
-     * @param int $userid User id.
-     * @param int $day Midnight UTC of the day.
-     * @param array $values Sum columns to add, and maxscroll to keep the maximum of.
-     *      Shape: array<string,int|float>.
-     * @param int $chapterid Book chapter the contribution was measured on, 0 for none.
-     * @return void
-     */
-    private static function add_delta(
-        array &$deltas,
-        int $courseid,
-        int $cmid,
-        int $userid,
-        int $day,
-        array $values,
-        int $chapterid = 0
-    ): void {
-        $key = $courseid . '|' . $cmid . '|' . $chapterid . '|' . $userid . '|' . $day;
-        if (!isset($deltas[$key])) {
-            $deltas[$key] = (object) ['courseid' => $courseid, 'cmid' => $cmid, 'chapterid' => $chapterid,
-                'userid' => $userid, 'day' => $day, 'clicks' => 0, 'seconds' => 0.0, 'maxscroll' => 0, 'views' => 0,
-                'rageclicks' => 0, 'deadclicks' => 0];
-        }
-        $delta = $deltas[$key];
-        foreach (self::DAILY_SUMS as $column) {
-            $delta->$column += $values[$column] ?? 0;
-        }
-        $delta->maxscroll = max($delta->maxscroll, (int) ($values['maxscroll'] ?? 0));
-    }
-
-    /**
-     * Apply per-(course, cm, chapter, user, day) deltas to the daily aggregates by batch: sum
-     * columns add up, scroll depth keeps the maximum, and a key seen for the first time gets a new row.
-     *
-     * A book chapter's time and scroll live only in that chapter's row, never also in the book's
-     * chapterid 0 row, so adding up an activity's rows (as every report does) still gives its
-     * totals, and its deepest scroll is still the maximum over them.
-     *
-     * The existing rows are read with one query per chunk of users, the new keys are inserted in
-     * bulk and the existing rows are updated with one statement per chunk. Runs inside the
-     * caller's transaction; only the aggregation writes this table, under its own lock, so the new
-     * values can be computed from the rows just read.
-     *
-     * @param array $deltas Deltas built by {@see self::add_delta()}.
-     *      Shape: array<string,\stdClass>.
-     * @return void
-     */
-    private static function merge_daily(array $deltas): void {
-        global $DB;
-        if (!$deltas) {
-            return;
-        }
-        $courseids = [];
-        $userids = [];
-        $minday = PHP_INT_MAX;
-        $maxday = 0;
-        foreach ($deltas as $delta) {
-            $courseids[$delta->courseid] = $delta->courseid;
-            $userids[$delta->userid] = $delta->userid;
-            $minday = min($minday, $delta->day);
-            $maxday = max($maxday, $delta->day);
-        }
-
-        $existing = [];
-        [$coursesql, $courseparams] = $DB->get_in_or_equal(array_values($courseids), SQL_PARAMS_NAMED, 'mcourse');
-        foreach (array_chunk(array_values($userids), self::CHUNK) as $chunk) {
-            [$usersql, $userparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'muser');
-            $recordset = $DB->get_recordset_select(
-                'local_datacurso_heatmap_daily',
-                "courseid $coursesql AND userid $usersql AND day >= :minday AND day <= :maxday",
-                $courseparams + $userparams + ['minday' => $minday, 'maxday' => $maxday],
-                '',
-                'id, courseid, cmid, chapterid, userid, day, ' . implode(', ', self::DAILY_SUMS) . ', maxscroll'
-            );
-            foreach ($recordset as $row) {
-                $key = $row->courseid . '|' . $row->cmid . '|' . $row->chapterid . '|' . $row->userid . '|' . $row->day;
-                if (isset($deltas[$key])) {
-                    $existing[$key] = $row;
-                }
-            }
-            $recordset->close();
-        }
-
-        $inserts = [];
-        $updates = [];
-        foreach ($deltas as $key => $delta) {
-            $row = $existing[$key] ?? null;
-            $values = ['maxscroll' => max($row ? (int) $row->maxscroll : 0, $delta->maxscroll)];
-            foreach (self::DAILY_SUMS as $column) {
-                $values[$column] = ($row ? (int) $row->$column : 0) + (int) round((float) $delta->$column);
-            }
-            if ($row) {
-                $updates[(int) $row->id] = $values;
-            } else {
-                $inserts[] = (object) (['courseid' => $delta->courseid, 'cmid' => $delta->cmid,
-                    'chapterid' => $delta->chapterid, 'userid' => $delta->userid, 'day' => $delta->day] + $values);
-            }
-        }
-        foreach (array_chunk($inserts, self::CHUNK) as $chunk) {
-            $DB->insert_records('local_datacurso_heatmap_daily', $chunk);
-        }
-        foreach (array_chunk($updates, self::CHUNK, true) as $chunk) {
-            self::update_by_id('local_datacurso_heatmap_daily', $chunk);
-        }
-    }
-
-    /**
-     * Update several rows of one table with a single statement: each column is set from a CASE
-     * on the row id. Every value is numeric and written as a literal, never user input.
-     *
-     * @param string $table Table name, without prefix.
-     * @param array $rows Row id => column => new value; every row
-     *      carries the same columns.
-     *      Shape: array<int,array<string,int|float>>.
-     * @return void
-     */
-    private static function update_by_id(string $table, array $rows): void {
-        global $DB;
-        if (!$rows) {
-            return;
-        }
-        $sets = [];
-        foreach (array_keys(reset($rows)) as $column) {
-            $cases = '';
-            foreach ($rows as $id => $values) {
-                $value = $values[$column];
-                $literal = is_int($value) ? (string) $value : sprintf('%.2F', $value);
-                $cases .= ' WHEN ' . (int) $id . ' THEN ' . $literal;
-            }
-            $sets[] = "$column = CASE id$cases END";
-        }
-        [$insql, $params] = $DB->get_in_or_equal(array_keys($rows), SQL_PARAMS_NAMED, 'updid');
-        $DB->execute('UPDATE {' . $table . '} SET ' . implode(', ', $sets) . " WHERE id $insql", $params);
     }
 }
