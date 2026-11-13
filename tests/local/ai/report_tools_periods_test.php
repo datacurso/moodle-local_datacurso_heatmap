@@ -1,0 +1,189 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\local\ai;
+
+use local_datacurso_heatmap\local\snapshot;
+
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/local/datacurso_heatmap/tests/fixtures/ai_fixtures.php');
+
+/**
+ * The report data for the AI over time: comparison, calendar, one activity and pending views.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datacurso_heatmap\local\ai\report_tools
+ * @covers \local_datacurso_heatmap\local\ai\compare_tool
+ * @covers \local_datacurso_heatmap\local\ai\calendar_tool
+ * @covers \local_datacurso_heatmap\local\ai\detail_tool
+ * @covers \local_datacurso_heatmap\local\ai\finding_rows
+ * @covers \local_datacurso_heatmap\local\ai\response
+ */
+final class report_tools_periods_test extends \advanced_testcase {
+    use \local_datacurso_heatmap\ai_fixtures;
+
+    /**
+     * A date relative to today in the user's timezone.
+     *
+     * @param int $days Offset in days.
+     * @return string Y-m-d.
+     */
+    private function day(int $days): string {
+        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
+        return $today->modify($days . ' days')->format('Y-m-d');
+    }
+
+    public function test_compare_periods_puts_the_earlier_period_first(): void {
+        $fixture = $this->ai_course();
+        $this->ai_views($fixture['course'], $fixture['cmids'][1], $fixture['students'], 10);
+        $this->setUser($fixture['teacher']);
+
+        $answer = report_tools::compare_periods((int) $fixture['course']->id, [
+            'from' => $this->day(-6), 'to' => $this->day(0),
+            'comparefrom' => $this->day(-13), 'compareto' => $this->day(-7),
+        ]);
+
+        $this->assertSame($this->day(-13), $answer['before']['from']);
+        $this->assertSame($this->day(0), $answer['after']['to']);
+        $this->assertSame(6, $answer['before']['population']);
+        $this->assertSame(6, $answer['after']['population']);
+        $rows = array_column($answer['activities'], null, 'cmid');
+        $video = $rows[$fixture['cmids'][1]];
+        $this->assertSame(100, $video['reachpctbefore']);
+        $this->assertSame(17, $video['reachpctafter']);
+        $this->assertEqualsWithDelta(-83.3, $video['deltareachpp'], 0.05);
+        $this->assertSame('Unit 2 video', $video['name']);
+        $reading = $rows[$fixture['cmids'][0]];
+        $this->assertSame(0, $reading['reachpctbefore']);
+        $this->assertNull($reading['avgtimebefore']);
+        $this->assertSame(120, $reading['avgtimeafter']);
+        $order = array_column($answer['activities'], 'cmid');
+        $this->assertSame([$fixture['cmids'][0], $fixture['cmids'][1]], $order, 'Biggest reach change first.');
+        $this->assert_no_student_data($answer, $fixture['students']);
+    }
+
+    public function test_compare_periods_refuses_overlapping_ranges(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+
+        $answer = report_tools::compare_periods((int) $fixture['course']->id, [
+            'from' => $this->day(-6), 'to' => $this->day(0),
+            'comparefrom' => $this->day(-8), 'compareto' => $this->day(-2),
+        ]);
+
+        $this->assertContains('invalidcomparerange', $answer['meta']['notices']);
+        $this->assertSame([], $answer['activities']);
+    }
+
+    public function test_compare_periods_under_the_minimum_has_no_rows(): void {
+        $fixture = $this->ai_course(3);
+        $this->setUser($fixture['teacher']);
+
+        $answer = report_tools::compare_periods((int) $fixture['course']->id, ['from' => $this->day(-6), 'to' => $this->day(0)]);
+
+        $this->assertTrue($answer['meta']['suppressed']);
+        $this->assertSame(0, $answer['before']['population']);
+        $this->assertSame(0, $answer['after']['population']);
+        $this->assertSame([], $answer['activities']);
+    }
+
+    public function test_calendar_adds_up_hours_weekdays_and_days(): void {
+        global $DB;
+        // Daily rows are UTC days: in UTC every day of the period lines up with one row.
+        $this->setTimezone('UTC');
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+        $timezone = \core_date::get_user_timezone_object();
+        $tenam = (new \DateTimeImmutable('today', $timezone))->setTime(10, 0)->modify('-1 day');
+        $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
+            'courseid' => $fixture['course']->id, 'groupid' => 0, 'hourstart' => $tenam->getTimestamp(),
+            'activeusers' => 4, 'seconds' => 0,
+        ]);
+
+        $answer = report_tools::activity_calendar((int) $fixture['course']->id, ['from' => $this->day(-6), 'to' => $this->day(0)]);
+
+        $this->assertSame($timezone->getName(), $answer['timezone']);
+        $this->assertCount(24, $answer['hours']);
+        $this->assertSame(['hour' => 10, 'activestudenthours' => 4], $answer['hours'][10]);
+        $this->assertCount(7, $answer['weekdays']);
+        $weekday = (int) $tenam->format('N');
+        $this->assertSame(4, $answer['weekdays'][$weekday - 1]['activestudenthours']);
+        $this->assertSame($tenam->format('l'), $answer['weekdays'][$weekday - 1]['name']);
+        $this->assertCount(7, $answer['days']);
+        $this->assertSame(6, max(array_column($answer['days'], 'activestudents')));
+    }
+
+    public function test_calendar_range_is_capped_at_31_days(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+
+        $answer = report_tools::activity_calendar((int) $fixture['course']->id, ['from' => $this->day(-60), 'to' => $this->day(0)]);
+
+        $this->assertSame($this->day(-30), $answer['meta']['from']);
+        $this->assertContains('rangeclamped', $answer['meta']['notices']);
+        $this->assertCount(31, $answer['days']);
+    }
+
+    public function test_activity_detail_gives_figures_levels_and_its_findings(): void {
+        $fixture = $this->ai_course(10);
+        $this->setUser($fixture['teacher']);
+        $courseid = (int) $fixture['course']->id;
+        $named = array_filter(report_tools::findings($courseid, [])['findings'], fn(array $row): bool => $row['cmid'] !== null);
+        $this->assertNotEmpty($named);
+        $cmid = reset($named)['cmid'];
+
+        $answer = report_tools::activity_detail($courseid, $cmid, []);
+
+        $this->assertSame($cmid, $answer['activity']['cmid']);
+        $this->assertSame(10, $answer['activity']['reachcount'] + $answer['activity']['notyetcount']);
+        $this->assertFalse($answer['levels']['available'], 'No course total: no grade levels.');
+        $this->assertNull($answer['levels']['highreachpct']);
+        $this->assertNotEmpty($answer['findings']);
+        foreach ($answer['findings'] as $finding) {
+            $this->assertSame($cmid, $finding['cmid']);
+        }
+        $this->assertArrayHasKey('deltareachpp', $answer['previous']);
+        $this->assert_no_student_data($answer, $fixture['students']);
+    }
+
+    public function test_activity_detail_refuses_an_activity_of_another_course(): void {
+        $fixture = $this->ai_course();
+        $other = $this->getDataGenerator()->create_course();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $other->id]);
+        $this->setUser($fixture['teacher']);
+
+        $this->expectException(\moodle_exception::class);
+        report_tools::activity_detail((int) $fixture['course']->id, (int) $page->cmid, []);
+    }
+
+    public function test_views_being_prepared_answer_pending_instead_of_failing(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+        snapshot::set_serveonly(true);
+
+        $answer = report_tools::course_map((int) $fixture['course']->id, []);
+
+        $this->assertTrue($answer['meta']['pending']);
+        $this->assertContains('pending', $answer['meta']['notices']);
+        $this->assertSame(get_string('ai:pending', 'local_datacurso_heatmap'), $answer['meta']['message']);
+        $this->assertSame([], $answer['activities']);
+        snapshot::reset_request_state();
+    }
+}

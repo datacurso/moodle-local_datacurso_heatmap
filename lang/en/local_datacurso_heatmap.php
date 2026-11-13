@@ -24,6 +24,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['ai:disabled'] = 'The administrator has not enabled AI analysis.';
+$string['ai:pending'] = 'The data is being prepared. Ask again in a minute.';
+$string['ai:suppressed'] = 'Fewer than {$a} students: the report shows no figures for this selection.';
 $string['alcancedisplay'] = '{$a->pct}% ({$a->reach}/{$a->population})';
 $string['applyfilters'] = 'Apply filters';
 $string['calendar:cohortnotapplicable'] = 'The grade level filter does not apply to the calendar, which holds no per-student data.';
