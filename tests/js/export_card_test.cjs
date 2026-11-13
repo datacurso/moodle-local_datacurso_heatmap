@@ -131,11 +131,23 @@ test('infobar.mustache includes the exportcard partial once per tab, each in its
     }
 });
 
-test('infobar.mustache reads the calendar tab\'s export card from the nested calendar.filters context', () => {
+test('infobar.mustache reads the calendar tab\'s export and Ask Jedomi cards from the nested calendar.filters context', () => {
     assert.match(
         infobar,
-        /\{\{#calendar\}\}\{\{#filters\}\}\{\{> local_datacurso_heatmap\/exportcard\}\}\{\{\/filters\}\}\{\{\/calendar\}\}/
+        new RegExp('\\{\\{#calendar\\}\\}\\{\\{#filters\\}\\}\\{\\{> local_datacurso_heatmap/exportcard\\}\\}' +
+            '\\{\\{> local_datacurso_heatmap/askjedomi\\}\\}\\{\\{/filters\\}\\}\\{\\{/calendar\\}\\}')
     );
+});
+
+test('infobar.mustache includes the Ask Jedomi card after the download card of each tab', () => {
+    for (const tab of TABS) {
+        assert.match(
+            infobar,
+            new RegExp(`data-region="infobar-download-${tab}"[\\s\\S]{0,200}local_datacurso_heatmap/exportcard\\}\\}` +
+                `\\{\\{> local_datacurso_heatmap/askjedomi\\}\\}`),
+            `infobar.mustache must include templates/askjedomi.mustache after the export card of the ${tab} tab.`
+        );
+    }
 });
 
 test('the download card sits below the status card and above the legend in infobar.mustache', () => {
