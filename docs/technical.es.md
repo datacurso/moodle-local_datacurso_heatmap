@@ -323,10 +323,7 @@ El 29 de septiembre de 2026 se midió la versión 0.10.0 en otro entorno aislado
 
 ## Llamadas externas
 
-El código PHP del plugin no hace llamadas de red salientes. Una búsqueda en todos los archivos PHP fuera de `tests/` de `curl`, `download_file_content`, `file_get_contents`, `fopen`, `fsockopen`, `stream_context`, sockets y clientes HTTP solo encuentra:
-
-- un comentario en `classes/ai/datacurso_provider.php` que describe cómo se podría escribir un proveedor. El método `datacurso_provider::get_course_analysis()` devuelve `null` y no hace ninguna llamada,
-- `docs::render()`, que lee un archivo local de la carpeta `docs/` del plugin, limitado a los nombres `consent-notice` y `dpia-template` (`docs::ALLOWED`).
+El código PHP del plugin no hace llamadas de red salientes. Una búsqueda en todos los archivos PHP fuera de `tests/` de `curl`, `download_file_content`, `file_get_contents`, `fopen`, `fsockopen`, `stream_context`, sockets y clientes HTTP solo encuentra `docs::render()`, que lee un archivo local de la carpeta `docs/` del plugin, limitado a los nombres `consent-notice` y `dpia-template` (`docs::ALLOWED`).
 
 El JavaScript solo llama a los endpoints del propio plugin, con URLs armadas por el servidor: `ajax/save_batch.php` (tracker), `ajax/snapshot_status.php`, `ajax/refresh.php` y `ajax/refresh_status.php` (reporte), `ajax/get_recipients.php` y `ajax/send_intervention.php` (seguimientos).
 

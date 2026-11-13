@@ -19,9 +19,8 @@ namespace local_datacurso_heatmap\local;
 /**
  * Deterministic finding rules: every rule is plain SQL/PHP over
  * {@see \local_datacurso_heatmap\local\report}'s aggregate queries — never raw logs or the
- * logstore live — and every rule is self-contained: the AI layer
- * ({@see \local_datacurso_heatmap\ai\datacurso_provider}) only narrates/prioritizes these structs, it is
- * never required for a finding to exist.
+ * logstore live — and every rule is self-contained: an AI assistant reading them only
+ * narrates/prioritizes these structs, it is never required for a finding to exist.
  *
  * Every rule is gated by k-anonymity ({@see config::min_cohort_size()}, default 5): a
  * cm/cohort/section with fewer contributing students than the floor is silently skipped rather

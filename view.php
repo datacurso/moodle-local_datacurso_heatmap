@@ -35,7 +35,6 @@
 
 require_once(__DIR__ . '/../../config.php');
 
-use local_datacurso_heatmap\ai\datacurso_provider;
 use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\logstore;
@@ -101,21 +100,6 @@ $cmpdata = tab_data::load($state, 'compare', $pendingsince);
 $fnddata = tab_data::load($state, 'findings', $pendingsince);
 $caldata = tab_data::load($state, 'calendar', $pendingsince);
 $findings = $fnddata['raw']['findings'];
-
-$analysis = '';
-$analysissubmitted = optional_param('analysis', false, PARAM_BOOL);
-if ($analysissubmitted) {
-    if (!data_submitted()) {
-        throw new moodle_exception('invalidrequest', 'local_datacurso_heatmap');
-    }
-    require_sesskey();
-    $legacydata = report::get_data($course, $dates['start'], $dates['end'], $groups['groupid']);
-    $provider = new datacurso_provider();
-    $analysis = $provider->get_course_analysis($courseid, $legacydata, $findings);
-    if ($analysis === null || $analysis === '') {
-        $analysis = get_string('ainotconfigured', 'local_datacurso_heatmap');
-    }
-}
 
 // Shared building blocks for every tab's own tabfilters context. Each tab enforces its
 // OWN max span, so presets and the "Todo el curso" label are built per tab's own maxdays.
@@ -221,19 +205,11 @@ $freshnesstext = report_page::fallback_freshness_text();
 $template = [
     'courseid' => $courseid,
     'formurl' => $formurl,
-    // The sidebar's own AI-analysis mini-form still posts the MAP tab's own from/to/groupid.
+    // The MAP tab's own resolved dates and group (the detail panel's intervention requests use them).
     'from' => $dates['from'],
     'to' => $dates['to'],
     'groupid' => $groups['groupid'],
     'sesskey' => sesskey(),
-    'analysis' => $analysis,
-    'analysissubmitted' => $analysissubmitted,
-    // Every tab's own filters ride along with the analysis request, so the reload keeps them.
-    'analysisfields' => array_map(
-        fn(string $name, $value): array => ['name' => $name, 'value' => (string) $value],
-        array_keys($state->to_params()),
-        array_values($state->to_params())
-    ),
     'freshnesstext' => $freshnesstext,
     'refreshurl' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh.php'))->out(false),
     'logstorepartial' => !$logstoreenabled,

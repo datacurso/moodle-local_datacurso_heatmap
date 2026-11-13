@@ -314,4 +314,3 @@ Almost everything after the visit depends on Moodle's scheduled tasks. If cron s
 - **Views need the standard log.** If `logstore_standard` is disabled, views are not recorded and the report says the data is partial.
 - **Not inside frames.** The tracker does not start when the activity page is loaded inside an iframe.
 - **One tracker per page.** Each open activity page runs its own tracker and sends on its own.
-- **AI analysis is not available.** The report shows an "AI analysis" card. In 1.0.2 the analysis is not connected to any service, and the button only answers that it is not available on the site yet.

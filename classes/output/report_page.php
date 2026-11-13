@@ -97,7 +97,7 @@ final class report_page implements \renderable, \templatable {
     /** @var int Selected group id. */
     private int $groupid;
 
-    /** @var array Extra template values (dates, groups, sesskey, urls, ai analysis, ...). */
+    /** @var array Extra template values (dates, groups, sesskey, urls, ...). */
     private array $extra;
 
     /**
@@ -524,8 +524,7 @@ final class report_page implements \renderable, \templatable {
                 ],
                 // Request context for the intervention modal: the map tab's OWN group/date
                 // selection -- view.php's own `$template['from']`/`['to']` ARE the map
-                // tab's resolved dates (its own comment: "the sidebar's own AI-analysis mini-form
-                // still posts the MAP tab's own from/to/groupid"); `mapfrom`/`mapto` are a
+                // tab's resolved dates; `mapfrom`/`mapto` are a
                 // DIFFERENT, per-tab-filter-form concept nested inside `$mapfilters`, not a
                 // top-level key on $this->extra (confirmed via the required live render_view.php
                 // smoke test -- the first version of this code silently read an undefined key).

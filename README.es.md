@@ -263,11 +263,9 @@ Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 21 e
 3. El reporte abre en la pestaña **Mapa del curso**. Tiene tres zonas:
    - (1) Las cuatro pestañas: **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**.
    - (2) Los filtros de la pestaña actual, a la izquierda.
-   - (3) La tarjeta de estado con la antigüedad de los datos y **Actualizar ahora**, la tarjeta **Descargar**, la leyenda de colores y la tarjeta de análisis con IA, a la derecha.
+   - (3) La tarjeta de estado con la antigüedad de los datos y **Actualizar ahora**, la tarjeta **Descargar**, y la leyenda de colores, a la derecha.
 
    ![Vista general del reporte](__docs/images/report-overview-es.png)
-
-La tarjeta de análisis con IA es provisional en esta versión: el plugin no trae ningún proveedor de IA, así que su botón responde que el análisis todavía no está disponible.
 
 Cuando una vista todavía no está lista, la pestaña muestra "Calculando… estamos preparando esta vista y se va a cargar sola." Espere en la página: carga sola, normalmente en pocos segundos.
 

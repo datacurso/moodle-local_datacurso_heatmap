@@ -263,11 +263,9 @@ The examples below use a demo course, *Heatmap analysis course*, with 21 demo st
 3. The report opens on the **Course map** tab. It has three areas:
    - (1) The four tabs: **Course map**, **Activity per hour**, **Before / after** and **Findings**.
    - (2) The filters of the current tab, on the left.
-   - (3) The status card with the data age and **Refresh now**, the **Download** card, the colour legend and the AI analysis card, on the right.
+   - (3) The status card with the data age and **Refresh now**, the **Download** card, and the colour legend, on the right.
 
    ![Course report overview](__docs/images/report-overview.png)
-
-The AI analysis card is a placeholder in this release: no AI provider ships with the plugin, so its button answers that the analysis is not available yet.
 
 When a view is not ready yet, the tab shows "Calculating… this view is being prepared and will load automatically." Wait on the page: it loads by itself, usually within a few seconds.
 

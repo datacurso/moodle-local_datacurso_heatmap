@@ -23,11 +23,7 @@
  */
 defined('MOODLE_INTERNAL') || die();
 
-$string['ainotconfigured'] = 'El análisis con IA todavía no está disponible en este sitio.';
 $string['alcancedisplay'] = '{$a->pct}% ({$a->reach}/{$a->population})';
-$string['analysisbutton'] = 'Pedir análisis con IA';
-$string['analysisexplain'] = 'Obtenga un resumen en lenguaje simple de la actividad de este curso, con los mismos datos agregados que el resto del reporte.';
-$string['analysisheading'] = 'Análisis con IA';
 $string['applyfilters'] = 'Aplicar filtros';
 $string['calendar:cohortnotapplicable'] = 'El filtro de nivel de calificación no aplica al calendario, que no guarda datos por estudiante.';
 $string['calendar:cornerlabel'] = 'Día \\ Hora';
