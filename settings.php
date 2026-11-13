@@ -421,6 +421,16 @@ if ($hassiteconfig) {
         $settings->add_tab($cohorts);
     }
 
+    // Tab: AI analysis. Who may use it (both switches off by default, the site administrator
+    // always) and the prompt the report suggests in the AI assistant.
+    $ai = $hastabs
+        ? new admin_settingpage('local_datacurso_heatmap_ai', get_string('setting:tab:ai', 'local_datacurso_heatmap'))
+        : $settings;
+    \local_datacurso_heatmap\admin\ai_settings::add_to($ai, !$hastabs);
+    if ($hastabs) {
+        $settings->add_tab($ai);
+    }
+
     // Tab 5: Salud de datos.
     // Site-admin only, deliberately not gated by 'local/datacurso_heatmap:viewreport' since it
     // reports plugin-wide operational state, not any one course's data -- consistent with the

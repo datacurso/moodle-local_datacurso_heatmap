@@ -23,6 +23,7 @@
  */
 defined('MOODLE_INTERNAL') || die();
 
+$string['ai:disabled'] = 'The administrator has not enabled AI analysis.';
 $string['alcancedisplay'] = '{$a->pct}% ({$a->reach}/{$a->population})';
 $string['applyfilters'] = 'Apply filters';
 $string['calendar:cohortnotapplicable'] = 'The grade level filter does not apply to the calendar, which holds no per-student data.';
@@ -469,6 +470,13 @@ $string['setting:aggregatetimelimit'] = 'Aggregation time budget (seconds)';
 $string['setting:aggregatetimelimit_desc'] = 'Wall-clock time budget for a single aggregation task run. Values are clamped between 10 and 300 seconds.';
 $string['setting:aggretentiondays'] = 'Aggregate retention (days)';
 $string['setting:aggretentiondays_desc'] = 'Number of days daily/hourly aggregates are kept before the purge task deletes them. Always at least the raw retention period. Values are clamped between 1 and 3650 days.';
+$string['setting:aicourseenabled'] = 'AI analysis for teachers in their courses';
+$string['setting:aicourseenabled_desc'] = 'Lets the users who can view a course report use the site\'s AI assistant to analyse that report. The assistant receives only the report\'s aggregated figures, with the same minimum group size, consent and group rules as the screen, never data about a student. Site administrators can always use it. Off by default.';
+$string['setting:aiinstitutionalenabled'] = 'AI analysis in the institutional view';
+$string['setting:aiinstitutionalenabled_desc'] = 'Lets the users who can open the institutional view use the site\'s AI assistant to analyse the figures of the categories they can see. The assistant receives the same aggregated figures as the page, with courses listed by name only. Site administrators can always use it. Off by default.';
+$string['setting:aiprompt'] = 'Suggested prompt';
+$string['setting:aiprompt_default'] = 'Analyse the Heatmap report of this course with the filters on screen. Tell me which activities I should review first and why, based on reach, active time, scroll depth and the findings.';
+$string['setting:aiprompt_desc'] = 'Text the course report suggests in the AI assistant. The report adds the filters on screen, and the teacher can change the text before sending it. Leave it empty to use the default text in each user\'s language.';
 $string['setting:availability:category:all'] = 'All categories (default)';
 $string['setting:availability:category:all_desc'] = 'The heatmap is available in every category.';
 $string['setting:availability:category:hide'] = 'Hide in selected categories';
@@ -613,6 +621,7 @@ $string['setting:snapshotkeepdays'] = 'Snapshot prebuild window (days)';
 $string['setting:snapshotkeepdays_desc'] = 'Courses whose report was viewed within this many days get their default views precomputed by the scheduled aggregation task. Snapshots of courses not viewed for twice this period are deleted. Values are clamped between 1 and 365 days.';
 $string['setting:snapshotsenabled'] = 'Enable report snapshots';
 $string['setting:snapshotsenabled_desc'] = 'When enabled, report views read precomputed snapshots instead of running heavy queries on every page view. Disable it to go back to computing every view live; no data is lost.';
+$string['setting:tab:ai'] = 'AI analysis';
 $string['setting:tab:availability'] = 'Availability';
 $string['setting:tab:cohorts'] = 'Grade levels';
 $string['setting:tab:general'] = 'General';

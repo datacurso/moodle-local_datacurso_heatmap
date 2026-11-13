@@ -7,6 +7,7 @@
 ### Added
 
 - Administrators can set the three follow-up message limits in the General tab of the plugin settings
+- A new AI analysis tab in the plugin settings: administrators choose whether teachers can use the AI analysis in their courses and whether it can be used in the institutional view (both off by default; site administrators always can), and set the prompt the report suggests in the AI assistant
 - Quizzes, lessons and H5P activities take their active time from Moodle's own durations (finished quiz attempts, completed lessons and H5P attempts) instead of the browser estimate
 - The report refreshes itself once the data requested with "Refresh now" is ready
 - The consent policy picker has a "Manage policies" link to Moodle's policy administration
