@@ -62,7 +62,8 @@ const ask = async(button) => {
 };
 
 /**
- * Listen to the "Ask Jedomi" buttons.
+ * Listen to the "Ask Jedomi" buttons and enable them: they are rendered disabled so that a click made
+ * before this module listens is never lost silently.
  */
 export const init = () => {
     document.addEventListener('click', (e) => {
@@ -72,5 +73,8 @@ export const init = () => {
         }
         e.preventDefault();
         ask(button);
+    });
+    document.querySelectorAll(Selectors.actions.ask).forEach((button) => {
+        button.disabled = false;
     });
 };
