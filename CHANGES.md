@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- The aggregation takes a stable time on large courses: it reads the existing daily totals by course and day only, so the database can no longer pick a plan that reads every daily row of the course on each batch
 - Two follow-up messages sent at the same time in a course can no longer both pass the waiting time and daily limits
 - The institutional view shows "No students" for a tracked course without enrolled students that never had data, as its legend defines, instead of "No activity"
 - After "Refresh now", a teacher limited to one group sees the report reload once that group's views are rebuilt

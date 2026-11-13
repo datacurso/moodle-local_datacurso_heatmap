@@ -70,7 +70,7 @@ final class config {
      * Was 20000. Raised alongside {@see self::DEFAULT_AGGREGATE_TIMELIMIT} so a large amount of
      * unmerged work (e.g. a first-time backfill on a site with weeks of unmerged raw logs, or a
      * multi-million-row seed) clears in far fewer scheduled-task/cron runs. This alone does
-     * not change the per-row cost of {@see \local_datacurso_heatmap\local\aggregator::merge_daily()}'s
+     * not change the per-row cost of {@see \local_datacurso_heatmap\local\daily_merge::apply()}'s
      * select-then-update-or-insert loop (still one to two round trips per distinct
      * (courseid, cmid, userid, day) key in the batch, since Moodle's DML layer has no portable
      * cross-DB upsert primitive) -- it only changes how many keys one run is willing to attempt
