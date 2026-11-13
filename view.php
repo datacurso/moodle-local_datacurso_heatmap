@@ -35,6 +35,7 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+use local_datacurso_heatmap\local\ai\jedomi_button;
 use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\logstore;
@@ -122,6 +123,9 @@ if ($compare['dates'] !== null) {
 $pendingbytab = ['map' => null, 'calendar' => $caldata['pending'], 'compare' => $cmpdata['pending'],
     'findings' => $fnddata['pending']];
 
+// The "Ask Jedomi" button: only with Jedomi available to this user here and the AI analysis allowed.
+$askjedomi = jedomi_button::is_offered((int) $USER->id, $context);
+
 $filters = [];
 foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     $prefix = $tab['prefix'];
@@ -195,6 +199,10 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
         $tabname === 'compare' ? $state->cmpsort() : ''
     );
     $filters[$tabname]['noaccess'] = $noaccess;
+    if ($askjedomi && !$noaccess) {
+        // The suggestion Jedomi opens with: the administrator's prompt, then this tab and its filters.
+        $filters[$tabname]['askjedomi'] = ['prompt' => jedomi_button::prompt($tabname, $summary)];
+    }
 }
 
 // Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
@@ -285,6 +293,9 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/findings', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/compare', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/calendar', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/tabs', 'init');
+if ($askjedomi) {
+    $PAGE->requires->js_call_amd('local_datacurso_heatmap/ask_jedomi', 'init');
+}
 
 /** @var \local_datacurso_heatmap\output\renderer $renderer */
 $renderer = $PAGE->get_renderer('local_datacurso_heatmap');

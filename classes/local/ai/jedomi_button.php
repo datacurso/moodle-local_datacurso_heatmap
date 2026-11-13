@@ -1,0 +1,78 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\local\ai;
+
+/**
+ * The "Ask Jedomi" button of the course report: it opens the Jedomi chat with a suggested question
+ * the teacher can change before sending it.
+ *
+ * Jedomi is optional. The button is offered only when Jedomi's public API exists and says the chat
+ * is available to the user on the page, the user can see the report and the administrator allows
+ * the AI analysis of the course report ({@see ai_access}).
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class jedomi_button {
+    /** @var string Capability to see the course report. */
+    private const CAPABILITY = 'local/datacurso_heatmap:viewreport';
+
+    /**
+     * Whether a user gets the button in a course report.
+     *
+     * @param int $userid User.
+     * @param \context $context Context of the course report.
+     * @return bool
+     */
+    public static function is_offered(int $userid, \context $context): bool {
+        if (!ai_access::allows_course($userid) || !has_capability(self::CAPABILITY, $context, $userid)) {
+            return false;
+        }
+        return self::jedomi_available($userid, $context);
+    }
+
+    /**
+     * The suggestion of one tab: the administrator's prompt (or the default one), then the tab and
+     * the filters the teacher has on screen.
+     *
+     * @param string $tabname Tab of the report: map, calendar, compare or findings.
+     * @param string $filters Filters of the tab as shown under them (period, level, group).
+     * @return string
+     */
+    public static function prompt(string $tabname, string $filters): string {
+        $context = get_string('ai:promptcontext', 'local_datacurso_heatmap', (object) [
+            'tab' => get_string('tab:' . $tabname, 'local_datacurso_heatmap'),
+            'filters' => $filters,
+        ]);
+        return ai_access::suggested_prompt() . "\n\n" . trim($context);
+    }
+
+    /**
+     * Whether Jedomi is installed with its public API and offers its chat to the user in the context.
+     *
+     * @param int $userid User.
+     * @param \context $context Context of the page.
+     * @return bool
+     */
+    private static function jedomi_available(int $userid, \context $context): bool {
+        if (!class_exists(\local_jedomi\public_api::class) || !method_exists(\local_jedomi\public_api::class, 'chat_available')) {
+            return false;
+        }
+        return \local_jedomi\public_api::chat_available($userid, $context);
+    }
+}
