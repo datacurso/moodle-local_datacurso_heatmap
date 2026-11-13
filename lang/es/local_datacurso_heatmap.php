@@ -23,6 +23,7 @@
  */
 defined('MOODLE_INTERNAL') || die();
 
+$string['ai:disabled'] = 'El administrador no habilitó el análisis con IA.';
 $string['alcancedisplay'] = '{$a->pct}% ({$a->reach}/{$a->population})';
 $string['applyfilters'] = 'Aplicar filtros';
 $string['calendar:cohortnotapplicable'] = 'El filtro de nivel de calificación no aplica al calendario, que no guarda datos por estudiante.';
@@ -469,6 +470,13 @@ $string['setting:aggregatetimelimit'] = 'Presupuesto de tiempo de agregación (s
 $string['setting:aggregatetimelimit_desc'] = 'Presupuesto de tiempo de reloj para una sola corrida de la tarea de agregación. Los valores se acotan entre 10 y 300 segundos.';
 $string['setting:aggretentiondays'] = 'Retención agregada (días)';
 $string['setting:aggretentiondays_desc'] = 'Cantidad de días que se conservan los agregados diarios/horarios antes de que la tarea de purga los elimine. Siempre al menos el período de retención de crudos. Los valores se acotan entre 1 y 3650 días.';
+$string['setting:aicourseenabled'] = 'Análisis con IA para docentes en sus cursos';
+$string['setting:aicourseenabled_desc'] = 'Permite que los usuarios que ven el reporte de un curso usen el asistente de IA del sitio para analizar ese reporte. El asistente recibe solo las cifras agregadas del reporte, con las mismas reglas de tamaño mínimo de grupo, consentimiento y grupos que la pantalla, nunca datos de un estudiante. Los administradores del sitio siempre pueden usarlo. Apagado por defecto.';
+$string['setting:aiinstitutionalenabled'] = 'Análisis con IA en la vista institucional';
+$string['setting:aiinstitutionalenabled_desc'] = 'Permite que los usuarios que abren la vista institucional usen el asistente de IA del sitio para analizar las cifras de las categorías que pueden ver. El asistente recibe las mismas cifras agregadas que la página, con los cursos listados solo por nombre. Los administradores del sitio siempre pueden usarlo. Apagado por defecto.';
+$string['setting:aiprompt'] = 'Prompt sugerido';
+$string['setting:aiprompt_default'] = 'Analice el reporte Heatmap de este curso con los filtros en pantalla. Dígame qué actividades debo revisar primero y por qué, a partir del alcance, el tiempo activo, la profundidad de scroll y los hallazgos.';
+$string['setting:aiprompt_desc'] = 'Texto que el reporte del curso sugiere en el asistente de IA. El reporte agrega los filtros en pantalla y el docente puede cambiar el texto antes de enviarlo. Déjelo vacío para usar el texto por defecto en el idioma de cada usuario.';
 $string['setting:availability:category:all'] = 'Todas las categorías (por defecto)';
 $string['setting:availability:category:all_desc'] = 'El heatmap está disponible en todas las categorías.';
 $string['setting:availability:category:hide'] = 'Ocultar en categorías seleccionadas';
@@ -613,6 +621,7 @@ $string['setting:snapshotkeepdays'] = 'Ventana de precálculo de instantáneas (
 $string['setting:snapshotkeepdays_desc'] = 'Los cursos cuyo reporte se vio dentro de esta cantidad de días tienen sus vistas por defecto precalculadas por la tarea programada de agregación. Las instantáneas de cursos que no se ven durante el doble de este período se eliminan. Los valores se acotan entre 1 y 365 días.';
 $string['setting:snapshotsenabled'] = 'Habilitar instantáneas del reporte';
 $string['setting:snapshotsenabled_desc'] = 'Si está habilitado, las vistas del reporte leen instantáneas precalculadas en lugar de ejecutar consultas pesadas en cada visita. Deshabilítelo para volver a calcular cada vista en vivo; no se pierde ningún dato.';
+$string['setting:tab:ai'] = 'Análisis con IA';
 $string['setting:tab:availability'] = 'Disponibilidad';
 $string['setting:tab:cohorts'] = 'Niveles de calificación';
 $string['setting:tab:general'] = 'General';
