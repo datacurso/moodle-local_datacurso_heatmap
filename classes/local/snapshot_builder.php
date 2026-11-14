@@ -178,6 +178,25 @@ final class snapshot_builder {
     }
 
     /**
+     * Whether {@see self::build_course()} builds this full viewkey. Only such a key may be queued as a
+     * whole-course bundle rebuild: any other one (e.g. `matrix:last90`) has to be queued on its own,
+     * or the bundle rebuild would never prepare it.
+     *
+     * @param string $fullkey Full "kind:id" viewkey, e.g. "matrix:last30".
+     * @return bool
+     */
+    public static function bundle_builds(string $fullkey): bool {
+        [$kind, $id] = array_pad(explode(':', $fullkey, 2), 2, '');
+        return match ($kind) {
+            'matrix' => in_array($id, self::MATRIX_KEYS, true),
+            'findings' => in_array($id, self::FINDINGS_KEYS, true),
+            'calgrid', 'caltrend' => $id === self::CALENDAR_KEY,
+            'cohortmeta' => $id === snapshot::NOWINDOW_ID,
+            default => false,
+        };
+    }
+
+    /**
      * Recompute and persist exactly one full viewkey, under one compute slot + its single-flight key
      * lock (same bound as an inline web compute, {@see compute_guard::run()}). Shared by
      * {@see \local_datacurso_heatmap\task\snapshot_build_adhoc} (its `custom` mode, off-request) and
