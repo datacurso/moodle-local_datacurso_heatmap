@@ -187,20 +187,6 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * The period of equal length (in whole days of the viewer's time zone) ending where the given
-     * one starts.
-     *
-     * @param int $start Inclusive start of the period.
-     * @param int $end Exclusive end of the period.
-     * @return array{start: int, end: int}
-     */
-    private static function previous_period(int $start, int $end): array {
-        $days = max(1, (int) round(($end - $start) / DAYSECS));
-        $from = (new \DateTimeImmutable('@' . $start))->setTimezone(\core_date::get_user_timezone_object());
-        return ['start' => $from->modify('-' . $days . ' days')->getTimestamp(), 'end' => $start];
-    }
-
-    /**
      * The course-map tab's own context: the map tree with heat values per metric, the legend,
      * the metric/cohort selectors and the `dchm-data` JSON island, plus the map's own
      * "Calculando…" (`mappending`) and no-access (`mapnoaccess`) states and its filters row with
@@ -316,7 +302,7 @@ final class report_page implements \renderable, \templatable {
             try {
                 $comparerows = report::compare(
                     $this->course,
-                    self::previous_period($start, $end),
+                    report::previous_period($start, $end),
                     ['start' => $start, 'end' => $end],
                     $this->groupid,
                     $this->cohort

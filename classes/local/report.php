@@ -803,6 +803,20 @@ final class report {
     }
 
     /**
+     * The period of equal length (in whole days of the viewer's time zone) ending where the given
+     * one starts, so a period across a clock change still starts at midnight.
+     *
+     * @param int $start Inclusive start of the period.
+     * @param int $end Exclusive end of the period.
+     * @return array{start: int, end: int}
+     */
+    public static function previous_period(int $start, int $end): array {
+        $days = max(1, (int) round(($end - $start) / DAYSECS));
+        $from = (new \DateTimeImmutable('@' . $start))->setTimezone(\core_date::get_user_timezone_object());
+        return ['start' => $from->modify('-' . $days . ' days')->getTimestamp(), 'end' => $start];
+    }
+
+    /**
      * The reach share of a population: the one formula every reach percentage uses, unrounded and
      * clamped to 0-100, 0 without a population.
      *

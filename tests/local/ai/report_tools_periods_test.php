@@ -240,4 +240,39 @@ final class report_tools_periods_test extends \advanced_testcase {
         $this->assertSame([], $answer['activities']);
         snapshot::reset_request_state();
     }
+
+    public function test_activity_detail_previous_period_is_prepared_with_the_period(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+        $courseid = (int) $fixture['course']->id;
+        $cmid = $fixture['cmids'][0];
+        // 60 days: never computed inline, so the first answer is pending.
+        $filters = ['from' => $this->day(-59), 'to' => $this->day(0)];
+
+        $first = report_tools::activity_detail($courseid, $cmid, $filters);
+        $this->assertTrue($first['meta']['pending']);
+
+        $this->runAdhocTasks(snapshot_build_adhoc::class);
+        snapshot::reset_request_state();
+        report::reset_request_cache();
+        $second = report_tools::activity_detail($courseid, $cmid, $filters);
+
+        $this->assertFalse($second['meta']['pending']);
+        $message = 'One background round prepares the period and the previous period of the same length.';
+        $this->assertNotContains('previouspending', $second['meta']['notices'], $message);
+        $this->assertTrue($second['previous']['available']);
+    }
+
+    public function test_activity_detail_previous_period_counts_whole_days_across_a_clock_change(): void {
+        // The clocks go back on 25/10/2026 in London: the period below lasts 14 days and one hour.
+        $this->setTimezone('Europe/London');
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+
+        $filters = ['from' => '2026-10-20', 'to' => '2026-11-02'];
+        $answer = report_tools::activity_detail((int) $fixture['course']->id, $fixture['cmids'][0], $filters);
+
+        $this->assertSame('2026-10-06', $answer['previous']['from']);
+        $this->assertSame('2026-10-19', $answer['previous']['to']);
+    }
 }
