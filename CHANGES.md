@@ -37,6 +37,9 @@
 
 ### Fixed
 
+- The last 90 days of a whole course are prepared in the background and then shown: before, the report stayed on "Calculating…" and the AI functions answered "pending" forever, because the background build only prepared the standard views. The same happened to the default period of a course that started exactly 90 days ago
+- The first before/after comparison of a large course with no prepared period answers at once that it is being prepared and prepares both periods in the background, instead of computing them in the request for several seconds; small courses still compute it right away, with the same figures
+- The activity detail for the AI compares with the previous period of the same number of whole days, also across a clock change, writes its dates as YYYY-MM-DD, and prepares the previous period and the findings together with the period, so one background build is enough
 - The aggregation takes a stable time on large courses: it reads the existing daily totals by course and day only, so the database can no longer pick a plan that reads every daily row of the course on each batch
 - Two follow-up messages sent at the same time in a course can no longer both pass the waiting time and daily limits
 - The institutional view shows "No students" for a tracked course without enrolled students that never had data, as its legend defines, instead of "No activity"
