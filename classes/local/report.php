@@ -714,6 +714,7 @@ final class report {
         string $cohort = 'all',
     ): array {
         self::validate_compare_ranges($rangea, $rangeb);
+        self::defer_cold_pair($course, $rangea, $rangeb, $groupid);
 
         $before = self::matrix($course, $rangea['start'], $rangea['end'], $groupid, $cohort);
         $after = self::matrix($course, $rangeb['start'], $rangeb['end'], $groupid, $cohort);
@@ -736,6 +737,69 @@ final class report {
         }
 
         return ['before' => $before, 'after' => $after, 'rows' => $rows];
+    }
+
+    /**
+     * A two-period read (the before/after comparison, its trend findings) on a course where neither
+     * period is prepared yet: computing both in the request costs two full matrices, seconds on a
+     * large course. When a period has more daily rows than {@see config::pair_inline_max_rows()},
+     * both are queued for the background build and the read answers "pending" right away. With
+     * either period prepared, or both small, nothing is deferred: the figures are computed exactly
+     * as before, in the request.
+     *
+     * @param \stdClass $course Course record.
+     * @param array $rangea One period.
+     *      Shape: array{start:int,end:int}.
+     * @param array $rangeb The other period.
+     *      Shape: array{start:int,end:int}.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return void
+     * @throws snapshot_pending When both periods were queued for the background build.
+     */
+    public static function defer_cold_pair(\stdClass $course, array $rangea, array $rangeb, int $groupid): void {
+        foreach ([$rangea, $rangeb] as $range) {
+            if ($range['start'] < 0 || $range['end'] <= $range['start'] || ($range['end'] - $range['start']) > 367 * DAYSECS) {
+                // Invalid dates: the matrix read reports them.
+                return;
+            }
+        }
+        self::require_group_scope($course, $groupid);
+        $missinga = snapshot::missing('matrix', $course, $rangea['start'], $rangea['end'], $groupid);
+        if (!$missinga || !snapshot::missing('matrix', $course, $rangeb['start'], $rangeb['end'], $groupid)) {
+            return;
+        }
+        $limit = config::pair_inline_max_rows();
+        if (!self::daily_rows_over($course, $rangea, $limit) && !self::daily_rows_over($course, $rangeb, $limit)) {
+            return;
+        }
+        $keys = [];
+        foreach ([$rangea, $rangeb] as $range) {
+            $keys[] = snapshot::queue('matrix', $course, $range['start'], $range['end'], $groupid);
+        }
+        throw new snapshot_pending(array_values(array_unique($keys)));
+    }
+
+    /**
+     * Whether a period has more than $limit daily rows of the course, the rows a matrix of it reads
+     * (same filter as {@see self::compute_matrix_multi()}). Reads at most $limit + 1 index entries.
+     *
+     * @param \stdClass $course Course record.
+     * @param array $range Period.
+     *      Shape: array{start:int,end:int}.
+     * @param int $limit Row limit.
+     * @return bool
+     */
+    private static function daily_rows_over(\stdClass $course, array $range, int $limit): bool {
+        global $DB;
+        $rows = $DB->get_records_sql(
+            "SELECT id
+               FROM {local_datacurso_heatmap_daily}
+              WHERE courseid = :courseid AND day < :end AND day > :periodstart",
+            ['courseid' => $course->id, 'end' => $range['end'], 'periodstart' => $range['start'] - DAYSECS],
+            $limit,
+            1
+        );
+        return (bool) $rows;
     }
 
     /**

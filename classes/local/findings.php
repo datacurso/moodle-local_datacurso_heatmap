@@ -851,6 +851,7 @@ final class findings {
      * @return array Finding structs.
      */
     public static function trend(\stdClass $course, array $rangea, array $rangeb, int $groupid = 0, string $cohort = 'all'): array {
+        report::defer_cold_pair($course, $rangea, $rangeb, $groupid);
         $matrixa = report::matrix($course, $rangea['start'], $rangea['end'], $groupid, $cohort);
         $matrixb = report::matrix($course, $rangeb['start'], $rangeb['end'], $groupid, $cohort);
         if ($matrixa['suppressed'] || $matrixb['suppressed']) {

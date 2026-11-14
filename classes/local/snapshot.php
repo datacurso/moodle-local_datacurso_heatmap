@@ -281,6 +281,56 @@ final class snapshot {
     }
 
     /**
+     * Whether a view has nothing to serve yet: no request memo, no fresh row and no stale row built
+     * under the current privacy rules, so {@see self::fetch()} would have to compute it. Always
+     * false with the layer off, mid-build or inside an inline compute, where fetch() computes
+     * directly anyway. Reads no payload unless the row was built under other settings.
+     *
+     * @param string $kind View kind.
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Group ID; 0 = whole course.
+     * @return bool
+     */
+    public static function missing(string $kind, \stdClass $course, int $start, int $end, int $groupid): bool {
+        if (self::$building || self::$nesting > 0 || !self::available()) {
+            return false;
+        }
+        if (array_key_exists(self::memo_key($kind, (int) $course->id, $start, $end, $groupid), self::$memo)) {
+            return false;
+        }
+        global $DB;
+        ['fullkey' => $fullkey, 'variant' => $variant] = self::key($kind, $course, $start, $end);
+        $conditions = ['courseid' => $course->id, 'groupid' => $groupid, 'viewkey' => $fullkey, 'variant' => $variant];
+        $row = $DB->get_record(self::TABLE, $conditions, 'id, settingshash');
+        if (!$row) {
+            return true;
+        }
+        if ($row->settingshash === self::settings_hash()) {
+            return false;
+        }
+        return !self::same_privacy_floor((string) $DB->get_field(self::TABLE, 'payload', ['id' => $row->id]));
+    }
+
+    /**
+     * Queue the background build of one view without computing anything (dedupe-safe), the same
+     * build {@see self::fetch()} queues for it.
+     *
+     * @param string $kind View kind.
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Group ID; 0 = whole course.
+     * @return string The view's full viewkey, for the caller's {@see snapshot_pending}.
+     */
+    public static function queue(string $kind, \stdClass $course, int $start, int $end, int $groupid): string {
+        ['timezone' => $timezone, 'fullkey' => $fullkey] = self::key($kind, $course, $start, $end);
+        self::queue_adhoc((int) $course->id, $groupid, $timezone, self::use_bundle($groupid, $fullkey), $fullkey);
+        return $fullkey;
+    }
+
+    /**
      * The identity of one view in the viewer's timezone: its full viewkey and variant.
      *
      * @param string $kind View kind.
