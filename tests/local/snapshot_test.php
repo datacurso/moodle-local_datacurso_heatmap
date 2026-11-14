@@ -620,4 +620,64 @@ final class snapshot_test extends \advanced_testcase {
 
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
     }
+
+    /**
+     * Whole-course views the standard bundle does not build.
+     *
+     * @return array<string, array{0: string, 1: string, 2: bool}>
+     */
+    public static function unbundled_view_provider(): array {
+        return [
+            'matrix, last 90 days' => ['matrix', 'last90', false],
+            'matrix, previous 90 days' => ['matrix', 'prev90', false],
+            'findings, last 90 days' => ['findings', 'last90', false],
+            'course default of a course that started exactly 90 days ago' => ['matrix', 'start180', true],
+        ];
+    }
+
+    /**
+     * A whole-course view the standard bundle never builds is queued on its own, so the background
+     * build that follows actually prepares it instead of leaving it pending forever.
+     *
+     * @dataProvider unbundled_view_provider
+     * @param string $kind View kind.
+     * @param string $id Relative viewkey id whose window is requested.
+     * @param bool $startedninetydaysago Whether the course started exactly 90 days ago.
+     */
+    public function test_whole_course_view_outside_the_bundle_is_built_in_the_background(
+        string $kind,
+        string $id,
+        bool $startedninetydaysago
+    ): void {
+        $this->resetAfterTest();
+        $timezone = \core_date::get_user_timezone_object();
+        $record = [];
+        if ($startedninetydaysago) {
+            $record['startdate'] = (new \DateTimeImmutable('today', $timezone))->modify('-89 days')->getTimestamp();
+        }
+        $course = $this->getDataGenerator()->create_course($record);
+        $window = viewkey::window($course, $id, $timezone);
+        $calls = 0;
+        $compute = function () use (&$calls) {
+            $calls++;
+            return [];
+        };
+
+        try {
+            snapshot::fetch($kind, $course, $window['start'], $window['end'], 0, $compute);
+            $this->fail('A view over 31 days is never computed inline.');
+        } catch (snapshot_pending $pending) {
+            $this->assertNotEmpty($pending->keys);
+        }
+        $this->runAdhocTasks(\local_datacurso_heatmap\task\snapshot_build_adhoc::class);
+        snapshot::reset_request_state();
+        course_revision::reset_cache();
+
+        try {
+            snapshot::fetch($kind, $course, $window['start'], $window['end'], 0, $compute);
+        } catch (snapshot_pending $pending) {
+            $this->fail('Still pending after the background build: ' . implode(', ', $pending->keys));
+        }
+        $this->assertSame(0, $calls, 'The view is served from the row the background build persisted.');
+    }
 }

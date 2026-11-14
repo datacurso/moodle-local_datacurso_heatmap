@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\local\ai;
 
 use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
 
 /**
@@ -72,6 +73,7 @@ final class detail_tool {
         try {
             $bundle = report::matrix_bundle($course, $dates['start'], $dates['end'], $groupid);
         } catch (snapshot_pending $exception) {
+            self::queue_the_rest($request);
             $request->response()->mark_pending();
             return $result;
         }
@@ -95,6 +97,30 @@ final class detail_tool {
     }
 
     /**
+     * While the period itself is being prepared, also queue what the answer reads once it is ready
+     * (the findings of the period and the previous period of the same length), so one background
+     * round prepares all of it instead of one more "pending" answer per piece.
+     *
+     * @param course_request $request Request.
+     * @return void
+     */
+    private static function queue_the_rest(course_request $request): void {
+        $course = $request->course();
+        $groupid = $request->groupid();
+        $dates = $request->tab()['dates'];
+        $previous = report::previous_period($dates['start'], $dates['end']);
+        $views = [
+            ['findings', $dates['start'], $dates['end']],
+            ['matrix', $previous['start'], $previous['end']],
+        ];
+        foreach ($views as [$kind, $start, $end]) {
+            if (snapshot::missing($kind, $course, $start, $end, $groupid)) {
+                snapshot::queue($kind, $course, $start, $end, $groupid);
+            }
+        }
+    }
+
+    /**
      * The previous period of the same length, right before the request's period.
      *
      * @param course_request $request Request.
@@ -104,13 +130,12 @@ final class detail_tool {
      */
     private static function previous(course_request $request, int $cmid, int $reachpct): array {
         $dates = $request->tab()['dates'];
-        $span = $dates['end'] - $dates['start'];
-        $start = $dates['start'] - $span;
+        $period = report::previous_period($dates['start'], $dates['end']);
         $result = self::no_previous();
-        $result['from'] = userdate($start, '%Y-%m-%d');
-        $result['to'] = userdate($dates['start'] - 1, '%Y-%m-%d');
+        $result['from'] = userdate($period['start'], '%Y-%m-%d', 99, false);
+        $result['to'] = userdate($period['end'] - 1, '%Y-%m-%d', 99, false);
         try {
-            $matrix = report::matrix($request->course(), $start, $dates['start'], $request->groupid());
+            $matrix = report::matrix($request->course(), $period['start'], $period['end'], $request->groupid());
         } catch (snapshot_pending $exception) {
             $request->response()->add_notice('previouspending');
             return $result;

@@ -238,6 +238,18 @@ final class config {
     /** @var int Maximum allowed snapshot keepdays. */
     private const MAX_SNAPSHOT_KEEPDAYS = 365;
 
+    /**
+     * @var int Default largest number of daily rows a period of a two-period read may have for both
+     *      periods to be computed in the request when neither is prepared yet (about 0.3 s each).
+     */
+    public const DEFAULT_PAIR_INLINE_MAX_ROWS = 100000;
+
+    /** @var int Minimum allowed pair inline row limit. */
+    private const MIN_PAIR_INLINE_MAX_ROWS = 0;
+
+    /** @var int Maximum allowed pair inline row limit. */
+    private const MAX_PAIR_INLINE_MAX_ROWS = 10000000;
+
     /** @var int Default time budget, in seconds, of one weekly digest collection slice. */
     public const DEFAULT_DIGEST_TIMELIMIT = 60;
 
@@ -555,6 +567,23 @@ final class config {
             self::DEFAULT_SNAPSHOT_KEEPDAYS,
             self::MIN_SNAPSHOT_KEEPDAYS,
             self::MAX_SNAPSHOT_KEEPDAYS
+        );
+    }
+
+    /**
+     * Largest number of daily rows a period of a two-period read (the before/after comparison and
+     * its trend findings) may have for both periods to be computed in the request when neither is
+     * prepared yet. Over it, both are prepared in the background and the read answers "pending".
+     * Not on the settings page: an administrator can force it with `$CFG->forced_plugin_settings`.
+     *
+     * @return int Clamped row limit.
+     */
+    public static function pair_inline_max_rows(): int {
+        return self::clamped_int(
+            'pairinlinemaxrows',
+            self::DEFAULT_PAIR_INLINE_MAX_ROWS,
+            self::MIN_PAIR_INLINE_MAX_ROWS,
+            self::MAX_PAIR_INLINE_MAX_ROWS
         );
     }
 

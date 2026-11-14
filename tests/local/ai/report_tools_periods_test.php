@@ -16,7 +16,9 @@
 
 namespace local_datacurso_heatmap\local\ai;
 
+use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\task\snapshot_build_adhoc;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -77,6 +79,58 @@ final class report_tools_periods_test extends \advanced_testcase {
         $order = array_column($answer['activities'], 'cmid');
         $this->assertSame([$fixture['cmids'][0], $fixture['cmids'][1]], $order, 'Biggest reach change first.');
         $this->assert_no_student_data($answer, $fixture['students']);
+    }
+
+    public function test_first_comparison_of_a_large_course_is_prepared_in_the_background(): void {
+        $fixture = $this->ai_course();
+        $this->ai_views($fixture['course'], $fixture['cmids'][1], $fixture['students'], 10);
+        // Every period counts as large: no comparison is computed in the request while none is prepared.
+        set_config('pairinlinemaxrows', 0, 'local_datacurso_heatmap');
+        $this->setUser($fixture['teacher']);
+        $courseid = (int) $fixture['course']->id;
+        $filters = [
+            'from' => $this->day(-6), 'to' => $this->day(0),
+            'comparefrom' => $this->day(-13), 'compareto' => $this->day(-7),
+        ];
+
+        $first = report_tools::compare_periods($courseid, $filters);
+
+        $this->assertTrue($first['meta']['pending']);
+        $this->assertSame([], $first['activities']);
+        $this->assertSame(0, snapshot::computecount(), 'Nothing is computed in the request.');
+
+        $this->runAdhocTasks(snapshot_build_adhoc::class);
+        snapshot::reset_request_state();
+        report::reset_request_cache();
+        $second = report_tools::compare_periods($courseid, $filters);
+
+        // The same figures as a comparison computed in the request.
+        $this->assertFalse($second['meta']['pending']);
+        $this->assertSame(0, snapshot::computecount(), 'Both periods come from the background build.');
+        $video = array_column($second['activities'], null, 'cmid')[$fixture['cmids'][1]];
+        $this->assertSame(100, $video['reachpctbefore']);
+        $this->assertSame(17, $video['reachpctafter']);
+        $this->assertEqualsWithDelta(-83.3, $video['deltareachpp'], 0.05);
+    }
+
+    public function test_first_comparison_with_one_period_prepared_is_computed_in_the_request(): void {
+        $fixture = $this->ai_course();
+        $this->ai_views($fixture['course'], $fixture['cmids'][1], $fixture['students'], 10);
+        set_config('pairinlinemaxrows', 0, 'local_datacurso_heatmap');
+        $this->setUser($fixture['teacher']);
+        $courseid = (int) $fixture['course']->id;
+        report_tools::course_map($courseid, ['from' => $this->day(-6), 'to' => $this->day(0)]);
+        snapshot::reset_request_state();
+        report::reset_request_cache();
+
+        $answer = report_tools::compare_periods($courseid, [
+            'from' => $this->day(-6), 'to' => $this->day(0),
+            'comparefrom' => $this->day(-13), 'compareto' => $this->day(-7),
+        ]);
+
+        $this->assertFalse($answer['meta']['pending']);
+        $this->assertSame(1, snapshot::computecount(), 'Only the period that was not prepared is computed.');
+        $this->assertNotEmpty($answer['activities']);
     }
 
     public function test_compare_periods_refuses_overlapping_ranges(): void {
@@ -185,5 +239,40 @@ final class report_tools_periods_test extends \advanced_testcase {
         $this->assertSame(get_string('ai:pending', 'local_datacurso_heatmap'), $answer['meta']['message']);
         $this->assertSame([], $answer['activities']);
         snapshot::reset_request_state();
+    }
+
+    public function test_activity_detail_previous_period_is_prepared_with_the_period(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+        $courseid = (int) $fixture['course']->id;
+        $cmid = $fixture['cmids'][0];
+        // 60 days: never computed inline, so the first answer is pending.
+        $filters = ['from' => $this->day(-59), 'to' => $this->day(0)];
+
+        $first = report_tools::activity_detail($courseid, $cmid, $filters);
+        $this->assertTrue($first['meta']['pending']);
+
+        $this->runAdhocTasks(snapshot_build_adhoc::class);
+        snapshot::reset_request_state();
+        report::reset_request_cache();
+        $second = report_tools::activity_detail($courseid, $cmid, $filters);
+
+        $this->assertFalse($second['meta']['pending']);
+        $message = 'One background round prepares the period and the previous period of the same length.';
+        $this->assertNotContains('previouspending', $second['meta']['notices'], $message);
+        $this->assertTrue($second['previous']['available']);
+    }
+
+    public function test_activity_detail_previous_period_counts_whole_days_across_a_clock_change(): void {
+        // The clocks go back on 25/10/2026 in London: the period below lasts 14 days and one hour.
+        $this->setTimezone('Europe/London');
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+
+        $filters = ['from' => '2026-10-20', 'to' => '2026-11-02'];
+        $answer = report_tools::activity_detail((int) $fixture['course']->id, $fixture['cmids'][0], $filters);
+
+        $this->assertSame('2026-10-06', $answer['previous']['from']);
+        $this->assertSame('2026-10-19', $answer['previous']['to']);
     }
 }

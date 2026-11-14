@@ -213,15 +213,8 @@ final class snapshot {
         }
 
         global $DB;
-        $timezone = \core_date::get_user_timezone_object();
-        $id = $kind === 'cohortmeta' ? self::NOWINDOW_ID : viewkey::classify($course, $kind, $start, $end, $timezone);
-        $variant = self::variant($kind, $timezone);
-        $fullkey = $kind . ':' . $id;
-        // A full course-wide rebuild only makes sense for the groupid=0 bundle: any other group (or
-        // cohort-filtered variant, never persisted by cron) always queues a single-key rebuild
-        // instead, regardless of whether its id is one of the standard relative ones or a custom
-        // range.
-        $usebundle = $groupid === 0 && !str_starts_with($id, 'c:');
+        ['timezone' => $timezone, 'fullkey' => $fullkey, 'variant' => $variant] = self::key($kind, $course, $start, $end);
+        $usebundle = self::use_bundle($groupid, $fullkey);
 
         $crev = course_revision::get($course->id);
         $settingshash = self::settings_hash();
@@ -285,6 +278,85 @@ final class snapshot {
 
         self::queue_adhoc($course->id, $groupid, $timezone, $usebundle, $fullkey);
         throw new snapshot_pending([$fullkey]);
+    }
+
+    /**
+     * Whether a view has nothing to serve yet: no request memo, no fresh row and no stale row built
+     * under the current privacy rules, so {@see self::fetch()} would have to compute it. Always
+     * false with the layer off, mid-build or inside an inline compute, where fetch() computes
+     * directly anyway. Reads no payload unless the row was built under other settings.
+     *
+     * @param string $kind View kind.
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Group ID; 0 = whole course.
+     * @return bool
+     */
+    public static function missing(string $kind, \stdClass $course, int $start, int $end, int $groupid): bool {
+        if (self::$building || self::$nesting > 0 || !self::available()) {
+            return false;
+        }
+        if (array_key_exists(self::memo_key($kind, (int) $course->id, $start, $end, $groupid), self::$memo)) {
+            return false;
+        }
+        global $DB;
+        ['fullkey' => $fullkey, 'variant' => $variant] = self::key($kind, $course, $start, $end);
+        $conditions = ['courseid' => $course->id, 'groupid' => $groupid, 'viewkey' => $fullkey, 'variant' => $variant];
+        $row = $DB->get_record(self::TABLE, $conditions, 'id, settingshash');
+        if (!$row) {
+            return true;
+        }
+        if ($row->settingshash === self::settings_hash()) {
+            return false;
+        }
+        return !self::same_privacy_floor((string) $DB->get_field(self::TABLE, 'payload', ['id' => $row->id]));
+    }
+
+    /**
+     * Queue the background build of one view without computing anything (dedupe-safe), the same
+     * build {@see self::fetch()} queues for it.
+     *
+     * @param string $kind View kind.
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Group ID; 0 = whole course.
+     * @return string The view's full viewkey, for the caller's {@see snapshot_pending}.
+     */
+    public static function queue(string $kind, \stdClass $course, int $start, int $end, int $groupid): string {
+        ['timezone' => $timezone, 'fullkey' => $fullkey] = self::key($kind, $course, $start, $end);
+        self::queue_adhoc((int) $course->id, $groupid, $timezone, self::use_bundle($groupid, $fullkey), $fullkey);
+        return $fullkey;
+    }
+
+    /**
+     * The identity of one view in the viewer's timezone: its full viewkey and variant.
+     *
+     * @param string $kind View kind.
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @return array{timezone: \DateTimeZone, fullkey: string, variant: string}
+     */
+    private static function key(string $kind, \stdClass $course, int $start, int $end): array {
+        $timezone = \core_date::get_user_timezone_object();
+        $id = $kind === 'cohortmeta' ? self::NOWINDOW_ID : viewkey::classify($course, $kind, $start, $end, $timezone);
+        return ['timezone' => $timezone, 'fullkey' => $kind . ':' . $id, 'variant' => self::variant($kind, $timezone)];
+    }
+
+    /**
+     * Whether a view is rebuilt with the whole-course bundle. Only a groupid=0 key the bundle actually
+     * builds is: any other group (or cohort-filtered variant, never persisted by cron), a custom range
+     * and a relative id outside the bundle (last90, prev90, ...) always queue a single-key rebuild,
+     * or the requested view would never be built.
+     *
+     * @param int $groupid Group ID.
+     * @param string $fullkey Full viewkey.
+     * @return bool
+     */
+    private static function use_bundle(int $groupid, string $fullkey): bool {
+        return $groupid === 0 && snapshot_builder::bundle_builds($fullkey);
     }
 
     /**
