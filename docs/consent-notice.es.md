@@ -36,7 +36,7 @@ El sistema no toma decisiones automáticas sobre usted. No le pone notas ni disp
 - No se muestra ninguna cifra de un grupo de menos de 5 estudiantes (o del mínimo que haya configurado la institución). En ese caso la pantalla dice "menos de 5 estudiantes" en lugar de un número.
 - Los docentes que pueden ver el reporte pueden recibir un resumen semanal con el mismo tipo de cifras de grupo, nunca con nombres de estudiantes.
 - El sistema no clasifica ni compara estudiantes, ni docentes, entre sí.
-- Si su institución lo habilitó, los docentes pueden pedirle al asistente de IA del sitio que analice estas cifras del curso. El asistente recibe solo cifras de toda la clase o de un grupo, con el mismo tamaño mínimo de grupo, nunca su nombre ni datos que lo identifiquen. Lo procesa un servicio de IA externo por encargo de la institución, y solo sugiere: no toma ninguna decisión sobre usted.
+- Si su institución lo habilitó, los docentes pueden pedirle al asistente de IA del sitio que analice estas cifras del curso. Por este sistema de seguimiento el asistente recibe solo cifras de toda la clase o de un grupo, nunca su nombre ni datos que lo identifiquen. Lo procesa un servicio de IA externo por encargo de la institución, y solo sugiere: no toma ninguna decisión sobre usted.
 
 ## Cuánto tiempo se conserva
 

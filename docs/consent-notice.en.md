@@ -36,7 +36,7 @@ The system takes no automatic decisions about you. It does not grade you and it 
 - No figure is shown for a group smaller than 5 students (or the minimum your institution configured). In that case the screen shows "fewer than 5 students" instead of a number.
 - Teachers who can see the report may receive a weekly summary with the same kind of group figures, never with student names.
 - The system does not rank or compare students, or teachers, against each other.
-- If your institution turned it on, teachers can ask the site's AI assistant to analyse these course figures. The assistant receives only figures about the whole class or a group, with the same minimum group size, never your name or any data that identifies you. It is run by an external AI service on behalf of the institution, and it suggests: it takes no decision about you.
+- If your institution turned it on, teachers can ask the site's AI assistant to analyse these course figures. Through this tracking system the assistant receives only figures about the whole class or a group, never your name or any data that identifies you. It is run by an external AI service on behalf of the institution, and it suggests: it takes no decision about you.
 
 ## How long it is kept
 
