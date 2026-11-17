@@ -32,6 +32,7 @@
 - The grade level help explains that students without a course total are in no level
 - Every Spanish text uses the neutral "usted" register with correct accents
 - The README and the How it works and Technical reference guides describe release 1.0.2 in English and Spanish
+- The README describes the AI analysis with Jedomi as it works today (requirements, the Ask Jedomi button, what the AI receives and never receives, how the functions answer and the known limits) and has a new Privacy and AI section; the DPIA template lists what Jedomi and the AI provider add to each request and the known gaps, and the consent notice no longer promises the minimum group size for the assistant
 - Saving a visit reads the student's last reported time through a new index instead of all their visits (the plugin must be reinstalled: the visit table gains an index)
 - Building the institutional view checks which courses have students in one query per category instead of several per course
 

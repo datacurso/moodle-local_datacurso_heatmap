@@ -36,6 +36,7 @@
   - [Resumen semanal para docentes](#resumen-semanal-para-docentes)
   - [Qué vive el estudiante](#qué-vive-el-estudiante)
 - [Qué se registra](#qué-se-registra)
+  - [Privacidad e IA](#privacidad-e-ia)
   - [Exportación y borrado](#exportación-y-borrado)
 - [Tareas programadas](#tareas-programadas)
 - [Límites](#límites)
@@ -436,45 +437,65 @@ Está pensada para no clasificar personas: los cursos se listan solo por nombre,
 
 ### Análisis con IA con Jedomi
 
-Jedomi lee el reporte con siete funciones de solo lectura de este plugin y responde en el chat. Las ejecuta como el usuario que conversa, así que solo ve los cursos y grupos que ese usuario ve en el reporte.
+Jedomi (`local_jedomi`), el asistente de IA del sitio, puede leer el reporte con siete funciones de solo lectura de este plugin y responder preguntas sobre él en su chat web. Jedomi las ejecuta como el usuario que conversa, así que solo ve los cursos y grupos que ese usuario ve en el reporte. Sin Jedomi el plugin funciona igual.
 
-| Función | Qué le da al asistente |
-|---|---|
-| `local_datacurso_heatmap_get_report_overview` | Periodo, grupos que el usuario puede elegir, estudiantes contados, niveles de calificación que se pueden usar |
-| `local_datacurso_heatmap_get_course_map` | Alcance, vistas, tiempo activo, profundidad de scroll y frustración de cada actividad, de peor a mejor |
-| `local_datacurso_heatmap_get_findings` | Los hallazgos del periodo, del más grave al menos grave, con sus causas posibles |
-| `local_datacurso_heatmap_compare_periods` | Dos periodos lado a lado, actividad por actividad, y los hallazgos de tendencia |
-| `local_datacurso_heatmap_get_activity_calendar` | Estudiantes activos por hora del día, por día de la semana y por día (hasta 31 días) |
-| `local_datacurso_heatmap_get_activity_detail` | Una actividad: sus cifras, el periodo anterior, los niveles de calificación y sus hallazgos |
-| `local_datacurso_heatmap_get_institutional_summary` | La vista institucional de una categoría o del sitio, con los cursos listados por nombre |
+| Función | Nombre de la herramienta en Jedomi | Qué le da al asistente |
+|---|---|---|
+| `local_datacurso_heatmap_get_report_overview` | `heatmap_get_report_overview` | Periodo, grupos que el usuario puede elegir, estudiantes contados, niveles de calificación que se pueden usar |
+| `local_datacurso_heatmap_get_course_map` | `heatmap_get_course_map` | Alcance, vistas, tiempo activo, profundidad de scroll y frustración de cada actividad, de peor a mejor |
+| `local_datacurso_heatmap_get_findings` | `heatmap_get_findings` | Los hallazgos del periodo, del más grave al menos grave, con sus causas posibles |
+| `local_datacurso_heatmap_compare_periods` | `heatmap_compare_periods` | Dos periodos lado a lado, actividad por actividad, y los hallazgos de tendencia |
+| `local_datacurso_heatmap_get_activity_calendar` | `heatmap_get_activity_calendar` | Estudiantes activos por hora del día, por día de la semana y por día (hasta 31 días) |
+| `local_datacurso_heatmap_get_activity_detail` | `heatmap_get_activity_detail` | Una actividad: sus cifras, el periodo anterior, los niveles de calificación, sus hallazgos y cuántos estudiantes todavía no la abrieron |
+| `local_datacurso_heatmap_get_institutional_summary` | `heatmap_get_institutional_summary` | La vista institucional de una categoría o del sitio, con los cursos listados por nombre |
 
-Para configurarlo:
+#### Requisitos
 
-1. Encienda los ajustes de la pestaña **Análisis con IA** (vea [Pestaña Análisis con IA](#pestaña-análisis-con-ia)).
-2. En Jedomi, abra sus ajustes, pestaña **APIs**, y agregue las siete funciones a la lista de cada rol que las debe usar (teacher, manager). Un administrador del sitio sin una lista guardada puede usar todas las funciones y no necesita nada.
-3. Abra el reporte Heatmap de un curso y pregúntele a Jedomi, por ejemplo: "¿Qué actividades debo revisar en este curso y por qué?".
+- Una versión de Jedomi que tenga su hook de registro de herramientas (`\local_jedomi\hook\tool_registry`). Con él, Jedomi ofrece las siete funciones como herramientas propias en el chat web, sin configurar nada en Jedomi, y las ejecuta sin su tarjeta de confirmación porque declaran que solo leen. El canal de Telegram de Jedomi y sus agentes programados no reciben estas herramientas.
+- Para el botón **Preguntar a Jedomi**, una versión de Jedomi con su módulo `local_jedomi/api`. Sin él, el botón no se muestra y el reporte funciona como antes.
+- Con un Jedomi anterior, sin el hook, solo se llega a las funciones con la herramienta de servicios web del propio Jedomi: abra los ajustes de Jedomi, pestaña **APIs**, y agréguelas a la lista de cada rol que las debe usar.
+
+#### Activarlo
+
+1. Encienda los ajustes de la pestaña **Análisis con IA** (vea [Pestaña Análisis con IA](#pestaña-análisis-con-ia)). Los administradores del sitio siempre pueden usarlo, aunque los dos ajustes estén apagados.
+2. Verifique que Jedomi ofrezca su chat a los roles que lo deben usar (los ajustes de Jedomi deciden qué roles ven el chat).
+3. Abra el reporte Heatmap de un curso y haga clic en **Preguntar a Jedomi**, en la columna derecha de una pestaña. Jedomi se abre con el prompt sugerido, la pestaña y sus filtros escritos en el campo del mensaje; el usuario puede cambiar el texto antes de enviarlo, y nunca se envía solo. El botón se muestra solo cuando Jedomi ofrece su chat en la página, el usuario puede ver el reporte y el análisis con IA del reporte del curso está permitido.
 
 Qué se le puede pedir:
 
 - Qué actividades abrieron pocos estudiantes, se leyeron poco o les costaron, y las causas posibles que dan los hallazgos.
-- Cómo le fue a una actividad, un grupo o un nivel de calificación en un periodo, y cómo se comparan dos periodos.
+- Cómo le fue a una actividad o a un grupo en un periodo, y cómo se comparan dos periodos.
 - A qué horas y qué días los estudiantes están más activos.
 - Para una categoría (vista institucional): participación, alcance medio, cursos por estado y actividades con poco alcance por tipo.
 
-Qué no puede hacer:
+Indique fechas exactas ("del 1 al 31 de octubre"): Jedomi no recibe la fecha de hoy, así que un periodo relativo como "el mes pasado" puede entenderse como un mes de otro año.
 
-- Nombrar estudiantes, listar quién abrió o no una actividad, ni dar una cifra de un estudiante. Las funciones nunca lo devuelven.
-- Dar cifras de grupos, niveles de calificación o cursos con menos estudiantes que el tamaño mínimo de grupo. Responde "menos de N estudiantes".
-- Ordenar cursos o docentes en un ranking: las cifras institucionales no se ordenan por números y el asistente no debe comparar docentes.
-- Enviar mensajes de seguimiento, cambiar el curso o cambiar un ajuste. Las funciones solo leen.
-- Ver datos que el usuario no ve en el reporte: otros cursos, otros grupos con grupos separados o un curso donde el heatmap no está disponible.
+#### Qué recibe la IA de este plugin
 
-Límites actuales de Jedomi (a resolver del lado de Jedomi):
+- Nombres del curso, las secciones, las actividades, los grupos, las categorías y los cursos de una categoría, con sus identificadores internos, el tipo de actividad y si está visible.
+- El periodo, el grupo y el nivel de calificación elegidos, la cantidad de estudiantes contados y el tamaño mínimo de grupo.
+- Cifras agregadas: alcance (estudiantes y porcentaje), vistas, tiempo activo medio, profundidad de scroll, frustración por estudiante activo, hallazgos con su valor y su referencia, estudiantes activos por hora, día de la semana y día, la comparación de dos periodos, y cuántos estudiantes no abrieron una actividad (una cantidad, nunca quiénes).
+- La nota sobre los estudiantes que las reglas de consentimiento dejan fuera ("6 estudiantes no se incluyen porque…") y la antigüedad de los datos.
 
-- Jedomi solo ejecuta funciones de servicio web para sus roles admin, manager y teacher. Un profesor sin permiso de edición, y un gestor de categoría sin `moodle/user:update` en el sitio, son "estudiantes" para Jedomi y no pueden usar las funciones, aunque vean el reporte.
-- El reporte todavía no tiene un botón que abra Jedomi. Abra Jedomi con su propio botón en la página del reporte.
+Nunca recibe de este plugin el nombre, el correo, el usuario ni el identificador de un estudiante, una cifra de un estudiante ni la lista de quienes abrieron o no abrieron una actividad. Las funciones solo leen: no pueden enviar mensajes de seguimiento, cambiar el curso ni cambiar ningún ajuste.
 
-Jedomi envía las respuestas de las funciones al servicio de IA de Datacurso (vea [Qué se registra](#qué-se-registra)).
+Jedomi agrega sus propios datos a cada solicitud (la conversación, su mensaje de sistema con el nombre y la URL del sitio, el rol del usuario en el chat, el nombre y el identificador del curso y el título de la página), pasa los resultados de las herramientas por su anonimizador y envía todo al servicio de IA de Datacurso. Vea [Privacidad e IA](#privacidad-e-ia).
+
+#### Cómo responden las funciones
+
+- **Análisis con IA apagado para esa parte del reporte:** "El administrador no habilitó el análisis con IA."
+- **Menos estudiantes que el tamaño mínimo de grupo:** "Menos de N estudiantes: el reporte no muestra cifras para esta selección." Vale para el curso y para el grupo elegido en todas las funciones del curso, para los niveles de calificación en el mapa del curso, la comparación y el detalle de una actividad, y para los cursos y subcategorías de la vista institucional.
+- **Un grupo que el usuario no puede ver** (grupos separados): el mismo mensaje del reporte, sin cifras.
+- **Datos todavía no preparados:** "Los datos se están preparando. Vuelva a preguntar en un minuto." La primera pregunta sobre un periodo o un grupo nuevo puede recibir esta respuesta mientras el reporte lo prepara en segundo plano. Jedomi no vuelve a preguntar solo: repita la pregunta un minuto después.
+- **Listas largas:** se cortan en 50 filas por defecto (200 como máximo) y la respuesta lo indica.
+- **Vista institucional:** los cursos se listan solo por nombre y nunca se ordenan por un número, y la función le indica al asistente que no ordene docentes.
+
+#### Límites conocidos
+
+- **Hallazgos por nivel de calificación:** `heatmap_get_findings` ignora el filtro de nivel de calificación. Si se le pregunta por "los estudiantes en riesgo", devuelve los hallazgos de todo el grupo o del curso, con la población del grupo, y no oculta un nivel con menos estudiantes que el tamaño mínimo de grupo. El mapa del curso y el detalle de una actividad sí lo ocultan. Hasta que se corrija, no use los hallazgos para preguntar por un nivel de calificación.
+- **Las herramientas propias de Jedomi no siguen estas reglas.** Para un administrador del sitio (y para los usuarios que pueden actualizar todos los cursos del sitio), Jedomi también puede consultar la base de datos con su propia herramienta de SQL. En una prueba con un administrador del sitio, el pedido de los nombres de los estudiantes que no habían abierto una actividad se respondió con una lista de nombres armada así (con estudiantes que habían rechazado la política de seguimiento, docentes y usuarios de otros cursos), y el pedido de un ranking de docentes se respondió con uno. Con un docente, el control de SQL de Jedomi bloqueó esas consultas. Este plugin no lo puede impedir; se decide en Jedomi.
+- Las respuestas las escribe un modelo de lenguaje. Puede leer mal una cifra (por ejemplo, tomar horas-estudiante activas como horas) o pasar por alto parte de lo que devolvieron las funciones. Verifique las cifras importantes en el reporte.
+- El tamaño mínimo de grupo protege a los grupos pequeños, pero no impide que alguien que sabe exactamente quién está en un grupo saque conclusiones sobre esas personas.
 
 ### Resumen semanal para docentes
 
@@ -518,7 +539,16 @@ Solo se registra a quien cumple todo esto: tiene sesión iniciada y no es invita
 
 Los eventos se envían en lotes, cada 60 segundos por defecto y cuando el estudiante sale de la página. La entrega no está garantizada: si se cierra el navegador o se corta la red, se pueden perder eventos.
 
-El plugin no hace ninguna llamada de red. Cuando el análisis con IA está encendido y el sitio usa Jedomi, Jedomi envía las respuestas de las funciones de solo lectura del plugin (cifras agregadas y nombres de cursos, secciones, actividades y grupos, nunca datos de un estudiante) al servicio de IA de Datacurso, junto con la conversación. Vea [Análisis con IA con Jedomi](#análisis-con-ia-con-jedomi).
+El plugin no hace ninguna llamada de red. Cuando el análisis con IA está encendido y el sitio usa Jedomi, Jedomi envía las respuestas de las funciones de solo lectura del plugin (cifras agregadas y nombres de cursos, secciones, actividades y grupos, nunca datos de un estudiante) al servicio de IA de Datacurso, junto con la conversación. Vea [Privacidad e IA](#privacidad-e-ia).
+
+### Privacidad e IA
+
+- El plugin no hace ninguna llamada de red ni envía nada a un servicio de IA. Todo pasa por Jedomi, y solo cuando un usuario conversa con él.
+- Jedomi envía la conversación, su mensaje de sistema y los resultados de las herramientas al servicio de IA de Datacurso, a través del proveedor `aiprovider_datacurso`. El proveedor agrega el identificador del sitio, la URL del sitio, el idioma y un identificador seudónimo del usuario (un hash con clave, no el identificador de Moodle). Jedomi declara esta ubicación externa en su Privacy API (`jedomi_ai_service`).
+- Antes de enviar el resultado de una herramienta, Jedomi oculta correos y campos de nombre con su anonimizador (ajuste `anonymization_level`, *basic* por defecto; *strict* también oculta nombres de usuario, otros identificadores y texto libre largo). Las funciones de este plugin no devuelven nombres de estudiantes desde el principio.
+- Los nombres de los grupos se envían tal como están: evite poner nombres de estudiantes en los nombres de los grupos.
+- En Moodle, Jedomi guarda el chat web solo en la sesión del usuario (no en una tabla). Las consultas SQL que ejecuta Jedomi se registran 30 días por defecto (ajuste de Jedomi `profiler_retention_days`).
+- Qué guarda el servicio de IA de Datacurso, dónde funciona y bajo qué acuerdo lo fija el contrato con Datacurso, no este plugin. La [plantilla de DPIA](docs/dpia-template.es.md) lista qué preguntar.
 
 ### Exportación y borrado
 
@@ -578,7 +608,7 @@ El trabajo más largo continúa en tareas ad hoc, y el botón **Actualizar ahora
 - Sin JavaScript no hay datos de tiempo, scroll ni frustración de ese estudiante; las vistas siguen saliendo del registro estándar.
 - Los clics de frustración se detectan dentro de la región principal de la página (`#region-main`). Los temas que quitan esa región no tienen datos de frustración.
 - El tracker no arranca cuando la página de la actividad se carga dentro de un iframe.
-- El análisis con IA necesita Jedomi, y las reglas de roles de Jedomi deciden quién puede llamar a las funciones (vea [Análisis con IA con Jedomi](#análisis-con-ia-con-jedomi)). El reporte todavía no tiene un botón que abra Jedomi.
+- El análisis con IA necesita Jedomi. Su función de hallazgos todavía no filtra ni oculta los niveles de calificación, las herramientas propias de Jedomi no siguen las reglas de este plugin y Jedomi no conoce la fecha de hoy (vea [Límites conocidos](#límites-conocidos)).
 
 ## Desinstalación
 
