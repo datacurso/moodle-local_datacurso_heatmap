@@ -81,6 +81,7 @@ final class finding_rows {
             $activity = names::cm($modinfo->cms[$cmid]);
         }
         $cohort = $finding['cohort'] ?? '';
+        $scope = self::scope($cohort);
         $type = (string) $finding['type'];
         $label = get_string('finding:type:' . $type, 'local_datacurso_heatmap');
         $causes = self::causes($finding['suggestedcauses'] ?? []);
@@ -93,11 +94,25 @@ final class finding_rows {
             'sectionid' => self::section_id($sectionid),
             'section' => self::section_name($sectionid, $course, $modinfo),
             'cohort' => (string) $cohort,
+            'scope' => $scope,
             'metric' => (string) $finding['metric'],
             'value' => (float) $finding['value'],
             'baseline' => (float) $finding['baseline'],
             'causes' => $causes,
         ];
+    }
+
+    /**
+     * Whom a finding was computed over: every student of the group or course, or one grade level.
+     *
+     * @param mixed $cohort Grade level of the finding, or '' when it is about every student.
+     * @return string allstudents or gradelevel.
+     */
+    private static function scope($cohort): string {
+        if ((string) $cohort === '') {
+            return 'allstudents';
+        }
+        return 'gradelevel';
     }
 
     /**

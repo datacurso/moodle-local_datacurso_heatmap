@@ -27,7 +27,7 @@ use local_datacurso_heatmap\output\report_page;
  * group size (`suppressed` is then true and `minsize` says the floor, so the answer reads
  * "fewer than N students"). `notices` are short stable codes, documented in each function:
  * pending, suppressed, noaccess, consentexcluded, invaliddates, invalidgroup, rangeclamped,
- * logstorepartial, truncated, invalidcomparerange, previouspending.
+ * logstorepartial, truncated, invalidcomparerange, previouspending, allstudentsfindings.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
