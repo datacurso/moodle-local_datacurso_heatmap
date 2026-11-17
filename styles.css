@@ -1602,6 +1602,14 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     display: none;
 }
 
+/* The "Ask Jedomi" card is also rendered once per tab, at the end of the infobar: show only the active tab's. */
+.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="ask-jedomi"][data-tab="map"],
+.local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="ask-jedomi"][data-tab="calendar"],
+.local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="ask-jedomi"][data-tab="compare"],
+.local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="ask-jedomi"][data-tab="findings"] {
+    display: none;
+}
+
 /* The map legend lives in the sidebar but only explains the map: show it only while the map tab is active. */
 .local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="sidebar-legend"] {
     display: none;
