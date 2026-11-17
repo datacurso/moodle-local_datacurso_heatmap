@@ -137,11 +137,6 @@
     padding: .75rem;
 }
 
-/* The Ask Jedomi card shares its wrapper with the download card, so the infobar gap does not reach it. */
-.local-datacurso-heatmap-askjedomi {
-    margin-top: 1.25rem;
-}
-
 /*
  * Item 1: WAI-ARIA tablist/tab/tabpanel. Reuses Boost's own .nav/.nav-tabs classes (compatible
  * with both Bootstrap 4.6, Moodle 4.5, and 5.3, Moodle 5.x) for visual styling; amd/src/tabs.js
@@ -1604,6 +1599,14 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="infobar-download-calendar"],
 .local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="infobar-download-compare"],
 .local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="infobar-download-findings"] {
+    display: none;
+}
+
+/* The "Ask Jedomi" card is also rendered once per tab, at the end of the infobar: show only the active tab's. */
+.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="ask-jedomi"][data-tab="map"],
+.local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="ask-jedomi"][data-tab="calendar"],
+.local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="ask-jedomi"][data-tab="compare"],
+.local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="ask-jedomi"][data-tab="findings"] {
     display: none;
 }
 

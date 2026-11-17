@@ -37,8 +37,14 @@ test('ask_jedomi.js enables the Ask Jedomi buttons once it listens to them', () 
     assert.match(init, /querySelectorAll\(Selectors\.actions\.ask\)[\s\S]*disabled = false/);
 });
 
-test('styles.css separates the Ask Jedomi card from the download card above it', () => {
+test('styles.css shows only the Ask Jedomi card of the active tab', () => {
     const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
-    const gap = css.match(/\.local-datacurso-heatmap-infobar\s*\{[^}]*gap:\s*([\d.]+rem)/)[1];
-    assert.match(css, new RegExp('\\.local-datacurso-heatmap-askjedomi\\s*\\{[^}]*margin-top:\\s*' + gap.replace('.', '\\.')));
+    for (const tab of ['map', 'calendar', 'compare', 'findings']) {
+        assert.match(css, new RegExp(`\\.local-datacurso-heatmap:not\\(\\[data-active-tab="${tab}"\\]\\) ` +
+            `\\[data-region="ask-jedomi"\\]\\[data-tab="${tab}"\\]`));
+    }
+});
+
+test('askjedomi.mustache tags its card with the tab it belongs to', () => {
+    assert.match(template, /data-region="ask-jedomi"[^>]*data-tab="\{\{tabname\}\}"/);
 });

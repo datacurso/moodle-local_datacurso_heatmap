@@ -131,23 +131,28 @@ test('infobar.mustache includes the exportcard partial once per tab, each in its
     }
 });
 
-test('infobar.mustache reads the calendar tab\'s export and Ask Jedomi cards from the nested calendar.filters context', () => {
+test('infobar.mustache reads the calendar tab\'s export card from the nested calendar.filters context', () => {
     assert.match(
         infobar,
-        new RegExp('\\{\\{#calendar\\}\\}\\{\\{#filters\\}\\}\\{\\{> local_datacurso_heatmap/exportcard\\}\\}' +
-            '\\{\\{> local_datacurso_heatmap/askjedomi\\}\\}\\{\\{/filters\\}\\}\\{\\{/calendar\\}\\}')
+        new RegExp('\\{\\{#calendar\\}\\}\\{\\{#filters\\}\\}\\{\\{> local_datacurso_heatmap/exportcard\\}\\}\\{\\{/filters\\}\\}\\{\\{/calendar\\}\\}')
     );
 });
 
-test('infobar.mustache includes the Ask Jedomi card after the download card of each tab', () => {
+test('infobar.mustache puts the Ask Jedomi card of each tab at the end of the column, below the legends', () => {
+    const contexts = {
+        map: ['\\{\\{#mapfilters\\}\\}', '\\{\\{/mapfilters\\}\\}'],
+        calendar: ['\\{\\{#calendar\\}\\}\\{\\{#filters\\}\\}', '\\{\\{/filters\\}\\}\\{\\{/calendar\\}\\}'],
+        compare: ['\\{\\{#cmpfilters\\}\\}', '\\{\\{/cmpfilters\\}\\}'],
+        findings: ['\\{\\{#fndfilters\\}\\}', '\\{\\{/fndfilters\\}\\}'],
+    };
+    const legendidx = infobar.lastIndexOf('data-region="sidebar-calendar-legend"');
     for (const tab of TABS) {
-        assert.match(
-            infobar,
-            new RegExp(`data-region="infobar-download-${tab}"[\\s\\S]{0,200}local_datacurso_heatmap/exportcard\\}\\}` +
-                `\\{\\{> local_datacurso_heatmap/askjedomi\\}\\}`),
-            `infobar.mustache must include templates/askjedomi.mustache after the export card of the ${tab} tab.`
-        );
+        const [open, close] = contexts[tab];
+        const match = new RegExp(open + '\\{\\{> local_datacurso_heatmap/askjedomi\\}\\}' + close).exec(infobar);
+        assert.ok(match, `infobar.mustache must include templates/askjedomi.mustache on its own for the ${tab} tab.`);
+        assert.ok(match.index > legendidx, `The Ask Jedomi card of the ${tab} tab must come after the legends.`);
     }
+    assert.doesNotMatch(infobar, /exportcard\}\}\{\{> local_datacurso_heatmap\/askjedomi/);
 });
 
 test('the download card sits below the status card and above the legend in infobar.mustache', () => {

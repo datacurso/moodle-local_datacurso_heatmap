@@ -18,8 +18,8 @@
     @template local_datacurso_heatmap/infobar
 
     Right-hand column of the teacher report. From top to bottom: the status card with data
-    freshness and the refresh button, the download card of the active tab and the legend of the
-    active tab.
+    freshness and the refresh button, the download card of the active tab, the legend of the
+    active tab and, when it is offered, the "Ask Jedomi" card of the active tab.
 
     Example context (json):
     {
@@ -53,21 +53,21 @@
         {{/freshnessstale}}
     </section>
 
-    {{! Download card (and the "Ask Jedomi" card when offered), one per tab, below the status card and above the legend. All four are
+    {{! Download card, one per tab, below the status card and above the legend. All four are
         rendered and styles.css shows only the one for the active tab. mapfilters, cmpfilters and
         fndfilters are at the root context, while the calendar filters are nested under calendar.
         See exportcard.mustache for how the buttons submit the filter form in the left column. }}
     <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-map">
-        {{#mapfilters}}{{> local_datacurso_heatmap/exportcard}}{{> local_datacurso_heatmap/askjedomi}}{{/mapfilters}}
+        {{#mapfilters}}{{> local_datacurso_heatmap/exportcard}}{{/mapfilters}}
     </div>
     <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-calendar">
-        {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/exportcard}}{{> local_datacurso_heatmap/askjedomi}}{{/filters}}{{/calendar}}
+        {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/exportcard}}{{/filters}}{{/calendar}}
     </div>
     <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-compare">
-        {{#cmpfilters}}{{> local_datacurso_heatmap/exportcard}}{{> local_datacurso_heatmap/askjedomi}}{{/cmpfilters}}
+        {{#cmpfilters}}{{> local_datacurso_heatmap/exportcard}}{{/cmpfilters}}
     </div>
     <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-findings">
-        {{#fndfilters}}{{> local_datacurso_heatmap/exportcard}}{{> local_datacurso_heatmap/askjedomi}}{{/fndfilters}}
+        {{#fndfilters}}{{> local_datacurso_heatmap/exportcard}}{{/fndfilters}}
     </div>
 
     <section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-sidebar-legend" data-region="sidebar-legend" data-direction="{{legenddirection}}">
@@ -88,4 +88,10 @@
         </div>
     </section>
     {{/suppressed}}{{/available}}{{/calendar}}
+
+    {{! "Ask Jedomi" card of each tab, at the end of the column like the former AI analysis card. }}
+    {{#mapfilters}}{{> local_datacurso_heatmap/askjedomi}}{{/mapfilters}}
+    {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/askjedomi}}{{/filters}}{{/calendar}}
+    {{#cmpfilters}}{{> local_datacurso_heatmap/askjedomi}}{{/cmpfilters}}
+    {{#fndfilters}}{{> local_datacurso_heatmap/askjedomi}}{{/fndfilters}}
 </aside>
