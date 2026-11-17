@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- The "Ask Jedomi" card in the right-hand column no longer sits flush against the download card above it
 - The last 90 days of a whole course are prepared in the background and then shown: before, the report stayed on "Calculating…" and the AI functions answered "pending" forever, because the background build only prepared the standard views. The same happened to the default period of a course that started exactly 90 days ago
 - The first before/after comparison of a large course with no prepared period answers at once that it is being prepared and prepares both periods in the background, instead of computing them in the request for several seconds; small courses still compute it right away, with the same figures
 - The activity detail for the AI compares with the previous period of the same number of whole days, also across a clock change, writes its dates as YYYY-MM-DD, and prepares the previous period and the findings together with the period, so one background build is enough

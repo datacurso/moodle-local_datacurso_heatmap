@@ -137,6 +137,11 @@
     padding: .75rem;
 }
 
+/* The Ask Jedomi card shares its wrapper with the download card, so the infobar gap does not reach it. */
+.local-datacurso-heatmap-askjedomi {
+    margin-top: 1.25rem;
+}
+
 /*
  * Item 1: WAI-ARIA tablist/tab/tabpanel. Reuses Boost's own .nav/.nav-tabs classes (compatible
  * with both Bootstrap 4.6, Moodle 4.5, and 5.3, Moodle 5.x) for visual styling; amd/src/tabs.js

@@ -36,3 +36,9 @@ test('ask_jedomi.js enables the Ask Jedomi buttons once it listens to them', () 
     assert.match(init, /addEventListener\('click'/);
     assert.match(init, /querySelectorAll\(Selectors\.actions\.ask\)[\s\S]*disabled = false/);
 });
+
+test('styles.css separates the Ask Jedomi card from the download card above it', () => {
+    const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+    const gap = css.match(/\.local-datacurso-heatmap-infobar\s*\{[^}]*gap:\s*([\d.]+rem)/)[1];
+    assert.match(css, new RegExp('\\.local-datacurso-heatmap-askjedomi\\s*\\{[^}]*margin-top:\\s*' + gap.replace('.', '\\.')));
+});
