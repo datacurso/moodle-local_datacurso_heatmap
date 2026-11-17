@@ -240,6 +240,8 @@ Ad hoc (queued, deduplicated with `queue_adhoc_task(..., true)`):
 
 Dates are `YYYY-MM-DD`; an empty date or group means the report default. Every course answer starts with a `meta` block: course, period, group, grade level, population (0 when under the minimum), `suppressed`, `minsize`, `pending` (data being prepared, never an error), `truncated`, data age, consent note, message and notice codes.
 
+The findings for a grade level (`cohort` high or risk) count the grade level's students inside the group (`report::matrix()`), so a grade level under the minimum group size returns no finding. As in the Findings tab, the findings computed over every student of the group stay: each finding has a `scope` (`allstudents` or `gradelevel`) and the answer adds the `allstudentsfindings` notice (`findings_tool::rows()`).
+
 **Tools for Jedomi** (`classes/local/ai/tool_catalog.php`, `db/hooks.php`): the same seven functions as AI tools named `heatmap_get_report_overview`, `heatmap_get_course_map`, `heatmap_get_findings`, `heatmap_compare_periods`, `heatmap_get_activity_calendar`, `heatmap_get_activity_detail` and `heatmap_get_institutional_summary`. Each tool takes its description and capability from `db/services.php` and its JSON Schema from the function's parameters, and running it runs the function as the current user. A tool is offered to users with `viewreport` and the course AI setting (in a course where the heatmap is available, or, outside a course, in at least one course), or with `viewinstitutional` and the institutional AI setting. They are registered through Jedomi's `\local_jedomi\hook\tool_registry` hook; until Jedomi provides that hook, Moodle keeps the callback without calling it and nothing changes.
 
 ## Settings that affect load
