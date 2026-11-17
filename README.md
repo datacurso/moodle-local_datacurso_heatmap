@@ -53,7 +53,7 @@
 5. The standard log store (`logstore_standard`) should be enabled in *Site administration > Plugins > Logging > Manage log stores*. Reach and views come from it; without it the report says the data is partial.
 6. Optional, only if you want consent checking: the Policies admin tool (`tool_policy`) set as the site policy handler, with an optional policy for logged-in users. See [Privacy tab (consent)](#privacy-tab-consent).
 
-No other plugins, API keys or external services are required.
+No other plugins, API keys or external services are required. The optional AI analysis needs Jedomi (`local_jedomi`); see [AI analysis with Jedomi](#ai-analysis-with-jedomi).
 
 Tested on Moodle 4.5 with PostgreSQL 14 and PHP 8.1, Moodle 5.0 with MySQL 8.4 and PHP 8.2, and Moodle 5.1 with PostgreSQL 16 and PHP 8.3 and with MariaDB 10.11 and PHP 8.4.
 
@@ -88,8 +88,8 @@ Tested on Moodle 4.5 with PostgreSQL 14 and PHP 8.1, Moodle 5.0 with MySQL 8.4 a
 
 From 1.0.2 on, the plugin has no upgrade steps: its database tables are defined only at install time.
 
-- **A release that changes the tables, such as 1.0.2 itself, needs a reinstall.** Uninstall the previous version first (see [Uninstalling](#uninstalling); this deletes its data), then install the new one by ZIP or by hand. Settings return to their defaults, so note them down before uninstalling. Export any report you want to keep.
-- **A release that does not change the tables** installs over the previous one: replace the folder and run the upgrade. All data is kept.
+- **A version that changes the tables, such as 1.0.2 itself, needs a reinstall, even when the release number stays the same.** Uninstall the previous version first (see [Uninstalling](#uninstalling); this deletes its data), then install the new one by ZIP or by hand. Settings return to their defaults, so note them down before uninstalling. Export any report you want to keep.
+- **A version that does not change the tables** installs over the previous one: replace the folder and run the upgrade. All data is kept.
 
 Versions before 0.7.0 used the component name `local_datcursoheatmap`. The new install finds the old data and adopts it: tables, settings, permissions, message preferences and tasks. Do it in this order:
 
@@ -102,7 +102,7 @@ The install stops without changing anything if the old folder is still there.
 
 ## Configuration
 
-All settings are on one page with six tabs. Only site administrators can open it.
+All settings are on one page with seven tabs. Only site administrators can open it.
 
 ### Open the settings page
 
@@ -131,7 +131,7 @@ Path: *Site administration > Plugins > Local plugins > DataCurso Heatmap > Gener
 
 **Weekly summary and follow-up messages**
 
-5. **Weekly summary for teachers** (1): sends each teacher one weekly notification with the main findings of the courses whose report they opened recently. On by default. **Weekly summary time budget (seconds)** limits one run (default 60).
+5. **Weekly summary for teachers** (1): sends each teacher one weekly notification with the main findings of the courses they can view the report in, when someone opened that course's report recently. On by default. **Weekly summary time budget (seconds)** limits one run (default 60, from 10 to 300).
 6. Follow-up message limits (2), used by the [follow-up messages](#follow-up-messages):
    - **Follow-up messages: recipients per message**: default 200, from 1 to 5000.
    - **Follow-up messages: wait before another message about the same activity**: default 1 day (24 hours), from 5 minutes to 30 days.
@@ -141,7 +141,7 @@ Path: *Site administration > Plugins > Local plugins > DataCurso Heatmap > Gener
 
 **Institutional view**
 
-7. **Enable the institutional view** (1): turns the [institutional view](#institutional-view) on or off: its page, the category navigation link and the nightly build. On by default. **Institutional build batch size (courses)** (default 50) and **Institutional build time budget (seconds)** (default 60) control the size of each build run.
+7. **Enable the institutional view** (1): turns the [institutional view](#institutional-view) on or off: its page, the category navigation link and the nightly build. On by default. **Institutional build batch size (courses)** (default 50, from 1 to 1000) and **Institutional build time budget (seconds)** (default 60, from 10 to 300) control the size of each build run.
 8. Click **Save changes** (2).
 
    ![General tab: institutional view and Save changes](__docs/images/settings-general-institutional.png)
@@ -181,16 +181,17 @@ Consent checking is optional and **off** by default. While it is off, every stud
    - **Requires authorization**: only students who accepted the chosen policy are tracked. Nobody is tracked until they accept.
    - **Notice + objection**: every student is tracked unless they declined the policy. Moodle shows the policy at login and students can object at any time.
 4. **Privacy policy** (4): pick the optional policy that serves as the legal basis. Only current-version, optional policies for logged-in users are listed. **Manage policies** opens Moodle's policy administration.
-5. **Delete data when consent is withdrawn** (5):
+5. **Where consent is required** (5): **Whole site (default)**, or **Selected courses and categories** (see below).
+6. **Delete data when consent is withdrawn** (6):
    - **Delete** (default): when a student declines or withdraws, a background task deletes their heatmap data.
    - **Keep**: existing data stays, but the student is no longer counted in the reports and no new activity is recorded.
-6. **Existing data** (6): a one-time decision about data collected before consent was turned on. **Keep existing data**, or **Delete existing data** of the students who have not consented. Deleting requires ticking the confirmation checkbox, which shows how many students are affected. Nothing is deleted until you choose.
-7. Click **Save changes**.
+7. **Existing data** (7): a one-time decision about data collected before consent was turned on. **Keep existing data**, or **Delete existing data** of the students who have not consented. Deleting requires ticking the confirmation checkbox, which shows how many students are affected. Nothing is deleted until you choose.
+8. Click **Save changes**.
 
-**Where consent is required.** The same tab has a card to choose where the single policy applies:
+**Where consent is required.** Choose where the single policy applies:
 
-- **Whole site** (default): every course asks for consent, as described above.
-- **Selected courses and categories**: only the chosen courses, and the courses of the chosen categories and their subcategories, ask for consent. Pick courses, categories or both; saving this option with nothing chosen is refused, and if the selection ends up empty (for example because the chosen courses were deleted) the plugin applies consent to the whole site.
+- **Whole site (default)**: every course asks for consent, as described above.
+- **Selected courses and categories**: only the chosen courses, and the courses of the chosen categories and their subcategories, ask for consent. Pick courses, categories or both (at most 500 of each); saving this option with nothing chosen is refused, and if the selection ends up empty (for example because the chosen courses were deleted) the plugin applies consent to the whole site.
 
 Courses outside the selection track students without asking, exactly as if consent were off; their reports show no consent note and a withdrawal does not touch their data. Moving a course to another category can bring it into the selection or take it out, and that change applies at once. A course that comes into the selection through a selected category reopens the **Existing data** decision; a course that leaves it is tracked without asking from then on. Moving a whole category under a selected one, or out of it, does the same for all its courses. Deleting a selected course or category removes it from the selection, and deleting the last selected item returns consent to the whole site and reopens the decision. Widening the selection, going back to the whole site, or turning consent on again reopens the **Existing data** decision, which then counts only the students of courses inside the selection. Courses that leave the selection keep their data.
 
@@ -207,10 +208,11 @@ If the policy cannot be read (the policies tool is missing, no policy is picked,
 ### Retention & performance tab
 
 1. Click the **Retention & performance** tab (1).
-2. **Retention period (days)** (2): how long raw events are kept. Default 14, from 1 to 3650. Raw events are deleted only after they have been merged.
+2. **Retention period (days)** (2): how long raw events are kept. Default 14, from 1 to 3650. Raw events are deleted only after they have been merged. Raising it above the aggregate retention raises that one too.
 3. **Aggregate retention (days)** (3): how long daily and hourly aggregates are kept. Default 365. It can never be lower than the raw retention.
 4. **Enable report snapshots** (4): prepares report views in advance so tabs open fast. On by default.
 5. Adjust, if needed:
+   - **Cleanup time limit**: the longest time one run of the cleanup task spends deleting old data. When the time is up, the run stops and the next run continues where it left off. Default 5 minutes, from 1 minute to 1 hour; any other value uses 5 minutes.
    - **Aggregation batch size (rows)**: default 50000, from 1000 to 200000.
    - **Aggregation time budget (seconds)**: default 120, from 10 to 300.
    - **On-demand compute slots**: how many report views can be calculated at the same time. Default 2, from 1 to 8.
@@ -224,9 +226,9 @@ If the policy cannot be read (the policies tool is missing, no policy is picked,
 The report's **Grade level** filter splits students by their course total in the gradebook. It is called "grade level" so it is not confused with site cohorts.
 
 1. Click the **Grade levels** tab (1).
-2. **High grades threshold (%)** (2): students at or above this percentage of the course grade range are in the *High grades* level. Default 80.
-3. **At-risk threshold (%)** (3): students below this percentage are *At risk*. Default 60. Students in between, and students without a course total, are in neither level.
-4. **Minimum group size** (4): groups and grade levels with fewer students than this are not shown, to protect privacy. Default 5, from 1 to 1000. It applies to the map, the grade level comparison, the calendar, the before/after comparison, the findings and the courses of the institutional view.
+2. **High grades threshold (%)** (2): students at or above this percentage of the course grade range are in the *High grades* level. Default 80, from 0 to 100.
+3. **At-risk threshold (%)** (3): students below this percentage are *At risk*. Default 60, from 0 to 100. Students in between, and students without a course total, are in neither level.
+4. **Minimum group size** (4): groups and grade levels with fewer students than this are not shown, to protect privacy. Default 5, from 1 to 1000. It applies to the map, the grade level comparison, the calendar, the before/after comparison, the findings, the courses of the institutional view and the figures sent to the AI assistant (see [How the functions answer](#how-the-functions-answer)).
 5. Click **Save changes**.
 
 ![Grade levels tab](__docs/images/settings-grade-levels.png)
@@ -235,13 +237,15 @@ The report's **Grade level** filter splits students by their course total in the
 
 The report can be analysed with the site's AI assistant, Jedomi (`local_jedomi`), when it is installed. The plugin works the same without it.
 
-1. Click the **AI analysis** tab.
-2. **AI analysis for teachers in their courses**: lets the users who can view a course report use the AI assistant on that report. Off by default.
-3. **AI analysis in the institutional view**: lets the users who can open the institutional view use the AI assistant on the figures of the categories they can see. Off by default.
-4. **Suggested prompt**: the text the report suggests in the assistant. The teacher can change it before sending it. Leave it empty to use the default text in each user's language.
-5. Click **Save changes**.
+1. Click the **AI analysis** tab (1).
+2. **AI analysis for teachers in their courses** (2): lets the users who can view a course report use the AI assistant on that report. Off by default.
+3. **AI analysis in the institutional view** (3): lets the users who can open the institutional view use the AI assistant on the figures of the categories they can see. Off by default.
+4. **Suggested prompt** (4): the question the **Ask Jedomi** button suggests. The report adds the tab and the filters on screen, and the teacher can change the text before sending it. The field starts with the default text; clear it to use the default text in each user's language.
+5. Click **Save changes** (5).
 
-Site administrators can always use the AI analysis, even with both switches off. With a switch off, the assistant gets the answer "The administrator has not enabled AI analysis." for that part of the report.
+![AI analysis tab](__docs/images/settings-ai.png)
+
+Site administrators can always use the AI analysis, even with both switches off. With a switch off, Jedomi does not get the functions of that part of the report; reached through Jedomi's web service tool, they answer "The administrator has not enabled AI analysis.". The **Ask Jedomi** button appears in a course report only when the course switch allows it (or the user is a site administrator), the user can view the report and Jedomi offers its chat on the page (see [Turn it on](#turn-it-on)).
 
 ### Data health tab
 
@@ -278,7 +282,7 @@ The examples below use a demo course, *Heatmap analysis course*, with 22 demo st
 3. The report opens on the **Course map** tab. It has three areas:
    - (1) The four tabs: **Course map**, **Activity per hour**, **Before / after** and **Findings**.
    - (2) The filters of the current tab, on the left.
-   - (3) The status card with the data age and **Refresh now**, the **Download** card, and the colour legend, on the right.
+   - (3) On the right: the status card with the data age and **Refresh now**, the **Download** card, the colour legend (Course map and Activity per hour) and, when the AI analysis is offered, the **AI analysis** card with the **Ask Jedomi** button at the end.
 
    ![Course report overview](__docs/images/report-overview.png)
 
@@ -321,11 +325,11 @@ The map shows every section and activity, coloured by the metric you pick.
 
 Click any tile of the course map. The panel opens on the right and shows, for the map period:
 
-1. **Summary** (1): reach, average active time per student who opened it, and scroll depth.
-2. How many students have not opened the activity yet and, for users who can send them, the **Send a message to the N students who have not opened this activity yet** button (2). See [Follow-up messages](#follow-up-messages).
-3. **High grades vs. At risk** (3): reach and time of both grade levels, only when both are large enough to show.
+1. **Summary** (1): reach, average active time per student who opened it, scroll depth and, when there is any, frustration.
+2. How many students have not opened the activity yet and, for users who can send them, the **Send a message to the N students who have not opened this activity yet** button (2). Once messages were sent, the follow-up history appears under the button ("Sent on …: N contacted, M came back to the activity"). See [Follow-up messages](#follow-up-messages).
+3. **High grades vs. At risk** (3): reach and time of both grade levels, only when both are large enough to show. Otherwise the panel says "Hidden to protect privacy: fewer than the minimum group size in one of the two grade levels."
 4. **Trend** (4): the change in reach against the period of the same length right before.
-5. Related findings and, once messages were sent, the follow-up history ("N contacted, M came back").
+5. Related findings.
 
 ![Activity detail panel](__docs/images/report-detail-panel.png)
 
@@ -352,8 +356,8 @@ What happens next:
 
 - The server rebuilds the list from current data and only sends to students who are still on it.
 - Messages go through Moodle messaging as "Teacher follow-up intervention", by default as a notification and by email.
-- For 7 days the plugin watches whether each recipient comes back to the course. After that it keeps only "N contacted, M came back", shown in the detail panel, and deletes the per-student rows.
-- Limits (set in the [General tab](#general-tab)): 200 recipients per message, 10 messages per teacher per course in 24 hours, and 24 hours before the same activity can be targeted again.
+- For 7 days the plugin watches whether each recipient opens the activity. After that it keeps only "N contacted, M came back to the activity", shown in the detail panel, and deletes the per-student rows.
+- Limits (set in the [General tab](#general-tab)): 200 recipients per message, 10 messages per teacher per course in 24 hours, and 24 hours before the same activity can be targeted again. The 24-hour wait applies to everyone in the course: during it the button reads "Message already sent: you can send again from …". Sends in one course are checked one at a time, so two sends at the same moment cannot both get past the limits; if another send of the course is still in progress, the new one is refused and can be retried.
 
 This window is the only place where the plugin shows individual students, and it is not limited by the minimum group size.
 
@@ -372,7 +376,7 @@ This window is the only place where the plugin shows individual students, and it
 1. Click the **Before / after** tab (1).
 2. In **Compare with** (2), keep **Previous period** (the period of the same length right before) or choose **Custom** and set the comparison dates. The two periods must not overlap.
 3. The cards at the top (3) show the average reach change, the average time on task and how many activities dropped 20 points or more.
-4. The table lists each activity with views, average time per student and reach before → after. Click a column header to sort.
+4. The table lists each activity with its section, views, average time per student and reach before → after. Click the **Reach change** header to sort; the download keeps the same order. Click a row to open the activity's detail panel.
 
 ![Before / after](__docs/images/report-before-after.png)
 
@@ -382,7 +386,7 @@ This window is the only place where the plugin shows individual students, and it
 
 1. Click the **Findings** tab (1). The badge on the tab shows how many findings there are.
 2. Choose the period (2). In the example, **Last 7 days**.
-3. Each finding card (3) states a measured fact, grouped by severity (high, warning, information). Click **View detail** to open the activity's detail panel.
+3. Each finding card (3) states a measured fact, grouped under **Needs attention**, **Worth a look** and **Informational**, with a **High**, **Warning** or **Info** badge. Click **View detail** to open the activity's detail panel.
 4. Expand **Possible causes** (4) for ideas on what to do.
 
 ![Findings](__docs/images/report-findings.png)
@@ -393,8 +397,8 @@ This window is the only place where the plugin shows individual students, and it
 | Section drop | A section's reach falls 40 points or more compared with the previous period of the same length. |
 | Grade level gap | The at-risk level's average time is at or below half of the high grades level's. |
 | Shallow reading | On a page or book, the median of the students' deepest scroll is below 40%. |
-| High frustration | The average of rage plus dead clicks per student is 3 or more. |
-| Submitted without material | 30% or more of the students who submitted an assignment or quiz had not viewed the material placed before it in the same section. |
+| High frustration | The average of rage plus dead clicks per active student is 3 or more, with at least the minimum group size of active students on the activity. |
+| Submitted without material | 30% or more of the students who submitted an assignment or quiz had not viewed, by the day of their first submission, any of the material (file, page, URL, book or folder) placed before it in the same section. |
 | Before/after trend | An activity's reach changes by 20 points or more between the two periods of the Before / after tab, and at least the minimum group size of students reached it in each of the two periods. |
 
 Every rule is skipped when there are fewer students than the minimum group size. The Before / after tab can show a bigger change than 20 points with no trend finding: the tab counts an activity nobody (or almost nobody) opened in one period as 0, while the finding needs enough students who reached the activity in both periods. "No findings for this period." means no rule fired.
@@ -406,7 +410,7 @@ Every rule is skipped when there are fewer students than the minimum group size.
 
 ![Download buttons](__docs/images/report-downloads.png)
 
-The file matches the view on screen and includes a filters section: period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. If you changed a filter but did not click **Apply**, the card warns you first. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
+The file matches the view on screen and includes a filters section: period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. If you changed a filter but did not click **Apply**, the card warns you first. While the view is still being prepared, the buttons are disabled until it is ready. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
 
 ### Refresh now
 
@@ -452,14 +456,14 @@ Jedomi (`local_jedomi`), the site's AI assistant, can read the report through se
 #### Requirements
 
 - A Jedomi version that provides its tool registry hook (`\local_jedomi\hook\tool_registry`). With it, Jedomi offers the seven functions as its own tools in the web chat, with nothing to set up in Jedomi, and runs them without its confirmation card because they declare that they only read. Jedomi's Telegram channel and its scheduled agents do not get these tools.
-- For the **Ask Jedomi** button, a Jedomi version with its `local_jedomi/api` module. Without it the button is not shown and the report works as before.
+- For the **Ask Jedomi** button, a Jedomi version with its public API (`\local_jedomi\public_api::chat_available()` and the `local_jedomi/api` module). Without it the button is not shown and the report works as before.
 - With an older Jedomi without the hook, the functions can only be reached through Jedomi's own web service tool: open Jedomi's settings, **APIs** tab, and add them to the list of each role that should use them.
 
 #### Turn it on
 
 1. Turn on the switches of the **AI analysis** tab (see [AI analysis tab](#ai-analysis-tab)). Site administrators can always use it, even with both switches off.
 2. Check that Jedomi offers its chat to the roles that should use it (Jedomi's own settings decide which roles see the chat).
-3. Open the Heatmap report of a course and click **Ask Jedomi** in the right-hand column of a tab. Jedomi opens with the suggested prompt, the tab and its filters written in the message field; the user can change the text before sending it, and it is never sent alone. The button is shown only when Jedomi offers its chat on the page, the user can see the report and the AI analysis of the course report is allowed.
+3. Open the Heatmap report of a course and click **Ask Jedomi** in the **AI analysis** card at the end of the right-hand column (each tab has its own card). Jedomi opens with the suggested prompt, the tab and its filters written in the message field; the user can change the text before sending it, and it is never sent alone. The button is shown only when Jedomi offers its chat on the page, the user can see the report and at least one of its groups, and the AI analysis of the course report is allowed. If Jedomi cannot open, the card says "Jedomi could not be opened on this page. Reload the page and try again."
 
 What you can ask:
 
@@ -483,23 +487,23 @@ Jedomi adds its own data to each request (the conversation, its system message w
 
 #### How the functions answer
 
-- **AI analysis off for that part of the report:** "The administrator has not enabled AI analysis."
+- **AI analysis off for that part of the report:** Jedomi does not get those functions as tools. Reached through Jedomi's web service tool, they answer "The administrator has not enabled AI analysis.". With the institutional view turned off, the institutional function answers "The institutional view is disabled."
 - **Fewer students than the minimum group size:** "Fewer than N students: the report shows no figures for this selection." It applies to the course and to the selected group in every course function, to the grade levels in the course map, the comparison and the activity detail, and to the courses and subcategories of the institutional view.
-- **A group the user cannot see** (separate groups): the same message as the report, with no figures.
+- **A group the user cannot see** (separate groups): the function answers for the user's default group instead, as the report does, and adds a notice that the user does not have access to the requested group. A user who belongs to no group gets "You are not a member of any group in this course, so there is no data you can view.", with no figures.
 - **Data not prepared yet:** "The data is being prepared. Ask again in a minute." The first question about a new period or group can get this answer while the report prepares it in the background. Jedomi does not ask again by itself: repeat the question a minute later.
-- **Long lists** are cut at 50 rows by default (200 at most), and the answer says so.
+- **Long lists** of the course map, the findings and the comparison are cut at 50 rows by default (200 at most), and the answer says so. The institutional function lists the first 50 courses of the category.
 - **Institutional view:** courses are listed by name only and never ordered by a number, and the function tells the assistant not to rank teachers.
 
 #### Known limits
 
-- **Findings by grade level:** `heatmap_get_findings` ignores the grade level filter. Asked about "students at risk", it returns the findings of the whole group or course, with the population of the group, and does not hide a grade level that has fewer students than the minimum group size. The course map and the activity detail do hide it. Until this is fixed, do not use the findings to ask about one grade level.
+- **Findings by grade level:** `heatmap_get_findings` computes the findings over the whole group or course, with the population of the group. The grade level only decides whether the grade level gap finding is included, and a grade level with fewer students than the minimum group size is not hidden. The course map and the activity detail do hide it. Until this is fixed, do not use the findings to ask about one grade level.
 - **Jedomi's own tools are not bound by these rules.** For a site administrator (and for users who can update every course of the site) Jedomi can also query the database with its own SQL tool. In a test with a site administrator, a request for the names of the students who had not opened an activity was answered with a list of names built that way (including students who had refused the tracking policy, teachers and users of other courses), and a request for a teacher ranking was answered with one. With a teacher, Jedomi's SQL guard blocked those queries. This plugin cannot prevent it; it is decided in Jedomi.
 - The answers are written by a language model. It can misread a figure (for example, active student hours as hours) or ignore part of what the functions returned. Check important figures in the report.
 - The minimum group size protects small groups, but it does not stop someone who knows exactly who is in a group from drawing conclusions about them.
 
 ### Weekly summary for teachers
 
-Every Monday between 06:00 and 07:00 (server time) each teacher receives one notification, "Weekly heatmap summary", with the top 3 findings of the last 7 days of each course whose report they opened in the last 14 days. Weeks without findings send nothing.
+Every Monday between 06:00 and 07:00 (server time) each teacher receives one notification, "Weekly heatmap summary", with the top 3 findings of the last 7 days of each course they can view the report in, when someone opened that course's report recently (within the **Snapshot prebuild window**, 14 days by default). Weeks without findings send nothing.
 
 ![Weekly summary notification](__docs/images/digest-notification.png)
 
@@ -535,11 +539,11 @@ Ordinary clicks are not recorded. It never records coordinates, keystrokes, type
 
 Views are not collected by the tracker. They are read from Moodle's standard log, so they also cover views logged before the plugin was installed, as far back as the log goes.
 
-Only users who meet all of these are tracked: logged in and not a guest, actively enrolled in the course, holding `local/datacurso_heatmap:track`, not holding `local/datacurso_heatmap:viewreport`, not using *Switch role to*, not in a *Log in as* session, and allowed by the consent rules when consent is on. Teachers are never tracked.
+Only users who meet all of these are tracked: tracking is on with at least one event type, the heatmap is available in the course (see [Availability tab](#availability-tab)), the activity is visible to them, they are logged in and not a guest or a suspended user, actively enrolled in the course, holding `local/datacurso_heatmap:track`, not holding `local/datacurso_heatmap:viewreport`, not using *Switch role to*, not in a *Log in as* session, and allowed by the consent rules when consent is on. Teachers are never tracked.
 
 Events are sent in batches every 60 seconds by default, and when the student leaves the page. Delivery is best effort: if the browser closes or the network drops, some events can be lost.
 
-The plugin itself makes no network call. When the AI analysis is on and the site uses Jedomi, Jedomi sends the answers of the plugin's read-only functions (aggregated figures and the names of courses, sections, activities and groups, never data about a student) to the Datacurso AI service, together with the conversation. See [Privacy and AI](#privacy-and-ai).
+The plugin itself makes no network call. When the AI analysis is on (site administrators can always use it) and the site uses Jedomi, Jedomi sends the answers of the plugin's read-only functions (aggregated figures and the names of courses, sections, activities and groups, never data about a student) to the Datacurso AI service, together with the conversation. See [Privacy and AI](#privacy-and-ai).
 
 ### Privacy and AI
 
@@ -594,9 +598,9 @@ Check them in *Site administration > Server > Tasks > Scheduled tasks*.
 | Task | Default schedule | What it does |
 |---|---|---|
 | Merge interaction data into daily aggregates | Every 15 minutes | Merges new events and new log views into the daily and hourly tables, closes the 7-day follow-up window of sent messages and prepares the report of courses viewed recently. |
-| Delete expired heatmap data | Daily, between 03:00 and 04:00 | Deletes raw events older than the raw retention, only once they have been merged, and aggregates older than the aggregate retention. |
+| Delete expired heatmap data | Daily, between 03:00 and 04:00 | Deletes raw events older than the raw retention, only once they have been merged, and aggregates older than the aggregate retention. It also deletes follow-up records older than the aggregate retention, prepared views of deleted courses and categories, and old course revision rows. Each run stops at the **Cleanup time limit** (5 minutes by default) and the next run continues. |
 | Build the institutional view | Daily at 03:15 | Rebuilds the categories that a manager opened recently. |
-| Weekly heatmap summary for teachers | Mondays, between 06:00 and 07:00 | Sends each teacher one notification with the main findings of the courses whose report they opened recently. |
+| Weekly heatmap summary for teachers | Mondays, between 06:00 and 07:00 | Sends each teacher one notification with the main findings of the courses they can view the report in, when someone opened that course's report recently. |
 
 Longer work continues in ad hoc tasks, and the **Refresh now** button queues one aggregation run. If cron stops, the report keeps showing the last merged data with its growing age, raw events are not purged, no weekly summary is sent and the Data health tab warns that the aggregation task is not running.
 
@@ -608,7 +612,7 @@ Longer work continues in ad hoc tasks, and the **Refresh now** button queues one
 - Without JavaScript there are no time, scroll or frustration data for that student; views still come from the standard log.
 - Frustration clicks are detected inside the page's main region (`#region-main`). Themes that remove that region get no frustration data.
 - The tracker does not start when the activity page is loaded inside an iframe.
-- The AI analysis needs Jedomi. Its findings function does not filter or hide grade levels yet, Jedomi's own tools are not bound by this plugin's rules, and Jedomi does not know the current date (see [Known limits](#known-limits)).
+- The AI analysis needs Jedomi. Its findings function is computed over the whole group and does not hide small grade levels yet, Jedomi's own tools are not bound by this plugin's rules, and Jedomi does not know the current date (see [Known limits](#known-limits)).
 
 ## Uninstalling
 
@@ -618,12 +622,14 @@ Longer work continues in ad hoc tasks, and the **Refresh now** button queues one
    ![Uninstall from Plugins overview](__docs/images/plugins-overview-uninstall.png)
 
 3. Confirm. Moodle drops the plugin's tables, so all heatmap data is deleted. Messages already sent to students and teachers stay in their Moodle messages.
-4. If you installed by hand, delete the plugin folder too, so Moodle does not install it again.
+4. Delete the plugin folder from the server (`local/datacurso_heatmap`, or `public/local/datacurso_heatmap` on Moodle 5.1), also if you installed it from the ZIP file, so Moodle does not install it again.
+
+> **Uninstall first, then delete the folder.** If the folder of a plugin that is still installed is deleted, its queued background tasks have no code left, and cron stops at them on every run, so no background task of the site runs. If the folder is already gone, copy the same version back, uninstall the plugin from *Plugins overview*, and then delete the folder.
 
 ## Further documentation
 
 - [How it works](docs/how-it-works.md): views, metrics, privacy, consent, availability, exports, the weekly summary and follow-up messages, for administrators and teachers. [En español](docs/how-it-works.es.md).
-- [Technical reference](docs/technical.md): data sources, data flow, tables, tasks, settings that affect load and measured resource use, for developers and sysadmins. [En español](docs/technical.es.md).
+- [Technical reference](docs/technical.md): data sources, data flow, tables, tasks, settings that affect load, measured resource use and the functions the AI assistant calls, for developers and sysadmins. [En español](docs/technical.es.md).
 - [Model consent notice](docs/consent-notice.en.md) and [DPIA template](docs/dpia-template.en.md).
 
 ## License

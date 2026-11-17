@@ -53,7 +53,7 @@
 5. Conviene tener habilitado el registro estándar (`logstore_standard`) en *Administración del sitio > Extensiones > Registros > Gestionar registros*. El alcance y las vistas salen de ahí; sin él, el reporte avisa que los datos son parciales.
 6. Opcional, solo si quiere verificar el consentimiento: la herramienta de políticas (`tool_policy`) como gestor de políticas del sitio, con una política opcional para usuarios con sesión iniciada. Vea [Pestaña Privacidad (consentimiento)](#pestaña-privacidad-consentimiento).
 
-No necesita otros plugins, claves de API ni servicios externos.
+No necesita otros plugins, claves de API ni servicios externos. El análisis con IA, opcional, necesita Jedomi (`local_jedomi`); vea [Análisis con IA con Jedomi](#análisis-con-ia-con-jedomi).
 
 Probado en Moodle 4.5 con PostgreSQL 14 y PHP 8.1, Moodle 5.0 con MySQL 8.4 y PHP 8.2, y Moodle 5.1 con PostgreSQL 16 y PHP 8.3 y con MariaDB 10.11 y PHP 8.4.
 
@@ -88,7 +88,7 @@ Probado en Moodle 4.5 con PostgreSQL 14 y PHP 8.1, Moodle 5.0 con MySQL 8.4 y PH
 
 Desde la 1.0.2 el plugin no tiene pasos de actualización: sus tablas se definen solo al instalar.
 
-- **Una versión que cambia las tablas, como la propia 1.0.2, necesita reinstalar.** Primero desinstale la versión anterior (vea [Desinstalación](#desinstalación); esto borra sus datos) y después instale la nueva por ZIP o a mano. La configuración vuelve a los valores por defecto, así que anótela antes de desinstalar. Exporte los reportes que quiera conservar.
+- **Una versión que cambia las tablas, como la propia 1.0.2, necesita reinstalar, aunque el número de versión sea el mismo.** Primero desinstale la versión anterior (vea [Desinstalación](#desinstalación); esto borra sus datos) y después instale la nueva por ZIP o a mano. La configuración vuelve a los valores por defecto, así que anótela antes de desinstalar. Exporte los reportes que quiera conservar.
 - **Una versión que no cambia las tablas** se instala encima de la anterior: reemplace la carpeta y ejecute la actualización. Se conservan todos los datos.
 
 Las versiones anteriores a la 0.7.0 usaban el nombre de componente `local_datcursoheatmap`. La instalación nueva encuentra los datos viejos y los adopta: tablas, configuración, permisos, preferencias de mensajes y tareas. Hágalo en este orden:
@@ -102,7 +102,7 @@ La instalación se detiene sin cambiar nada si la carpeta vieja sigue ahí.
 
 ## Configuración
 
-Toda la configuración está en una sola página con seis pestañas. Solo los administradores del sitio pueden abrirla.
+Toda la configuración está en una sola página con siete pestañas. Solo los administradores del sitio pueden abrirla.
 
 ### Abrir la página de configuración
 
@@ -131,7 +131,7 @@ Ruta: *Administración del sitio > Extensiones > Extensiones locales > DataCurso
 
 **Resumen semanal y mensajes de seguimiento**
 
-5. **Resumen semanal para docentes** (1): envía a cada docente una notificación semanal con los hallazgos principales de los cursos cuyo reporte abrió hace poco. Activado por defecto. **Tiempo máximo del resumen semanal (segundos)** limita cada ejecución (por defecto 60).
+5. **Resumen semanal para docentes** (1): envía a cada docente una notificación semanal con los hallazgos principales de los cursos cuyo reporte puede ver, si alguien abrió el reporte de ese curso hace poco. Activado por defecto. **Tiempo máximo del resumen semanal (segundos)** limita cada ejecución (por defecto 60, de 10 a 300).
 6. Límites de los [mensajes de seguimiento](#mensajes-de-seguimiento) (2):
    - **Mensajes de seguimiento: destinatarios por mensaje**: por defecto 200, de 1 a 5000.
    - **Mensajes de seguimiento: espera antes de otro mensaje sobre la misma actividad**: por defecto 1 día (24 horas), de 5 minutos a 30 días.
@@ -141,7 +141,7 @@ Ruta: *Administración del sitio > Extensiones > Extensiones locales > DataCurso
 
 **Vista institucional**
 
-7. **Habilitar la vista institucional** (1): activa o desactiva la [vista institucional](#vista-institucional): su página, el enlace en la navegación de categorías y la construcción nocturna. Activada por defecto. **Tamaño de lote de construcción institucional (cursos)** (por defecto 50) y **Presupuesto de tiempo de construcción institucional (segundos)** (por defecto 60) controlan el tamaño de cada ejecución.
+7. **Habilitar la vista institucional** (1): activa o desactiva la [vista institucional](#vista-institucional): su página, el enlace en la navegación de categorías y la construcción nocturna. Activada por defecto. **Tamaño de lote de construcción institucional (cursos)** (por defecto 50, de 1 a 1000) y **Presupuesto de tiempo de construcción institucional (segundos)** (por defecto 60, de 10 a 300) controlan el tamaño de cada ejecución.
 8. Haga clic en **Guardar cambios** (2).
 
    ![Pestaña General: vista institucional y Guardar cambios](__docs/images/settings-general-institutional-es.png)
@@ -181,16 +181,17 @@ La verificación de consentimiento es opcional y viene **desactivada**. Mientras
    - **Requiere autorización**: solo se registra a los estudiantes que aceptaron la política elegida. Nadie queda registrado hasta que acepte.
    - **Aviso + oposición**: se registra a todos los estudiantes salvo a los que rechazaron la política. Moodle muestra la política al iniciar sesión y los estudiantes pueden oponerse cuando quieran.
 4. **Política de privacidad** (4): elija la política opcional que sirve de base legal. Solo aparecen políticas opcionales, vigentes y para usuarios con sesión iniciada. **Gestionar políticas** abre la administración de políticas de Moodle.
-5. **Borrar datos al retirar el consentimiento** (5):
+5. **Dónde se pide el consentimiento** (5): **Todo el sitio (por defecto)**, o **Cursos y categorías seleccionados** (vea más abajo).
+6. **Borrar datos al retirar el consentimiento** (6):
    - **Borrar** (por defecto): cuando un estudiante rechaza o retira su aceptación, una tarea en segundo plano borra sus datos del mapa de calor.
    - **Conservar**: los datos existentes se quedan, pero el estudiante deja de contarse en los reportes y no se registra actividad nueva.
-6. **Datos existentes** (6): una decisión única sobre los datos registrados antes de activar el consentimiento. **Conservar datos existentes** o **Borrar datos existentes** de los estudiantes que no dieron su consentimiento. Para borrar hay que marcar la casilla de confirmación, que indica cuántos estudiantes se ven afectados. No se borra nada hasta que se elija.
-7. Haga clic en **Guardar cambios**.
+7. **Datos existentes** (7): una decisión única sobre los datos registrados antes de activar el consentimiento. **Conservar datos existentes** o **Borrar datos existentes** de los estudiantes que no dieron su consentimiento. Para borrar hay que marcar la casilla de confirmación, que indica cuántos estudiantes se ven afectados. No se borra nada hasta que se elija.
+8. Haga clic en **Guardar cambios**.
 
-**Dónde se pide el consentimiento.** La misma pestaña tiene una tarjeta para elegir dónde se aplica la única política:
+**Dónde se pide el consentimiento.** Elija dónde se aplica la única política:
 
-- **Todo el sitio** (por defecto): todos los cursos piden consentimiento, como se describe arriba.
-- **Cursos y categorías seleccionados**: solo piden consentimiento los cursos elegidos y los cursos de las categorías elegidas y sus subcategorías. Elija cursos, categorías o ambos; no se puede guardar esta opción sin elegir nada, y si la selección queda vacía (por ejemplo porque se borraron los cursos elegidos) el plugin aplica el consentimiento a todo el sitio.
+- **Todo el sitio (por defecto)**: todos los cursos piden consentimiento, como se describe arriba.
+- **Cursos y categorías seleccionados**: solo piden consentimiento los cursos elegidos y los cursos de las categorías elegidas y sus subcategorías. Elija cursos, categorías o ambos (hasta 500 de cada uno); no se puede guardar esta opción sin elegir nada, y si la selección queda vacía (por ejemplo porque se borraron los cursos elegidos) el plugin aplica el consentimiento a todo el sitio.
 
 Los cursos fuera de la selección registran a los estudiantes sin preguntar, igual que con el consentimiento desactivado; sus reportes no muestran la nota de consentimiento y un retiro no toca sus datos. Mover un curso a otra categoría puede dejarlo dentro o fuera de la selección, y ese cambio se aplica de inmediato. Un curso que entra en la selección por una categoría seleccionada reabre la decisión de **Datos existentes**; un curso que sale de ella se registra sin preguntar desde ese momento. Mover una categoría completa dentro o fuera de una categoría seleccionada hace lo mismo con todos sus cursos. Borrar un curso o una categoría seleccionados los quita de la selección, y borrar el último elemento seleccionado devuelve el consentimiento a todo el sitio y reabre la decisión. Ampliar la selección, volver a todo el sitio o volver a activar el consentimiento reabre la decisión de **Datos existentes**, que entonces cuenta solo a los estudiantes de los cursos dentro de la selección. Los cursos que salen de la selección conservan sus datos.
 
@@ -207,10 +208,11 @@ Si la política no se puede leer (falta la herramienta de políticas, no se elig
 ### Pestaña Retención y rendimiento
 
 1. Haga clic en la pestaña **Retención y rendimiento** (1).
-2. **Período de retención (días)** (2): cuánto se guardan los eventos crudos. Por defecto 14, de 1 a 3650. Solo se borran después de haberse agregado.
+2. **Período de retención (días)** (2): cuánto se guardan los eventos crudos. Por defecto 14, de 1 a 3650. Solo se borran después de haberse agregado. Si lo sube por encima de la retención agregada, esta sube también.
 3. **Retención agregada (días)** (3): cuánto se guardan los agregados diarios y por hora. Por defecto 365. Nunca puede ser menor que la retención de eventos crudos.
 4. **Habilitar instantáneas del reporte** (4): prepara las vistas del reporte por adelantado para que las pestañas abran rápido. Activado por defecto.
 5. Ajuste, si hace falta:
+   - **Tiempo máximo de la limpieza**: el tiempo máximo que una ejecución de la tarea de limpieza dedica a borrar datos viejos. Al cumplirse, la ejecución se detiene y la siguiente sigue donde quedó. Por defecto 5 minutos, de 1 minuto a 1 hora; cualquier otro valor usa 5 minutos.
    - **Tamaño de lote de agregación (filas)**: por defecto 50000, de 1000 a 200000.
    - **Presupuesto de tiempo de agregación (segundos)**: por defecto 120, de 10 a 300.
    - **Cálculos simultáneos bajo demanda**: cuántas vistas del reporte se pueden calcular a la vez. Por defecto 2, de 1 a 8.
@@ -224,9 +226,9 @@ Si la política no se puede leer (falta la herramienta de políticas, no se elig
 El filtro **Nivel de calificación** del reporte separa a los estudiantes según su total del curso en el libro de calificaciones. Se llama "nivel de calificación" para no confundirlo con las cohortes del sitio.
 
 1. Haga clic en la pestaña **Niveles de calificación** (1).
-2. **Umbral de notas altas (%)** (2): los estudiantes en o por encima de este porcentaje del rango de calificación del curso quedan en el nivel *Notas altas*. Por defecto 80.
-3. **Umbral de riesgo (%)** (3): los estudiantes por debajo de este porcentaje quedan *En riesgo*. Por defecto 60. Los que están en medio y los que no tienen total del curso no quedan en ningún nivel.
-4. **Tamaño mínimo de grupo** (4): los grupos y niveles con menos estudiantes que este número no se muestran, para proteger la privacidad. Por defecto 5, de 1 a 1000. Vale para el mapa, la comparación entre niveles, el calendario, la comparación antes/después, los hallazgos y los cursos de la vista institucional.
+2. **Umbral de notas altas (%)** (2): los estudiantes en o por encima de este porcentaje del rango de calificación del curso quedan en el nivel *Notas altas*. Por defecto 80, de 0 a 100.
+3. **Umbral de riesgo (%)** (3): los estudiantes por debajo de este porcentaje quedan *En riesgo*. Por defecto 60, de 0 a 100. Los que están en medio y los que no tienen total del curso no quedan en ningún nivel.
+4. **Tamaño mínimo de grupo** (4): los grupos y niveles con menos estudiantes que este número no se muestran, para proteger la privacidad. Por defecto 5, de 1 a 1000. Vale para el mapa, la comparación entre niveles, el calendario, la comparación antes/después, los hallazgos, los cursos de la vista institucional y las cifras que se envían al asistente de IA (vea [Cómo responden las funciones](#cómo-responden-las-funciones)).
 5. Haga clic en **Guardar cambios**.
 
 ![Pestaña Niveles de calificación](__docs/images/settings-grade-levels-es.png)
@@ -235,13 +237,15 @@ El filtro **Nivel de calificación** del reporte separa a los estudiantes según
 
 El reporte se puede analizar con el asistente de IA del sitio, Jedomi (`local_jedomi`), cuando está instalado. Sin Jedomi el plugin funciona igual.
 
-1. Haga clic en la pestaña **Análisis con IA**.
-2. **Análisis con IA para docentes en sus cursos**: permite que los usuarios que ven el reporte de un curso usen el asistente de IA sobre ese reporte. Apagado por defecto.
-3. **Análisis con IA en la vista institucional**: permite que los usuarios que abren la vista institucional usen el asistente de IA sobre las cifras de las categorías que pueden ver. Apagado por defecto.
-4. **Prompt sugerido**: el texto que el reporte sugiere en el asistente. El docente lo puede cambiar antes de enviarlo. Déjelo vacío para usar el texto por defecto en el idioma de cada usuario.
-5. Haga clic en **Guardar cambios**.
+1. Haga clic en la pestaña **Análisis con IA** (1).
+2. **Análisis con IA para docentes en sus cursos** (2): permite que los usuarios que ven el reporte de un curso usen el asistente de IA sobre ese reporte. Apagado por defecto.
+3. **Análisis con IA en la vista institucional** (3): permite que los usuarios que abren la vista institucional usen el asistente de IA sobre las cifras de las categorías que pueden ver. Apagado por defecto.
+4. **Prompt sugerido** (4): la pregunta que sugiere el botón **Preguntar a Jedomi**. El reporte agrega la pestaña y los filtros en pantalla, y el docente puede cambiar el texto antes de enviarlo. El campo empieza con el texto por defecto; vacíelo para usar el texto por defecto en el idioma de cada usuario.
+5. Haga clic en **Guardar cambios** (5).
 
-Los administradores del sitio siempre pueden usar el análisis con IA, aunque los dos ajustes estén apagados. Con un ajuste apagado, el asistente recibe la respuesta "El administrador no habilitó el análisis con IA." para esa parte del reporte.
+![Pestaña Análisis con IA](__docs/images/settings-ai-es.png)
+
+Los administradores del sitio siempre pueden usar el análisis con IA, aunque los dos ajustes estén apagados. Con un ajuste apagado, Jedomi no recibe las funciones de esa parte del reporte; si se llega a ellas con la herramienta de servicios web de Jedomi, responden "El administrador no habilitó el análisis con IA.". El botón **Preguntar a Jedomi** aparece en el reporte de un curso solo cuando el ajuste del curso lo permite (o el usuario es administrador del sitio), el usuario puede ver el reporte y Jedomi ofrece su chat en la página (vea [Activarlo](#activarlo)).
 
 ### Pestaña Salud de datos
 
@@ -278,7 +282,7 @@ Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 22 e
 3. El reporte abre en la pestaña **Mapa del curso**. Tiene tres zonas:
    - (1) Las cuatro pestañas: **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**.
    - (2) Los filtros de la pestaña actual, a la izquierda.
-   - (3) La tarjeta de estado con la antigüedad de los datos y **Actualizar ahora**, la tarjeta **Descargar**, y la leyenda de colores, a la derecha.
+   - (3) A la derecha: la tarjeta de estado con la antigüedad de los datos y **Actualizar ahora**, la tarjeta **Descargar**, la leyenda de colores (Mapa del curso y Actividad por hora) y, cuando se ofrece el análisis con IA, al final la tarjeta **Análisis con IA** con el botón **Preguntar a Jedomi**.
 
    ![Vista general del reporte](__docs/images/report-overview-es.png)
 
@@ -321,11 +325,11 @@ El mapa muestra todas las secciones y actividades, coloreadas según la métrica
 
 Haga clic en cualquier recuadro del mapa. El panel se abre a la derecha y muestra, para el período del mapa:
 
-1. **Resumen** (1): alcance, tiempo activo promedio por estudiante que la abrió y profundidad de scroll.
-2. Cuántos estudiantes todavía no abrieron la actividad y, para quien puede enviarlos, el botón **Enviar mensaje a los N estudiantes que aún no abren esta actividad** (2). Vea [Mensajes de seguimiento](#mensajes-de-seguimiento).
-3. **Notas altas vs. En riesgo** (3): alcance y tiempo de los dos niveles, solo cuando ambos son lo bastante grandes para mostrarse.
+1. **Resumen** (1): alcance, tiempo activo promedio por estudiante que la abrió, profundidad de scroll y, si la hay, frustración.
+2. Cuántos estudiantes todavía no abrieron la actividad y, para quien puede enviarlos, el botón **Enviar mensaje a los N estudiantes que aún no abren esta actividad** (2). Si ya se enviaron mensajes, el historial de seguimiento aparece debajo del botón ("Enviado el …: N contactados, M volvieron a la actividad"). Vea [Mensajes de seguimiento](#mensajes-de-seguimiento).
+3. **Notas altas vs. En riesgo** (3): alcance y tiempo de los dos niveles, solo cuando ambos son lo bastante grandes para mostrarse. Si no, el panel dice "Oculto para proteger la privacidad: menos del tamaño mínimo de grupo en uno de los dos niveles de calificación."
 4. **Tendencia** (4): el cambio de alcance frente al período de igual duración inmediatamente anterior.
-5. Los hallazgos relacionados y, si ya se enviaron mensajes, el historial de seguimiento ("N contactados, M volvieron").
+5. Los hallazgos relacionados.
 
 ![Panel de detalle de una actividad](__docs/images/report-detail-panel-es.png)
 
@@ -352,8 +356,8 @@ Qué pasa después:
 
 - El servidor vuelve a armar la lista con los datos actuales y solo envía a los estudiantes que siguen en ella.
 - Los mensajes salen por la mensajería de Moodle como "Intervención de seguimiento docente", por defecto como notificación y por correo.
-- Durante 7 días el plugin observa si cada destinatario vuelve al curso. Después conserva solo "N contactados, M volvieron", que se ve en el panel de detalle, y borra las filas por estudiante.
-- Límites (en la [Pestaña General](#pestaña-general)): 200 destinatarios por mensaje, 10 mensajes por docente y curso en 24 horas, y 24 horas antes de volver a escribir sobre la misma actividad.
+- Durante 7 días el plugin observa si cada destinatario abre la actividad. Después conserva solo "N contactados, M volvieron a la actividad", que se ve en el panel de detalle, y borra las filas por estudiante.
+- Límites (en la [Pestaña General](#pestaña-general)): 200 destinatarios por mensaje, 10 mensajes por docente y curso en 24 horas, y 24 horas antes de volver a escribir sobre la misma actividad. La espera de 24 horas vale para todos en el curso: mientras dura, el botón dice "Mensaje ya enviado: podrá enviar de nuevo a partir del …". Los envíos de un curso se revisan de a uno, así que dos envíos al mismo tiempo no pueden pasar los dos los límites; si otro envío del curso todavía está en curso, el nuevo se rechaza y se puede reintentar.
 
 Esta ventana es el único lugar donde el plugin muestra estudiantes individuales, y no la limita el tamaño mínimo de grupo.
 
@@ -372,7 +376,7 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 1. Haga clic en la pestaña **Antes / después** (1).
 2. En **Comparar con** (2), deje **Período anterior** (el de igual duración inmediatamente antes) o elija **Personalizado** y defina las fechas de comparación. Los dos períodos no pueden superponerse.
 3. Las tarjetas de arriba (3) muestran el cambio promedio de alcance, el tiempo promedio en la actividad y cuántas actividades bajaron 20 puntos o más.
-4. La tabla lista cada actividad con vistas, tiempo promedio por estudiante y alcance antes → después. Haga clic en el encabezado de una columna para ordenar.
+4. La tabla lista cada actividad con su sección, vistas, tiempo promedio por estudiante y alcance antes → después. Haga clic en el encabezado **Cambio de alcance** para ordenar; la descarga conserva el mismo orden. Haga clic en una fila para abrir el panel de detalle de la actividad.
 
 ![Antes / después](__docs/images/report-before-after-es.png)
 
@@ -382,7 +386,7 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 
 1. Haga clic en la pestaña **Hallazgos** (1). La insignia de la pestaña indica cuántos hay.
 2. Elija el período (2). En el ejemplo, **Últimos 7 días**.
-3. Cada tarjeta (3) enuncia un hecho medido, agrupada por severidad (alta, advertencia, información). Haga clic en **Ver detalle** para abrir el panel de detalle de la actividad.
+3. Cada tarjeta (3) enuncia un hecho medido, agrupada en **Requieren atención**, **Para revisar** e **Informativos**, con una insignia **Alta**, **Advertencia** o **Info**. Haga clic en **Ver detalle** para abrir el panel de detalle de la actividad.
 4. Despliegue **Posibles causas** (4) para ver ideas de qué hacer.
 
 ![Hallazgos](__docs/images/report-findings-es.png)
@@ -393,8 +397,8 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 | Caída en una sección | El alcance de una sección baja 40 puntos o más frente al período anterior de igual duración. |
 | Brecha entre niveles | El tiempo promedio del nivel en riesgo es la mitad o menos que el del nivel de notas altas. |
 | Lectura superficial | En una página o un libro, la mediana del scroll más profundo de los estudiantes queda por debajo del 40%. |
-| Frustración alta | El promedio de clics repetidos más clics sin respuesta por estudiante es 3 o más. |
-| Entrega sin material | El 30% o más de los estudiantes que entregaron una tarea o un cuestionario no habían visto el material ubicado antes en la misma sección. |
+| Frustración alta | El promedio de clics repetidos más clics sin respuesta por estudiante activo es 3 o más, con al menos el tamaño mínimo de grupo de estudiantes activos en la actividad. |
+| Entrega sin material | El 30% o más de los estudiantes que entregaron una tarea o un cuestionario no habían visto, hasta el día de su primera entrega, ninguno de los materiales (archivo, página, URL, libro o carpeta) ubicados antes en la misma sección. |
 | Tendencia antes/después | El alcance de una actividad cambia 20 puntos o más entre los dos períodos de la pestaña Antes / después, y al menos el tamaño mínimo de grupo de estudiantes la abrió en cada uno de los dos períodos. |
 
 Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo. La pestaña Antes / después puede mostrar un cambio de más de 20 puntos sin que aparezca el hallazgo de tendencia: la pestaña cuenta como 0 una actividad que nadie (o casi nadie) abrió en uno de los períodos, mientras que el hallazgo necesita suficientes estudiantes que la abrieron en ambos períodos. "No hay hallazgos para este período." significa que no se cumplió ninguna regla.
@@ -406,7 +410,7 @@ Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo
 
 ![Botones de descarga](__docs/images/report-downloads-es.png)
 
-El archivo coincide con la vista en pantalla e incluye una sección de filtros: período, grupo, nivel de calificación, antigüedad de los datos, tamaño mínimo de grupo, la nota de consentimiento cuando la hay, quién lo exportó y cuándo. Si cambió un filtro sin hacer clic en **Aplicar**, la tarjeta se lo advierte primero. Una descarga nunca calcula nada: si la vista todavía se está preparando, vuelve al reporte con un mensaje para intentarlo en un momento. Cada descarga queda registrada como evento `report_exported`.
+El archivo coincide con la vista en pantalla e incluye una sección de filtros: período, grupo, nivel de calificación, antigüedad de los datos, tamaño mínimo de grupo, la nota de consentimiento cuando la hay, quién lo exportó y cuándo. Si cambió un filtro sin hacer clic en **Aplicar**, la tarjeta se lo advierte primero. Mientras la vista se prepara, los botones quedan desactivados hasta que esté lista. Una descarga nunca calcula nada: si la vista todavía se está preparando, vuelve al reporte con un mensaje para intentarlo en un momento. Cada descarga queda registrada como evento `report_exported`.
 
 ### Actualizar ahora
 
@@ -452,14 +456,14 @@ Jedomi (`local_jedomi`), el asistente de IA del sitio, puede leer el reporte con
 #### Requisitos
 
 - Una versión de Jedomi que tenga su hook de registro de herramientas (`\local_jedomi\hook\tool_registry`). Con él, Jedomi ofrece las siete funciones como herramientas propias en el chat web, sin configurar nada en Jedomi, y las ejecuta sin su tarjeta de confirmación porque declaran que solo leen. El canal de Telegram de Jedomi y sus agentes programados no reciben estas herramientas.
-- Para el botón **Preguntar a Jedomi**, una versión de Jedomi con su módulo `local_jedomi/api`. Sin él, el botón no se muestra y el reporte funciona como antes.
+- Para el botón **Preguntar a Jedomi**, una versión de Jedomi con su API pública (`\local_jedomi\public_api::chat_available()` y el módulo `local_jedomi/api`). Sin él, el botón no se muestra y el reporte funciona como antes.
 - Con un Jedomi anterior, sin el hook, solo se llega a las funciones con la herramienta de servicios web del propio Jedomi: abra los ajustes de Jedomi, pestaña **APIs**, y agréguelas a la lista de cada rol que las debe usar.
 
 #### Activarlo
 
 1. Encienda los ajustes de la pestaña **Análisis con IA** (vea [Pestaña Análisis con IA](#pestaña-análisis-con-ia)). Los administradores del sitio siempre pueden usarlo, aunque los dos ajustes estén apagados.
 2. Verifique que Jedomi ofrezca su chat a los roles que lo deben usar (los ajustes de Jedomi deciden qué roles ven el chat).
-3. Abra el reporte Heatmap de un curso y haga clic en **Preguntar a Jedomi**, en la columna derecha de una pestaña. Jedomi se abre con el prompt sugerido, la pestaña y sus filtros escritos en el campo del mensaje; el usuario puede cambiar el texto antes de enviarlo, y nunca se envía solo. El botón se muestra solo cuando Jedomi ofrece su chat en la página, el usuario puede ver el reporte y el análisis con IA del reporte del curso está permitido.
+3. Abra el reporte Heatmap de un curso y haga clic en **Preguntar a Jedomi**, en la tarjeta **Análisis con IA** al final de la columna derecha (cada pestaña tiene su propia tarjeta). Jedomi se abre con el prompt sugerido, la pestaña y sus filtros escritos en el campo del mensaje; el usuario puede cambiar el texto antes de enviarlo, y nunca se envía solo. El botón se muestra solo cuando Jedomi ofrece su chat en la página, el usuario puede ver el reporte y al menos uno de sus grupos, y el análisis con IA del reporte del curso está permitido. Si Jedomi no se puede abrir, la tarjeta dice "No se pudo abrir Jedomi en esta página. Recargue la página e intente de nuevo."
 
 Qué se le puede pedir:
 
@@ -483,23 +487,23 @@ Jedomi agrega sus propios datos a cada solicitud (la conversación, su mensaje d
 
 #### Cómo responden las funciones
 
-- **Análisis con IA apagado para esa parte del reporte:** "El administrador no habilitó el análisis con IA."
+- **Análisis con IA apagado para esa parte del reporte:** Jedomi no recibe esas funciones como herramientas. Si se llega a ellas con la herramienta de servicios web de Jedomi, responden "El administrador no habilitó el análisis con IA.". Con la vista institucional desactivada, la función institucional responde "La vista institucional está deshabilitada."
 - **Menos estudiantes que el tamaño mínimo de grupo:** "Menos de N estudiantes: el reporte no muestra cifras para esta selección." Vale para el curso y para el grupo elegido en todas las funciones del curso, para los niveles de calificación en el mapa del curso, la comparación y el detalle de una actividad, y para los cursos y subcategorías de la vista institucional.
-- **Un grupo que el usuario no puede ver** (grupos separados): el mismo mensaje del reporte, sin cifras.
+- **Un grupo que el usuario no puede ver** (grupos separados): la función responde por el grupo por defecto del usuario, como el reporte, y agrega un aviso de que el usuario no tiene acceso al grupo pedido. Un usuario que no pertenece a ningún grupo recibe "No pertenece a ningún grupo de este curso, así que no hay datos que pueda ver.", sin cifras.
 - **Datos todavía no preparados:** "Los datos se están preparando. Vuelva a preguntar en un minuto." La primera pregunta sobre un periodo o un grupo nuevo puede recibir esta respuesta mientras el reporte lo prepara en segundo plano. Jedomi no vuelve a preguntar solo: repita la pregunta un minuto después.
-- **Listas largas:** se cortan en 50 filas por defecto (200 como máximo) y la respuesta lo indica.
+- **Listas largas:** las del mapa del curso, los hallazgos y la comparación se cortan en 50 filas por defecto (200 como máximo) y la respuesta lo indica. La función institucional lista los primeros 50 cursos de la categoría.
 - **Vista institucional:** los cursos se listan solo por nombre y nunca se ordenan por un número, y la función le indica al asistente que no ordene docentes.
 
 #### Límites conocidos
 
-- **Hallazgos por nivel de calificación:** `heatmap_get_findings` ignora el filtro de nivel de calificación. Si se le pregunta por "los estudiantes en riesgo", devuelve los hallazgos de todo el grupo o del curso, con la población del grupo, y no oculta un nivel con menos estudiantes que el tamaño mínimo de grupo. El mapa del curso y el detalle de una actividad sí lo ocultan. Hasta que se corrija, no use los hallazgos para preguntar por un nivel de calificación.
+- **Hallazgos por nivel de calificación:** `heatmap_get_findings` calcula los hallazgos sobre todo el grupo o el curso, con la población del grupo. El nivel de calificación solo decide si se incluye el hallazgo de brecha entre niveles, y no se oculta un nivel con menos estudiantes que el tamaño mínimo de grupo. El mapa del curso y el detalle de una actividad sí lo ocultan. Hasta que se corrija, no use los hallazgos para preguntar por un nivel de calificación.
 - **Las herramientas propias de Jedomi no siguen estas reglas.** Para un administrador del sitio (y para los usuarios que pueden actualizar todos los cursos del sitio), Jedomi también puede consultar la base de datos con su propia herramienta de SQL. En una prueba con un administrador del sitio, el pedido de los nombres de los estudiantes que no habían abierto una actividad se respondió con una lista de nombres armada así (con estudiantes que habían rechazado la política de seguimiento, docentes y usuarios de otros cursos), y el pedido de un ranking de docentes se respondió con uno. Con un docente, el control de SQL de Jedomi bloqueó esas consultas. Este plugin no lo puede impedir; se decide en Jedomi.
 - Las respuestas las escribe un modelo de lenguaje. Puede leer mal una cifra (por ejemplo, tomar horas-estudiante activas como horas) o pasar por alto parte de lo que devolvieron las funciones. Verifique las cifras importantes en el reporte.
 - El tamaño mínimo de grupo protege a los grupos pequeños, pero no impide que alguien que sabe exactamente quién está en un grupo saque conclusiones sobre esas personas.
 
 ### Resumen semanal para docentes
 
-Cada lunes entre las 06:00 y las 07:00 (hora del servidor) cada docente recibe una notificación, "Resumen semanal del mapa de calor", con los 3 hallazgos principales de los últimos 7 días de cada curso cuyo reporte abrió en los últimos 14 días. Las semanas sin hallazgos no se envía nada.
+Cada lunes entre las 06:00 y las 07:00 (hora del servidor) cada docente recibe una notificación, "Resumen semanal del mapa de calor", con los 3 hallazgos principales de los últimos 7 días de cada curso cuyo reporte puede ver, si alguien abrió el reporte de ese curso hace poco (dentro de la **Ventana de precálculo de instantáneas**, 14 días por defecto). Las semanas sin hallazgos no se envía nada.
 
 ![Notificación del resumen semanal](__docs/images/digest-notification-es.png)
 
@@ -535,11 +539,11 @@ Los clics comunes no se registran. Nunca registra coordenadas, teclas, texto esc
 
 Las vistas no las registra el tracker. Se leen del registro estándar de Moodle, así que también incluyen vistas anteriores a la instalación del plugin, hasta donde llegue ese registro.
 
-Solo se registra a quien cumple todo esto: tiene sesión iniciada y no es invitado, tiene matrícula activa en el curso, tiene `local/datacurso_heatmap:track`, no tiene `local/datacurso_heatmap:viewreport`, no está usando *Cambiar rol a*, no está en una sesión de *Entrar como* y, con el consentimiento activado, las reglas de consentimiento lo permiten. A los docentes nunca se los registra.
+Solo se registra a quien cumple todo esto: el seguimiento está activado con al menos un tipo de evento, el mapa de calor está disponible en el curso (vea [Pestaña Disponibilidad](#pestaña-disponibilidad)), la actividad es visible para él, tiene sesión iniciada y no es invitado ni usuario suspendido, tiene matrícula activa en el curso, tiene `local/datacurso_heatmap:track`, no tiene `local/datacurso_heatmap:viewreport`, no está usando *Cambiar rol a*, no está en una sesión de *Entrar como* y, con el consentimiento activado, las reglas de consentimiento lo permiten. A los docentes nunca se los registra.
 
 Los eventos se envían en lotes, cada 60 segundos por defecto y cuando el estudiante sale de la página. La entrega no está garantizada: si se cierra el navegador o se corta la red, se pueden perder eventos.
 
-El plugin no hace ninguna llamada de red. Cuando el análisis con IA está encendido y el sitio usa Jedomi, Jedomi envía las respuestas de las funciones de solo lectura del plugin (cifras agregadas y nombres de cursos, secciones, actividades y grupos, nunca datos de un estudiante) al servicio de IA de Datacurso, junto con la conversación. Vea [Privacidad e IA](#privacidad-e-ia).
+El plugin no hace ninguna llamada de red. Cuando el análisis con IA está encendido (los administradores del sitio siempre pueden usarlo) y el sitio usa Jedomi, Jedomi envía las respuestas de las funciones de solo lectura del plugin (cifras agregadas y nombres de cursos, secciones, actividades y grupos, nunca datos de un estudiante) al servicio de IA de Datacurso, junto con la conversación. Vea [Privacidad e IA](#privacidad-e-ia).
 
 ### Privacidad e IA
 
@@ -594,9 +598,9 @@ Se revisan en *Administración del sitio > Servidor > Tareas > Tareas programada
 | Tarea | Programación por defecto | Qué hace |
 |---|---|---|
 | Combinar datos de interacción en agregados diarios | Cada 15 minutos | Combina los eventos nuevos y las vistas nuevas del registro en las tablas diaria y por hora, cierra la ventana de seguimiento de 7 días de los mensajes enviados y prepara el reporte de los cursos vistos hace poco. |
-| Borrar datos vencidos del mapa de calor | Diaria, entre las 03:00 y las 04:00 | Borra los eventos crudos más viejos que la retención, solo cuando ya se combinaron, y los agregados más viejos que la retención de agregados. |
+| Eliminar datos vencidos del mapa de calor | Diaria, entre las 03:00 y las 04:00 | Borra los eventos crudos más viejos que la retención, solo cuando ya se combinaron, y los agregados más viejos que la retención de agregados. También borra los registros de seguimiento más viejos que la retención de agregados, las vistas preparadas de cursos y categorías borrados y las filas viejas de revisión de cursos. Cada ejecución se detiene al llegar al **Tiempo máximo de la limpieza** (5 minutos por defecto) y la siguiente continúa. |
 | Construir la vista institucional | Diaria a las 03:15 | Reconstruye las categorías que un gestor abrió hace poco. |
-| Resumen semanal del mapa de calor para docentes | Lunes, entre las 06:00 y las 07:00 | Envía a cada docente una notificación con los hallazgos principales de los cursos cuyo reporte abrió hace poco. |
+| Resumen semanal del mapa de calor para docentes | Lunes, entre las 06:00 y las 07:00 | Envía a cada docente una notificación con los hallazgos principales de los cursos cuyo reporte puede ver, si alguien abrió el reporte de ese curso hace poco. |
 
 El trabajo más largo continúa en tareas ad hoc, y el botón **Actualizar ahora** encola una ejecución de la agregación. Si el cron se detiene, el reporte sigue mostrando los últimos datos combinados con una antigüedad cada vez mayor, los eventos crudos no se purgan, no sale el resumen semanal y la pestaña Salud de datos avisa que la agregación no se está ejecutando.
 
@@ -608,7 +612,7 @@ El trabajo más largo continúa en tareas ad hoc, y el botón **Actualizar ahora
 - Sin JavaScript no hay datos de tiempo, scroll ni frustración de ese estudiante; las vistas siguen saliendo del registro estándar.
 - Los clics de frustración se detectan dentro de la región principal de la página (`#region-main`). Los temas que quitan esa región no tienen datos de frustración.
 - El tracker no arranca cuando la página de la actividad se carga dentro de un iframe.
-- El análisis con IA necesita Jedomi. Su función de hallazgos todavía no filtra ni oculta los niveles de calificación, las herramientas propias de Jedomi no siguen las reglas de este plugin y Jedomi no conoce la fecha de hoy (vea [Límites conocidos](#límites-conocidos)).
+- El análisis con IA necesita Jedomi. Su función de hallazgos se calcula sobre todo el grupo y todavía no oculta los niveles de calificación pequeños, las herramientas propias de Jedomi no siguen las reglas de este plugin y Jedomi no conoce la fecha de hoy (vea [Límites conocidos](#límites-conocidos)).
 
 ## Desinstalación
 
@@ -618,12 +622,14 @@ El trabajo más largo continúa en tareas ad hoc, y el botón **Actualizar ahora
    ![Desinstalar desde Vista general de extensiones](__docs/images/plugins-overview-uninstall-es.png)
 
 3. Confirme. Moodle elimina las tablas del plugin, así que se borran todos los datos del mapa de calor. Los mensajes ya enviados a estudiantes y docentes quedan en sus mensajes de Moodle.
-4. Si lo instaló a mano, borre también la carpeta del plugin para que Moodle no lo vuelva a instalar.
+4. Borre la carpeta del plugin del servidor (`local/datacurso_heatmap`, o `public/local/datacurso_heatmap` en Moodle 5.1), también si lo instaló con el archivo ZIP, para que Moodle no lo vuelva a instalar.
+
+> **Primero desinstale y después borre la carpeta.** Si se borra la carpeta de un plugin que sigue instalado, sus tareas en segundo plano pendientes se quedan sin código y el cron se detiene en ellas en cada ejecución, así que no corre ninguna tarea en segundo plano del sitio. Si la carpeta ya no está, vuelva a copiar la misma versión, desinstale el plugin desde *Vista general de extensiones* y después borre la carpeta.
 
 ## Más documentación
 
 - [Cómo funciona](docs/how-it-works.es.md): vistas, métricas, privacidad, consentimiento, disponibilidad, exportaciones, el resumen semanal y los mensajes de seguimiento, para administradores y docentes. [In English](docs/how-it-works.md).
-- [Referencia técnica](docs/technical.es.md): fuentes de datos, flujo de datos, tablas, tareas, configuración que afecta la carga y uso de recursos medido, para desarrolladores y administradores de sistemas. [In English](docs/technical.md).
+- [Referencia técnica](docs/technical.es.md): fuentes de datos, flujo de datos, tablas, tareas, configuración que afecta la carga, uso de recursos medido y las funciones que llama el asistente de IA, para desarrolladores y administradores de sistemas. [In English](docs/technical.md).
 - [Modelo de aviso de consentimiento](docs/consent-notice.es.md) y [plantilla de DPIA](docs/dpia-template.es.md).
 
 ## Licencia
