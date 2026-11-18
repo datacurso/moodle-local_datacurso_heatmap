@@ -39,10 +39,13 @@ Feature: Follow-up message to students who did not open an activity and its retu
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
     And I click on "Send a message to the 3 students who have not opened this activity yet" "button"
-    And I should see "Carla Absent" in the "[data-region='intervene-modal']" "css_element"
+    And I should see "Carla Absent" in the "Send follow-up message" "dialogue"
+    And the field "Subject" matches value "Following up on Lectura 1"
     And I set the field "Elena Absent" to "0"
-    When I click on "Send" "button" in the "[data-region='intervene-modal']" "css_element"
-    Then I should see "Sent to 2 student(s)."
+    When I click on "Send" "button" in the "Send follow-up message" "dialogue"
+    Then I should see "Sent to 2 student(s)." in the "Send follow-up message" "dialogue"
+    And I wait until "Send follow-up message" "dialogue" does not exist
+    And I should see "Sent to 2 student(s). You can send again from"
     And I log out
     And I am on the "Lectura 1" "page activity" page logged in as "student3"
     And I log out
@@ -52,3 +55,13 @@ Feature: Follow-up message to students who did not open an activity and its retu
     And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
     And I should see "2 contacted, 1 came back to the activity so far (follow-up open for 7 days)"
     And I should see "Message already sent: you can send again from"
+
+  @MDL-UNIT-033
+  Scenario: The teacher closes the follow-up dialog with the keyboard without sending
+    Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
+    And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
+    And I click on "Send a message to the 3 students who have not opened this activity yet" "button"
+    And I should see "Dario Absent" in the "Send follow-up message" "dialogue"
+    When I press the escape key
+    Then "Send follow-up message" "dialogue" should not exist
+    And "Send a message to the 3 students who have not opened this activity yet" "button" should exist
