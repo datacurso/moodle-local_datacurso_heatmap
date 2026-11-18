@@ -143,7 +143,7 @@ final class config {
      * @var string[] Event types the ingestor and tracker are allowed to record.
      *
      * 'frustration' is a category, not a single event_type value: it covers both
-     * 'rageclick' and 'deadclick' raw events (see {@see \local_datacurso_heatmap\local\ingestor}).
+     * 'rageclick' and 'deadclick' readings (see {@see \local_datacurso_heatmap\local\ingest\reading_validator}).
      */
     public const VALID_TRACK_TYPES = ['scroll', 'time', 'frustration'];
 

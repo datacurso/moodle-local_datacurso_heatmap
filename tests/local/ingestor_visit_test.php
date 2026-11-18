@@ -18,10 +18,10 @@ namespace local_datacurso_heatmap\local;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/../fixtures/visit_fixtures.php');
+require_once(__DIR__ . '/../fixtures/ingestor_fixtures.php');
 
 /**
- * Checks the per-visit summary format sent by the browser tracker.
+ * Checks how the per-visit summaries sent by the browser tracker are stored.
  *
  * Each page visit is stored as one row, keyed by the visit id: its first segment creates the
  * row and every later segment updates it in place. A segment that was already applied (a retry,
@@ -31,75 +31,19 @@ require_once(__DIR__ . '/../fixtures/visit_fixtures.php');
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \local_datacurso_heatmap\local\ingestor
+ * @covers \local_datacurso_heatmap\local\ingest\segment_folder
+ * @covers \local_datacurso_heatmap\local\ingest\chapter_resolver
+ * @covers \local_datacurso_heatmap\local\ingest\visit_store
  */
 final class ingestor_visit_test extends \advanced_testcase {
-    use \local_datacurso_heatmap\visit_fixtures;
-
-    /** @var string Visit id used by the fixtures. */
-    private const VISITID = 'cccccccc-cccc-4ccc-8ccc-000000000001';
-
-    /** @var \stdClass Course fixture. */
-    private \stdClass $course;
-
-    /** @var \stdClass Enrolled student fixture. */
-    private \stdClass $student;
-
-    /** @var \stdClass Activity fixture. */
-    private \stdClass $activity;
+    use \local_datacurso_heatmap\ingestor_fixtures;
 
     /**
      * Set up an enrolled student and a visible activity.
      */
     protected function setUp(): void {
         parent::setUp();
-        $this->resetAfterTest();
-        $generator = $this->getDataGenerator();
-        $this->course = $generator->create_course();
-        $this->student = $generator->create_user();
-        $generator->enrol_user($this->student->id, $this->course->id, 'student');
-        $this->activity = $generator->create_module('page', ['course' => $this->course->id]);
-        $this->setUser($this->student);
-    }
-
-    /**
-     * Build one valid visit summary.
-     *
-     * @param int $seq Segment number within the visit.
-     * @param array $overrides Fields to replace.
-     * @return array
-     */
-    private function visit(int $seq = 1, array $overrides = []): array {
-        return array_replace([
-            'visitid' => self::VISITID,
-            'seq' => $seq,
-            'cmid' => (int) $this->activity->cmid,
-            'seconds' => 40,
-            'scroll' => 75,
-        ], $overrides);
-    }
-
-    /**
-     * Stored rows for the student, oldest first.
-     *
-     * @return \stdClass[]
-     */
-    private function rows(): array {
-        global $DB;
-        return array_values($DB->get_records('local_datacurso_heatmap_logs', ['userid' => $this->student->id], 'id ASC'));
-    }
-
-    /**
-     * Move the student's stored reports back in time, so the elapsed-time cap leaves room for
-     * the next report.
-     *
-     * @param int $seconds How far back.
-     */
-    private function age_reports(int $seconds): void {
-        global $DB;
-        $DB->execute(
-            'UPDATE {local_datacurso_heatmap_logs} SET timemodified = timemodified - :seconds WHERE userid = :userid',
-            ['seconds' => $seconds, 'userid' => $this->student->id]
-        );
+        $this->setup_tracked_student();
     }
 
     /**
@@ -115,8 +59,9 @@ final class ingestor_visit_test extends \advanced_testcase {
         $rows = $this->rows();
         $this->assertCount(1, $rows);
         $row = $rows[0];
-        $this->assertSame(self::VISITID, $row->visitid);
+        $this->assertSame($this->visitid(), $row->visitid);
         $this->assertEquals($this->activity->cmid, $row->cmid);
+        $this->assertEquals($this->course->id, $row->courseid);
         $this->assertEquals(40, $row->seconds);
         $this->assertEquals(75, $row->maxscroll);
         $this->assertEquals(0, $row->rageclicks);
@@ -124,6 +69,43 @@ final class ingestor_visit_test extends \advanced_testcase {
         $this->assertEquals(1, $row->lastseq);
         $this->assertGreaterThanOrEqual($before, (int) $row->timecreated);
         $this->assertEquals($row->timecreated, $row->timemodified);
+    }
+
+    /**
+     * The browser cannot choose the user, the receipt time or anything from the page: extra
+     * fields of a summary are ignored and never stored.
+     *
+     * Case: MDL-UNIT-019.
+     * Case: MDL-INT-005.
+     */
+    public function test_server_owns_identity_and_ignores_extra_fields(): void {
+        $before = time();
+        $visit = $this->visit(1, [
+            'userid' => 999999,
+            'timecreated' => 1,
+            'element_selector' => 'button[data-name="private-name"]',
+        ]);
+
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$visit]));
+
+        $row = $this->rows()[0];
+        $this->assertEquals($this->student->id, $row->userid);
+        $this->assertObjectNotHasProperty('element_selector', $row);
+        $encoded = json_encode($row);
+        $this->assertStringNotContainsString('private-name', $encoded);
+        $this->assertGreaterThanOrEqual($before, (int) $row->timecreated);
+    }
+
+    /**
+     * An upper-case visit id is accepted and stored in lower case.
+     *
+     * Case: MDL-INT-058.
+     */
+    public function test_visit_id_is_stored_in_lower_case(): void {
+        $visitid = strtoupper($this->visitid());
+
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(1, ['visitid' => $visitid])]));
+        $this->assertSame($this->visitid(), $this->rows()[0]->visitid);
     }
 
     /**
@@ -149,6 +131,19 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
+     * A shallower scroll in a later segment never lowers the stored depth.
+     *
+     * Case: MDL-UNIT-016.
+     */
+    public function test_shallower_scroll_keeps_the_deepest(): void {
+        ingestor::save_visits($this->course->id, [$this->visit(1, ['scroll' => 80])]);
+        $this->age_reports(300);
+        ingestor::save_visits($this->course->id, [$this->visit(2, ['scroll' => 20])]);
+
+        $this->assertEquals(80, $this->rows()[0]->maxscroll);
+    }
+
+    /**
      * A resent segment (a retry, or a beacon followed by a resend) changes nothing, while a new
      * segment travelling with it is still applied.
      *
@@ -168,15 +163,27 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
+     * The same segment repeated within one send counts once.
+     *
+     * Case: MDL-INT-058.
+     */
+    public function test_repeated_segment_in_one_send_counts_once(): void {
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(), $this->visit()]));
+
+        $rows = $this->rows();
+        $this->assertCount(1, $rows);
+        $this->assertEquals(40, $rows[0]->seconds);
+    }
+
+    /**
      * Two different visits are two rows.
      *
      * Case: MDL-INT-058.
      */
     public function test_each_visit_is_its_own_row(): void {
-        $other = 'cccccccc-cccc-4ccc-8ccc-000000000002';
         $this->assertSame(2, ingestor::save_visits($this->course->id, [
             $this->visit(),
-            $this->visit(1, ['visitid' => $other, 'cmid' => null]),
+            $this->visit(1, ['visitid' => $this->visitid(2), 'cmid' => null]),
         ]));
         $this->assertCount(2, $this->rows());
     }
@@ -192,16 +199,24 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * A course-page summary (no activity) is accepted.
+     * Course-page summaries (no activity) are stored without an activity.
+     *
+     * Case: MDL-INT-056.
      */
-    public function test_course_level_summary(): void {
-        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(1, ['cmid' => null])]));
-        $row = $this->rows()[0];
-        $this->assertNull($row->cmid);
+    public function test_course_level_summaries(): void {
+        $visits = [
+            $this->visit(1, ['cmid' => null]),
+            $this->visit(1, ['visitid' => $this->visitid(2), 'cmid' => null, 'seconds' => 0, 'scroll' => 0]),
+        ];
+
+        $this->assertSame(2, ingestor::save_visits($this->course->id, $visits));
+        foreach ($this->rows() as $row) {
+            $this->assertNull($row->cmid);
+        }
     }
 
     /**
-     * Segments of one visit must all be about the same page.
+     * A stored visit cannot move to another page.
      *
      * Case: MDL-INT-056.
      */
@@ -212,87 +227,17 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * Malformed summaries are rejected as a whole and nothing is written.
+     * Segments of one visit within one send must name the same page.
      *
-     * Case: MDL-INT-005.
      * Case: MDL-INT-056.
      */
-    public function test_invalid_summaries_are_rejected(): void {
-        $invalid = [
-            ['visitid' => 'not-a-uuid'],
-            ['seq' => 0],
-            ['seq' => '1'],
-            ['seconds' => -1],
-            ['seconds' => 3601],
-            ['seconds' => '40'],
-            ['scroll' => 101],
-            ['scroll' => -1],
-            ['cmid' => 999999],
-            ['frustration' => 'rage'],
-        ];
-        foreach ($invalid as $override) {
-            try {
-                ingestor::save_visits($this->course->id, [$this->visit(2), $this->visit(1, $override)]);
-                $this->fail('Expected rejection for ' . json_encode($override));
-            } catch (\invalid_parameter_exception $exception) {
-                $this->assertCount(0, $this->rows());
-            }
+    public function test_segments_of_one_send_must_share_the_activity(): void {
+        try {
+            ingestor::save_visits($this->course->id, [$this->visit(), $this->visit(2, ['cmid' => null])]);
+            $this->fail('A visit that changes activity was accepted.');
+        } catch (\invalid_parameter_exception $exception) {
+            $this->assertCount(0, $this->rows());
         }
-    }
-
-    /**
-     * A summary without its required fields is rejected.
-     *
-     * Case: MDL-INT-005.
-     */
-    public function test_missing_fields_rejected(): void {
-        $visit = $this->visit();
-        unset($visit['seconds']);
-        $this->expectException(\invalid_parameter_exception::class);
-        ingestor::save_visits($this->course->id, [$visit]);
-    }
-
-    /**
-     * The request carries a bounded list of summaries.
-     *
-     * Case: MDL-INT-005.
-     */
-    public function test_visit_list_limit(): void {
-        $visits = [];
-        for ($seq = 1; $seq <= ingestor::MAX_VISITS + 1; $seq++) {
-            $visits[] = $this->visit($seq);
-        }
-        $this->expectException(\invalid_parameter_exception::class);
-        ingestor::save_visits($this->course->id, $visits);
-    }
-
-    /**
-     * An associative list is rejected and an empty one stores nothing.
-     *
-     * Case: MDL-INT-005.
-     */
-    public function test_list_shape(): void {
-        $this->assertSame(0, ingestor::save_visits($this->course->id, []));
-        $this->expectException(\invalid_parameter_exception::class);
-        ingestor::save_visits($this->course->id, ['visit' => $this->visit()]);
-    }
-
-    /**
-     * The elapsed-time cap applies to visit time: a user's total never exceeds the real time
-     * elapsed since their last report.
-     *
-     * Case: MDL-INT-058.
-     * Case: MDL-UNIT-015.
-     */
-    public function test_summary_time_capped_to_elapsed(): void {
-        global $DB;
-        $this->insert_visit($this->course->id, $this->student->id, ['seconds' => 30, 'timecreated' => time() - 20]);
-        ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 600, 'scroll' => null])]);
-        $stored = (float) $DB->get_field_sql(
-            'SELECT SUM(seconds) FROM {local_datacurso_heatmap_logs} WHERE userid = :userid',
-            ['userid' => $this->student->id]
-        );
-        $this->assertLessThanOrEqual(30 + 20 + ingestor::ELAPSED_GRACE_SECONDS + 2, $stored);
     }
 
     /**
@@ -303,86 +248,31 @@ final class ingestor_visit_test extends \advanced_testcase {
      */
     public function test_frustration_is_dropped_unless_enabled(): void {
         set_config('tracktypes', 'scroll,time', 'local_datacurso_heatmap');
-        $visit = $this->visit(1, ['frustration' => [
-            ['event_type' => 'rageclick', 'value' => 4, 'element_kind' => 'text'],
-        ]]);
+        $visit = $this->visit(1, ['frustration' => [$this->reading('rageclick', 4)]]);
         $this->assertSame(1, ingestor::save_visits($this->course->id, [$visit]));
         $this->assertEquals(0, $this->rows()[0]->rageclicks);
     }
 
     /**
-     * With frustration enabled, the visit row counts its rage and dead clicks.
+     * With frustration enabled, the visit row counts its rage and dead clicks across segments.
      *
      * Case: MDL-INT-056.
      */
     public function test_frustration_counted_when_enabled(): void {
         set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
         $visit = $this->visit(1, ['frustration' => [
-            ['event_type' => 'rageclick', 'value' => 4, 'element_kind' => 'text'],
-            ['event_type' => 'deadclick', 'value' => 1, 'element_kind' => 'image'],
-            ['event_type' => 'deadclick', 'value' => 1, 'element_kind' => 'text'],
+            $this->reading('rageclick', 4, 'button'),
+            $this->reading('deadclick', 1, 'image'),
+            $this->reading('deadclick', 1),
         ]]);
         $this->assertSame(1, ingestor::save_visits($this->course->id, [$visit]));
-        ingestor::save_visits($this->course->id, [$this->visit(2, ['seconds' => 0, 'scroll' => null, 'frustration' => [
-            ['event_type' => 'rageclick', 'value' => 3, 'element_kind' => 'button'],
-        ]])]);
+        $second = $this->visit(2, ['seconds' => 0, 'scroll' => null, 'frustration' => [$this->reading('rageclick', 3)]]);
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$second]));
+
         $row = $this->rows()[0];
         $this->assertEquals(2, $row->rageclicks);
         $this->assertEquals(2, $row->deadclicks);
-    }
-
-    /**
-     * A frustration reading with an unknown kind or too many readings is rejected.
-     *
-     * Case: MDL-INT-056.
-     */
-    public function test_invalid_frustration_rejected(): void {
-        set_config('tracktypes', 'scroll,time,frustration', 'local_datacurso_heatmap');
-        $readings = array_fill(0, ingestor::MAX_VISIT_FRUSTRATION + 1, [
-            'event_type' => 'deadclick', 'value' => 1, 'element_kind' => 'text',
-        ]);
-        $unknown = [['event_type' => 'deadclick', 'value' => 1, 'element_kind' => 'svg-canvas-widget']];
-        foreach ([[['event_type' => 'click', 'value' => 1, 'element_kind' => 'text']], $readings, $unknown] as $frustration) {
-            try {
-                ingestor::save_visits($this->course->id, [$this->visit(1, ['frustration' => $frustration])]);
-                $this->fail('Expected rejection');
-            } catch (\invalid_parameter_exception $exception) {
-                $this->assertCount(0, $this->rows());
-            }
-        }
-    }
-
-    /**
-     * The same access checks as the event format apply: a non-enrolled user is rejected.
-     *
-     * Case: MDL-INT-005.
-     */
-    public function test_non_enrolled_user_rejected(): void {
-        $this->setUser($this->getDataGenerator()->create_user());
-        $this->expectException(\required_capability_exception::class);
-        ingestor::save_visits($this->course->id, [$this->visit()]);
-    }
-
-    /**
-     * The old event format is still accepted, so a browser with the previous script cached keeps
-     * working: each event is stored once, as a one-segment visit keyed by its own event id.
-     *
-     * Case: MDL-UNIT-018.
-     */
-    public function test_event_format_still_accepted(): void {
-        $event = [
-            'eventid' => 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001',
-            'event_type' => 'time',
-            'cmid' => (int) $this->activity->cmid,
-            'value' => 12,
-        ];
-        $this->assertSame(1, ingestor::save_batch($this->course->id, [$event]));
-        $this->assertSame(0, ingestor::save_batch($this->course->id, [$event]));
-        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(1, ['scroll' => null])]));
-        $rows = $this->rows();
-        $this->assertCount(2, $rows);
-        $this->assertSame('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', $rows[0]->visitid);
-        $this->assertEquals(12, $rows[0]->seconds);
+        $this->assertEquals(2, $row->lastseq);
     }
 
     /**
@@ -400,8 +290,7 @@ final class ingestor_visit_test extends \advanced_testcase {
     }
 
     /**
-     * With the "Active time" type unchecked, a visit carrying time is accepted but its time is not
-     * stored.
+     * With the "Active time" type unchecked, a visit carrying time is stored with its scroll only.
      *
      * Case: MDL-INT-003.
      * Case: MDL-UNIT-015.
@@ -409,25 +298,12 @@ final class ingestor_visit_test extends \advanced_testcase {
     public function test_time_is_not_stored_when_the_time_type_is_unchecked(): void {
         set_config('tracktypes', 'scroll', 'local_datacurso_heatmap');
 
-        ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 40, 'scroll' => 60])]);
+        $this->assertSame(1, ingestor::save_visits($this->course->id, [$this->visit(1, ['seconds' => 40, 'scroll' => 60])]));
 
-        foreach ($this->rows() as $row) {
-            $this->assertEquals(0, $row->seconds);
-        }
-    }
-
-    /**
-     * With tracking disabled a visit that still arrives, for example from a tab opened before the
-     * change, is answered as accepted but stores nothing.
-     *
-     * Case: MDL-INT-003.
-     */
-    public function test_visit_is_discarded_while_tracking_is_disabled(): void {
-        set_config('enabled', 0, 'local_datacurso_heatmap');
-
-        ingestor::save_visits($this->course->id, [$this->visit()]);
-
-        $this->assertCount(0, $this->rows());
+        $rows = $this->rows();
+        $this->assertCount(1, $rows);
+        $this->assertEquals(0, $rows[0]->seconds);
+        $this->assertEquals(60, $rows[0]->maxscroll);
     }
 
     /**
@@ -445,10 +321,12 @@ final class ingestor_visit_test extends \advanced_testcase {
         $otherbook = $generator->create_module('book', ['course' => $this->course->id]);
         $foreign = $bookgenerator->create_chapter(['bookid' => $otherbook->id]);
         $visits = [
-            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000011', 'chapterid' => (int) $first->id, 'seconds' => 40],
-            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000012', 'chapterid' => (int) $second->id, 'seconds' => 20],
+            ['visitid' => $this->visitid(11), 'chapterid' => (int) $first->id, 'seconds' => 40],
+            ['visitid' => $this->visitid(12), 'chapterid' => (int) $second->id, 'seconds' => 20],
             // A chapter of another book is never credited to this one.
-            ['visitid' => 'cccccccc-cccc-4ccc-8ccc-000000000013', 'chapterid' => (int) $foreign->id, 'seconds' => 10],
+            ['visitid' => $this->visitid(13), 'chapterid' => (int) $foreign->id, 'seconds' => 10],
+            // A chapter that does not exist is dropped too.
+            ['visitid' => $this->visitid(14), 'chapterid' => 999999, 'seconds' => 10],
         ];
         foreach ($visits as $index => $visit) {
             $visits[$index] = $this->visit(1, $visit + ['cmid' => (int) $book->cmid]);
@@ -456,27 +334,18 @@ final class ingestor_visit_test extends \advanced_testcase {
         // A page that is not a book never carries a chapter.
         $visits[] = $this->visit(1, ['chapterid' => (int) $first->id, 'seconds' => 5]);
 
-        $this->assertSame(4, ingestor::save_visits($this->course->id, $visits));
+        $this->assertSame(5, ingestor::save_visits($this->course->id, $visits));
 
         $chapters = [];
         foreach ($this->rows() as $row) {
             $chapters[$row->visitid] = (int) $row->chapterid;
         }
         $this->assertSame([
-            'cccccccc-cccc-4ccc-8ccc-000000000011' => (int) $first->id,
-            'cccccccc-cccc-4ccc-8ccc-000000000012' => (int) $second->id,
-            'cccccccc-cccc-4ccc-8ccc-000000000013' => 0,
-            self::VISITID => 0,
+            $this->visitid(11) => (int) $first->id,
+            $this->visitid(12) => (int) $second->id,
+            $this->visitid(13) => 0,
+            $this->visitid(14) => 0,
+            $this->visitid() => 0,
         ], $chapters);
-    }
-
-    /**
-     * A chapter that is not a whole number rejects the visit like any other malformed field.
-     *
-     * Case: MDL-INT-041.
-     */
-    public function test_malformed_chapter_is_rejected(): void {
-        $this->expectException(\invalid_parameter_exception::class);
-        ingestor::save_visits($this->course->id, [$this->visit(1, ['chapterid' => '7'])]);
     }
 }
