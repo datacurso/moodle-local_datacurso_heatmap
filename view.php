@@ -238,6 +238,8 @@ $template = [
     'pendingsince' => $pendingsince,
     'calpending' => $caldata['pending'],
     'cmppending' => $cmpdata['pending'],
+    // The compare tab says why there is no comparison (invalid or overlapping custom range).
+    'cmperror' => $cmpdata['raw']['error'],
     'fndpending' => $fnddata['pending'],
     // Report-export security fix: per-tab "not in any group" states (nothing was fetched).
     'mapnoaccess' => $state->group_empty('map'),

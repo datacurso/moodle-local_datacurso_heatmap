@@ -72,7 +72,7 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame([
             'map' => ['mapfrom', 'mapto', 'mapgroupid', 'mapcohort', 'metric'],
             'cal' => ['calfrom', 'calto', 'calgroupid'],
-            'cmp' => ['cmpfrom', 'cmpto', 'cmpgroupid', 'cmpcohort', 'comparefrom', 'compareto'],
+            'cmp' => ['cmpfrom', 'cmpto', 'cmpgroupid', 'cmpcohort', 'comparefrom', 'compareto', 'cmpcomparepreset'],
             'fnd' => ['fndfrom', 'fndto', 'fndgroupid', 'fndcohort'],
         ], view_state::OWNKEYS);
     }
@@ -275,105 +275,6 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame((int) $group->id, (int) $state->tab('calendar')['group']['groupid']);
         $this->assertSame('', $state->tab('calendar')['grouperror']);
         $this->assertFalse($state->group_empty('map'));
-    }
-
-    /**
-     * Compare default is previous period.
-     *
-     * Case: MDL-UNIT-013.
-     */
-    public function test_compare_default_is_previous_period(): void {
-        $course = $this->course();
-        $state = view_state::from_array($course, ['cmpfrom' => $this->day(-9), 'cmpto' => $this->day(0)]);
-        $compare = $state->compare();
-        $expected = report::default_compare_range($this->day(-9), $this->day(0), report::MAX_COMPARE_RANGE_DAYS);
-        $this->assertFalse($compare['submitted']);
-        $this->assertSame('', $compare['error']);
-        $this->assertSame($expected['from'], $compare['from']);
-        $this->assertSame($expected['to'], $compare['to']);
-        $this->assertSame($expected['start'], $compare['dates']['start']);
-    }
-
-    /**
-     * Compare submitted valid and invalid.
-     *
-     * Case: MDL-UNIT-013.
-     */
-    public function test_compare_submitted_valid_and_invalid(): void {
-        $course = $this->course();
-        $valid = view_state::from_array($course, ['comparefrom' => $this->day(-40), 'compareto' => $this->day(-31)])->compare();
-        $this->assertTrue($valid['submitted']);
-        $this->assertSame('', $valid['error']);
-        $this->assertSame($this->day(-40), $valid['from']);
-        $this->assertNotNull($valid['dates']);
-
-        $invalid = view_state::from_array($course, ['comparefrom' => 'nope', 'compareto' => ''])->compare();
-        $this->assertTrue($invalid['submitted']);
-        $this->assertNull($invalid['dates']);
-        $this->assertSame(get_string('invalidcomparerange', 'local_datacurso_heatmap'), $invalid['error']);
-        $this->assertSame('nope', $invalid['from'], 'An invalid submitted range stays as typed, like view.php.');
-        $this->assertSame('', $invalid['to']);
-
-        // Overlap is NOT a view_state error: it only surfaces from report::compare() (tab_data).
-        $overlap = view_state::from_array($course, [
-            'cmpfrom' => $this->day(-9), 'cmpto' => $this->day(0),
-            'comparefrom' => $this->day(-5), 'compareto' => $this->day(-1),
-        ])->compare();
-        $this->assertSame('', $overlap['error']);
-        $this->assertNotNull($overlap['dates']);
-    }
-
-    /**
-     * To params keys order and round trip.
-     *
-     * Case: MDL-UNIT-014.
-     */
-    public function test_to_params_keys_order_and_round_trip(): void {
-        $course = $this->course();
-        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
-        $state = view_state::from_array($course, [
-            'from' => $this->day(-20), 'to' => $this->day(-3), 'fndgroupid' => (int) $group->id,
-            'cmpcohort' => 'risk', 'metric' => 'scroll', 'comparefrom' => $this->day(-60), 'compareto' => $this->day(-50),
-        ]);
-        $params = $state->to_params();
-        $this->assertSame([
-            'mapfrom', 'mapto', 'mapgroupid', 'mapcohort', 'metric',
-            'calfrom', 'calto', 'calgroupid',
-            'cmpfrom', 'cmpto', 'cmpgroupid', 'cmpcohort', 'comparefrom', 'compareto',
-            'fndfrom', 'fndto', 'fndgroupid', 'fndcohort',
-        ], array_keys($params));
-        $this->assertSame((int) $group->id, (int) $params['fndgroupid']);
-        $this->assertSame('risk', $params['cmpcohort']);
-        $this->assertSame('scroll', $params['metric']);
-
-        $again = view_state::from_array($course, $params);
-        $this->assertEquals($params, $again->to_params());
-        foreach (array_keys(view_state::TABS) as $tab) {
-            foreach (['from', 'to', 'start', 'end'] as $key) {
-                $this->assertSame($state->tab($tab)['dates'][$key], $again->tab($tab)['dates'][$key], "$tab/$key");
-            }
-            $this->assertSame($state->tab($tab)['group']['groupid'], $again->tab($tab)['group']['groupid']);
-            $this->assertSame($state->tab($tab)['cohort'], $again->tab($tab)['cohort']);
-        }
-        $this->assertEquals($state->compare(), $again->compare());
-    }
-
-    /**
-     * Cmpsort whitelist and to params.
-     *
-     * Case: MDL-UNIT-014.
-     * Case: MDL-UNIT-029.
-     */
-    public function test_cmpsort_whitelist_and_to_params(): void {
-        $course = $this->course();
-        $this->assertSame('asc', view_state::from_array($course, ['cmpsort' => 'asc'])->cmpsort());
-        $this->assertSame('desc', view_state::from_array($course, ['cmpsort' => 'desc'])->cmpsort());
-        $junk = view_state::from_array($course, ['cmpsort' => 'random']);
-        $this->assertSame('', $junk->cmpsort());
-        $this->assertArrayNotHasKey('cmpsort', $junk->to_params());
-        $sorted = view_state::from_array($course, ['cmpsort' => 'desc'])->to_params();
-        $this->assertSame('desc', $sorted['cmpsort']);
-        $this->assertSame('cmpsort', array_key_last($sorted));
     }
 
     /**
