@@ -33,7 +33,7 @@ Este documento es para desarrolladores y administradores de sistemas. Describe l
 - el módulo es visible para el usuario y no se está borrando,
 - el control de consentimiento permite al usuario (`consent::is_consented()`).
 
-El servidor pasa `courseid`, `cmid`, `chapterid` (en la página de un libro, el capítulo en pantalla: el de la dirección de la página o el primer capítulo visible con el que abre el libro; 0 en las demás), `userid` (solo para identificar la copia en el navegador que se describe abajo), `sesskey`, la URL del endpoint, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php`).
+El servidor pasa `courseid`, `cmid`, `chapterid` (en la página de un libro, el capítulo en pantalla: el de la dirección de la página o el primer capítulo visible con el que abre el libro; 0 en las demás), `userid` (solo para identificar la copia en el navegador que se describe abajo), `sesskey`, `interval` (intervalo de envío en ms), `idle` (tiempo de inactividad en ms) y `types` (`lib.php`).
 
 **Qué registra** (`amd/src/tracker.js`): un resumen por visita a la página, nunca una fila por gesto. Los clics no se registran.
 
@@ -49,33 +49,34 @@ El servidor pasa `courseid`, `cmid`, `chapterid` (en la página de un libro, el 
 
 Sin el tipo `frustration`, el tracker no tiene ningún escuchador de clics. La frustración solo corre si existe la columna `element_kind` (`classes/local/config.php`, `frustration_schema_ready()`).
 
-**Cuándo envía.** En `visibilitychange` a oculto y en `pagehide` envía con `navigator.sendBeacon`, y si eso falla usa `fetch` con `keepalive`. Mientras la página sigue abierta, cada intervalo de envío corre un envío de respaldo, solo si se midió algo nuevo. Lo medido desde el último envío se cierra en un segmento; un segmento ya transmitido no vuelve a cambiar y se reenvía igual hasta que el servidor lo confirma, así que los reintentos se guardan una sola vez. Como máximo 20 segmentos esperan confirmación; mientras la red sigue fallando, el tiempo nuevo se suma al segmento más reciente que todavía no se transmitió. Al salir de la página se envían todos los segmentos pendientes en una sola solicitud. Una respuesta 400, 401, 403 o 413 descarta los segmentos, y 401 o 403 además detienen el tracker en esa página.
+**Cuándo envía.** Mientras la página sigue abierta, cada intervalo de envío corre un envío de respaldo, solo si se midió algo nuevo; llama al servicio web con `core/ajax` (`amd/src/local/tracker/repository.js`). En `visibilitychange` a oculto y en `pagehide` envía la misma llamada a `lib/ajax/service.php` con `fetch` y `keepalive`, porque una solicitud de `core/ajax` no sobrevive a la página; si el navegador rechaza la solicitud con `keepalive`, `navigator.sendBeacon` lleva el mismo cuerpo. Lo medido desde el último envío se cierra en un segmento; un segmento ya transmitido no vuelve a cambiar y se reenvía igual hasta que el servidor lo confirma, así que los reintentos se guardan una sola vez. Como máximo 20 segmentos esperan confirmación; mientras la red sigue fallando, el tiempo nuevo se suma al segmento más reciente que todavía no se transmitió. Al salir de la página se envían todos los segmentos pendientes en una sola solicitud. Una respuesta `invalidparameter` descarta los segmentos. Una respuesta de inicio de sesión, clave de sesión, permiso, disponibilidad o consentimiento (`servicerequireslogin`, `requireloginerror`, `invalidsesskey`, `nopermissions`, `errornotavailable`, `errornoconsent`, `servicenotavailable`) los descarta y además detiene el tracker en esa página. Cualquier otra respuesta (error de red, `errorbusy`, `errorratelimit`, un error de base de datos) los conserva para el siguiente envío.
 
 **Resúmenes sin enviar en el navegador.** Los segmentos pendientes también se guardan en `localStorage`, con la clave `local_datacurso_heatmap/pending/<userid>/<courseid>/<visitid>`, y se borran cuando el servidor los confirma. Si se sale de la página mientras el navegador indica que no hay conexión, no se intenta el beacon y los segmentos quedan guardados. La siguiente visita del mismo usuario al mismo curso los envía enseguida, con su id de visita y número de segmento originales, así que un beacon que sí llegó no se cuenta dos veces. Las entradas de más de 7 días, las mal formadas y las de otros usuarios o cursos nunca se envían; si el almacenamiento está bloqueado, lleno o en modo privado, solo se pierde esta protección. Lo guardado es el propio resumen: id de visita, segmento, actividad, segundos, scroll y, si está activada, las lecturas de frustración. El tiempo enviado después de un nuevo inicio de sesión se sigue recortando al tiempo real transcurrido desde el último informe de tiempo del usuario, así que el tiempo de una visita de una sesión anterior puede perderse en parte o del todo; su scroll se conserva.
 
-**Carga.** Un POST con codificación de formulario a `ajax/save_batch.php` con tres campos:
+**Carga.** Una llamada a la función de servicio web `local_datacurso_heatmap_save_visits`, tal como la envía `core/ajax`: un POST de JSON a `lib/ajax/service.php?sesskey=<sesskey>&info=local_datacurso_heatmap_save_visits&nosessionupdate=true`.
 
 ```
-courseid=<int>
-sesskey=<string>
-visits=[{"visitid":"<uuid v4>","seq":1,"cmid":123,"seconds":42,"scroll":87}, ...]
+[{"index":0,"methodname":"local_datacurso_heatmap_save_visits",
+  "args":{"courseid":<int>,"visits":"[{\"visitid\":\"<uuid v4>\",\"seq\":1,\"cmid\":123,\"seconds\":42,\"scroll\":87}, ...]"}}]
 ```
 
-No se envía ningún id de usuario. El endpoint sigue aceptando el campo `events`, con un evento por gesto, que envían las versiones anteriores del tracker, para que un navegador con el script anterior en caché siga funcionando.
+Los resúmenes viajan como un solo texto JSON (`visits`), así el ingestor valida los tipos exactos que envió el navegador. El envío al salir usa el mismo cuerpo; con `fetch` se envía como `application/json` y con `sendBeacon` como texto plano, que todos los navegadores aceptan para un beacon (`service.php` lee el cuerpo tal cual en los dos casos). `nosessionupdate` evita que un envío en segundo plano extienda la sesión, y que `core/ajax` lleve la página a la pantalla de inicio de sesión cuando la sesión terminó. No se envía ningún id de usuario.
 
-**Controles del servidor** (`ajax/save_batch.php`, `classes/local/ingestor.php`):
+**Controles del servidor** (`classes/external/save_visits.php`, `classes/local/visit_payload.php`, `classes/local/ingestor.php`). La función está declarada en `db/services.php` como función AJAX de tipo `write`, con `loginrequired` y `readonlysession`:
 
-1. Solo POST, si no 405. `Content-Length` mayor a 65536 bytes, 413.
-2. `require_login`, `require_sesskey` y después `ingestor::require_tracking_access()`: no es el curso del sitio, sesión iniciada, no invitado, no "Acceder como", sin cambio de rol, no suspendido ni borrado, matriculación activa, tiene `track` y no tiene `viewreport`.
-3. El campo `visits` (o `events`) puede tener como máximo 32768 bytes y tiene que ser un arreglo JSON.
-4. Se libera el bloqueo de sesión.
+1. `lib/ajax/service.php` verifica que haya sesión iniciada y la clave de sesión (`external_api::call_external_function()`), y valida los parámetros (`courseid` entero, `visits` texto).
+2. `validate_context()` sobre el contexto del curso hace el inicio de sesión en el curso, y después `ingestor::require_tracking_access()`: no es el curso del sitio, sesión iniciada, no invitado, no "Acceder como", sin cambio de rol, no suspendido ni borrado, matriculación activa, tiene `track` y no tiene `viewreport`.
+3. `visits` puede tener como máximo 32768 bytes y tiene que ser un arreglo JSON (`visit_payload::decode()`); si no, `invalidparameter`.
+4. Se libera el bloqueo de sesión (`\core\session\manager::write_close()`). Con `$CFG->enable_read_only_sessions` activado, `readonlysession` hace que la solicitud nunca tome el bloqueo.
 5. Como máximo 20 resúmenes (`ingestor::MAX_VISITS`), o 100 eventos en el formato anterior. Se valida cada resumen (id de visita UUID, segmento entero positivo, segundos de 0 a 3600, scroll numérico o nulo, como máximo 20 lecturas de frustración) y se convierte en lecturas validadas (tiempo, scroll y frustración) de esa visita y segmento; un evento del formato anterior es una visita de un solo segmento con su propio id de evento. Si el seguimiento está deshabilitado, la solicitud se ignora y se devuelve 0. Después, disponibilidad del curso y luego consentimiento.
 6. Se valida cada lectura: id UUID, tipo conocido, valor numérico finito, un `cmid` nulo o que sea un módulo visible del curso que no se esté borrando, `element_kind` solo en lecturas de frustración y solo de la lista cerrada (se valida, no se guarda). Rangos de valor: click 1, scroll 0 a 100, time 0,01 a 3600, rageclick 3 a 50, deadclick 1. Un resumen o evento inválido rechaza toda la solicitud; los segmentos de una visita deben indicar la misma actividad.
 7. Las lecturas de un tipo que el administrador deshabilitó se descartan, y también los clics, que ya no son un tipo registrado.
 8. Un bloqueo por usuario con 2 segundos de espera. La fila de la visita se busca por `(userid, visitid)`; los segmentos iguales o anteriores a su `lastseq` se omiten, así que un segmento reenviado no cambia nada. El tiempo informado se recorta al tiempo real transcurrido desde el último informe de tiempo del usuario, y el límite cuenta las filas de visita del usuario actualizadas en los últimos 60 segundos.
 9. En una transacción, una visita nueva se inserta y una existente se actualiza en su lugar (suma el tiempo, conserva el scroll más profundo, suma la frustración y mueve `lastseq` y `timemodified`). El servidor pone `courseid`, `userid`, `timecreated` y `timemodified`.
 
-Respuesta: `{"success":true,"accepted":N}`, donde N cuenta las filas de visita creadas o actualizadas. Errores: 400 `invalidbatch`, 403 `accessdenied` (sin motivo), 429 `retrylater` con `Retry-After: 20` si el bloqueo está ocupado o se superó el límite, 500 `savefailed`.
+Respuesta: `{"accepted":N}`, donde N cuenta las filas de visita creadas o actualizadas. Los errores llegan como excepciones de `service.php` con su código: `invalidparameter` para una lista mal formada, `servicerequireslogin`, `invalidsesskey`, `requireloginerror` o `nopermissions` para el acceso, `errornotavailable` y `errornoconsent`, `errorbusy` si el bloqueo está ocupado y `errorratelimit` si se superó el límite.
+
+**Endpoint obsoleto.** `ajax/save_batch.php` (un POST con codificación de formulario de `courseid`, `sesskey` y `visits`, o el anterior `events`) sigue aceptando resúmenes durante una versión, para que una página abierta antes de la actualización, cuyo tracker todavía envía ahí, no pierda su visita. Hace los mismos controles y responde `{"success":true,"accepted":N}` o 400 `invalidbatch`, 403 `accessdenied`, 429 `retrylater` (`Retry-After: 20`), 500 `savefailed`. Se quitará en la próxima versión.
 
 ### (b) El log estándar de Moodle
 
@@ -112,7 +113,7 @@ El hallazgo "entregó sin ver el material" lee las primeras entregas de `{assign
 
 ```mermaid
 flowchart TD
-    B["Tracker del navegador<br/>amd/src/tracker.js"] -->|"POST en cada intervalo,<br/>sendBeacon al salir"| S["ajax/save_batch.php<br/>ingestor"]
+    B["Tracker del navegador<br/>amd/src/tracker.js"] -->|"core/ajax en cada intervalo,<br/>keepalive o beacon al salir"| S["servicio web save_visits<br/>ingestor"]
     S --> L[("local_datacurso_heatmap_logs<br/>una fila por visita")]
     LS[("logstore_standard_log<br/>course_module viewed")] --> A
     L --> A["aggregate_task cada 15 min<br/>aggregator::run<br/>marcas de agua, margen 300 s"]
@@ -313,7 +314,7 @@ Derivado del código:
 
 - Con el intervalo por defecto de 60 s, cada página de actividad abierta envía **como máximo una solicitud de respaldo por minuto**, y solo si se midió algo nuevo, más una al salir de la página u ocultarla. Una visita más corta que el intervalo envía una sola solicitud, al salir.
 - Sin interacción, el tiempo deja de sumar después del tiempo de inactividad, así que una página abandonada deja de enviar.
-- Los tests verifican una solicitud por envío de respaldo, un beacon al ocultar la página y una solicitud con todos los segmentos pendientes al salir (`tests/js/tracker_test.cjs`).
+- Los tests verifican una solicitud por envío de respaldo, una solicitud con `keepalive` (o un beacon) al ocultar la página y una solicitud con todos los segmentos pendientes al salir (`tests/js/tracker_test.cjs`).
 
 Esto no se observó en un navegador real.
 
@@ -346,7 +347,7 @@ El código PHP del plugin no hace llamadas de red salientes. Una búsqueda en to
 
 El asistente de IA Jedomi (`local_jedomi`) puede llamar a las funciones de servicio web de solo lectura cuando está instalado y los ajustes de IA lo permiten. Jedomi envía sus respuestas, con la conversación, al servicio de IA de Datacurso a través de `aiprovider_datacurso` y declara esa ubicación externa en su propia Privacy API. Heatmap no envía nada por su cuenta.
 
-El JavaScript solo llama al código de servidor del propio plugin. El reporte usa sus funciones de servicio web a través de `core/ajax`: `local_datacurso_heatmap_request_refresh`, `_get_refresh_status` y `_get_snapshot_status`. El tracker envía a `ajax/save_batch.php` y el diálogo de seguimiento a `ajax/get_recipients.php` y `ajax/send_intervention.php`, con URLs armadas por el servidor. Los seguimientos también están disponibles como `_get_intervention_recipients` y `_send_intervention`.
+El JavaScript solo llama al código de servidor del propio plugin. El reporte usa sus funciones de servicio web a través de `core/ajax`: `local_datacurso_heatmap_request_refresh`, `_get_refresh_status` y `_get_snapshot_status`. El tracker envía sus resúmenes de visita al servicio web `local_datacurso_heatmap_save_visits` a través de `lib/ajax/service.php` de Moodle (`ajax/save_batch.php` se mantiene una versión más, obsoleto). El diálogo de seguimiento envía a `ajax/get_recipients.php` y `ajax/send_intervention.php`, con URLs armadas por el servidor; los seguimientos también están disponibles como `_get_intervention_recipients` y `_send_intervention`.
 
 Los mensajes de seguimiento y el resumen semanal se entregan a `message_send()` de Moodle. Que salgan del servidor, por ejemplo por correo, depende de la configuración de mensajería del sitio, no del plugin.
 

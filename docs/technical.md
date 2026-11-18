@@ -33,7 +33,7 @@ This document is for developers and system administrators. It describes version 
 - the course module is visible to the user and not being deleted,
 - the consent gate allows the user (`consent::is_consented()`).
 
-The server passes `courseid`, `cmid`, `chapterid` (on a book page, the chapter on screen: the one in the page address, or the first visible chapter the book opens on; 0 elsewhere), `userid` (only to key the browser-side copy described below), `sesskey`, the endpoint URL, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php`).
+The server passes `courseid`, `cmid`, `chapterid` (on a book page, the chapter on screen: the one in the page address, or the first visible chapter the book opens on; 0 elsewhere), `userid` (only to key the browser-side copy described below), `sesskey`, `interval` (flush interval in ms), `idle` (idle timeout in ms) and `types` (`lib.php`).
 
 **What it records** (`amd/src/tracker.js`): one summary per page visit, never a row per gesture. Clicks are not recorded.
 
@@ -49,33 +49,34 @@ The server passes `courseid`, `cmid`, `chapterid` (on a book page, the chapter o
 
 Without the `frustration` type the tracker has no click listener at all. Frustration only runs when the `element_kind` column exists (`classes/local/config.php`, `frustration_schema_ready()`).
 
-**When it sends.** On `visibilitychange` to hidden and on `pagehide` it sends with `navigator.sendBeacon`, falling back to `fetch` with `keepalive`. While the page stays open, a backup send runs every flush interval, only when something new was measured. Measurements since the last send are sealed into a segment; a segment that was transmitted is never changed again and is resent unchanged until the server acknowledges it, so retries are stored once. At most 20 segments wait for acknowledgement; while the network keeps failing, new time goes into the newest untransmitted segment. Leaving the page sends every waiting segment in one request. A response of 400, 401, 403 or 413 drops the segments, and 401 or 403 also stops the tracker for that page.
+**When it sends.** While the page stays open, a backup send runs every flush interval, only when something new was measured; it calls the web service through `core/ajax` (`amd/src/local/tracker/repository.js`). On `visibilitychange` to hidden and on `pagehide` it posts the same call to `lib/ajax/service.php` with `fetch` and `keepalive`, because `core/ajax` requests do not outlive the page; when the browser refuses the keepalive request, `navigator.sendBeacon` carries the same body. Measurements since the last send are sealed into a segment; a segment that was transmitted is never changed again and is resent unchanged until the server acknowledges it, so retries are stored once. At most 20 segments wait for acknowledgement; while the network keeps failing, new time goes into the newest untransmitted segment. Leaving the page sends every waiting segment in one request. An `invalidparameter` answer drops the segments. A login, session key, permission, availability or consent answer (`servicerequireslogin`, `requireloginerror`, `invalidsesskey`, `nopermissions`, `errornotavailable`, `errornoconsent`, `servicenotavailable`) drops them and stops the tracker for that page. Any other answer (network error, `errorbusy`, `errorratelimit`, a database error) keeps them for the next send.
 
 **Unsent summaries in the browser.** Waiting segments are also kept in `localStorage`, under `local_datacurso_heatmap/pending/<userid>/<courseid>/<visitid>`, and removed once acknowledged. When the page is left while the browser reports being offline, no beacon is attempted and the segments stay stored. The next visit by the same user to the same course sends them right away, with their original visit id and segment number, so a beacon that did arrive is not counted twice. Entries older than 7 days, malformed entries and entries of other users or courses are never sent; storage that is blocked, full or in private mode only loses this safety net. The stored data is the summary itself: visit id, segment, activity, seconds, scroll and, if enabled, frustration readings. Time sent after a new login is still trimmed to the real time elapsed since the user's last time report, so time from a visit in an earlier session can be partly or fully dropped; its scroll is kept.
 
-**Payload.** A form-encoded POST to `ajax/save_batch.php` with three fields:
+**Payload.** One call of the web service function `local_datacurso_heatmap_save_visits`, as `core/ajax` sends it: a POST of JSON to `lib/ajax/service.php?sesskey=<sesskey>&info=local_datacurso_heatmap_save_visits&nosessionupdate=true`.
 
 ```
-courseid=<int>
-sesskey=<string>
-visits=[{"visitid":"<uuid v4>","seq":1,"cmid":123,"seconds":42,"scroll":87}, ...]
+[{"index":0,"methodname":"local_datacurso_heatmap_save_visits",
+  "args":{"courseid":<int>,"visits":"[{\"visitid\":\"<uuid v4>\",\"seq\":1,\"cmid\":123,\"seconds\":42,\"scroll\":87}, ...]"}}]
 ```
 
-No user id is sent. The endpoint still accepts the per-gesture `events` field sent by earlier tracker versions, so a browser with the previous script cached keeps working.
+The summaries travel as one JSON text (`visits`), so the ingestor checks the exact types the browser sent. The exit send uses the same body; with `fetch` it is sent as `application/json`, and with `sendBeacon` as plain text, which every browser accepts for a beacon (`service.php` reads the raw body either way). `nosessionupdate` keeps a background send from extending the session, and from `core/ajax` sending the page to the login screen when the session has ended. No user id is sent.
 
-**Server checks** (`ajax/save_batch.php`, `classes/local/ingestor.php`):
+**Server checks** (`classes/external/save_visits.php`, `classes/local/visit_payload.php`, `classes/local/ingestor.php`). The function is declared in `db/services.php` as an AJAX `write` function with `loginrequired` and `readonlysession`:
 
-1. POST only, else 405. `Content-Length` over 65536 bytes, 413.
-2. `require_login`, `require_sesskey`, then `ingestor::require_tracking_access()`: not the site course, logged in, not a guest, not "Log in as", not role-switched, not suspended or deleted, active enrolment, holds `track`, does not hold `viewreport`.
-3. The `visits` (or `events`) field may be at most 32768 bytes and must be a JSON array.
-4. The session lock is released.
+1. `lib/ajax/service.php` checks that the user is logged in and the session key (`external_api::call_external_function()`), and validates the parameters (`courseid` integer, `visits` text).
+2. `validate_context()` on the course context runs the course login, then `ingestor::require_tracking_access()`: not the site course, logged in, not a guest, not "Log in as", not role-switched, not suspended or deleted, active enrolment, holds `track`, does not hold `viewreport`.
+3. `visits` may be at most 32768 bytes and must be a JSON array (`visit_payload::decode()`), else `invalidparameter`.
+4. The session lock is released (`\core\session\manager::write_close()`). With `$CFG->enable_read_only_sessions` on, `readonlysession` means the request never takes the lock.
 5. At most 20 summaries (`ingestor::MAX_VISITS`), or 100 events in the older format. Each summary is checked (UUID visit id, positive integer segment, seconds 0 to 3600, numeric scroll or null, at most 20 frustration readings) and expanded into checked readings (time, scroll and frustration) of that visit and segment; an older-format event is a one-segment visit keyed by its own event id. If tracking is disabled the request is ignored and 0 is returned. Then course availability, then consent.
 6. Each reading is validated: UUID id, known type, numeric finite value, a `cmid` that is null or a visible, not-being-deleted module of the course, `element_kind` only on frustration readings and only from the closed list (checked, not stored). Value ranges: click 1, scroll 0 to 100, time 0.01 to 3600, rageclick 3 to 50, deadclick 1. One invalid summary or event rejects the whole request; segments of one visit must name the same activity.
 7. Readings of a type the administrator disabled are dropped, and so are clicks, which are no longer a track type.
 8. A per-user lock with a 2 second wait. The visit row is looked up by `(userid, visitid)`; segments at or below its `lastseq` are skipped, so a resent segment changes nothing. Reported time is trimmed to the real time elapsed since the user's last time report, and the rate limit counts the user's visit rows updated in the last 60 seconds.
 9. In one transaction, a new visit is inserted and an existing one is updated in place (time added, deepest scroll kept, frustration counts added, `lastseq` and `timemodified` moved). The server sets `courseid`, `userid`, `timecreated` and `timemodified`.
 
-Response: `{"success":true,"accepted":N}`, where N counts the visit rows created or updated. Errors: 400 `invalidbatch`, 403 `accessdenied` (no reason given), 429 `retrylater` with `Retry-After: 20` for a busy lock or the rate limit, 500 `savefailed`.
+Response: `{"accepted":N}`, where N counts the visit rows created or updated. Errors come back as `service.php` exceptions with their error code: `invalidparameter` for a malformed list, `servicerequireslogin`, `invalidsesskey`, `requireloginerror` or `nopermissions` for access, `errornotavailable` and `errornoconsent`, `errorbusy` for a busy lock and `errorratelimit` for the rate limit.
+
+**Deprecated endpoint.** `ajax/save_batch.php` (a form-encoded POST of `courseid`, `sesskey` and `visits`, or the older `events`) still accepts summaries for one release, so a page opened before the upgrade, whose tracker still posts there, does not lose its visit. It runs the same checks and answers `{"success":true,"accepted":N}` or 400 `invalidbatch`, 403 `accessdenied`, 429 `retrylater` (`Retry-After: 20`), 500 `savefailed`. It will be removed in the next release.
 
 ### (b) Moodle's standard log
 
@@ -112,7 +113,7 @@ The "submitted without material" finding reads first submissions from `{assign_s
 
 ```mermaid
 flowchart TD
-    B["Browser tracker<br/>amd/src/tracker.js"] -->|"POST every flush interval,<br/>sendBeacon on leave"| S["ajax/save_batch.php<br/>ingestor"]
+    B["Browser tracker<br/>amd/src/tracker.js"] -->|"core/ajax every flush interval,<br/>keepalive or beacon on leave"| S["save_visits web service<br/>ingestor"]
     S --> L[("local_datacurso_heatmap_logs<br/>one row per visit")]
     LS[("logstore_standard_log<br/>course_module viewed")] --> A
     L --> A["aggregate_task every 15 min<br/>aggregator::run<br/>watermarks, 300 s margin"]
@@ -313,7 +314,7 @@ Derived from the code:
 
 - With the default flush interval of 60 s, each open activity page sends **at most one backup request per minute**, and only when something new was measured, plus one on leaving or hiding the page. A visit shorter than the interval sends a single request, on leaving.
 - With no interaction, time stops accruing after the idle timeout, so a page left open stops sending.
-- The tests check one request per backup tick, one beacon on hide and one request carrying every pending segment on leaving (`tests/js/tracker_test.cjs`).
+- The tests check one request per backup tick, one keepalive request (or beacon) on hide and one request carrying every pending segment on leaving (`tests/js/tracker_test.cjs`).
 
 This was not observed in a real browser.
 
@@ -346,7 +347,7 @@ The plugin's PHP code makes no outbound network calls. A search of every PHP fil
 
 The read-only web service functions can be called by the AI assistant Jedomi (`local_jedomi`), when it is installed and the AI settings allow it. Jedomi sends their answers, with the conversation, to the Datacurso AI service through `aiprovider_datacurso` and declares that external location in its own Privacy API. Heatmap does not send anything itself.
 
-The JavaScript calls only the plugin's own server code. The report uses its web service functions through `core/ajax`: `local_datacurso_heatmap_request_refresh`, `_get_refresh_status` and `_get_snapshot_status`. The tracker posts to `ajax/save_batch.php` and the follow-up dialog to `ajax/get_recipients.php` and `ajax/send_intervention.php`, with URLs built by the server. The follow-ups are also available as `_get_intervention_recipients` and `_send_intervention`.
+The JavaScript calls only the plugin's own server code. The report uses its web service functions through `core/ajax`: `local_datacurso_heatmap_request_refresh`, `_get_refresh_status` and `_get_snapshot_status`. The tracker sends its visit summaries to the `local_datacurso_heatmap_save_visits` web service through Moodle's `lib/ajax/service.php` (`ajax/save_batch.php` stays for one release, deprecated). The follow-up dialog posts to `ajax/get_recipients.php` and `ajax/send_intervention.php`, with URLs built by the server; the follow-ups are also available as `_get_intervention_recipients` and `_send_intervention`.
 
 Follow-up messages and the weekly summary are handed to Moodle's `message_send()`. Whether they leave the server, for example by email, depends on the site's messaging configuration, not on the plugin.
 
