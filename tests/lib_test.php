@@ -86,6 +86,11 @@ final class lib_test extends \advanced_testcase {
         // The user id only keys the browser-side copy of unsent summaries; it is never sent back.
         $code = $PAGE->requires->get_end_code();
         $this->assertStringContainsString('"userid":' . (int) $USER->id, $code);
+
+        // The tracker sends to the save visits web service, never to the deprecated endpoint.
+        $this->assertStringContainsString('"sesskey":"' . sesskey() . '"', $code);
+        $this->assertStringNotContainsString('endpoint', $code);
+        $this->assertStringNotContainsString('save_batch.php', $code);
     }
 
     /**
