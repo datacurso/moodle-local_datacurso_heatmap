@@ -95,8 +95,8 @@ function tabFormFixture() {
     // The compare tab's own second "Comparar con" chip group -- same
     // interaction as the period chips, but its own `data-region` names so it can coexist with the
     // period group in the SAME form (see amd/src/filters.js's `wirePresetGroup()`).
-    const compareFromInput = {value: ''};
-    const compareToInput = {value: '', focus() { compareToInput.focused = true; }, focused: false};
+    const compareFromInput = {value: '', disabled: false};
+    const compareToInput = {value: '', disabled: false, focus() { compareToInput.focused = true; }, focused: false};
     const compareCustomRange = {hidden: true};
     const comparePresetRadios = [
         makeControl('previous', {from: '2026-08-13', to: '2026-09-11'}),
@@ -104,7 +104,9 @@ function tabFormFixture() {
     ];
 
     const form = {
-        requestSubmit() { requestSubmitCalls.push(true); },
+        requestSubmit() {
+            requestSubmitCalls.push({comparedisabled: [compareFromInput.disabled, compareToInput.disabled]});
+        },
         // The export guard's own `wireExportGuard()` (report-export change) attaches a 'submit'
         // listener to every tab's own form; this fixture's own tests exercise none of that path
         // (see tests/js/export_guard_test.cjs instead), so a no-op stub is enough to let `init()`
@@ -343,6 +345,40 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(fx.compareToInput.value, '2026-09-11');
         assert.equal(fx.requestSubmitCalls.length, 1);
         assert.equal(fx.compareCustomRange.hidden, true);
+    });
+
+    test(`${implementation}: "Previous period" never sends the compare-with dates: both inputs are ` +
+        'disabled (not validated, not submitted) when it is chosen', () => {
+        const fx = tabFormFixture();
+        loadTabForm(fx).init();
+        fx.comparePresetRadios[1].fire('change');
+        fx.comparePresetRadios[0].fire('change');
+        assert.equal(fx.requestSubmitCalls.length, 1);
+        assert.deepEqual(fx.requestSubmitCalls[0].comparedisabled, [true, true]);
+    });
+
+    test(`${implementation}: "Custom" enables the compare-with inputs again`, () => {
+        const fx = tabFormFixture();
+        fx.comparePresetRadios[0].checked = true;
+        loadTabForm(fx).init();
+        fx.comparePresetRadios[1].fire('change');
+        assert.equal(fx.compareFromInput.disabled, false);
+        assert.equal(fx.compareToInput.disabled, false);
+    });
+
+    test(`${implementation}: on load, the compare-with inputs are disabled only while "Previous ` +
+        'period" is the checked choice', () => {
+        const previous = tabFormFixture();
+        previous.comparePresetRadios[0].checked = true;
+        loadTabForm(previous).init();
+        assert.equal(previous.compareFromInput.disabled, true);
+        assert.equal(previous.compareToInput.disabled, true);
+
+        const custom = tabFormFixture();
+        custom.comparePresetRadios[1].checked = true;
+        loadTabForm(custom).init();
+        assert.equal(custom.compareFromInput.disabled, false);
+        assert.equal(custom.compareToInput.disabled, false);
     });
 
     test(`${implementation}: selecting "Personalizado" in the compare-with group reveals its own ` +

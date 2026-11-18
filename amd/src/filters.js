@@ -113,11 +113,42 @@ const initMetricSelect = root => {
 };
 
 /**
+ * Enable or disable a group's own custom date inputs. A disabled input is neither validated nor
+ * submitted, so a fixed preset never sends (or is blocked by) dates it does not use.
+ *
+ * @param {Array} inputs The group's from/to inputs (missing ones are null).
+ * @param {boolean} enabled Whether the inputs take part in the form.
+ */
+const setCustomInputsEnabled = (inputs, enabled) => {
+    inputs.forEach(input => {
+        if (input) {
+            input.disabled = !enabled;
+        }
+    });
+};
+
+/**
+ * The value of the checked radio in a group, or '' when none is checked.
+ *
+ * @param {Array} radios The group's radios.
+ * @return {string}
+ */
+const checkedValue = radios => {
+    const checked = radios.find(radio => radio.checked);
+    if (!checked) {
+        return '';
+    }
+    return checked.value;
+};
+
+/**
  * Wire ONE preset-chip radio group (the compare tab's own second "Comparar
  * con" chip row -- "Período anterior"/"Personalizado"). Picking the fixed preset fills the (now
- * hidden) from/to inputs from that chip's own `data-from`/`data-to` and submits immediately;
- * picking the group's own "custom" value only reveals the custom date-range fields, never auto-
- * submits -- the teacher still has to type a range and press "Comparar".
+ * hidden) from/to inputs from that chip's own `data-from`/`data-to`, disables them and submits
+ * immediately (the server takes the preset, never those dates); picking the group's own "custom"
+ * value only enables and reveals the custom date-range fields, never auto-submits -- the teacher
+ * still has to type a range and press "Comparar". On load, the inputs start disabled while a fixed
+ * preset is the checked choice.
  *
  * @param {Element} form One tab's own `[data-region="tab-filters-form"]` element.
  * @param {Object} regions `{radios, from, to, customRange}` `data-region` names for this group's
@@ -132,10 +163,16 @@ const wirePresetGroup = (form, regions, submit) => {
     const fromInput = form.querySelector(`[data-region="${regions.from}"]`);
     const toInput = form.querySelector(`[data-region="${regions.to}"]`);
     const customRange = form.querySelector(`[data-region="${regions.customRange}"]`);
+    const inputs = [fromInput, toInput];
+    const initial = checkedValue(radios);
+    if (initial !== '' && initial !== 'custom') {
+        setCustomInputsEnabled(inputs, false);
+    }
 
     radios.forEach(radio => {
         radio.addEventListener('change', () => {
             if (radio.value === 'custom') {
+                setCustomInputsEnabled(inputs, true);
                 if (customRange) {
                     customRange.hidden = false;
                 }
@@ -153,6 +190,7 @@ const wirePresetGroup = (form, regions, submit) => {
             if (toInput) {
                 toInput.value = radio.dataset.to || '';
             }
+            setCustomInputsEnabled(inputs, false);
             submit();
         });
     });
