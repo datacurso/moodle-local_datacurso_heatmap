@@ -222,11 +222,20 @@ final class daily_merge_test extends \advanced_testcase {
         $DB->insert_record('local_datacurso_heatmap_daily', (object) ['courseid' => $courseid, 'cmid' => 77,
             'chapterid' => 0, 'userid' => 2, 'day' => $day, 'views' => 11]);
 
+        // The number of reads does not depend on the number of users. It is not always 1: the
+        // PostgreSQL driver reads a recordset through a cursor, which counts as several reads.
+        $single = [];
+        daily_merge::add($single, $courseid, 0, 1, $day, ['views' => 1]);
+        $before = $DB->perf_get_reads();
+        daily_merge::existing_rows($single);
+        $onereads = $DB->perf_get_reads() - $before;
+
         $before = $DB->perf_get_reads();
         $existing = daily_merge::existing_rows($deltas);
         $reads = $DB->perf_get_reads() - $before;
 
-        $this->assertSame(1, $reads);
+        $this->assertSame($onereads, $reads);
+        $this->assertLessThanOrEqual(3, $reads);
         $this->assertSame(["$courseid|0|0|1|$day", "$courseid|0|0|600|$day"], array_keys($existing));
         $this->assertSame([], daily_merge::existing_rows([]));
     }
