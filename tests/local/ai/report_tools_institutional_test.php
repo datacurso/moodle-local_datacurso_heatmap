@@ -79,6 +79,7 @@ final class report_tools_institutional_test extends \advanced_testcase {
 
         $this->assertTrue($answer['enabled']);
         $this->assertFalse($answer['pending']);
+        $this->assertSame(['pending' => false], $answer['meta'], 'A ready answer tells the assistant not to ask again.');
         $names = array_column($answer['courses'], 'name');
         $this->assertSame(['Algebra', 'Botany', 'Zoology'], $names, 'Courses are listed by name, never by a number.');
         $botany = $answer['courses'][1];
@@ -120,6 +121,7 @@ final class report_tools_institutional_test extends \advanced_testcase {
         $answer = report_tools::institutional_summary((int) $category->id);
 
         $this->assertTrue($answer['pending']);
+        $this->assertSame(['pending' => true], $answer['meta'], 'The assistant retries on meta.pending, as for the course tools.');
         $this->assertContains('pending', $answer['notices']);
         $this->assertSame([], $answer['courses']);
         $this->assertNull($answer['kpis']['participationpct']);
@@ -133,6 +135,7 @@ final class report_tools_institutional_test extends \advanced_testcase {
         $answer = report_tools::institutional_summary((int) $category->id);
 
         $this->assertFalse($answer['enabled']);
+        $this->assertSame(['pending' => false], $answer['meta'], 'A disabled view is not worth asking again.');
         $this->assertContains('disabled', $answer['notices']);
         $this->assertSame([], $answer['courses']);
     }

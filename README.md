@@ -472,7 +472,7 @@ What you can ask:
 - At what hours and on which days students are most active.
 - For a category (institutional view): participation, average reach, courses by status and activities with low reach by type.
 
-Give exact dates ("from 1 to 31 October"): Jedomi does not receive the current date, so a relative period such as "last month" can be read as a month of another year.
+Recent Jedomi versions receive the current date in the user's time zone, so relative periods such as "last month" are read against today. With an older Jedomi, give exact dates ("from 1 to 31 October").
 
 #### What the AI receives from this plugin
 
@@ -491,7 +491,7 @@ Jedomi adds its own data to each request (the conversation, its system message w
 - **Fewer students than the minimum group size:** "Fewer than N students: the report shows no figures for this selection." It applies to the course and to the selected group in every course function, to the grade levels in the course map, the findings, the comparison and the activity detail, and to the courses and subcategories of the institutional view.
 - **A group the user cannot see** (separate groups): the function answers for the user's default group instead, as the report does, and adds a notice that the user does not have access to the requested group. A user who belongs to no group gets "You are not a member of any group in this course, so there is no data you can view.", with no figures.
 - **Findings for one grade level:** the findings computed over every student of the group are listed too, as in the Findings tab, and each finding says whether it was computed over the grade level or over all the students of the group.
-- **Data not prepared yet:** "The data is being prepared. Ask again in a minute." The first question about a new period or group can get this answer while the report prepares it in the background. Jedomi does not ask again by itself: repeat the question a minute later.
+- **Data not prepared yet:** "The data is being prepared. Ask again in a minute." The first question about a new period or group can get this answer while the report prepares it in the background. Every function marks this answer with `meta.pending`, and a Jedomi version that supports it runs the function again by itself a few times (up to about 30 seconds) before answering; if the data is still not ready, Jedomi says it will be ready in about a minute. With an older Jedomi, repeat the question a minute later.
 - **Long lists** of the course map, the findings and the comparison are cut at 50 rows by default (200 at most), and the answer says so. The institutional function lists the first 50 courses of the category.
 - **Institutional view:** courses are listed by name only and never ordered by a number, and the function tells the assistant not to rank teachers.
 
@@ -612,7 +612,7 @@ Longer work continues in ad hoc tasks, and the **Refresh now** button queues one
 - Without JavaScript there are no time, scroll or frustration data for that student; views still come from the standard log.
 - Frustration clicks are detected inside the page's main region (`#region-main`). Themes that remove that region get no frustration data.
 - The tracker does not start when the activity page is loaded inside an iframe.
-- The AI analysis needs Jedomi. Jedomi's own tools are not bound by this plugin's rules, and Jedomi does not know the current date (see [Known limits](#known-limits)).
+- The AI analysis needs Jedomi. Jedomi's own tools are not bound by this plugin's rules (see [Known limits](#known-limits)).
 
 ## Uninstalling
 

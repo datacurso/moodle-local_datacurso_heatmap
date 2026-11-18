@@ -44,6 +44,7 @@
 
 ### Fixed
 
+- The institutional summary for the AI assistant now says in `meta.pending` that its figures are still being prepared, as the course answers do, so Jedomi asks again instead of answering without figures; the root `pending` field stays
 - In the before/after tab, changing the period with "Previous period" selected compares with the period right before the new one: before, the old comparison dates were still sent as a custom range, overlapped the new period and left the tab empty. "Custom" uses the typed dates as before, old links that carry comparison dates keep working as a custom range, and choosing "Previous period" after a custom range is no longer blocked by the custom date limits
 - When the comparison cannot run (an invalid or overlapping custom range), the before/after tab shows the error message instead of an empty panel
 - The "Ask Jedomi" card is back where the former AI analysis card was, at the end of the right-hand column with its same layout, instead of flush against the download card

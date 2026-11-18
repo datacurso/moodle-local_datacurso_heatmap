@@ -70,6 +70,10 @@ final class get_institutional_summary extends external_api {
         $percent = fn(string $what): external_value => structures::nullable_float($what
             . ', percent; null when there are too few students');
         return new external_single_structure([
+            'meta' => new external_single_structure([
+                'pending' => new external_value(PARAM_BOOL, 'True while the figures are being prepared: ask again in a '
+                    . 'minute'),
+            ], 'State of the answer, as in the meta part of the course answers'),
             'categoryid' => new external_value(PARAM_INT, 'Category id; 0 is the whole site'),
             'categoryname' => new external_value(PARAM_TEXT, 'Category name'),
             'enabled' => new external_value(PARAM_BOOL, 'Whether the institutional view is on'),
