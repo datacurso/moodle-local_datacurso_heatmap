@@ -25,8 +25,6 @@
     {
         "freshnesstext": "Updated 3 minutes ago.",
         "freshnessstale": false,
-        "refreshurl": "/local/datacurso_heatmap/ajax/refresh.php",
-        "sesskey": "example",
         "courseid": 2,
         "legenddirection": "better",
         "legendworse": false,
@@ -43,7 +41,7 @@
         <div class="local-datacurso-heatmap-freshness" data-region="freshness">
             <span data-region="freshness-text">{{freshnesstext}}</span>
             <button type="button" class="btn btn-outline-secondary btn-sm" data-region="refresh-button"
-                data-endpoint="{{refreshurl}}" data-sesskey="{{sesskey}}" data-courseid="{{courseid}}">
+                data-courseid="{{courseid}}">
                 {{#str}}refreshnow, local_datacurso_heatmap{{/str}}
             </button>
             <span class="small text-muted" data-region="refresh-status" role="status" aria-live="polite"></span>

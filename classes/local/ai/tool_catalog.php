@@ -25,7 +25,8 @@ use core_external\external_value;
 use local_datacurso_heatmap\local\availability;
 
 /**
- * The Heatmap tools an AI assistant can register: one per read-only web service function.
+ * The Heatmap tools an AI assistant can register: one per read-only report analysis function.
+ * The functions of the report page (refresh, polls, follow-ups) are never tools.
  *
  * Nothing here depends on the assistant. Each tool is built from its function's own declaration
  * (`db/services.php` for the description and the capability, `execute_parameters()` for the JSON
@@ -40,6 +41,17 @@ use local_datacurso_heatmap\local\availability;
 final class tool_catalog {
     /** @var string Prefix of every web service function of the plugin. */
     private const FUNCTION_PREFIX = 'local_datacurso_heatmap_';
+
+    /** @var string[] Functions offered as tools, in the order of `db/services.php`. */
+    private const TOOL_FUNCTIONS = [
+        'local_datacurso_heatmap_get_report_overview',
+        'local_datacurso_heatmap_get_course_map',
+        'local_datacurso_heatmap_get_findings',
+        'local_datacurso_heatmap_compare_periods',
+        'local_datacurso_heatmap_get_activity_calendar',
+        'local_datacurso_heatmap_get_activity_detail',
+        'local_datacurso_heatmap_get_institutional_summary',
+    ];
 
     /** @var string Prefix of every tool name. */
     private const TOOL_PREFIX = 'heatmap_';
@@ -206,14 +218,15 @@ final class tool_catalog {
     }
 
     /**
-     * The function declarations of `db/services.php`.
+     * The declarations of `db/services.php` of the functions offered as tools.
      *
      * @return array Function name => declaration.
      */
     private static function declared_functions(): array {
         $functions = [];
         include(__DIR__ . '/../../../db/services.php');
-        return $functions;
+        $tools = array_flip(self::TOOL_FUNCTIONS);
+        return array_intersect_key($functions, $tools);
     }
 
     /**

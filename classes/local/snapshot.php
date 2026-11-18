@@ -360,7 +360,7 @@ final class snapshot {
     }
 
     /**
-     * Poll status for one or more full viewkeys (ajax/snapshot_status.php).
+     * Poll status for one or more full viewkeys (the get_snapshot_status web service).
      *
      * fix/pending-inline: a MISSING key (never built at all) gets ONE inline build attempt, right
      * here, before answering not-ready -- reusing the exact same compute_guard-bounded single-key
