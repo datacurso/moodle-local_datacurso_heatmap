@@ -347,7 +347,7 @@ The plugin's PHP code makes no outbound network calls. A search of every PHP fil
 
 The read-only web service functions can be called by the AI assistant Jedomi (`local_jedomi`), when it is installed and the AI settings allow it. Jedomi sends their answers, with the conversation, to the Datacurso AI service through `aiprovider_datacurso` and declares that external location in its own Privacy API. Heatmap does not send anything itself.
 
-The JavaScript calls only the plugin's own server code. The report uses its web service functions through `core/ajax`: `local_datacurso_heatmap_request_refresh`, `_get_refresh_status` and `_get_snapshot_status`. The tracker sends its visit summaries to the `local_datacurso_heatmap_save_visits` web service through Moodle's `lib/ajax/service.php` (`ajax/save_batch.php` stays for one release, deprecated). The follow-up dialog posts to `ajax/get_recipients.php` and `ajax/send_intervention.php`, with URLs built by the server; the follow-ups are also available as `_get_intervention_recipients` and `_send_intervention`.
+The JavaScript calls only the plugin's own server code. The report uses its web service functions through `core/ajax`: `local_datacurso_heatmap_request_refresh`, `_get_refresh_status` and `_get_snapshot_status`, and the follow-up dialog `_get_intervention_recipients` and `_send_intervention`. The tracker sends its visit summaries to the `local_datacurso_heatmap_save_visits` web service through Moodle's `lib/ajax/service.php` (`ajax/save_batch.php` stays for one release, deprecated).
 
 Follow-up messages and the weekly summary are handed to Moodle's `message_send()`. Whether they leave the server, for example by email, depends on the site's messaging configuration, not on the plugin.
 

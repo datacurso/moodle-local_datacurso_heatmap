@@ -26,7 +26,7 @@ namespace local_datacurso_heatmap;
  * request against a plain script inside the same process (this is the same constraint already
  * documented in {@see save_batch_guard_test}). There is no
  * request/response harness in this plugin (or in core PHPUnit) that lets a test issue a real HTTP
- * GET against ajax/get_recipients.php and read back a status code, so instead this test inspects
+ * GET against ajax/save_batch.php and read back a status code, so instead this test inspects
  * the source text directly and asserts:
  *  - `require_once(... config.php)` now runs before the method check (so phpcs no longer sees a
  *    global-state change ahead of the Moodle bootstrap), and
@@ -47,9 +47,7 @@ final class ajax_method_guard_order_test extends \advanced_testcase {
      */
     public static function endpoint_provider(): array {
         return [
-            'get_recipients' => ['get_recipients.php'],
             'save_batch' => ['save_batch.php'],
-            'send_intervention' => ['send_intervention.php'],
         ];
     }
 

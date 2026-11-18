@@ -30,7 +30,7 @@ const TEXTS = ['modaltitle', 'sendaction', 'loaderror', 'norecipients', 'sending
 const SEND_ERROR = 'intervention:senderror';
 const TOO_MANY_RECIPIENTS = 'toomanyinterventionrecipients';
 
-/** String keys of the error codes the send endpoint can answer with. */
+/** String keys of the error codes the send function can answer with. */
 const ERRORS = {
     interventioncooldown: 'intervention:errorcooldown',
     toomanyinterventionstoday: 'intervention:errortoomanytoday',
@@ -90,17 +90,40 @@ export const loadTexts = async() => {
 };
 
 /**
+ * The result of a web service call that answered.
+ *
+ * @param {Object} data The function's data.
+ * @return {Object} {ok, data, errorcode}.
+ */
+export const answered = data => ({ok: true, data: data || {}, errorcode: ''});
+
+/**
+ * The result of a web service call that was refused or could not reach the server.
+ *
+ * @param {*} exception core/ajax rejection: the function's exception, with its error code, or a
+ *     network error without one.
+ * @return {Object} {ok, data, errorcode}.
+ */
+export const refused = exception => {
+    let errorcode = '';
+    if (exception && typeof exception.errorcode === 'string') {
+        errorcode = exception.errorcode;
+    }
+    return {ok: false, data: {}, errorcode};
+};
+
+/**
  * Whether a server answer is a success.
  *
- * @param {?Object} result {ok, payload}, or null when the request failed.
+ * @param {Object} result {ok, data, errorcode}.
  * @return {boolean}
  */
-export const succeeded = result => Boolean(result && result.ok && result.payload && result.payload.success);
+export const succeeded = result => Boolean(result && result.ok);
 
 /**
  * Template context of the dialog body for the recipients answer.
  *
- * @param {?Object} result {ok, payload}, or null when the request failed.
+ * @param {Object} result {ok, data, errorcode}.
  * @param {Object} texts Dialog texts.
  * @return {Object} Template context.
  */
@@ -108,7 +131,7 @@ export const recipientsContext = (result, texts) => {
     if (!succeeded(result)) {
         return {status: texts.loaderror, hasrecipients: false};
     }
-    const payload = result.payload;
+    const payload = result.data;
     const recipients = payload.recipients || [];
     if (!recipients.length) {
         return {status: texts.norecipients, hasrecipients: false};
@@ -125,12 +148,12 @@ export const recipientsContext = (result, texts) => {
 /**
  * The text for a failed send: the specific one for a known error code, the generic one otherwise.
  *
- * @param {?Object} result {ok, payload}, or null when the request failed.
+ * @param {Object} result {ok, data, errorcode}.
  * @param {Object} reqcontext Request context, with the recipient limit of one send.
  * @return {Promise<string>}
  */
 export const errorText = (result, reqcontext) => {
-    const code = (result && result.payload && result.payload.errorcode) || '';
+    const code = result.errorcode;
     const key = ERRORS[code] || SEND_ERROR;
     if (code === TOO_MANY_RECIPIENTS) {
         return getString(key, COMPONENT, reqcontext.maxrecipients);

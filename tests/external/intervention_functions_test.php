@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\external;
 
 use core_external\external_api;
+use local_datacurso_heatmap\local\intervention;
 use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 
@@ -327,5 +328,22 @@ final class intervention_functions_test extends \advanced_testcase {
 
         $this->assertSame('accessdenied', $this->refusal(fn() => $this->send())->errorcode);
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_interventions'));
+    }
+
+    /**
+     * The send function lets through exactly the documented limits and message errors, each with
+     * its own message, so the follow-up dialog can tell the teacher what to change.
+     *
+     * Case: MDL-CTR-002.
+     * Case: MDL-UNIT-034.
+     */
+    public function test_send_client_codes_are_the_documented_ones(): void {
+        $this->assertEqualsCanonicalizing([
+            'interventioncooldown', 'toomanyinterventionstoday', 'toomanyinterventionrecipients',
+            'nointerventionrecipients', 'invalidinterventionmessage', 'interventionmessagetoolong',
+        ], intervention::CLIENT_ERRORCODES);
+        foreach (intervention::CLIENT_ERRORCODES as $code) {
+            $this->assertTrue(get_string_manager()->string_exists($code, 'local_datacurso_heatmap'), $code);
+        }
     }
 }

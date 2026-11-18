@@ -33,7 +33,9 @@ import ModalEvents from 'core/modal_events';
 import Notification from 'core/notification';
 import Templates from 'core/templates';
 import Selectors from './local/intervention_modal/selectors';
-import {readIsland, loadTexts, recipientsContext, succeeded, errorText} from './local/intervention_modal/content';
+import {
+    readIsland, loadTexts, recipientsContext, answered, refused, succeeded, errorText,
+} from './local/intervention_modal/content';
 import {fetchRecipients, sendIntervention} from './local/intervention_modal/requests';
 
 const TEMPLATE = 'local_datacurso_heatmap/intervention_recipients';
@@ -55,7 +57,7 @@ const valueOf = checkbox => checkbox.value;
 class FollowUpDialog {
     /**
      * @param {Element} root Report root element.
-     * @param {Object} reqcontext Report filters, endpoints, session key and limits.
+     * @param {Object} reqcontext Report filters, permission and limits.
      */
     constructor(root, reqcontext) {
         this.root = root;
@@ -155,17 +157,18 @@ class FollowUpDialog {
     }
 
     /**
-     * Run one server request; a network or decoding failure becomes null.
+     * Run one web service call; a refusal or a network failure becomes a failed result.
      *
      * @param {Function} requester fetchRecipients or sendIntervention.
      * @param {Object} message Message to send, for sendIntervention.
-     * @return {Promise<?Object>} {ok, payload}, or null.
+     * @return {Promise<Object>} {ok, data, errorcode}.
      */
     async request(requester, message) {
         try {
-            return await requester(this.reqcontext, this.current, message);
+            const data = await requester(this.reqcontext, this.current, message);
+            return answered(data);
         } catch (exception) {
-            return null;
+            return refused(exception);
         }
     }
 
@@ -287,7 +290,7 @@ class FollowUpDialog {
         };
         const result = await this.request(sendIntervention, message);
         if (succeeded(result)) {
-            this.confirm(modal, result.payload);
+            this.confirm(modal, result.data);
             return;
         }
         const text = await errorText(result, this.reqcontext);
@@ -300,7 +303,7 @@ class FollowUpDialog {
      * Confirm the send, tell the report and close the dialog shortly after.
      *
      * @param {Object} modal The dialog.
-     * @param {Object} payload Server answer: {sent, nextallowedtext}.
+     * @param {Object} payload Answer of the send function: {sent, nextallowedtext}.
      */
     confirm(modal, payload) {
         const sent = payload.sent || 0;
