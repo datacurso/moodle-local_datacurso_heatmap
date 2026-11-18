@@ -61,7 +61,9 @@ final class institutional_tool {
     }
 
     /**
-     * The answer without figures: category, state and notices.
+     * The answer without figures: category, state and notices. `meta.pending` carries the same
+     * flag as the root `pending`, where the course answers keep it, so the assistant asks again
+     * while the figures are being prepared.
      *
      * @param array $data {@see institutional_page::export_for_template()} result.
      * @return array
@@ -79,6 +81,7 @@ final class institutional_tool {
             $message = get_string('ai:pending', 'local_datacurso_heatmap');
         }
         return [
+            'meta' => ['pending' => $pending],
             'categoryid' => (int) $data['categoryid'],
             'categoryname' => (string) $data['categoryname'],
             'enabled' => $enabled,

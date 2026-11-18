@@ -220,6 +220,9 @@ final class report_functions_test extends \externallib_advanced_testcase {
         $answer = get_institutional_summary::execute((int) $category->id);
         $this->assert_declared(get_institutional_summary::execute_returns(), $answer, 'institutional');
         $this->assertTrue($answer['pending']);
+        $this->assertTrue($answer['meta']['pending']);
+        $cleaned = external_api::clean_returnvalue(get_institutional_summary::execute_returns(), $answer);
+        $this->assertTrue($cleaned['meta']['pending'], 'The web service keeps meta.pending for Jedomi.');
     }
 
     public function test_jedomi_runs_the_functions_as_the_teacher_and_the_administrator(): void {
