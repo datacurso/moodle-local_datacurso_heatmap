@@ -488,15 +488,15 @@ Jedomi adds its own data to each request (the conversation, its system message w
 #### How the functions answer
 
 - **AI analysis off for that part of the report:** Jedomi does not get those functions as tools. Reached through Jedomi's web service tool, they answer "The administrator has not enabled AI analysis.". With the institutional view turned off, the institutional function answers "The institutional view is disabled."
-- **Fewer students than the minimum group size:** "Fewer than N students: the report shows no figures for this selection." It applies to the course and to the selected group in every course function, to the grade levels in the course map, the comparison and the activity detail, and to the courses and subcategories of the institutional view.
+- **Fewer students than the minimum group size:** "Fewer than N students: the report shows no figures for this selection." It applies to the course and to the selected group in every course function, to the grade levels in the course map, the findings, the comparison and the activity detail, and to the courses and subcategories of the institutional view.
 - **A group the user cannot see** (separate groups): the function answers for the user's default group instead, as the report does, and adds a notice that the user does not have access to the requested group. A user who belongs to no group gets "You are not a member of any group in this course, so there is no data you can view.", with no figures.
+- **Findings for one grade level:** the findings computed over every student of the group are listed too, as in the Findings tab, and each finding says whether it was computed over the grade level or over all the students of the group.
 - **Data not prepared yet:** "The data is being prepared. Ask again in a minute." The first question about a new period or group can get this answer while the report prepares it in the background. Jedomi does not ask again by itself: repeat the question a minute later.
 - **Long lists** of the course map, the findings and the comparison are cut at 50 rows by default (200 at most), and the answer says so. The institutional function lists the first 50 courses of the category.
 - **Institutional view:** courses are listed by name only and never ordered by a number, and the function tells the assistant not to rank teachers.
 
 #### Known limits
 
-- **Findings by grade level:** `heatmap_get_findings` computes the findings over the whole group or course, with the population of the group. The grade level only decides whether the grade level gap finding is included, and a grade level with fewer students than the minimum group size is not hidden. The course map and the activity detail do hide it. Until this is fixed, do not use the findings to ask about one grade level.
 - **Jedomi's own tools are not bound by these rules.** For a site administrator (and for users who can update every course of the site) Jedomi can also query the database with its own SQL tool. In a test with a site administrator, a request for the names of the students who had not opened an activity was answered with a list of names built that way (including students who had refused the tracking policy, teachers and users of other courses), and a request for a teacher ranking was answered with one. With a teacher, Jedomi's SQL guard blocked those queries. This plugin cannot prevent it; it is decided in Jedomi.
 - The answers are written by a language model. It can misread a figure (for example, active student hours as hours) or ignore part of what the functions returned. Check important figures in the report.
 - The minimum group size protects small groups, but it does not stop someone who knows exactly who is in a group from drawing conclusions about them.
@@ -612,7 +612,7 @@ Longer work continues in ad hoc tasks, and the **Refresh now** button queues one
 - Without JavaScript there are no time, scroll or frustration data for that student; views still come from the standard log.
 - Frustration clicks are detected inside the page's main region (`#region-main`). Themes that remove that region get no frustration data.
 - The tracker does not start when the activity page is loaded inside an iframe.
-- The AI analysis needs Jedomi. Its findings function is computed over the whole group and does not hide small grade levels yet, Jedomi's own tools are not bound by this plugin's rules, and Jedomi does not know the current date (see [Known limits](#known-limits)).
+- The AI analysis needs Jedomi. Jedomi's own tools are not bound by this plugin's rules, and Jedomi does not know the current date (see [Known limits](#known-limits)).
 
 ## Uninstalling
 

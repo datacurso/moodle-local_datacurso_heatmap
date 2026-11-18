@@ -130,7 +130,8 @@ final class structures {
             'notices' => new external_multiple_structure(new external_value(PARAM_ALPHANUMEXT, 'Notice code: pending, '
                 . 'suppressed, noaccess (no group to see), consentexcluded, invaliddates, invalidgroup, rangeclamped '
                 . '(period cut to the longest allowed), logstorepartial, truncated, invalidmetric, invalidcomparerange, '
-                . 'previouspending')),
+                . 'previouspending, allstudentsfindings (a grade level was asked for and some findings were computed '
+                . 'over every student of the group or course, see each finding scope)')),
         ], 'Which course, period, group and grade level the answer is about, and why figures may be missing');
     }
 
@@ -174,6 +175,8 @@ final class structures {
             'sectionid' => self::nullable_int('Section id of a section finding; null otherwise'),
             'section' => new external_value(PARAM_TEXT, 'Section name of a section finding; empty otherwise'),
             'cohort' => new external_value(PARAM_ALPHA, 'Grade level it is about (high or risk); empty for all'),
+            'scope' => new external_value(PARAM_ALPHA, 'Whom it was computed over: allstudents (every student of the '
+                . 'group or course, even when a grade level was asked for) or gradelevel (only the grade level in cohort)'),
             'metric' => new external_value(PARAM_ALPHA, 'Measured figure: alcance (reach percent), tiempo (seconds), '
                 . 'scroll (percent), frustracion (events per student), material (percent)'),
             'value' => new external_value(PARAM_FLOAT, 'Measured value'),

@@ -488,15 +488,15 @@ Jedomi agrega sus propios datos a cada solicitud (la conversación, su mensaje d
 #### Cómo responden las funciones
 
 - **Análisis con IA apagado para esa parte del reporte:** Jedomi no recibe esas funciones como herramientas. Si se llega a ellas con la herramienta de servicios web de Jedomi, responden "El administrador no habilitó el análisis con IA.". Con la vista institucional desactivada, la función institucional responde "La vista institucional está deshabilitada."
-- **Menos estudiantes que el tamaño mínimo de grupo:** "Menos de N estudiantes: el reporte no muestra cifras para esta selección." Vale para el curso y para el grupo elegido en todas las funciones del curso, para los niveles de calificación en el mapa del curso, la comparación y el detalle de una actividad, y para los cursos y subcategorías de la vista institucional.
+- **Menos estudiantes que el tamaño mínimo de grupo:** "Menos de N estudiantes: el reporte no muestra cifras para esta selección." Vale para el curso y para el grupo elegido en todas las funciones del curso, para los niveles de calificación en el mapa del curso, los hallazgos, la comparación y el detalle de una actividad, y para los cursos y subcategorías de la vista institucional.
 - **Un grupo que el usuario no puede ver** (grupos separados): la función responde por el grupo por defecto del usuario, como el reporte, y agrega un aviso de que el usuario no tiene acceso al grupo pedido. Un usuario que no pertenece a ningún grupo recibe "No pertenece a ningún grupo de este curso, así que no hay datos que pueda ver.", sin cifras.
+- **Hallazgos de un nivel de calificación:** también se listan los hallazgos calculados sobre todos los estudiantes del grupo, como en la pestaña Hallazgos, y cada hallazgo indica si se calculó sobre el nivel o sobre todos los estudiantes del grupo.
 - **Datos todavía no preparados:** "Los datos se están preparando. Vuelva a preguntar en un minuto." La primera pregunta sobre un periodo o un grupo nuevo puede recibir esta respuesta mientras el reporte lo prepara en segundo plano. Jedomi no vuelve a preguntar solo: repita la pregunta un minuto después.
 - **Listas largas:** las del mapa del curso, los hallazgos y la comparación se cortan en 50 filas por defecto (200 como máximo) y la respuesta lo indica. La función institucional lista los primeros 50 cursos de la categoría.
 - **Vista institucional:** los cursos se listan solo por nombre y nunca se ordenan por un número, y la función le indica al asistente que no ordene docentes.
 
 #### Límites conocidos
 
-- **Hallazgos por nivel de calificación:** `heatmap_get_findings` calcula los hallazgos sobre todo el grupo o el curso, con la población del grupo. El nivel de calificación solo decide si se incluye el hallazgo de brecha entre niveles, y no se oculta un nivel con menos estudiantes que el tamaño mínimo de grupo. El mapa del curso y el detalle de una actividad sí lo ocultan. Hasta que se corrija, no use los hallazgos para preguntar por un nivel de calificación.
 - **Las herramientas propias de Jedomi no siguen estas reglas.** Para un administrador del sitio (y para los usuarios que pueden actualizar todos los cursos del sitio), Jedomi también puede consultar la base de datos con su propia herramienta de SQL. En una prueba con un administrador del sitio, el pedido de los nombres de los estudiantes que no habían abierto una actividad se respondió con una lista de nombres armada así (con estudiantes que habían rechazado la política de seguimiento, docentes y usuarios de otros cursos), y el pedido de un ranking de docentes se respondió con uno. Con un docente, el control de SQL de Jedomi bloqueó esas consultas. Este plugin no lo puede impedir; se decide en Jedomi.
 - Las respuestas las escribe un modelo de lenguaje. Puede leer mal una cifra (por ejemplo, tomar horas-estudiante activas como horas) o pasar por alto parte de lo que devolvieron las funciones. Verifique las cifras importantes en el reporte.
 - El tamaño mínimo de grupo protege a los grupos pequeños, pero no impide que alguien que sabe exactamente quién está en un grupo saque conclusiones sobre esas personas.
@@ -612,7 +612,7 @@ El trabajo más largo continúa en tareas ad hoc, y el botón **Actualizar ahora
 - Sin JavaScript no hay datos de tiempo, scroll ni frustración de ese estudiante; las vistas siguen saliendo del registro estándar.
 - Los clics de frustración se detectan dentro de la región principal de la página (`#region-main`). Los temas que quitan esa región no tienen datos de frustración.
 - El tracker no arranca cuando la página de la actividad se carga dentro de un iframe.
-- El análisis con IA necesita Jedomi. Su función de hallazgos se calcula sobre todo el grupo y todavía no oculta los niveles de calificación pequeños, las herramientas propias de Jedomi no siguen las reglas de este plugin y Jedomi no conoce la fecha de hoy (vea [Límites conocidos](#límites-conocidos)).
+- El análisis con IA necesita Jedomi. Las herramientas propias de Jedomi no siguen las reglas de este plugin y Jedomi no conoce la fecha de hoy (vea [Límites conocidos](#límites-conocidos)).
 
 ## Desinstalación
 
