@@ -1,5 +1,5 @@
-/* Unit tests for the intervention "send follow-up message" dialog (visible, deselectable
-   recipient list). */
+/* Unit tests for the follow-up message dialog (core/modal_save_cancel with a visible, deselectable
+   recipient list, prefilled subject and message, and its texts from core/str). */
 'use strict';
 // Cases: MDL-UNIT-033, MDL-UNIT-034, MDL-INT-027.
 
@@ -7,472 +7,362 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const {coreStubs, makeDocument, fetchStub, flush} = require('./helpers/intervention_modal_fixture.cjs');
+const {loadSource, loadBuild} = require('./helpers/amd_loader.cjs');
 
 const plugin = path.resolve(__dirname, '..', '..');
-const source = fs.readFileSync(path.join(plugin, 'amd/src/intervention_modal.js'), 'utf8');
-const runtime = fs.readFileSync(path.join(plugin, 'amd/build/intervention_modal.min.js'), 'utf8');
+const COMPONENT = 'local_datacurso_heatmap';
 
-/** A minimal innerHTML-settable container that also tracks appended child elements. */
-function listContainer() {
-    return {
-        hidden: true,
-        _children: [],
-        get innerHTML() { return this._children.map(node => node.textContent).join(''); },
-        set innerHTML(_value) { this._children = []; },
-        appendChild(node) { this._children.push(node); },
-    };
-}
+const REQCONTEXT = {
+    courseid: 15, groupid: 0, cohort: 'risk', from: '2026-08-27', to: '2026-09-26', sesskey: 'sesskey123',
+    canintervene: true, maxrecipients: 30,
+    getrecipientsurl: 'https://example.test/ajax/get_recipients.php',
+    sendinterventionurl: 'https://example.test/ajax/send_intervention.php',
+};
 
-function styledElement(tag) {
-    const el = {tagName: tag, type: '', checked: false, value: '', _children: [], _text: '', className: ''};
-    Object.defineProperty(el, 'textContent', {
-        get() { return this._children.length ? this._children.map(child => child.textContent).join('') : this._text; },
-        set(value) { this._text = value; this._children = []; },
-    });
-    el.appendChild = node => { el._children.push(node); };
-    return el;
-}
+const TWO = [{id: 5, fullname: 'Ana Pérez'}, {id: 6, fullname: 'Beto Ruiz'}];
 
-class CustomEventStub {
-    constructor(type, init) {
-        this.type = type;
-        this.detail = (init && init.detail) || null;
-    }
-}
-
-function fixture() {
-    const rootListeners = {};
-    const modalListeners = {};
-    const formListeners = {};
-    const cancelListeners = {};
-    const closeIconListeners = {};
-    const backdropListeners = {};
-    const selectallListeners = {};
-    // eslint-disable-next-line prefer-const
-    let document;
-
-    const island = {
-        textContent: JSON.stringify({
-            reqcontext: {
-                courseid: 15, groupid: 0, cohort: 'risk', from: '2026-08-27', to: '2026-09-26', sesskey: 'sesskey123',
-                canintervene: true,
-                getrecipientsurl: 'https://example.test/ajax/get_recipients.php',
-                sendinterventionurl: 'https://example.test/ajax/send_intervention.php',
-            },
-            interventionstrings: {
-                modaltitle: 'Send follow-up message',
-                loaderror: 'The recipient list could not be loaded.',
-                norecipients: 'No students currently match this criterion.',
-                sending: 'Sending…',
-                sentsuccess: 'Sent to {count} student(s).',
-                senderror: 'The message could not be sent.',
-                interventioncooldown: 'Already sent recently.',
-            },
-        }),
-    };
-
-    const title = styledElement('h3');
-    const status = styledElement('p');
-    const loading = {hidden: false};
-    const form = {
-        hidden: true,
-        addEventListener(name, fn) { formListeners[name] = [...(formListeners[name] || []), fn]; },
-        fire(name, event) { (formListeners[name] || []).forEach(fn => fn(event)); },
-    };
-    const recipientslist = listContainer();
-    const selectall = {
-        checked: true,
-        addEventListener(name, fn) { selectallListeners[name] = [...(selectallListeners[name] || []), fn]; },
-        fire(name, event) { (selectallListeners[name] || []).forEach(fn => fn(event)); },
-    };
-    const subjectinput = styledElement('input');
-    const bodyinput = styledElement('textarea');
-    const sendbutton = {disabled: false};
-    const cancelbutton = {
-        focused: false,
-        addEventListener(name, fn) { cancelListeners[name] = [...(cancelListeners[name] || []), fn]; },
-        fire(name, event) { (cancelListeners[name] || []).forEach(fn => fn(event)); },
-        focus() { this.focused = true; document.activeElement = this; },
-    };
-    const closeiconbutton = {
-        focused: false,
-        addEventListener(name, fn) { closeIconListeners[name] = [...(closeIconListeners[name] || []), fn]; },
-        focus() { this.focused = true; document.activeElement = this; },
-    };
-    const backdrop = {
-        hidden: true,
-        addEventListener(name, fn) { backdropListeners[name] = [...(backdropListeners[name] || []), fn]; },
-    };
-
-    const modal = {
-        hidden: true,
-        addEventListener(name, fn) { modalListeners[name] = [...(modalListeners[name] || []), fn]; },
-        fire(name, event) { (modalListeners[name] || []).forEach(fn => fn(event)); },
-        querySelector(selector) {
-            if (selector.includes('intervene-title')) {
-                return title;
-            }
-            if (selector.includes('intervene-status')) {
-                return status;
-            }
-            if (selector.includes('intervene-loading')) {
-                return loading;
-            }
-            if (selector.includes('intervene-form')) {
-                return form;
-            }
-            if (selector.includes('intervene-recipients')) {
-                return recipientslist;
-            }
-            if (selector.includes('intervene-selectall')) {
-                return selectall;
-            }
-            if (selector.includes('intervene-subject')) {
-                return subjectinput;
-            }
-            if (selector.includes('intervene-body')) {
-                return bodyinput;
-            }
-            if (selector.includes('intervene-send')) {
-                return sendbutton;
-            }
-            if (selector.includes('intervene-cancel')) {
-                return cancelbutton;
-            }
-            if (selector.includes('intervene-close-icon')) {
-                return closeiconbutton;
-            }
-            return null;
-        },
-        querySelectorAll() { return [closeiconbutton, subjectinput, bodyinput, sendbutton, cancelbutton]; },
-    };
-
-    const triggerbutton = {focused: false, focus() { this.focused = true; document.activeElement = this; }};
-    const root = {
-        dataset: {},
-        addEventListener(name, fn) { rootListeners[name] = [...(rootListeners[name] || []), fn]; },
-        fire(name, event) { (rootListeners[name] || []).forEach(fn => fn(event)); },
-        dispatchEvent(event) { (rootListeners[event.type] || []).forEach(fn => fn(event)); },
-        querySelector(selector) {
-            if (selector.includes('dchm-data')) {
-                return island;
-            }
-            if (selector.includes('intervene-backdrop')) {
-                return backdrop;
-            }
-            if (selector.includes('intervene-modal')) {
-                return modal;
-            }
-            return null;
-        },
-    };
-    const bodyclasslist = new Set();
-    const body = {
-        classList: {
-            toggle(name, on) { on ? bodyclasslist.add(name) : bodyclasslist.delete(name); },
-            contains(name) { return bodyclasslist.has(name); },
-        },
-    };
-
-    document = {
-        activeElement: triggerbutton,
-        body,
-        querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; },
-        createElement(tag) { return styledElement(tag); },
-    };
-
-    return {
-        root, modal, backdrop, title, status, loading, form, recipientslist, selectall,
-        subjectinput, bodyinput, sendbutton, cancelbutton, closeiconbutton, document, triggerbutton,
-        body, formListeners, cancelListeners, closeIconListeners, backdropListeners, selectallListeners,
-    };
-}
-
-/** A fetch() stub returning a fixed JSON payload/ok flag, and recording every call made to it. */
-function fetchStub(responses) {
-    const calls = [];
-    let index = 0;
-    const fn = async(url, options) => {
-        calls.push({url, options});
-        const next = responses[Math.min(index, responses.length - 1)];
-        index++;
-        return {ok: next.ok !== false, status: next.status || 200, json: async() => next.payload};
-    };
-    fn.calls = calls;
-    return fn;
-}
-
-for (const [implementation, code, amd] of [['source', source, false], ['distribution', runtime, true]]) {
-    const run = fetchImpl => {
-        const fx = fixture();
-        let exportsobj;
-        const globalFetch = fetchImpl || fetchStub([{payload: {success: true, recipients: []}}]);
-        if (amd) {
-            vm.runInNewContext(runtime, {
-                document: fx.document,
-                fetch: globalFetch,
-                URLSearchParams,
-                CustomEvent: CustomEventStub,
-                setTimeout: () => {},
-                // Grunt's real AMD build calls the factory with an `exports` object as its first
-                // argument and mutates it, rather than returning it.
-                define(name, dependencies, factory) {
-                    assert.equal(name, 'local_datacurso_heatmap/intervention_modal');
-                    assert.equal(dependencies.length, 1);
-                    assert.equal(dependencies[0], 'exports');
-                    const exportsholder = {};
-                    exportsobj = factory(exportsholder) || exportsholder;
-                },
-            }, {filename: 'intervention_modal.min.js'});
+for (const implementation of ['source', 'distribution']) {
+    /**
+     * Initialise the module against a fake report page.
+     *
+     * @param {object} options fetch responses and request context overrides.
+     * @returns {object} The fixture.
+     */
+    const run = (options = {}) => {
+        const core = coreStubs(plugin);
+        const reqcontext = {...REQCONTEXT, ...(options.reqcontext || {})};
+        const doc = makeDocument({reqcontext});
+        const fetchFn = fetchStub(options.responses || [{payload: {success: true, recipients: []}}]);
+        const timers = [];
+        const globals = {
+            document: doc.document, fetch: fetchFn, URLSearchParams, CustomEvent: doc.CustomEvent,
+            setTimeout: callback => timers.push(callback),
+        };
+        let module;
+        if (implementation === 'source') {
+            module = loadSource(plugin, 'intervention_modal', core.stubs, globals);
         } else {
-            const context = {
-                document: fx.document, console, fetch: globalFetch, URLSearchParams,
-                CustomEvent: CustomEventStub, setTimeout: () => {},
-            };
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
+            module = loadBuild(plugin, `${COMPONENT}/intervention_modal`, core.stubs, globals);
         }
-        exportsobj.init();
-        return fx;
+        module.init();
+        return {...core, ...doc, fetchFn, timers, reqcontext};
     };
 
-    test(`${implementation}: the modal stays hidden until a dchm:intervene event arrives`, () => {
-        const {modal, backdrop} = run();
-        assert.equal(modal.hidden, true);
-        assert.equal(backdrop.hidden, true);
+    /**
+     * Open the dialog and wait for the recipient list.
+     *
+     * @param {object} fx Fixture.
+     * @returns {Promise<object>} The created modal.
+     */
+    const open = async fx => {
+        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed', notyetcount: 2}});
+        await flush();
+        return fx.modals[0];
+    };
+
+    test(`${implementation}: no dialog exists until a dchm:intervene event arrives`, () => {
+        const fx = run();
+        assert.equal(fx.modals.length, 0);
     });
 
-    test(`${implementation}: dchm:intervene fetches recipients and renders the form`, async() => {
-        const fetchFn = fetchStub([{payload: {
-            success: true,
-            recipients: [{id: 5, fullname: 'Ana Pérez'}, {id: 6, fullname: 'Beto Ruiz'}],
-            defaultsubject: 'Following up on Page 1', defaultbody: 'Hi Ana,\n\n...',
-        }}]);
-        const fx = run(fetchFn);
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed', notyetcount: 2}});
-        // Flush the pending microtask queue the async openModal() handler is running on.
-        await new Promise(resolve => setImmediate(resolve));
+    test(`${implementation}: dchm:intervene opens a core save/cancel modal titled and labelled from core/str`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
+        const modal = await open(fx);
 
-        assert.equal(fx.modal.hidden, false);
-        assert.equal(fx.backdrop.hidden, false);
-        assert.equal(fx.title.textContent, 'Send follow-up message');
-        assert.equal(fx.recipientslist._children.length, 2);
-        assert.ok(fx.recipientslist._children[0].textContent.includes('Ana Pérez'));
-        assert.equal(fx.subjectinput.value, 'Following up on Page 1');
-        assert.equal(fx.form.hidden, false);
+        assert.equal(fx.modals.length, 1);
+        assert.equal(modal.config.title, 'Send follow-up message');
+        assert.equal(JSON.stringify(modal.config.buttons), JSON.stringify({save: 'Send'}));
+        assert.equal(modal.config.removeOnClose, true);
+        assert.equal(modal.config.returnElement, fx.opener, 'Closing must give focus back to the opener.');
+        assert.equal(modal.shown, true);
+        assert.equal(fx.renders[0].name, `${COMPONENT}/intervention_recipients`);
+        assert.equal(fx.renders[0].context.loading, true, 'The dialog first shows the loading text.');
+    });
 
-        const [call] = fetchFn.calls;
+    test(`${implementation}: the dialog asks the server for the recipients with the report filters`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
+        await open(fx);
+
+        const [call] = fx.fetchFn.calls;
         assert.equal(call.url, 'https://example.test/ajax/get_recipients.php');
         assert.equal(call.options.method, 'POST');
+        assert.equal(call.options.credentials, 'same-origin');
         const body = call.options.body.toString();
-        assert.ok(body.includes('cmid=7'));
-        assert.ok(body.includes('criterion=notviewed'));
-        assert.ok(body.includes('sesskey=sesskey123'));
+        for (const part of ['courseid=15', 'cmid=7', 'criterion=notviewed', 'groupid=0', 'cohort=risk',
+            'from=2026-08-27', 'to=2026-09-26', 'sesskey=sesskey123']) {
+            assert.ok(body.includes(part), `missing ${part}`);
+        }
     });
 
-    // Case: MDL-INT-027.
-    test(`${implementation}: the recipient list asks for the grade level of the map, like the button count`, async() => {
-        const fetchFn = fetchStub([{payload: {success: true, recipients: []}}]);
-        const fx = run(fetchFn);
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed', notyetcount: 2}});
-        await new Promise(resolve => setImmediate(resolve));
-        assert.ok(fetchFn.calls[0].options.body.toString().includes('cohort=risk'));
+    test(`${implementation}: the recipients, subject and message are rendered and Send is enabled`, async() => {
+        const fx = run({responses: [{payload: {
+            success: true, recipients: TWO, defaultsubject: 'Following up on Page 1', defaultbody: 'Hi,\n\n...',
+        }}]});
+        const modal = await open(fx);
+
+        const context = fx.renders[1].context;
+        assert.equal(context.hasrecipients, true);
+        assert.equal(JSON.stringify(context.recipients), JSON.stringify(TWO));
+        assert.equal(context.subject, 'Following up on Page 1');
+        assert.equal(context.message, 'Hi,\n\n...');
+        assert.equal(modal.body.recipients.length, 2);
+        assert.equal(modal.disabled.save, false);
     });
 
-    test(`${implementation}: an empty recipient list shows the "no recipients" message, not an empty form`, async() => {
-        const fetchFn = fetchStub([{payload: {success: true, recipients: []}}]);
-        const fx = run(fetchFn);
+    test(`${implementation}: Send stays disabled while the recipients load`, async() => {
+        const fx = run();
+        fx.fetchFn.hold();
         fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        await new Promise(resolve => setImmediate(resolve));
-
-        assert.equal(fx.status.textContent, 'No students currently match this criterion.');
-        assert.equal(fx.form.hidden, true);
+        await flush();
+        assert.equal(fx.modals[0].disabled.save, true);
     });
 
-    test(`${implementation}: a failed fetch shows the load-error message`, async() => {
-        const fetchFn = fetchStub([{ok: false, status: 500, payload: {success: false, errorcode: 'recipientsfailed'}}]);
-        const fx = run(fetchFn);
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        await new Promise(resolve => setImmediate(resolve));
-
-        assert.equal(fx.status.textContent, 'The recipient list could not be loaded.');
+    test(`${implementation}: a viewer who cannot intervene never gets the dialog`, async() => {
+        const fx = run({reqcontext: {canintervene: false}});
+        await open(fx);
+        assert.equal(fx.modals.length, 0);
+        assert.equal(fx.fetchFn.calls.length, 0);
     });
 
-    test(`${implementation}: deselecting a recipient excludes them from the send payload`, async() => {
-        const fetchFn = fetchStub([
-            {payload: {success: true, recipients: [{id: 5, fullname: 'Ana Pérez'}, {id: 6, fullname: 'Beto Ruiz'}]}},
-            {payload: {success: true, interventionid: 42, sent: 1}},
-        ]);
-        const fx = run(fetchFn);
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        await new Promise(resolve => setImmediate(resolve));
+    test(`${implementation}: an event without an activity is ignored`, async() => {
+        const fx = run();
+        fx.root.fire('dchm:intervene', {detail: {}});
+        await flush();
+        assert.equal(fx.modals.length, 0);
+    });
 
-        // Deselect the second recipient (Beto Ruiz) before submitting.
-        const secondCheckbox = fx.recipientslist._children[1]._children[0]._children[0];
-        secondCheckbox.checked = false;
+    test(`${implementation}: a second dchm:intervene while the dialog is open does not stack another one`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
+        await open(fx);
+        await open(fx);
+        assert.equal(fx.modals.length, 1);
+    });
 
-        fx.form.fire('submit', {preventDefault() { /* no-op */ }});
-        await new Promise(resolve => setImmediate(resolve));
+    test(`${implementation}: an empty recipient list shows the "no recipients" message and no form`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: []}}]});
+        const modal = await open(fx);
 
-        const sendCall = fetchFn.calls[1];
-        assert.equal(sendCall.url, 'https://example.test/ajax/send_intervention.php');
-        const body = sendCall.options.body.toString();
+        const context = fx.renders[1].context;
+        assert.equal(context.status, 'No students currently match this criterion.');
+        assert.equal(context.hasrecipients, false);
+        assert.equal(modal.disabled.save, true);
+    });
+
+    test(`${implementation}: a failed request shows the load-error message`, async() => {
+        const fx = run({responses: [{ok: false, status: 500, payload: {success: false, errorcode: 'recipientsfailed'}}]});
+        const modal = await open(fx);
+
+        assert.equal(fx.renders[1].context.status, 'The recipient list could not be loaded.');
+        assert.equal(modal.disabled.save, true);
+    });
+
+    test(`${implementation}: a request that throws shows the load-error message`, async() => {
+        const fx = run({responses: [{throws: true}]});
+        await open(fx);
+        assert.equal(fx.renders[1].context.status, 'The recipient list could not be loaded.');
+    });
+
+    test(`${implementation}: Send keeps the dialog open and excludes a deselected recipient`, async() => {
+        const fx = run({responses: [
+            {payload: {success: true, recipients: TWO, defaultsubject: 'S', defaultbody: 'B'}},
+            {payload: {success: true, sent: 1}},
+        ]});
+        const modal = await open(fx);
+        modal.body.recipients[1].checked = false;
+        modal.body.subject.value = 'Edited subject';
+        modal.body.message.value = 'Edited body';
+
+        const event = modal.trigger('save');
+        await flush();
+
+        assert.equal(event.defaultPrevented, true, 'Send must not close the dialog before the server answers.');
+        const call = fx.fetchFn.calls[1];
+        assert.equal(call.url, 'https://example.test/ajax/send_intervention.php');
+        const body = call.options.body.toString();
         assert.ok(body.includes('userids%5B%5D=5'), 'Ana (still checked) must be included');
         assert.ok(!body.includes('userids%5B%5D=6'), 'Beto (deselected) must be excluded');
+        for (const part of ['courseid=15', 'cmid=7', 'criterion=notviewed', 'subject=Edited+subject',
+            'body=Edited+body', 'sesskey=sesskey123']) {
+            assert.ok(body.includes(part), `missing ${part}`);
+        }
     });
 
-    test(`${implementation}: a rate-limit error code shows its own specific message`, async() => {
-        const fetchFn = fetchStub([
-            {payload: {success: true, recipients: [{id: 5, fullname: 'Ana Pérez'}]}},
-            {ok: false, status: 429, payload: {success: false, errorcode: 'interventioncooldown'}},
-        ]);
-        const fx = run(fetchFn);
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        await new Promise(resolve => setImmediate(resolve));
+    test(`${implementation}: pressing Enter in the form sends instead of reloading the page`, async() => {
+        const fx = run({responses: [
+            {payload: {success: true, recipients: TWO}},
+            {payload: {success: true, sent: 2}},
+        ]});
+        const modal = await open(fx);
+        const event = modal.body.form.fire('submit');
+        await flush();
 
-        fx.form.fire('submit', {preventDefault() { /* no-op */ }});
-        await new Promise(resolve => setImmediate(resolve));
-
-        assert.equal(fx.status.textContent, 'Already sent recently.');
+        assert.equal(event.defaultPrevented, true);
+        assert.equal(fx.fetchFn.calls.length, 2);
     });
 
-    test(`${implementation}: a successful send tells the report (dchm:intervened) with the next allowed date`, async() => {
-        const fetchFn = fetchStub([
-            {payload: {success: true, recipients: [{id: 5, fullname: 'Ana Pérez'}]}},
-            {payload: {success: true, sent: 1, nextallowedtext: '18/10/26, 09:00'}},
-        ]);
-        const fx = run(fetchFn);
+    test(`${implementation}: Send with nobody selected says so and sends nothing`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
+        const modal = await open(fx);
+        modal.body.recipients.forEach(checkbox => {
+            checkbox.checked = false;
+        });
+        modal.trigger('save');
+        await flush();
+
+        assert.equal(fx.fetchFn.calls.length, 1);
+        assert.equal(modal.body.status.textContent, 'No students currently match this criterion.');
+    });
+
+    test(`${implementation}: Send is disabled while the message goes out`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
+        const modal = await open(fx);
+        fx.fetchFn.hold();
+        modal.trigger('save');
+        await flush();
+
+        assert.equal(modal.disabled.save, true);
+        assert.equal(modal.body.status.textContent, 'Sending…');
+    });
+
+    const errors = [
+        ['interventioncooldown', 'An intervention for this activity was already sent recently. You can send ' +
+            'again once the wait shown on the button is over.'],
+        ['toomanyinterventionstoday', 'You have reached the daily limit of interventions for this course.'],
+        ['toomanyinterventionrecipients', 'A single send cannot target more than 30 students.'],
+        ['nointerventionrecipients', 'None of the selected students still match this criterion.'],
+        ['invalidinterventionmessage', 'Write both a subject and a message before sending.'],
+        ['interventionmessagetoolong', 'The subject or the message is too long. Shorten it and send again.'],
+        ['sendfailed', 'The message could not be sent. Please try again.'],
+        ['', 'The message could not be sent. Please try again.'],
+    ];
+    for (const [errorcode, expected] of errors) {
+        test(`${implementation}: the server's "${errorcode || 'no code'}" answer shows its own message`, async() => {
+            const fx = run({responses: [
+                {payload: {success: true, recipients: TWO}},
+                {ok: false, status: 400, payload: {success: false, errorcode}},
+            ]});
+            const modal = await open(fx);
+            modal.trigger('save');
+            await flush();
+
+            assert.equal(modal.body.status.textContent, expected);
+            assert.equal(modal.disabled.save, false, 'After an error the teacher can try again.');
+            assert.equal(modal.destroyed, false);
+        });
+    }
+
+    test(`${implementation}: a send that throws shows the send-error message`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}, {throws: true}]});
+        const modal = await open(fx);
+        modal.trigger('save');
+        await flush();
+        assert.equal(modal.body.status.textContent, 'The message could not be sent. Please try again.');
+        assert.equal(modal.disabled.save, false);
+    });
+
+    test(`${implementation}: a successful send confirms it, tells the report and then closes`, async() => {
+        const fx = run({responses: [
+            {payload: {success: true, recipients: TWO}},
+            {payload: {success: true, sent: 2, nextallowedtext: '18/10/26, 09:00'}},
+        ]});
         const events = [];
         fx.root.addEventListener('dchm:intervened', event => events.push(event.detail));
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        await new Promise(resolve => setImmediate(resolve));
+        const modal = await open(fx);
+        modal.trigger('save');
+        await flush();
 
-        fx.form.fire('submit', {preventDefault() { /* no-op */ }});
-        await new Promise(resolve => setImmediate(resolve));
-
-        assert.equal(JSON.stringify(events), JSON.stringify([{cmid: 7, sent: 1, nextallowedtext: '18/10/26, 09:00'}]));
+        assert.equal(modal.body.status.textContent, 'Sent to 2 student(s).');
+        assert.equal(JSON.stringify(events), JSON.stringify([{cmid: 7, sent: 2, nextallowedtext: '18/10/26, 09:00'}]));
+        assert.equal(modal.disabled.save, true, 'The same message is never sent twice from the open dialog.');
+        assert.equal(modal.destroyed, false);
+        assert.equal(fx.timers.length, 1);
+        fx.timers[0]();
+        assert.equal(modal.destroyed, true);
     });
 
-    test(`${implementation}: the "select all" toggle checks/unchecks every recipient`, async() => {
-        const fetchFn = fetchStub([{payload: {success: true, recipients: [
-            {id: 5, fullname: 'Ana Pérez'}, {id: 6, fullname: 'Beto Ruiz'},
-        ]}}]);
-        const fx = run(fetchFn);
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        await new Promise(resolve => setImmediate(resolve));
+    test(`${implementation}: "select all" checks and unchecks every recipient`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
+        const modal = await open(fx);
 
-        fx.selectall.checked = false;
-        fx.selectall.fire('change', {});
-        const boxes = fx.recipientslist._children.map(li => li._children[0]._children[0]);
-        assert.ok(boxes.every(checkbox => checkbox.checked === false));
+        modal.body.selectall.checked = false;
+        modal.body.selectall.fire('change');
+        assert.ok(modal.body.recipients.every(checkbox => checkbox.checked === false));
+        modal.body.selectall.checked = true;
+        modal.body.selectall.fire('change');
+        assert.ok(modal.body.recipients.every(checkbox => checkbox.checked === true));
     });
 
-    test(`${implementation}: closing (cancel, close icon, backdrop, Escape) hides the modal and returns focus`, () => {
-        const fx = run();
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        fx.cancelbutton.fire('click', {});
-        assert.equal(fx.modal.hidden, true);
-        assert.equal(fx.backdrop.hidden, true);
-    });
-
-    /*
-     * The dialog must be a REAL modal, not an inline block
-     * that can be half-covered by the still-open detail drawer. Three checks: (a) initial focus
-     * lands INSIDE the dialog on open, (b) Escape closes it and gives focus back to the trigger,
-     * and (c) opening/closing toggles the background-scroll-lock class on <body>.
-     */
-    test(`${implementation}: opening the dialog moves focus to its first focusable control`, async() => {
-        const fetchFn = fetchStub([{payload: {success: true, recipients: [{id: 5, fullname: 'Ana Pérez'}]}}]);
-        const fx = run(fetchFn);
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        await new Promise(resolve => setImmediate(resolve));
-
-        assert.equal(fx.closeiconbutton.focused, true, 'Initial focus must land inside the dialog.');
-    });
-
-    /*
-     * Focus
-     * restore-to-opener is deferred past the browser's own async focus-fixup for the newly-hidden
-     * dialog (see nextFrame() in amd/src/intervention_modal.js), so these assertions must be made
-     * after awaiting a tick, not synchronously right after firing Escape.
-     */
-    test(`${implementation}: Escape closes the dialog and restores focus to the trigger`, async() => {
-        const fx = run();
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        assert.equal(fx.modal.hidden, false);
-
-        fx.modal.fire('keydown', {key: 'Escape'});
-        assert.equal(fx.modal.hidden, true, 'Escape must close the dialog synchronously.');
-        assert.equal(fx.backdrop.hidden, true);
-
-        await new Promise(resolve => setImmediate(resolve));
-
-        assert.equal(fx.triggerbutton.focused, true, 'Focus must return to whatever opened the dialog.');
-        assert.equal(
-            fx.document.activeElement, fx.triggerbutton,
-            'document.activeElement must be the opener after Escape, never left on something else ' +
-            '(e.g. the detail drawer\'s own close icon) by a focus-fixup race.'
-        );
-    });
-
-    test(`${implementation}: opening dispatches dchm:modalopen and closing dispatches dchm:modalclose ` +
-        '(so the detail drawer behind this dialog can suspend/resume its own Escape/Tab handling)', () => {
-        const fx = run();
+    test(`${implementation}: opening tells the drawer to pause its keys and closing tells it to resume`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
         const dispatched = [];
-        const originaldispatch = fx.root.dispatchEvent.bind(fx.root);
-        fx.root.dispatchEvent = event => {
-            dispatched.push(event.type);
-            originaldispatch(event);
-        };
+        fx.root.addEventListener('dchm:modalopen', () => dispatched.push('open'));
+        fx.root.addEventListener('dchm:modalclose', () => dispatched.push('close'));
+        const modal = await open(fx);
+        assert.equal(JSON.stringify(dispatched), JSON.stringify(['open']));
 
-        fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        assert.ok(dispatched.includes('dchm:modalopen'), 'Opening must tell the drawer to suspend its own handling.');
-
-        fx.modal.fire('keydown', {key: 'Escape'});
-        assert.ok(dispatched.includes('dchm:modalclose'), 'Closing must tell the drawer to resume its own handling.');
+        modal.destroy();
+        assert.equal(JSON.stringify(dispatched), JSON.stringify(['open', 'close']));
     });
 
-    test(`${implementation}: opening locks background scroll, closing releases it`, () => {
+    test(`${implementation}: after closing, the next dchm:intervene opens a fresh dialog`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
+        const modal = await open(fx);
+        modal.destroy();
+        await open(fx);
+        assert.equal(fx.modals.length, 2);
+    });
+
+    test(`${implementation}: a click outside the dialog closes it`, async() => {
+        const fx = run({responses: [{payload: {success: true, recipients: TWO}}]});
+        const modal = await open(fx);
+        modal.trigger('outsideClick');
+        assert.equal(modal.destroyed, true);
+    });
+
+    test(`${implementation}: closing before the recipients arrive leaves the closed dialog alone`, async() => {
         const fx = run();
+        fx.fetchFn.hold();
         fx.root.fire('dchm:intervene', {detail: {cmid: 7, criterion: 'notviewed'}});
-        assert.equal(
-            fx.body.classList.contains('local-datacurso-heatmap-noscroll'), true,
-            'Background scroll must be locked while the dialog is open.'
-        );
-
-        fx.modal.fire('keydown', {key: 'Escape'});
-
-        assert.equal(
-            fx.body.classList.contains('local-datacurso-heatmap-noscroll'), false,
-            'Background scroll must be released once the dialog closes.'
-        );
+        await flush();
+        fx.modals[0].destroy();
+        fx.fetchFn.release({payload: {success: true, recipients: TWO}});
+        await flush();
+        assert.equal(fx.renders.length, 1, 'No recipient list is rendered into a closed dialog.');
     });
 }
 
-test('templates/intervention_recipients.mustache declares a real dialog (role, aria-modal, label)', () => {
-    const plugin = path.resolve(__dirname, '..', '..');
-    const template = fs.readFileSync(
-        path.join(plugin, 'templates/intervention_recipients.mustache'), 'utf8'
-    );
-    assert.match(template, /role="dialog"/);
-    assert.match(template, /aria-modal="true"/);
-    assert.match(template, /aria-labelledby="datacurso-heatmap-intervene-title"/);
+test('the module builds on core/modal_save_cancel and reads its texts from core/str', () => {
+    const source = fs.readFileSync(path.join(plugin, 'amd/src/intervention_modal.js'), 'utf8');
+    assert.match(source, /from 'core\/modal_save_cancel'/);
+    assert.match(source, /from 'core\/modal_events'/);
+    const content = fs.readFileSync(path.join(plugin, 'amd/src/local/intervention_modal/content.js'), 'utf8');
+    assert.match(content, /getStrings\(/);
+    assert.doesNotMatch(source, /interventionstrings/, 'No texts come from the page data island any more.');
+    assert.doesNotMatch(source, /focusableIn|noscroll/, 'Focus trap and scroll lock belong to core/modal.');
 });
 
-test('styles.css gives the intervention dialog a fixed, above-the-drawer stacking context', () => {
-    const plugin = path.resolve(__dirname, '..', '..');
+test('the page no longer embeds the dialog texts and tells the dialog the recipient limit', () => {
+    const php = fs.readFileSync(path.join(plugin, 'classes/output/report_page.php'), 'utf8');
+    assert.doesNotMatch(php, /interventionstrings/);
+    assert.match(php, /'maxrecipients' => /);
+    const report = fs.readFileSync(path.join(plugin, 'templates/report.mustache'), 'utf8');
+    assert.doesNotMatch(report, /intervention_recipients/, 'The dialog body is rendered by the modal, not the page.');
+});
+
+test('templates/intervention_recipients.mustache is a modal body, not a hand-built dialog', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/intervention_recipients.mustache'), 'utf8');
+    assert.doesNotMatch(template, /role="dialog"|intervene-backdrop|intervene-close-icon/);
+    assert.match(template, /data-region="intervene-status"[^>]*aria-live="polite"/);
+    assert.match(template, /\{\{#recipients\}\}/);
+    assert.match(template, /id="\{\{uniqid\}\}-subject"/);
+    assert.match(template, /id="\{\{uniqid\}\}-message"/);
+    assert.match(template, /maxlength="255"/);
+    assert.match(template, /maxlength="4000"/);
+});
+
+test('styles.css keeps no rules for the old hand-built dialog', () => {
     const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
-    const drawerzindex = 1050; // .local-datacurso-heatmap-detail (the still-open detail drawer).
-    const modalmatch = css.match(/\.local-datacurso-heatmap-intervene-modal\s*\{[^}]*z-index:\s*(\d+)/);
-    const backdropmatch = css.match(/\.local-datacurso-heatmap-intervene-backdrop\s*\{[^}]*z-index:\s*(\d+)/);
-    assert.ok(modalmatch, 'The intervention dialog must declare its own z-index.');
-    assert.ok(backdropmatch, 'The intervention dialog must declare its own backdrop z-index.');
-    assert.ok(
-        Number(modalmatch[1]) > drawerzindex && Number(backdropmatch[1]) > drawerzindex,
-        'The dialog and its backdrop must stack above the detail drawer (z-index 1050), never half-covered by it.'
-    );
-    assert.match(css, /position:\s*fixed/);
-    assert.match(css, /body\.local-datacurso-heatmap-noscroll/, 'A background-scroll-lock class must exist.');
+    const leftover = css.match(/intervene-backdrop|intervene-modal|intervene-closeicon|noscroll/);
+    assert.equal(leftover && leftover[0], null, 'styles.css still styles the old dialog');
 });

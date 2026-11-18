@@ -527,34 +527,9 @@ final class report_page implements \renderable, \templatable {
                     'canintervene' => $canintervene,
                     'getrecipientsurl' => (new \moodle_url('/local/datacurso_heatmap/ajax/get_recipients.php'))->out(false),
                     'sendinterventionurl' => (new \moodle_url('/local/datacurso_heatmap/ajax/send_intervention.php'))->out(false),
+                    // Recipient limit of one send, for the follow-up dialog's "too many recipients" message.
+                    'maxrecipients' => config::intervention_max_recipients(),
                 ],
-                // Localized strings for amd/src/intervention_modal.js (never computed when the
-                // viewer cannot intervene at all -- same "empty when not applicable" convention as
-                // `detailstrings` above, kept small here since the modal is the only consumer).
-                'interventionstrings' => $canintervene ? [
-                    'modaltitle' => get_string('intervention:modaltitle', 'local_datacurso_heatmap'),
-                    'recipientsheading' => get_string('intervention:recipientsheading', 'local_datacurso_heatmap'),
-                    'selectall' => get_string('intervention:selectall', 'local_datacurso_heatmap'),
-                    'subjectlabel' => get_string('intervention:subjectlabel', 'local_datacurso_heatmap'),
-                    'bodylabel' => get_string('intervention:bodylabel', 'local_datacurso_heatmap'),
-                    'sendaction' => get_string('intervention:sendaction', 'local_datacurso_heatmap'),
-                    'loading' => get_string('intervention:loading', 'local_datacurso_heatmap'),
-                    'loaderror' => get_string('intervention:loaderror', 'local_datacurso_heatmap'),
-                    'norecipients' => get_string('intervention:norecipients', 'local_datacurso_heatmap'),
-                    'sending' => get_string('intervention:sending', 'local_datacurso_heatmap'),
-                    'sentsuccess' => get_string('intervention:sentsuccess', 'local_datacurso_heatmap', '{count}'),
-                    'senderror' => get_string('intervention:senderror', 'local_datacurso_heatmap'),
-                    'interventioncooldown' => get_string('intervention:errorcooldown', 'local_datacurso_heatmap'),
-                    'toomanyinterventionstoday' => get_string('intervention:errortoomanytoday', 'local_datacurso_heatmap'),
-                    'toomanyinterventionrecipients' => get_string(
-                        'intervention:errortoomanyrecipients',
-                        'local_datacurso_heatmap',
-                        config::intervention_max_recipients()
-                    ),
-                    'nointerventionrecipients' => get_string('intervention:errornorecipients', 'local_datacurso_heatmap'),
-                    'invalidinterventionmessage' => get_string('invalidinterventionmessage', 'local_datacurso_heatmap'),
-                    'interventionmessagetoolong' => get_string('intervention:errortoolong', 'local_datacurso_heatmap'),
-                ] : [],
                 // This island is embedded inside a literal <script> tag: JSON_HEX_TAG/JSON_HEX_AMP
                 // stop a teacher-chosen activity/section name containing "</script>" or "&" from
                 // breaking out of the script context, regardless of its `type` attribute.

@@ -27,6 +27,7 @@
 
 ### Changed
 
+- The follow-up message window is now Moodle's standard dialog: the same recipients, select all, editable subject and message, limits and messages, with Moodle's own keyboard, focus and screen reader handling; its texts are loaded as language strings instead of being embedded in the page
 - Frustration has its own red colour scale on the course map, where more colour means a worse result, and the legend says so
 - Every tab explains under its filters why consent leaves the report without figures, not only the course map
 - The grade level help explains that students without a course total are in no level
