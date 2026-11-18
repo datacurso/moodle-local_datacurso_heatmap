@@ -136,4 +136,16 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'local/datacurso_heatmap:intervene',
     ],
+
+    // Visit tracking: the browser tracker of an activity page sends its visit summaries here.
+    'local_datacurso_heatmap_save_visits' => [
+        'classname' => 'local_datacurso_heatmap\external\save_visits',
+        'description' => 'Stores the visit summaries (active time, scroll depth and frustration readings) that the '
+            . 'tracker of an activity page sends for the current student.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'readonlysession' => true,
+        'capabilities' => 'local/datacurso_heatmap:track',
+    ],
 ];
