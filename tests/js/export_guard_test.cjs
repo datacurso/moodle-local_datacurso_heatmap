@@ -19,13 +19,8 @@
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const {createLoader, coreStrStub, langPack} = require('./helpers/amd_module.cjs');
 
-const plugin = path.resolve(__dirname, '..', '..');
-const source = fs.readFileSync(path.join(plugin, 'amd/src/filters.js'), 'utf8');
-const runtime = fs.readFileSync(path.join(plugin, 'amd/build/filters.min.js'), 'utf8');
 
 /**
  * A minimal `<input>` stand-in: `value`/`defaultValue` for the dirty-date check, `tagName` so the
@@ -136,41 +131,28 @@ function documentFixture(form, activeElement) {
     };
 }
 
-const loadAmd = document => {
-    let exports;
-    vm.runInNewContext(runtime, {
-        document,
-        CustomEvent: class {
-            constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-        },
-        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
-        // and mutates it, rather than returning it.
-        define(name, dependencies, factory) {
-            assert.equal(name, 'local_datacurso_heatmap/filters');
-            assert.equal(dependencies.length, 1);
-            assert.equal(dependencies[0], 'exports');
-            const exportsobj = {};
-            exports = factory(exportsobj) || exportsobj;
-        },
-    }, {filename: 'filters.min.js'});
-    return exports;
-};
+/** Minimal CustomEvent stand-in: the vm sandbox does not inherit Node's own global one. */
+class CustomEventStub {
+    constructor(type, init) {
+        this.type = type;
+        this.detail = init && init.detail;
+    }
+}
 
-const loadSource = document => {
-    const context = {
-        document,
-        CustomEvent: class {
-            constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-        },
-        console,
-    };
-    vm.createContext(context);
-    vm.runInContext(source.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-    return context.module;
+/**
+ * Load the filters module from its source or its build, with a core/str double.
+ *
+ * @param {Object} document Fake document.
+ * @param {boolean} amd True for the Grunt build, false for the ES source.
+ * @return {Object} The module's exports.
+ */
+const loadModule = (document, amd) => {
+    const stubs = {'core/str': coreStrStub(langPack('en'))};
+    return createLoader({document, CustomEvent: CustomEventStub}, stubs, amd)('local_datacurso_heatmap/filters');
 };
 
 for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
-    const load = document => (amd ? loadAmd(document) : loadSource(document));
+    const load = document => loadModule(document, amd);
 
     test(`${implementation}: a clean click on an export button is never prevented`, () => {
         const {form, fire} = formFixture({dateInputs: [makeDateInput('2026-09-01', '2026-09-01')]});

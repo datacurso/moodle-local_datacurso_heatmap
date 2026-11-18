@@ -43,3 +43,14 @@ Feature: The heatmap is available only in the selected courses
     And I should not see "DataCurso Heatmap"
     And I am on the "C2" "local_datacurso_heatmap > Report" page
     And I should see "The heatmap is not available in this course"
+
+  @javascript @MDL-E2E-003 @MDL-UNIT-009
+  Scenario: The current effect summary follows the cards before saving
+    Given I log in as "admin"
+    And I navigate to "Plugins > Local plugins > DataCurso Heatmap" in site administration
+    And I click on "Availability" "link"
+    And I should see "The heatmap is available in every course." in the "[data-region='dchm-availability-summary']" "css_element"
+    When I set the field "Show only in selected courses" to "1"
+    Then I should see "Available only in 0 selected course(s)." in the "[data-region='dchm-availability-summary']" "css_element"
+    And I should see "Every other course stays hidden." in the "[data-region='dchm-availability-summary']" "css_element"
+    And I should not see "The heatmap is available in every course." in the "[data-region='dchm-availability-summary']" "css_element"

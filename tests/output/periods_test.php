@@ -107,12 +107,10 @@ final class periods_test extends \advanced_testcase {
             'start' => $start, 'end' => $end, 'rawfindings' => [], 'rawtrendfindings' => [],
             'rawcalendar' => null, 'rawcompare' => null,
         ]))->export_for_template($this->renderer());
-        $strings = json_decode($context['datajson'], true)['detailstrings'];
-
         $this->assertSame(get_string('detail:periodnote', 'local_datacurso_heatmap', (object) [
             'from' => userdate($start, get_string('strftimedateshort', 'langconfig')),
             'to' => userdate($end - DAYSECS, get_string('strftimedateshort', 'langconfig')),
-        ]), $strings['periodnote']);
+        ]), $context['detailperiodnote']);
     }
 
     /**

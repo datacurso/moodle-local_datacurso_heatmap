@@ -893,10 +893,33 @@ final class report_page_test extends \advanced_testcase {
         $this->assertSame('< 5 min', $timecontext['legendswatches'][1]['rangelabel']);
         $this->assertSame('5–15 min', $timecontext['legendswatches'][2]['rangelabel']);
 
+        // The map loads the swatch labels of a newly selected metric through core/str: the island
+        // only says which legend scale each metric uses and how many swatches it has.
         $data = json_decode($timecontext['datajson'], true);
-        $this->assertArrayHasKey('metricswatchlabels', $data);
-        $this->assertArrayHasKey('tiempo', $data['metricswatchlabels']);
-        $this->assertSame('5–15 min', $data['metricswatchlabels']['tiempo'][2]);
+        $this->assertSame('minutes', $data['metriclegendtypes']['tiempo']);
+        $this->assertSame('percent', $data['metriclegendtypes']['alcance']);
+        $this->assertSame(count($timecontext['legendswatches']), $data['legendbuckets']);
+    }
+
+    /**
+     * The page's JSON island carries data only: the texts the course map and the detail panel
+     * show are loaded by their AMD modules through core/str.
+     */
+    public function test_data_island_carries_no_texts_for_the_javascript(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->export_for_template($this->get_renderer());
+        $data = json_decode($context['datajson'], true);
+
+        foreach (['labels', 'metriclabels', 'metricunits', 'metricswatchlabels', 'detailstrings'] as $key) {
+            $this->assertArrayNotHasKey($key, $data, $key);
+        }
+        // Frustration is offered only once there is frustration data, so only the core metrics here.
+        $this->assertSame(['alcance', 'tiempo', 'scroll'], array_keys($data['metriclegendtypes']));
+        $this->assertSame('percent', $data['metriclegendtypes']['scroll']);
     }
 
     /**

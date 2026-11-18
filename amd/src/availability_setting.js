@@ -19,9 +19,10 @@
  * re-renders the "current effect" summary client-side so it always matches what a fresh page load
  * with the same state would render server-side (design: "Live summary parity").
  *
- * Like amd/src/intervention_modal.js, this module does not import core/form-autocomplete or any
- * other core AMD module. The course/category `<select multiple>` pickers are instead enhanced
- * straight from PHP via
+ * The summary line templates come from core/str in the page language, raw (their `{$a}`
+ * placeholder unsubstituted), and {@see describe} fills them. This module does not import
+ * core/form-autocomplete: the course/category `<select multiple>` pickers are enhanced straight
+ * from PHP via
  * `$PAGE->requires->js_call_amd('core/form-autocomplete', 'enhance', [...])`
  * (classes/admin/setting_availability.php) -- that call fires a native 'change' event on the
  * original `<select>` whenever its selection changes, which this module's own delegated 'change'
@@ -32,6 +33,30 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {getStrings} from 'core/str';
+
+/** @var {string[]} Summary line template keys, in the order describe() may emit them. */
+const SUMMARY_KEYS = ['all', 'course_hide', 'course_only', 'category_hide', 'category_only', 'override',
+    'rest_on', 'rest_off', 'andmore'];
+
+/**
+ * Load the raw summary line templates (placeholders unsubstituted) from core/str.
+ *
+ * @return {Promise<Object<string, string>>} The templates keyed by summary key.
+ */
+const loadSummaryTemplates = async() => {
+    const requests = SUMMARY_KEYS.map(key => ({
+        key: `setting:availability:summary:${key}`,
+        component: 'local_datacurso_heatmap',
+    }));
+    const values = await getStrings(requests);
+    const templates = {};
+    SUMMARY_KEYS.forEach((key, index) => {
+        templates[key] = values[index];
+    });
+    return templates;
+};
+
 /**
  * Build the "current effect" summary lines for a given state, from a set of already-localized
  * line templates. Pure and side-effect free: {@see init} is the only caller that touches the DOM.
@@ -40,8 +65,8 @@
  * "Summary strings" / "Live summary parity") -- the shared tests/fixtures/availability_summary_cases.json
  * fixture is what keeps this in sync with that PHP method as either one changes. Each template uses
  * Moodle's own `{$a}` placeholder (one substitution per template, same as `get_string()`), never a
- * bespoke `{count}`/`{list}`/`{more}` token -- the JSON island (setting_availability_summary.mustache)
- * carries the RAW `get_string()` templates verbatim, before any `$a` substitution.
+ * bespoke `{count}`/`{list}`/`{more}` token -- {@see loadSummaryTemplates} gets the RAW templates
+ * from core/str, before any `$a` substitution.
  *
  * The final line is `rest_off` whenever EITHER card is in `'only'` mode (courses/categories not
  * explicitly listed become unavailable by default, per {@see evaluate()}'s own truth table:
@@ -131,8 +156,10 @@ export const readState = root => {
 /**
  * Initialise the availability cards, the consent scope card and the summary panel. The summary
  * only describes the 'course' and 'category' cards.
+ *
+ * @return {Promise<void>} Resolves once the summary texts are loaded and the cards wired.
  */
-export const init = () => {
+export const init = async() => {
     if (document.body && document.body.dataset.availabilityInitialised) {
         return;
     }
@@ -144,20 +171,12 @@ export const init = () => {
         document.body.dataset.availabilityInitialised = '1';
     }
 
-    const island = document.querySelector('[data-region="dchm-availability-strings"]');
-    let strings = {};
-    if (island) {
-        try {
-            strings = JSON.parse(island.textContent) || {};
-        } catch (exception) {
-            strings = {};
-        }
-    }
-
+    // The cards react at once; the summary waits for its texts.
+    let strings = null;
     const summary = document.querySelector('[data-region="dchm-availability-summary"]');
 
     const render = () => {
-        if (!summary) {
+        if (!summary || !strings) {
             return;
         }
         const lines = describe(readState(document), strings);
@@ -194,5 +213,6 @@ export const init = () => {
         });
     });
 
+    strings = await loadSummaryTemplates();
     render();
 };
