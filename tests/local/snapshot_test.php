@@ -644,6 +644,7 @@ final class snapshot_test extends \advanced_testcase {
      * @param string $id Relative viewkey id whose window is requested.
      * @param bool $startedninetydaysago Whether the course started exactly 90 days ago.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unbundled_view_provider')]
     public function test_whole_course_view_outside_the_bundle_is_built_in_the_background(
         string $kind,
         string $id,
