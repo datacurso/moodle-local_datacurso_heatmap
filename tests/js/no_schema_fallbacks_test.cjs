@@ -26,7 +26,7 @@ const phpfiles = (dir) => fs.readdirSync(path.join(plugin, dir), {withFileTypes:
 });
 
 test('no runtime schema-existence checks outside the legacy adoption', () => {
-    const files = [...phpfiles('classes'), ...phpfiles('ajax'), 'view.php', 'lib.php', 'health.php'];
+    const files = [...phpfiles('classes'), 'view.php', 'lib.php', 'health.php'];
     const offenders = files.filter((file) => !allowed.has(file))
         .filter((file) => /->(table_exists|field_exists|index_exists)\(/.test(fs.readFileSync(path.join(plugin, file), 'utf8')));
     assert.deepEqual(offenders, []);

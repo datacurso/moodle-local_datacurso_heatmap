@@ -17,11 +17,9 @@
 namespace local_datacurso_heatmap\local;
 
 /**
- * {@see snapshot::status()}: the logic backing ajax/snapshot_status.php (design: "The logic lives
- * in snapshot::status() for testability" -- the ajax script itself is a thin
- * param-validate/capability-check/dispatch wrapper, exercised by
- * {@see \local_datacurso_heatmap\local\report_test} conventions for `group_filter()` denial and by
- * `plugin-qa` review of the endpoint's sesskey/capability/PARAM_* checks (A25).
+ * {@see snapshot::status()}: the logic behind the local_datacurso_heatmap_get_snapshot_status web
+ * service function. The function's own parameter, login and permission checks are covered by
+ * {@see \local_datacurso_heatmap\external\get_snapshot_status_test}.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

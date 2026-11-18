@@ -20,12 +20,9 @@
 - A book keeps active time and scroll depth per chapter, and its detail panel lists each chapter with its readers, average time and typical scroll depth (the plugin must be reinstalled: the visit and daily tables gain a chapter column)
 - Administrators can set the maximum time of each cleanup run in the Retention tab; a run stops at that time and the next one continues
 
-### Deprecated
-
-- `ajax/save_batch.php`: kept for one release so pages opened before the upgrade do not lose their visit; it will be removed in the next release
-
 ### Removed
 
+- The old visit endpoint `ajax/save_batch.php`: visit summaries only reach the server through the `local_datacurso_heatmap_save_visits` web service
 - The "AI analysis" card and its request in the course report: it was a placeholder that answered that the analysis was not available, and the figures it prepared did not apply the minimum group size
 - The report data function that only that card used
 

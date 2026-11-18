@@ -76,8 +76,6 @@ The summaries travel as one JSON text (`visits`), so the ingestor checks the exa
 
 Response: `{"accepted":N}`, where N counts the visit rows created or updated. Errors come back as `service.php` exceptions with their error code: `invalidparameter` for a malformed list, `servicerequireslogin`, `invalidsesskey`, `requireloginerror` or `nopermissions` for access, `errornotavailable` and `errornoconsent`, `errorbusy` for a busy lock and `errorratelimit` for the rate limit.
 
-**Deprecated endpoint.** `ajax/save_batch.php` (a form-encoded POST of `courseid`, `sesskey` and `visits`, or the older `events`) still accepts summaries for one release, so a page opened before the upgrade, whose tracker still posts there, does not lose its visit. It runs the same checks and answers `{"success":true,"accepted":N}` or 400 `invalidbatch`, 403 `accessdenied`, 429 `retrylater` (`Retry-After: 20`), 500 `savefailed`. It will be removed in the next release.
-
 ### (b) Moodle's standard log
 
 `aggregator::stage_log()` (`classes/local/aggregator.php`) reads `{logstore_standard_log}` only when `logstore_standard` is an enabled reader (`logstore::is_enabled()`).

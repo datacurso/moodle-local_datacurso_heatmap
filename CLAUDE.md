@@ -35,8 +35,9 @@ students; administrators get an institutional view by category.
   `vendor/bin/phpunit local/datacurso_heatmap/tests/<file>_test.php`
   (passing the directory prints "No tests executed").
 - Node, from the plugin root: `node --test tests/js/*.cjs`.
-- Entry points (`ajax/*.php`, `view.php`, `export.php`, `institutional*.php`) are executed in
-  process by `tests/fixtures/endpoint_runner.php`.
+- Entry points (`view.php`, `export.php`, `institutional*.php`) are executed in process by
+  `tests/fixtures/endpoint_runner.php`. The browser reaches the server only through the web
+  service functions in `classes/external/`.
 - Behat features live in `tests/behat/` and need a Behat-enabled site with a browser.
 - Code checks: moodle-plugin-ci `phpcs`, `phpdoc`, `phplint`, `validate`, `savepoints`,
   `mustache`.

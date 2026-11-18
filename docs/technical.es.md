@@ -76,8 +76,6 @@ Los resúmenes viajan como un solo texto JSON (`visits`), así el ingestor valid
 
 Respuesta: `{"accepted":N}`, donde N cuenta las filas de visita creadas o actualizadas. Los errores llegan como excepciones de `service.php` con su código: `invalidparameter` para una lista mal formada, `servicerequireslogin`, `invalidsesskey`, `requireloginerror` o `nopermissions` para el acceso, `errornotavailable` y `errornoconsent`, `errorbusy` si el bloqueo está ocupado y `errorratelimit` si se superó el límite.
 
-**Endpoint obsoleto.** `ajax/save_batch.php` (un POST con codificación de formulario de `courseid`, `sesskey` y `visits`, o el anterior `events`) sigue aceptando resúmenes durante una versión, para que una página abierta antes de la actualización, cuyo tracker todavía envía ahí, no pierda su visita. Hace los mismos controles y responde `{"success":true,"accepted":N}` o 400 `invalidbatch`, 403 `accessdenied`, 429 `retrylater` (`Retry-After: 20`), 500 `savefailed`. Se quitará en la próxima versión.
-
 ### (b) El log estándar de Moodle
 
 `aggregator::stage_log()` (`classes/local/aggregator.php`) lee `{logstore_standard_log}` solo si `logstore_standard` es un lector habilitado (`logstore::is_enabled()`).
