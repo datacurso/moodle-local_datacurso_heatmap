@@ -15,11 +15,15 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Read-only functions an AI assistant (Jedomi) calls to analyse the Heatmap report.
+ * Web service functions of the Heatmap.
  *
- * Every function checks the report capability, the availability of the heatmap, the AI settings
- * and the groups of the user on its own, and returns only aggregated figures. The descriptions are
- * broad on purpose: the assistant finds the functions by the words of a teacher's question.
+ * The first block holds the read-only functions an AI assistant (Jedomi) calls to analyse the
+ * report. Every one checks the report capability, the availability of the heatmap, the AI settings
+ * and the groups of the user on its own, and returns only aggregated figures. Their descriptions
+ * are broad on purpose: the assistant finds the functions by the words of a teacher's question.
+ *
+ * The second block holds the functions the course report page calls through core/ajax. They are
+ * never offered to the assistant ({@see \local_datacurso_heatmap\local\ai\tool_catalog}).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -92,5 +96,44 @@ $functions = [
         'type' => 'read',
         'ajax' => true,
         'capabilities' => 'local/datacurso_heatmap:viewinstitutional',
+    ],
+
+    // Course report page (core/ajax).
+    'local_datacurso_heatmap_request_refresh' => [
+        'classname' => 'local_datacurso_heatmap\external\request_refresh',
+        'description' => 'Queue "Refresh now" of the Heatmap course report, at most once every five minutes per course.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'local/datacurso_heatmap:viewreport',
+    ],
+    'local_datacurso_heatmap_get_refresh_status' => [
+        'classname' => 'local_datacurso_heatmap\external\get_refresh_status',
+        'description' => 'Token of the data the Heatmap course report shows; the page reloads itself when it changes.',
+        'type' => 'read',
+        'ajax' => true,
+        'readonlysession' => true,
+        'capabilities' => 'local/datacurso_heatmap:viewreport',
+    ],
+    'local_datacurso_heatmap_get_snapshot_status' => [
+        'classname' => 'local_datacurso_heatmap\external\get_snapshot_status',
+        'description' => 'Whether the views a Heatmap report tab waits for are ready.',
+        'type' => 'read',
+        'ajax' => true,
+        'readonlysession' => true,
+        'capabilities' => 'local/datacurso_heatmap:viewreport',
+    ],
+    'local_datacurso_heatmap_get_intervention_recipients' => [
+        'classname' => 'local_datacurso_heatmap\external\get_intervention_recipients',
+        'description' => 'Students who match a follow-up criterion on one activity, by name, and the default message.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'local/datacurso_heatmap:intervene',
+    ],
+    'local_datacurso_heatmap_send_intervention' => [
+        'classname' => 'local_datacurso_heatmap\external\send_intervention',
+        'description' => 'Send a follow-up message to the selected students of one activity.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'local/datacurso_heatmap:intervene',
     ],
 ];

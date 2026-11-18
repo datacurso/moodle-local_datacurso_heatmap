@@ -45,12 +45,17 @@ final class tool_catalog_test extends \advanced_testcase {
         return $functions;
     }
 
-    public function test_one_tool_per_declared_function_with_its_description_and_capability(): void {
+    public function test_one_tool_per_report_function_with_its_description_and_capability(): void {
         $declared = $this->declared_functions();
         $tools = tool_catalog::tools();
 
         $this->assertCount(7, $tools);
-        $this->assertEqualsCanonicalizing(array_keys($declared), array_column($tools, 'function'));
+        $this->assertEqualsCanonicalizing([
+            'local_datacurso_heatmap_get_report_overview', 'local_datacurso_heatmap_get_course_map',
+            'local_datacurso_heatmap_get_findings', 'local_datacurso_heatmap_compare_periods',
+            'local_datacurso_heatmap_get_activity_calendar', 'local_datacurso_heatmap_get_activity_detail',
+            'local_datacurso_heatmap_get_institutional_summary',
+        ], array_column($tools, 'function'));
         foreach ($tools as $name => $tool) {
             $this->assertSame($name, $tool['name']);
             $this->assertMatchesRegularExpression('/^[a-zA-Z0-9_-]{1,64}$/', $name, 'OpenAI tool name rules');
@@ -62,6 +67,23 @@ final class tool_catalog_test extends \advanced_testcase {
         $this->assertSame('local_datacurso_heatmap_get_course_map', $tools['heatmap_get_course_map']['function']);
         $this->assertSame('course', $tools['heatmap_get_course_map']['scope']);
         $this->assertSame('institutional', $tools['heatmap_get_institutional_summary']['scope']);
+    }
+
+    public function test_functions_of_the_report_page_are_never_offered_as_tools(): void {
+        $this->resetAfterTest();
+        $declared = $this->declared_functions();
+        $tools = array_column(tool_catalog::tools(), 'function');
+        $pagefunctions = [
+            'local_datacurso_heatmap_request_refresh', 'local_datacurso_heatmap_get_refresh_status',
+            'local_datacurso_heatmap_get_snapshot_status', 'local_datacurso_heatmap_get_intervention_recipients',
+            'local_datacurso_heatmap_send_intervention',
+        ];
+        foreach ($pagefunctions as $function) {
+            $this->assertArrayHasKey($function, $declared, $function);
+            $this->assertNotContains($function, $tools, $function);
+            $name = 'heatmap_' . substr($function, strlen('local_datacurso_heatmap_'));
+            $this->assertFalse(tool_catalog::is_available($name, (int) get_admin()->id, \context_system::instance()), $name);
+        }
     }
 
     public function test_parameters_are_the_json_schema_of_the_function_parameters(): void {
