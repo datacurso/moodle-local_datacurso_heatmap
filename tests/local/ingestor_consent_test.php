@@ -21,7 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/../fixtures/consent_fixtures.php');
 
 /**
- * save_batch under the consent gate: errornoconsent, zero rows, precedence kept.
+ * save_visits under the consent gate: errornoconsent, zero rows, precedence kept.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -64,17 +64,17 @@ final class ingestor_consent_test extends \advanced_testcase {
     }
 
     /**
-     * One valid time event.
+     * One valid visit summary with one second of active time.
      *
      * @return array
      */
-    private function event(): array {
+    private function visit(): array {
         return [
-            'eventid' => 'dddddddd-dddd-4ddd-8ddd-000000000001',
-            'event_type' => 'time',
+            'visitid' => 'dddddddd-dddd-4ddd-8ddd-000000000001',
+            'seq' => 1,
             'cmid' => (int) $this->activity->cmid,
-            'element_selector' => '#module-' . $this->activity->cmid,
-            'value' => 1,
+            'seconds' => 1,
+            'scroll' => null,
         ];
     }
 
@@ -87,7 +87,7 @@ final class ingestor_consent_test extends \advanced_testcase {
         global $DB;
         $this->enable_consent('required', (int) $this->version->get('policyid'));
         try {
-            ingestor::save_batch((int) $this->course->id, [$this->event()]);
+            ingestor::save_visits((int) $this->course->id, [$this->visit()]);
             $this->fail('Expected errornoconsent.');
         } catch (\moodle_exception $exception) {
             $this->assertSame('errornoconsent', $exception->errorcode);
@@ -103,7 +103,7 @@ final class ingestor_consent_test extends \advanced_testcase {
     public function test_required_mode_accepts_with_consent(): void {
         $this->accept_policy($this->version->get('id'), (int) $this->student->id);
         $this->enable_consent('required', (int) $this->version->get('policyid'));
-        $this->assertSame(1, ingestor::save_batch((int) $this->course->id, [$this->event()]));
+        $this->assertSame(1, ingestor::save_visits((int) $this->course->id, [$this->visit()]));
     }
 
     /**
@@ -113,11 +113,11 @@ final class ingestor_consent_test extends \advanced_testcase {
      */
     public function test_objection_mode(): void {
         $this->enable_consent('objection', (int) $this->version->get('policyid'));
-        $this->assertSame(1, ingestor::save_batch((int) $this->course->id, [$this->event()]));
+        $this->assertSame(1, ingestor::save_visits((int) $this->course->id, [$this->visit()]));
 
         $this->decline_policy($this->version->get('id'), (int) $this->student->id);
         $this->expectException(\moodle_exception::class);
-        ingestor::save_batch((int) $this->course->id, [$this->event()]);
+        ingestor::save_visits((int) $this->course->id, [$this->visit()]);
     }
 
     /**
@@ -131,11 +131,11 @@ final class ingestor_consent_test extends \advanced_testcase {
         $other = $this->getDataGenerator()->create_course();
         $this->enable_consent('required', (int) $this->version->get('policyid'));
         $this->set_consent_scope('selected', [(int) $other->id]);
-        $this->assertSame(1, ingestor::save_batch((int) $this->course->id, [$this->event()]));
+        $this->assertSame(1, ingestor::save_visits((int) $this->course->id, [$this->visit()]));
 
         $this->set_consent_scope('selected', [(int) $this->course->id]);
         try {
-            ingestor::save_batch((int) $this->course->id, [$this->event()]);
+            ingestor::save_visits((int) $this->course->id, [$this->visit()]);
             $this->fail('Expected errornoconsent.');
         } catch (\moodle_exception $exception) {
             $this->assertSame('errornoconsent', $exception->errorcode);
@@ -151,7 +151,7 @@ final class ingestor_consent_test extends \advanced_testcase {
     public function test_global_off_precedence(): void {
         set_config('enabled', 0, 'local_datacurso_heatmap');
         $this->enable_consent('required', (int) $this->version->get('policyid'));
-        $this->assertSame(0, ingestor::save_batch((int) $this->course->id, [$this->event()]));
+        $this->assertSame(0, ingestor::save_visits((int) $this->course->id, [$this->visit()]));
     }
 
     /**
@@ -165,7 +165,7 @@ final class ingestor_consent_test extends \advanced_testcase {
         set_config('courseids', (string) $this->course->id, 'local_datacurso_heatmap');
         availability::reset_cache();
         try {
-            ingestor::save_batch((int) $this->course->id, [$this->event()]);
+            ingestor::save_visits((int) $this->course->id, [$this->visit()]);
             $this->fail('Expected errornotavailable.');
         } catch (\moodle_exception $exception) {
             $this->assertSame('errornotavailable', $exception->errorcode);

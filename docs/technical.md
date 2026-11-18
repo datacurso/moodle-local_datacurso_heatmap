@@ -62,16 +62,16 @@ Without the `frustration` type the tracker has no click listener at all. Frustra
 
 The summaries travel as one JSON text (`visits`), so the ingestor checks the exact types the browser sent. The exit send uses the same body; with `fetch` it is sent as `application/json`, and with `sendBeacon` as plain text, which every browser accepts for a beacon (`service.php` reads the raw body either way). `nosessionupdate` keeps a background send from extending the session, and from `core/ajax` sending the page to the login screen when the session has ended. No user id is sent.
 
-**Server checks** (`classes/external/save_visits.php`, `classes/local/visit_payload.php`, `classes/local/ingestor.php`). The function is declared in `db/services.php` as an AJAX `write` function with `loginrequired` and `readonlysession`:
+**Server checks** (`classes/external/save_visits.php`, `classes/local/visit_payload.php`, `classes/local/ingestor.php` and the classes it calls in `classes/local/ingest/`). The function is declared in `db/services.php` as an AJAX `write` function with `loginrequired` and `readonlysession`:
 
 1. `lib/ajax/service.php` checks that the user is logged in and the session key (`external_api::call_external_function()`), and validates the parameters (`courseid` integer, `visits` text).
 2. `validate_context()` on the course context runs the course login, then `ingestor::require_tracking_access()`: not the site course, logged in, not a guest, not "Log in as", not role-switched, not suspended or deleted, active enrolment, holds `track`, does not hold `viewreport`.
 3. `visits` may be at most 32768 bytes and must be a JSON array (`visit_payload::decode()`), else `invalidparameter`.
 4. The session lock is released (`\core\session\manager::write_close()`). With `$CFG->enable_read_only_sessions` on, `readonlysession` means the request never takes the lock.
-5. At most 20 summaries (`ingestor::MAX_VISITS`), or 100 events in the older format. Each summary is checked (UUID visit id, positive integer segment, seconds 0 to 3600, numeric scroll or null, at most 20 frustration readings) and expanded into checked readings (time, scroll and frustration) of that visit and segment; an older-format event is a one-segment visit keyed by its own event id. If tracking is disabled the request is ignored and 0 is returned. Then course availability, then consent.
-6. Each reading is validated: UUID id, known type, numeric finite value, a `cmid` that is null or a visible, not-being-deleted module of the course, `element_kind` only on frustration readings and only from the closed list (checked, not stored). Value ranges: click 1, scroll 0 to 100, time 0.01 to 3600, rageclick 3 to 50, deadclick 1. One invalid summary or event rejects the whole request; segments of one visit must name the same activity.
-7. Readings of a type the administrator disabled are dropped, and so are clicks, which are no longer a track type.
-8. A per-user lock with a 2 second wait. The visit row is looked up by `(userid, visitid)`; segments at or below its `lastseq` are skipped, so a resent segment changes nothing. Reported time is trimmed to the real time elapsed since the user's last time report, and the rate limit counts the user's visit rows updated in the last 60 seconds.
+5. At most 20 summaries (`ingestor::MAX_VISITS`). Each summary is checked (UUID visit id, positive integer segment, seconds 0 to 3600, numeric scroll or null, chapter a non-negative integer, at most 20 frustration readings, each a `rageclick` or `deadclick` with a text `element_kind`) and expanded into readings (time, scroll and frustration) of that visit and segment (`ingest\visit_summary`). If tracking is disabled the request is ignored and 0 is returned. Then course availability, then consent.
+6. Each reading is validated (`ingest\reading_validator`): known type, numeric finite value, a `cmid` that is null or a visible, not-being-deleted module of the course (frustration always needs one), `element_kind` from the closed list on frustration readings (checked, not stored). Value ranges: scroll 0 to 100, time 0.01 to 3600, rageclick 3 to 50, deadclick 1. One invalid summary rejects the whole request; segments of one visit must name the same activity. A book chapter that is not a chapter of the visit's own book is stored as 0 (`ingest\chapter_resolver`).
+7. Readings of a type the administrator disabled are dropped after they are validated, and the rest are added up per visit and segment; a slot repeated within the request counts once (`ingest\segment_folder`).
+8. A per-user lock with a 2 second wait. The visit row is looked up by `(userid, visitid)`; segments at or below its `lastseq` are skipped, so a resent segment changes nothing (`ingest\visit_store`). Reported time is trimmed to the real time elapsed since the user's last time report (`ingest\time_budget`), and the rate limit counts the user's visit rows updated in the last 60 seconds in every course (`ingest\rate_limit`).
 9. In one transaction, a new visit is inserted and an existing one is updated in place (time added, deepest scroll kept, frustration counts added, `lastseq` and `timemodified` moved). The server sets `courseid`, `userid`, `timecreated` and `timemodified`.
 
 Response: `{"accepted":N}`, where N counts the visit rows created or updated. Errors come back as `service.php` exceptions with their error code: `invalidparameter` for a malformed list, `servicerequireslogin`, `invalidsesskey`, `requireloginerror` or `nopermissions` for access, `errornotavailable` and `errornoconsent`, `errorbusy` for a busy lock and `errorratelimit` for the rate limit.
@@ -281,6 +281,8 @@ The measurements were taken on 4 October 2026 on one isolated test stack, with t
 
 MariaDB and MySQL were not measured.
 
+The request rows below name the 1.0.0 visit endpoint (`ajax/save_batch.php`) and its server method (`ingestor::save_batch()`); both were removed, and visit summaries now reach the server only through the `local_datacurso_heatmap_save_visits` web service.
+
 ### Results
 
 | What | Measured value |
@@ -345,7 +347,7 @@ The plugin's PHP code makes no outbound network calls. A search of every PHP fil
 
 The read-only web service functions can be called by the AI assistant Jedomi (`local_jedomi`), when it is installed and the AI settings allow it. Jedomi sends their answers, with the conversation, to the Datacurso AI service through `aiprovider_datacurso` and declares that external location in its own Privacy API. Heatmap does not send anything itself.
 
-The JavaScript calls only the plugin's own server code. The report uses its web service functions through `core/ajax`: `local_datacurso_heatmap_request_refresh`, `_get_refresh_status` and `_get_snapshot_status`, and the follow-up dialog `_get_intervention_recipients` and `_send_intervention`. The tracker sends its visit summaries to the `local_datacurso_heatmap_save_visits` web service through Moodle's `lib/ajax/service.php` (`ajax/save_batch.php` stays for one release, deprecated).
+The JavaScript calls only the plugin's own server code. The report uses its web service functions through `core/ajax`: `local_datacurso_heatmap_request_refresh`, `_get_refresh_status` and `_get_snapshot_status`, and the follow-up dialog `_get_intervention_recipients` and `_send_intervention`. The tracker sends its visit summaries to the `local_datacurso_heatmap_save_visits` web service through Moodle's `lib/ajax/service.php` (the older `ajax/save_batch.php` endpoint was removed).
 
 Follow-up messages and the weekly summary are handed to Moodle's `message_send()`. Whether they leave the server, for example by email, depends on the site's messaging configuration, not on the plugin.
 

@@ -23,6 +23,7 @@
 ### Removed
 
 - The old visit endpoint `ajax/save_batch.php`: visit summaries only reach the server through the `local_datacurso_heatmap_save_visits` web service
+- The internal `ingestor::save_batch()` method that only that endpoint used; the visit ingestion code is split into smaller classes in `classes/local/ingest/`, with no change in behaviour
 - The "AI analysis" card and its request in the course report: it was a placeholder that answered that the analysis was not available, and the figures it prepared did not apply the minimum group size
 - The report data function that only that card used
 
