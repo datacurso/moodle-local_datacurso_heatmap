@@ -19,17 +19,15 @@
 
     Current effect panel of the availability settings. It summarises what the course and
     category cards do together, followed by a fixed list of what disabling a course or category
-    means. The JSON block carries the same translated lines, with {count}, {list} and {more}
-    placeholders, so amd/src/availability_setting.js can update the summary as the admin changes
-    the cards.
+    means. amd/src/availability_setting.js updates the summary as the admin changes the cards,
+    with the same lines loaded through core/str.
 
     Example context (json):
     {
         "summaryheading": "Efecto actual",
         "effectsheading": "Qué pasa cuando deshabilitás un curso o categoría",
         "summarylines": ["El heatmap está disponible en todos los cursos."],
-        "effects": [{"text": "Un curso deshabilitado no tiene seguimiento, ingestión ni precálculo de reportes."}],
-        "stringsjson": "{\"all\":\"El heatmap está disponible en todos los cursos.\"}"
+        "effects": [{"text": "Un curso deshabilitado no tiene seguimiento, ingestión ni precálculo de reportes."}]
     }
 }}
 <div class="local-datacurso-heatmap-availability-summarycard">
@@ -47,5 +45,4 @@
             {{/effects}}
         </ul>
     </div>
-    <script type="application/json" data-region="dchm-availability-strings">{{{stringsjson}}}</script>
 </div>

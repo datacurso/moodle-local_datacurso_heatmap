@@ -50,9 +50,13 @@ Feature: Course map, detail panel and privacy of small groups
   Scenario: The metric changes the map, the panel shows the map period and closes
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I set the field "map-metric" to "Time on task (avg. per student)"
+    And I should see "average time on task per student" in the "[data-region='legend-unit']" "css_element"
+    And I should see "5–15 min" in the "[data-region='sidebar-legend']" "css_element"
     When I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
     Then I should see "Figures for the map period" in the "[data-region='detail-panel']" "css_element"
     And I should see "5 of 6 students" in the "[data-region='detail-panel']" "css_element"
+    And I should see "Average active time" in the "[data-region='detail-panel']" "css_element"
+    And I should see "Scroll depth" in the "[data-region='detail-panel']" "css_element"
     And I click on "[data-region='detail-close-icon']" "css_element"
     And "[data-region='detail-panel'].is-open" "css_element" should not exist
 

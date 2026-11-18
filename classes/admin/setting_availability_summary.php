@@ -25,21 +25,15 @@ use local_datacurso_heatmap\local\availability;
  *
  * Renders the initial server-computed summary lines plus a static list of what disabling a
  * course/category does, and queues `local_datacurso_heatmap/availability_setting`'s `init()`, which
- * re-renders the SAME summary lines client-side (from the SAME localized templates, passed
- * through the `dchm-availability-strings` JSON island below) whenever the admin changes either
- * card, without a page reload (design: "Live summary parity").
+ * re-renders the SAME summary lines client-side (from the SAME localized templates, which the
+ * module loads through core/str) whenever the admin changes either card, without a page reload
+ * (design: "Live summary parity").
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class setting_availability_summary extends \admin_setting {
-    /** @var string[] Summary line template keys, in the SAME order describe() may emit them. */
-    private const SUMMARY_KEYS = [
-        'all', 'course_hide', 'course_only', 'category_hide', 'category_only',
-        'override', 'rest_on', 'rest_off', 'andmore',
-    ];
-
     /** @var string[] Static "what disabling does" bullet keys. */
     private const EFFECT_KEYS = ['tracking', 'notice', 'history', 'override', 'skipped', 'lag'];
 
@@ -94,17 +88,11 @@ final class setting_availability_summary extends \admin_setting {
             self::EFFECT_KEYS
         );
 
-        $strings = [];
-        foreach (self::SUMMARY_KEYS as $key) {
-            $strings[$key] = get_string("setting:availability:summary:{$key}", 'local_datacurso_heatmap');
-        }
-
         $context = [
             'summaryheading' => get_string('setting:availabilitysummary', 'local_datacurso_heatmap'),
             'effectsheading' => get_string('setting:availability:effects:heading', 'local_datacurso_heatmap'),
             'summarylines' => $summarylines,
             'effects' => $effects,
-            'stringsjson' => json_encode($strings, JSON_HEX_TAG | JSON_HEX_AMP),
         ];
 
         // Idempotent by root/dataset guard inside the module itself (see amd/src/availability_

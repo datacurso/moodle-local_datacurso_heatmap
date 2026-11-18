@@ -85,12 +85,8 @@
             <div class="local-datacurso-heatmap-calendar-scroll" data-region="calendar-scroll">
                 {{! Cells have no tabindex or aria-label. Screen readers navigate the table through
                     its row and column headers. amd/src/calendar.js builds the hover text from those
-                    headers and the cell text, using data-status-format and data-nodata-text set
-                    once here. }}
-                <table class="local-datacurso-heatmap-calendar-table" data-region="calendar-table"
-                       data-status-format="{{#str}}calendar:statusformat, local_datacurso_heatmap{{/str}}"
-                       data-nodata-text="{{#str}}calendar:statusnodata, local_datacurso_heatmap{{/str}}"
-                       data-outofperiod-text="{{#str}}calendar:statusoutofperiod, local_datacurso_heatmap{{/str}}">
+                    headers and the cell text, with status texts it loads through core/str. }}
+                <table class="local-datacurso-heatmap-calendar-table" data-region="calendar-table">
                     <caption class="sr-only">{{#str}}calendar:heading, local_datacurso_heatmap{{/str}}</caption>
                     <thead>
                         <tr>

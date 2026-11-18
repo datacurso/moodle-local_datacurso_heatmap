@@ -29,26 +29,17 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {getString} from 'core/str';
+
 /**
- * Read and parse the `dchm-data` JSON island, if present and valid.
+ * Show the unit caption of a metric under the legend, in the page language.
  *
- * @param {Element} root Report root element.
- * @return {?Object} Parsed data, or null.
+ * @param {Element} unitnode The legend unit caption.
+ * @param {string} metric Metric name.
+ * @return {Promise<void>}
  */
-const readIsland = root => {
-    const island = root.querySelector('[data-region="dchm-data"]');
-    if (!island) {
-        return null;
-    }
-    if (island.dchmParsed === undefined) {
-        // Parsed once per page: every module reading the island shares this one result.
-        try {
-            island.dchmParsed = JSON.parse(island.textContent);
-        } catch (exception) {
-            island.dchmParsed = null;
-        }
-    }
-    return island.dchmParsed;
+const showUnit = async(unitnode, metric) => {
+    unitnode.textContent = await getString(`unitlabel:${metric}`, 'local_datacurso_heatmap');
 };
 
 /**
@@ -95,15 +86,13 @@ const initMetricSelect = root => {
     if (!select) {
         return;
     }
-    const data = readIsland(root) || {};
-    const units = data.metricunits || {};
     const unitnode = root.querySelector('[data-region="legend-unit"]');
     const hiddeninput = root.querySelector('[data-region="metric-hidden"]');
 
     select.addEventListener('change', () => {
         root.dispatchEvent(new CustomEvent('dchm:metric', {detail: {metric: select.value}}));
-        if (unitnode && Object.prototype.hasOwnProperty.call(units, select.value)) {
-            unitnode.textContent = units[select.value];
+        if (unitnode) {
+            showUnit(unitnode, select.value);
         }
         if (hiddeninput) {
             hiddeninput.value = select.value;

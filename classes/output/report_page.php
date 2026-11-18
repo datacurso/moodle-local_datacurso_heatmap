@@ -64,9 +64,9 @@ final class report_page implements \renderable, \templatable {
      * own raw value is seconds, converted in {@see self::metric_fixed_bucket()}); `frustracion`'s
      * are frustration events per CONTRIBUTING student (never a raw class-wide total,
      * {@see self::metric_value()}'s own `frustracion` branch). These are the single source of
-     * truth for a metric's colour scale: the server-rendered markup, the JSON island's
-     * `metricswatchlabels` (map.js's client-side legend update on a metric switch) and the legend
-     * swatches below all derive from this same table.
+     * truth for a metric's colour scale: the server-rendered markup, the legend scale the JSON
+     * island names for map.js's client-side legend update on a metric switch
+     * (`metriclegendtypes`) and the legend swatches below all derive from this same table.
      *
      * Bucketing convention (half-open intervals, documented once here rather than re-derived per
      * caller): for domain value v and this metric's own bounds [b1, b2, b3, b4] --
@@ -454,60 +454,21 @@ final class report_page implements \renderable, \templatable {
                 'metricoptions' => $metricoptions,
                 'population' => $population,
                 'suppressed' => $suppressed,
-                'labels' => ['nodata' => get_string('nodata', 'local_datacurso_heatmap')],
-                'metriclabels' => array_combine($metricoptions, array_map(
-                    fn($name) => get_string('metric:' . $name, 'local_datacurso_heatmap'),
+                // The legend scale of every offered metric and its number of swatches: on a
+                // client-side metric switch, amd/src/map.js loads that scale's swatch labels
+                // (legend:<scale>:<bucket>) through core/str, the same strings
+                // {@see self::legend_swatches()} renders for the first paint.
+                'metriclegendtypes' => array_combine($metricoptions, array_map(
+                    fn($name) => self::legend_type($name),
                     $metricoptions
                 )),
-                'metricunits' => array_combine($metricoptions, array_map(
-                    fn($name) => get_string('unitlabel:' . $name, 'local_datacurso_heatmap'),
-                    $metricoptions
-                )),
-                // The fixed swatch labels for EVERY offered metric, keyed by
-                // metric name, so amd/src/map.js can update the sidebar legend's own visible
-                // numeric labels on a client-side metric switch (spec: "same colour = same
-                // meaning" -- switching metric changes what a bucket MEANS, so the legend's own
-                // labels must switch too, not just the unit caption {@see self::legend_swatches()}
-                // is this same table's other consumer, for the server-rendered first paint).
-                'metricswatchlabels' => array_combine($metricoptions, array_map(
-                    fn($name) => array_column(self::legend_swatches($name), 'rangelabel'),
-                    $metricoptions
-                )),
+                'legendbuckets' => self::LEVEL_BUCKETS,
                 // The colour scale of each metric, so a client-side switch repaints the map and the
                 // legend with the scale of the new metric.
                 'metricdirections' => array_combine($metricoptions, array_map(
                     fn($name) => self::metric_direction($name),
                     $metricoptions
                 )),
-                // Localized labels amd/src/detail_panel.js needs
-                // to build the metric-card grid and cohort bars client-side, without embedding raw
-                // string ids into the JS module itself. `reachsub` carries literal `{reach}`/
-                // `{population}` placeholders the JS replaces itself (this island already goes
-                // through get_string() server-side; a real Moodle $a object cannot cross into a
-                // pre-built client-side template the same way, so simple placeholders are used
-                // here instead).
-                'detailstrings' => [
-                    'reachlabel' => get_string('detail:reachlabel', 'local_datacurso_heatmap'),
-                    'reachsub' => get_string('detail:reachsub', 'local_datacurso_heatmap', (object) [
-                        'reach' => '{reach}', 'population' => '{population}',
-                    ]),
-                    'avgtimelabel' => get_string('detail:avgtimelabel', 'local_datacurso_heatmap'),
-                    'avgtimesub' => get_string('detail:avgtimesub', 'local_datacurso_heatmap'),
-                    'scrolllabel' => get_string('detail:scrolllabel', 'local_datacurso_heatmap'),
-                    'scrollnodata' => get_string('detail:scrollnodata', 'local_datacurso_heatmap'),
-                    'frustrationlabel' => get_string('detail:frustrationlabel', 'local_datacurso_heatmap'),
-                    'cohortreachlabel' => get_string('detail:cohortreachlabel', 'local_datacurso_heatmap'),
-                    'cohorthigh' => get_string('cohort:high', 'local_datacurso_heatmap'),
-                    'cohortrisk' => get_string('cohort:risk', 'local_datacurso_heatmap'),
-                    // The "N activities not yet visited" callout a SECTION's own detail
-                    // view shows (amd/src/detail_panel.js's `openSection()`), parallel to the
-                    // per-cm `notyettext`/`hasnotyettext` pair above but counted across a whole
-                    // section's activities instead of one activity's own population.
-                    'sectionnotyet' => get_string('detail:sectionnotyet', 'local_datacurso_heatmap', '{count}'),
-                    'sectionactivitiesheading' => get_string('detail:sectionactivitiesheading', 'local_datacurso_heatmap'),
-                    'intervenesent' => get_string('intervention:sentbutton', 'local_datacurso_heatmap'),
-                    'periodnote' => $periodnote,
-                ],
                 // Request context for the intervention modal: the map tab's OWN group/date
                 // selection -- view.php's own `$template['from']`/`['to']` ARE the map
                 // tab's resolved dates; `mapfrom`/`mapto` are a
@@ -1394,6 +1355,23 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * The legend scale of a metric: the middle part of its swatch label strings
+     * (`legend:<scale>:<bucket>`).
+     *
+     * @param string $metricname Metric name.
+     * @return string 'minutes', 'frustration' or 'percent'.
+     */
+    private static function legend_type(string $metricname): string {
+        if ($metricname === 'tiempo') {
+            return 'minutes';
+        }
+        if ($metricname === 'frustracion') {
+            return 'frustration';
+        }
+        return 'percent';
+    }
+
+    /**
      * The 6 legend swatches for ONE metric (6 buckets, bucket 1
      * a dedicated "exact zero" swatch, mirroring the calendar's own zero-anchored bucket 1),
      * one per colour-scale bucket, each carrying its own FIXED, localized, unit-labelled range
@@ -1405,11 +1383,7 @@ final class report_page implements \renderable, \templatable {
      * @return array{bucket: int, rangelabel: string}[]
      */
     private static function legend_swatches(string $metricname): array {
-        $type = match ($metricname) {
-            'tiempo' => 'minutes',
-            'frustracion' => 'frustration',
-            default => 'percent',
-        };
+        $type = self::legend_type($metricname);
         $swatches = [];
         for ($bucket = 1; $bucket <= self::LEVEL_BUCKETS; $bucket++) {
             $swatches[] = [

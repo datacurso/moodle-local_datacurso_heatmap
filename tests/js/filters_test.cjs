@@ -5,13 +5,8 @@
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
-
-const plugin = path.resolve(__dirname, '..', '..');
-const source = fs.readFileSync(path.join(plugin, 'amd/src/filters.js'), 'utf8');
-const runtime = fs.readFileSync(path.join(plugin, 'amd/build/filters.min.js'), 'utf8');
+const {createLoader, coreStrStub, flush, langPack} = require('./helpers/amd_module.cjs');
 
 function fixture(islandtext) {
     const selectListeners = {};
@@ -20,9 +15,7 @@ function fixture(islandtext) {
         value: 'scroll',
         addEventListener(name, fn) { selectListeners[name] = [...(selectListeners[name] || []), fn]; },
     };
-    const island = {textContent: islandtext !== undefined ? islandtext : JSON.stringify({
-        metricunits: {scroll: 'profundidad de scroll (%)', tiempo: 'tiempo en la actividad'},
-    })};
+    const island = {textContent: islandtext !== undefined ? islandtext : JSON.stringify({})};
     const unitnode = {textContent: ''};
     const metrichidden = {value: ''};
     // Hidden metric fields and reset links of the other tabs' forms (calendar, compare, findings).
@@ -170,44 +163,31 @@ function tabFormFixture() {
     };
 }
 
-const loadAmd = document => {
-    let exports;
-    vm.runInNewContext(runtime, {
-        document,
-        CustomEvent: class {
-            constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-        },
-        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
-        // and mutates it, rather than returning it.
-        define(name, dependencies, factory) {
-            assert.equal(name, 'local_datacurso_heatmap/filters');
-            assert.equal(dependencies.length, 1);
-            assert.equal(dependencies[0], 'exports');
-            const exportsobj = {};
-            exports = factory(exportsobj) || exportsobj;
-        },
-    }, {filename: 'filters.min.js'});
-    return exports;
+/** Minimal CustomEvent stand-in: the vm sandbox does not inherit Node's own global one. */
+class CustomEventStub {
+    constructor(type, init) {
+        this.type = type;
+        this.detail = init && init.detail;
+    }
+}
+
+/**
+ * Load the filters module from its source or its build, with a core/str double.
+ *
+ * @param {Object} document Fake document.
+ * @param {boolean} amd True for the Grunt build, false for the ES source.
+ * @param {Object} [str] The core/str double; Spanish by default.
+ * @return {Object} The module's exports.
+ */
+const loadModule = (document, amd, str = coreStrStub(langPack('es'))) => {
+    const load = createLoader({document, CustomEvent: CustomEventStub}, {'core/str': str}, amd);
+    return load('local_datacurso_heatmap/filters');
 };
 
-for (const [implementation, code, amd] of [['source', source, false], ['distribution', runtime, true]]) {
+for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
     const run = () => {
         const fx = fixture();
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(fx.document);
-        } else {
-            const context = {
-                document: fx.document,
-                CustomEvent: class {
-                    constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-                },
-                console,
-            };
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
+        const exportsobj = loadModule(fx.document, amd);
         exportsobj.init();
         return fx;
     };
@@ -223,21 +203,7 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
 
     test(`${implementation}: does not wire twice on the same root`, () => {
         const fx = fixture();
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(fx.document);
-        } else {
-            const context = {
-                document: fx.document,
-                CustomEvent: class {
-                    constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-                },
-                console,
-            };
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
+        const exportsobj = loadModule(fx.document, amd);
         exportsobj.init();
         exportsobj.init();
         assert.equal(fx.selectListeners.change.length, 1);
@@ -246,23 +212,28 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     test(`${implementation}: no-ops when the metric select is absent from the page`, () => {
         const fx = fixture();
         fx.root.querySelector = () => null;
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(fx.document);
-        } else {
-            const context = {document: fx.document, console};
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
+        const exportsobj = loadModule(fx.document, amd);
         assert.doesNotThrow(() => exportsobj.init());
     });
 
-    test(`${implementation}: changing the metric updates the legend unit text from the JSON island `, () => {
-        const {select, selectListeners, unitnode} = run();
-        select.value = 'tiempo';
-        selectListeners.change.forEach(fn => fn());
-        assert.equal(unitnode.textContent, 'tiempo en la actividad');
+    test(`${implementation}: changing the metric updates the legend unit text from core/str`, async() => {
+        const fx = fixture();
+        const str = coreStrStub(langPack('es'));
+        loadModule(fx.document, amd, str).init();
+        fx.select.value = 'tiempo';
+        fx.selectListeners.change.forEach(fn => fn());
+        await flush();
+        assert.equal(fx.unitnode.textContent, 'tiempo promedio en la actividad por estudiante');
+        assert.deepEqual(str.requests, [{key: 'unitlabel:tiempo', component: 'local_datacurso_heatmap'}]);
+    });
+
+    test(`${implementation}: the legend unit text follows the page language`, async() => {
+        const fx = fixture();
+        loadModule(fx.document, amd, coreStrStub(langPack('en'))).init();
+        fx.select.value = 'alcance';
+        fx.selectListeners.change.forEach(fn => fn());
+        await flush();
+        assert.equal(fx.unitnode.textContent, '% of students reached');
     });
 
     test(`${implementation}: changing the metric also syncs the map form's own hidden metric input ` +
@@ -284,27 +255,14 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(otherlinks[1].href, 'https://example.com/local/datacurso_heatmap/view.php?courseid=2&metric=tiempo');
     });
 
-    test(`${implementation}: a malformed JSON island doesn't throw and leaves the unit text untouched`, () => {
-        const fx = fixture('not json');
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(fx.document);
-        } else {
-            const context = {
-                document: fx.document,
-                CustomEvent: class {
-                    constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-                },
-                console,
-            };
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
+    test(`${implementation}: the metric switch never reads unit texts from the JSON island`, async() => {
+        const fx = fixture(JSON.stringify({metricunits: {tiempo: 'island text'}}));
+        const exportsobj = loadModule(fx.document, amd);
         assert.doesNotThrow(() => exportsobj.init());
         fx.select.value = 'tiempo';
         fx.selectListeners.change.forEach(fn => fn());
-        assert.equal(fx.unitnode.textContent, '');
+        await flush();
+        assert.equal(fx.unitnode.textContent, 'tiempo promedio en la actividad por estudiante');
     });
 }
 
@@ -313,16 +271,8 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
  * filters" button, see templates/tabfilters.mustache) -- "Periodo" preset chips, "Estudiantes"
  * cohort segmented control, "Grupo" select, all scoped to THAT tab's own form.
  */
-for (const [implementation, code, amd] of [['source', source, false], ['distribution', runtime, true]]) {
-    const loadTabForm = fx => {
-        if (amd) {
-            return loadAmd(fx.document);
-        }
-        const context = {document: fx.document, console};
-        vm.createContext(context);
-        vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-        return context.module;
-    };
+for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
+    const loadTabForm = fx => loadModule(fx.document, amd);
 
     test(`${implementation}: clicking a period preset link fills from/to and submits that tab's own form, ` +
         'without navigating (the dates are always visible now, no more custom radio)', () => {

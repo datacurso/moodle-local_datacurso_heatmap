@@ -27,10 +27,17 @@
  * Keyboard users rely entirely on the table's own native row/column header navigation, so there is
  * deliberately no focus/blur wiring here at all.
  *
+ * The three status texts come from core/str in the page language, raw: their {day}/{hour}/{value}
+ * placeholders are filled here for each hovered cell.
+ *
  * @module     local_datacurso_heatmap/calendar
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import {getStrings} from 'core/str';
+
+const COMPONENT = 'local_datacurso_heatmap';
 
 /**
  * Build the hover status text for one calendar cell from its row/column headers plus its own text.
@@ -59,8 +66,10 @@ const textFor = (cell, headercells, format, nodataformat, outofperiodformat) => 
 
 /**
  * Initialise the calendar's hover status line.
+ *
+ * @return {Promise<void>} Resolves once the status texts are loaded and the listeners wired.
  */
-export const init = () => {
+export const init = async() => {
     const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.calendarInitialised) {
         return;
@@ -72,9 +81,11 @@ export const init = () => {
     }
     root.dataset.calendarInitialised = '1';
 
-    const format = table.dataset.statusFormat || '';
-    const nodataformat = table.dataset.nodataText || '';
-    const outofperiodformat = table.dataset.outofperiodText || '';
+    const [format, nodataformat, outofperiodformat] = await getStrings([
+        {key: 'calendar:statusformat', component: COMPONENT},
+        {key: 'calendar:statusnodata', component: COMPONENT},
+        {key: 'calendar:statusoutofperiod', component: COMPONENT},
+    ]);
     const headerrow = table.querySelector('thead tr');
     const headercells = headerrow ? Array.from(headerrow.children) : [];
 
