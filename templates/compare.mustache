@@ -20,14 +20,15 @@
     Before/after comparison tab. A row of summary figures, then a table with one row per
     activity: views, time and reach change between the current period and the comparison period.
     The table can be sorted by reach change, and clicking a row opens the activity detail panel.
-    Invalid or overlapping ranges are rejected on the server and shown as an error message.
+    Invalid or overlapping ranges are rejected on the server and shown as an error message, both
+    here and in the comparison range filter card.
 
     The filters for this tab, including the comparison range, are rendered in the sidebar.
 
     Example context (json):
     {
         "courseid": 2,
-        "compareerror": "",
+        "cmperror": "",
         "hascompare": true,
         "cmpfilters": {"prefix": "cmp"},
         "compare": {
@@ -58,6 +59,9 @@
     </div>
 
     {{#cmppending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/cmppending}}
+    {{#cmperror}}
+        <p class="alert alert-danger" role="status" data-region="compare-panel-error">{{cmperror}}</p>
+    {{/cmperror}}
     {{#hascompare}}
         {{#compare.suppressed}}
             <p class="alert alert-info" role="status">{{compare.suppressedmessage}}</p>

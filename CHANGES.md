@@ -39,6 +39,8 @@
 
 ### Fixed
 
+- In the before/after tab, changing the period with "Previous period" selected compares with the period right before the new one: before, the old comparison dates were still sent as a custom range, overlapped the new period and left the tab empty. "Custom" uses the typed dates as before, old links that carry comparison dates keep working as a custom range, and choosing "Previous period" after a custom range is no longer blocked by the custom date limits
+- When the comparison cannot run (an invalid or overlapping custom range), the before/after tab shows the error message instead of an empty panel
 - The "Ask Jedomi" card is back where the former AI analysis card was, at the end of the right-hand column with its same layout, instead of flush against the download card
 - The last 90 days of a whole course are prepared in the background and then shown: before, the report stayed on "Calculating…" and the AI functions answered "pending" forever, because the background build only prepared the standard views. The same happened to the default period of a course that started exactly 90 days ago
 - The first before/after comparison of a large course with no prepared period answers at once that it is being prepared and prepares both periods in the background, instead of computing them in the request for several seconds; small courses still compute it right away, with the same figures

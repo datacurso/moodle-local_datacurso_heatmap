@@ -146,6 +146,26 @@ final class tab_data_test extends \advanced_testcase {
     }
 
     /**
+     * "Previous period" compares with the period before the current one even when the form still
+     * sends the old previous-period dates, which now overlap the current period.
+     *
+     * Case: MDL-UNIT-013.
+     */
+    public function test_compare_previous_preset_with_stale_dates_loads_the_comparison(): void {
+        [$course, $cmid] = $this->course();
+        $state = view_state::from_array($course, [
+            'cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0),
+            'comparefrom' => $this->day(-3), 'compareto' => $this->day(-1),
+            'cmpcomparepreset' => 'previous',
+        ]);
+        $loaded = tab_data::load($state, 'compare', time());
+        $this->assertSame('', $loaded['raw']['error']);
+        $this->assertNull($loaded['pending']);
+        $this->assertSame(2, $loaded['raw']['compare']['rows'][$cmid]['after']['views']);
+        $this->assertNull($loaded['raw']['compare']['rows'][$cmid]['before']);
+    }
+
+    /**
      * Compare invalid submitted range never queries.
      *
      * Case: MDL-UNIT-013.
