@@ -219,7 +219,6 @@ $template = [
     'groupid' => $groups['groupid'],
     'sesskey' => sesskey(),
     'freshnesstext' => $freshnesstext,
-    'refreshurl' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh.php'))->out(false),
     'logstorepartial' => !$logstoreenabled,
     'start' => $dates['start'],
     'end' => $dates['end'],
@@ -267,7 +266,6 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
     ],
     // After "Refresh now", or while the data is updated in the background, the view reloads itself
     // once the data token changes.
-    'statusendpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh_status.php'))->out(false),
     'token' => \local_datacurso_heatmap\local\refresh::data_token($courseid, $tokengroupids),
     'groupids' => $tokengroupids,
     'interval' => 15000,
@@ -277,9 +275,7 @@ if ($snapshotsavailable) {
     // Report snapshots: polls every per-tab "Calculando…" block and reloads once its build is
     // ready; a no-op when the page has no such block.
     $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'initPending', [[
-        'endpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/snapshot_status.php'))->out(false),
         'courseid' => $courseid,
-        'sesskey' => sesskey(),
         'interval' => 5000,
         'maxtries' => 36,
         'labels' => [

@@ -222,7 +222,7 @@ final class tab_data {
     /**
      * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context:
      * templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
-     * initPending() polls ajax/snapshot_status.php with exactly those values. A tab can hit more than
+     * initPending() polls the get_snapshot_status web service with exactly those values. A tab can hit more than
      * one pending view (e.g. the calendar grid AND its daily trend), so keys are merged, never replaced.
      *
      * @param ?array $pending The tab's pending context so far, or null.

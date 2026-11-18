@@ -36,7 +36,7 @@ trait endpoint_runner {
     /**
      * Execute one entry point and capture its response.
      *
-     * @param string $script Path relative to the plugin root, e.g. 'ajax/refresh.php'.
+     * @param string $script Path relative to the plugin root, e.g. 'ajax/save_batch.php'.
      * @param array $params Request parameters.
      * @param string $method HTTP method; POST parameters go to $_POST, GET ones to $_GET.
      * @param bool $withsesskey Whether to add the current user's valid sesskey.
