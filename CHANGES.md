@@ -20,6 +20,10 @@
 - A book keeps active time and scroll depth per chapter, and its detail panel lists each chapter with its readers, average time and typical scroll depth (the plugin must be reinstalled: the visit and daily tables gain a chapter column)
 - Administrators can set the maximum time of each cleanup run in the Retention tab; a run stops at that time and the next one continues
 
+### Deprecated
+
+- `ajax/save_batch.php`: kept for one release so pages opened before the upgrade do not lose their visit; it will be removed in the next release
+
 ### Removed
 
 - The "AI analysis" card and its request in the course report: it was a placeholder that answered that the analysis was not available, and the figures it prepared did not apply the minimum group size
@@ -30,6 +34,7 @@
 - The follow-up message window is now Moodle's standard dialog: the same recipients, select all, editable subject and message, limits and messages, with Moodle's own keyboard, focus and screen reader handling; its texts are loaded as language strings instead of being embedded in the page
 - The course map, its detail panel, the metric selector, the activity calendar and the availability settings load the texts they show from Moodle's language strings (`core/str`) in the user's language, instead of receiving them pre-rendered in the page; the page data no longer carries those texts
 - The course report calls the server through Moodle web service functions with `core/ajax` instead of its own endpoints: "Refresh now" (`local_datacurso_heatmap_request_refresh`), the new data check (`_get_refresh_status`) and the "Calculating…" poll (`_get_snapshot_status`) keep their permission, availability, group and 5-minute checks and answer only the plugin's own error codes; `ajax/refresh.php`, `ajax/refresh_status.php` and `ajax/snapshot_status.php` are removed. The follow-up recipients and sending are also available as `_get_intervention_recipients` and `_send_intervention`, with the same checks, rate limits and course lock; the follow-up dialog still uses `ajax/get_recipients.php` and `ajax/send_intervention.php` until it moves to them. The report page functions are never offered to the AI assistant (the plugin must be upgraded: new services)
+- The activity tracker sends its visit summaries to a new web service function, `local_datacurso_heatmap_save_visits` (AJAX, write, read-only session), through Moodle's `lib/ajax/service.php`: through `core/ajax` while the page is open, and as a keepalive request (or a beacon) with the same call when the student leaves. Background sends no longer extend the student's session and never send the page to the login screen. Login, session key, enrolment, role switch, consent, availability and rate limit checks are the same (the plugin must be upgraded: new service)
 - Frustration has its own red colour scale on the course map, where more colour means a worse result, and the legend says so
 - Every tab explains under its filters why consent leaves the report without figures, not only the course map
 - The grade level help explains that students without a course total are in no level

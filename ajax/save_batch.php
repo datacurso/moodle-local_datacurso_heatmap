@@ -17,6 +17,10 @@
 /**
  * Same-origin POST endpoint for student visit summaries (fetch and sendBeacon).
  *
+ * Deprecated: the tracker sends its summaries to the local_datacurso_heatmap_save_visits web
+ * service now. This endpoint stays for one release so a page opened before the upgrade, whose
+ * tracker still posts here, does not lose its visit; it will be removed in the next release.
+ *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -65,13 +69,7 @@ try {
     if (!$isvisits) {
         $raw = required_param('events', PARAM_RAW);
     }
-    if (strlen($raw) > 32768) {
-        throw new invalid_parameter_exception('Event batch exceeds maximum length.');
-    }
-    $items = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
-    if (!is_array($items) || !str_starts_with(ltrim($raw), '[')) {
-        throw new invalid_parameter_exception('Event batch must be a JSON array.');
-    }
+    $items = \local_datacurso_heatmap\local\visit_payload::decode($raw);
 
     // Release Moodle's session lock only after login, sesskey and permission checks.
     // The ingestion service uses its own cross-request lock for idempotency.
@@ -80,7 +78,7 @@ try {
         ? \local_datacurso_heatmap\local\ingestor::save_visits($courseid, $items)
         : \local_datacurso_heatmap\local\ingestor::save_batch($courseid, $items);
     echo json_encode(['success' => true, 'accepted' => $accepted]);
-} catch (\JsonException | invalid_parameter_exception $exception) {
+} catch (invalid_parameter_exception $exception) {
     http_response_code(400);
     echo json_encode(['success' => false, 'errorcode' => 'invalidbatch']);
 } catch (dml_exception | coding_exception $exception) {

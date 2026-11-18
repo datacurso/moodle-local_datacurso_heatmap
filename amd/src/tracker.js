@@ -19,13 +19,17 @@
  * One summary per page visit carries the active time and the deepest scroll reached, plus the
  * rage and dead click readings only when an administrator turned frustration capture on. It is
  * sent when the student leaves the page, with a periodic backup send while the page stays open.
- * A summary leaves the browser only once the server confirmed it stored it.
- * The server stores each summary as the same 'time' and 'scroll' rows it always stored.
+ * Both sends go to the save visits web service (local/tracker/repository). A summary leaves the
+ * browser only once the server confirmed it stored it.
  *
  * @module     local_datacurso_heatmap/tracker
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import FrustrationDetector from './local/tracker/frustration';
+import PendingStore from './local/tracker/pending_store';
+import {OUTCOME, saveVisits, sendOnLeave} from './local/tracker/repository';
 
 let initialized = false;
 const INTERVAL = 60000; // Fallback when the server does not send config.interval (60s default).
@@ -33,12 +37,7 @@ const IDLE = 30000; // Fallback when the server does not send config.idle.
 const MAX_PENDING = 20; // Unacknowledged summary segments kept; the server accepts the same number per request.
 const MAX_READINGS = 20; // Frustration readings per segment; the server enforces the same bound.
 const MAX_SECONDS = 3600; // A segment's active time is capped at one hour.
-const STORAGE_PREFIX = 'local_datacurso_heatmap/pending/'; // Then <userid>/<courseid>/<visitid>.
-const MAX_STORED_AGE = 7 * 24 * 3600 * 1000; // Unsent summaries older than a week are dropped.
 const MOVE_THROTTLE = 1000; // Mouse movement marks activity at most once per second.
-const FRUSTRATION_WINDOW = 1000; // Rage-click burst window: "<1 second".
-const RAGE_MIN_CLICKS = 3; // Rage-click detection threshold.
-const RAGE_MAX_CLICKS = 50; // Sanity ceiling on a reported burst; the server enforces the same bound.
 
 /**
  * Initialise one tracker in a top-level, authorised course page.
@@ -76,121 +75,6 @@ export const init = config => {
     let readings = [];
     let seq = 0;
 
-    // Closed, deliberately coarse vocabulary (config::VALID_ELEMENT_KINDS on the server) -- never
-    // a CSS selector, DOM path or element text ever leaves the browser. Order matters: the first matching kind wins.
-    const KIND_SELECTORS = [
-        ['heading', 'h1,h2,h3,h4,h5,h6,[role="heading"]'],
-        ['image', 'img,svg,picture,[role="img"]'],
-        ['media', 'video,audio,source,track'],
-        ['embed', 'iframe,embed,object'],
-        ['formfield', 'input,select,textarea,fieldset,legend,output'],
-        ['button', 'button,[role="button"]'],
-        ['link', 'a,[role="link"]'],
-        ['text', 'p,span,li,dt,dd,blockquote,figcaption,strong,em,small,mark,cite,time,code,pre,td,th'],
-    ];
-
-    // A tiny, self-contained "closest ancestor matches one of these selectors" walk. Deliberately
-    // not Element.prototype.closest()/matches(): it only ever needs to recognise the handful of
-    // simple selector shapes above (bare tag name, [attr], [attr="value"]), and staying
-    // independent of the DOM API keeps this classification logic testable with the plain object
-    // harness this plugin's other Node tests already use (no jsdom dependency).
-    const matchesSelector = (el, selector) => {
-        const attr = selector.match(/^\[([a-z-]+)(?:="([^"]*)")?\]$/i);
-        if (attr) {
-            const value = el.getAttribute ? el.getAttribute(attr[1]) : null;
-            return value !== null && value !== undefined && (attr[2] === undefined || value === attr[2]);
-        }
-        return typeof el.tagName === 'string' && el.tagName.toLowerCase() === selector.toLowerCase();
-    };
-
-    const closestMatch = (el, selectorlist) => {
-        const selectors = selectorlist.split(',');
-        for (let node = el; node; node = node.parentElement || null) {
-            if (selectors.some(selector => matchesSelector(node, selector))) {
-                return true;
-            }
-        }
-        return false;
-    };
-
-    /**
-     * Spike-derived rule (task 3.1), refined so the closed vocabulary's own 'link'/'button' kinds
-     * are reachable rather than dead code: a plain `<a>`/`<button>`/form control only counts as
-     * interactive while it is actually operable (an `<a>` needs `href`; a `<button>`/form control
-     * must not be `disabled`) -- a link with no destination or a disabled control is exactly the
-     * "looks clickable, does nothing" case rage/dead-click detection exists to surface. `label`,
-     * `summary`, the listed ARIA widget roles, an explicit `[onclick]` and a non-negative
-     * `tabindex` are always interactive, unconditionally, per the spike list. Walks the ancestor
-     * chain, since a click on an icon INSIDE a real link/button must still count as hitting that
-     * link/button.
-     *
-     * @param {Object} el Clicked element (or an ancestor during the walk).
-     * @return {boolean} True if this element, or an ancestor, is genuinely interactive.
-     */
-    const isInteractiveElement = el => {
-        for (let node = el; node; node = node.parentElement || null) {
-            const tag = typeof node.tagName === 'string' ? node.tagName.toLowerCase() : '';
-            const attr = name => (node.getAttribute ? node.getAttribute(name) : null);
-            if (tag === 'a' && attr('href') !== null) {
-                return true;
-            }
-            if (['button', 'input', 'select', 'textarea'].includes(tag) && attr('disabled') === null) {
-                return true;
-            }
-            if (['label', 'summary'].includes(tag)) {
-                return true;
-            }
-            if (['button', 'link', 'tab', 'menuitem'].includes(attr('role'))) {
-                return true;
-            }
-            if (attr('onclick') !== null) {
-                return true;
-            }
-            const tabindex = Number(attr('tabindex'));
-            if (attr('tabindex') !== null && Number.isFinite(tabindex) && tabindex >= 0) {
-                return true;
-            }
-        }
-        return false;
-    };
-
-    /**
-     * Whether a non-interactive element still LOOKS clickable, so a click on it that does nothing
-     * is an unanswered click: a link without destination, a disabled button or form control, a
-     * widget role, or anything the page styles with the pointer cursor. Plain text and images do
-     * not look clickable: clicking them (to select text, for instance) is not frustration.
-     *
-     * @param {Object} el Clicked element.
-     * @return {boolean} True if the element looks clickable.
-     */
-    const looksClickable = el => {
-        for (let node = el; node; node = node.parentElement || null) {
-            const tag = typeof node.tagName === 'string' ? node.tagName.toLowerCase() : '';
-            const role = node.getAttribute ? node.getAttribute('role') : null;
-            if (['a', 'button', 'input', 'select', 'textarea'].includes(tag) ||
-                    ['button', 'link', 'tab', 'menuitem'].includes(role)) {
-                return true;
-            }
-        }
-        if (typeof window.getComputedStyle === 'function') {
-            try {
-                return window.getComputedStyle(el).cursor === 'pointer';
-            } catch (error) {
-                return false;
-            }
-        }
-        return false;
-    };
-
-    const classifyElementKind = el => {
-        for (const [kind, selector] of KIND_SELECTORS) {
-            if (closestMatch(el, selector)) {
-                return kind;
-            }
-        }
-        return 'other';
-    };
-
     // UUIDs are stable across retries. The server deduplicates (userid, eventid).
     const uuid = () => {
         const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -219,61 +103,11 @@ export const init = config => {
     // all otherwise -- no listeners, no per-click bookkeeping -- so this is a strict no-op on any
     // site that has not yet been upgraded to the frustration schema.
     const frustrationEnabled = types.has('frustration');
-    const region = frustrationEnabled && typeof document.querySelector === 'function' ?
-        document.querySelector('#region-main') : null;
-    // Keyed by the actual clicked node (not by element kind): repeated clicks on the very same
-    // spot are what "rage" means here, not unrelated clicks that merely share a coarse category.
-    const clickbursts = frustrationEnabled ? new WeakMap() : null;
-    const burstreported = frustrationEnabled ? new WeakSet() : null;
-    // Unanswered clicks wait until their burst window closes: a burst that turns into a repeated
-    // click is reported once as such, never also as the unanswered clicks that started it.
-    let pendingdead = [];
-
-    const handleFrustrationClick = target => {
-        if (!target || !region || (region.contains && !region.contains(target)) || isInteractiveElement(target)) {
-            return;
-        }
-        const now = performance.now();
-        let stamps = clickbursts.get(target);
-        if (!stamps) {
-            stamps = [];
-            clickbursts.set(target, stamps);
-        }
-        stamps.push(now);
-        while (stamps.length && now - stamps[0] > FRUSTRATION_WINDOW) {
-            stamps.shift();
-        }
-        if (stamps.length === 1) {
-            // A new burst on this element can be reported again.
-            burstreported.delete(target);
-        }
-        if (stamps.length >= RAGE_MIN_CLICKS) {
-            pendingdead = pendingdead.filter(entry => entry.target !== target);
-            if (!burstreported.has(target)) {
-                recordFrustration('rageclick', Math.min(stamps.length, RAGE_MAX_CLICKS), classifyElementKind(target));
-                burstreported.add(target);
-            }
-            return;
-        }
-        if (looksClickable(target)) {
-            pendingdead.push({target, kind: classifyElementKind(target), at: now});
-        }
-    };
-
-    // Record the unanswered clicks whose burst window has closed (all of them when leaving).
-    const settleDeadClicks = (all = false) => {
-        if (!pendingdead.length) {
-            return;
-        }
-        const now = performance.now();
-        pendingdead = pendingdead.filter(entry => {
-            if (!all && now - entry.at <= FRUSTRATION_WINDOW) {
-                return true;
-            }
-            recordFrustration('deadclick', 1, entry.kind);
-            return false;
-        });
-    };
+    let detector = null;
+    if (frustrationEnabled && typeof document.querySelector === 'function') {
+        const region = document.querySelector('#region-main');
+        detector = new FrustrationDetector(region, recordFrustration);
+    }
 
     const accrue = () => {
         const now = performance.now();
@@ -330,7 +164,9 @@ export const init = config => {
     // ends up as one summary.
     const seal = (leaving = false) => {
         accrue();
-        settleDeadClicks(leaving);
+        if (detector) {
+            detector.settle(leaving);
+        }
         const whole = types.has('time') ? Math.floor(seconds) : 0;
         const scroll = types.has('scroll') && peakdepth > sentdepth ? peakdepth : null;
         if (!whole && scroll === null && !readings.length) {
@@ -374,98 +210,14 @@ export const init = config => {
         return wire;
     };
 
-    // Pending segments are mirrored in the browser's storage, keyed by user, course and visit, so
-    // a visit whose tab closed while offline is sent on the next visit to the course. Storage is
-    // optional: blocked, full or private-mode storage only loses that safety net.
+    // Pending segments are mirrored in the browser's storage, so a visit whose tab closed while
+    // offline is sent on the next visit to the course.
     const userid = Number.isInteger(config.userid) && config.userid > 0 ? config.userid : null;
-    const storageprefix = STORAGE_PREFIX + userid + '/' + config.courseid + '/';
-    const storagekey = storageprefix + visitid;
-    const storage = (() => {
-        if (!userid) {
-            return null;
-        }
-        try {
-            return window.localStorage || null;
-        } catch {
-            return null;
-        }
-    })();
+    const store = new PendingStore(userid, config.courseid, visitid);
 
     const persist = () => {
-        if (!storage) {
-            return;
-        }
-        try {
-            if (pending.length) {
-                const segments = pending.map(segment => ({...summary(segment), sent: segment.sent}));
-                storage.setItem(storagekey, JSON.stringify({updated: Date.now(), segments}));
-            } else {
-                storage.removeItem(storagekey);
-            }
-        } catch {
-            // Storage is a best-effort safety net only.
-        }
-    };
-
-    const validSegment = segment => segment !== null && typeof segment === 'object' &&
-        typeof segment.visitid === 'string' && Number.isInteger(segment.seq) && segment.seq > 0 &&
-        Number.isFinite(segment.seconds);
-
-    // Adopt the segments other visits of this user and course left behind. A segment that was
-    // transmitted (or whose visit stopped updating long ago) is frozen and safe to resend: the
-    // server stores it once. Anything still open in a live tab stays with that tab.
-    const claimStored = () => {
-        if (!storage) {
-            return;
-        }
-        try {
-            const keys = [];
-            for (let index = 0; index < storage.length; index++) {
-                const key = storage.key(index);
-                if (typeof key === 'string' && key.startsWith(storageprefix) && key !== storagekey) {
-                    keys.push(key);
-                }
-            }
-            keys.forEach(key => {
-                let entry = null;
-                try {
-                    entry = JSON.parse(storage.getItem(key));
-                } catch {
-                    entry = null;
-                }
-                const segments = entry && Array.isArray(entry.segments) ? entry.segments.filter(validSegment) : [];
-                const age = entry ? Date.now() - entry.updated : NaN;
-                if (!segments.length || !Number.isFinite(age) || age > MAX_STORED_AGE) {
-                    storage.removeItem(key);
-                    return;
-                }
-                const settled = age > 2 * interval;
-                const keep = [];
-                segments.forEach(segment => {
-                    if ((segment.sent || settled) && pending.length < MAX_PENDING) {
-                        pending.push({
-                            visitid: segment.visitid,
-                            seq: segment.seq,
-                            cmid: Number.isInteger(segment.cmid) ? segment.cmid : null,
-                            chapterid: Number.isInteger(segment.chapterid) && segment.chapterid > 0 ? segment.chapterid : null,
-                            seconds: segment.seconds,
-                            scroll: Number.isFinite(segment.scroll) ? segment.scroll : null,
-                            frustration: Array.isArray(segment.frustration) ? segment.frustration : [],
-                            sent: true,
-                        });
-                    } else {
-                        keep.push(segment);
-                    }
-                });
-                if (keep.length) {
-                    storage.setItem(key, JSON.stringify({updated: entry.updated, segments: keep}));
-                } else {
-                    storage.removeItem(key);
-                }
-            });
-        } catch {
-            // Storage is a best-effort safety net only.
-        }
+        const segments = pending.map(segment => ({...summary(segment), sent: segment.sent}));
+        store.save(segments);
     };
 
     const discard = batch => {
@@ -473,7 +225,48 @@ export const init = config => {
         persist();
     };
 
-    const flush = async (leaving = false) => {
+    // A segment only leaves the queue (and the browser storage) once the server confirmed it
+    // stored it, or once the server said it is invalid. When the student may not be tracked here
+    // the tracker stops for the rest of the page and keeps nothing.
+    const settle = (batch, outcome) => {
+        if (outcome === OUTCOME.stored || outcome === OUTCOME.discard) {
+            discard(batch);
+        } else if (outcome === OUTCOME.stop) {
+            stopped = true;
+            pending = [];
+            persist();
+        }
+    };
+
+    // Send every pending segment in one request: the web service through core/ajax while the page
+    // is open, a keepalive request (or beacon) to the same service when the student leaves. On
+    // exit a keepalive request still gets its answer while the browser keeps the page alive; when
+    // it does not, the segments stay stored for the next visit, where the server stores them once.
+    const transmit = async (batch, leaving) => {
+        const wire = batch.map(summary);
+        if (leaving) {
+            batch.forEach(segment => leavinginflight.add(segment));
+        } else {
+            busy = true;
+        }
+        let outcome = OUTCOME.retry;
+        try {
+            if (leaving) {
+                outcome = await sendOnLeave(config.courseid, config.sesskey, wire);
+            } else {
+                outcome = await saveVisits(config.courseid, wire);
+            }
+        } finally {
+            if (leaving) {
+                batch.forEach(segment => leavinginflight.delete(segment));
+            } else {
+                busy = false;
+            }
+        }
+        settle(batch, outcome);
+    };
+
+    const flush = async(leaving = false) => {
         if (stopped) {
             return;
         }
@@ -482,7 +275,6 @@ export const init = config => {
         if (!pending.length || (!leaving && busy) || pending.every(segment => leavinginflight.has(segment))) {
             return;
         }
-        // Every pending segment travels in one request: leaving the page sends all of them.
         const batch = pending.slice();
         batch.forEach(segment => {
             segment.sent = true;
@@ -492,74 +284,19 @@ export const init = config => {
             // A request queued while offline is lost: keep the segments for the next visit.
             return;
         }
-        const body = new URLSearchParams({
-            courseid: String(config.courseid),
-            sesskey: config.sesskey,
-            visits: JSON.stringify(batch.map(summary)),
-        });
-
-        // A segment only leaves the queue (and the browser storage) once the server confirmed it
-        // stored it. On exit a keepalive request still gets that answer while the browser keeps
-        // the page alive; when it does not, the segments stay stored for the next visit, where the
-        // server stores them once.
-        if (leaving) {
-            batch.forEach(segment => leavinginflight.add(segment));
-        } else {
-            busy = true;
-        }
-        try {
-            let response;
-            try {
-                response = await fetch(config.endpoint, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    body,
-                    keepalive: leaving,
-                });
-            } catch (error) {
-                if (leaving && typeof navigator.sendBeacon === 'function') {
-                    // A refused keepalive request (size or browser policy) still gets a best-effort
-                    // beacon, but a queued beacon is no acknowledgement: the segments stay stored.
-                    try {
-                        navigator.sendBeacon(config.endpoint, body);
-                    } catch {
-                        // Never block navigation.
-                    }
-                }
-                return;
-            }
-            if (response.ok && (await response.json()).success === true) {
-                discard(batch);
-            } else if ([400, 401, 403, 413].includes(response.status)) {
-                // Do not loop forever on invalid sessions, changed access or malformed summaries.
-                discard(batch);
-                if ([401, 403].includes(response.status)) {
-                    stopped = true;
-                    pending = [];
-                    persist();
-                }
-            }
-        } catch {
-            // Keep the frozen segments for the next send; never block navigation.
-        } finally {
-            if (leaving) {
-                batch.forEach(segment => leavinginflight.delete(segment));
-            } else {
-                busy = false;
-            }
-        }
+        await transmit(batch, leaving);
     };
 
     // Clicks themselves are never recorded. With frustration capture on, a click on the
     // activity's own content is checked for rage and dead clicks; otherwise no click listener
     // exists at all (pointerdown already marks the student as active).
-    if (frustrationEnabled && currentcm) {
+    if (detector && currentcm) {
         document.addEventListener('click', event => {
             if (!visible) {
                 return;
             }
             interact();
-            handleFrustrationClick(event && event.target);
+            detector.handleClick(event && event.target);
         }, {capture: true});
     }
     document.addEventListener('scroll', measureScroll, {passive: true});
@@ -608,7 +345,7 @@ export const init = config => {
         void flush();
     }, interval);
 
-    claimStored();
+    pending = store.claim(MAX_PENDING, 2 * interval);
     if (pending.length) {
         void flush();
     }

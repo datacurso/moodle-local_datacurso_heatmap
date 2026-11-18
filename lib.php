@@ -86,7 +86,6 @@ function local_datacurso_heatmap_inject_tracker(): void {
         // Only keys the browser-side copy of unsent summaries; the server never trusts it.
         'userid' => (int)$USER->id,
         'sesskey' => sesskey(),
-        'endpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/save_batch.php'))->out(false),
         'interval' => \local_datacurso_heatmap\local\config::flush_interval() * 1000,
         'idle' => \local_datacurso_heatmap\local\config::idle_timeout() * 1000,
         'types' => $types,
