@@ -484,10 +484,7 @@ final class report_page implements \renderable, \templatable {
                     'cohort' => $this->cohort,
                     'from' => $this->extra['from'] ?? '',
                     'to' => $this->extra['to'] ?? '',
-                    'sesskey' => sesskey(),
                     'canintervene' => $canintervene,
-                    'getrecipientsurl' => (new \moodle_url('/local/datacurso_heatmap/ajax/get_recipients.php'))->out(false),
-                    'sendinterventionurl' => (new \moodle_url('/local/datacurso_heatmap/ajax/send_intervention.php'))->out(false),
                     // Recipient limit of one send, for the follow-up dialog's "too many recipients" message.
                     'maxrecipients' => config::intervention_max_recipients(),
                 ],

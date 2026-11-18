@@ -65,3 +65,16 @@ Feature: Follow-up message to students who did not open an activity and its retu
     When I press the escape key
     Then "Send follow-up message" "dialogue" should not exist
     And "Send a message to the 3 students who have not opened this activity yet" "button" should exist
+
+  @MDL-UNIT-034
+  Scenario: The dialog shows the limit message when the server refuses a send with too many recipients
+    Given the following config values are set as admin:
+      | interventionmaxrecipients | 2 | local_datacurso_heatmap |
+    And I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
+    And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
+    And I click on "Send a message to the 3 students who have not opened this activity yet" "button"
+    And I should see "Elena Absent" in the "Send follow-up message" "dialogue"
+    When I click on "Send" "button" in the "Send follow-up message" "dialogue"
+    Then I should see "A single send cannot target more than 2 students." in the "Send follow-up message" "dialogue"
+    And "Send follow-up message" "dialogue" should exist
+    And I should not see "Sent to"

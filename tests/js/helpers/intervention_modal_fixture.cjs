@@ -1,6 +1,6 @@
 /* Fakes for tests/js/intervention_modal_test.cjs: the core modules the follow-up dialog imports
-   (core/modal_save_cancel, core/modal_events, core/templates, core/str), the report page around
-   it and fetch(). No DOM library: each fake keeps only what the dialog reads or writes. */
+   (core/modal_save_cancel, core/modal_events, core/templates, core/str and core/ajax) and the report
+   page around it. No DOM library: each fake keeps only what the dialog reads or writes. */
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -277,42 +277,46 @@ const makeDocument = island => {
 };
 
 /**
- * A fetch() stub answering with fixed payloads in order. hold() makes the next call wait until
- * release(response).
+ * A core/ajax stub answering each call() with fixed answers in order. hold() makes the next call
+ * wait until release(answer).
  *
- * @param {object[]} responses Responses: {ok, status, payload} or {throws: true}.
- * @returns {Function} The stub, with calls, hold() and release().
+ * @param {object[]} answers Answers: {data} resolves with the data, {error} rejects with it.
+ * @returns {object} {module, calls, hold(), release()}: module is the core/ajax stub.
  */
-const fetchStub = responses => {
+const ajaxStub = answers => {
     const calls = [];
     let index = 0;
     let held = null;
-    const answer = next => {
-        if (next.throws) {
-            throw new TypeError('network');
+    let resolveHeld = null;
+    const settle = answer => {
+        if (answer.error) {
+            return Promise.reject(answer.error);
         }
-        return {ok: next.ok !== false, status: next.status || 200, json: async() => next.payload};
+        return Promise.resolve(answer.data);
     };
-    const fn = async(url, options) => {
-        calls.push({url, options});
+    const promiseFor = () => {
         if (held) {
-            const response = await held.promise;
+            const waiting = held.promise;
             held = null;
-            return answer(response);
+            return waiting.then(settle);
         }
-        const next = responses[Math.min(index, responses.length - 1)];
+        const next = answers[Math.min(index, answers.length - 1)];
         index++;
-        return answer(next);
+        return settle(next);
     };
-    fn.calls = calls;
-    fn.hold = () => {
+    const call = requests => {
+        calls.push(...JSON.parse(JSON.stringify(requests)));
+        return requests.map(promiseFor);
+    };
+    const stub = {module: {__esModule: true, call}, calls};
+    stub.hold = () => {
         held = {};
         held.promise = new Promise(resolve => {
-            held.resolve = resolve;
+            resolveHeld = resolve;
         });
     };
-    fn.release = response => held.resolve(response);
-    return fn;
+    stub.release = answer => resolveHeld(answer);
+    return stub;
 };
 
 /**
@@ -326,4 +330,4 @@ const flush = async() => {
     }
 };
 
-module.exports = {coreStubs, makeDocument, fetchStub, flush};
+module.exports = {coreStubs, makeDocument, ajaxStub, flush};

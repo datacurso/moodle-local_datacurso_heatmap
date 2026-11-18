@@ -14,76 +14,73 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Server requests of the follow-up message dialog.
+ * Web service calls of the follow-up message dialog (db/services.php), through core/ajax: it sends
+ * the session key and answers with the function's data, or rejects with its error code.
  *
- * The recipient list is resolved on the server only (ajax/get_recipients.php), and
- * ajax/send_intervention.php checks everything again before it sends.
+ * The recipient list is resolved on the server only, and the send function checks everything
+ * again before it sends.
  *
  * @module     local_datacurso_heatmap/local/intervention_modal/requests
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {call as fetchMany} from 'core/ajax';
+
 /**
- * POST a form body and read the JSON answer.
+ * The course, activity, criterion and period both functions take.
  *
- * @param {string} url Endpoint.
- * @param {URLSearchParams} body Form body.
- * @return {Promise<{ok: boolean, payload: Object}>} HTTP success flag and decoded answer.
+ * @param {Object} reqcontext Report filters.
+ * @param {Object} current {cmid, criterion} of the activity.
+ * @return {Object} Arguments shared by both functions.
  */
-const post = async(url, body) => {
-    const response = await fetch(url, {
-        method: 'POST',
-        credentials: 'same-origin',
-        body,
-    });
-    const payload = await response.json();
-    return {ok: response.ok, payload};
+const criterionArgs = (reqcontext, current) => {
+    const courseid = Number(reqcontext.courseid || 0);
+    const cmid = Number(current.cmid);
+    const groupid = Number(reqcontext.groupid || 0);
+    return {
+        courseid,
+        cmid,
+        criterion: current.criterion,
+        from: reqcontext.from || '',
+        to: reqcontext.to || '',
+        groupid,
+    };
 };
 
 /**
  * Ask the server who currently matches the criterion of an activity.
  *
- * @param {Object} reqcontext Report filters, endpoints and session key.
+ * @param {Object} reqcontext Report filters.
  * @param {Object} current {cmid, criterion} of the activity.
- * @return {Promise<{ok: boolean, payload: Object}>} The answer.
+ * @return {Promise<{recipients: Array, defaultsubject: string, defaultbody: string}>}
  */
-export const fetchRecipients = async(reqcontext, current) => {
-    const body = new URLSearchParams({
-        courseid: `${reqcontext.courseid || 0}`,
-        cmid: `${current.cmid}`,
-        criterion: current.criterion,
-        groupid: `${reqcontext.groupid || 0}`,
-        cohort: reqcontext.cohort || 'all',
-        from: reqcontext.from || '',
-        to: reqcontext.to || '',
-        sesskey: reqcontext.sesskey || '',
-    });
-    return post(reqcontext.getrecipientsurl, body);
+export const fetchRecipients = (reqcontext, current) => {
+    const args = criterionArgs(reqcontext, current);
+    args.cohort = reqcontext.cohort || 'all';
+    const [request] = fetchMany([{
+        methodname: 'local_datacurso_heatmap_get_intervention_recipients',
+        args,
+    }]);
+    return request;
 };
 
 /**
  * Send the message to the selected students.
  *
- * @param {Object} reqcontext Report filters, endpoints and session key.
+ * @param {Object} reqcontext Report filters.
  * @param {Object} current {cmid, criterion} of the activity.
  * @param {Object} message {subject, body, userids}.
- * @return {Promise<{ok: boolean, payload: Object}>} The answer.
+ * @return {Promise<{interventionid: number, sent: number, nextallowed: number, nextallowedtext: string}>}
  */
-export const sendIntervention = async(reqcontext, current, message) => {
-    const body = new URLSearchParams({
-        courseid: `${reqcontext.courseid || 0}`,
-        cmid: `${current.cmid}`,
-        criterion: current.criterion,
-        groupid: `${reqcontext.groupid || 0}`,
-        from: reqcontext.from || '',
-        to: reqcontext.to || '',
-        subject: message.subject,
-        body: message.body,
-        sesskey: reqcontext.sesskey || '',
-    });
-    for (const userid of message.userids) {
-        body.append('userids[]', userid);
-    }
-    return post(reqcontext.sendinterventionurl, body);
+export const sendIntervention = (reqcontext, current, message) => {
+    const args = criterionArgs(reqcontext, current);
+    args.subject = message.subject;
+    args.body = message.body;
+    args.userids = message.userids.map(Number);
+    const [request] = fetchMany([{
+        methodname: 'local_datacurso_heatmap_send_intervention',
+        args,
+    }]);
+    return request;
 };
