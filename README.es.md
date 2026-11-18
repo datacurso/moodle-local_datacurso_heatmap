@@ -472,7 +472,7 @@ Qué se le puede pedir:
 - A qué horas y qué días los estudiantes están más activos.
 - Para una categoría (vista institucional): participación, alcance medio, cursos por estado y actividades con poco alcance por tipo.
 
-Indique fechas exactas ("del 1 al 31 de octubre"): Jedomi no recibe la fecha de hoy, así que un periodo relativo como "el mes pasado" puede entenderse como un mes de otro año.
+Las versiones recientes de Jedomi reciben la fecha de hoy en la zona horaria del usuario, así que un periodo relativo como "el mes pasado" se toma desde hoy. Con un Jedomi anterior, indique fechas exactas ("del 1 al 31 de octubre").
 
 #### Qué recibe la IA de este plugin
 
@@ -491,7 +491,7 @@ Jedomi agrega sus propios datos a cada solicitud (la conversación, su mensaje d
 - **Menos estudiantes que el tamaño mínimo de grupo:** "Menos de N estudiantes: el reporte no muestra cifras para esta selección." Vale para el curso y para el grupo elegido en todas las funciones del curso, para los niveles de calificación en el mapa del curso, los hallazgos, la comparación y el detalle de una actividad, y para los cursos y subcategorías de la vista institucional.
 - **Un grupo que el usuario no puede ver** (grupos separados): la función responde por el grupo por defecto del usuario, como el reporte, y agrega un aviso de que el usuario no tiene acceso al grupo pedido. Un usuario que no pertenece a ningún grupo recibe "No pertenece a ningún grupo de este curso, así que no hay datos que pueda ver.", sin cifras.
 - **Hallazgos de un nivel de calificación:** también se listan los hallazgos calculados sobre todos los estudiantes del grupo, como en la pestaña Hallazgos, y cada hallazgo indica si se calculó sobre el nivel o sobre todos los estudiantes del grupo.
-- **Datos todavía no preparados:** "Los datos se están preparando. Vuelva a preguntar en un minuto." La primera pregunta sobre un periodo o un grupo nuevo puede recibir esta respuesta mientras el reporte lo prepara en segundo plano. Jedomi no vuelve a preguntar solo: repita la pregunta un minuto después.
+- **Datos todavía no preparados:** "Los datos se están preparando. Vuelva a preguntar en un minuto." La primera pregunta sobre un periodo o un grupo nuevo puede recibir esta respuesta mientras el reporte lo prepara en segundo plano. Todas las funciones marcan esta respuesta con `meta.pending`, y una versión de Jedomi que lo admite vuelve a llamar a la función sola algunas veces (hasta unos 30 segundos) antes de responder; si los datos siguen sin estar listos, Jedomi dice que estarán listos en un minuto. Con un Jedomi anterior, repita la pregunta un minuto después.
 - **Listas largas:** las del mapa del curso, los hallazgos y la comparación se cortan en 50 filas por defecto (200 como máximo) y la respuesta lo indica. La función institucional lista los primeros 50 cursos de la categoría.
 - **Vista institucional:** los cursos se listan solo por nombre y nunca se ordenan por un número, y la función le indica al asistente que no ordene docentes.
 
@@ -612,7 +612,7 @@ El trabajo más largo continúa en tareas ad hoc, y el botón **Actualizar ahora
 - Sin JavaScript no hay datos de tiempo, scroll ni frustración de ese estudiante; las vistas siguen saliendo del registro estándar.
 - Los clics de frustración se detectan dentro de la región principal de la página (`#region-main`). Los temas que quitan esa región no tienen datos de frustración.
 - El tracker no arranca cuando la página de la actividad se carga dentro de un iframe.
-- El análisis con IA necesita Jedomi. Las herramientas propias de Jedomi no siguen las reglas de este plugin y Jedomi no conoce la fecha de hoy (vea [Límites conocidos](#límites-conocidos)).
+- El análisis con IA necesita Jedomi. Las herramientas propias de Jedomi no siguen las reglas de este plugin (vea [Límites conocidos](#límites-conocidos)).
 
 ## Desinstalación
 
