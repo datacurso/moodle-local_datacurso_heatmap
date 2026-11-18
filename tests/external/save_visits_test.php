@@ -136,6 +136,10 @@ final class save_visits_test extends \externallib_advanced_testcase {
         $this->assertTrue((bool) $info->readonlysession);
     }
 
+    public function test_plugin_has_no_other_entry_point_for_visits(): void {
+        $this->assertDirectoryDoesNotExist(__DIR__ . '/../../ajax');
+    }
+
     public function test_student_visit_is_stored_once_and_counted(): void {
         global $DB;
         $this->setUser($this->student);
