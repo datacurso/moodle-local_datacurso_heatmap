@@ -136,7 +136,11 @@ final class inst_course extends base {
             ->set_is_sortable(true, ["{$course}.fullname"])
             ->add_callback(fn($value, \stdClass $row): string => $this->name_cell($row));
 
-        [$casesql, $caseparams] = course_stats::status_case_sql(course_list::window(), $course, [database::class, 'generate_param_name']);
+        [$casesql, $caseparams] = course_stats::status_case_sql(
+            course_list::window(),
+            $course,
+            [database::class, 'generate_param_name']
+        );
         $status = (new column('status', new lang_string('inst:col:status', 'local_datacurso_heatmap'), $this->get_entity_name()))
             ->set_type(column::TYPE_TEXT)
             ->add_field("{$snap}.payload")

@@ -40,8 +40,14 @@ trait report_rows {
         global $PAGE;
         $PAGE->set_url(new \moodle_url('/local/datacurso_heatmap/institutional.php'));
         $context = $categoryid ? \context_coursecat::instance($categoryid) : \context_system::instance();
-        return system_report_factory::create($class, $context, 'local_datacurso_heatmap', 'institutional', 0,
-            ['categoryid' => $categoryid]);
+        return system_report_factory::create(
+            $class,
+            $context,
+            'local_datacurso_heatmap',
+            'institutional',
+            0,
+            ['categoryid' => $categoryid]
+        );
     }
 
     /**
