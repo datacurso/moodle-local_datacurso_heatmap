@@ -37,6 +37,9 @@ final class pdf_writer {
     /** @var float Bottom margin kept clear for the page-break check / footer. */
     private const BOTTOM_MARGIN_MM = 15.0;
 
+    /** @var string[] Sections a story-told document leaves out of its PDF. */
+    private const STORY_SKIPPED_KEYS = ['filtros', 'comparekpi'];
+
     /**
      * Write $document to a real PDF file at $path.
      *
@@ -54,7 +57,7 @@ final class pdf_writer {
         $palette ??= theme_palette::current();
 
         $footerlabel = self::resolve_footer_label($document);
-        $generated = self::header_value($document, 'export:filter:generated');
+        $generated = $document->header_value('export:filter:generated');
         $pdf = new heatmap_pdf($footerlabel, $generated, 'L', 'mm', 'A4', true, 'UTF-8');
         // Testing strategy (design): compression off, so a level's own text label is a plain,
         // greppable string in the produced file rather than deflated inside a content stream.
@@ -71,6 +74,25 @@ final class pdf_writer {
         $pdf->setRTL(right_to_left());
         $pdf->SetFont('freesans', '', 9);
 
+        if ($document->story !== null) {
+            self::write_story($pdf, $document, $document->story, $palette);
+        } else {
+            self::write_sections($pdf, $document, $palette);
+        }
+
+        $pdf->Output($path, 'F');
+    }
+
+    /**
+     * A document without a story: each section on its own page under the full header block, or
+     * flowing on the same page for a flowing document.
+     *
+     * @param \pdf $pdf Target document.
+     * @param document $document Document.
+     * @param theme_palette $palette Theme colours.
+     * @return void
+     */
+    private static function write_sections(\pdf $pdf, document $document, theme_palette $palette): void {
         // The compare tab's KPI mini-section is short enough to share its OWN table's page
         // (never a whole page to itself, followed by the table on page 2). A flowing document
         // (the institutional one) keeps every section on the current page while its start fits;
@@ -89,8 +111,30 @@ final class pdf_writer {
             self::render_section($pdf, $section, $palette);
             $previouskey = $section->key;
         }
+    }
 
-        $pdf->Output($path, 'F');
+    /**
+     * A course tab told as a story: the story page first, then one table per page with only its
+     * title. The "Filters" table is left out (its lines are the report details of page 1) and so is
+     * the before / after summary table (its figures are in the story).
+     *
+     * @param \pdf $pdf Target document.
+     * @param document $document Document.
+     * @param story $story The tab's story.
+     * @param theme_palette $palette Theme colours.
+     * @return void
+     */
+    private static function write_story(\pdf $pdf, document $document, story $story, theme_palette $palette): void {
+        pdf_story_page::render($pdf, $document, $story, $palette);
+        $tables = array_filter(
+            $document->sections,
+            fn(section $section): bool => !in_array($section->key, self::STORY_SKIPPED_KEYS, true)
+        );
+        foreach ($tables as $section) {
+            $pdf->AddPage();
+            self::render_section_title($pdf, $section, $palette);
+            self::render_section($pdf, $section, $palette);
+        }
     }
 
     /**
@@ -121,26 +165,7 @@ final class pdf_writer {
      * @return string
      */
     private static function resolve_footer_label(document $document): string {
-        return $document->footerlabel !== '' ? $document->footerlabel : self::header_value($document, 'export:filter:course');
-    }
-
-    /**
-     * Look up one {@see document::$headerlines} value by its own label string key (item 2: the
-     * footer needs the course's own name, already resolved once in the header block, never
-     * re-fetched from the DB).
-     *
-     * @param document $document Owning document.
-     * @param string $labelkey Lang string key used as that line's label.
-     * @return string The line's value, or '' if not present.
-     */
-    private static function header_value(document $document, string $labelkey): string {
-        $label = get_string($labelkey, 'local_datacurso_heatmap');
-        foreach ($document->headerlines as $line) {
-            if ($line['label'] === $label) {
-                return (string) $line['value'];
-            }
-        }
-        return '';
+        return $document->footerlabel !== '' ? $document->footerlabel : $document->header_value('export:filter:course');
     }
 
     /**
