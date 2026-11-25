@@ -17,28 +17,30 @@
 namespace local_datacurso_heatmap\local\export;
 
 /**
- * Renders a neutral {@see document} into a real xlsx file. One {@see section}
- * becomes one sheet, in the SAME order {@see exporter::build()} produced them -- the caller
- * (exporter) is the one that decides sheet order/content, this class is purely mechanical layout.
+ * Renders a neutral {@see document} into a plain, single-sheet xlsx file.
  *
- * SECURITY: only {@see \MoodleExcelWorksheet::write_string()}/{@see \MoodleExcelWorksheet::write_number()}
- * are ever called -- never `write()`, which auto-detects a leading "=" as a formula (formula
- * injection, design's own binding constraint).
+ * Layout, top to bottom: the main table's column header in row 1 (frozen), its data, its legend;
+ * then every other table with its bold title, header, data and legend, separated by a blank row;
+ * and last a "Report details" block with one row per {@see document::$headerlines} entry (name
+ * in column A, value in column B). The order comes from {@see flat_sheet_layout}; the auxiliary
+ * 'filtros' section is never written because the report details already carry it. No cell is
+ * ever merged, so the table can be sorted and filtered.
+ *
+ * SECURITY: only write_string()/write_number() are ever called (see {@see xlsx_cells}).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class xlsx_writer {
-    /** @var array<int, array{fg: string, text: string}> The 6 fixed heat colours (styles.css tokens). */
-    private const HEAT_COLORS = [
-        1 => ['fg' => '0f6b3a', 'text' => 'ffffff'],
-        2 => ['fg' => '18834c', 'text' => 'ffffff'],
-        3 => ['fg' => '7bd9a0', 'text' => '1a1a1a'],
-        4 => ['fg' => 'f2c744', 'text' => '1a1a1a'],
-        5 => ['fg' => 'ef9a2e', 'text' => '1a1a1a'],
-        6 => ['fg' => 'c94b0d', 'text' => 'ffffff'],
-    ];
+    /** @var float Narrowest column width, in characters. */
+    private const MIN_WIDTH = 8.0;
+
+    /** @var float Widest column width, in characters. */
+    private const MAX_WIDTH = 60.0;
+
+    /** @var float Column width when a column definition sets none. */
+    private const DEFAULT_WIDTH = 15.0;
 
     /**
      * Write $document to a real xlsx file at $path.
@@ -48,42 +50,56 @@ final class xlsx_writer {
      * @return void
      */
     public static function write(document $document, string $path): void {
+        $sections = flat_sheet_layout::ordered_sections($document);
+        $main = flat_sheet_layout::main_section($document);
         $workbook = new workbook(basename($path));
-        foreach ($document->sections as $section) {
-            self::write_section($workbook, $document, $section);
-        }
-        // Real Title/Subject document properties, so a viewer shows "DataCurso Heatmap —
-        // Mapa — Curso de Revisión" instead of "Untitled Spreadsheet". The subject names the FIRST
-        // real content tab (never 'filtros'/'comparekpi', both auxiliary), matching what a teacher
-        // actually asked to export.
-        $tabsection = self::first_content_section($document);
-        $subject = $tabsection !== null
-            ? $document->title . ' — ' . $tabsection->title . ' — ' . self::header_value($document, 'export:filter:course')
-            : $document->title;
+        $sheetname = self::sheet_name($main);
+        $sheet = $workbook->add_worksheet($sheetname);
+        // Column styles first, so every cell written below inherits its column's wrap.
+        $layout = self::column_layout($sections);
+        self::apply_column_layout($sheet, $layout);
+
+        $row = self::write_main_table($sheet, $main);
+        $secondary = array_slice($sections, 1);
+        $row = self::write_secondary_tables($sheet, $secondary, $row);
+        self::write_report_details($sheet, $document, $row);
+
+        $subject = self::subject($document, $main);
         $workbook->set_properties($document->title, $subject);
         $workbook->save($path);
     }
 
     /**
-     * The first section that is real, teacher-facing content (never the auxiliary 'filtros' or
-     * 'comparekpi' sections) -- used to name the workbook's own Subject property (item 4).
+     * The sheet name: the main table's title, or "Report details" when there is no table.
      *
-     * @param document $document Owning document.
-     * @return ?section
+     * @param section|null $main Main section.
+     * @return string
      */
-    private static function first_content_section(document $document): ?section {
-        foreach ($document->sections as $section) {
-            if ($section->key !== 'filtros' && $section->key !== 'comparekpi') {
-                return $section;
-            }
+    private static function sheet_name(?section $main): string {
+        if ($main === null) {
+            return get_string('export:reportdata', 'local_datacurso_heatmap');
         }
-        return null;
+        return $main->title;
     }
 
     /**
-     * Look up one {@see document::$headerlines} value by its own label string key (item 4: the
-     * workbook Subject needs the course's own name, already resolved once in the header block,
-     * never re-fetched from the DB) -- same technique {@see pdf_writer::header_value()} uses.
+     * The workbook Subject property: document title, main table and course name.
+     *
+     * @param document $document Owning document.
+     * @param section|null $main Main section.
+     * @return string
+     */
+    private static function subject(document $document, ?section $main): string {
+        if ($main === null) {
+            return $document->title;
+        }
+        $course = self::header_value($document, 'export:filter:course');
+        return $document->title . ' — ' . $main->title . ' — ' . $course;
+    }
+
+    /**
+     * Look up one {@see document::$headerlines} value by its own label string key -- the course
+     * name is already resolved once in the header block, never re-fetched from the DB.
      *
      * @param document $document Owning document.
      * @param string $labelkey Lang string key used as that line's label.
@@ -100,163 +116,206 @@ final class xlsx_writer {
     }
 
     /**
-     * Render one section as one sheet: an optional 4-line header block (every sheet except
-     * "filtros", whose own rows ARE that same metadata), the column header row(s),
-     * the data rows (or $emptytext), and a legend block.
+     * Write the main table from row 1 and freeze its header row (and its label columns).
      *
-     * @param workbook $workbook Target workbook.
-     * @param document $document Owning document (for the shared header block).
-     * @param section $section Section to render.
-     * @return void
+     * @param worksheet $sheet Target sheet.
+     * @param section|null $main Main section.
+     * @return int Next free row.
      */
-    private static function write_section(workbook $workbook, document $document, section $section): void {
-        $sheet = $workbook->add_worksheet($section->title);
-        $row = 0;
-        // A header/legend-caption LINE spans the table's own full width (merged,
-        // never wrapped) -- it used to sit alone in narrow column A, wrapping onto several lines
-        // and making every row absurdly tall.
-        $lastcol = max(0, count($section->columns) - 1);
-
-        // EVERY header line here (never just the first 4) -- except on the "Filtros"
-        // sheet, whose own rows ARE that same metadata; showing this list there too
-        // would duplicate it as both a list AND a table on the same sheet.
-        if ($section->key !== 'filtros') {
-            foreach ($document->headerlines as $line) {
-                $sheet->write_string($row, 0, $line['label'] . ': ' . $line['value']);
-                $sheet->merge_row_no_wrap($row, $lastcol);
-                $row++;
-            }
-            $row++;
+    private static function write_main_table(worksheet $sheet, ?section $main): int {
+        if ($main === null) {
+            return 0;
         }
-
-        // The legend goes right above its own table (a compact horizontal row of
-        // swatches), never below it -- same position {@see pdf_writer::render_section()} uses.
-        if ($section->legend) {
-            if ($section->legendunit) {
-                $sheet->write_string(
-                    $row,
-                    0,
-                    get_string('legend:caption', 'local_datacurso_heatmap') . ' ' . $section->legendunit,
-                    ['italic' => 1],
-                );
-                $sheet->merge_row_no_wrap($row, $lastcol);
-                $row++;
-            }
-            foreach ($section->legend as $col => $entry) {
-                $sheet->write_string($row, $col, '', self::legend_format((int) $entry['level']));
-            }
-            foreach ($section->legend as $col => $entry) {
-                $sheet->write_string($row + 1, $col, (string) $entry['text'], ['italic' => 1]);
-            }
-            $row += 2;
+        $freezecol = 0;
+        $freezerow = $main->headerrows;
+        if ($main->freeze !== null) {
+            $freezerow = max($freezerow, $main->freeze[0]);
+            $freezecol = $main->freeze[1];
         }
+        $sheet->freeze_panes($freezerow, $freezecol);
+        return self::write_table($sheet, $main, 0);
+    }
 
-        $headerformat = ['bold' => 1, 'bg_color' => '#f1f3f5', 'border' => 1];
-        for ($h = 0; $h < $section->headerrows; $h++) {
-            foreach ($section->columns as $col => $coldef) {
-                $sheet->write_string($row, $col, $coldef['label'], $headerformat);
-            }
-            $row++;
+    /**
+     * Write every other table below the main one: blank row, bold title, then the table.
+     *
+     * @param worksheet $sheet Target sheet.
+     * @param section[] $sections Secondary sections, in order.
+     * @param int $row First free row.
+     * @return int Next free row.
+     */
+    private static function write_secondary_tables(worksheet $sheet, array $sections, int $row): int {
+        foreach ($sections as $section) {
+            $row = self::block_start($row);
+            $sheet->write_string($row, 0, $section->title, ['bold' => 1]);
+            $row = self::write_table($sheet, $section, $row + 1);
         }
-        foreach ($section->columns as $col => $coldef) {
-            $width = (float) ($coldef['width'] ?? 15);
-            // A column def MAY carry its own `wrap` flag (Hallazgo, ~60 chars wide,
-            // needs real word-wrap -- a plain 60-char-wide column with no wrap just runs one very
-            // long, mostly-hidden line off the edge of the sheet).
-            $colformat = !empty($coldef['wrap']) ? ['text_wrap' => 1] : null;
-            $sheet->set_column($col, $col, max(8.0, min(60.0, $width)), $colformat);
-        }
+        return $row;
+    }
 
-        if ($section->freeze !== null) {
-            [$freezerow, $freezecol] = $section->freeze;
-            $sheet->freeze_panes(max($row, $freezerow), $freezecol);
+    /**
+     * Where the next block starts: right at the top of an empty sheet, otherwise after one blank row.
+     *
+     * @param int $row First free row.
+     * @return int
+     */
+    private static function block_start(int $row): int {
+        if ($row === 0) {
+            return 0;
         }
+        return $row + 1;
+    }
 
+    /**
+     * Write one table: its column header row(s), its data (or its empty text) and its legend.
+     *
+     * @param worksheet $sheet Target sheet.
+     * @param section $section Section to write.
+     * @param int $row First row of the table.
+     * @return int Next free row.
+     */
+    private static function write_table(worksheet $sheet, section $section, int $row): int {
+        $row = self::write_column_headers($sheet, $section, $row);
         if (!$section->rows && $section->emptytext !== null) {
             $sheet->write_string($row, 0, $section->emptytext, ['italic' => 1]);
             $row++;
         } else {
-            foreach ($section->rows as $datarow) {
-                foreach ($datarow as $col => $cell) {
-                    self::write_cell($sheet, $row, $col, $cell);
-                }
-                $row++;
-            }
+            $row = self::write_rows($sheet, $section, $row);
         }
+        return xlsx_cells::write_legend($sheet, $section, $row);
     }
 
     /**
-     * Write one neutral {@see cell} at ($row, $col), choosing write_string vs write_number and the
-     * matching format purely from the cell's own flags -- never re-deriving level/colour.
+     * Write the section's column header row(s).
      *
      * @param worksheet $sheet Target sheet.
-     * @param int $row Zero-indexed row.
-     * @param int $col Zero-indexed column.
-     * @param cell $cell Neutral cell.
+     * @param section $section Section to write.
+     * @param int $row First free row.
+     * @return int Next free row.
+     */
+    private static function write_column_headers(worksheet $sheet, section $section, int $row): int {
+        for ($h = 0; $h < $section->headerrows; $h++) {
+            self::write_header_row($sheet, $section->columns, $row);
+            $row++;
+        }
+        return $row;
+    }
+
+    /**
+     * Write one column header row.
+     *
+     * @param worksheet $sheet Target sheet.
+     * @param array $columns Column definitions.
+     * @param int $row Row to write.
      * @return void
      */
-    private static function write_cell(worksheet $sheet, int $row, int $col, cell $cell): void {
-        $text = $cell->indent > 0 ? str_repeat('   ', $cell->indent) . $cell->text : $cell->text;
-        $format = $cell->bold ? ['bold' => 1] : [];
+    private static function write_header_row(worksheet $sheet, array $columns, int $row): void {
+        foreach ($columns as $col => $coldef) {
+            $sheet->write_string($row, $col, $coldef['label'], xlsx_cells::HEADER_FORMAT);
+        }
+    }
 
-        if ($cell->nodata) {
-            $format += ['italic' => 1, 'bg_color' => '#e9ecef'];
-            $sheet->write_string($row, $col, $text, $format);
-            return;
+    /**
+     * Write the section's data rows.
+     *
+     * @param worksheet $sheet Target sheet.
+     * @param section $section Section to write.
+     * @param int $row First free row.
+     * @return int Next free row.
+     */
+    private static function write_rows(worksheet $sheet, section $section, int $row): int {
+        foreach ($section->rows as $datarow) {
+            self::write_data_row($sheet, $datarow, $row);
+            $row++;
         }
-        if ($cell->suppressed) {
-            $format += ['italic' => 1, 'color' => '#495057'];
-            $sheet->write_string($row, $col, $text, $format);
-            return;
+        return $row;
+    }
+
+    /**
+     * Write one data row.
+     *
+     * @param worksheet $sheet Target sheet.
+     * @param cell[] $datarow Cells of the row.
+     * @param int $row Row to write.
+     * @return void
+     */
+    private static function write_data_row(worksheet $sheet, array $datarow, int $row): void {
+        foreach ($datarow as $col => $cell) {
+            xlsx_cells::write_cell($sheet, $row, $col, $cell);
         }
-        // Item 6b: a signed delta is text-coloured only, never a heat fill (a 0pp change must
-        // never read as "good" the way a heat bucket 1 would).
-        if ($cell->positive === true) {
-            $format += ['color' => '#0f6b3a', 'bold' => 1];
-        } else if ($cell->positive === false) {
-            $format += ['color' => '#c94b0d', 'bold' => 1];
-        } else if ($cell->level > 0) {
-            $format += self::heat_format($cell->level);
+    }
+
+    /**
+     * The "Report details" block: a bold title, then one row per header line with the name in
+     * column A (bold) and the value in column B, in the document's own order.
+     *
+     * @param worksheet $sheet Target sheet.
+     * @param document $document Owning document.
+     * @param int $row First free row.
+     * @return void
+     */
+    private static function write_report_details(worksheet $sheet, document $document, int $row): void {
+        $row = self::block_start($row);
+        $title = get_string('export:reportdata', 'local_datacurso_heatmap');
+        $sheet->write_string($row, 0, $title, ['bold' => 1]);
+        foreach ($document->headerlines as $line) {
+            $row++;
+            $sheet->write_string($row, 0, (string) $line['label'], ['bold' => 1]);
+            $sheet->write_string($row, 1, (string) $line['value']);
         }
-        if ($cell->number !== null) {
-            $sheet->write_number($row, $col, $cell->number, $format ?: null);
-            if ($cell->numformat !== null) {
-                // A real Excel number format (percentage/duration/...), applied
-                // AFTER write_number() -- which itself sets FORMAT_GENERAL -- so this is the one
-                // that actually sticks. {@see \MoodleExcelFormat::set_num_format()} cannot express
-                // an arbitrary code like '0%' or '[h]:mm:ss' (only a small fixed preset list), see
-                // {@see worksheet::set_number_format()}'s own docblock.
-                $sheet->set_number_format($row, $col, $cell->numformat);
+    }
+
+    /**
+     * Width and wrap of every column: the widest any table asks for, wrapped if any table wraps it.
+     *
+     * @param section[] $sections Sections written to the sheet.
+     * @return array<int, array{width: float, wrap: bool}>
+     */
+    private static function column_layout(array $sections): array {
+        $layout = [];
+        foreach ($sections as $section) {
+            $layout = self::merge_column_layout($layout, $section->columns);
+        }
+        return $layout;
+    }
+
+    /**
+     * Merge one table's column definitions into the sheet's column layout.
+     *
+     * @param array $layout Layout so far, see {@see self::column_layout()}.
+     * @param array $columns Column definitions of one section.
+     * @return array The merged layout.
+     */
+    private static function merge_column_layout(array $layout, array $columns): array {
+        foreach ($columns as $col => $coldef) {
+            $width = self::DEFAULT_WIDTH;
+            if (isset($coldef['width'])) {
+                $width = (float) $coldef['width'];
             }
-            return;
+            $current = $layout[$col] ?? ['width' => 0.0, 'wrap' => false];
+            $layout[$col] = [
+                'width' => max($current['width'], $width),
+                'wrap' => $current['wrap'] || !empty($coldef['wrap']),
+            ];
         }
-        $sheet->write_string($row, $col, $text, $format ?: null);
+        return $layout;
     }
 
     /**
-     * The fixed fill+font format for one 1-6 heat level, AA-contrast pairs (styles.css tokens).
+     * Apply the column layout. A wrapped column (Hallazgo, ~60 characters) gets real word wrap.
      *
-     * @param int $level Bucket, 1-6 (clamped).
-     * @return array{bg_color: string, color: string, bold: int}
+     * @param worksheet $sheet Target sheet.
+     * @param array $layout See {@see self::column_layout()}.
+     * @return void
      */
-    private static function heat_format(int $level): array {
-        $level = max(1, min(6, $level));
-        $colors = self::HEAT_COLORS[$level];
-        return ['bg_color' => '#' . $colors['fg'], 'color' => '#' . $colors['text'], 'bold' => 1];
-    }
-
-    /**
-     * A legend swatch's own format: {@see self::heat_format()} for a real bucket (1-6), or the
-     * SAME grey {@see self::write_cell()} uses for a nodata cell when $level is 0 (the "— Sin
-     * datos" legend entry, {@see \local_datacurso_heatmap\local\export\exporter::legend_with_nodata()}).
-     *
-     * @param int $level Bucket, 0 (nodata) to 6.
-     * @return array{bg_color: string, color?: string, bold?: int}
-     */
-    private static function legend_format(int $level): array {
-        if ($level <= 0) {
-            return ['bg_color' => '#e9ecef'];
+    private static function apply_column_layout(worksheet $sheet, array $layout): void {
+        foreach ($layout as $col => $column) {
+            $width = max(self::MIN_WIDTH, min(self::MAX_WIDTH, $column['width']));
+            $format = null;
+            if ($column['wrap']) {
+                $format = ['text_wrap' => 1];
+            }
+            $sheet->set_column($col, $col, $width, $format);
         }
-        return self::heat_format($level);
     }
 }
