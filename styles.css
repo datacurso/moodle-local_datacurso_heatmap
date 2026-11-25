@@ -1539,6 +1539,13 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     margin: 0 0 .35rem;
 }
 
+/* Course story buttons, inside the map's download card below its Excel and PDF buttons. */
+.local-datacurso-heatmap-storybuttons {
+    margin-top: .75rem;
+    padding-top: .5rem;
+    border-top: 1px solid var(--bs-border-color, #dee2e6);
+}
+
 .local-datacurso-heatmap-filtercard .local-datacurso-heatmap-filterfieldset {
     margin: 0;
 }
