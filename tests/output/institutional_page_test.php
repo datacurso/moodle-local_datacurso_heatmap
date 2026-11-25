@@ -18,6 +18,7 @@ namespace local_datacurso_heatmap\output;
 
 use local_datacurso_heatmap\local\consent;
 use local_datacurso_heatmap\local\institutional\builder;
+use local_datacurso_heatmap\local\institutional\course_list;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\snapshot;
@@ -36,6 +37,7 @@ require_once(__DIR__ . '/../fixtures/consent_fixtures.php');
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \local_datacurso_heatmap\output\institutional_page
+ * @covers \local_datacurso_heatmap\local\institutional\course_list
  */
 final class institutional_page_test extends \advanced_testcase {
     use \local_datacurso_heatmap\consent_fixtures;
@@ -51,12 +53,13 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
-     * R8: there is no `sort` param anywhere in the controller; courses are always fullname ASC.
+     * R8: there is no `sort` param anywhere in the controller; paging and the status filter belong
+     * to the Report Builder tables, which only sort by name.
      */
     public function test_controller_reads_no_sort_param(): void {
         $source = $this->controller_source();
         preg_match_all('/\b(?:optional|required)_param(?:_array)?\(\s*\'([a-z0-9_]+)\'/', $source, $matches);
-        $this->assertEqualsCanonicalizing(['categoryid', 'page', 'status'], array_values(array_unique($matches[1])));
+        $this->assertEqualsCanonicalizing(['categoryid'], array_values(array_unique($matches[1])));
     }
 
     /**
@@ -95,14 +98,16 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
-     * A course/category's fullname query is always ORDER BY fullname ASC in institutional_page.php:
-     * a static guard against a future numeric-sort regression (R8).
+     * A course/category's fullname query is always ORDER BY fullname ASC in the page and in the
+     * course list: a static guard against a future numeric-sort regression (R8).
      */
     public function test_page_class_never_orders_by_anything_but_fullname(): void {
-        $source = file_get_contents(__DIR__ . '/../../classes/output/institutional_page.php');
-        preg_match_all('/ORDER BY\s+([^\s]+(?:\s+[^\s]+)?)/i', $source, $matches);
-        foreach ($matches[1] as $orderby) {
-            $this->assertStringContainsString('fullname', strtolower($orderby));
+        foreach (['classes/output/institutional_page.php', 'classes/local/institutional/course_list.php'] as $file) {
+            $source = file_get_contents(__DIR__ . '/../../' . $file);
+            preg_match_all('/ORDER BY\s+([^\s]+(?:\s+[^\s]+)?)/i', $source, $matches);
+            foreach ($matches[1] as $orderby) {
+                $this->assertStringContainsString('fullname', strtolower($orderby), $file);
+            }
         }
     }
 
@@ -163,21 +168,16 @@ final class institutional_page_test extends \advanced_testcase {
         $this->seed_courses((int) $category->id, 60);
         $this->setAdminUser();
 
-        $first = (new institutional_page(\core_course_category::get((int) $category->id), 2, 0))
-            ->export_for_template($this->renderer());
-        $this->assertSame(50, $first['coursescount']);
-        $this->assertSame(60, $first['pagination']['total']);
-        $this->assertTrue($first['pagination']['hasnext']);
-        $this->assertFalse($first['pagination']['hasprev']);
-        $names = array_column($first['courses'], 'fullname');
+        $first = $this->courses((int) $category->id, 0);
+        $this->assertCount(50, $first['rows']);
+        $this->assertSame(60, $first['total']);
+        $names = array_column($first['rows'], 'fullname');
         $sorted = $names;
         sort($sorted, SORT_STRING);
         $this->assertSame($sorted, $names, 'Courses must be fullname ASC.');
 
-        $second = (new institutional_page(\core_course_category::get((int) $category->id), 2, 1))
-            ->export_for_template($this->renderer());
-        $this->assertSame(10, $second['coursescount']);
-        $this->assertFalse($second['pagination']['hasnext']);
+        $second = $this->courses((int) $category->id, 1);
+        $this->assertCount(10, $second['rows']);
     }
 
     /**
@@ -194,11 +194,10 @@ final class institutional_page_test extends \advanced_testcase {
         rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
         $this->setAdminUser();
 
-        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2, 0, 'privacy'))
-            ->export_for_template($this->renderer());
+        $data = $this->courses((int) $category->id, 0, 'privacy');
 
-        $this->assertSame(1, $data['coursescount']);
-        $this->assertSame('privacy', $data['courses'][0]['status']);
+        $this->assertCount(1, $data['rows']);
+        $this->assertSame('privacy', $data['rows'][0]['status']);
     }
 
     /**
@@ -218,54 +217,159 @@ final class institutional_page_test extends \advanced_testcase {
         $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zz hidden', 'visible' => 0]);
         rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
         $this->setAdminUser();
-        $cat = \core_course_category::get((int) $category->id);
+        $categoryid = (int) $category->id;
 
-        $all = (new institutional_page($cat, 2))->export_for_template($this->renderer());
-        $statuses = array_column($all['courses'], 'status', 'fullname');
+        $all = $this->courses($categoryid);
+        $statuses = array_column($all['rows'], 'status', 'fullname');
         $this->assertSame('nostudents', $statuses['Zz empty']);
         $this->assertSame('noactivity', $statuses['Zz enrolled']);
         $this->assertSame('outofperiod', $statuses['Zz hidden']);
-        $this->assertNull($all['courses'][1]['population']);
+        $this->assertNull($all['rows'][1]['population']);
 
-        $filtered = (new institutional_page($cat, 2, 0, 'nostudents'))->export_for_template($this->renderer());
-        $this->assertSame(['Zz empty'], array_column($filtered['courses'], 'fullname'));
-        $filtered = (new institutional_page($cat, 2, 0, 'noactivity'))->export_for_template($this->renderer());
-        $this->assertSame(['Zz enrolled'], array_column($filtered['courses'], 'fullname'));
-        $filtered = (new institutional_page($cat, 2, 0, 'outofperiod'))->export_for_template($this->renderer());
-        $this->assertSame(['Zz hidden'], array_column($filtered['courses'], 'fullname'));
+        $filtered = $this->courses($categoryid, 0, 'nostudents');
+        $this->assertSame(['Zz empty'], array_column($filtered['rows'], 'fullname'));
+        $filtered = $this->courses($categoryid, 0, 'noactivity');
+        $this->assertSame(['Zz enrolled'], array_column($filtered['rows'], 'fullname'));
+        $filtered = $this->courses($categoryid, 0, 'outofperiod');
+        $this->assertSame(['Zz hidden'], array_column($filtered['rows'], 'fullname'));
     }
 
     /**
-     * The 30-day trend reads in points, like the rest of the plugin ("−9.5 points"), not a raw
-     * "-9.5pp" glued in the template.
+     * When every course with figures has figures in both periods, the change reads in signed
+     * percentage points against the previous 30 days, like the rest of the plugin.
      *
      * Case: MDL-UNIT-037.
      */
-    public function test_trend_is_shown_in_signed_points(): void {
+    public function test_trend_with_the_same_base_reads_in_percentage_points(): void {
         $this->resetAfterTest();
         $category = $this->getDataGenerator()->create_category();
-        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
-        $tz = \core_date::get_server_timezone_object();
-        $windows = [
-            'inst:last30' => ['population' => 10, 'activeusers' => 5, 'reachpct' => 50.0],
-            'inst:prev30' => ['population' => 10, 'activeusers' => 6, 'reachpct' => 48.0],
-        ];
-        foreach ($windows as $key => $figures) {
-            $payload = ['status' => 'active', 'trackablecms' => 4, 'coldcount' => 0, 'cold' => [], 'bymod' => []] + $figures;
-            snapshot::persist((int) $course->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', $payload);
-        }
-        rollup::fold_category((int) $category->id, $tz);
+        $this->seed_trend_course((int) $category->id, ['population' => 10, 'activeusers' => 6, 'reachpct' => 48.0]);
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
         $this->setAdminUser();
 
-        $context = (new institutional_page(\core_course_category::get((int) $category->id), 2))
-            ->export_for_template($this->renderer())['kpis'];
+        $cards = $this->cards((int) $category->id);
 
-        $down = get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(10.0, 1));
+        $points = get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(10.0, 1));
+        $this->assertSame(get_string('inst:trend:same', 'local_datacurso_heatmap', $points), $cards['participation']['change']);
         $up = get_string('inst:trendpoints', 'local_datacurso_heatmap', '+' . format_float(2.0, 1));
-        $this->assertSame($down, $context['trend']['participationtext']);
-        $this->assertSame($up, $context['trend']['meanreachtext']);
-        $template = file_get_contents(__DIR__ . '/../../templates/institutional.mustache');
-        $this->assertStringNotContainsString('}}pp<', $template);
+        $this->assertSame(get_string('inst:trend:same', 'local_datacurso_heatmap', $up), $cards['meanreach']['change']);
+        $this->assertSame('down', $cards['participation']['direction']);
+        $this->assertSame('up', $cards['meanreach']['direction']);
+    }
+
+    /**
+     * When only some courses have figures in both periods, the change says its base and its two
+     * values, so "−92.9" never sits next to a figure of another base without explanation.
+     *
+     * Case: MDL-UNIT-037.
+     */
+    public function test_trend_with_another_base_names_its_courses_and_both_values(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_trend_course((int) $category->id, ['population' => 10, 'activeusers' => 6, 'reachpct' => 48.0]);
+        // A second course with figures only in the last 30 days: it is outside the comparison.
+        $this->seed_trend_course((int) $category->id, null);
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+
+        $cards = $this->cards((int) $category->id);
+
+        $percent = fn(float $value): string => get_string('inst:percent', 'local_datacurso_heatmap', format_float($value, 1));
+        $expected = get_string('inst:trend:base', 'local_datacurso_heatmap', (object) [
+            'courses' => 1,
+            'total' => 2,
+            'prev' => $percent(60.0),
+            'last' => $percent(50.0),
+            'change' => get_string('inst:trendpoints', 'local_datacurso_heatmap', '−' . format_float(10.0, 1)),
+        ]);
+        $this->assertSame($expected, $cards['participation']['change']);
+        $this->assertStringContainsString('1', $cards['participation']['change']);
+    }
+
+    /**
+     * Without comparable courses the card says there is no comparison instead of a bare number.
+     */
+    public function test_trend_without_comparable_courses_says_so(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_trend_course((int) $category->id, null);
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+
+        $cards = $this->cards((int) $category->id);
+
+        $this->assertSame(get_string('inst:trend:none', 'local_datacurso_heatmap'), $cards['participation']['change']);
+        $this->assertSame('none', $cards['participation']['direction']);
+    }
+
+    /**
+     * The four cards: participation with its enrolments, mean reach with its heat bucket (the
+     * only coloured card), courses with no activity and cold activities with their totals.
+     */
+    public function test_cards_carry_their_context_and_only_reach_has_a_colour(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active', 20, 10);
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+
+        $cards = $this->cards((int) $category->id);
+
+        $this->assertSame(['participation', 'meanreach', 'noactivity', 'cold'], array_keys($cards));
+        $this->assertSame(
+            get_string('inst:card:participation:sub', 'local_datacurso_heatmap', (object) ['active' => 10, 'pop' => 20]),
+            $cards['participation']['sub']
+        );
+        $this->assertSame(\local_datacurso_heatmap\local\heat_scale::bucket('alcance', 50.0), $cards['meanreach']['bar']['bucket']);
+        foreach (['participation', 'noactivity', 'cold'] as $region) {
+            $this->assertNull($cards[$region]['bar'], $region);
+        }
+    }
+
+    /**
+     * Under the minimum group size every card says "too little data" and shows no figure.
+     */
+    public function test_cards_show_no_figure_with_too_little_data(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active', 20, 10);
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+        set_config('mincohortsize', 50, 'local_datacurso_heatmap');
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($this->renderer());
+
+        $this->assertTrue($data['fewdata']);
+        foreach ($data['cards'] as $card) {
+            $this->assertNull($card['value'], $card['region']);
+            $this->assertTrue($card['fewdata'], $card['region']);
+        }
+    }
+
+    /**
+     * The page has no right column: the freshness goes into the context line under the title,
+     * the downloads into one "Download" button, the statuses into the collapsible policy.
+     */
+    public function test_page_has_no_right_column(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $this->seed_course((int) $category->id, 'active', 20, 10);
+        rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
+        $this->setAdminUser();
+        state::set('lastrun', time() - (3 * DAYSECS));
+
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
+            ->export_for_template($this->renderer());
+        $html = $this->renderer()->render_from_template('local_datacurso_heatmap/institutional', $data);
+
+        $this->assertArrayNotHasKey('courses', $data);
+        $this->assertArrayNotHasKey('children', $data);
+        $this->assertStringContainsString('3 days', $data['contextline']);
+        $this->assertFalse($data['download']['disabled']);
+        $this->assertStringNotContainsString('institutional-sidebar', $html);
+        $this->assertStringContainsString('<details', $html);
+        $this->assertStringContainsString('data-region="institutional-download"', $html);
     }
 
     /**
@@ -287,14 +391,14 @@ final class institutional_page_test extends \advanced_testcase {
         rollup::fold_category((int) $parent->id, $tz);
         $this->setAdminUser();
 
-        $data = (new institutional_page(\core_course_category::get((int) $parent->id), 2))
-            ->export_for_template($this->renderer());
+        $page = new institutional_page(\core_course_category::get((int) $parent->id), 2);
+        $data = $page->export_for_template($this->renderer());
         $this->assertTrue($data['fewdata']);
         $this->assertTrue($data['haschildren']);
 
         $html = $PAGE->get_renderer('local_datacurso_heatmap')
-            ->render_from_template('local_datacurso_heatmap/institutional', $data);
-        $this->assertStringContainsString('data-categoryid="' . $child->id . '"', $html);
+            ->render_from_template('local_datacurso_heatmap/institutional', $page->export_page($this->renderer()));
+        $this->assertStringContainsString('categoryid=' . $child->id, $html);
         $this->assertStringContainsString('Child few', $html);
     }
 
@@ -317,7 +421,8 @@ final class institutional_page_test extends \advanced_testcase {
 
         $this->assertStringContainsString('7', $data['policy']);
         $this->assertSame(4, $data['kpis']['cms']);
-        foreach ($data['legend'] as $item) {
+        $this->assertCount(count(course_stats::STATUSES), $data['statuses']);
+        foreach ($data['statuses'] as $item) {
             $this->assertNotEmpty($item['help'], $item['status']);
         }
     }
@@ -342,11 +447,10 @@ final class institutional_page_test extends \advanced_testcase {
         // The manager raises the floor above this course's own population.
         set_config('mincohortsize', 10, 'local_datacurso_heatmap');
 
-        $data = (new institutional_page(\core_course_category::get((int) $category->id), 0))
-            ->export_for_template($this->renderer());
+        $data = $this->courses((int) $category->id);
 
-        $this->assertSame(1, $data['coursescount']);
-        $row = $data['courses'][0];
+        $this->assertCount(1, $data['rows']);
+        $row = $data['rows'][0];
         $this->assertFalse(
             $row['aggregable'],
             'population < current k must suppress the row even though its stored status is aggregable',
@@ -373,12 +477,11 @@ final class institutional_page_test extends \advanced_testcase {
         rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
         $this->setAdminUser();
 
-        $data = (new institutional_page(\core_course_category::get((int) $category->id), 0))
-            ->export_for_template($this->renderer());
+        $data = $this->courses((int) $category->id);
         consent::reset_cache();
 
-        $this->assertSame(1, $data['coursescount']);
-        $row = $data['courses'][0];
+        $this->assertCount(1, $data['rows']);
+        $row = $data['rows'][0];
         $this->assertFalse($row['aggregable']);
         $this->assertNull($row['population']);
         $this->assertNull($row['activeusers']);
@@ -389,7 +492,7 @@ final class institutional_page_test extends \advanced_testcase {
      * R9/perf: the number of DB reads a page render costs never depends on how many courses the
      * category has, only on the fixed page size.
      *
-     * Both categories are seeded past {@see institutional_page::PER_PAGE} and read at page 0, so
+     * Both categories are seeded past one page of 50 and read at page 0, so
      * both renders return exactly 50 course rows: a small-vs-big category with an *equal* number
      * of rendered rows is what actually isolates "reads don't scale with total category size" from
      * the one-time DB cost of rendering a course row at all (format_string()/get_string() warm
@@ -413,14 +516,14 @@ final class institutional_page_test extends \advanced_testcase {
         // otherwise-unused category: warming small or big itself would also cache that specific
         // category's own context/record, which is a separate, category-identity-bound saving this
         // test must not conflate with the size-independence guarantee under test.
-        (new institutional_page(\core_course_category::get((int) $warmup->id), 0))->export_for_template($this->renderer());
+        $this->courses((int) $warmup->id);
 
         $before = $DB->perf_get_reads();
-        (new institutional_page(\core_course_category::get((int) $small->id), 0))->export_for_template($this->renderer());
+        $this->courses((int) $small->id);
         $smallreads = $DB->perf_get_reads() - $before;
 
         $before = $DB->perf_get_reads();
-        (new institutional_page(\core_course_category::get((int) $big->id), 0))->export_for_template($this->renderer());
+        $this->courses((int) $big->id);
         $bigreads = $DB->perf_get_reads() - $before;
 
         $this->assertSame($smallreads, $bigreads);
@@ -528,10 +631,56 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
-     * A renderer_base instance; institutional_page::export_for_template() never actually uses it.
+     * One page of 50 own courses of a category, at the current minimum group size.
+     *
+     * @param int $categoryid Category id.
+     * @param int $page Zero-based page.
+     * @param string $status Status filter, or ''.
+     * @return array{rows: array[], total: int}
+     */
+    private function courses(int $categoryid, int $page = 0, string $status = ''): array {
+        return course_list::page($categoryid, \local_datacurso_heatmap\local\config::min_cohort_size(), $page, 50, $status);
+    }
+
+    /**
+     * The four cards of a built category, keyed by region.
+     *
+     * @param int $categoryid Category id.
+     * @return array[]
+     */
+    private function cards(int $categoryid): array {
+        $data = (new institutional_page(\core_course_category::get($categoryid), 2))->export_for_template($this->renderer());
+        return array_column($data['cards'], null, 'region');
+    }
+
+    /**
+     * One course with 5 of 10 active enrolments and 50 % reach in the last 30 days, and the given
+     * figures in the 30 days before (null: no figures then, the course was out of period).
+     *
+     * @param int $categoryid Category id.
+     * @param array|null $previous population, activeusers and reachpct of the previous window.
+     * @return void
+     */
+    private function seed_trend_course(int $categoryid, ?array $previous): void {
+        $course = $this->getDataGenerator()->create_course(['category' => $categoryid]);
+        $tz = \core_date::get_server_timezone_object();
+        $base = ['status' => 'active', 'trackablecms' => 4, 'coldcount' => 0, 'cold' => [], 'bymod' => []];
+        $windows = [
+            'inst:last30' => $base + ['population' => 10, 'activeusers' => 5, 'reachpct' => 50.0],
+            'inst:prev30' => $previous === null ? ['status' => 'outofperiod'] : $base + $previous,
+        ];
+        foreach ($windows as $key => $payload) {
+            snapshot::persist((int) $course->id, 0, $key, $tz->getName(), 0, 1, 0, 0, 'x', $payload);
+        }
+    }
+
+    /**
+     * A renderer_base instance on the institutional page URL.
      */
     private function renderer(): \renderer_base {
         global $PAGE;
+        // The Report Builder tables of export_page() read the page URL.
+        $PAGE->set_url(new \moodle_url('/local/datacurso_heatmap/institutional.php'));
         return $PAGE->get_renderer('core');
     }
 
@@ -552,12 +701,11 @@ final class institutional_page_test extends \advanced_testcase {
         rollup::fold_category((int) $category->id, $tz);
         $this->setAdminUser();
 
-        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2, 0))
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
             ->export_for_template($this->renderer());
 
         $this->assertSame('I+D & Calidad', $data['categoryname']);
-        $this->assertSame(['Q&A'], array_column($data['children'], 'name'));
-        $this->assertSame('Física & Química', $data['courses'][0]['fullname']);
+        $this->assertSame('Física & Química', $this->courses((int) $category->id)['rows'][0]['fullname']);
     }
 
     /**
@@ -573,7 +721,7 @@ final class institutional_page_test extends \advanced_testcase {
         rollup::fold_category((int) $category->id, \core_date::get_server_timezone_object());
         $this->setAdminUser();
         $renderer = $this->renderer();
-        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))->export_for_template($renderer);
+        $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))->export_page($renderer);
 
         $html = $renderer->render_from_template('local_datacurso_heatmap/institutional', $data);
 
@@ -604,7 +752,7 @@ final class institutional_page_test extends \advanced_testcase {
         $render = function (): string {
             global $PAGE;
             $data = (new institutional_page(\core_course_category::get((int) func_get_arg(0)), 2))
-                ->export_for_template($this->renderer());
+                ->export_page($this->renderer());
             return $PAGE->get_renderer('local_datacurso_heatmap')
                 ->render_from_template('local_datacurso_heatmap/institutional', $data);
         };
@@ -616,8 +764,18 @@ final class institutional_page_test extends \advanced_testcase {
         // A language with a decimal comma uses it in the KPIs, the subcategories and the course list.
         $this->get_mocked_string_manager()->mock_string('decsep', 'langconfig', ',');
         $html = $render($category->id);
-        $this->assertStringNotContainsString('66.7', $html);
-        $this->assertSame(4, substr_count($html, '66,7%'), 'participation, mean reach, subcategory and course reach');
+        // Only text is localised: the reach bar keeps a CSS width with a point.
+        $this->assertDoesNotMatchRegularExpression('/>[^<]*66\.7/', $html);
+        foreach (['participation', 'meanreach'] as $card) {
+            preg_match('/data-region="kpi-' . $card . '".*?data-region="kpi-value">([^<]*)</s', $html, $match);
+            $this->assertSame('66,7%', $match[1] ?? null, $card);
+        }
+        foreach (['institutional-subcategories', 'institutional-courses'] as $region) {
+            $start = strpos($html, 'data-region="' . $region . '"');
+            $this->assertNotFalse($start, $region);
+            $section = substr($html, $start, strpos($html, '</section>', $start) - $start);
+            $this->assertStringContainsString('66,7%', $section, $region);
+        }
     }
 
     /**
@@ -667,12 +825,13 @@ final class institutional_page_test extends \advanced_testcase {
         rollup::fold_category(0, \core_date::get_server_timezone_object());
 
         $document = \local_datacurso_heatmap\local\export\institutional_exporter::build(0, (int) $USER->id);
-        $courses = array_values(array_filter($document->sections, fn($section): bool => $section->key === 'courses'))[0];
-        $exported = array_map(fn(array $row): string => $row[0]->text, $courses->rows);
+        $keys = array_map(fn($section): string => $section->key, $document->sections);
         $page = (new institutional_page(\core_course_category::get(0), (int) $USER->id))->export_for_template($this->renderer());
 
-        $this->assertNotContains(format_string(get_site()->fullname), $exported);
-        $this->assertSame(array_column($page['courses'], 'fullname'), $exported);
+        // The site holds no course of its own: neither the screen nor the download lists one.
+        $this->assertNotContains('courses', $keys);
+        $this->assertFalse($page['hascourses']);
+        $this->assertSame([], $this->courses(0)['rows']);
     }
 
     /**
@@ -689,12 +848,7 @@ final class institutional_page_test extends \advanced_testcase {
         rollup::fold_category((int) $category->id, $tz);
         state::set(rollup::SITE_STATE, time());
         $this->setAdminUser();
-        $statuses = fn(): array => array_column(
-            (new institutional_page(\core_course_category::get((int) $category->id), 2))
-                ->export_for_template($this->renderer())['courses'],
-            'status',
-            'id'
-        );
+        $statuses = fn(): array => array_column($this->courses((int) $category->id)['rows'], 'status', 'id');
         $this->assertSame('active', $statuses()[$course->id] ?? null);
 
         // The administrator disables the course on the Availability tab.

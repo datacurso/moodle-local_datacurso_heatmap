@@ -209,7 +209,8 @@ final class pages_test extends \advanced_testcase {
     }
 
     /**
-     * The institutional download buttons post to an export URL that carries the session key.
+     * The institutional Download menu posts its Excel and PDF to the export page with the
+     * session key.
      *
      * Case: MDL-INT-034.
      */
@@ -219,9 +220,11 @@ final class pages_test extends \advanced_testcase {
         $response = $this->run_endpoint('institutional.php', [], 'GET', false);
 
         $this->assertMatchesRegularExpression(
-            '~formaction="[^"]*/local/datacurso_heatmap/institutional_export\.php\?sesskey=' . sesskey() . '" formmethod="post"~',
+            '~<form[^>]*method="post" action="[^"]*/local/datacurso_heatmap/institutional_export\.php"~',
             $response['raw']
         );
+        $this->assertStringContainsString('<input type="hidden" name="sesskey" value="' . sesskey() . '">', $response['raw']);
+        $this->assertStringContainsString('name="format" value="pdf"', $response['raw']);
     }
 
     /**
