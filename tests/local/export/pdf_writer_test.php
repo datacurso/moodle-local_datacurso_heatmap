@@ -26,8 +26,10 @@ namespace local_datacurso_heatmap\local\export;
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \local_datacurso_heatmap\local\export\pdf_writer
+ * @covers \local_datacurso_heatmap\local\export\pdf_cell_colors
+ * @covers \local_datacurso_heatmap\local\export\pdf_legend
  */
-final class pdf_writer_test extends \basic_testcase {
+final class pdf_writer_test extends \advanced_testcase {
     /** @var string[] Temp files to clean up. */
     private array $tempfiles = [];
 
@@ -161,7 +163,7 @@ final class pdf_writer_test extends \basic_testcase {
         $forced = new document($document->title, $document->headerlines, [$tallsection]);
 
         $path = $this->temp_path();
-        pdf_writer::write($forced, $path);
+        pdf_writer::write($forced, $path, $this->palette());
         $bytes = file_get_contents($path);
 
         $pagecount = preg_match_all('/\/Type\s*\/Page(?!s)/', $bytes);
@@ -173,8 +175,7 @@ final class pdf_writer_test extends \basic_testcase {
         // detail (fill + border are drawn through more than one operator), so this asserts the
         // repeat STRUCTURALLY: the SAME non-zero amount of header-fill work happens on every one
         // of the $pagecount pages (never all front-loaded onto page 1 alone).
-        $headerfill = sprintf('%.6F %.6F %.6F rg', 0xf1 / 255, 0xf3 / 255, 0xf5 / 255);
-        $total = substr_count($bytes, $headerfill);
+        $total = $this->filled_rect_count($bytes, [0x98, 0x00, 0x00]);
         $this->assertGreaterThanOrEqual($pagecount, $total, 'the header fill must appear at least once per page');
         $this->assertSame(
             0,
@@ -219,12 +220,11 @@ final class pdf_writer_test extends \basic_testcase {
     private function header_row_height(array $columns): float {
         $section = new section('map', 'Mapa', $columns, [[cell::text('a'), cell::text('b')]], 1, null);
         $path = $this->temp_path();
-        pdf_writer::write(new document('Mapa', [], [$section]), $path);
+        pdf_writer::write(new document('Mapa', [], [$section]), $path, $this->palette());
         $bytes = file_get_contents($path);
-        $headerfill = sprintf('%.6F %.6F %.6F rg', 0xf1 / 255, 0xf3 / 255, 0xf5 / 255);
-        $offset = strpos($bytes, $headerfill);
-        $this->assertNotFalse($offset, 'the header fill must be drawn');
-        preg_match('/(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) re/', $bytes, $match, 0, $offset);
+        $pattern = '/' . preg_quote($this->rg([0x98, 0x00, 0x00]), '/')
+            . '\n(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) re B/';
+        $this->assertSame(1, preg_match($pattern, $bytes, $match), 'the header fill must be drawn');
         // PDF user space is in points; 72 points per inch, 25.4 mm per inch.
         return abs((float) $match[4]) * 25.4 / 72;
     }
@@ -299,6 +299,89 @@ final class pdf_writer_test extends \basic_testcase {
         $bytes = $this->write_document(new document('Reporte', [], []));
 
         $this->assertStringContainsString($this->pdf_text(' ·  · '), $bytes);
+    }
+
+    /**
+     * A plain one-table document: no heat cells, so white text can only come from the header.
+     */
+    private function build_plain_document(): document {
+        $section = new section('findings', 'Hallazgos', [
+            ['label' => 'Actividad', 'width' => 20.0, 'weight' => 1.0],
+            ['label' => 'Hallazgo', 'width' => 40.0, 'weight' => 2.0],
+        ], [[cell::text('Foro'), cell::text('Sin visitas')]]);
+        return new document('Hallazgos - Demo', [['label' => 'Curso', 'value' => 'Demo']], [$section]);
+    }
+
+    public function test_theme_colour_fills_the_column_header_and_colours_the_titles(): void {
+        $path = $this->temp_path();
+        pdf_writer::write($this->build_plain_document(), $path, $this->palette());
+        $bytes = file_get_contents($path);
+
+        $this->assertStringContainsString('0.596078 0.000000 0.000000 rg', $bytes);
+        $this->assertSame(2, $this->filled_rect_count($bytes, [0x98, 0x00, 0x00]), 'one filled header cell per column');
+        $titlecolour = 'q ' . $this->rg([0x98, 0x00, 0x00]) . ' BT';
+        $this->assertStringContainsString($titlecolour, $bytes, 'the page title is in the theme colour');
+        $this->assertStringContainsString('q ' . $this->rg([0xff, 0xff, 0xff]) . ' BT', $bytes, 'white text on a dark header');
+        $this->assertStringNotContainsString($this->rg([0xf1, 0xf3, 0xf5]), $bytes, 'the old grey header is gone');
+    }
+
+    public function test_light_theme_colour_gets_dark_header_text_and_titles(): void {
+        $path = $this->temp_path();
+        pdf_writer::write($this->build_plain_document(), $path, new theme_palette('#f2c744', 'brandcolor'));
+        $bytes = file_get_contents($path);
+
+        $this->assertSame(2, $this->filled_rect_count($bytes, [0xf2, 0xc7, 0x44]));
+        $this->assertStringNotContainsString('q ' . $this->rg([0xff, 0xff, 0xff]) . ' BT', $bytes, 'no white text on yellow');
+        $this->assertStringNotContainsString('q ' . $this->rg([0xf2, 0xc7, 0x44]) . ' BT', $bytes, 'no yellow title on white');
+    }
+
+    public function test_heat_scale_keeps_its_fixed_colours_with_a_theme_palette(): void {
+        $path = $this->temp_path();
+        pdf_writer::write($this->build_calendar_document(), $path, $this->palette());
+        $bytes = file_get_contents($path);
+
+        $this->assertStringContainsString($this->rg([0xc9, 0x4b, 0x0d]), $bytes, 'heat level 6 keeps its colour');
+        $this->assertStringContainsString($this->rg([0xe9, 0xec, 0xef]), $bytes, 'nodata keeps its grey');
+    }
+
+    public function test_without_a_palette_the_current_theme_colour_is_used(): void {
+        $this->resetAfterTest();
+        $expected = theme_palette::current();
+
+        $bytes = $this->write_document($this->build_plain_document());
+
+        $this->assertSame(2, $this->filled_rect_count($bytes, $expected->primary_rgb()));
+    }
+
+    /**
+     * The fixed test palette (Buen Data red, white header text).
+     *
+     * @return theme_palette
+     */
+    private function palette(): theme_palette {
+        return new theme_palette('#980000', 'brandcolor');
+    }
+
+    /**
+     * The PDF fill/text colour operator for an RGB colour.
+     *
+     * @param int[] $rgb Colour.
+     * @return string
+     */
+    private function rg(array $rgb): string {
+        return sprintf('%.6F %.6F %.6F rg', $rgb[0] / 255, $rgb[1] / 255, $rgb[2] / 255);
+    }
+
+    /**
+     * How many filled rectangles are painted in $rgb.
+     *
+     * @param string $bytes PDF bytes.
+     * @param int[] $rgb Fill colour.
+     * @return int
+     */
+    private function filled_rect_count(string $bytes, array $rgb): int {
+        $pattern = '/' . preg_quote($this->rg($rgb), '/') . '\n[-\d. ]+ re B/';
+        return preg_match_all($pattern, $bytes);
     }
 
     /**

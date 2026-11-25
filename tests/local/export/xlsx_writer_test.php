@@ -181,7 +181,7 @@ final class xlsx_writer_test extends \basic_testcase {
     public function test_formula_looking_text_is_stored_as_string_not_formula(): void {
         $sheet = $this->write_and_load($this->build_document());
 
-        // core\dataformat::escape_spreadsheet_formula() (called by write_string() itself) prefixes
+        // The core escape_spreadsheet_formula() of \core\dataformat (called by write_string()) prefixes
         // a leading apostrophe -- Excel's own "force text" marker -- on top of the TYPE_STRING
         // data type; the point is that no spreadsheet application ever evaluates this as a formula.
         $cell = $sheet->getCell('B4');
@@ -266,8 +266,8 @@ final class xlsx_writer_test extends \basic_testcase {
             ['label' => 'Fecha', 'width' => 12.0, 'weight' => 1.0],
             ['label' => 'Alcance', 'width' => 12.0, 'weight' => 1.0],
         ], [[cell::text('2026-08-01'), cell::text('10%')]]);
-        $calendar = new section('calendar', 'Calendario', [['label' => 'Día', 'width' => 12.0, 'weight' => 1.0]],
-            [[cell::text('Lunes')]], 1, [1, 1]);
+        $daycolumns = [['label' => 'Día', 'width' => 12.0, 'weight' => 1.0]];
+        $calendar = new section('calendar', 'Calendario', $daycolumns, [[cell::text('Lunes')]], 1, [1, 1]);
         $sheet = $this->write_and_load(new document('C', [], [$calendar, $trend]));
 
         // Rows 1-2 calendar, row 3 blank, row 4 title, row 5 header, row 6 data.
@@ -287,8 +287,8 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_empty_main_table_shows_its_empty_text_in_italic(): void {
-        $section = new section('findings', 'Hallazgos', [['label' => 'Actividad', 'width' => 20.0, 'weight' => 1.0]],
-            [], 1, null, 'Sin datos');
+        $columns = [['label' => 'Actividad', 'width' => 20.0, 'weight' => 1.0]];
+        $section = new section('findings', 'Hallazgos', $columns, [], 1, null, 'Sin datos');
         $sheet = $this->write_and_load(new document('H', [], [$section]));
 
         $this->assertSame('Sin datos', $sheet->getCell('A2')->getValue());
