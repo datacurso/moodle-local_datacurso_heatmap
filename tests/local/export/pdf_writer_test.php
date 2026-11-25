@@ -252,6 +252,29 @@ final class pdf_writer_test extends \advanced_testcase {
     }
 
     /**
+     * A flowing document (the institutional one) runs its short sections one after the other on
+     * the same page, with the header block once; a course document still starts each section on
+     * its own page.
+     */
+    public function test_flowing_document_keeps_short_sections_on_one_page(): void {
+        $sections = [];
+        foreach (['summary', 'courses', 'policy', 'filtros'] as $key) {
+            $sections[] = new section($key, ucfirst($key), [
+                ['label' => 'A', 'width' => 20.0, 'weight' => 1.0],
+                ['label' => 'B', 'width' => 20.0, 'weight' => 1.0],
+            ], [[cell::text('uno'), cell::text('dos')]]);
+        }
+        $headerlines = [['label' => 'Categoría', 'value' => 'Ciencias']];
+
+        $flowing = $this->write_document(new document('Institucional', $headerlines, $sections, 'Ciencias', 'courses', true));
+        $paged = $this->write_document(new document('Institucional', $headerlines, $sections, 'Ciencias', 'courses'));
+
+        $this->assertSame(1, preg_match_all('/\/Type\s*\/Page(?!s)/', $flowing));
+        $this->assertSame(1, substr_count($flowing, $this->pdf_text('Categoría: Ciencias')), 'the header block is printed once');
+        $this->assertSame(4, preg_match_all('/\/Type\s*\/Page(?!s)/', $paged));
+    }
+
+    /**
      * Generic footer, scenario "course
      * regression": a course export never sets {@see document::$footerlabel} (default ''), so the
      * footer MUST still fall back to the SAME `export:filter:course` header line it always used --

@@ -72,11 +72,13 @@ final class pdf_writer {
         $pdf->SetFont('freesans', '', 9);
 
         // The compare tab's KPI mini-section is short enough to share its OWN table's page
-        // (never a whole page to itself, followed by the table on page 2) -- every OTHER section
-        // still gets its own new page, exactly as before.
+        // (never a whole page to itself, followed by the table on page 2). A flowing document
+        // (the institutional one) keeps every section on the current page while its start fits;
+        // every other section of a course document still gets its own new page.
         $previouskey = null;
         foreach ($document->sections as $section) {
-            $samepage = $previouskey === 'comparekpi' && $section->key === 'compare';
+            $samepage = ($previouskey === 'comparekpi' && $section->key === 'compare')
+                || ($document->flow && $previouskey !== null && self::fits_start($pdf, $section));
             if (!$samepage) {
                 $pdf->AddPage();
                 self::render_header_block($pdf, $document, $section, $palette);
@@ -89,6 +91,23 @@ final class pdf_writer {
         }
 
         $pdf->Output($path, 'F');
+    }
+
+    /**
+     * Whether a section's title, column header and first row still fit on the current page.
+     *
+     * @param \pdf $pdf Target document.
+     * @param section $section Section about to be rendered.
+     * @return bool
+     */
+    private static function fits_start(\pdf $pdf, section $section): bool {
+        $needed = 3 + 7 + 1 + ($section->legend ? 20 : 0);
+        if ($section->columns) {
+            $widths = self::column_widths($section->columns);
+            $needed += $section->headerrows > 0 ? self::column_header_height($pdf, $section, $widths) : 0;
+            $needed += $section->rows ? self::row_height($pdf, $section, $section->rows[0], $widths) : self::DEFAULT_ROW_HEIGHT_MM;
+        }
+        return $pdf->GetY() + $needed <= $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM;
     }
 
     /**
