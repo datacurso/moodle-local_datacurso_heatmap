@@ -52,6 +52,7 @@ Feature: Before / after comparison and findings
   Scenario: The findings are grouped by severity and the trends say which periods they compare
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     When I click on "Findings" "button"
-    And I click on "Last 30 days" "link" in the "[data-region='sidebar-filters-findings']" "css_element"
+    And I click on "Filters" "text" in the "[data-region='filters-panel-findings']" "css_element"
+    And I click on "Last 30 days" "link" in the "[data-region='filters-panel-findings']" "css_element"
     Then I should see "View detail" in the "#dchm-panel-findings" "css_element"
     And "[data-region='findings-group']" "css_element" should exist

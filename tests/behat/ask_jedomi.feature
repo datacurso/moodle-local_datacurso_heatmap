@@ -38,7 +38,6 @@ Feature: Teachers ask Jedomi about the course report
       | aicourseenabled | 1                                   | local_datacurso_heatmap |
       | aiprompt        | Explain what this report tells me. | local_datacurso_heatmap |
     When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
-    And I should see "AI analysis"
     And I click on "Ask Jedomi" "button"
     Then the Jedomi message field should include "Explain what this report tells me."
     And the Jedomi message field should include "Tab: Course map."

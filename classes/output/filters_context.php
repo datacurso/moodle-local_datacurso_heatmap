@@ -383,7 +383,7 @@ final class filters_context {
      *                        hidden `cmpsort` input, so exporting the compare tab carries the
      *                        exact on-screen row order along (view_state's own `cmpsort()`
      *                        whitelist). Ignored (never rendered) on every other tab.
-     * @return array Context ready for templates/tabfilters.mustache.
+     * @return array Context ready for templates/filterspanel.mustache and templates/tabfilters.mustache.
      */
     public static function tabfilters(
         string $prefix,
@@ -469,6 +469,9 @@ final class filters_context {
             $context['comparefrommax'] = $comparebounds['frommax'];
             $context['comparetomax'] = $comparebounds['tomax'];
         }
+        // The folded "Filters" panel opens by itself only when it holds a notice the teacher must
+        // read: a cut or invalid period, or an invalid comparison range.
+        $context['openfilters'] = !empty($context['rangeclamped']) || !empty($context['compareerror']);
         return $context;
     }
 

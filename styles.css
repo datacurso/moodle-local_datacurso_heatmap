@@ -57,10 +57,11 @@
 }
 
 /*
- * Three-column layout: left sidebar (~25%) with the active tab's filter cards, the tabbed content
- * in the middle, and a right infobar (~25%) with status/refresh, the download card and the active
- * tab's legend. Both side columns are sticky with their own scroll on desktop. Below 992px everything
- * stacks: filters, then info, then the content.
+ * Two-column layout (task 3198): a 12rem side menu with the four views (Boost list-group) and the
+ * content column with the full remaining width. The menu is sticky on desktop. Below 992px the menu
+ * is replaced by the "Vista" select above the content; the two are never visible together, so a
+ * screen reader never hears two view controls. Without JavaScript the select stays hidden and the
+ * menu (stacked above the content) is used.
  */
 .local-datacurso-heatmap-layout {
     display: flex;
@@ -73,86 +74,59 @@
     min-width: 0;
 }
 
-.local-datacurso-heatmap-sidebar {
-    /*
-     * Every tab's own filters render here as stacked cards (see .local-datacurso-heatmap-filtercard
-     * below); status and legends live in the right-hand infobar.
-     */
-    flex: 0 0 25%;
-    max-width: 19rem;
+.local-datacurso-heatmap-tabnav {
+    flex: 0 0 12rem;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
 }
 
-.local-datacurso-heatmap-infobar {
-    flex: 0 0 25%;
-    max-width: 19rem;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
+.local-datacurso-heatmap-tabselect {
+    display: none;
 }
 
 @media (min-width: 992px) {
-    .local-datacurso-heatmap-sidebar,
-    .local-datacurso-heatmap-infobar {
+    .local-datacurso-heatmap-tabnav {
         position: sticky;
         top: 1rem;
-        max-height: calc(100vh - 2rem);
-        overflow-y: auto;
     }
 }
 
 @media (max-width: 991.98px) {
     .local-datacurso-heatmap-layout {
         flex-direction: column;
+        align-items: stretch;
+        gap: 1rem;
     }
 
-    .local-datacurso-heatmap-sidebar,
-    .local-datacurso-heatmap-infobar {
-        flex: 1 1 auto;
-        max-width: none;
-        width: 100%;
+    .local-datacurso-heatmap-tabnav {
+        flex: 0 0 auto;
     }
 
-    /* Stacked order: filters, then status/legend/AI, then the tabbed content. */
-    .local-datacurso-heatmap-sidebar {
-        order: 1;
+    .jsenabled .local-datacurso-heatmap-tablist {
+        display: none;
     }
 
-    .local-datacurso-heatmap-infobar {
-        order: 2;
+    .jsenabled .local-datacurso-heatmap-tabselect {
+        display: block;
     }
-
-    .local-datacurso-heatmap-main {
-        order: 3;
-    }
-}
-
-.local-datacurso-heatmap-sidebar-section {
-    border: 1px solid var(--dchm-border);
-    border-radius: .25rem;
-    padding: .75rem;
 }
 
 /*
- * Item 1: WAI-ARIA tablist/tab/tabpanel. Reuses Boost's own .nav/.nav-tabs classes (compatible
- * with both Bootstrap 4.6, Moodle 4.5, and 5.3, Moodle 5.x) for visual styling; amd/src/tabs.js
- * only ever toggles `hidden`/aria-selected/tabindex, all panels are already server-rendered.
+ * WAI-ARIA tablist/tab/tabpanel. Boost's own list-group classes give the look and the active
+ * colour (same classes in Bootstrap 4.6, Moodle 4.5, and 5.3, Moodle 5.x); focus uses Boost's own
+ * focus ring. amd/src/tabs.js only toggles hidden/aria-selected/tabindex/active.
  */
 .local-datacurso-heatmap-tablist {
-    flex-wrap: wrap;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+    overflow: hidden;
 }
 
 .local-datacurso-heatmap-tab {
     cursor: pointer;
-}
-
-.local-datacurso-heatmap-tab:focus-visible {
-    outline: 3px solid var(--dchm-accent);
-    outline-offset: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
 }
 
 .local-datacurso-heatmap-tabpanel[hidden] {
@@ -1262,7 +1236,8 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 
 .local-datacurso-heatmap-compare-table th[scope="row"] {
     white-space: normal;
-    overflow-wrap: break-word;
+    overflow-wrap: normal;
+    min-width: 12rem;
 }
 
 /* Zebra striping + row hover/focus (round-5 UX rescope): plain CSS, neutral overlay tokens. */
@@ -1390,7 +1365,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     vertical-align: middle;
 }
 
-/* Compact legend at the top of the left sidebar: one 5-segment bar, "Less"/"More" ends, unit caption. */
+/* Compact legend below the map or the calendar: one segmented bar, "Less"/"More" ends, unit caption. */
 .local-datacurso-heatmap-legend {
     display: block;
     margin-bottom: 0;
@@ -1439,7 +1414,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 
 /*
  * Unification round: the map's legend card and the calendar's legend card
- * (templates/infobar.mustache, `[data-region="calendar-toolbar"]`) both render through the SAME
+ * (templates/report.mustache, `[data-region="calendar-toolbar"]`) both render through the SAME
  * legend.mustache partial AND now share the exact same 6-bucket --dchm-heat-* palette, so one
  * unscoped rule set covers both -- the old calendar-only `[data-region="calendar-toolbar"]`
  * override (UI round 8) is gone, it would now be a no-op duplicate of this same rule.
@@ -1507,18 +1482,40 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 }
 
 /*
- * Round-6 UX rescope (binding user feedback: "the filters ... all in one section look crowded and
- * are hard to understand ... create several separate blocks so it's understandable and spaced
- * out"): every tab's filters form now lives in the sidebar (templates/sidebar.mustache), split
- * into several small cards -- "Mostrando"/"Periodo"/"Comparar con"/"Estudiantes"/"Grupo"/"Métrica"
- * -- each one a stacked child of this form, reusing the exact same
- * .local-datacurso-heatmap-sidebar-section look (border/radius/padding) the status/legend/AI cards
- * already use, so the whole sidebar reads as one consistent list of cards.
+ * Filters of one view (task 3198): a folding panel above the content (templates/filterspanel.
+ * mustache), closed by default, with what is applied on its summary line. Inside, the groups
+ * "Mostrando"/"Periodo"/"Comparar con"/"Estudiantes"/"Grupo"/"Métrica" sit in a grid of two or
+ * three columns, without borders of their own.
  */
+.local-datacurso-heatmap-filterspanel-wrap {
+    margin-bottom: 1rem;
+}
+
+.local-datacurso-heatmap-filterspanel {
+    margin-bottom: 0;
+}
+
+.local-datacurso-heatmap-filterspanel-summary {
+    cursor: pointer;
+    display: list-item;
+    padding: .5rem .75rem;
+}
+
+.local-datacurso-heatmap-filterspanel-title {
+    font-weight: 600;
+}
+
 .local-datacurso-heatmap-tabfilters {
     display: flex;
     flex-direction: column;
     gap: .85rem;
+}
+
+.local-datacurso-heatmap-tabfilters-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 1rem 1.5rem;
+    align-items: start;
 }
 
 .local-datacurso-heatmap-filtercard {
@@ -1539,11 +1536,50 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     margin: 0 0 .35rem;
 }
 
-/* Course story buttons, inside the map's download card below its Excel and PDF buttons. */
+/*
+ * View header (templates/viewheader.mustache): the title of the active view on the left, its
+ * downloads, the course story (map) and Ask Jedomi on the right, wrapping under the title when
+ * there is no room. Then one line with the data age and "Actualizar ahora".
+ */
+.local-datacurso-heatmap-viewheader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem 1.5rem;
+}
+
+.local-datacurso-heatmap-viewheader-title {
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-viewheader-actions,
+.local-datacurso-heatmap-exportgroups,
 .local-datacurso-heatmap-storybuttons {
-    margin-top: .75rem;
-    padding-top: .5rem;
-    border-top: 1px solid var(--bs-border-color, #dee2e6);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.local-datacurso-heatmap-storybuttons {
+    gap: .5rem;
+}
+
+.local-datacurso-heatmap-exportcard {
+    max-width: 100%;
+}
+
+.local-datacurso-heatmap-exportlabel {
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-statusline {
+    margin: .25rem 0 1rem;
+}
+
+.local-datacurso-heatmap-statusline .alert {
+    margin-bottom: .5rem;
 }
 
 .local-datacurso-heatmap-filtercard .local-datacurso-heatmap-filterfieldset {
@@ -1589,31 +1625,22 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 }
 
 /*
- * Every tab's filters form is always server-rendered (all four at once), but only the one matching
- * the root's own data-active-tab is ever shown -- the exact same CSS-only technique already used
- * for the map/calendar legend cards below, extended to the filters (tabs.js writes data-active-tab
- * on every tab switch, see that module's own docblock).
+ * Every view's header, filters panel and legend are always server-rendered (all four at once), but
+ * only the ones matching the root's own data-active-tab are shown (tabs.js writes data-active-tab
+ * on every switch, see that module's own docblock).
  */
-.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="sidebar-filters-map"],
-.local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="sidebar-filters-calendar"],
-.local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="sidebar-filters-compare"],
-.local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="sidebar-filters-findings"] {
+.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="view-header-map"],
+.local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="view-header-calendar"],
+.local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="view-header-compare"],
+.local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="view-header-findings"],
+.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="filters-panel-map"],
+.local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="filters-panel-calendar"],
+.local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="filters-panel-compare"],
+.local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="filters-panel-findings"] {
     display: none;
 }
 
-/*
- * Moved-to-infobar change: the "Descargar" card is likewise always server-rendered once per tab
- * (templates/infobar.mustache), but only the one matching the root's own data-active-tab is ever
- * shown -- the SAME CSS-only technique as the filter forms just above.
- */
-.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="infobar-download-map"],
-.local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="infobar-download-calendar"],
-.local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="infobar-download-compare"],
-.local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="infobar-download-findings"] {
-    display: none;
-}
-
-/* The "Ask Jedomi" card is also rendered once per tab, at the end of the infobar: show only the active tab's. */
+/* Ask Jedomi sits inside each view header; this rule also covers it when it is rendered alone. */
 .local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="ask-jedomi"][data-tab="map"],
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="ask-jedomi"][data-tab="calendar"],
 .local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="ask-jedomi"][data-tab="compare"],
@@ -1621,23 +1648,19 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     display: none;
 }
 
-/* The map legend lives in the sidebar but only explains the map: show it only while the map tab is active. */
-.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="sidebar-legend"] {
-    display: none;
-}
-
-.local-datacurso-heatmap-sidebar-legend .local-datacurso-heatmap-legend {
-    margin: 0 0 .5rem;
-}
-
+/* Legends below the content: the map's only with the map, the calendar's only with the calendar. */
+.local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="sidebar-legend"],
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="sidebar-calendar-legend"] {
     display: none;
 }
 
-.local-datacurso-heatmap-sidebar-calendarlegend {
-    display: flex;
-    flex-direction: column;
-    gap: .5rem;
+.local-datacurso-heatmap-legendbar {
+    margin-top: 1rem;
+    max-width: 32rem;
+}
+
+.local-datacurso-heatmap-legendbar .local-datacurso-heatmap-legend {
+    margin: 0 0 .5rem;
 }
 
 /*

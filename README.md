@@ -280,10 +280,10 @@ The examples below use a demo course, *Heatmap analysis course*, with 22 demo st
 
    ![DataCurso Heatmap link in the course navigation](__docs/images/course-navigation-link.png)
 
-3. The report opens on the **Course map** tab. It has three areas:
-   - (1) The four tabs: **Course map**, **Activity per hour**, **Before / after** and **Findings**.
-   - (2) The filters of the current tab, on the left.
-   - (3) On the right: the status card with the data age and **Refresh now**, the **Download** card, the colour legend (Course map and Activity per hour) and, when the AI analysis is offered, the **AI analysis** card with the **Ask Jedomi** button at the end.
+3. The report opens on the **Course map** view. It has three areas:
+   - (1) The side menu with the four views: **Course map**, **Activity per hour**, **Before / after** and **Findings**. On a narrow screen, such as a phone, it is a **View** list above the content.
+   - (2) The title of the view with its **Download** buttons (**Excel** and **PDF**; on the map also the **Course story**) and, when the AI analysis is offered, **Ask Jedomi**. Below it, the data age and **Refresh now**.
+   - (3) The **Filters** panel of the view, closed, with the filters applied written on its line. Click it to open it. The view and its colour legend (Course map and Activity per hour) follow.
 
    ![Course report overview](__docs/images/report-overview.png)
 
@@ -291,7 +291,7 @@ When a view is not ready yet, the tab shows "Calculating… this view is being p
 
 ### Filters
 
-Each tab keeps its own filters, so changing one tab does not change the others. The **Showing** card at the top summarises the filters applied and has a **Reset** link.
+Each view keeps its own filters, so changing one view does not change the others. Click **Filters** above the view to open them; the line itself already says what is applied. It opens by itself when it has a notice, for example a period that was shortened. Inside, **Showing** summarises the filters applied and has a **Reset** link.
 
 1. **Period** (1): pick **From** and **To** dates and click **Apply**, or use a shortcut: **Last 7 days**, **Last 30 days** or **Since the start of the course**. Each tab has a maximum period (180 days for the map and findings, 31 for activity per hour, 90 for before/after); a longer period is shortened and the tab says so.
 2. **Grade level** (2): **All participants**, **High grades** or **At risk** (see [Grade levels tab](#grade-levels-tab)). Unavailable when the course has no course total. Not offered in Activity per hour.
@@ -407,15 +407,15 @@ Every rule is skipped when there are fewer students than the minimum group size.
 ### Downloads (Excel and PDF)
 
 1. Set the filters of the tab you want to download.
-2. In the **Download** card, click **Excel** or **PDF**.
+2. Next to the title of the view, under **Download**, click **Excel** or **PDF**.
 
 ![Download buttons](__docs/images/report-downloads.png)
 
-The file matches the view on screen and includes the report details (on the before / after tab, both periods A and B): period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. The Excel file is one plain sheet: the table first (its header stays visible while scrolling), any other table below it, and the report details at the end. The PDF starts with the story of the view: the main figures in short sentences (**In short**), then one sentence per section, activity or finding (**Point by point**), and the report details at the foot of that first page; each table follows on its own page. The PDF uses the site theme's colour for its titles and table headers. If you changed a filter but did not click **Apply**, the card warns you first. While the view is still being prepared, the buttons are disabled until it is ready. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
+The file matches the view on screen and includes the report details (on the before / after tab, both periods A and B): period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. The Excel file is one plain sheet: the table first (its header stays visible while scrolling), any other table below it, and the report details at the end. The PDF starts with the story of the view: the main figures in short sentences (**In short**), then one sentence per section, activity or finding (**Point by point**), and the report details at the foot of that first page; each table follows on its own page. The PDF uses the site theme's colour for its titles and table headers. If you changed a filter but did not click **Apply**, the report warns you first. While the view is still being prepared, the buttons are disabled until it is ready. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
 
 ### Course story (PDF and Excel)
 
-In the **Download** card of the **Course map** tab, under **Course story**, click **PDF** or **Excel**. The story covers the dates and the group applied on the map.
+Next to the title of the **Course map** view, under **Course story**, click **PDF** or **Excel**. The story covers the dates and the group applied on the map.
 
 - The **PDF** tells what happened in the course, from the general to the detail: who came in, the visits and the active time and how they changed against the previous period of the same length, the busiest day (daily bars, last 31 days at most), the path through the sections, the three star activities (the ones most students opened, then stayed in longest, then read furthest) and the three that need a nudge, with the finding that names them, suggestions that follow from the findings, and how to read the report. Every activity card shows the activity's icon, and every colour is written next to its level word. Titles, rules and big numbers use the site theme's colour.
 - The **Excel** is one plain sheet: the table of every activity first (section, type, students reached, reach with its heat colour and level, views, average time and reading), then the key figures and the report details.
@@ -476,7 +476,7 @@ The course story tool is not a web service function: the plugin offers it to Jed
 
 1. Turn on the switches of the **AI analysis** tab (see [AI analysis tab](#ai-analysis-tab)). Site administrators can always use it, even with both switches off.
 2. Check that Jedomi offers its chat to the roles that should use it (Jedomi's own settings decide which roles see the chat).
-3. Open the Heatmap report of a course and click **Ask Jedomi** in the **AI analysis** card at the end of the right-hand column (each tab has its own card). Jedomi opens with the suggested prompt, the tab and its filters written in the message field; the user can change the text before sending it, and it is never sent alone. The button is shown only when Jedomi offers its chat on the page, the user can see the report and at least one of its groups, and the AI analysis of the course report is allowed. If Jedomi cannot open, the card says "Jedomi could not be opened on this page. Reload the page and try again."
+3. Open the Heatmap report of a course and click **Ask Jedomi** next to the title of the view (each view has its own button). Jedomi opens with the suggested prompt, the tab and its filters written in the message field; the user can change the text before sending it, and it is never sent alone. The button is shown only when Jedomi offers its chat on the page, the user can see the report and at least one of its groups, and the AI analysis of the course report is allowed. If Jedomi cannot open, the report says "Jedomi could not be opened on this page. Reload the page and try again."
 
 What you can ask:
 

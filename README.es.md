@@ -280,10 +280,10 @@ Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 22 e
 
    ![Enlace DataCurso Heatmap en la navegación del curso](__docs/images/course-navigation-link-es.png)
 
-3. El reporte abre en la pestaña **Mapa del curso**. Tiene tres zonas:
-   - (1) Las cuatro pestañas: **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**.
-   - (2) Los filtros de la pestaña actual, a la izquierda.
-   - (3) A la derecha: la tarjeta de estado con la antigüedad de los datos y **Actualizar ahora**, la tarjeta **Descargar**, la leyenda de colores (Mapa del curso y Actividad por hora) y, cuando se ofrece el análisis con IA, al final la tarjeta **Análisis con IA** con el botón **Preguntar a Jedomi**.
+3. El reporte abre en la vista **Mapa del curso**. Tiene tres zonas:
+   - (1) El menú lateral con las cuatro vistas: **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**. En una pantalla angosta, como la de un celular, es una lista **Vista** arriba del contenido.
+   - (2) El título de la vista con sus botones **Descargar** (**Excel** y **PDF**; en el mapa también la **Historia del curso**) y, cuando se ofrece el análisis con IA, **Preguntar a Jedomi**. Debajo, la antigüedad de los datos y **Actualizar ahora**.
+   - (3) El panel **Filtros** de la vista, cerrado, con los filtros aplicados escritos en su línea. Haga clic para abrirlo. Después vienen la vista y su leyenda de colores (Mapa del curso y Actividad por hora).
 
    ![Vista general del reporte](__docs/images/report-overview-es.png)
 
@@ -291,7 +291,7 @@ Cuando una vista todavía no está lista, la pestaña muestra "Calculando… est
 
 ### Filtros
 
-Cada pestaña guarda sus propios filtros, así que cambiar una no cambia las demás. La tarjeta **Mostrando** de arriba resume los filtros aplicados y tiene un enlace **Restablecer**.
+Cada vista guarda sus propios filtros, así que cambiar una no cambia las demás. Haga clic en **Filtros**, arriba de la vista, para abrirlos; la línea ya dice qué está aplicado. Se abre solo cuando tiene un aviso, por ejemplo un período que se recortó. Adentro, **Mostrando** resume los filtros aplicados y tiene un enlace **Restablecer**.
 
 1. **Período** (1): elija las fechas **Desde** y **Hasta** y haga clic en **Aplicar**, o use un atajo: **Últimos 7 días**, **Últimos 30 días** o **Desde el inicio del curso**. Cada pestaña tiene un período máximo (180 días para el mapa y los hallazgos, 31 para la actividad por hora, 90 para antes/después); un período más largo se recorta y la pestaña lo indica.
 2. **Nivel de calificación** (2): **Todos los participantes**, **Notas altas** o **En riesgo** (vea [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)). No está disponible si el curso no tiene total del curso. No aparece en Actividad por hora.
@@ -407,15 +407,15 @@ Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo
 ### Descargas (Excel y PDF)
 
 1. Ajuste los filtros de la pestaña que quiere descargar.
-2. En la tarjeta **Descargar**, haga clic en **Excel** o **PDF**.
+2. Junto al título de la vista, en **Descargar**, haga clic en **Excel** o **PDF**.
 
 ![Botones de descarga](__docs/images/report-downloads-es.png)
 
-El archivo coincide con la vista en pantalla e incluye los datos del reporte: período, grupo, nivel de calificación, antigüedad de los datos, tamaño mínimo de grupo, la nota de consentimiento cuando la hay, quién lo exportó y cuándo. El Excel es una sola hoja simple: primero la tabla (su encabezado queda visible al desplazarse), debajo las demás tablas y al final los datos del reporte. El PDF usa el color del tema del sitio en los títulos y en los encabezados de las tablas. Si cambió un filtro sin hacer clic en **Aplicar**, la tarjeta se lo advierte primero. Mientras la vista se prepara, los botones quedan desactivados hasta que esté lista. Una descarga nunca calcula nada: si la vista todavía se está preparando, vuelve al reporte con un mensaje para intentarlo en un momento. Cada descarga queda registrada como evento `report_exported`.
+El archivo coincide con la vista en pantalla e incluye los datos del reporte: período, grupo, nivel de calificación, antigüedad de los datos, tamaño mínimo de grupo, la nota de consentimiento cuando la hay, quién lo exportó y cuándo. El Excel es una sola hoja simple: primero la tabla (su encabezado queda visible al desplazarse), debajo las demás tablas y al final los datos del reporte. El PDF usa el color del tema del sitio en los títulos y en los encabezados de las tablas. Si cambió un filtro sin hacer clic en **Aplicar**, el reporte se lo advierte primero. Mientras la vista se prepara, los botones quedan desactivados hasta que esté lista. Una descarga nunca calcula nada: si la vista todavía se está preparando, vuelve al reporte con un mensaje para intentarlo en un momento. Cada descarga queda registrada como evento `report_exported`.
 
 ### Historia del curso (PDF y Excel)
 
-En la tarjeta **Descargar** de la pestaña **Mapa del curso**, en **Historia del curso**, haga clic en **PDF** o **Excel**. La historia cubre las fechas y el grupo aplicados en el mapa.
+Junto al título de la vista **Mapa del curso**, en **Historia del curso**, haga clic en **PDF** o **Excel**. La historia cubre las fechas y el grupo aplicados en el mapa.
 
 - El **PDF** cuenta qué pasó en el curso, de lo general al detalle: quiénes entraron, las visitas y el tiempo activo y cómo cambiaron frente al periodo anterior del mismo largo, el día con más movimiento (barras por día, como máximo los últimos 31 días), el recorrido por secciones, las tres actividades estrella (las que más estudiantes abrieron, luego donde más tiempo se quedaron y luego donde más leyeron) y las tres que necesitan un empujón, con el hallazgo que las nombra, sugerencias según los hallazgos y cómo leer el reporte. Cada tarjeta de actividad lleva el ícono de la actividad, y cada color va con la palabra de su nivel. Los títulos, las líneas y los números grandes usan el color del tema del sitio.
 - El **Excel** es una sola hoja simple: primero la tabla de todas las actividades (sección, tipo, estudiantes alcanzados, alcance con su color y nivel, vistas, tiempo promedio y lectura), después las cifras clave y los datos del reporte.
@@ -476,7 +476,7 @@ La herramienta de la historia del curso no es una función de servicio web: el p
 
 1. Encienda los ajustes de la pestaña **Análisis con IA** (vea [Pestaña Análisis con IA](#pestaña-análisis-con-ia)). Los administradores del sitio siempre pueden usarlo, aunque los dos ajustes estén apagados.
 2. Verifique que Jedomi ofrezca su chat a los roles que lo deben usar (los ajustes de Jedomi deciden qué roles ven el chat).
-3. Abra el reporte Heatmap de un curso y haga clic en **Preguntar a Jedomi**, en la tarjeta **Análisis con IA** al final de la columna derecha (cada pestaña tiene su propia tarjeta). Jedomi se abre con el prompt sugerido, la pestaña y sus filtros escritos en el campo del mensaje; el usuario puede cambiar el texto antes de enviarlo, y nunca se envía solo. El botón se muestra solo cuando Jedomi ofrece su chat en la página, el usuario puede ver el reporte y al menos uno de sus grupos, y el análisis con IA del reporte del curso está permitido. Si Jedomi no se puede abrir, la tarjeta dice "No se pudo abrir Jedomi en esta página. Recargue la página e intente de nuevo."
+3. Abra el reporte Heatmap de un curso y haga clic en **Preguntar a Jedomi**, junto al título de la vista (cada vista tiene su propio botón). Jedomi se abre con el prompt sugerido, la pestaña y sus filtros escritos en el campo del mensaje; el usuario puede cambiar el texto antes de enviarlo, y nunca se envía solo. El botón se muestra solo cuando Jedomi ofrece su chat en la página, el usuario puede ver el reporte y al menos uno de sus grupos, y el análisis con IA del reporte del curso está permitido. Si Jedomi no se puede abrir, el reporte dice "No se pudo abrir Jedomi en esta página. Recargue la página e intente de nuevo."
 
 Qué se le puede pedir:
 

@@ -26,8 +26,9 @@ Feature: Report downloads use the filters on screen
   @MDL-E2E-009 @MDL-UNIT-035
   Scenario: A filter change not applied yet asks to apply it before downloading
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
+    And I click on "Filters" "text" in the "[data-region='filters-panel-map']" "css_element"
     And I set the field with xpath "//input[@id='map-from']" to "##-3 days##%Y-%m-%d##"
-    When I click on "Download as Excel" "button" in the "[data-region='infobar-download-map']" "css_element"
+    When I click on "Download as Excel" "button" in the "[data-region='view-header-map']" "css_element"
     Then I should see "Apply your filter changes before downloading."
 
   @MDL-E2E-009 @MDL-INT-031

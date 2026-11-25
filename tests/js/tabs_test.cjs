@@ -12,6 +12,9 @@ const vm = require('node:vm');
 const plugin = path.resolve(__dirname, '..', '..');
 const source = fs.readFileSync(path.join(plugin, 'amd/src/tabs.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(plugin, 'amd/build/tabs.min.js'), 'utf8');
+const selectorssource = fs.readFileSync(path.join(plugin, 'amd/src/local/tabs/selectors.js'), 'utf8');
+const selectorsruntime = fs.readFileSync(path.join(plugin, 'amd/build/local/tabs/selectors.min.js'), 'utf8');
+const SELECTORS_MODULE = 'local_datacurso_heatmap/local/tabs/selectors';
 
 const TAB_NAMES = ['map', 'calendar', 'compare', 'findings'];
 
@@ -62,7 +65,25 @@ function makeResetLink(tabtarget) {
     };
 }
 
-function fixture({initialHash = ''} = {}) {
+function makeSelect(value) {
+    const listeners = {};
+    return {
+        value,
+        addEventListener(evt, fn) { listeners[evt] = [...(listeners[evt] || []), fn]; },
+        fire(evt) { (listeners[evt] || []).forEach(fn => fn()); },
+    };
+}
+
+function makeStorage() {
+    const items = new Map();
+    return {
+        getItem(key) { return items.has(key) ? items.get(key) : null; },
+        setItem(key, value) { items.set(key, String(value)); },
+        removeItem(key) { items.delete(key); },
+    };
+}
+
+function fixture({initialHash = '', withSelect = true, storage = makeStorage()} = {}) {
     const tabs = TAB_NAMES.map(makeTab);
     tabs[0]._selected = 'true'; // Server default: "Mapa del curso" starts active.
     const panels = Object.fromEntries(TAB_NAMES.map(name => [name, {hidden: name !== 'map'}]));
@@ -75,6 +96,8 @@ function fixture({initialHash = ''} = {}) {
         compare: makeResetLink('compare'),
     };
     const tablist = {};
+    const filterpanels = Object.fromEntries(TAB_NAMES.map(name => [name, {open: false}]));
+    const tabselect = withSelect ? makeSelect('map') : null;
     const location = {hash: initialHash};
     // Mirrors a real history.replaceState(): it changes the URL, and location.hash reflects that.
     const history = {
@@ -88,6 +111,13 @@ function fixture({initialHash = ''} = {}) {
         querySelector(selector) {
             if (selector.includes('tablist')) {
                 return tablist;
+            }
+            if (selector.includes('tabselect')) {
+                return tabselect;
+            }
+            const filtersmatch = selector.match(/data-region="filters-panel-([^"]+)"/);
+            if (filtersmatch) {
+                return filterpanels[filtersmatch[1]] || null;
             }
             const panelmatch = selector.match(/data-tab-panel="([^"]+)"/);
             if (panelmatch) {
@@ -109,13 +139,38 @@ function fixture({initialHash = ''} = {}) {
         },
     };
     const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
-    return {root, tabs, panels, forms, resetlinks, document, history, location};
+    return {root, tabs, panels, forms, resetlinks, tabselect, filterpanels, storage, document, history, location};
 }
 
-const loadAmd = (document, history, location) => {
+/**
+ * The selectors module, evaluated the same way as the module under test (ES source or AMD build).
+ *
+ * @param {boolean} amd Whether to evaluate the AMD build.
+ * @returns {object} The selectors module's default export.
+ */
+const loadSelectors = amd => {
+    if (!amd) {
+        const context = {};
+        vm.createContext(context);
+        vm.runInContext(selectorssource.replace('export default', 'this.selectors ='), context);
+        return context.selectors;
+    }
+    let selectors;
+    vm.runInNewContext(selectorsruntime, {
+        define(name, dependencies, factory) {
+            assert.equal(name, SELECTORS_MODULE);
+            const exportsobj = {};
+            factory(exportsobj);
+            selectors = exportsobj.default;
+        },
+    }, {filename: 'selectors.min.js'});
+    return selectors;
+};
+
+const loadAmd = (document, history, location, sessionStorage) => {
     let exports;
     vm.runInNewContext(runtime, {
-        document, history, location,
+        document, history, location, sessionStorage,
         // Grunt's real AMD build (rollup, exports-interop) calls the factory with an `exports`
         // object as its first argument and mutates it, rather than returning it, and depends on
         // `['exports']` rather than nothing.
@@ -123,10 +178,10 @@ const loadAmd = (document, history, location) => {
             assert.equal(name, 'local_datacurso_heatmap/tabs');
             // A cross-realm array (from vm.runInNewContext's own realm) fails a strict deepEqual
             // against this realm's Array, so compare shape manually instead.
-            assert.equal(dependencies.length, 1);
             assert.equal(dependencies[0], 'exports');
+            assert.equal(dependencies[1], SELECTORS_MODULE);
             const exportsobj = {};
-            exports = factory(exportsobj) || exportsobj;
+            exports = factory(exportsobj, {__esModule: true, default: loadSelectors(true)}) || exportsobj;
         },
     }, {filename: 'tabs.min.js'});
     return exports;
@@ -137,11 +192,14 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         const fx = fixture(options);
         let exportsobj;
         if (amd) {
-            exportsobj = loadAmd(fx.document, fx.history, fx.location);
+            exportsobj = loadAmd(fx.document, fx.history, fx.location, fx.storage);
         } else {
-            const context = {document: fx.document, history: fx.history, location: fx.location, console};
+            const context = {document: fx.document, history: fx.history, location: fx.location, console,
+                sessionStorage: fx.storage,
+                Selectors: loadSelectors(false)};
             vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
+            const body = code.replace(/^import Selectors from '[^']+';$/m, '').replace('export const init', 'const init');
+            vm.runInContext(body + '\nthis.module = {init};', context);
             exportsobj = context.module;
         }
         exportsobj.init();
@@ -217,8 +275,63 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.ok(resetlinks.compare.href.endsWith('#dchm-tab=compare'), resetlinks.compare.href);
     });
 
+    test(`${implementation}: choosing a view in the narrow-screen select shows it without moving focus`, () => {
+        const {tabs, panels, tabselect, location} = run();
+        tabselect.value = 'compare';
+        tabselect.fire('change');
+        assert.equal(tabs[2].getAttribute('aria-selected'), 'true');
+        assert.equal(tabs[2]._focused, false);
+        assert.equal(panels.compare.hidden, false);
+        assert.equal(panels.map.hidden, true);
+        assert.equal(location.hash, '#dchm-tab=compare');
+    });
+
+    test(`${implementation}: clicking a view in the side menu updates the narrow-screen select`, () => {
+        const {tabs, tabselect} = run();
+        tabs[3].fire('click');
+        assert.equal(tabselect.value, 'findings');
+    });
+
+    test(`${implementation}: a #dchm-tab link selects the view in the menu and in the select`, () => {
+        const {tabs, tabselect} = run({initialHash: '#dchm-tab=compare'});
+        assert.equal(tabs[2].getAttribute('aria-selected'), 'true');
+        assert.equal(tabselect.value, 'compare');
+    });
+
+    test(`${implementation}: the menu still works on a page without the select`, () => {
+        const {tabs, panels} = run({withSelect: false});
+        tabs[1].fire('click');
+        assert.equal(panels.calendar.hidden, false);
+    });
+
+    test(`${implementation}: applying a view's filters reopens its filters panel after the reload, once`, () => {
+        const first = run();
+        assert.equal(first.filterpanels.map.open, false, 'closed by default');
+        first.forms.map.fire('submit');
+
+        const reloaded = run({storage: first.storage});
+        assert.equal(reloaded.filterpanels.map.open, true, 'the panel the teacher was using stays open');
+        assert.equal(reloaded.filterpanels.compare.open, false);
+
+        const later = run({storage: first.storage});
+        assert.equal(later.filterpanels.map.open, false, 'a later visit starts closed again');
+    });
+
+    test(`${implementation}: the filters panel still works when the browser blocks storage`, () => {
+        const blocked = {getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); },
+            removeItem() { throw new Error('blocked'); }};
+        const {forms, filterpanels} = run({storage: blocked});
+        forms.map.fire('submit');
+        assert.equal(filterpanels.map.open, false);
+    });
+
     // Case: MDL-INT-042.
     test(`${implementation}: the module no longer wires any AI analysis form`, () => {
         assert.ok(!code.includes('analysis-form'), 'the old AI analysis form handler must be gone.');
     });
 }
+
+test('tabs.js reads every selector from local/tabs/selectors', () => {
+    assert.match(source, /^import Selectors from 'local_datacurso_heatmap\/local\/tabs\/selectors';$/m);
+    assert.doesNotMatch(source, /\[data-region=|\[role=|\[data-tab-panel=/);
+});

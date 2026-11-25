@@ -192,7 +192,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
 }
 
 test('the Findings tab badge shows whenever any finding group (trend included) is shown', () => {
-    const report = fs.readFileSync(path.join(plugin, 'templates/report.mustache'), 'utf8');
-    assert.match(report,
-        /\{\{#hasfindingsgroups\}\}<span class="badge badge-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindingsgroups\}\}/);
+    const tabnav = fs.readFileSync(path.join(plugin, 'templates/tabnav.mustache'), 'utf8');
+    assert.match(tabnav,
+        /\{\{#hasfindingsgroups\}\}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindingsgroups\}\}/);
 });

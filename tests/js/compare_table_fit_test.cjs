@@ -53,3 +53,10 @@ test('numeric column headers may wrap (beats the nowrap of .local-datacurso-heat
     assert.match(ruleBody('.local-datacurso-heatmap-compare-table thead .local-datacurso-heatmap-num'),
         /white-space:\s*normal/);
 });
+
+test('the activity name keeps whole words and a minimum width now that the table has the full width', () => {
+    const body = ruleBody('.local-datacurso-heatmap-compare-table th[scope="row"]');
+    assert.match(body, /overflow-wrap:\s*normal/);
+    assert.match(body, /min-width:\s*12rem/);
+    assert.doesNotMatch(body, /break-word/);
+});

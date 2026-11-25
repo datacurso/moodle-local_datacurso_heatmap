@@ -17,8 +17,9 @@
 {{!
     @template local_datacurso_heatmap/askjedomi
 
-    "Ask Jedomi" card of one tab, at the end of the right-hand column, where the former AI analysis
-    card was and with its same layout. styles.css shows only the card of the active tab. The button
+    "Ask Jedomi" button of one tab, next to the downloads in the view header. Its help text is the
+    button's title and is read by screen readers through aria-describedby. styles.css shows only
+    the active tab's header. The button
     opens the Jedomi chat with the suggested question in the message field; the teacher can
     change it and sends it. It is disabled until local_datacurso_heatmap/ask_jedomi listens to it. Rendered only when the button is offered (jedomi_button::is_offered()).
 
@@ -29,13 +30,12 @@
     }
 }}
 {{#askjedomi}}
-<section class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-askjedomi" data-region="ask-jedomi" data-tab="{{tabname}}"
-    aria-labelledby="datacurso-heatmap-askjedomi-heading-{{tabname}}">
-    <h3 id="datacurso-heatmap-askjedomi-heading-{{tabname}}" class="h6">{{#str}}ai:askjedomi:heading, local_datacurso_heatmap{{/str}}</h3>
-    <p class="small text-muted">{{#str}}ai:askjedomi:help, local_datacurso_heatmap{{/str}}</p>
-    <button type="button" class="btn btn-outline-primary btn-sm" data-action="local_datacurso_heatmap/ask-jedomi" data-prompt="{{prompt}}" disabled>
-        {{#str}}ai:askjedomi, local_datacurso_heatmap{{/str}}
+<span class="local-datacurso-heatmap-askjedomi" data-region="ask-jedomi" data-tab="{{tabname}}">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-action="local_datacurso_heatmap/ask-jedomi" data-prompt="{{prompt}}"
+        title="{{#str}}ai:askjedomi:help, local_datacurso_heatmap{{/str}}" aria-describedby="dchm-askjedomi-help-{{tabname}}" disabled>
+        <i class="fa fa-comments" aria-hidden="true"></i> {{#str}}ai:askjedomi, local_datacurso_heatmap{{/str}}
     </button>
-    <p class="small text-danger mb-0" data-region="ask-jedomi-status" role="status" aria-live="polite"></p>
-</section>
+    <span id="dchm-askjedomi-help-{{tabname}}" class="sr-only visually-hidden">{{#str}}ai:askjedomi:help, local_datacurso_heatmap{{/str}}</span>
+    <span class="small text-danger" data-region="ask-jedomi-status" role="status" aria-live="polite"></span>
+</span>
 {{/askjedomi}}
