@@ -222,7 +222,7 @@ In a course where the heatmap is off: the tracker is not loaded, anything sent i
 
 ## Exports
 
-Each tab of the course report can be downloaded as Excel (`.xlsx`) or PDF, with the same filters as the screen. The file includes a filters section with the period, group, grade level, data age (the same text as the status card), the minimum group size, the consent note when there is one, the name of the user who exported it and the date. A download never calculates anything: if a view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
+Each tab of the course report can be downloaded as Excel (`.xlsx`) or PDF, with the same filters as the screen. The Excel file is one sheet with the main table first and the other tables below it; the PDF titles and table headers use the site theme's colour. Both include the report details: the period, group, grade level, data age (the same text as the status card), the minimum group size, the consent note when there is one, the name of the user who exported it and the date. A download never calculates anything: if a view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
 
 The institutional view can also be downloaded as Excel or PDF, for the category being viewed or the whole site, under the same permission. It is logged as an `institutional_exported` event.
 

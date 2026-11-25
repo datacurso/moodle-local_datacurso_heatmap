@@ -20,7 +20,8 @@ namespace local_datacurso_heatmap\local\export;
  * Renders a neutral {@see document} into a real PDF file using {@see \pdf} (TCPDF) primitives:
  * Cell/MultiCell only, never writeHTML. A4 landscape, a repeated column-header row on
  * every page break, and every coloured cell also carries its level as TEXT (spec: colour is never
- * the only cue).
+ * the only cue). Titles and column headers take the theme's primary colour ({@see theme_palette});
+ * the data keeps its fixed colours ({@see pdf_cell_colors}).
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -36,31 +37,21 @@ final class pdf_writer {
     /** @var float Bottom margin kept clear for the page-break check / footer. */
     private const BOTTOM_MARGIN_MM = 15.0;
 
-    /** @var array<int, array{fg: int[], text: int[]}> The 6 fixed heat colours, as RGB triplets. */
-    private const HEAT_RGB = [
-        1 => ['fg' => [0x0f, 0x6b, 0x3a], 'text' => [0xff, 0xff, 0xff]],
-        2 => ['fg' => [0x18, 0x83, 0x4c], 'text' => [0xff, 0xff, 0xff]],
-        3 => ['fg' => [0x7b, 0xd9, 0xa0], 'text' => [0x1a, 0x1a, 0x1a]],
-        4 => ['fg' => [0xf2, 0xc7, 0x44], 'text' => [0x1a, 0x1a, 0x1a]],
-        5 => ['fg' => [0xef, 0x9a, 0x2e], 'text' => [0x1a, 0x1a, 0x1a]],
-        6 => ['fg' => [0xc9, 0x4b, 0x0d], 'text' => [0xff, 0xff, 0xff]],
-    ];
-
-    /** @var array{fg: int[], text: int[]} The nodata swatch's own grey (matches cell_colors()'s nodata fill). */
-    private const NODATA_RGB = ['fg' => [0xe9, 0xec, 0xef], 'text' => [0x49, 0x50, 0x57]];
-
     /**
      * Write $document to a real PDF file at $path.
      *
      * @param document $document Neutral export result.
      * @param string $path Destination file path.
+     * @param theme_palette|null $palette Colours of titles and column headers; null reads the
+     *      current page's theme.
      * @return void
      */
-    public static function write(document $document, string $path): void {
+    public static function write(document $document, string $path, ?theme_palette $palette = null): void {
         // Note: \pdf (TCPDF wrapper) is a legacy global core never autoloads; pull it in explicitly,
         // same convention as {@see workbook::require_core_library()}.
         global $CFG;
         require_once($CFG->libdir . '/pdflib.php');
+        $palette ??= theme_palette::current();
 
         $footerlabel = self::resolve_footer_label($document);
         $generated = self::header_value($document, 'export:filter:generated');
@@ -88,12 +79,12 @@ final class pdf_writer {
             $samepage = $previouskey === 'comparekpi' && $section->key === 'compare';
             if (!$samepage) {
                 $pdf->AddPage();
-                self::render_header_block($pdf, $document, $section);
+                self::render_header_block($pdf, $document, $section, $palette);
             } else {
                 $pdf->Ln(3);
-                self::render_section_title($pdf, $section);
+                self::render_section_title($pdf, $section, $palette);
             }
-            self::render_section($pdf, $section);
+            self::render_section($pdf, $section, $palette);
             $previouskey = $section->key;
         }
 
@@ -143,11 +134,14 @@ final class pdf_writer {
      * @param \pdf $pdf Target document.
      * @param document $document Owning document.
      * @param section $section Section about to be rendered.
+     * @param theme_palette $palette Theme colours.
      * @return void
      */
-    private static function render_header_block(\pdf $pdf, document $document, section $section): void {
+    private static function render_header_block(\pdf $pdf, document $document, section $section, theme_palette $palette): void {
         $pdf->SetFont('freesans', 'B', 14);
+        $pdf->SetTextColor(...$palette->title_rgb());
         $pdf->Cell(0, 8, $section->title, 0, 1, 'L');
+        $pdf->SetTextColor(...pdf_cell_colors::TEXT);
         $pdf->SetFont('freesans', '', 9);
         if ($section->key !== 'filtros') {
             foreach ($document->headerlines as $line) {
@@ -165,11 +159,14 @@ final class pdf_writer {
      *
      * @param \pdf $pdf Target document.
      * @param section $section Section about to be rendered.
+     * @param theme_palette $palette Theme colours.
      * @return void
      */
-    private static function render_section_title(\pdf $pdf, section $section): void {
+    private static function render_section_title(\pdf $pdf, section $section, theme_palette $palette): void {
         $pdf->SetFont('freesans', 'B', 12);
+        $pdf->SetTextColor(...$palette->title_rgb());
         $pdf->Cell(0, 6, $section->title, 0, 1, 'L');
+        $pdf->SetTextColor(...pdf_cell_colors::TEXT);
         $pdf->SetFont('freesans', '', 9);
         $pdf->Ln(1);
     }
@@ -181,11 +178,12 @@ final class pdf_writer {
      *
      * @param \pdf $pdf Target document.
      * @param section $section Section to render.
+     * @param theme_palette $palette Theme colours.
      * @return void
      */
-    private static function render_section(\pdf $pdf, section $section): void {
+    private static function render_section(\pdf $pdf, section $section, theme_palette $palette): void {
         if ($section->legend) {
-            self::render_legend($pdf, $section);
+            pdf_legend::render($pdf, $section, self::PAGE_WIDTH_MM);
         }
         if (!$section->columns) {
             return;
@@ -193,7 +191,7 @@ final class pdf_writer {
         $widths = self::column_widths($section->columns);
         $headerheight = self::column_header_height($pdf, $section, $widths);
         if ($section->headerrows > 0) {
-            self::render_column_header($pdf, $section, $widths, $headerheight);
+            self::render_column_header($pdf, $section, $widths, $headerheight, $palette);
         }
 
         if (!$section->rows && $section->emptytext !== null) {
@@ -208,7 +206,7 @@ final class pdf_writer {
                         // The SAME wrap-aware height every time the header row repeats
                         // after a page break, never the old fixed height it used to draw over the
                         // first data row whenever a label wrapped onto more than one line.
-                        self::render_column_header($pdf, $section, $widths, $headerheight);
+                        self::render_column_header($pdf, $section, $widths, $headerheight, $palette);
                     }
                 }
                 self::render_row($pdf, $row, $widths, $height);
@@ -261,29 +259,38 @@ final class pdf_writer {
     }
 
     /**
-     * Draw the repeated column-header row (bold, light-grey fill), left-aligned at the page's own
-     * left margin, and leave the cursor at its own left margin on the next line.
+     * Draw the repeated column-header row (bold, theme-colour fill, text white or near-black by
+     * contrast), left-aligned at the page's own left margin, and leave the cursor at its own left
+     * margin on the next line.
      *
      * @param \pdf $pdf Target document.
      * @param section $section Section whose columns to draw.
      * @param float[] $widths Column widths in mm.
      * @param float $height Row height in mm ({@see self::column_header_height()}).
+     * @param theme_palette $palette Theme colours.
      * @return void
      */
-    private static function render_column_header(\pdf $pdf, section $section, array $widths, float $height): void {
+    private static function render_column_header(
+        \pdf $pdf,
+        section $section,
+        array $widths,
+        float $height,
+        theme_palette $palette
+    ): void {
         $margins = $pdf->getMargins();
         $left = $margins['left'];
         $y = $pdf->GetY();
         $x = $left;
         $pdf->SetFont('freesans', 'B', 9);
-        $pdf->SetFillColor(0xf1, 0xf3, 0xf5);
-        $pdf->SetTextColor(0x1a, 0x1a, 0x1a);
+        $pdf->SetFillColor(...$palette->primary_rgb());
+        $pdf->SetTextColor(...$palette->on_primary_rgb());
         foreach ($section->columns as $col => $coldef) {
             $width = $widths[$col] ?? 20.0;
             $pdf->SetXY($x, $y);
             $pdf->MultiCell($width, $height, $coldef['label'], 1, 'C', true, 0, null, null, true, 0, false, true, $height, 'M');
             $x += $width;
         }
+        $pdf->SetTextColor(...pdf_cell_colors::TEXT);
         $pdf->SetXY($left, $y + $height);
     }
 
@@ -327,7 +334,7 @@ final class pdf_writer {
         $x = $left;
         foreach ($row as $col => $cell) {
             $width = $widths[$col] ?? 20.0;
-            [$fill, $textcolor, $dofill] = self::cell_colors($cell);
+            [$fill, $textcolor, $dofill] = pdf_cell_colors::for_cell($cell);
             $pdf->SetFont('freesans', $cell->bold ? 'B' : '', 9);
             if ($dofill) {
                 $pdf->SetFillColor($fill[0], $fill[1], $fill[2]);
@@ -340,78 +347,5 @@ final class pdf_writer {
         }
         $pdf->SetTextColor(0x1a, 0x1a, 0x1a);
         $pdf->SetXY($left, $y + $height);
-    }
-
-    /**
-     * Resolve one cell's own fill/text colours (design: colour AND text together, never
-     * colour-only).
-     *
-     * @param cell $cell Neutral cell.
-     * @return array{0: int[], 1: int[], 2: bool} [fill RGB, text RGB, whether to fill at all].
-     */
-    private static function cell_colors(cell $cell): array {
-        if ($cell->nodata) {
-            return [[0xe9, 0xec, 0xef], [0x49, 0x50, 0x57], true];
-        }
-        if ($cell->suppressed) {
-            return [[0xff, 0xff, 0xff], [0x49, 0x50, 0x57], false];
-        }
-        // Item 6b: a signed delta is text-coloured only, never a heat fill.
-        if ($cell->positive === true) {
-            return [[0xff, 0xff, 0xff], [0x0f, 0x6b, 0x3a], false];
-        }
-        if ($cell->positive === false) {
-            return [[0xff, 0xff, 0xff], [0xc9, 0x4b, 0x0d], false];
-        }
-        if ($cell->level > 0) {
-            $colors = self::HEAT_RGB[max(1, min(6, $cell->level))];
-            return [$colors['fg'], $colors['text'], true];
-        }
-        return [[0xff, 0xff, 0xff], [0x1a, 0x1a, 0x1a], false];
-    }
-
-    /**
-     * Draw the section's own legend as ONE compact horizontal row of swatches (item 4: it used to
-     * be a vertical list that broke across pages -- now it is short enough to always fit on the
-     * same page as its own table, rendered right above it, {@see self::render_section()}), each
-     * swatch's own localized range label printed directly under its colour patch, plus a unit
-     * caption naming what the colours measure.
-     *
-     * @param \pdf $pdf Target document.
-     * @param section $section Section carrying the legend.
-     * @return void
-     */
-    private static function render_legend(\pdf $pdf, section $section): void {
-        $margins = $pdf->getMargins();
-        if ($section->legendunit !== null && $section->legendunit !== '') {
-            $pdf->SetFont('freesans', 'I', 8);
-            $pdf->SetTextColor(0x49, 0x50, 0x57);
-            $pdf->Cell(0, 5, get_string('legend:caption', 'local_datacurso_heatmap') . ' ' . $section->legendunit, 0, 1, 'L');
-        }
-        $count = count($section->legend);
-        if ($count === 0) {
-            return;
-        }
-        $swatchwidth = min(32.0, self::PAGE_WIDTH_MM / $count);
-        $y = $pdf->GetY();
-        $x = $margins['left'];
-        foreach ($section->legend as $entry) {
-            $level = (int) $entry['level'];
-            $colors = $level > 0 ? self::HEAT_RGB[max(1, min(6, $level))] : self::NODATA_RGB;
-            $pdf->SetXY($x, $y);
-            $pdf->SetFillColor($colors['fg'][0], $colors['fg'][1], $colors['fg'][2]);
-            $pdf->Cell($swatchwidth - 1, 5, '', 1, 0, 'C', true);
-            $x += $swatchwidth;
-        }
-        $pdf->SetTextColor(0x1a, 0x1a, 0x1a);
-        $pdf->SetFont('freesans', '', 7);
-        $x = $margins['left'];
-        foreach ($section->legend as $entry) {
-            $pdf->SetXY($x, $y + 5);
-            $pdf->MultiCell($swatchwidth - 1, 4, (string) $entry['text'], 0, 'C', false, 0);
-            $x += $swatchwidth;
-        }
-        $pdf->SetXY($margins['left'], $y + 5 + 4);
-        $pdf->Ln(2);
     }
 }

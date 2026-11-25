@@ -222,7 +222,7 @@ En un curso donde el mapa de calor está apagado: el tracker no se carga, lo que
 
 ## Exportaciones
 
-Cada pestaña del reporte del curso se puede descargar en Excel (`.xlsx`) o PDF, con los mismos filtros que la pantalla. El archivo incluye una sección de filtros con el período, el grupo, el nivel de calificación, la antigüedad de los datos (el mismo texto de la tarjeta de estado), el tamaño mínimo de grupo, la nota de consentimiento si la hay, el nombre de quien exportó y la fecha. Una descarga nunca calcula nada: si una vista todavía se está preparando, se vuelve al reporte con un mensaje para intentarlo de nuevo en un momento. Cada descarga queda registrada como un evento `report_exported`.
+Cada pestaña del reporte del curso se puede descargar en Excel (`.xlsx`) o PDF, con los mismos filtros que la pantalla. El Excel es una sola hoja con la tabla principal primero y las demás tablas debajo; los títulos y encabezados de las tablas del PDF usan el color del tema del sitio. Los dos incluyen los datos del reporte: el período, el grupo, el nivel de calificación, la antigüedad de los datos (el mismo texto de la tarjeta de estado), el tamaño mínimo de grupo, la nota de consentimiento si la hay, el nombre de quien exportó y la fecha. Una descarga nunca calcula nada: si una vista todavía se está preparando, se vuelve al reporte con un mensaje para intentarlo de nuevo en un momento. Cada descarga queda registrada como un evento `report_exported`.
 
 La vista institucional también se puede descargar en Excel o PDF, para la categoría que se está viendo o para todo el sitio, con el mismo permiso. Queda registrada como un evento `institutional_exported`.
 

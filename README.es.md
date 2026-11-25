@@ -410,7 +410,7 @@ Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo
 
 ![Botones de descarga](__docs/images/report-downloads-es.png)
 
-El archivo coincide con la vista en pantalla e incluye una sección de filtros: período, grupo, nivel de calificación, antigüedad de los datos, tamaño mínimo de grupo, la nota de consentimiento cuando la hay, quién lo exportó y cuándo. Si cambió un filtro sin hacer clic en **Aplicar**, la tarjeta se lo advierte primero. Mientras la vista se prepara, los botones quedan desactivados hasta que esté lista. Una descarga nunca calcula nada: si la vista todavía se está preparando, vuelve al reporte con un mensaje para intentarlo en un momento. Cada descarga queda registrada como evento `report_exported`.
+El archivo coincide con la vista en pantalla e incluye los datos del reporte: período, grupo, nivel de calificación, antigüedad de los datos, tamaño mínimo de grupo, la nota de consentimiento cuando la hay, quién lo exportó y cuándo. El Excel es una sola hoja simple: primero la tabla (su encabezado queda visible al desplazarse), debajo las demás tablas y al final los datos del reporte. El PDF usa el color del tema del sitio en los títulos y en los encabezados de las tablas. Si cambió un filtro sin hacer clic en **Aplicar**, la tarjeta se lo advierte primero. Mientras la vista se prepara, los botones quedan desactivados hasta que esté lista. Una descarga nunca calcula nada: si la vista todavía se está preparando, vuelve al reporte con un mensaje para intentarlo en un momento. Cada descarga queda registrada como evento `report_exported`.
 
 ### Actualizar ahora
 

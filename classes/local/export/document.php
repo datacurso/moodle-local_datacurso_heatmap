@@ -40,6 +40,8 @@ final class document {
      *      export leaves this '' (the default) and {@see pdf_writer} falls back to the
      *      `export:filter:course` header line, exactly as before; the institutional exporter
      *      passes the category name here instead, since it has no single course to fall back to.
+     * @param string $mainkey Key of the main table, placed first in the single Excel sheet
+     *      ({@see flat_sheet_layout}); '' (the default) means the first section that is not 'filtros'.
      */
     public function __construct(
         /** @var string Document title (PDF header block / xlsx core property). */
@@ -50,6 +52,8 @@ final class document {
         public readonly array $sections,
         /** @var string The PDF footer's own identifying label ('' falls back to the course line). */
         public readonly string $footerlabel = '',
+        /** @var string Key of the main table ('' = the first section that is not 'filtros'). */
+        public readonly string $mainkey = '',
     ) {
     }
 }

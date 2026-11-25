@@ -82,24 +82,4 @@ final class worksheet extends \MoodleExcelWorksheet {
         $address = CellAddress::fromColumnAndRow($col + 1, $row + 1);
         $this->worksheet->getStyle($address)->getNumberFormat()->setFormatCode($formatcode);
     }
-
-    /**
-     * Merge one row's cells from column 0 to $lastcol into a single cell, WITHOUT wrapping: the header/legend-caption
-     * lines used to sit alone in narrow column A, wrapping onto
-     * several lines and making every row absurdly tall. Merging lets the same text occupy the
-     * table's own full width on one line instead.
-     *
-     * @param int $row Zero-indexed row to merge.
-     * @param int $lastcol Zero-indexed last column to include (0 = no-op, nothing to merge into).
-     * @return void
-     */
-    public function merge_row_no_wrap(int $row, int $lastcol): void {
-        if ($lastcol <= 0) {
-            return;
-        }
-        $this->merge_cells($row, 0, $row, $lastcol);
-        $range = Coordinate::stringFromColumnIndex(1) . ($row + 1) . ':'
-            . Coordinate::stringFromColumnIndex($lastcol + 1) . ($row + 1);
-        $this->worksheet->getStyle($range)->getAlignment()->setWrapText(false);
-    }
 }

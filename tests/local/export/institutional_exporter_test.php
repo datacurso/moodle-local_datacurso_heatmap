@@ -126,6 +126,7 @@ final class institutional_exporter_test extends \advanced_testcase {
             array_map(fn(section $section): string => $section->key, $document->sections)
         );
         $this->assertSame('Ciencias de la Salud', $document->footerlabel);
+        $this->assertSame('courses', $document->mainkey, 'the courses table goes first in the Excel sheet');
     }
 
     /**

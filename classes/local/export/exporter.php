@@ -620,7 +620,8 @@ final class exporter {
         );
         $sections[] = self::filtros_section($headerlines);
 
-        return new document(get_string('export:title', 'local_datacurso_heatmap'), $headerlines, $sections);
+        // The compare table leads the single Excel sheet; its KPI summary goes below it.
+        return new document(get_string('export:title', 'local_datacurso_heatmap'), $headerlines, $sections, '', 'compare');
     }
 
     /**

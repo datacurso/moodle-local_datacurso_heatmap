@@ -128,7 +128,9 @@ final class institutional_exporter {
             self::filtros_section($headerlines),
         ];
 
-        return new document(get_string('export:title', 'local_datacurso_heatmap'), $headerlines, $sections, $categoryname);
+        // The courses table leads the single Excel sheet; the PDF keeps the section order above.
+        $title = get_string('export:title', 'local_datacurso_heatmap');
+        return new document($title, $headerlines, $sections, $categoryname, 'courses');
     }
 
     /**

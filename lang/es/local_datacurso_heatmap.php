@@ -204,6 +204,7 @@ $string['export:pdf'] = 'PDF';
 $string['export:pdflabel'] = 'Descargar como PDF';
 $string['export:pending'] = 'Esta vista todavía se está preparando. Intente descargarla de nuevo en un momento.';
 $string['export:pendingnote'] = 'La descarga va a estar disponible cuando esta vista termine de calcularse.';
+$string['export:reportdata'] = 'Datos del reporte';
 $string['export:sheet:calendar'] = 'Calendario';
 $string['export:sheet:compare'] = 'Antes-después';
 $string['export:sheet:comparekpi'] = 'Resumen';
