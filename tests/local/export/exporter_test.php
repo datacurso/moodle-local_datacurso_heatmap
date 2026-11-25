@@ -116,6 +116,20 @@ final class exporter_test extends \advanced_testcase {
         $document = exporter::build($state, 'compare', $reportpage, $renderer);
 
         $this->assertSame(['compare', 'filtros'], array_map(fn($s) => $s->key, $document->sections));
+        $this->assertSame('compare', $document->mainkey, 'the compare table goes first in the Excel sheet');
+    }
+
+    /**
+     * Every tab except compare leaves the main table to the default (its first section).
+     */
+    public function test_map_calendar_and_findings_documents_leave_mainkey_empty(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        $state = view_state::from_array($course, []);
+        foreach (['map', 'calendar', 'findings'] as $tab) {
+            $reportpage = $this->report_page_for($course, $state, $tab);
+            $document = exporter::build($state, $tab, $reportpage, $renderer);
+            $this->assertSame('', $document->mainkey, $tab);
+        }
     }
 
     /**
