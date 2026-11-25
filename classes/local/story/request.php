@@ -1,0 +1,213 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\local\story;
+
+use local_datacurso_heatmap\event\report_exported;
+use local_datacurso_heatmap\local\availability;
+use local_datacurso_heatmap\local\export\xlsx_writer;
+use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\snapshot;
+use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\view_state;
+
+/**
+ * One download of the course story, behind `story.php`: from the report's button (the dates and
+ * group applied on the map, with the session key checked by the page) or from a signed link
+ * ({@see link}). Both end in {@see self::handle()}, which checks the report access again (the
+ * capability, the availability of the heatmap and the group), reads only prepared data like the
+ * other downloads, builds the file and logs the export.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class request {
+    /** @var string Tab name logged with the export event. */
+    public const TAB = 'story';
+
+    /** @var string[] Mime type of each format. */
+    private const MIMETYPES = [
+        'pdf' => 'application/pdf',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ];
+
+    /**
+     * Download from the report's button: the dates and group applied on the map tab.
+     *
+     * @param \stdClass $course Course record.
+     * @param string $format 'pdf' or 'xlsx'.
+     * @return array {@see self::handle()}.
+     */
+    public static function from_form(\stdClass $course, string $format): array {
+        $state = view_state::from_request($course);
+        $tab = $state->tab('map');
+        if ($state->group_empty('map')) {
+            return self::notice((int) $course->id, 'export:nogroupaccess', \core\output\notification::NOTIFY_WARNING);
+        }
+        $dates = $tab['dates'];
+        return self::handle($course, (int) $dates['start'], (int) $dates['end'], (int) $tab['group']['groupid'], $format);
+    }
+
+    /**
+     * Download from a signed link of the logged-in user.
+     *
+     * @param \stdClass $course Course record of the page.
+     * @param string $token Token of the link.
+     * @param int $userid Logged-in user.
+     * @return array {@see self::handle()}; a link that is invalid, expired, or for another user or
+     *      course returns to the course report with an error notice instead.
+     */
+    public static function from_token(\stdClass $course, string $token, int $userid): array {
+        $error = \core\output\notification::NOTIFY_ERROR;
+        try {
+            $claims = link::verify($token, $userid);
+        } catch (\moodle_exception $exception) {
+            return self::notice((int) $course->id, $exception->errorcode, $error);
+        }
+        if ($claims['c'] !== (int) $course->id) {
+            return self::notice((int) $course->id, 'story:link:invalid', $error);
+        }
+        return self::handle($course, $claims['f'], $claims['t'], $claims['g'], $claims['fmt']);
+    }
+
+    /**
+     * Check access, build the story from prepared data and write the file.
+     *
+     * @param \stdClass $course Course record (already require_login()'d by the caller).
+     * @param int $start Inclusive start of the period.
+     * @param int $end Exclusive end of the period.
+     * @param int $groupid Group id; 0 = whole course.
+     * @param string $format 'pdf' or 'xlsx'.
+     * @return array{redirect: \moodle_url, message: string, level: string}|array{path: string, filename: string,
+     *      mimetype: string} A redirect with a notice, or a file ready to send.
+     */
+    public static function handle(\stdClass $course, int $start, int $end, int $groupid, string $format): array {
+        $context = \context_course::instance($course->id);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
+        availability::require_enabled((int) $course->id, (int) $course->category);
+        if (!isset(self::MIMETYPES[$format])) {
+            throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
+        }
+        if (!self::group_allowed($course, $groupid)) {
+            return self::notice((int) $course->id, 'export:nogroupaccess', \core\output\notification::NOTIFY_WARNING);
+        }
+        $story = self::build($course, $start, $end, $groupid);
+        if ($story === null) {
+            return self::notice((int) $course->id, 'export:pending', \core\output\notification::NOTIFY_INFO);
+        }
+        \core\session\manager::write_close();
+
+        $filename = self::filename($course, $story, $format);
+        $path = make_request_directory() . '/' . $filename;
+        self::write($story, $format, $path);
+        report_exported::create([
+            'context' => $context,
+            'courseid' => $course->id,
+            'other' => ['tab' => self::TAB, 'format' => $format],
+        ])->trigger();
+        return ['path' => $path, 'filename' => $filename, 'mimetype' => self::MIMETYPES[$format]];
+    }
+
+    /**
+     * Whether the user may see the group (separate groups).
+     *
+     * @param \stdClass $course Course record.
+     * @param int $groupid Group id.
+     * @return bool
+     */
+    private static function group_allowed(\stdClass $course, int $groupid): bool {
+        try {
+            report::require_group_scope($course, $groupid);
+            return true;
+        } catch (\moodle_exception $exception) {
+            return false;
+        }
+    }
+
+    /**
+     * The story from prepared data only, or null while it is being prepared. Without the snapshot
+     * layer the story is computed now, with the session closed first.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive start of the period.
+     * @param int $end Exclusive end of the period.
+     * @param int $groupid Group id.
+     * @return array|null
+     */
+    private static function build(\stdClass $course, int $start, int $end, int $groupid): ?array {
+        if (!snapshot::available()) {
+            \core\session\manager::write_close();
+            return builder::build($course, $start, $end, $groupid);
+        }
+        snapshot::set_serveonly(true);
+        try {
+            return builder::build($course, $start, $end, $groupid);
+        } catch (snapshot_pending $exception) {
+            return null;
+        } finally {
+            // The session stays open on a pending answer, so its redirect can keep the notice.
+            snapshot::reset_request_state();
+        }
+    }
+
+    /**
+     * Write the file of one format.
+     *
+     * @param array $story Story.
+     * @param string $format 'pdf' or 'xlsx'.
+     * @param string $path Destination.
+     * @return void
+     */
+    private static function write(array $story, string $format, string $path): void {
+        if ($format === 'xlsx') {
+            $document = document_factory::activities_document($story);
+            xlsx_writer::write($document, $path);
+            return;
+        }
+        $chapters = narrative::chapters($story);
+        pdf_writer::write($story, $chapters, $path);
+    }
+
+    /**
+     * A redirect to the course report with a notice.
+     *
+     * @param int $courseid Course id.
+     * @param string $stringkey Language string of the notice.
+     * @param string $level One of \core\output\notification::NOTIFY_*.
+     * @return array{redirect: \moodle_url, message: string, level: string}
+     */
+    private static function notice(int $courseid, string $stringkey, string $level): array {
+        $url = new \moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $courseid]);
+        return ['redirect' => $url, 'message' => get_string($stringkey, 'local_datacurso_heatmap'), 'level' => $level];
+    }
+
+    /**
+     * File name: `heatmap-{shortname}-story-{from}_{to}-{Ymd-Hi}.{ext}`.
+     *
+     * @param \stdClass $course Course record.
+     * @param array $story Story.
+     * @param string $format 'pdf' or 'xlsx'.
+     * @return string
+     */
+    private static function filename(\stdClass $course, array $story, string $format): string {
+        $short = \core_text::substr($course->shortname, 0, 40);
+        $shortname = \core_text::strtolower($short);
+        $stamp = userdate(time(), '%Y%m%d-%H%M', 99, false);
+        $slug = 'heatmap-' . $shortname . '-' . self::TAB . '-' . $story['from'] . '_' . $story['to'] . '-' . $stamp;
+        return clean_filename($slug) . '.' . $format;
+    }
+}

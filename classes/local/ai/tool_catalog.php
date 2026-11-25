@@ -34,6 +34,10 @@ use local_datacurso_heatmap\local\availability;
  * tool runs the function as the current user, and the function checks everything again on its
  * own: {@see self::is_available()} only decides to whom the assistant offers the tool.
  *
+ * A tool can also be a local one ({@see self::LOCAL_TOOLS}): a class that follows the external
+ * function contract but is not declared in `db/services.php`, so it is not a web service and is
+ * run in process here, with the same parameter validation and answer cleaning.
+ *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -53,6 +57,24 @@ final class tool_catalog {
         'local_datacurso_heatmap_get_institutional_summary',
     ];
 
+    /**
+     * @var array Tools run in process and never declared as web service functions, in the format of
+     * a `db/services.php` declaration. Function name => declaration.
+     */
+    public const LOCAL_TOOLS = [
+        'local_datacurso_heatmap_get_course_story' => [
+            'classname' => \local_datacurso_heatmap\external\get_course_story::class,
+            'description' => 'Heatmap course story: builds the "story of the course" report (PDF or Excel) of a period '
+                . 'from the fixed templates of the plugin, and returns a short summary and a download link for the current '
+                . 'teacher, valid for 24 hours. Use it when the teacher asks for the course report or the story of the course '
+                . 'as a file. Always give the teacher the downloadurl exactly as it is, as a Markdown link such as '
+                . '[Download the course story (PDF)](downloadurl); never change the link and never recalculate or reword the '
+                . 'figures of the file. When meta.pending is true the data is still being prepared: call it again in a minute.',
+            'type' => 'read',
+            'capabilities' => 'local/datacurso_heatmap:viewreport',
+        ],
+    ];
+
     /** @var string Prefix of every tool name. */
     private const TOOL_PREFIX = 'heatmap_';
 
@@ -63,14 +85,15 @@ final class tool_catalog {
     private const INSTITUTIONAL_CAPABILITY = 'local/datacurso_heatmap:viewinstitutional';
 
     /**
-     * Every tool, in the order of `db/services.php`.
+     * Every tool: the functions of `db/services.php` in their order, then the local tools.
      *
      * @return array<string, array{name: string, function: string, classname: string, description: string,
      *      capability: string, scope: string, type: string, parameters: array}> Keyed by tool name.
      */
     public static function tools(): array {
         $tools = [];
-        foreach (self::declared_functions() as $function => $declaration) {
+        $functions = self::declared_functions() + self::LOCAL_TOOLS;
+        foreach ($functions as $function => $declaration) {
             $name = self::TOOL_PREFIX . substr($function, strlen(self::FUNCTION_PREFIX));
             $capability = (string) $declaration['capabilities'];
             $tools[$name] = [
@@ -107,7 +130,7 @@ final class tool_catalog {
     }
 
     /**
-     * Whether a tool only reads: its function is declared with the type read in `db/services.php`.
+     * Whether a tool only reads: its function (or local tool) is declared with the type read.
      * The assistant asks the user to confirm any other tool before it runs.
      *
      * @param string $name Tool name.
@@ -163,10 +186,29 @@ final class tool_catalog {
      */
     public static function run(string $name, array $args): array {
         $tool = self::tool($name);
+        if (isset(self::LOCAL_TOOLS[$tool['function']])) {
+            return self::run_local($tool['classname'], $args);
+        }
         $info = external_api::external_function_info($tool['function']);
         $params = external_api::validate_parameters($info->parameters_desc, $args);
         $result = call_user_func_array([$info->classname, $info->methodname], array_values($params));
         return external_api::clean_returnvalue($info->returns_desc, $result);
+    }
+
+    /**
+     * Run a local tool like a web service function: parameters validated, the answer cleaned.
+     *
+     * @param string $classname Class of the tool, an external_api with execute().
+     * @param array $args Arguments by parameter name.
+     * @return array
+     */
+    private static function run_local(string $classname, array $args): array {
+        $description = $classname::execute_parameters();
+        $params = external_api::validate_parameters($description, $args);
+        $values = array_values($params);
+        $result = $classname::execute(...$values);
+        $returns = $classname::execute_returns();
+        return external_api::clean_returnvalue($returns, $result);
     }
 
     /**

@@ -46,15 +46,15 @@ final class tool_catalog_test extends \advanced_testcase {
     }
 
     public function test_one_tool_per_report_function_with_its_description_and_capability(): void {
-        $declared = $this->declared_functions();
+        $declared = $this->declared_functions() + tool_catalog::LOCAL_TOOLS;
         $tools = tool_catalog::tools();
 
-        $this->assertCount(7, $tools);
+        $this->assertCount(8, $tools);
         $this->assertEqualsCanonicalizing([
             'local_datacurso_heatmap_get_report_overview', 'local_datacurso_heatmap_get_course_map',
             'local_datacurso_heatmap_get_findings', 'local_datacurso_heatmap_compare_periods',
             'local_datacurso_heatmap_get_activity_calendar', 'local_datacurso_heatmap_get_activity_detail',
-            'local_datacurso_heatmap_get_institutional_summary',
+            'local_datacurso_heatmap_get_institutional_summary', 'local_datacurso_heatmap_get_course_story',
         ], array_column($tools, 'function'));
         foreach ($tools as $name => $tool) {
             $this->assertSame($name, $tool['name']);
@@ -67,6 +67,48 @@ final class tool_catalog_test extends \advanced_testcase {
         $this->assertSame('local_datacurso_heatmap_get_course_map', $tools['heatmap_get_course_map']['function']);
         $this->assertSame('course', $tools['heatmap_get_course_map']['scope']);
         $this->assertSame('institutional', $tools['heatmap_get_institutional_summary']['scope']);
+    }
+
+    public function test_the_story_tool_is_a_local_read_only_course_tool_outside_db_services(): void {
+        $this->resetAfterTest();
+        $tools = tool_catalog::tools();
+
+        $this->assertArrayNotHasKey('local_datacurso_heatmap_get_course_story', $this->declared_functions());
+        $story = $tools['heatmap_get_course_story'];
+        $this->assertSame(\local_datacurso_heatmap\external\get_course_story::class, $story['classname']);
+        $this->assertTrue(tool_catalog::is_read_only('heatmap_get_course_story'));
+        $this->assertSame('course', $story['scope']);
+        $this->assertSame(['courseid'], $story['parameters']['required']);
+        $this->assertSame(['courseid', 'from', 'to', 'groupid', 'format'], array_keys($story['parameters']['properties']));
+        $this->assertSame('pdf', $story['parameters']['properties']['format']['default']);
+        $this->assertStringContainsString('downloadurl', $story['description']);
+        $this->assertStringContainsString('Markdown link', $story['description']);
+    }
+
+    public function test_run_executes_the_local_story_tool_as_the_current_user(): void {
+        $fixture = $this->ai_course();
+        $courseid = (int) $fixture['course']->id;
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        $this->setUser($fixture['teacher']);
+
+        $answer = tool_catalog::run('heatmap_get_course_story', ['courseid' => (string) $courseid, 'format' => 'xlsx']);
+
+        $this->assertSame($courseid, $answer['meta']['courseid']);
+        $this->assertStringContainsString('/local/datacurso_heatmap/story.php', $answer['downloadurl']);
+        $this->assertStringEndsWith('.xlsx', $answer['filename']);
+        $this->assert_no_student_data($answer, $fixture['students']);
+
+        $this->setUser($fixture['students'][0]);
+        $this->expectException(\required_capability_exception::class);
+        tool_catalog::run('heatmap_get_course_story', ['courseid' => $courseid]);
+    }
+
+    public function test_run_refuses_invalid_arguments_of_the_local_tool(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+
+        $this->expectException(\invalid_parameter_exception::class);
+        tool_catalog::run('heatmap_get_course_story', ['courseid' => 'not a number']);
     }
 
     public function test_functions_of_the_report_page_are_never_offered_as_tools(): void {

@@ -30,6 +30,7 @@
   - [Antes / después](#antes--después)
   - [Hallazgos](#hallazgos)
   - [Descargas (Excel y PDF)](#descargas-excel-y-pdf)
+  - [Historia del curso (PDF y Excel)](#historia-del-curso-pdf-y-excel)
   - [Actualizar ahora](#actualizar-ahora)
   - [Vista institucional](#vista-institucional)
   - [Análisis con IA con Jedomi](#análisis-con-ia-con-jedomi)
@@ -412,6 +413,15 @@ Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo
 
 El archivo coincide con la vista en pantalla e incluye los datos del reporte: período, grupo, nivel de calificación, antigüedad de los datos, tamaño mínimo de grupo, la nota de consentimiento cuando la hay, quién lo exportó y cuándo. El Excel es una sola hoja simple: primero la tabla (su encabezado queda visible al desplazarse), debajo las demás tablas y al final los datos del reporte. El PDF usa el color del tema del sitio en los títulos y en los encabezados de las tablas. Si cambió un filtro sin hacer clic en **Aplicar**, la tarjeta se lo advierte primero. Mientras la vista se prepara, los botones quedan desactivados hasta que esté lista. Una descarga nunca calcula nada: si la vista todavía se está preparando, vuelve al reporte con un mensaje para intentarlo en un momento. Cada descarga queda registrada como evento `report_exported`.
 
+### Historia del curso (PDF y Excel)
+
+En la tarjeta **Descargar** de la pestaña **Mapa del curso**, en **Historia del curso**, haga clic en **PDF** o **Excel**. La historia cubre las fechas y el grupo aplicados en el mapa.
+
+- El **PDF** cuenta qué pasó en el curso, de lo general al detalle: quiénes entraron, las visitas y el tiempo activo y cómo cambiaron frente al periodo anterior del mismo largo, el día con más movimiento (barras por día, como máximo los últimos 31 días), el recorrido por secciones, las tres actividades estrella (las que más estudiantes abrieron, luego donde más tiempo se quedaron y luego donde más leyeron) y las tres que necesitan un empujón, con el hallazgo que las nombra, sugerencias según los hallazgos y cómo leer el reporte. Cada tarjeta de actividad lleva el ícono de la actividad, y cada color va con la palabra de su nivel. Los títulos, las líneas y los números grandes usan el color del tema del sitio.
+- El **Excel** es una sola hoja simple: primero la tabla de todas las actividades (sección, tipo, estudiantes alcanzados, alcance con su color y nivel, vistas, tiempo promedio y lectura), después las cifras clave y los datos del reporte.
+
+Las frases son textos fijos del plugin en el idioma del usuario, nunca escritos por una IA: el mismo periodo siempre da la misma historia. Las cifras son las del mapa, con el mismo tamaño mínimo de grupo, consentimiento y reglas de grupos; por debajo del tamaño mínimo cada capítulo lo dice y no muestra cifras. «Éxito» significa participación: el plugin no lee notas ni finalización por actividad. No se nombra a ningún estudiante. Cada descarga queda registrada como evento `report_exported` con la vista `story`.
+
 ### Actualizar ahora
 
 La tarjeta de estado muestra la antigüedad de los datos (1), por ejemplo "Datos de hace 4 minutos". El reporte se arma con totales que la tarea de agregación actualiza cada 15 minutos.
@@ -441,7 +451,7 @@ Está pensada para no clasificar personas: los cursos se listan solo por nombre,
 
 ### Análisis con IA con Jedomi
 
-Jedomi (`local_jedomi`), el asistente de IA del sitio, puede leer el reporte con siete funciones de solo lectura de este plugin y responder preguntas sobre él en su chat web. Jedomi las ejecuta como el usuario que conversa, así que solo ve los cursos y grupos que ese usuario ve en el reporte. Sin Jedomi el plugin funciona igual.
+Jedomi (`local_jedomi`), el asistente de IA del sitio, puede leer el reporte con siete funciones de solo lectura de este plugin y responder preguntas sobre él en su chat web, y entregarle al docente la historia del curso como archivo. Jedomi las ejecuta como el usuario que conversa, así que solo ve los cursos y grupos que ese usuario ve en el reporte. Sin Jedomi el plugin funciona igual.
 
 | Función | Nombre de la herramienta en Jedomi | Qué le da al asistente |
 |---|---|---|
@@ -452,6 +462,9 @@ Jedomi (`local_jedomi`), el asistente de IA del sitio, puede leer el reporte con
 | `local_datacurso_heatmap_get_activity_calendar` | `heatmap_get_activity_calendar` | Estudiantes activos por hora del día, por día de la semana y por día (hasta 31 días) |
 | `local_datacurso_heatmap_get_activity_detail` | `heatmap_get_activity_detail` | Una actividad: sus cifras, el periodo anterior, los niveles de calificación, sus hallazgos y cuántos estudiantes todavía no la abrieron |
 | `local_datacurso_heatmap_get_institutional_summary` | `heatmap_get_institutional_summary` | La vista institucional de una categoría o del sitio, con los cursos listados por nombre |
+| `local_datacurso_heatmap_get_course_story` (herramienta local, no es un servicio web) | `heatmap_get_course_story` | Un resumen corto de la historia del curso de un periodo y un enlace de descarga a su PDF o Excel |
+
+La herramienta de la historia del curso no es una función de servicio web: el plugin se la ofrece a Jedomi desde su propio catálogo de herramientas y la ejecuta como el usuario que conversa. Responde con un resumen corto (estudiantes que entraron, visitas, tiempo activo, cambio frente al periodo anterior, las actividades estrella y las que necesitan un empujón) y un **enlace de descarga firmado** solo para ese usuario, válido por 24 horas. Para abrir el enlace hay que haber iniciado sesión como ese usuario; la descarga vuelve a comprobar el acceso al reporte, el curso, el grupo y el periodo, y se rechaza cuando el enlace venció. El enlace no lleva la clave de sesión ni nombres, solo identificadores, fechas y el formato, porque la respuesta llega al modelo de IA y queda en el historial del chat. Pida por ejemplo "Genera la historia del curso en PDF del 1 al 24 de noviembre"; Jedomi da el enlace como una tarjeta que descarga el archivo. Las cifras del archivo nunca pasan por el modelo de IA.
 
 #### Requisitos
 

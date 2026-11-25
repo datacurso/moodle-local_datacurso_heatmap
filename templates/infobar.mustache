@@ -54,9 +54,10 @@
     {{! Download card, one per tab, below the status card and above the legend. All four are
         rendered and styles.css shows only the one for the active tab. mapfilters, cmpfilters and
         fndfilters are at the root context, while the calendar filters are nested under calendar.
-        See exportcard.mustache for how the buttons submit the filter form in the left column. }}
+        See exportcard.mustache for how the buttons submit the filter form in the left column. The
+        map's card also carries the course story buttons, through the card's storybuttons block. }}
     <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-map">
-        {{#mapfilters}}{{> local_datacurso_heatmap/exportcard}}{{/mapfilters}}
+        {{#mapfilters}}{{< local_datacurso_heatmap/exportcard}}{{$storybuttons}}{{> local_datacurso_heatmap/storybuttons}}{{/storybuttons}}{{/local_datacurso_heatmap/exportcard}}{{/mapfilters}}
     </div>
     <div class="local-datacurso-heatmap-infobar-download" data-region="infobar-download-calendar">
         {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/exportcard}}{{/filters}}{{/calendar}}

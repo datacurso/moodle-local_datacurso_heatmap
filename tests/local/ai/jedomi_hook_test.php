@@ -88,7 +88,7 @@ final class jedomi_hook_test extends \advanced_testcase {
             $this->assertSame([], $registry->tools);
             return;
         }
-        $this->assertCount(7, $registry->tools);
+        $this->assertCount(8, $registry->tools);
         $names = [];
         foreach ($registry->tools as $tool) {
             $this->assertInstanceOf(\local_jedomi\agent\tool\agent_tool::class, $tool);

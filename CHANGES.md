@@ -19,6 +19,8 @@
 - Every download shows the data age in its filters section, with the same text as the screen
 - A book keeps active time and scroll depth per chapter, and its detail panel lists each chapter with its readers, average time and typical scroll depth (the plugin must be reinstalled: the visit and daily tables gain a chapter column)
 - Administrators can set the maximum time of each cleanup run in the Retention tab; a run stops at that time and the next one continues
+- A "Course story" report, in PDF and Excel, downloaded from the map's download card: it tells what happened in the course between the dates applied on the map, from the general to the detail (who came in, visits and time against the previous period, the busiest day, the sections, the three star activities and the three that need a nudge, suggestions and how to read it), with fixed sentences in English and Spanish, the activity icons, the heat colours with their level words and the theme colour in the PDF; the Excel is one plain sheet with the table of every activity first. It uses the same figures, minimum group size, consent and group rules as the map, and names no student
+- A read-only Jedomi tool, `heatmap_get_course_story`, that returns a short summary and a signed download link to the course story for the teacher who asked, valid for 24 hours and checked again on download (user, course, period, group, format and report access). It is a local tool of the plugin's tool catalogue, not a web service, so the plugin version does not change
 
 ### Removed
 

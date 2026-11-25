@@ -27,6 +27,9 @@
     attribute is left out. The buttons are disabled while the view is still being calculated or when the user
     has no group data for it, with a short note that says why.
 
+    The storybuttons block is empty by default. The map's card fills it with the course story
+    buttons (templates/storybuttons.mustache), so they stay inside the same card.
+
     Example context (json):
     {
         "tabname": "map",
@@ -50,6 +53,7 @@
             <i class="fa fa-file-pdf" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
         </button>
     </div>
+    {{$storybuttons}}{{/storybuttons}}
     {{#exportdisabled}}
         <p class="small text-muted mb-0" role="status" data-region="export-pending-note">{{#str}}export:pendingnote, local_datacurso_heatmap{{/str}}</p>
     {{/exportdisabled}}
