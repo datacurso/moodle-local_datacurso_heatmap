@@ -410,7 +410,7 @@ Every rule is skipped when there are fewer students than the minimum group size.
 
 ![Download buttons](__docs/images/report-downloads.png)
 
-The file matches the view on screen and includes a filters section: period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. If you changed a filter but did not click **Apply**, the card warns you first. While the view is still being prepared, the buttons are disabled until it is ready. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
+The file matches the view on screen and includes the report details: period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. The Excel file is one plain sheet: the table first (its header stays visible while scrolling), any other table below it, and the report details at the end. The PDF uses the site theme's colour for its titles and table headers. If you changed a filter but did not click **Apply**, the card warns you first. While the view is still being prepared, the buttons are disabled until it is ready. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
 
 ### Refresh now
 
