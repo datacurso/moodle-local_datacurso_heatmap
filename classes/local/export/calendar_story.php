@@ -62,17 +62,21 @@ final class calendar_story {
         $busiestday = self::busiest_trend_day($rawtrend);
         if ($busiestday !== null) {
             $date = narrative::date(self::timestamp($busiestday['date']));
-            $text = get_string('export:story:calendar:peakday', tab_story::COMPONENT, $date);
+            $text = get_string(self::plural('peakday', $busiestday['count']), tab_story::COMPONENT, $date);
             $overview[] = new story_point($text, (string) $busiestday['count']);
         }
         $idle = self::idle_days($grid);
+        $idlekey = 'export:story:calendar:idledays';
+        if ($idle === 1) {
+            $idlekey = 'export:story:calendar:idledayone';
+        }
         if ($idle > 0) {
-            $overview[] = new story_point(get_string('export:story:calendar:idledays', tab_story::COMPONENT), (string) $idle);
+            $overview[] = new story_point(get_string($idlekey, tab_story::COMPONENT), (string) $idle);
         }
         $details = self::hour_sentences($grid);
         $quiet = self::quietest_weekday($grid);
         if ($quiet !== null) {
-            $details[] = new story_point(get_string('export:story:calendar:quietday', tab_story::COMPONENT, (object) [
+            $details[] = new story_point(get_string(self::plural('quietday', $quiet['count']), tab_story::COMPONENT, (object) [
                 'day' => get_string(self::WEEKDAYS[$quiet['dow']], 'calendar'),
                 'count' => $quiet['count'],
             ]));
@@ -122,7 +126,7 @@ final class calendar_story {
      * @return story_point
      */
     private static function peak_sentence(array $peak, string $dayname): story_point {
-        $text = get_string('export:story:calendar:peak', tab_story::COMPONENT, (object) [
+        $text = get_string(self::plural('peak', $peak['count']), tab_story::COMPONENT, (object) [
             'day' => $dayname,
             'from' => sprintf('%02d', $peak['hour']),
             'to' => sprintf('%02d', $peak['hour'] + 1),
@@ -151,14 +155,41 @@ final class calendar_story {
     }
 
     /**
-     * Days of the grid without any activity.
+     * Measured days of the grid without any activity; a day without data (not measured yet) is
+     * not an idle day.
      *
      * @param array $grid Raw grid rows.
      * @return int
      */
     private static function idle_days(array $grid): int {
-        $idle = array_filter($grid, fn(array $row): bool => self::row_peak($row['cells'] ?? []) === null);
+        $idle = array_filter($grid, fn(array $row): bool => self::is_idle_day($row['cells'] ?? []));
         return count($idle);
+    }
+
+    /**
+     * Whether a day was measured and had no activity.
+     *
+     * @param array $cells Raw cells of one day.
+     * @return bool
+     */
+    private static function is_idle_day(array $cells): bool {
+        $measured = array_filter($cells, fn(array $cell): bool => empty($cell['nodata']));
+        return $measured && self::row_peak($cells) === null;
+    }
+
+    /**
+     * The string key of a calendar sentence, in the singular when the count is one.
+     *
+     * @param string $name Sentence name.
+     * @param int $count Count the sentence gives.
+     * @return string
+     */
+    private static function plural(string $name, int $count): string {
+        $key = 'export:story:calendar:' . $name;
+        if ($count === 1) {
+            $key .= 'one';
+        }
+        return $key;
     }
 
     /**
@@ -203,7 +234,7 @@ final class calendar_story {
         $top = array_slice($totals, 0, self::TOP_HOURS, true);
         $points = [];
         foreach ($top as $hour => $count) {
-            $points[] = new story_point(get_string('export:story:calendar:hour', tab_story::COMPONENT, (object) [
+            $points[] = new story_point(get_string(self::plural('hour', $count), tab_story::COMPONENT, (object) [
                 'from' => sprintf('%02d', $hour),
                 'to' => sprintf('%02d', $hour + 1),
                 'count' => $count,

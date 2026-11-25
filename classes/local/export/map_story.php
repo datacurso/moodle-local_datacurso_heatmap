@@ -48,6 +48,9 @@ final class map_story {
         if (!$activities) {
             return story::empty_state($heading, get_string('nodata', tab_story::COMPONENT));
         }
+        if (!self::has_data($activities)) {
+            return story::empty_state($heading, get_string('export:story:periodnodata', tab_story::COMPONENT));
+        }
         $overview = self::overview($activities, $metric, (string) ($ctx['legendunit'] ?? ''));
         $details = self::section_sentences($sections, $metric);
         return new story($heading, $overview, tab_story::cap($details));
@@ -86,10 +89,29 @@ final class map_story {
             $points[] = new story_point($text, $lowest['display']);
         }
         $missing = count($activities) - count($measured);
+        $missingkey = 'export:story:map:nodata';
+        if ($missing === 1) {
+            $missingkey = 'export:story:map:nodataone';
+        }
         if ($missing > 0) {
-            $points[] = new story_point(get_string('export:story:map:nodata', tab_story::COMPONENT), (string) $missing);
+            $points[] = new story_point(get_string($missingkey, tab_story::COMPONENT), (string) $missing);
         }
         return $points;
+    }
+
+    /**
+     * Whether any activity has data for the selected metric.
+     *
+     * @param array $activities Activities.
+     * @return bool
+     */
+    private static function has_data(array $activities): bool {
+        foreach ($activities as $activity) {
+            if (!$activity['nodata']) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

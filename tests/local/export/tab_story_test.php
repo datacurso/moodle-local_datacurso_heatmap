@@ -192,6 +192,55 @@ final class tab_story_test extends \advanced_testcase {
         $this->assertSame([get_string('nodata', self::COMPONENT)], self::lines($story));
     }
 
+    public function test_map_uses_the_singular_for_one_activity_without_data(): void {
+        $ctx = self::map_ctx([['name' => 'Unit 1', 'children' => [self::cm('Page A', 40), self::cm('Page B', null)]]]);
+
+        $story = tab_story::map($ctx);
+
+        $this->assertSame(get_string('export:story:map:nodataone', self::COMPONENT), self::last($story->overview)->text);
+    }
+
+    public function test_map_without_any_data_in_the_period_says_so(): void {
+        $ctx = self::map_ctx([['name' => 'Unit 1', 'children' => [self::cm('Page A', null), self::cm('Page B', null)]]]);
+
+        $story = tab_story::map($ctx);
+
+        $this->assertTrue($story->is_empty_state());
+        $this->assertSame([get_string('export:story:periodnodata', self::COMPONENT)], self::lines($story));
+    }
+
+    public function test_calendar_days_without_data_are_not_idle_days(): void {
+        [$ctx, $grid] = self::calendar_input([
+            ['2026-11-16', 1, [10 => 1]],
+            ['2026-11-17', 2, []],
+            ['2026-11-18', 3, []],
+        ]);
+        $nodata = array_map(fn(array $cell): array => ['nodata' => true] + $cell, $grid['grid'][2]['cells']);
+        $grid['grid'][2]['cells'] = $nodata;
+
+        $story = tab_story::calendar($ctx, $grid, null, false);
+
+        $this->assertSame(get_string('export:story:calendar:peakone', self::COMPONENT, (object) [
+            'day' => 'Day 2026-11-16', 'from' => '10', 'to' => '11',
+        ]), $story->overview[0]->text);
+        $this->assertSame('1', $story->overview[1]->figure, 'only the measured day without activity');
+        $this->assertSame(get_string('export:story:calendar:idledayone', self::COMPONENT), $story->overview[1]->text);
+        $this->assertSame(get_string('export:story:calendar:hourone', self::COMPONENT, (object) [
+            'from' => '10', 'to' => '11',
+        ]), $story->details[0]->text);
+    }
+
+    public function test_calendar_busiest_day_with_one_student_uses_the_singular(): void {
+        [$ctx, $grid] = self::calendar_input([['2026-11-16', 1, [10 => 1]]]);
+        $trend = ['available' => true, 'suppressed' => false, 'days' => [['date' => '2026-11-16', 'count' => 1]]];
+
+        $story = tab_story::calendar($ctx, $grid, $trend, false);
+
+        $date = \local_datacurso_heatmap\local\story\narrative::date(make_timestamp(2026, 11, 16));
+        $this->assertSame(get_string('export:story:calendar:peakdayone', self::COMPONENT, $date), $story->overview[1]->text);
+        $this->assertSame('1', $story->overview[1]->figure);
+    }
+
     /**
      * A raw calendar grid and its context rows: one row per day, counts by hour.
      *
