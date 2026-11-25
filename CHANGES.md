@@ -57,6 +57,9 @@
 - The before / after downloads name "Period B" also when the default range (the previous period) is used
 - The summary of the before / after Excel shows the reach change in words ("from 39% to 54% (+15 points, +38%)") instead of a bare number, and its labels wrap
 - Long section and activity names wrap in the Excel of the course map, the before / after and the findings
+- Durations use the singular of each unit in every language ("4 minutos 1 segundo" instead of "4 minutos 1 segundos"), on the map, the findings, the downloads and the course story
+- The course story tells the reading depth only for pages, books and files; each suggestion names the activity its finding is about and why; a course without students or a period without activity says so in one sentence instead of zero figures or a 100% drop; the daily chart names the month under its first day and where a month starts
+- A course story link with a tampered period, or the story button with an unknown format, returns to the report with a notice instead of an error page
 - The institutional summary for the AI assistant now says in `meta.pending` that its figures are still being prepared, as the course answers do, so Jedomi asks again instead of answering without figures; the root `pending` field stays
 - In the before/after tab, changing the period with "Previous period" selected compares with the period right before the new one: before, the old comparison dates were still sent as a custom range, overlapped the new period and left the tab empty. "Custom" uses the typed dates as before, old links that carry comparison dates keep working as a custom range, and choosing "Previous period" after a custom range is no longer blocked by the custom date limits
 - When the comparison cannot run (an invalid or overlapping custom range), the before/after tab shows the error message instead of an empty panel
