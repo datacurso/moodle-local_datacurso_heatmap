@@ -28,6 +28,11 @@ use local_datacurso_heatmap\output\report_page;
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \local_datacurso_heatmap\local\export\exporter
+ * @covers \local_datacurso_heatmap\local\export\export_header
+ * @covers \local_datacurso_heatmap\local\export\map_export
+ * @covers \local_datacurso_heatmap\local\export\calendar_export
+ * @covers \local_datacurso_heatmap\local\export\compare_export
+ * @covers \local_datacurso_heatmap\local\export\findings_export
  */
 final class exporter_test extends \advanced_testcase {
     protected function setUp(): void {
@@ -241,5 +246,88 @@ final class exporter_test extends \advanced_testcase {
         snapshot::reset_request_state();
         $document = exporter::build($state, 'map', $this->report_page_for($course, $state, 'map'), $renderer);
         $this->assertStringStartsWith('Updated 10 mins', array_column($document->headerlines, 'value', 'label')[$label]);
+    }
+
+    /**
+     * Every tab's document carries the story of its PDF, headed by the tab's name.
+     */
+    public function test_every_tab_document_carries_its_story(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        $state = view_state::from_array($course, []);
+        foreach (['map', 'calendar', 'compare', 'findings'] as $tab) {
+            $document = exporter::build($state, $tab, $this->report_page_for($course, $state, $tab), $renderer);
+            $this->assertNotNull($document->story, $tab);
+            $this->assertSame(get_string('tab:' . $tab, 'local_datacurso_heatmap'), $document->story->heading, $tab);
+            $this->assertNotEmpty($document->story->overview, $tab);
+        }
+    }
+
+    /**
+     * A course without activity data tells its map as a single "no data" sentence.
+     */
+    public function test_map_story_of_a_course_without_data_is_the_empty_state(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        $state = view_state::from_array($course, []);
+
+        $document = exporter::build($state, 'map', $this->report_page_for($course, $state, 'map'), $renderer);
+
+        $this->assertTrue($document->story->is_empty_state());
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $document->story->overview[0]->text);
+    }
+
+    /**
+     * With the default range (the previous period), the comparison download still names period B.
+     */
+    public function test_compare_download_with_the_default_range_names_period_b(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        $state = view_state::from_array($course, []);
+        $compare = $state->compare();
+        $this->assertFalse($compare['submitted'], 'the default range is not a submitted one');
+
+        $document = exporter::build($state, 'compare', $this->report_page_for($course, $state, 'compare'), $renderer);
+
+        $values = array_column($document->headerlines, 'value', 'label');
+        $periodb = get_string('export:compare:periodb', 'local_datacurso_heatmap');
+        $this->assertArrayHasKey($periodb, $values);
+        $this->assertSame($compare['from'] . ' → ' . $compare['to'], $values[$periodb]);
+    }
+
+    /**
+     * The comparison summary keeps its words in Excel: "from 39% to 54% (...)", never a bare number.
+     */
+    public function test_compare_summary_shows_the_change_as_text(): void {
+        $kpi = [
+            'avgreachbefore' => 39,
+            'avgreachafter' => 54,
+            'avgreachchange' => ['deltadisplay' => 'from 39% to 54% (+15 points, +38%)', 'deltadirection' => 'up'],
+            'avgtimebefore' => '2 mins',
+            'avgtimeafter' => '3 mins',
+            'bigdropcount' => 1,
+        ];
+
+        $section = compare_export::kpi_section($kpi);
+
+        $reach = $section->rows[0][1];
+        $this->assertSame('from 39% to 54% (+15 points, +38%)', $reach->text);
+        $this->assertNull($reach->number, 'written as text, not as the bare number 15');
+        $this->assertTrue($reach->positive, 'still coloured as a gain');
+        $this->assertSame('2 mins → 3 mins', $section->rows[1][1]->text);
+        $this->assertSame('1', $section->rows[2][1]->text);
+    }
+
+    /**
+     * Long activity and section names wrap in Excel on every tab that lists activities.
+     */
+    public function test_activity_and_section_columns_wrap_in_excel(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        $state = view_state::from_array($course, []);
+        $expected = ['map' => [0, 1], 'compare' => [0, 1], 'findings' => [2]];
+        foreach ($expected as $tab => $columns) {
+            $document = exporter::build($state, $tab, $this->report_page_for($course, $state, $tab), $renderer);
+            $section = flat_sheet_layout::main_section($document);
+            foreach ($columns as $col) {
+                $this->assertTrue(!empty($section->columns[$col]['wrap']), $tab . ' column ' . $col);
+            }
+        }
     }
 }

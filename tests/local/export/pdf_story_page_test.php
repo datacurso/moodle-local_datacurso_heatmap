@@ -143,7 +143,8 @@ final class pdf_story_page_test extends \advanced_testcase {
         $group = get_string('export:filter:group', 'local_datacurso_heatmap') . ': Everyone';
         $this->assertSame(1, substr_count($bytes, $this->pdf_text($group)), 'the report details appear once');
         $this->assertStringContainsString($this->pdf_text('Demo course · 2026-10-01 → 2026-10-31 · Everyone'), $bytes);
-        $this->assertStringContainsString('q ' . sprintf('%.6F %.6F %.6F rg', 0x98 / 255, 0, 0) . ' BT', $bytes, 'titles in the theme colour');
+        $titlecolour = 'q ' . sprintf('%.6F %.6F %.6F rg', 0x98 / 255, 0, 0) . ' BT';
+        $this->assertStringContainsString($titlecolour, $bytes, 'titles in the theme colour');
     }
 
     public function test_story_without_details_has_no_point_by_point_heading(): void {
@@ -189,7 +190,8 @@ final class pdf_story_page_test extends \advanced_testcase {
         for ($i = 1; $i <= 40; $i++) {
             $details[] = new story_point('Unit ' . $i . ': one sentence about this section of the course.');
         }
-        $document = new document('Export', $this->headerlines(), [$this->table('map', 'Map')], '', '', false, $this->story($details));
+        $sections = [$this->table('map', 'Map')];
+        $document = new document('Export', $this->headerlines(), $sections, '', '', false, $this->story($details));
 
         $bytes = $this->write($document);
 

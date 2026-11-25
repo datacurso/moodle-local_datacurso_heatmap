@@ -139,6 +139,18 @@ final class cell {
     }
 
     /**
+     * A signed change written as words ("from 39% to 54% (+15 points)"): coloured like
+     * {@see self::delta()}, but stored as text so a spreadsheet never shows the bare number.
+     *
+     * @param string $text Display text.
+     * @param ?bool $positive True (green), false (red), or null (neutral).
+     * @return self
+     */
+    public static function signed_text(string $text, ?bool $positive): self {
+        return new self($text, null, null, 0, false, false, false, 0, $positive);
+    }
+
+    /**
      * A k-anonymity-suppressed cell.
      *
      * @param string $text Display text (localized suppressed caption).
