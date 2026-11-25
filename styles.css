@@ -1129,17 +1129,21 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 }
 
 /*
- * UI round 8: the daily-trend chart panel, below the grid in the SAME calendar tab. `max-width:
- * 100%` on the chart's own root (Moodle core's own chart-output markup) keeps a wide Chart.js
- * canvas from ever forcing horizontal page scroll at narrow widths (375/768px) -- the calendar's
- * own grid already scrolls inside `.local-datacurso-heatmap-calendar-scroll` above; the chart below
- * it must never do the same to the whole page.
+ * The daily-trend chart panel, below the grid in the same calendar tab. Moodle core sizes
+ * `.chart-area .chart-image` from the window (`width: 46vw; height: 48vh` from 992px), not from
+ * its column, so in the report's middle column the chart overflowed under the right column at
+ * 1280-1400px windows and cut the last date labels. Here it takes its own column's width and a
+ * fixed height (core's Chart.js runs with `maintainAspectRatio: false`, so it fills the box).
  */
 .local-datacurso-heatmap-calendar-trend {
     margin-top: 1.25rem;
 }
 
-.local-datacurso-heatmap-calendar-trend .chart-container,
+.local-datacurso-heatmap-calendar-trend .chart-area .chart-image {
+    width: 100%;
+    height: 18rem;
+}
+
 .local-datacurso-heatmap-calendar-trend canvas {
     max-width: 100%;
 }
