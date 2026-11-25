@@ -200,4 +200,33 @@ final class pdf_writer_test extends \advanced_testcase {
 
         $this->assertGreaterThanOrEqual(3, preg_match_all('/\/Type \/Page\b/', $bytes));
     }
+
+    public function test_the_daily_chart_names_the_month_on_its_first_day_and_when_it_changes(): void {
+        $story = $this->sample_story();
+        $story['trend']['days'] = [
+            ['date' => '2026-10-30', 'count' => 2],
+            ['date' => '2026-10-31', 'count' => 0],
+            ['date' => '2026-11-01', 'count' => 4],
+            ['date' => '2026-11-02', 'count' => 1],
+        ];
+
+        $bytes = $this->write($story);
+
+        $october = userdate(make_timestamp(2026, 10, 30), '%b');
+        $november = userdate(make_timestamp(2026, 11, 1), '%b');
+        // A label is a text of its own: "(Oct) Tj" in the uncompressed content stream.
+        $label = fn(string $text): string => '(' . $this->pdf_text($text) . ')';
+        $this->assertSame(1, substr_count($bytes, $label($october)), 'the month under the first day only');
+        $this->assertSame(1, substr_count($bytes, $label($november)), 'the month again where it changes');
+    }
+
+    public function test_a_period_without_activity_draws_no_change_figure(): void {
+        $story = $this->sample_story();
+        $story['emptyreason'] = 'noactivity';
+
+        $bytes = $this->write($story);
+
+        $this->assertStringContainsString($this->pdf_text(get_string('story:empty:noactivity', 'local_datacurso_heatmap')), $bytes);
+        $this->assertStringNotContainsString($this->pdf_text('Compared with the previous period'), $bytes);
+    }
 }

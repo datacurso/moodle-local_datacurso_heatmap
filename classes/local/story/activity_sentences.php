@@ -34,6 +34,9 @@ final class activity_sentences {
     /** @var string Separator between the pieces of evidence. */
     private const SEPARATOR = ' · ';
 
+    /** @var string[] Activity types read by scrolling, the only ones whose reading depth is told. */
+    private const READING_TYPES = ['page', 'book', 'resource'];
+
     /**
      * The star activities: an introduction, then one sentence per star.
      *
@@ -115,7 +118,8 @@ final class activity_sentences {
             $duration = report::format_duration((int) $activity['avgtimeseconds']);
             $pieces[] = get_string('story:activity:time', self::COMPONENT, $duration);
         }
-        if ($activity['scrollpct'] !== null) {
+        $reads = in_array($activity['type'] ?? '', self::READING_TYPES, true);
+        if ($reads && $activity['scrollpct'] !== null) {
             $pieces[] = get_string('story:activity:scroll', self::COMPONENT, $activity['scrollpct']);
         }
         return implode(self::SEPARATOR, $pieces);

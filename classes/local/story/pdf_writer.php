@@ -124,7 +124,7 @@ final class pdf_writer {
      */
     private static function chapter(\pdf $pdf, array $story, string $key, array $sentences, theme_palette $palette): void {
         self::title($pdf, $key, $palette);
-        if ($story['suppressed'] || !self::has_visual($story, $key)) {
+        if ($story['suppressed'] || $story['emptyreason'] !== '' || !self::has_visual($story, $key)) {
             self::sentences($pdf, $sentences);
             return;
         }

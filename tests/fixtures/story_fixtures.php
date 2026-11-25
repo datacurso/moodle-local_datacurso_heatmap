@@ -72,7 +72,8 @@ trait story_fixtures {
             'activities' => [$star, $nudge, $unopened],
             'stars' => [$star],
             'nudges' => [$unopened, $nudge],
-            'suggestions' => ['coldactivity', 'shallowread'],
+            'suggestions' => [['type' => 'coldactivity', 'name' => 'Forum'], ['type' => 'shallowread', 'name' => '']],
+            'emptyreason' => '',
         ];
     }
 }

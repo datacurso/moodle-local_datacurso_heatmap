@@ -33,7 +33,6 @@
 require_once(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/filelib.php'); // Needed by send_file() below.
 
-use local_datacurso_heatmap\local\story\link;
 use local_datacurso_heatmap\local\story\request;
 
 $courseid = required_param('courseid', PARAM_INT);
@@ -49,10 +48,8 @@ if ($token !== '') {
 } else {
     // The button builds a file and logs an event: never on a request forged from another site.
     require_sesskey();
-    $format = required_param('format', PARAM_ALPHA);
-    if (!in_array($format, link::FORMATS, true)) {
-        throw new moodle_exception('invalidrequest', 'local_datacurso_heatmap');
-    }
+    // An unknown or missing format returns to the report with a notice (request::from_form()).
+    $format = optional_param('format', '', PARAM_ALPHA);
     $result = request::from_form($course, $format);
 }
 

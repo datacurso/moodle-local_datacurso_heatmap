@@ -53,6 +53,9 @@ final class request {
      * @return array {@see self::handle()}.
      */
     public static function from_form(\stdClass $course, string $format): array {
+        if (!in_array($format, link::FORMATS, true)) {
+            return self::notice((int) $course->id, 'invalidrequest', \core\output\notification::NOTIFY_ERROR);
+        }
         $state = view_state::from_request($course);
         $tab = $state->tab('map');
         if ($state->group_empty('map')) {
@@ -78,7 +81,7 @@ final class request {
         } catch (\moodle_exception $exception) {
             return self::notice((int) $course->id, $exception->errorcode, $error);
         }
-        if ($claims['c'] !== (int) $course->id) {
+        if ($claims['c'] !== (int) $course->id || !self::valid_period($claims['f'], $claims['t'])) {
             return self::notice((int) $course->id, 'story:link:invalid', $error);
         }
         return self::handle($course, $claims['f'], $claims['t'], $claims['g'], $claims['fmt']);
@@ -120,6 +123,20 @@ final class request {
             'other' => ['tab' => self::TAB, 'format' => $format],
         ])->trigger();
         return ['path' => $path, 'filename' => $filename, 'mimetype' => self::MIMETYPES[$format]];
+    }
+
+    /**
+     * Whether a signed period is one the map could have applied: it starts before it ends and is
+     * no longer than the map's longest period.
+     *
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @return bool
+     */
+    private static function valid_period(int $start, int $end): bool {
+        // One extra day absorbs a daylight saving change inside the longest period the map allows.
+        $longest = (report::MAX_STANDARD_RANGE_DAYS + 1) * DAYSECS;
+        return $start < $end && $end - $start <= $longest;
     }
 
     /**

@@ -129,7 +129,7 @@ final class pdf_visuals {
      * @return void
      */
     public static function daily_bars(\pdf $pdf, array $days, theme_palette $palette): void {
-        pdf_writer::ensure_room($pdf, self::CHART_MM + 12);
+        pdf_writer::ensure_room($pdf, self::CHART_MM + 15);
         $counts = array_column($days, 'count');
         $max = max(1, (int) max($counts));
         $slot = pdf_writer::WIDTH_MM / count($days);
@@ -138,8 +138,9 @@ final class pdf_visuals {
         foreach (array_values($days) as $index => $day) {
             $x = pdf_writer::MARGIN_MM + $index * $slot;
             self::day_bar($pdf, $day, $x, $slot, $base, $max, $palette);
+            self::month_label($pdf, (string) $day['date'], $index === 0, $x, $slot, $base);
         }
-        $pdf->SetXY(pdf_writer::MARGIN_MM, $base + 6);
+        $pdf->SetXY(pdf_writer::MARGIN_MM, $base + 9);
     }
 
     /**
@@ -174,6 +175,28 @@ final class pdf_visuals {
         }
         $pdf->SetXY($x, $base + 0.5);
         $pdf->Cell($slot, 3, substr((string) $day['date'], 8, 2), 0, 0, 'C');
+    }
+
+    /**
+     * The month under the day number, on the first day of the chart and where a month starts, so
+     * the day numbers can be read across a change of month.
+     *
+     * @param \pdf $pdf Document.
+     * @param string $date Day as 'Y-m-d'.
+     * @param bool $first Whether this is the first day of the chart.
+     * @param float $x Left of the slot.
+     * @param float $slot Width of the slot.
+     * @param float $base Baseline of the bars.
+     * @return void
+     */
+    private static function month_label(\pdf $pdf, string $date, bool $first, float $x, float $slot, float $base): void {
+        $parts = array_map('intval', explode('-', $date));
+        if (!$first && $parts[2] !== 1) {
+            return;
+        }
+        $month = userdate(make_timestamp($parts[0], $parts[1], $parts[2]), '%b');
+        $pdf->SetXY($x - $slot, $base + 3.5);
+        $pdf->Cell($slot * 3, 3, $month, 0, 0, 'C');
     }
 
     /**

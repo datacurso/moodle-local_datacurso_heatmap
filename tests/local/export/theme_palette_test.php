@@ -55,6 +55,7 @@ final class theme_palette_test extends \advanced_testcase {
      * @param string $value Raw value.
      * @param string|null $expected Normalised colour or null.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('normalize_provider')]
     public function test_normalize_accepts_only_hex_and_rgb(string $value, ?string $expected): void {
         $this->assertSame($expected, theme_palette::normalize($value));
     }
@@ -173,6 +174,7 @@ final class theme_palette_test extends \advanced_testcase {
      * @param string $primary Primary colour.
      * @param int[] $expected Text RGB.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('on_primary_provider')]
     public function test_on_primary_rgb_picks_a_readable_text_colour(string $primary, array $expected): void {
         $palette = new theme_palette($primary, 'css');
 
@@ -199,6 +201,7 @@ final class theme_palette_test extends \advanced_testcase {
      * @param string $primary Primary colour.
      * @param int[] $expected Title RGB.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('title_provider')]
     public function test_title_rgb_keeps_titles_readable_on_white(string $primary, array $expected): void {
         $palette = new theme_palette($primary, 'css');
 

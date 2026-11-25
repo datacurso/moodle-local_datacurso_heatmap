@@ -46,6 +46,8 @@ final class document {
      *      with the header block once (a story from the general to the detail), instead of one
      *      page per section. A section only moves to a new page when its title, column header and
      *      first row do not fit.
+     * @param ?story $story PDF only: the tab's story. When set, page 1 tells it, the report details
+     *      go only at its foot and each table follows on its own page with just its title.
      */
     public function __construct(
         /** @var string Document title (PDF header block / xlsx core property). */
@@ -60,6 +62,24 @@ final class document {
         public readonly string $mainkey = '',
         /** @var bool PDF only: whether sections share pages instead of one page per section. */
         public readonly bool $flow = false,
+        /** @var ?story PDF only: the tab's story, told on page 1 before the tables. */
+        public readonly ?story $story = null,
     ) {
+    }
+
+    /**
+     * One header line's value, found by the language string key of its label.
+     *
+     * @param string $labelkey Language string key used as that line's label.
+     * @return string The line's value, or '' when the document has no such line.
+     */
+    public function header_value(string $labelkey): string {
+        $label = get_string($labelkey, 'local_datacurso_heatmap');
+        foreach ($this->headerlines as $line) {
+            if ($line['label'] === $label) {
+                return (string) $line['value'];
+            }
+        }
+        return '';
     }
 }

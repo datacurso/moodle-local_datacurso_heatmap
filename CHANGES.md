@@ -31,6 +31,8 @@
 
 ### Changed
 
+- The PDF of each course tab (course map, activity by hour, before / after, findings) is told as a story: page 1 says the main figures in short sentences ("In short"), then one sentence per section, activity or finding ("Point by point"), with the report details only at its foot; then each table follows on its own page with just its title, and there is no "Filters" page. The sentences use the figures the tab already shows, in English and Spanish, and name no student; a group below the minimum size gets the same single sentence as the screen. The Excel files and the institutional PDF do not change
+- The course download code is split into one class per tab, with no change in behaviour
 - The follow-up message window is now Moodle's standard dialog: the same recipients, select all, editable subject and message, limits and messages, with Moodle's own keyboard, focus and screen reader handling; its texts are loaded as language strings instead of being embedded in the page
 - The course map, its detail panel, the metric selector, the activity calendar and the availability settings load the texts they show from Moodle's language strings (`core/str`) in the user's language, instead of receiving them pre-rendered in the page; the page data no longer carries those texts
 - The course report calls the server through Moodle web service functions with `core/ajax` instead of its own endpoints: "Refresh now" (`local_datacurso_heatmap_request_refresh`), the new data check (`_get_refresh_status`) and the "Calculating…" poll (`_get_snapshot_status`) keep their permission, availability, group and 5-minute checks and answer only the plugin's own error codes; `ajax/refresh.php`, `ajax/refresh_status.php` and `ajax/snapshot_status.php` are removed. The follow-up dialog lists the recipients and sends through `_get_intervention_recipients` and `_send_intervention`, with the same checks, rate limits, course lock and messages; `ajax/get_recipients.php` and `ajax/send_intervention.php` are removed. The report page functions are never offered to the AI assistant (the plugin must be upgraded: new services)
@@ -52,6 +54,12 @@
 
 ### Fixed
 
+- The before / after downloads name "Period B" also when the default range (the previous period) is used
+- The summary of the before / after Excel shows the reach change in words ("from 39% to 54% (+15 points, +38%)") instead of a bare number, and its labels wrap
+- Long section and activity names wrap in the Excel of the course map, the before / after and the findings
+- Durations use the singular of each unit in every language ("4 minutos 1 segundo" instead of "4 minutos 1 segundos"), on the map, the findings, the downloads and the course story
+- The course story tells the reading depth only for pages, books and files; each suggestion names the activity its finding is about and why; a course without students or a period without activity says so in one sentence instead of zero figures or a 100% drop; the daily chart names the month under its first day and where a month starts
+- A course story link with a tampered period, or the story button with an unknown format, returns to the report with a notice instead of an error page
 - The institutional summary for the AI assistant now says in `meta.pending` that its figures are still being prepared, as the course answers do, so Jedomi asks again instead of answering without figures; the root `pending` field stays
 - In the before/after tab, changing the period with "Previous period" selected compares with the period right before the new one: before, the old comparison dates were still sent as a custom range, overlapped the new period and left the tab empty. "Custom" uses the typed dates as before, old links that carry comparison dates keep working as a custom range, and choosing "Previous period" after a custom range is no longer blocked by the custom date limits
 - When the comparison cannot run (an invalid or overlapping custom range), the before/after tab shows the error message instead of an empty panel
