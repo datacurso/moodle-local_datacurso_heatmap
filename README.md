@@ -30,6 +30,7 @@
   - [Before / after](#before--after)
   - [Findings](#findings)
   - [Downloads (Excel and PDF)](#downloads-excel-and-pdf)
+  - [Course story (PDF and Excel)](#course-story-pdf-and-excel)
   - [Refresh now](#refresh-now)
   - [Institutional view](#institutional-view)
   - [AI analysis with Jedomi](#ai-analysis-with-jedomi)
@@ -412,6 +413,15 @@ Every rule is skipped when there are fewer students than the minimum group size.
 
 The file matches the view on screen and includes the report details: period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. The Excel file is one plain sheet: the table first (its header stays visible while scrolling), any other table below it, and the report details at the end. The PDF uses the site theme's colour for its titles and table headers. If you changed a filter but did not click **Apply**, the card warns you first. While the view is still being prepared, the buttons are disabled until it is ready. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
 
+### Course story (PDF and Excel)
+
+In the **Download** card of the **Course map** tab, under **Course story**, click **PDF** or **Excel**. The story covers the dates and the group applied on the map.
+
+- The **PDF** tells what happened in the course, from the general to the detail: who came in, the visits and the active time and how they changed against the previous period of the same length, the busiest day (daily bars, last 31 days at most), the path through the sections, the three star activities (the ones most students opened, then stayed in longest, then read furthest) and the three that need a nudge, with the finding that names them, suggestions that follow from the findings, and how to read the report. Every activity card shows the activity's icon, and every colour is written next to its level word. Titles, rules and big numbers use the site theme's colour.
+- The **Excel** is one plain sheet: the table of every activity first (section, type, students reached, reach with its heat colour and level, views, average time and reading), then the key figures and the report details.
+
+The sentences are fixed texts of the plugin in the user's language, never written by an AI: the same period always gives the same story. The figures are the map's own, with the same minimum group size, consent and group rules; under the minimum group size every chapter says so and shows no figure. "Success" means participation: the plugin does not read grades or completion per activity. No student is named. Each download is logged as a `report_exported` event with the view `story`.
+
 ### Refresh now
 
 The status card shows how old the data is (1), for example "Data from 4 minutes ago". The report is built from totals the merge task updates every 15 minutes.
@@ -441,7 +451,7 @@ It is built to avoid ranking people: courses are listed by name only, can only b
 
 ### AI analysis with Jedomi
 
-Jedomi (`local_jedomi`), the site's AI assistant, can read the report through seven read-only functions of this plugin and answer questions about it in its web chat. Jedomi runs them as the user who is chatting, so it only sees the courses and groups that user sees in the report. The plugin works the same without Jedomi.
+Jedomi (`local_jedomi`), the site's AI assistant, can read the report through seven read-only functions of this plugin and answer questions about it in its web chat, and hand the teacher the course story as a file. Jedomi runs them as the user who is chatting, so it only sees the courses and groups that user sees in the report. The plugin works the same without Jedomi.
 
 | Function | Tool name in Jedomi | What it gives the assistant |
 |---|---|---|
@@ -452,6 +462,9 @@ Jedomi (`local_jedomi`), the site's AI assistant, can read the report through se
 | `local_datacurso_heatmap_get_activity_calendar` | `heatmap_get_activity_calendar` | Active students per hour of the day, per weekday and per day (up to 31 days) |
 | `local_datacurso_heatmap_get_activity_detail` | `heatmap_get_activity_detail` | One activity: its figures, the previous period, the grade levels, its findings and how many students have not opened it |
 | `local_datacurso_heatmap_get_institutional_summary` | `heatmap_get_institutional_summary` | The institutional view of a category or the site, with courses listed by name |
+| `local_datacurso_heatmap_get_course_story` (local tool, not a web service) | `heatmap_get_course_story` | A short summary of the course story of a period and a download link to its PDF or Excel |
+
+The course story tool is not a web service function: the plugin offers it to Jedomi from its own tool catalogue and runs it as the user who is chatting. It answers with a short summary (students who came in, visits, active time, change against the previous period, the star activities and the ones that need a nudge) and a **signed download link** for that user only, valid for 24 hours. Opening the link needs the user to be logged in as that user; the download checks the report access, the course, the group and the period again and is refused once the link has expired. The link carries no session key and no name, only ids, dates and the format, because the answer reaches the AI model and stays in the chat history. Ask for example "Generate the course story as a PDF from 1 to 24 November"; Jedomi gives the link as a card that downloads the file. The figures of the file never pass through the AI model.
 
 #### Requirements
 
