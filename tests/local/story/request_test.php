@@ -215,11 +215,41 @@ final class request_test extends \advanced_testcase {
         $this->run_endpoint('story.php', ['courseid' => $data['course']->id, 'format' => 'pdf'], 'POST', false);
     }
 
-    public function test_story_php_refuses_an_unknown_format(): void {
+    public function test_story_php_sends_an_unknown_or_missing_format_back_to_the_report(): void {
         $data = $this->course();
 
-        $this->expectExceptionMessage(get_string('invalidrequest', 'local_datacurso_heatmap'));
-        $this->run_endpoint('story.php', ['courseid' => $data['course']->id, 'format' => 'docx']);
+        foreach ([['format' => 'docx'], []] as $params) {
+            try {
+                $this->run_endpoint('story.php', ['courseid' => $data['course']->id] + $params);
+                $this->fail('An unknown format returns to the report');
+            } catch (\moodle_exception $exception) {
+                $this->assertSame('redirecterrordetected', $exception->errorcode);
+            }
+        }
+    }
+
+    public function test_the_form_with_an_unknown_format_returns_to_the_report(): void {
+        $data = $this->course();
+
+        $result = request::from_form($data['course'], 'docx');
+
+        $this->assertSame(get_string('invalidrequest', 'local_datacurso_heatmap'), $result['message']);
+        $this->assertSame(\core\output\notification::NOTIFY_ERROR, $result['level']);
+    }
+
+    public function test_a_signed_link_with_an_inverted_or_huge_period_returns_to_the_report(): void {
+        $data = $this->course();
+        [$start, $end] = $this->period();
+        $teacher = (int) $data['teacher']->id;
+        $courseid = (int) $data['course']->id;
+        $inverted = link::create($teacher, $courseid, $end, $start, 0, 'pdf');
+        $huge = link::create($teacher, $courseid, $end - 400 * DAYSECS, $end, 0, 'pdf');
+
+        foreach ([$inverted, $huge] as $url) {
+            $result = request::from_token($data['course'], (string) $url->get_param('token'), $teacher);
+            $this->assertSame(get_string('story:link:invalid', 'local_datacurso_heatmap'), $result['message']);
+            $this->assertSame(\core\output\notification::NOTIFY_ERROR, $result['level']);
+        }
     }
 
     public function test_story_php_sends_a_foreign_link_back_to_the_report(): void {
