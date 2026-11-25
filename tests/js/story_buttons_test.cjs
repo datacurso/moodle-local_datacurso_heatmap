@@ -13,7 +13,7 @@ const plugin = path.resolve(__dirname, '..', '..');
 const readTemplate = name => fs.readFileSync(path.join(plugin, 'templates', name), 'utf8');
 
 const exportcard = readTemplate('exportcard.mustache');
-const infobar = readTemplate('infobar.mustache');
+const viewheader = readTemplate('viewheader.mustache');
 const storybuttons = readTemplate('storybuttons.mustache');
 
 test('the export card offers a story block, empty by default', () => {
@@ -24,9 +24,9 @@ test('the export card offers a story block, empty by default', () => {
 });
 
 test('only the map card fills the story block', () => {
-    const mapcard = /\{\{#mapfilters\}\}\{\{< local_datacurso_heatmap\/exportcard\}\}\{\{\$storybuttons\}\}\{\{> local_datacurso_heatmap\/storybuttons\}\}\{\{\/storybuttons\}\}\{\{\/local_datacurso_heatmap\/exportcard\}\}\{\{\/mapfilters\}\}/;
-    assert.match(infobar, mapcard);
-    assert.equal((infobar.match(/local_datacurso_heatmap\/storybuttons/g) || []).length, 1);
+    const mapcard = /\{\{#mapfilters\}\}[\s\S]{0,300}\{\{< local_datacurso_heatmap\/exportcard\}\}\{\{\$storybuttons\}\}\{\{> local_datacurso_heatmap\/storybuttons\}\}\{\{\/storybuttons\}\}\{\{\/local_datacurso_heatmap\/exportcard\}\}\{\{\/mapfilters\}\}/;
+    assert.match(viewheader, mapcard);
+    assert.equal((viewheader.match(/local_datacurso_heatmap\/storybuttons/g) || []).length, 1);
 });
 
 test('both story buttons post the map form to story.php with the session key', () => {

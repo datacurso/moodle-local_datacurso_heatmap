@@ -45,6 +45,14 @@ test('styles.css shows only the Ask Jedomi card of the active tab', () => {
     }
 });
 
+test('askjedomi.mustache is a small button next to the view title, its help kept for screen readers', () => {
+    assert.match(template, /<button type="button" class="btn btn-outline-secondary btn-sm"[^>]*data-action="local_datacurso_heatmap\/ask-jedomi"/);
+    assert.match(template, /title="\{\{#str\}\}ai:askjedomi:help, local_datacurso_heatmap\{\{\/str\}\}"/);
+    assert.match(template, /aria-describedby="dchm-askjedomi-help-\{\{tabname\}\}"/);
+    assert.match(template, /<span id="dchm-askjedomi-help-\{\{tabname\}\}" class="sr-only visually-hidden">\{\{#str\}\}ai:askjedomi:help, local_datacurso_heatmap\{\{\/str\}\}<\/span>/);
+    assert.doesNotMatch(template, /<section|<h3/, 'no card and no heading any more.');
+});
+
 test('askjedomi.mustache tags its card with the tab it belongs to', () => {
     assert.match(template, /data-region="ask-jedomi"[^>]*data-tab="\{\{tabname\}\}"/);
 });

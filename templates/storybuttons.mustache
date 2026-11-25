@@ -17,7 +17,7 @@
 {{!
     @template local_datacurso_heatmap/storybuttons
 
-    Course story buttons (PDF and Excel), shown inside the map's download card. Like the other
+    Course story buttons (PDF and Excel), shown after the map's download buttons in its view header. Like the other
     download buttons they submit the map's filter form through the HTML form attribute, so the
     story covers the dates and group already applied on the map. They post to story.php with the
     session key and share the download card's guard against unapplied dates
@@ -31,13 +31,13 @@
     }
 }}
 <div class="local-datacurso-heatmap-storybuttons" role="group" aria-labelledby="dchm-story-heading" data-region="story-buttons">
-    <p class="local-datacurso-heatmap-filtercard-heading" id="dchm-story-heading">
+    <span class="local-datacurso-heatmap-exportlabel small text-muted" id="dchm-story-heading">
         <i class="fa fa-book-open" aria-hidden="true"></i> {{#str}}story:button, local_datacurso_heatmap{{/str}}
-    </p>
-    <div class="local-datacurso-heatmap-exportbuttons">
+    </span>
+    <div class="btn-group btn-group-sm">
         <button type="submit" name="format" value="pdf" {{#formid}}form="{{formid}}"{{/formid}}
             formaction="{{config.wwwroot}}/local/datacurso_heatmap/story.php?courseid={{courseid}}&amp;sesskey={{config.sesskey}}"
-            formmethod="post" class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn"
+            formmethod="post" class="btn btn-outline-secondary local-datacurso-heatmap-exportbtn"
             data-region="export-button" data-story="1" data-format="pdf"
             aria-label="{{#str}}story:pdflabel, local_datacurso_heatmap{{/str}}"
             {{#exportdisabled}}disabled{{/exportdisabled}}>
@@ -45,7 +45,7 @@
         </button>
         <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}}
             formaction="{{config.wwwroot}}/local/datacurso_heatmap/story.php?courseid={{courseid}}&amp;sesskey={{config.sesskey}}"
-            formmethod="post" class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn"
+            formmethod="post" class="btn btn-outline-secondary local-datacurso-heatmap-exportbtn"
             data-region="export-button" data-story="1" data-format="xlsx"
             aria-label="{{#str}}story:xlsxlabel, local_datacurso_heatmap{{/str}}"
             {{#exportdisabled}}disabled{{/exportdisabled}}>

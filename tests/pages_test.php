@@ -348,8 +348,10 @@ final class pages_test extends \advanced_testcase {
     }
 
     /**
-     * The side column of the report has the data age, "Refresh now", the download card, the
-     * metric legend and the number of contributing students. The old AI analysis card is gone.
+     * The report has a side menu of views and one content column: the view header holds the data
+     * age, "Refresh now" and the downloads, the filters fold into a panel and the metric legend
+     * with the number of contributing students sits below the map. The old AI analysis card and
+     * the right-hand column are gone.
      *
      * Case: MDL-INT-054.
      */
@@ -360,8 +362,13 @@ final class pages_test extends \advanced_testcase {
 
         $this->assertStringContainsString('data-region="freshness"', $raw);
         $this->assertStringContainsString('data-region="refresh-button"', $raw);
-        $this->assertStringContainsString('data-region="infobar-download-map"', $raw);
+        $this->assertStringContainsString('aria-orientation="vertical"', $raw);
+        $this->assertStringContainsString('data-region="tabselect"', $raw);
+        $this->assertStringContainsString('data-region="view-header-map"', $raw);
+        $this->assertStringContainsString('data-region="filters-panel-map"', $raw);
         $this->assertStringContainsString('data-region="sidebar-legend"', $raw);
+        $this->assertStringNotContainsString('data-region="infobar"', $raw);
+        $this->assertStringNotContainsString('data-region="sidebar"', $raw);
         $this->assertStringContainsString('local-datacurso-heatmap-maptoolbar-population', $raw);
         $this->assertStringNotContainsString('data-region="analysis-section"', $raw);
         $this->assertStringNotContainsString('data-region="analysis-form"', $raw);

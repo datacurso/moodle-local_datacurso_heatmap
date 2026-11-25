@@ -17,13 +17,15 @@
 {{!
     @template local_datacurso_heatmap/report
 
-    Teacher report page. Four tabs in the main column: course map, calendar, before/after and
-    findings. The left sidebar holds the filters of the active tab and the right-hand column
-    holds status, downloads and legends. Each tab keeps its own filters.
+    Teacher report page. A narrow side menu lists the four views: course map, activity per hour,
+    before/after and findings (on narrow screens a "View" select replaces it). The content column
+    has the full remaining width: the active view's header (title, downloads, Ask Jedomi and data
+    age), its folding filters panel, the view itself and its legend. Each view keeps its own
+    filters.
 
     All panels are rendered on the server. amd/src/tabs.js switches the visible panel and keeps
-    data-active-tab on the root element up to date. Tab titles and descriptions are kept for
-    screen readers only.
+    data-active-tab on the root element up to date; styles.css shows only the active view's
+    header, filters and legend.
 
     Example context (json):
     {
@@ -57,48 +59,27 @@
 }}
 <div class="local-datacurso-heatmap" data-region="datacurso-heatmap-report" data-active-tab="map">
     <div class="local-datacurso-heatmap-layout" data-region="layout">
-        {{> local_datacurso_heatmap/sidebar}}
+        {{> local_datacurso_heatmap/tabnav}}
 
         <div class="local-datacurso-heatmap-main" data-region="main">
-            <div data-region="tabs">
-                <div role="tablist" class="nav nav-tabs local-datacurso-heatmap-tablist" data-region="tablist"
-                    aria-label="{{#str}}tablist:aria, local_datacurso_heatmap{{/str}}">
-                    <button type="button" role="tab" id="dchm-tab-map" aria-controls="dchm-panel-map"
-                        class="nav-link active local-datacurso-heatmap-tab" data-tab="map"
-                        aria-selected="true" tabindex="0">
-                        {{#str}}tab:map, local_datacurso_heatmap{{/str}}
-                    </button>
-                    <button type="button" role="tab" id="dchm-tab-calendar" aria-controls="dchm-panel-calendar"
-                        class="nav-link local-datacurso-heatmap-tab" data-tab="calendar"
-                        aria-selected="false" tabindex="-1">
-                        {{#str}}tab:calendar, local_datacurso_heatmap{{/str}}
-                    </button>
-                    <button type="button" role="tab" id="dchm-tab-compare" aria-controls="dchm-panel-compare"
-                        class="nav-link local-datacurso-heatmap-tab" data-tab="compare"
-                        aria-selected="false" tabindex="-1">
-                        {{#str}}tab:compare, local_datacurso_heatmap{{/str}}
-                    </button>
-                    <button type="button" role="tab" id="dchm-tab-findings" aria-controls="dchm-panel-findings"
-                        class="nav-link local-datacurso-heatmap-tab" data-tab="findings"
-                        aria-selected="false" tabindex="-1">
-                        {{#str}}tab:findings, local_datacurso_heatmap{{/str}}
-                        {{#hasfindingsgroups}}<span class="badge badge-secondary" data-region="findings-tab-count">{{findingscount}}</span>{{/hasfindingsgroups}}
-                    </button>
-                </div>
+            {{> local_datacurso_heatmap/viewheader}}
 
+            {{! One folding filters panel per view. mapfilters, cmpfilters and fndfilters are at the
+                root context. The calendar filters are nested under calendar, so that include needs
+                an extra section to unwrap them. }}
+            {{#mapfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/mapfilters}}
+            {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/filterspanel}}{{/filters}}{{/calendar}}
+            {{#cmpfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/cmpfilters}}
+            {{#fndfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/fndfilters}}
+
+            <div data-region="tabs">
                 <div role="tabpanel" id="dchm-panel-map" aria-labelledby="dchm-tab-map" tabindex="0"
                     class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="map">
-                    {{! Every tab panel starts with a title and a one-line description. The map
-                        filters are in the sidebar, so the panel starts directly with the map. }}
-                    <div class="local-datacurso-heatmap-tabheader sr-only visually-hidden">
-                        <h3 class="h5">{{#str}}tab:map, local_datacurso_heatmap{{/str}}</h3>
-                        <p class="small text-muted">{{#str}}tab:map:desc, local_datacurso_heatmap{{/str}}</p>
-                    </div>
                     {{> local_datacurso_heatmap/course_map}}
                 </div>
                 <div role="tabpanel" id="dchm-panel-calendar" aria-labelledby="dchm-tab-calendar" tabindex="0"
                     class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="calendar" hidden>
-                    {{! calendar.mustache reads its keys without a prefix, so it must be scoped to
+                    {{! The calendar partial is rendered inside a calendar section so its context is
                         the calendar object. Otherwise the available check resolves at the root,
                         where it does not exist, and the not installed message always shows. Do not
                         write two closing curly braces in a row in this comment. }}
@@ -114,11 +95,28 @@
                 </div>
             </div>
 
+            {{! Legends below the views: the map legend first, so amd/src/filters.js finds its unit
+                first. styles.css shows each one only with its own view. }}
+            <section class="local-datacurso-heatmap-legendbar" data-region="sidebar-legend" data-direction="{{legenddirection}}">
+                {{> local_datacurso_heatmap/legend}}
+                <p class="local-datacurso-heatmap-legend-direction small mb-1" data-region="legend-direction"{{^legendworse}} hidden{{/legendworse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>
+                <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
+            </section>
+            {{#calendar}}{{#available}}{{^suppressed}}
+            <section class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
+                <div class="local-datacurso-heatmap-calendarlegend" data-region="calendar-toolbar">
+                    <p class="small mb-1">
+                        <span class="local-datacurso-heatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datacurso_heatmap{{/str}}</span>
+                        <span class="text-muted">{{#str}}calendar:timezone, local_datacurso_heatmap, {{timezone}}{{/str}}</span>
+                    </p>
+                    {{> local_datacurso_heatmap/legend}}
+                    <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
+                </div>
+            </section>
+            {{/suppressed}}{{/available}}{{/calendar}}
+
             {{> local_datacurso_heatmap/detail_panel}}
         </div>
-
-        {{> local_datacurso_heatmap/infobar}}
-
     </div>
 
     <script type="application/json" data-region="dchm-data">{{{datajson}}}</script>

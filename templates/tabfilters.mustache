@@ -17,8 +17,8 @@
 {{!
     @template local_datacurso_heatmap/tabfilters
 
-    Filter form of one report tab, rendered in the sidebar. The same partial is used by all four
-    tabs. The caller's flags (hascohort, hasgroups, hasmetric, hascomparerange and hascalnote)
+    Filter form of one report tab, rendered inside its folding filters panel
+    (templates/filterspanel.mustache). The same partial is used by all four tabs. The caller's flags (hascohort, hasgroups, hasmetric, hascomparerange and hascalnote)
     decide which cards appear.
 
     Every id is built from prefix, so the four copies on the page never share an id. Hidden
@@ -74,8 +74,9 @@
         <input type="hidden" name="{{name}}" value="{{value}}">
     {{/hiddenfields}}
 
+    <div class="local-datacurso-heatmap-tabfilters-grid">
     {{! Showing card: a summary of the active filters and the reset link. Always the first card. }}
-    <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="tabfilters-summary-card">
+    <div class="local-datacurso-heatmap-filtercard" data-region="tabfilters-summary-card">
         <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}filtercard:showing, local_datacurso_heatmap{{/str}}</p>
         <div class="local-datacurso-heatmap-filterssummary" data-region="tabfilters-summary">
             <span data-region="tabfilters-summary-text">{{summarytext}}</span>
@@ -102,7 +103,7 @@
         are plain links with the same dates. On the compare tab this card also shows the current
         period caption. On the calendar tab the note that cohorts do not apply goes at the bottom of
         this card. }}
-    <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="period-filter-card">
+    <div class="local-datacurso-heatmap-filtercard" data-region="period-filter-card">
         {{#hascomparerange}}
             <p class="local-datacurso-heatmap-comparepairlabel small text-muted mb-1">{{#str}}compare:currentlegend, local_datacurso_heatmap{{/str}}</p>
         {{/hascomparerange}}
@@ -137,10 +138,10 @@
         {{/hascalnote}}
     </div>
 
-    {{! Compare with card, compare tab only: the previous period and custom options and the
-        comparison summary. }}
+    {{! Compare with card, compare tab only: the previous period and custom options. The
+        comparison sentence is shown by filterspanel.mustache, outside the folded panel. }}
     {{#hascomparerange}}
-        <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="compare-range-filter-card">
+        <div class="local-datacurso-heatmap-filtercard" data-region="compare-range-filter-card">
             <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="compare-range-filter">
                 <legend class="local-datacurso-heatmap-filtercard-heading">{{#str}}compare:rangelegend, local_datacurso_heatmap{{/str}}</legend>
                 <div class="local-datacurso-heatmap-chipgroup" role="radiogroup" aria-label="{{#str}}compare:rangelegend, local_datacurso_heatmap{{/str}}">
@@ -175,16 +176,13 @@
                     <p class="alert alert-danger" role="alert" id="{{prefix}}-compare-error" data-region="compare-error">{{compareerror}}</p>
                 {{/compareerror}}
             </fieldset>
-            {{#comparesummarytext}}
-                <p class="local-datacurso-heatmap-comparesummary small" data-region="compare-summary">{{comparesummarytext}}</p>
-            {{/comparesummarytext}}
         </div>
     {{/hascomparerange}}
 
-    {{! Students card. The segmented control stacks at full width in the sidebar so the three
+    {{! Students card. The segmented control stacks at full width in its grid column so the three
         options stay readable. }}
     {{#hascohort}}
-        <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="cohort-filter-card">
+        <div class="local-datacurso-heatmap-filtercard" data-region="cohort-filter-card">
             <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="cohort-filter">
                 <legend class="local-datacurso-heatmap-filtercard-heading">{{#str}}cohortfilter, local_datacurso_heatmap{{/str}}</legend>
                 <div class="local-datacurso-heatmap-segmented local-datacurso-heatmap-segmented-stacked" role="radiogroup" aria-label="{{#str}}cohortfilter, local_datacurso_heatmap{{/str}}">
@@ -205,7 +203,7 @@
 
     {{! Group card, only when the course has groups. Otherwise nogroups prints a short note. }}
     {{#hasgroups}}
-        <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="group-filter-card">
+        <div class="local-datacurso-heatmap-filtercard" data-region="group-filter-card">
             <div class="local-datacurso-heatmap-filter" data-region="group-filter">
                 <label for="{{prefix}}-group" class="local-datacurso-heatmap-filtercard-heading">{{#str}}groupfilter, local_datacurso_heatmap{{/str}}</label>
                 <select class="form-control" id="{{prefix}}-group" name="{{prefix}}groupid" data-region="group-select">
@@ -220,7 +218,7 @@
 
     {{! Metric card, map tab only. }}
     {{#hasmetric}}
-        <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="metric-filter-card">
+        <div class="local-datacurso-heatmap-filtercard" data-region="metric-filter-card">
             <div class="local-datacurso-heatmap-filter" data-region="metric-filter">
                 <label for="{{prefix}}-metric" class="local-datacurso-heatmap-filtercard-heading">{{#str}}metricfilter, local_datacurso_heatmap{{/str}}</label>
                 <select class="form-control" id="{{prefix}}-metric" data-region="metric-select">
@@ -235,12 +233,13 @@
             </div>
         </div>
     {{/hasmetric}}
+    </div>
 
     <noscript>
         <button type="submit" class="btn btn-primary mt-2">{{#str}}applyfilters, local_datacurso_heatmap{{/str}}</button>
     </noscript>
 
-    {{! The download buttons are in infobar.mustache, through exportcard.mustache, and submit this
+    {{! The download buttons are in viewheader.mustache, through exportcard.mustache, and submit this
         form through the HTML form attribute. Two hidden fields must stay inside this form because
         the buttons cannot carry them: tab tells export.php which tab to render, and on the compare
         tab cmpsort carries the current table sort, which amd/src/compare.js keeps in sync and which
@@ -249,9 +248,4 @@
     {{#hascomparerange}}
         <input type="hidden" name="cmpsort" value="{{cmpsort}}" data-region="cmpsort-hidden">
     {{/hascomparerange}}
-    {{! Shown when a user in a separate groups course belongs to no group, instead of whole-course
-        figures. See report::require_group_scope() and view_state::group_empty(). }}
-    {{#noaccess}}
-        <p class="alert alert-warning" role="status" data-region="tabfilters-noaccess-notice">{{#str}}groupnoaccess, local_datacurso_heatmap{{/str}}</p>
-    {{/noaccess}}
 </form>

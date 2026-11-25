@@ -39,6 +39,7 @@ Feature: Each report tab keeps its own filters and cuts long periods
     When I click on "Activity per hour" "button"
     Then I should see "Showing the last 31 days of the chosen range."
     And I click on "Course map" "button"
+    And I click on "Filters" "text" in the "[data-region='filters-panel-map']" "css_element"
     And I set the field "map-group" to "Group A"
     And I set the field "map-metric" to "Scroll depth"
     And I click on "Activity per hour" "button"

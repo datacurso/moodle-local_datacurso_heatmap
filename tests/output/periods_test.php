@@ -91,6 +91,34 @@ final class periods_test extends \advanced_testcase {
     }
 
     /**
+     * The collapsible "Filters" panel opens by itself only when it holds something the teacher
+     * must read: the notice of a cut or invalid period, or an invalid comparison range.
+     *
+     * Case: MDL-UNIT-023.
+     */
+    public function test_filters_panel_opens_only_for_a_notice_or_a_compare_error(): void {
+        $this->resetAfterTest();
+        $range = ['from' => 'a', 'to' => 'b'];
+        $presets = ['7' => $range, '30' => $range, 'all' => $range];
+        $labels = ['7' => '7', '30' => '30', 'all' => 'all'];
+        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
+        $short = report::date_filters($today->modify('-9 days')->format('Y-m-d'), $today->format('Y-m-d'), 31);
+        $long = report::date_filters($today->modify('-59 days')->format('Y-m-d'), $today->format('Y-m-d'), 31);
+        $build = function (array $dates, ?array $comparectx) use ($presets, $labels): array {
+            $periodctx = filters_context::period_context('cal', 'calendar', $presets, $labels, $dates, [], 2);
+            return filters_context::tabfilters('cal', 'calendar', 'https://example.com/view.php', 2, [], $periodctx,
+                '', '', 'https://example.com/reset', 'summary', null, null, false, $comparectx, false);
+        };
+        $compare = fn(string $error): array => ['from' => '2026-01-01', 'to' => '2026-01-10', 'error' => $error,
+            'presets' => [], 'iscustomactive' => true, 'summary' => ''];
+
+        $this->assertFalse($build($short, null)['openfilters']);
+        $this->assertTrue($build($long, null)['openfilters']);
+        $this->assertFalse($build($short, $compare(''))['openfilters']);
+        $this->assertTrue($build($short, $compare('The ranges overlap.'))['openfilters']);
+    }
+
+    /**
      * H08: the detail panel says which period its figures cover (the map's), since a finding can
      * describe another one.
      *

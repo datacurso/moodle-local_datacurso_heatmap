@@ -17,18 +17,19 @@
 {{!
     @template local_datacurso_heatmap/exportcard
 
-    Download card for one tab, with Excel and PDF buttons. The file matches the view on screen.
-    The card is shown in the right-hand column, one per tab, and CSS shows only the card of the
-    active tab.
+    Download buttons of one tab, Excel and PDF, as a small labelled button group next to the
+    title of the view (templates/viewheader.mustache). The file matches the view on screen. One
+    group is rendered per tab and CSS shows only the active tab's header.
 
     The buttons are not inside the tab's filter form. Each one names that form through the HTML
     form attribute, so a download always uses the filters already applied, never unapplied
-    edits. The form is rendered by the sidebar, so a standalone card has no formid and the
+    edits. The form is rendered by the filters panel, so a standalone card has no formid and the
     attribute is left out. The buttons are disabled while the view is still being calculated or when the user
     has no group data for it, with a short note that says why.
 
-    The storybuttons block is empty by default. The map's card fills it with the course story
-    buttons (templates/storybuttons.mustache), so they stay inside the same card.
+    The storybuttons block is empty by default. The map's header fills it with the course story
+    buttons (templates/storybuttons.mustache), so they sit right after the Excel and PDF buttons.
+    No dropdown menu: its toggle attribute differs between Bootstrap 4 and 5.
 
     Example context (json):
     {
@@ -37,27 +38,29 @@
         "exportdisabled": false
     }
 }}
-<div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="export-card">
-    <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}export:heading, local_datacurso_heatmap{{/str}}</p>
-    <div class="local-datacurso-heatmap-exportbuttons" data-region="export-buttons">
-        <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
-            class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
-            data-format="xlsx" aria-label="{{#str}}export:xlsxlabel, local_datacurso_heatmap{{/str}}"
-            {{#exportdisabled}}disabled{{/exportdisabled}}>
-            <i class="fa fa-file-excel" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
-        </button>
-        <button type="submit" name="format" value="pdf" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
-            class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
-            data-format="pdf" aria-label="{{#str}}export:pdflabel, local_datacurso_heatmap{{/str}}"
-            {{#exportdisabled}}disabled{{/exportdisabled}}>
-            <i class="fa fa-file-pdf" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
-        </button>
+<div class="local-datacurso-heatmap-exportcard" data-region="export-card">
+    <div class="local-datacurso-heatmap-exportgroups">
+        <span class="local-datacurso-heatmap-exportlabel small text-muted" id="dchm-export-heading-{{tabname}}">{{#str}}export:heading, local_datacurso_heatmap{{/str}}</span>
+        <div class="btn-group btn-group-sm" role="group" aria-labelledby="dchm-export-heading-{{tabname}}" data-region="export-buttons">
+            <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
+                class="btn btn-outline-secondary local-datacurso-heatmap-exportbtn" data-region="export-button"
+                data-format="xlsx" aria-label="{{#str}}export:xlsxlabel, local_datacurso_heatmap{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-excel" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
+            </button>
+            <button type="submit" name="format" value="pdf" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
+                class="btn btn-outline-secondary local-datacurso-heatmap-exportbtn" data-region="export-button"
+                data-format="pdf" aria-label="{{#str}}export:pdflabel, local_datacurso_heatmap{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-pdf" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
+            </button>
+        </div>
+        {{$storybuttons}}{{/storybuttons}}
     </div>
-    {{$storybuttons}}{{/storybuttons}}
     {{#exportdisabled}}
         <p class="small text-muted mb-0" role="status" data-region="export-pending-note">{{#str}}export:pendingnote, local_datacurso_heatmap{{/str}}</p>
     {{/exportdisabled}}
-    {{! Hidden until amd/src/filters.js finds a date typed in the filter form but not applied.
+    {{! Revealed by amd/src/filters.js when a date was changed and not applied yet.
         Without JavaScript it never shows, and export.php uses the last applied filters. }}
     <p class="alert alert-warning mb-0 mt-2" role="alert" data-region="export-unapplied-warning" hidden>{{#str}}export:unapplied, local_datacurso_heatmap{{/str}}</p>
 </div>
