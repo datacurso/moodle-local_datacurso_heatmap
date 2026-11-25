@@ -83,10 +83,7 @@ final class report {
      * @return string Localized duration, or the explicit zero-duration string when $seconds <= 0.
      */
     public static function format_duration(int $seconds): string {
-        if ($seconds <= 0) {
-            return get_string('duration:zero', 'local_datacurso_heatmap');
-        }
-        return format_time($seconds);
+        return duration::format($seconds);
     }
 
     /**

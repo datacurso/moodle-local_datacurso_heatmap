@@ -54,7 +54,7 @@ final class report_format_duration_test extends \advanced_testcase {
     }
 
     /**
-     * A real, positive duration still delegates to core format_time() as before.
+     * A real, positive duration reads in English as core format_time() does.
      *
      * Case: MDL-UNIT-048.
      */
