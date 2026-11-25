@@ -185,7 +185,9 @@ final class builder_test extends \advanced_testcase {
         $this->assertSame([$data['cmids'][2], $data['cmids'][1]], array_column($story['nudges'], 'cmid'));
         $this->assertNull($story['nudges'][0]['finding']);
         $this->assertSame('coldactivity', $story['nudges'][1]['finding']);
-        $this->assertSame(['coldactivity'], $story['suggestions']);
+        $coldname = $story['nudges'][1]['name'];
+        $this->assertSame([['type' => 'coldactivity', 'name' => $coldname]], $story['suggestions']);
+        $this->assertSame('', $story['emptyreason']);
     }
 
     public function test_sections_take_the_highest_reach_of_their_activities(): void {

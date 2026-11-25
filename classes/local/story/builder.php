@@ -164,7 +164,26 @@ final class builder {
             'stars' => [],
             'nudges' => [],
             'suggestions' => [],
+            'emptyreason' => '',
         ];
+    }
+
+    /**
+     * Why the period has no figures to tell: no students, or no activity at all; '' otherwise.
+     *
+     * @param int $population Students the figures count.
+     * @param int $active Students who came into the course.
+     * @param int $views Visits to the activities.
+     * @return string '', 'nostudents' or 'noactivity'.
+     */
+    private static function empty_reason(int $population, int $active, int $views): string {
+        if ($population === 0) {
+            return 'nostudents';
+        }
+        if ($active === 0 && $views === 0) {
+            return 'noactivity';
+        }
+        return '';
     }
 
     /**
@@ -195,7 +214,8 @@ final class builder {
             'activities' => $activities,
             'stars' => $stars,
             'nudges' => $nudges,
-            'suggestions' => ranking::suggestions($views['findings']),
+            'suggestions' => ranking::suggestions($views['findings'], $activities),
+            'emptyreason' => self::empty_reason($population, $active, $totals['views']),
         ];
     }
 

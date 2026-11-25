@@ -35,6 +35,9 @@ require_once($CFG->dirroot . '/local/datacurso_heatmap/tests/fixtures/story_fixt
 final class narrative_test extends \advanced_testcase {
     use \local_datacurso_heatmap\story_fixtures;
 
+    /** @var string[] Story chapters that carry figures. */
+    private const FIGURE_CHAPTERS = ['summary', 'movement', 'when', 'sections', 'stars', 'nudges'];
+
     /**
      * The sentences of one chapter as one string.
      *
@@ -158,12 +161,57 @@ final class narrative_test extends \advanced_testcase {
 
     public function test_actions_follow_the_findings(): void {
         $story = $this->sample_story();
-        $actions = $this->chapter($story, 'actions');
-        $this->assertStringContainsString(get_string('story:suggest:coldactivity', 'local_datacurso_heatmap'), $actions);
-        $this->assertStringContainsString(get_string('story:suggest:shallowread', 'local_datacurso_heatmap'), $actions);
+        $actions = narrative::chapters($story)['actions'];
+        $this->assertSame([
+            get_string('story:suggest:line', 'local_datacurso_heatmap', (object) [
+                'name' => 'Forum',
+                'reason' => get_string('story:reason:coldactivity', 'local_datacurso_heatmap'),
+                'suggest' => get_string('story:suggest:coldactivity', 'local_datacurso_heatmap'),
+            ]),
+            get_string('story:suggest:shallowread', 'local_datacurso_heatmap'),
+        ], $actions, 'each suggestion names the activity its finding is about, with the reason');
 
         $story['suggestions'] = [];
         $this->assertSame(get_string('story:actions:none', 'local_datacurso_heatmap'), $this->chapter($story, 'actions'));
+    }
+
+    public function test_reading_depth_is_told_only_for_reading_activities(): void {
+        $quiz = ['type' => 'quiz'] + $this->story_activity(21, 'Unit 1 quiz', 10, 71, 300, 69, 5);
+        $page = $this->story_activity(22, 'Reading 2', 10, 71, 300, 69, 5);
+        $book = ['type' => 'book'] + $page;
+        $file = ['type' => 'resource'] + $page;
+
+        $reading = get_string('story:activity:scroll', 'local_datacurso_heatmap', 69);
+        $this->assertStringNotContainsString($reading, activity_sentences::evidence($quiz, 14));
+        $this->assertStringContainsString($reading, activity_sentences::evidence($page, 14));
+        $this->assertStringContainsString($reading, activity_sentences::evidence($book, 14));
+        $this->assertStringContainsString($reading, activity_sentences::evidence($file, 14));
+    }
+
+    public function test_a_course_without_students_says_so_instead_of_zero_figures(): void {
+        $story = $this->sample_story();
+        $story['emptyreason'] = 'nostudents';
+
+        $chapters = narrative::chapters($story);
+
+        $sentence = get_string('story:empty:nostudents', 'local_datacurso_heatmap');
+        foreach (self::FIGURE_CHAPTERS as $key) {
+            $this->assertSame([$sentence], $chapters[$key], $key);
+        }
+        $this->assertNotEmpty($chapters['howto']);
+    }
+
+    public function test_a_period_without_activity_says_so_instead_of_a_hundred_percent_drop(): void {
+        $story = $this->sample_story();
+        $story['emptyreason'] = 'noactivity';
+
+        $chapters = narrative::chapters($story);
+
+        $sentence = get_string('story:empty:noactivity', 'local_datacurso_heatmap');
+        foreach (self::FIGURE_CHAPTERS as $key) {
+            $this->assertSame([$sentence], $chapters[$key], $key);
+        }
+        $this->assertSame([get_string('story:actions:none', 'local_datacurso_heatmap')], $chapters['actions']);
     }
 
     public function test_every_finding_type_has_a_reason_and_a_suggestion(): void {

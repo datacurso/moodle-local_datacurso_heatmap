@@ -84,8 +84,12 @@ final class narrative {
      * @return string[]
      */
     private static function chapter(array $story, string $key): array {
-        if ($story['suppressed'] && in_array($key, self::FIGURE_CHAPTERS, true)) {
+        $figures = in_array($key, self::FIGURE_CHAPTERS, true);
+        if ($story['suppressed'] && $figures) {
             return [get_string('story:suppressed', self::COMPONENT, $story['minsize'])];
+        }
+        if ($story['emptyreason'] !== '' && $figures) {
+            return [get_string('story:empty:' . $story['emptyreason'], self::COMPONENT)];
         }
         $method = [self::class, $key];
         if (in_array($key, ['stars', 'nudges'], true)) {
@@ -262,19 +266,35 @@ final class narrative {
     }
 
     /**
-     * What you can do now: one suggestion per finding type of the period.
+     * What you can do now: one suggestion per finding type of the period, naming the activity
+     * the finding is about and why, so every suggestion rests on the course's own data.
      *
      * @param array $story Story.
      * @return string[]
      */
     private static function actions(array $story): array {
-        if (!$story['suggestions']) {
+        if (!$story['suggestions'] || $story['emptyreason'] !== '') {
             return [get_string('story:actions:none', self::COMPONENT)];
         }
-        return array_map(
-            fn(string $type): string => get_string('story:suggest:' . $type, self::COMPONENT),
-            $story['suggestions']
-        );
+        return array_map([self::class, 'suggestion'], $story['suggestions']);
+    }
+
+    /**
+     * One suggestion: "Activity: reason. Suggestion." when the finding names an activity.
+     *
+     * @param array $suggestion {type, name}.
+     * @return string
+     */
+    private static function suggestion(array $suggestion): string {
+        $suggest = get_string('story:suggest:' . $suggestion['type'], self::COMPONENT);
+        if ($suggestion['name'] === '') {
+            return $suggest;
+        }
+        return get_string('story:suggest:line', self::COMPONENT, (object) [
+            'name' => $suggestion['name'],
+            'reason' => get_string('story:reason:' . $suggestion['type'], self::COMPONENT),
+            'suggest' => $suggest,
+        ]);
     }
 
     /**

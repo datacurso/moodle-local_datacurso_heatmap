@@ -139,15 +139,26 @@ final class ranking {
     }
 
     /**
-     * The finding types of the period, in the order findings lists them, without repeats.
+     * The finding types of the period, in the order findings lists them, without repeats, each
+     * with the name of the activity its first finding is about ('' when it names none).
      *
      * @param array[] $findings {@see \local_datacurso_heatmap\local\findings::compute()}.
-     * @return string[] At most {@see self::MAX_SUGGESTIONS} types.
+     * @param array[] $activities Activities from {@see self::activities()}.
+     * @return array[] At most {@see self::MAX_SUGGESTIONS} entries {type, name}.
      */
-    public static function suggestions(array $findings): array {
-        $types = array_column($findings, 'type');
-        $unique = array_unique($types);
-        return array_slice(array_values($unique), 0, self::MAX_SUGGESTIONS);
+    public static function suggestions(array $findings, array $activities): array {
+        $names = array_column($activities, 'name', 'cmid');
+        $bytype = [];
+        foreach ($findings as $finding) {
+            $type = (string) $finding['type'];
+            if (isset($bytype[$type])) {
+                continue;
+            }
+            $cmid = (int) ($finding['cmid'] ?? 0);
+            $name = $names[$cmid] ?? '';
+            $bytype[$type] = ['type' => $type, 'name' => (string) $name];
+        }
+        return array_slice(array_values($bytype), 0, self::MAX_SUGGESTIONS);
     }
 
     /**
