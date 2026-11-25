@@ -42,6 +42,10 @@ final class document {
      *      passes the category name here instead, since it has no single course to fall back to.
      * @param string $mainkey Key of the main table, placed first in the single Excel sheet
      *      ({@see flat_sheet_layout}); '' (the default) means the first section that is not 'filtros'.
+     * @param bool $flow PDF only: whether the sections run one after the other on the same page,
+     *      with the header block once (a story from the general to the detail), instead of one
+     *      page per section. A section only moves to a new page when its title, column header and
+     *      first row do not fit.
      */
     public function __construct(
         /** @var string Document title (PDF header block / xlsx core property). */
@@ -54,6 +58,8 @@ final class document {
         public readonly string $footerlabel = '',
         /** @var string Key of the main table ('' = the first section that is not 'filtros'). */
         public readonly string $mainkey = '',
+        /** @var bool PDF only: whether sections share pages instead of one page per section. */
+        public readonly bool $flow = false,
     ) {
     }
 }

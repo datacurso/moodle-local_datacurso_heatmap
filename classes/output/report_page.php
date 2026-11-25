@@ -18,6 +18,7 @@ namespace local_datacurso_heatmap\output;
 
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\cohorts;
+use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\course_map;
 use local_datacurso_heatmap\local\intervention;
 use local_datacurso_heatmap\local\names;
@@ -54,36 +55,10 @@ final class report_page implements \renderable, \templatable {
     private const LEVEL_BUCKETS = 6;
 
     /**
-     * @var array<string, float[]> Same colour = same
-     * meaning regardless of the dates, with a zero-anchored bucket 1:
-     * FIXED, absolute ascending bounds separating buckets 2-6 (bucket 1 is the singleton "exactly
-     * zero" case, handled directly in {@see self::metric_fixed_bucket()} before this table is ever
-     * consulted -- it holds no bound of its own), one list per metric, in that metric's own natural
-     * unit -- never relative to the current date range's own observed maximum. `alcance`/`scroll`
-     * are already 0-100 percentages; `tiempo`'s bounds are MINUTES ({@see self::metric_value()}'s
-     * own raw value is seconds, converted in {@see self::metric_fixed_bucket()}); `frustracion`'s
-     * are frustration events per CONTRIBUTING student (never a raw class-wide total,
-     * {@see self::metric_value()}'s own `frustracion` branch). These are the single source of
-     * truth for a metric's colour scale: the server-rendered markup, the legend scale the JSON
-     * island names for map.js's client-side legend update on a metric switch
-     * (`metriclegendtypes`) and the legend swatches below all derive from this same table.
-     *
-     * Bucketing convention (half-open intervals, documented once here rather than re-derived per
-     * caller): for domain value v and this metric's own bounds [b1, b2, b3, b4] --
-     *   bucket 1: v == 0 (exact zero, a real recorded value, never "no data")
-     *   bucket 2: 0 < v < b1
-     *   bucket 3: b1 <= v < b2
-     *   bucket 4: b2 <= v < b3
-     *   bucket 5: b3 <= v < b4
-     *   bucket 6: v >= b4
-     * Every non-negative value therefore lands in exactly one bucket, with no gap or overlap.
+     * @var array<string, float[]> Fixed colour-scale bounds per metric, shared with the institutional
+     * view and the downloads ({@see heat_scale::THRESHOLDS}, which documents the bucketing).
      */
-    private const METRIC_THRESHOLDS = [
-        'alcance' => [20.0, 40.0, 60.0, 80.0],
-        'scroll' => [20.0, 40.0, 60.0, 80.0],
-        'tiempo' => [5.0, 15.0, 30.0, 60.0],
-        'frustracion' => [0.5, 1.0, 2.0, 4.0],
-    ];
+    private const METRIC_THRESHOLDS = heat_scale::THRESHOLDS;
 
     /** @var \stdClass Course record. */
     private \stdClass $course;
@@ -1325,19 +1300,7 @@ final class report_page implements \renderable, \templatable {
      * @return int Bucket, 1 (exact zero) to {@see self::LEVEL_BUCKETS} (darkest/warmest = deep orange).
      */
     private static function metric_fixed_bucket(string $metricname, float $rawvalue): int {
-        $domainvalue = $metricname === 'tiempo' ? $rawvalue / 60 : $rawvalue;
-        if ($domainvalue <= 0.0) {
-            return 1;
-        }
-        $bounds = self::METRIC_THRESHOLDS[$metricname] ?? self::METRIC_THRESHOLDS['alcance'];
-        $bucket = 2;
-        foreach ($bounds as $bound) {
-            if ($domainvalue < $bound) {
-                break;
-            }
-            $bucket++;
-        }
-        return max(1, min(self::LEVEL_BUCKETS, $bucket));
+        return heat_scale::bucket($metricname, $rawvalue);
     }
 
     /**
@@ -1380,15 +1343,7 @@ final class report_page implements \renderable, \templatable {
      * @return array{bucket: int, rangelabel: string}[]
      */
     private static function legend_swatches(string $metricname): array {
-        $type = self::legend_type($metricname);
-        $swatches = [];
-        for ($bucket = 1; $bucket <= self::LEVEL_BUCKETS; $bucket++) {
-            $swatches[] = [
-                'bucket' => $bucket,
-                'rangelabel' => get_string("legend:{$type}:{$bucket}", 'local_datacurso_heatmap'),
-            ];
-        }
-        return $swatches;
+        return heat_scale::legend_swatches(self::legend_type($metricname));
     }
 
     /**

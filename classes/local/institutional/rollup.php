@@ -339,7 +339,8 @@ final class rollup {
     }
 
     /**
-     * The matched-set trend (last minus prev), or null when either side is under k.
+     * The matched-set trend (last minus prev) with both values of the matched set, or null when
+     * either side is under k.
      *
      * @param array $matched {last, prev} matched sides.
      * @param int $k k floor.
@@ -351,12 +352,24 @@ final class rollup {
         if ($last['n'] < 1 || $last['pop'] < $k || $prev['pop'] < $k) {
             return null;
         }
+        $participationlast = self::pct($last['active'], $last['pop']);
+        $participationprev = self::pct($prev['active'], $prev['pop']);
+        $meanreachlast = round($last['reachsum'] / $last['n'], 1);
+        $meanreachprev = round($prev['reachsum'] / $prev['n'], 1);
         return [
-            'participation' => round(self::pct($last['active'], $last['pop']) - self::pct($prev['active'], $prev['pop']), 1),
+            'participation' => round($participationlast - $participationprev, 1),
             'meanreach' => round($last['reachsum'] / $last['n'] - $prev['reachsum'] / $prev['n'], 1),
             'noactivity' => (int) ($last['noactivity'] - $prev['noactivity']),
             'cold' => (int) ($last['cold'] - $prev['cold']),
             'courses' => (int) $last['n'],
+            'participationlast' => $participationlast,
+            'participationprev' => $participationprev,
+            'meanreachlast' => $meanreachlast,
+            'meanreachprev' => $meanreachprev,
+            'noactivitylast' => (int) $last['noactivity'],
+            'noactivityprev' => (int) $prev['noactivity'],
+            'coldlast' => (int) $last['cold'],
+            'coldprev' => (int) $prev['cold'],
         ];
     }
 

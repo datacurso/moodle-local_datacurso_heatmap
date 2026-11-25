@@ -116,8 +116,12 @@ final class institutional_exporter_test extends \advanced_testcase {
     public function test_build_produces_the_six_sections_in_order_with_the_category_footer(): void {
         $manager = $this->getDataGenerator()->create_user();
         $category = $this->getDataGenerator()->create_category(['name' => 'Ciencias de la Salud']);
+        $child = $this->getDataGenerator()->create_category(['parent' => $category->id]);
         $this->assign_manager($manager, $category->id);
         $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $this->insert_catsnap((int) $child->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->insert_course_snap($course, self::agg(10, 8));
 
         $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
 
@@ -127,10 +131,98 @@ final class institutional_exporter_test extends \advanced_testcase {
         );
         $this->assertSame('Ciencias de la Salud', $document->footerlabel);
         $this->assertSame('courses', $document->mainkey, 'the courses table goes first in the Excel sheet');
+        $this->assertTrue($document->flow, 'the PDF runs from the general to the detail without a page per section');
     }
 
     /**
-     * The 30-day trend in the export reads in points, like the page ("+40.0 points"), never "pp".
+     * QA 3197: the site holds no course of its own, so its download has no empty "Courses"
+     * table: the subcategories lead the Excel sheet instead.
+     */
+    public function test_site_wide_export_leads_with_the_subcategories(): void {
+        global $USER;
+        $this->setAdminUser();
+        $child = $this->getDataGenerator()->create_category(['name' => 'Facultad']);
+        $sums = rollup::course_sums(self::agg(10, 8), self::agg(10, 4));
+        $this->insert_catsnap(0, rollup::zero());
+        $this->insert_catsnap((int) $child->id, $sums);
+
+        $document = institutional_exporter::build(0, (int) $USER->id);
+
+        $keys = array_map(fn(section $section): string => $section->key, $document->sections);
+        $this->assertNotContains('courses', $keys);
+        $this->assertSame('subcategories', $document->mainkey);
+        $this->assertSame('Facultad', $this->section($document, 'subcategories')->rows[0][0]->text);
+    }
+
+    /**
+     * QA 3197: a category with too little data does not print empty sections ("No data" next to
+     * "Too little data"): only the summary, its courses, the policy and the report data.
+     */
+    public function test_few_data_export_leaves_out_empty_sections(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(3, 2), self::agg(3, 2)));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->insert_course_snap($course, ['status' => 'fewstudents']);
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $this->assertSame(
+            ['summary', 'courses', 'policy', 'filtros'],
+            array_map(fn(section $section): string => $section->key, $document->sections)
+        );
+    }
+
+    /**
+     * Reach is the only coloured figure: a heat cell on the course map scale, in the courses and
+     * the subcategories; the change rows are plain text.
+     */
+    public function test_reach_is_the_only_coloured_figure(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $child = $this->getDataGenerator()->create_category(['parent' => $category->id]);
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $this->insert_catsnap((int) $child->id, rollup::course_sums(self::agg(10, 3), self::agg(10, 4)));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->insert_course_snap($course, self::agg(10, 8));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $expected = ['courses' => [3, 80.0], 'subcategories' => [2, 30.0]];
+        foreach ($expected as $key => [$column, $reach]) {
+            $cell = $this->section($document, $key)->rows[0][$column];
+            $this->assertSame(\local_datacurso_heatmap\local\heat_scale::bucket('alcance', $reach), $cell->level, $key);
+        }
+        foreach ($document->sections as $section) {
+            foreach ($section->rows as $row) {
+                foreach ($row as $cell) {
+                    $this->assertNull($cell->positive, 'no figure is coloured as good or bad');
+                }
+            }
+        }
+    }
+
+    /**
+     * The section of a document with a key.
+     *
+     * @param document $document Document.
+     * @param string $key Section key.
+     * @return section
+     */
+    private function section(document $document, string $key): section {
+        foreach ($document->sections as $section) {
+            if ($section->key === $key) {
+                return $section;
+            }
+        }
+        $this->fail("No section $key");
+    }
+
+    /**
+     * The 30-day change in the export is written like the page's card ("+40.0 percentage points
+     * compared with the previous 30 days"), never "pp".
      *
      * Case: MDL-INT-034.
      */
@@ -142,14 +234,40 @@ final class institutional_exporter_test extends \advanced_testcase {
 
         $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
 
-        $trendlabel = get_string('inst:kpi:trend', 'local_datacurso_heatmap');
+        $trendlabel = get_string('export:inst:trend:participation', 'local_datacurso_heatmap');
         $trendrows = array_values(array_filter(
             $document->sections[0]->rows,
             fn(array $row): bool => $row[0]->text === $trendlabel
         ));
         $this->assertCount(1, $trendrows);
         $this->assertStringNotContainsString('pp', $trendrows[0][1]->text);
-        $this->assertSame(get_string('inst:trendpoints', 'local_datacurso_heatmap', '+40.0'), $trendrows[0][1]->text);
+        $points = get_string('inst:trendpoints', 'local_datacurso_heatmap', '+40.0');
+        $this->assertSame(get_string('inst:trend:same', 'local_datacurso_heatmap', $points), $trendrows[0][1]->text);
+    }
+
+    /**
+     * When only some courses have figures in both periods, the change in the download names its
+     * base and both values, like the page.
+     */
+    public function test_summary_trend_names_its_base(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $sums = rollup::add(
+            rollup::course_sums(self::agg(10, 8), self::agg(10, 4)),
+            rollup::course_sums(self::agg(10, 5), ['status' => 'outofperiod'])
+        );
+        $this->insert_catsnap((int) $category->id, $sums);
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $trendlabel = get_string('export:inst:trend:participation', 'local_datacurso_heatmap');
+        $rows = array_column(array_map(fn(array $row): array => [$row[0]->text, $row[1]->text], $document->sections[0]->rows), 1, 0);
+        $expected = get_string('inst:trend:base', 'local_datacurso_heatmap', (object) [
+            'courses' => 1, 'total' => 2, 'prev' => '40.0%', 'last' => '80.0%',
+            'change' => get_string('inst:trendpoints', 'local_datacurso_heatmap', '+40.0'),
+        ]);
+        $this->assertSame($expected, $rows[$trendlabel]);
     }
 
     /**
@@ -196,7 +314,7 @@ final class institutional_exporter_test extends \advanced_testcase {
 
         $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
 
-        $courses = $document->sections[2];
+        $courses = $this->section($document, 'courses');
         $this->assertSame('courses', $courses->key);
         $byname = [];
         foreach ($courses->rows as $row) {
@@ -234,7 +352,7 @@ final class institutional_exporter_test extends \advanced_testcase {
 
         $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
 
-        $names = array_map(fn(array $row): string => $row[0]->text, $document->sections[2]->rows);
+        $names = array_map(fn(array $row): string => $row[0]->text, $this->section($document, 'courses')->rows);
         $this->assertSame(['Alpha (bajo alcance)', 'Zebra (alto alcance)'], $names);
     }
 
@@ -261,7 +379,7 @@ final class institutional_exporter_test extends \advanced_testcase {
 
         $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
 
-        $row = $document->sections[2]->rows[0];
+        $row = $this->section($document, 'courses')->rows[0];
         $this->assertSame('Bajo cohorte', $row[0]->text);
         $this->assertTrue($row[2]->suppressed, 'enrolments must be suppressed once population < current k');
         $this->assertTrue($row[3]->suppressed, 'reach must be suppressed once population < current k');

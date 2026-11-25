@@ -59,7 +59,6 @@ test('standalone card examples do not name a form they do not render', () => {
     const contexts = {
         'exportcard.mustache': ctx => ctx.formid,
         'infobar.mustache': ctx => ctx.mapfilters && ctx.mapfilters.formid,
-        'institutional_sidebar.mustache': ctx => ctx.exportformid,
     };
     for (const [name, formid] of Object.entries(contexts)) {
         const ctx = examplecontext(templates.find(t => t.name === name).source);

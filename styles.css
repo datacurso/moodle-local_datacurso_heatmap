@@ -1959,114 +1959,92 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 }
 
 /*
- * Institutional view (backlog #7, institutional-view task 2.3): a single-column admin report,
- * not the tabbed 3-column course report -- there is no map/sidebar split here, only a policy
- * note, a KPI strip, an optional subtree/trend block and the paginated own-course table.
+ * Institutional view (task 3157): Moodle cards and Report Builder tables in one column. Colour
+ * only on reach, with the heat scale of the course map (--dchm-heat-*, defined on the
+ * .local-datacurso-heatmap wrapper the page carries).
  */
-.local-datacurso-heatmap-institutional-policy {
-    display: flex;
-    align-items: flex-start;
-    gap: .5rem;
+.local-datacurso-heatmap-institutional-header {
+    max-width: 60rem;
 }
 
-.local-datacurso-heatmap-institutional-policy .fa {
-    margin-top: .2rem;
+.local-datacurso-heatmap-institutional-policy summary {
+    color: var(--bs-link-color, #0f6cbf);
+    cursor: pointer;
 }
 
-.local-datacurso-heatmap-institutional-kpis {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    margin: 1rem 0;
+.local-datacurso-heatmap-institutional-policy-body {
+    margin-top: .5rem;
+    padding: .5rem .75rem;
+    border-left: 3px solid var(--dchm-border);
 }
 
-.local-datacurso-heatmap-institutional-kpi {
-    display: flex;
-    flex-direction: column;
-    min-width: 9rem;
-    padding: .75rem 1rem;
-    border: 1px solid var(--bs-border-color, #dee2e6);
-    border-radius: .5rem;
+.local-datacurso-heatmap-institutional-card-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
 }
 
-.local-datacurso-heatmap-institutional-kpi-value {
-    font-size: 1.5rem;
-    font-weight: 600;
+.local-datacurso-heatmap-institutional-card-change {
+    margin-top: .5rem;
+    padding-top: .5rem;
+    border-top: 1px solid var(--dchm-border);
 }
 
-.local-datacurso-heatmap-institutional-kpi-label {
-    font-size: .8rem;
-    color: var(--bs-secondary-color, #6a737b);
+.local-datacurso-heatmap-institutional-bar {
+    height: .5rem;
+    margin: .5rem 0 .25rem;
+    border-radius: .25rem;
+    background: var(--dchm-row-hover);
+    overflow: hidden;
 }
 
-.local-datacurso-heatmap-institutional-trend ul {
-    list-style: none;
-    padding-left: 0;
-    margin-bottom: 1rem;
+.local-datacurso-heatmap-institutional-bar span {
+    display: block;
+    height: 100%;
 }
 
-.local-datacurso-heatmap-institutional-legend {
-    display: flex;
-    flex-direction: column;
-    gap: .25rem;
-    margin-bottom: 1rem;
-}
-
-.local-datacurso-heatmap-institutional-legend-item {
-    font-size: .8rem;
-    padding: .25rem .5rem;
-    border-radius: .375rem;
-    background: var(--bs-tertiary-bg, #f1f3f5);
-}
-
-.local-datacurso-heatmap-institutional-children ul {
-    list-style: none;
-    padding-left: 0;
-}
-
-.local-datacurso-heatmap-institutional-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .5rem;
-    margin-bottom: .75rem;
-}
-
-.local-datacurso-heatmap-institutional-filters-label {
-    font-weight: 600;
-    margin-right: .25rem;
-}
-
-.local-datacurso-heatmap-institutional-filter {
-    padding: .15rem .6rem;
+.local-datacurso-heatmap-institutional-reach {
+    display: inline-block;
+    min-width: 4rem;
+    padding: .1rem .5rem;
     border-radius: 1rem;
-    border: 1px solid var(--bs-border-color, #dee2e6);
-    text-decoration: none;
+    font-weight: 600;
+    text-align: center;
 }
 
-.local-datacurso-heatmap-institutional-filter.active {
-    background: var(--bs-primary, #0f6cbf);
-    color: #fff;
-    border-color: var(--bs-primary, #0f6cbf);
+.local-datacurso-heatmap-institutional-bar span[data-bucket="1"],
+.local-datacurso-heatmap-institutional-reach[data-bucket="1"] {
+    background: var(--dchm-heat-1);
+    color: var(--dchm-heat-1-text);
+}
+.local-datacurso-heatmap-institutional-bar span[data-bucket="2"],
+.local-datacurso-heatmap-institutional-reach[data-bucket="2"] {
+    background: var(--dchm-heat-2);
+    color: var(--dchm-heat-2-text);
+}
+.local-datacurso-heatmap-institutional-bar span[data-bucket="3"],
+.local-datacurso-heatmap-institutional-reach[data-bucket="3"] {
+    background: var(--dchm-heat-3);
+    color: var(--dchm-heat-3-text);
+}
+.local-datacurso-heatmap-institutional-bar span[data-bucket="4"],
+.local-datacurso-heatmap-institutional-reach[data-bucket="4"] {
+    background: var(--dchm-heat-4);
+    color: var(--dchm-heat-4-text);
+}
+.local-datacurso-heatmap-institutional-bar span[data-bucket="5"],
+.local-datacurso-heatmap-institutional-reach[data-bucket="5"] {
+    background: var(--dchm-heat-5);
+    color: var(--dchm-heat-5-text);
+}
+.local-datacurso-heatmap-institutional-bar span[data-bucket="6"],
+.local-datacurso-heatmap-institutional-reach[data-bucket="6"] {
+    background: var(--dchm-heat-6);
+    color: var(--dchm-heat-6-text);
 }
 
-.local-datacurso-heatmap-institutional-pagination {
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    margin-top: .75rem;
-}
-
-[data-bs-theme="dark"] .local-datacurso-heatmap-institutional-kpi {
-    border-color: var(--bs-border-color, #495057);
-}
-
-[data-bs-theme="dark"] .local-datacurso-heatmap-institutional-legend-item {
-    background: var(--bs-tertiary-bg, #343a40);
-}
-
-[data-bs-theme="dark"] .local-datacurso-heatmap-institutional-filter {
-    border-color: var(--bs-border-color, #495057);
+.local-datacurso-heatmap-institutional-legend .local-datacurso-heatmap-legend {
+    max-width: 36rem;
 }
 
 .local-datacurso-heatmap-availability-pickerfield + .local-datacurso-heatmap-availability-pickerfield {

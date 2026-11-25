@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\local\ai;
 
 use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\institutional\course_list;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\output\institutional_page;
@@ -32,6 +33,9 @@ use local_datacurso_heatmap\output\institutional_page;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class institutional_tool {
+    /** @var int Courses listed at most (the rest are counted and flagged as truncated). */
+    private const COURSES = 50;
+
     /**
      * Build the institutional answer.
      *
@@ -50,12 +54,12 @@ final class institutional_tool {
         ai_access::require_institutional();
         $category = \core_course_category::get($categoryid, MUST_EXIST, true);
 
-        $page = new institutional_page($category, (int) $USER->id, 0, $status);
+        $page = new institutional_page($category, (int) $USER->id);
         $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
         $data = $page->export_for_template($renderer);
         $result = self::base($data);
         if ($result['enabled'] && !$result['pending']) {
-            $result = self::figures($category, $data, $result);
+            $result = self::figures($category, $data, $result, $status);
         }
         return $result;
     }
@@ -89,7 +93,7 @@ final class institutional_tool {
             'fewdata' => !empty($data['fewdata']),
             'minsize' => config::min_cohort_size(),
             'freshness' => (string) ($data['freshnesstext'] ?? ''),
-            'statusfilter' => (string) $data['statusfilter'],
+            'statusfilter' => '',
             'message' => $message,
             'notices' => $notices,
             'kpis' => self::kpis(null),
@@ -108,20 +112,28 @@ final class institutional_tool {
      * @param \core_course_category $category Category.
      * @param array $data {@see institutional_page::export_for_template()} result.
      * @param array $result Answer without figures.
+     * @param string $status Course status filter, '' for every course.
      * @return array
      */
-    private static function figures(\core_course_category $category, array $data, array $result): array {
+    private static function figures(\core_course_category $category, array $data, array $result, string $status): array {
         global $USER;
+        $k = config::min_cohort_size();
         $subtree = rollup::subtree($category, (int) $USER->id);
         if ($subtree !== null) {
-            $kpis = rollup::kpis($subtree['total'], config::min_cohort_size());
+            $kpis = rollup::kpis($subtree['total'], $k);
             $result['kpis'] = self::kpis($kpis);
             $result['statuscounts'] = self::status_counts($kpis['counts']);
             $result['coldbymodule'] = self::cold_by_module($kpis['bymod']);
+            $result['subcategories'] = array_map(
+                fn(array $child): array => self::subcategory($child, rollup::kpis($child['sums'], $k)),
+                $subtree['children']
+            );
         }
-        $result['subcategories'] = array_map([self::class, 'subcategory'], $data['children'] ?? []);
-        $result['courses'] = array_map([self::class, 'course'], $data['courses'] ?? []);
-        $total = (int) ($data['pagination']['total'] ?? 0);
+        $status = in_array($status, course_stats::STATUSES, true) ? $status : '';
+        $result['statusfilter'] = $status;
+        $courses = course_list::page((int) $category->id, $k, 0, self::COURSES, $status);
+        $result['courses'] = array_map([self::class, 'course'], $courses['rows']);
+        $total = $courses['total'];
         $result['coursestotal'] = $total;
         $result['truncated'] = $total > count($result['courses']);
         if ($result['fewdata']) {
@@ -191,11 +203,11 @@ final class institutional_tool {
     /**
      * One direct subcategory.
      *
-     * @param array $child Subcategory row of the page.
+     * @param array $child Subcategory of {@see rollup::subtree()} (id, name).
+     * @param array $kpis Its {@see rollup::kpis()}.
      * @return array
      */
-    private static function subcategory(array $child): array {
-        $kpis = $child['kpis'];
+    private static function subcategory(array $child, array $kpis): array {
         return [
             'id' => (int) $child['id'],
             'name' => (string) $child['name'],
@@ -209,7 +221,7 @@ final class institutional_tool {
     /**
      * One course of the category, numbers only when it reaches the minimum group size.
      *
-     * @param array $row Course row of the page.
+     * @param array $row Course row of {@see course_list::row()}.
      * @return array
      */
     private static function course(array $row): array {

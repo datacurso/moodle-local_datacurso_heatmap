@@ -32,22 +32,36 @@ Feature: The category manager reads the institutional view
       | user     | course | activity | views | seconds | daysago |
       | student1 | BUSY   |          | 1     | 60      | 2       |
 
-  @MDL-E2E-010 @MDL-INT-033 @MDL-INT-034 @MDL-INT-057
+  @MDL-E2E-010 @MDL-INT-033 @MDL-INT-034 @MDL-INT-057 @javascript
   Scenario: The first visit calculates the view, then it lists the states and filters them
     Given I am on the "FAC" "local_datacurso_heatmap > Institutional view" page logged in as "manager1"
     And I should see "Calculating…"
     When I run all adhoc tasks
     And I am on the "FAC" "local_datacurso_heatmap > Institutional view" page
-    Then I should see "Department"
-    And I should see "Busy course"
-    And I should see "Quiet course"
-    And I should see "This view does not rank teachers or compare people"
+    Then I should see "Department" in the "[data-region='institutional-subcategories']" "css_element"
+    And I should see "Busy course" in the "[data-region='institutional-courses']" "css_element"
+    And I should see "Quiet course" in the "[data-region='institutional-courses']" "css_element"
     And I should not see "Theo Teacher"
     And I should not see "Stu One"
-    # Quiet course has no enrolled students: the legend calls that "No students".
-    And I click on "No students" "link"
-    And I should see "Quiet course"
-    And I should not see "Busy course"
+    And I click on "How this view is calculated" "text"
+    And I should see "This view does not rank teachers or compare people"
+    # Quiet course has no enrolled students: the policy calls that "No students".
+    And I click on "Filters" "button" in the "[data-region='institutional-courses']" "css_element"
+    And I set the following fields in the "Status" "core_reportbuilder > Filter" to these values:
+      | Status operator | Is equal to     |
+      | Status value    | No students (1) |
+    And I click on "Apply" "button" in the "[data-region='institutional-courses'] [data-region='report-filters']" "css_element"
+    And I should see "Quiet course" in the "[data-region='institutional-courses']" "css_element"
+    And I should not see "Busy course" in the "[data-region='institutional-courses']" "css_element"
+
+  @MDL-E2E-010 @MDL-INT-033 @javascript
+  Scenario: The manager opens the report of a course from the course table
+    Given I am on the "FAC" "local_datacurso_heatmap > Institutional view" page logged in as "manager1"
+    And I run all adhoc tasks
+    And I am on the "FAC" "local_datacurso_heatmap > Institutional view" page
+    When I click on "View report" "link" in the "Busy course" "table_row"
+    Then I should see "Busy course"
+    And I should not see "Department"
 
   @MDL-E2E-010 @MDL-INT-033
   Scenario: A teacher cannot open the institutional view of the category

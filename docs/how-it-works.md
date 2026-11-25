@@ -142,7 +142,7 @@ For a category and everything below it, the view shows:
 - mean reach: the average, over those courses, of each course's share of students who were active,
 - courses without activity, and cold activities with their share of all activities and a breakdown by activity type,
 - a 30-day trend against the previous 30 days, for courses present in both periods, plus how many courses entered and left,
-- one row per subcategory, and a list of the category's own courses (50 per page, sorted by name, with a status filter).
+- the subcategories (20 per page) and the category's own courses (50 per page) as Moodle report tables (Report Builder system reports), sorted by name only, with filters by name and, for courses, by status. The figures are stored as JSON, so no column other than the name can be sorted, which also keeps the view from ranking courses.
 
 Each course gets one status per 30-day window, the first that applies:
 
@@ -224,7 +224,7 @@ In a course where the heatmap is off: the tracker is not loaded, anything sent i
 
 Each tab of the course report can be downloaded as Excel (`.xlsx`) or PDF, with the same filters as the screen. The Excel file is one sheet with the main table first and the other tables below it; the PDF titles and table headers use the site theme's colour. Both include the report details: the period, group, grade level, data age (the same text as the status card), the minimum group size, the consent note when there is one, the name of the user who exported it and the date. A download never calculates anything: if a view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
 
-The institutional view can also be downloaded as Excel or PDF, for the category being viewed or the whole site, under the same permission. It is logged as an `institutional_exported` event.
+The institutional view can also be downloaded as Excel or PDF, for the category being viewed or the whole site, under the same permission. The Excel sheet starts with the courses of the category (the subcategories when it has no courses of its own, as the whole site) and the PDF runs from the summary to the detail on as few pages as it needs, leaving out empty sections. It is logged as an `institutional_exported` event. The courses table also offers Moodle's own table download (CSV, Excel and other formats); that download is not logged as `institutional_exported`.
 
 ## The weekly summary
 

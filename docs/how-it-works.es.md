@@ -142,7 +142,7 @@ Para una categoría y todo lo que tiene debajo, la vista muestra:
 - alcance medio: el promedio, sobre esos cursos, de la proporción de estudiantes activos de cada curso,
 - cursos sin actividad, y actividades frías con su proporción sobre el total de actividades y un desglose por tipo de actividad,
 - una tendencia de 30 días contra los 30 días anteriores, para los cursos presentes en los dos períodos, más cuántos cursos entraron y salieron,
-- una fila por subcategoría, y una lista de los cursos propios de la categoría (50 por página, ordenados por nombre, con un filtro por estado).
+- las subcategorías (20 por página) y los cursos propios de la categoría (50 por página) como tablas de informes de Moodle (informes de sistema del generador de informes), ordenadas solo por nombre, con filtros por nombre y, en los cursos, por estado. Las cifras se guardan en JSON, así que ninguna columna salvo el nombre se puede ordenar, lo que también evita que la vista clasifique cursos.
 
 Cada curso recibe un estado por cada ventana de 30 días, el primero que corresponda:
 
@@ -224,7 +224,7 @@ En un curso donde el mapa de calor está apagado: el tracker no se carga, lo que
 
 Cada pestaña del reporte del curso se puede descargar en Excel (`.xlsx`) o PDF, con los mismos filtros que la pantalla. El Excel es una sola hoja con la tabla principal primero y las demás tablas debajo; los títulos y encabezados de las tablas del PDF usan el color del tema del sitio. Los dos incluyen los datos del reporte: el período, el grupo, el nivel de calificación, la antigüedad de los datos (el mismo texto de la tarjeta de estado), el tamaño mínimo de grupo, la nota de consentimiento si la hay, el nombre de quien exportó y la fecha. Una descarga nunca calcula nada: si una vista todavía se está preparando, se vuelve al reporte con un mensaje para intentarlo de nuevo en un momento. Cada descarga queda registrada como un evento `report_exported`.
 
-La vista institucional también se puede descargar en Excel o PDF, para la categoría que se está viendo o para todo el sitio, con el mismo permiso. Queda registrada como un evento `institutional_exported`.
+La vista institucional también se puede descargar en Excel o PDF, para la categoría que se está viendo o para todo el sitio, con el mismo permiso. La hoja de Excel empieza con los cursos de la categoría (con las subcategorías cuando no tiene cursos propios, como todo el sitio) y el PDF va del resumen al detalle en las páginas que necesita, sin secciones vacías. Queda registrada como un evento `institutional_exported`. La tabla de cursos ofrece además la descarga propia de Moodle (CSV, Excel y otros formatos); esa descarga no queda registrada como `institutional_exported`.
 
 ## El resumen semanal
 
