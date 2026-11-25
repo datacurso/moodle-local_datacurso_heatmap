@@ -192,6 +192,35 @@ final class course_stats {
     }
 
     /**
+     * One SQL CASE expression giving the {@see self::quick_payload()} status of every course, for a
+     * query that lists many courses at once (the Report Builder course table): tracking off,
+     * out of the window's period, with students (no activity) or without. Every parameter is
+     * renamed with $paramname, so two copies in one query never clash.
+     *
+     * @param array $window Half-open window.
+     *      Shape: array{start:int,end:int}.
+     * @param string $alias Course table alias.
+     * @param callable $paramname Returns a new unique parameter name (Report Builder's
+     *      {@see \core_reportbuilder\local\helpers\database::generate_param_name()}).
+     * @return array{0:string,1:array} [CASE expression, named params].
+     */
+    public static function status_case_sql(array $window, string $alias, callable $paramname): array {
+        [$avsql, $params] = availability::sql_filter("$alias.id", 'instquick');
+        [$studentssql, $studentsparams] = population::has_students_sql($alias);
+        $sql = "CASE WHEN NOT ($avsql) THEN 'notracked'"
+            . " WHEN NOT ($alias.visible = 1 AND $alias.startdate < :instquickend"
+            . " AND ($alias.enddate = 0 OR $alias.enddate >= :instquickstart)) THEN 'outofperiod'"
+            . " WHEN $studentssql THEN 'noactivity'"
+            . " ELSE 'nostudents' END";
+        $params += ['instquickend' => $window['end'], 'instquickstart' => $window['start']] + $studentsparams;
+        $names = [];
+        $rename = function (string $name) use (&$names, $paramname): string {
+            return $names[$name] ??= $paramname();
+        };
+        return \core_reportbuilder\local\helpers\database::sql_replace_parameters($sql, $params, $rename);
+    }
+
+    /**
      * SQL matching the courses the builder computes: tracked, with daily data in the 60-day
      * range covering prev30 and last30.
      *

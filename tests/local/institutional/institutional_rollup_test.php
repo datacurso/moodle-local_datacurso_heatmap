@@ -155,6 +155,29 @@ final class institutional_rollup_test extends \advanced_testcase {
     }
 
     /**
+     * The trend carries the earlier and the current value of the comparable courses, so the page
+     * can say "in 1 of 2 courses: from 40 % to 80 %" instead of a bare difference next to a figure
+     * of another base.
+     */
+    public function test_trend_carries_both_values_of_the_comparable_courses(): void {
+        $matched = rollup::course_sums(self::agg(10, 8, 1), self::agg(10, 4, 3));
+        $entering = rollup::course_sums(self::agg(100, 100), ['status' => 'outofperiod']);
+
+        $kpis = rollup::kpis(rollup::add($matched, $entering), 5);
+
+        $this->assertSame(2, $kpis['aggregable']);
+        $this->assertSame(1, $kpis['trend']['courses']);
+        $this->assertSame(80.0, $kpis['trend']['participationlast']);
+        $this->assertSame(40.0, $kpis['trend']['participationprev']);
+        $this->assertSame(80.0, $kpis['trend']['meanreachlast']);
+        $this->assertSame(40.0, $kpis['trend']['meanreachprev']);
+        $this->assertSame(0, $kpis['trend']['noactivitylast']);
+        $this->assertSame(0, $kpis['trend']['noactivityprev']);
+        $this->assertSame(1, $kpis['trend']['coldlast']);
+        $this->assertSame(3, $kpis['trend']['coldprev']);
+    }
+
+    /**
      * No matched course, or a matched set under k: no trend at all.
      *
      * Case: MDL-UNIT-037.
