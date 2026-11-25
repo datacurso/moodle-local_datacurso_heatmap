@@ -431,9 +431,9 @@ Managers (`local/datacurso_heatmap:viewinstitutional`) get an aggregated view pe
 
    ![Institutional view in Site administration > Reports](__docs/images/institutional-admin-link.png)
 
-2. The page shows participation, mean reach, courses without activity, cold activities and a 30-day trend, then the subcategories and the courses of the category with their status.
-3. Use **Filter by status** to list only courses in one status, for example **Active**.
-4. Download the view with **Excel** or **PDF** in the **Download** card. The legend on the right explains each status.
+2. Under the title, a line gives the period and the data age, and **How this view is calculated** opens the policy and the meaning of each status. Four cards show participation, mean reach, courses with no activity and cold activities. Each card says its 30-day change; when only some courses have data in both periods, it names them and gives both values, for example "In 2 of 12 courses with data in both periods: from 100% to 7.1% (−92.9 percentage points)".
+3. The subcategories and the courses of the category are Moodle report tables: sorted by name only, with paging and a **Filters** button above each table. In the courses table, filter by name or by status, for example **Active**; each status option shows how many courses have it. **View report** opens the report of a course for whoever can read it. Only reach is coloured, with the scale of the course map.
+4. **Download** (top right) gives the plugin's Excel (one sheet, courses first) and PDF (from the summary to the detail, in the theme colour). The courses table also has Moodle's own download (CSV, Excel and other formats) under it.
 
 ![Institutional view of a category](__docs/images/institutional-view.png)
 

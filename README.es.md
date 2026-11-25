@@ -431,9 +431,9 @@ Los gestores (`local/datacurso_heatmap:viewinstitutional`) tienen una vista agre
 
    ![Vista institucional en Administración del sitio > Informes](__docs/images/institutional-admin-link-es.png)
 
-2. La página muestra la participación, el alcance medio, los cursos sin actividad, las actividades frías y una tendencia de 30 días; después, las subcategorías y los cursos de la categoría con su estado.
-3. Use **Filtrar por estado** para listar solo los cursos de un estado, por ejemplo **Activo**.
-4. Descargue la vista con **Excel** o **PDF** en la tarjeta **Descargar**. La leyenda de la derecha explica cada estado.
+2. Debajo del título, una línea indica el período y la antigüedad de los datos, y **Cómo se calcula esta vista** abre la política y el significado de cada estado. Cuatro tarjetas muestran la participación, el alcance promedio, los cursos sin actividad y las actividades frías. Cada tarjeta indica su cambio de 30 días; cuando solo algunos cursos tienen datos en los dos períodos, los nombra y da los dos valores, por ejemplo "En 2 de 12 cursos con datos en ambos periodos: de 100 % a 7,1 % (−92,9 puntos porcentuales)".
+3. Las subcategorías y los cursos de la categoría son tablas de informes de Moodle: ordenadas solo por nombre, con paginación y un botón **Filtros** arriba de cada tabla. En la tabla de cursos se filtra por nombre o por estado, por ejemplo **Activo**; cada opción de estado indica cuántos cursos lo tienen. **Ver reporte** abre el reporte de un curso para quien puede leerlo. Solo el alcance lleva color, con la escala del mapa del curso.
+4. **Descargar** (arriba a la derecha) da el Excel del plugin (una hoja, los cursos primero) y el PDF (del resumen al detalle, con el color del tema). La tabla de cursos tiene además la descarga propia de Moodle (CSV, Excel y otros formatos) debajo.
 
 ![Vista institucional de una categoría](__docs/images/institutional-view-es.png)
 
