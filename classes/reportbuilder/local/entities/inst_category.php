@@ -92,7 +92,8 @@ final class inst_category extends base {
      */
     public function initialise(): base {
         $category = $this->get_table_alias('course_categories');
-        $this->add_column((new column('name', new lang_string('inst:col:name', 'local_datacurso_heatmap'), $this->get_entity_name()))
+        $title = new lang_string('inst:col:name', 'local_datacurso_heatmap');
+        $this->add_column((new column('name', $title, $this->get_entity_name()))
             ->set_type(column::TYPE_TEXT)
             ->add_field("{$category}.name")
             ->add_field("{$category}.id", 'categoryid')

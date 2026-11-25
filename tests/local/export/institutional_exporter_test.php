@@ -262,7 +262,8 @@ final class institutional_exporter_test extends \advanced_testcase {
         $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
 
         $trendlabel = get_string('export:inst:trend:participation', 'local_datacurso_heatmap');
-        $rows = array_column(array_map(fn(array $row): array => [$row[0]->text, $row[1]->text], $document->sections[0]->rows), 1, 0);
+        $pairs = array_map(fn(array $row): array => [$row[0]->text, $row[1]->text], $document->sections[0]->rows);
+        $rows = array_column($pairs, 1, 0);
         $expected = get_string('inst:trend:base', 'local_datacurso_heatmap', (object) [
             'courses' => 1, 'total' => 2, 'prev' => '40.0%', 'last' => '80.0%',
             'change' => get_string('inst:trendpoints', 'local_datacurso_heatmap', '+40.0'),
