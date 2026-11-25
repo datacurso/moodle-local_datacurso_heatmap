@@ -1,0 +1,437 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace local_datacurso_heatmap\local\export;
+
+/**
+ * {@see tab_story} turns the context each course tab already computed into short sentences, from
+ * the general to the detail, without reading the database and without naming any student.
+ *
+ * @package local_datacurso_heatmap
+ * @copyright 2026 DataCurso
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \local_datacurso_heatmap\local\export\tab_story
+ * @covers \local_datacurso_heatmap\local\export\map_story
+ * @covers \local_datacurso_heatmap\local\export\calendar_story
+ * @covers \local_datacurso_heatmap\local\export\compare_story
+ * @covers \local_datacurso_heatmap\local\export\findings_story
+ * @covers \local_datacurso_heatmap\local\export\story
+ * @covers \local_datacurso_heatmap\local\export\story_point
+ */
+final class tab_story_test extends \advanced_testcase {
+    /** @var string Component. */
+    private const COMPONENT = 'local_datacurso_heatmap';
+
+    /**
+     * One activity of the map context, with its reach entry.
+     *
+     * @param string $name Activity name.
+     * @param ?int $reach Reach in percent, or null for no data.
+     * @return array
+     */
+    private static function cm(string $name, ?int $reach): array {
+        $entry = ['name' => 'alcance', 'nodata' => true, 'value' => 0, 'display' => '—', 'levelbucket' => 0];
+        if ($reach !== null) {
+            $entry = ['name' => 'alcance', 'nodata' => false, 'value' => $reach, 'display' => $reach . '%', 'levelbucket' => 3];
+        }
+        return ['iscm' => true, 'issection' => false, 'name' => $name, 'metrics' => [$entry]];
+    }
+
+    /**
+     * A map context with the given sections.
+     *
+     * @param array $sections Sections, each {name, children}.
+     * @return array
+     */
+    private static function map_ctx(array $sections): array {
+        return [
+            'suppressed' => false,
+            'currentmetric' => 'alcance',
+            'legendunit' => get_string('unitlabel:alcance', self::COMPONENT),
+            'sections' => $sections,
+            'singlecm' => null,
+        ];
+    }
+
+    /**
+     * Every sentence of a story, overview then details.
+     *
+     * @param story $story Story.
+     * @return string[]
+     */
+    private static function lines(story $story): array {
+        $points = array_merge($story->overview, $story->details);
+        return array_map(fn(story_point $point): string => trim($point->figure . ' ' . $point->text), $points);
+    }
+
+    /**
+     * The last point of a list.
+     *
+     * @param story_point[] $points Points.
+     * @return story_point
+     */
+    private static function last(array $points): story_point {
+        return $points[array_key_last($points)];
+    }
+
+    public function test_map_counts_activities_with_data_and_names_highest_and_lowest(): void {
+        $ctx = self::map_ctx([
+            ['name' => 'Unit 1', 'children' => [self::cm('Forum A', 80), self::cm('Page B', null), self::cm('Quiz C', 20)]],
+            ['name' => 'Unit 2', 'children' => [self::cm('Page D', 55), self::cm('Page E', null)]],
+        ]);
+
+        $story = tab_story::map($ctx);
+
+        $this->assertSame(get_string('tab:map', self::COMPONENT), $story->heading);
+        $this->assertFalse($story->is_empty_state());
+        $outof = get_string('export:story:outof', self::COMPONENT, (object) ['count' => 3, 'total' => 5]);
+        $this->assertSame($outof, $story->overview[0]->figure);
+        $this->assertSame('80%', $story->overview[2]->figure);
+        $this->assertStringContainsString('Forum A', $story->overview[2]->text);
+        $this->assertSame('20%', $story->overview[3]->figure);
+        $this->assertStringContainsString('Quiz C', $story->overview[3]->text);
+        $this->assertSame('2', $story->overview[4]->figure, 'two activities without data');
+        $this->assertCount(2, $story->details, 'one sentence per section');
+        $this->assertStringStartsWith('Unit 1:', $story->details[0]->text);
+        $this->assertStringContainsString('Forum A', $story->details[0]->text);
+    }
+
+    public function test_map_tie_is_resolved_by_course_order(): void {
+        $ctx = self::map_ctx([
+            ['name' => 'Unit 1', 'children' => [self::cm('First', 50), self::cm('Second', 50), self::cm('Low', 10)]],
+        ]);
+
+        $story = tab_story::map($ctx);
+
+        $this->assertStringContainsString('First', $story->overview[2]->text);
+        $this->assertStringNotContainsString('Second', $story->overview[2]->text);
+    }
+
+    public function test_map_nested_subsection_counts_into_its_section(): void {
+        $nested = ['iscm' => false, 'issection' => true, 'name' => 'Sub', 'children' => [self::cm('Deep', 90)]];
+        $ctx = self::map_ctx([['name' => 'Unit 1', 'children' => [self::cm('Top', 10), $nested]]]);
+
+        $story = tab_story::map($ctx);
+
+        $this->assertCount(1, $story->details);
+        $this->assertStringContainsString('Deep', $story->details[0]->text);
+        $this->assertStringContainsString('90%', $story->details[0]->text);
+    }
+
+    public function test_map_lists_twelve_sections_then_the_rest_as_a_count(): void {
+        $sections = [];
+        for ($i = 1; $i <= 15; $i++) {
+            $sections[] = ['name' => 'Unit ' . $i, 'children' => [self::cm('Page ' . $i, $i)]];
+        }
+
+        $story = tab_story::map(self::map_ctx($sections));
+
+        $this->assertCount(tab_story::MAX_DETAILS + 1, $story->details);
+        $this->assertSame(get_string('export:story:more', self::COMPONENT, 3), self::last($story->details)->text);
+    }
+
+    public function test_map_section_without_data_says_so(): void {
+        $ctx = self::map_ctx([
+            ['name' => 'Unit 1', 'children' => [self::cm('Page A', 40)]],
+            ['name' => 'Unit 2', 'children' => [self::cm('Page B', null)]],
+        ]);
+
+        $story = tab_story::map($ctx);
+
+        $this->assertSame(get_string('export:story:map:sectionempty', self::COMPONENT, 'Unit 2'), $story->details[1]->text);
+    }
+
+    public function test_map_single_activity_names_only_the_highest(): void {
+        $ctx = self::map_ctx([['name' => 'Unit 1', 'children' => [self::cm('Only', 70)]]]);
+
+        $story = tab_story::map($ctx);
+
+        $figures = array_map(fn(story_point $point): string => $point->figure, $story->overview);
+        $this->assertSame(['1 of 1', '', '70%'], $figures, 'no lowest and no "without data" sentence');
+    }
+
+    public function test_map_single_activity_course_reads_its_singlecm(): void {
+        $ctx = self::map_ctx([]);
+        $ctx['singlecm'] = self::cm('Lone page', 65);
+
+        $story = tab_story::map($ctx);
+
+        $this->assertStringContainsString('Lone page', $story->overview[2]->text);
+        $this->assertSame([], $story->details);
+    }
+
+    public function test_map_suppressed_group_is_one_sentence_without_figures(): void {
+        $ctx = self::map_ctx([['name' => 'Unit 1', 'children' => [self::cm('Student Alice Doe', 80)]]]);
+        $ctx['suppressed'] = true;
+
+        $story = tab_story::map($ctx);
+
+        $this->assertTrue($story->is_empty_state());
+        $expected = get_string('suppressedcohort', self::COMPONENT, \local_datacurso_heatmap\local\config::min_cohort_size());
+        $this->assertSame([$expected], self::lines($story));
+        $this->assertSame([], $story->details);
+    }
+
+    public function test_map_without_activities_says_no_data(): void {
+        $story = tab_story::map(self::map_ctx([]));
+
+        $this->assertTrue($story->is_empty_state());
+        $this->assertSame([get_string('nodata', self::COMPONENT)], self::lines($story));
+    }
+
+    /**
+     * A raw calendar grid and its context rows: one row per day, counts by hour.
+     *
+     * @param array $days Each [date, dow, [hour => count]].
+     * @return array{0: array, 1: array} [context, raw grid].
+     */
+    private static function calendar_input(array $days): array {
+        $grid = [];
+        $rows = [];
+        foreach ($days as [$date, $dow, $counts]) {
+            $cells = [];
+            for ($hour = 0; $hour < 24; $hour++) {
+                $cells[] = ['hour' => $hour, 'nodata' => false, 'count' => $counts[$hour] ?? 0];
+            }
+            $grid[] = ['date' => $date, 'dow' => $dow, 'cells' => $cells];
+            $rows[] = ['dayname' => 'Day ' . $date, 'cells' => []];
+        }
+        $ctx = ['available' => true, 'suppressed' => false, 'rows' => $rows];
+        return [$ctx, ['available' => true, 'suppressed' => false, 'grid' => $grid]];
+    }
+
+    public function test_calendar_names_the_busiest_hour_day_and_idle_days(): void {
+        [$ctx, $grid] = self::calendar_input([
+            ['2026-11-16', 1, [10 => 4, 18 => 2]],
+            ['2026-11-17', 2, [10 => 9, 11 => 9, 18 => 1]],
+            ['2026-11-18', 3, []],
+        ]);
+        $trend = ['available' => true, 'suppressed' => false, 'days' => [
+            ['date' => '2026-11-16', 'count' => 5],
+            ['date' => '2026-11-17', 'count' => 11],
+            ['date' => '2026-11-18', 'count' => 0],
+        ]];
+
+        $story = tab_story::calendar($ctx, $grid, $trend, false);
+
+        $this->assertSame(get_string('tab:calendar', self::COMPONENT), $story->heading);
+        $this->assertSame('9', $story->overview[0]->figure);
+        $this->assertStringContainsString('Day 2026-11-17', $story->overview[0]->text);
+        $this->assertStringContainsString('10:00', $story->overview[0]->text, 'the first of two tied hours');
+        $this->assertSame('11', $story->overview[1]->figure);
+        $this->assertSame('1', $story->overview[2]->figure, 'one day without activity');
+        // Busiest hours: 10 (13), 11 (9), 18 (3); then the quietest weekday among the present ones.
+        $this->assertStringContainsString('10:00', $story->details[0]->text);
+        $this->assertStringContainsString('13', $story->details[0]->text);
+        $this->assertStringContainsString('11:00', $story->details[1]->text);
+        $this->assertStringContainsString('18:00', $story->details[2]->text);
+        $this->assertStringContainsString(get_string('wednesday', 'calendar'), $story->details[3]->text);
+    }
+
+    public function test_calendar_last_hour_ends_at_midnight(): void {
+        [$ctx, $grid] = self::calendar_input([['2026-11-16', 1, [23 => 3]]]);
+
+        $story = tab_story::calendar($ctx, $grid, null, false);
+
+        $this->assertStringContainsString('24:00', $story->overview[0]->text);
+        $this->assertCount(1, $story->overview, 'no trend sentence without a trend; no idle days');
+    }
+
+    public function test_calendar_without_any_activity_says_so(): void {
+        [$ctx, $grid] = self::calendar_input([['2026-11-16', 1, []]]);
+
+        $story = tab_story::calendar($ctx, $grid, null, false);
+
+        $this->assertTrue($story->is_empty_state());
+        $this->assertSame([get_string('export:story:calendar:none', self::COMPONENT)], self::lines($story));
+    }
+
+    public function test_calendar_suppressed_or_noaccess_is_one_sentence(): void {
+        [$ctx, $grid] = self::calendar_input([['2026-11-16', 1, [9 => 7]]]);
+        $suppressed = ['available' => true, 'suppressed' => true, 'rows' => []];
+
+        $story = tab_story::calendar($suppressed, $grid, null, false);
+        $min = \local_datacurso_heatmap\local\config::min_cohort_size();
+        $this->assertSame([get_string('calendar:suppressed', self::COMPONENT, $min)], self::lines($story));
+        $this->assertTrue($story->is_empty_state());
+
+        $story = tab_story::calendar($ctx, $grid, null, true);
+        $this->assertSame([get_string('calendar:unavailable', self::COMPONENT)], self::lines($story));
+
+        $story = tab_story::calendar(['available' => false], null, null, false);
+        $this->assertSame([get_string('calendar:unavailable', self::COMPONENT)], self::lines($story));
+    }
+
+    /**
+     * A compare context row.
+     *
+     * @param string $name Activity name.
+     * @param float $delta Reach change in points.
+     * @return array
+     */
+    private static function compare_row(string $name, float $delta): array {
+        return ['name' => $name, 'sectionname' => 'S', 'deltareachpp' => $delta, 'deltadisplay' => 'change ' . $delta];
+    }
+
+    /**
+     * A compare context with the given rows.
+     *
+     * @param array $rows Rows.
+     * @return array
+     */
+    private static function compare_ctx(array $rows): array {
+        return [
+            'suppressed' => false,
+            'suppressedmessage' => '',
+            'rows' => $rows,
+            'kpi' => [
+                'avgreachbefore' => 39,
+                'avgreachafter' => 54,
+                'avgreachchange' => ['deltadisplay' => 'from 39% to 54% (+15 points, +38%)'],
+                'avgtimebefore' => '2 mins',
+                'avgtimeafter' => '3 mins',
+                'bigdropcount' => 2,
+            ],
+        ];
+    }
+
+    public function test_compare_summarises_the_kpis_and_the_biggest_moves(): void {
+        $ctx = self::compare_ctx([
+            self::compare_row('Drop 30', -30), self::compare_row('Drop 25', -25), self::compare_row('Drop 5', -5),
+            self::compare_row('Drop 1', -1), self::compare_row('Flat', 0), self::compare_row('Up 4', 4),
+            self::compare_row('Up 40', 40),
+        ]);
+
+        $story = tab_story::compare($ctx, false);
+
+        $this->assertSame(get_string('tab:compare', self::COMPONENT), $story->heading);
+        $this->assertSame('from 39% to 54% (+15 points, +38%)', $story->overview[0]->figure);
+        $this->assertSame(get_string('export:story:fromto', self::COMPONENT, (object) [
+            'before' => '2 mins', 'after' => '3 mins',
+        ]), $story->overview[1]->figure);
+        $this->assertSame('2', $story->overview[2]->figure);
+        $lines = array_map(fn(story_point $point): string => $point->text, $story->details);
+        $this->assertSame([
+            get_string('export:story:compare:down', self::COMPONENT, (object) ['name' => 'Drop 30', 'change' => 'change -30']),
+            get_string('export:story:compare:down', self::COMPONENT, (object) ['name' => 'Drop 25', 'change' => 'change -25']),
+            get_string('export:story:compare:down', self::COMPONENT, (object) ['name' => 'Drop 5', 'change' => 'change -5']),
+            get_string('export:story:compare:up', self::COMPONENT, (object) ['name' => 'Up 40', 'change' => 'change 40']),
+            get_string('export:story:compare:up', self::COMPONENT, (object) ['name' => 'Up 4', 'change' => 'change 4']),
+        ], $lines);
+    }
+
+    public function test_compare_reads_the_moves_whatever_the_table_sort(): void {
+        $ctx = self::compare_ctx([self::compare_row('Up 9', 9), self::compare_row('Down 3', -3), self::compare_row('Down 8', -8)]);
+        $ctx['kpi']['bigdropcount'] = 1;
+
+        $story = tab_story::compare($ctx, false);
+
+        $this->assertStringContainsString('Down 8', $story->details[0]->text);
+        $this->assertStringContainsString('Down 3', $story->details[1]->text);
+        $this->assertStringContainsString('Up 9', $story->details[2]->text);
+        $this->assertSame(get_string('export:story:compare:bigdropsone', self::COMPONENT), $story->overview[2]->text);
+    }
+
+    public function test_compare_without_moves_says_nothing_changed(): void {
+        $story = tab_story::compare(self::compare_ctx([self::compare_row('Flat', 0)]), false);
+
+        $this->assertSame([get_string('export:story:compare:nochange', self::COMPONENT)], array_map(
+            fn(story_point $point): string => $point->text,
+            $story->details
+        ));
+    }
+
+    public function test_compare_without_data_or_access_or_privacy_is_one_sentence(): void {
+        $nodata = [get_string('nodata', self::COMPONENT)];
+        $this->assertSame($nodata, self::lines(tab_story::compare(null, false)));
+        $this->assertSame($nodata, self::lines(tab_story::compare(self::compare_ctx([self::compare_row('A', 3)]), true)));
+        $this->assertSame($nodata, self::lines(tab_story::compare(self::compare_ctx([]), false)));
+
+        $suppressed = self::compare_ctx([]);
+        $suppressed['suppressed'] = true;
+        $suppressed['suppressedmessage'] = 'Hidden for privacy.';
+        $story = tab_story::compare($suppressed, false);
+        $this->assertTrue($story->is_empty_state());
+        $this->assertSame(['Hidden for privacy.'], self::lines($story));
+    }
+
+    /**
+     * A findings group.
+     *
+     * @param string $key Severity key.
+     * @param array $names Finding activity names.
+     * @return array
+     */
+    private static function findings_group(string $key, array $names): array {
+        $findings = array_map(fn(string $name): array => ['name' => $name, 'text' => 'Few visits.'], $names);
+        return ['key' => $key, 'heading' => 'Heading ' . $key, 'count' => count($findings), 'findings' => $findings];
+    }
+
+    public function test_findings_counts_by_priority_and_lists_the_high_ones(): void {
+        $ctx = ['findingsgroups' => [
+            self::findings_group('high', ['Forum A', 'Quiz B']),
+            self::findings_group('warn', ['Page C']),
+            self::findings_group('trend', ['Page D', 'Page E']),
+        ]];
+
+        $story = tab_story::findings($ctx, false);
+
+        $this->assertSame(get_string('tab:findings', self::COMPONENT), $story->heading);
+        $this->assertSame('5', $story->overview[0]->figure);
+        $this->assertSame('2', $story->overview[1]->figure);
+        $this->assertStringContainsString('Heading high', $story->overview[1]->text);
+        $this->assertCount(4, $story->overview);
+        $this->assertSame([
+            get_string('export:story:findings:item', self::COMPONENT, (object) ['name' => 'Forum A', 'text' => 'Few visits.']),
+            get_string('export:story:findings:item', self::COMPONENT, (object) ['name' => 'Quiz B', 'text' => 'Few visits.']),
+            get_string('export:story:findings:others', self::COMPONENT, 3),
+        ], array_map(fn(story_point $point): string => $point->text, $story->details));
+    }
+
+    public function test_findings_with_one_finding_uses_the_singular(): void {
+        $story = tab_story::findings(['findingsgroups' => [self::findings_group('warn', ['Page C'])]], false);
+
+        $this->assertSame(get_string('export:story:findings:totalone', self::COMPONENT), $story->overview[0]->text);
+        $this->assertSame([get_string('export:story:findings:otherone', self::COMPONENT)], array_map(
+            fn(story_point $point): string => $point->text,
+            $story->details
+        ));
+    }
+
+    public function test_findings_lists_at_most_twelve_high_findings(): void {
+        $names = array_map(fn(int $i): string => 'Activity ' . $i, range(1, 14));
+
+        $story = tab_story::findings(['findingsgroups' => [self::findings_group('high', $names)]], false);
+
+        $this->assertCount(tab_story::MAX_DETAILS + 1, $story->details);
+        $this->assertSame(get_string('export:story:more', self::COMPONENT, 2), self::last($story->details)->text);
+    }
+
+    public function test_findings_empty_or_noaccess_is_one_sentence(): void {
+        $story = tab_story::findings(['findingsgroups' => []], false);
+        $this->assertSame([get_string('finding:empty', self::COMPONENT)], self::lines($story));
+        $this->assertTrue($story->is_empty_state());
+
+        $story = tab_story::findings(['findingsgroups' => [self::findings_group('high', ['A'])]], true);
+        $this->assertSame([get_string('nodata', self::COMPONENT)], self::lines($story));
+    }
+
+    public function test_story_point_keeps_text_and_optional_figure(): void {
+        $point = new story_point('activities have data.', '3 of 5');
+        $this->assertSame('3 of 5', $point->figure);
+        $this->assertSame('', (new story_point('Plain sentence.'))->figure);
+    }
+}
