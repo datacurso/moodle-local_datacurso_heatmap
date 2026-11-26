@@ -266,6 +266,79 @@ final class pdf_writer_test extends \advanced_testcase {
         $this->assertSame('FreeSans', $this->font_before($bytes, $arrow), 'the bold FreeSans has no ▲ glyph');
     }
 
+    public function test_the_pdf_closes_with_in_short_and_its_three_cards(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+
+        $bytes = $this->write($story);
+
+        $this->assertStringContainsString($this->pdf_text(get_string('story:chapter:closing', 'local_datacurso_heatmap')), $bytes);
+        foreach (['good', 'worry', 'step'] as $part) {
+            $heading = get_string('story:closing:heading:' . $part, 'local_datacurso_heatmap');
+            $this->assertStringContainsString($this->pdf_text($heading), $bytes, $part);
+        }
+        $this->assertStringContainsString($this->pdf_text(narrative::bridge('when')), $bytes);
+    }
+
+    public function test_the_quiet_end_of_the_daily_chart_is_drawn_and_told(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+        $days = [];
+        foreach (range(1, 31) as $day) {
+            $days[] = ['date' => sprintf('2026-10-%02d', $day), 'count' => $day > 23 ? 0 : 1 + $day % 7];
+        }
+        $story['trend']['days'] = $days;
+        $story['trend']['quiet'] = verdict::quiet_tail($days);
+
+        $bytes = $this->write($story);
+
+        $this->assertStringContainsString($this->pdf_text(get_string('story:when:quietband', 'local_datacurso_heatmap')), $bytes);
+        $sentence = get_string('story:when:quiettail', 'local_datacurso_heatmap',
+            (object) ['date' => narrative::date(make_timestamp(2026, 10, 24)), 'days' => 8]);
+        // The sentence wraps across lines: its first clause, with the date, is checked.
+        $this->assertStringContainsString($this->pdf_text(explode(':', $sentence)[0]), $bytes);
+    }
+
+    public function test_a_suggested_activity_gets_a_card_with_its_name(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+        $story['activities'][] = ['type' => 'book'] + $this->story_activity(14, 'Unit 1 handbook', 10, 71, 300, 69, 5);
+        $story['suggestions'] = [['type' => 'cohortgap', 'name' => 'Unit 1 handbook', 'cmid' => 14, 'modname' => 'book',
+            'section' => 'Section 2']];
+
+        $bytes = $this->write($story);
+
+        $this->assertStringContainsString($this->pdf_text('Unit 1 handbook'), $bytes);
+        $this->assertStringContainsString($this->pdf_text(get_string('story:suggest:cohortgap', 'local_datacurso_heatmap')), $bytes);
+    }
+
+    public function test_the_reading_guide_never_opens_a_page_alone(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+
+        $bytes = $this->write($story);
+
+        $pages = $this->pages($bytes);
+        $guide = array_values(array_filter($pages, fn(string $page): bool =>
+            str_contains($page, $this->pdf_text(narrative::title('howto')))));
+        $this->assertCount(1, $guide);
+        $this->assertStringContainsString($this->pdf_text(narrative::title('closing')), $guide[0],
+            'the guide shares its page with the closing chapter');
+    }
+
+    /**
+     * The content of each page of an uncompressed PDF, in page order: TCPDF writes each page
+     * object followed by its content stream.
+     *
+     * @param string $bytes PDF bytes.
+     * @return string[]
+     */
+    private function pages(string $bytes): array {
+        $parts = preg_split('/\/Type \/Page\b(?!s)/', $bytes);
+        array_shift($parts);
+        return $parts;
+    }
+
     /**
      * The base font of the last font selection before a position of the PDF.
      *

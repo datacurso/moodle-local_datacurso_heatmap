@@ -63,7 +63,8 @@ trait story_fixtures {
             'previous' => ['views' => 272, 'seconds' => 50000, 'change' => 25, 'from' => '2026-10-08',
                 'to' => '2026-10-31', 'days' => 24],
             'trend' => ['days' => [['date' => '2026-11-18', 'count' => 9]], 'truncated' => false,
-                'busiest' => ['date' => '2026-11-18', 'count' => 9]],
+                'busiest' => ['date' => '2026-11-18', 'count' => 9], 'windowfrom' => '2026-11-18',
+                'windowto' => '2026-11-18', 'quiet' => null],
             'sections' => [
                 ['name' => 'Unit 1', 'reachcount' => 13, 'reachpct' => 93, 'level' => 6],
                 ['name' => 'Unit 3', 'reachcount' => 5, 'reachpct' => 36, 'level' => 3],
@@ -72,7 +73,10 @@ trait story_fixtures {
             'activities' => [$star, $nudge, $unopened],
             'stars' => [$star],
             'nudges' => [$unopened, $nudge],
-            'suggestions' => [['type' => 'coldactivity', 'name' => 'Forum'], ['type' => 'shallowread', 'name' => '']],
+            'suggestions' => [
+                ['type' => 'coldactivity', 'name' => 'Forum', 'cmid' => 12, 'modname' => 'page', 'section' => 'Unit 1'],
+                ['type' => 'shallowread', 'name' => '', 'cmid' => 0, 'modname' => '', 'section' => ''],
+            ],
             'emptyreason' => '',
         ];
     }
