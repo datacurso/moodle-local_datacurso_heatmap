@@ -155,6 +155,68 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
+     * Task 3210: the PDF tells the institutional story first (figures, sentences, closing) and the
+     * tables follow; the summary and the policy leave the PDF (their figures and sentence are in
+     * the story) but stay in the Excel, which does not change.
+     */
+    public function test_pdf_tells_the_story_first_and_the_tables_after(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category(['name' => 'Ciencias']);
+        $child = $this->getDataGenerator()->create_category(['parent' => $category->id, 'name' => 'Biologia']);
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $this->insert_catsnap((int) $child->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Quimica']);
+        $this->insert_course_snap($course, self::agg(10, 8));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $this->assertNotNull($document->story);
+        $this->assertFalse($document->story->is_empty_state());
+        $this->assertCount(4, $document->story->figures);
+        $this->assertSame(['summary', 'policy'], $document->storyskip);
+        $keys = array_map(fn(section $section): string => $section->key, $document->sections);
+        $this->assertContains('summary', $keys, 'the Excel keeps its summary');
+        $this->assertContains('policy', $keys, 'the Excel keeps its policy');
+
+        $path = make_request_directory() . '/inst.pdf';
+        pdf_writer::write($document, $path);
+        $bytes = file_get_contents($path);
+        $text = fn(string $value): string => \core_text::convert($value, 'utf-8', 'utf-16be');
+        $heading = strpos($bytes, $text($document->story->heading));
+        $closing = strpos($bytes, $text(get_string('story:chapter:closing', 'local_datacurso_heatmap')));
+        $table = strpos($bytes, $text(get_string('export:inst:sheet:courses', 'local_datacurso_heatmap')));
+        $this->assertNotFalse($heading);
+        $this->assertNotFalse($closing);
+        $this->assertNotFalse($table);
+        $this->assertLessThan($table, $closing, 'the tables follow the story');
+        $this->assertFalse(
+            strpos($bytes, $text(get_string('export:inst:trend:participation', 'local_datacurso_heatmap'))),
+            'the summary table is not in the PDF'
+        );
+        $this->assertFalse(
+            strpos($bytes, $text(get_string('export:inst:sheet:policy', 'local_datacurso_heatmap'))),
+            'the policy table title is not in the PDF'
+        );
+    }
+
+    /**
+     * Task 3210: with too little data in the whole subtree the PDF story is the single "too
+     * little data" sentence.
+     */
+    public function test_pdf_story_of_a_few_data_category_is_the_empty_state(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(3, 2), self::agg(3, 2)));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $this->assertTrue($document->story->is_empty_state());
+        $this->assertSame(get_string('inst:fewdatanotice', 'local_datacurso_heatmap'), $document->story->overview[0]->text);
+    }
+
+    /**
      * QA 3197: the site holds no course of its own, so its download has no empty "Courses"
      * table: the subcategories lead the Excel sheet instead.
      */

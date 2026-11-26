@@ -64,6 +64,8 @@ final class no_teacher_ranking_test extends \advanced_testcase {
         $files = $this->institutional_files();
         $this->assertContains(__DIR__ . '/../classes/reportbuilder/local/entities/inst_course.php', $files);
         $this->assertContains(__DIR__ . '/../templates/inst_status_cell.mustache', $files);
+        // The institutional PDF story names courses: it lives here so this guard covers it.
+        $this->assertContains(__DIR__ . '/../classes/local/institutional/story.php', $files);
         foreach ($files as $file) {
             $source = file_get_contents($file);
             foreach (self::FORBIDDEN as $pattern) {
