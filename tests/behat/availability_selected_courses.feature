@@ -33,7 +33,7 @@ Feature: The heatmap is available only in the selected courses
     Given the heatmap is only available in the course "C1" while the category "CATA" is hidden
     And I log in as "admin"
     And I navigate to "Plugins > Local plugins > DataCurso Heatmap" in site administration
-    And I should see "Available only in 1 selected course(s)."
+    And I should see "Available only in 1 selected course."
     And I should see "Hidden in the categories: Category A."
     And I should see "Individual course rules take priority over category rules."
     And I log out
@@ -51,6 +51,6 @@ Feature: The heatmap is available only in the selected courses
     And I click on "Availability" "link"
     And I should see "The heatmap is available in every course." in the "[data-region='dchm-availability-summary']" "css_element"
     When I set the field "Availability by course" to "Show only in selected courses"
-    Then I should see "Available only in 0 selected course(s)." in the "[data-region='dchm-availability-summary']" "css_element"
+    Then I should see "No course chosen yet: choose the courses where it is available." in the "[data-region='dchm-availability-summary']" "css_element"
     And I should see "Every other course stays hidden." in the "[data-region='dchm-availability-summary']" "css_element"
     And I should not see "The heatmap is available in every course." in the "[data-region='dchm-availability-summary']" "css_element"
