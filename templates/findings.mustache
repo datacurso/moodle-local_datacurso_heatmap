@@ -18,7 +18,8 @@
     @template local_datacurso_heatmap/findings
 
     Findings tab. Cards are grouped by severity, and the before/after trend cards form their own
-    group. Each card states its evidence and can list possible causes in a section that starts
+    group, with a note that they compare the periods of the Before / after tab. The "no findings"
+    sentence speaks of this tab's own period, so it shows even when only trend cards do. Each card states its evidence and can list possible causes in a section that starts
     collapsed. Clicking a card opens the activity detail panel. The card text comes from the
     server as plain strings and is always escaped.
 
@@ -34,7 +35,7 @@
         "findingscount": 1,
         "fndfilters": {"prefix": "fnd"},
         "findingsgroups": [
-            {"key": "warn", "heading": "Para revisar", "count": 1, "findings": [
+            {"key": "warn", "heading": "Para revisar", "count": 1, "note": "", "findings": [
                 {"type": "coldactivity", "severity": "warn", "ishigh": false, "iswarn": true,
                  "isinfo": false, "text": "Low recent activity: 2 views, 20% of the course median (10.0).",
                  "cmid": 7, "hascmid": true, "sectionid": null, "hassectionid": false, "hastarget": true,
@@ -53,9 +54,9 @@
     </div>
     {{#fndpending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/fndpending}}
     {{^fndpending}}
-    {{^hasfindingsgroups}}
+    {{^hasfindings}}
         <p class="local-datacurso-heatmap-findings-empty">{{#str}}finding:empty, local_datacurso_heatmap{{/str}}</p>
-    {{/hasfindingsgroups}}
+    {{/hasfindings}}
     {{/fndpending}}
     {{#findingsgroups}}
         <section class="local-datacurso-heatmap-findings-group" data-region="findings-group" data-group="{{key}}"
@@ -63,6 +64,7 @@
             <h4 id="datacurso-heatmap-findings-group-{{key}}" class="h6 local-datacurso-heatmap-findings-group-heading">
                 {{heading}} <span class="badge badge-secondary" data-region="findings-group-count">{{count}}</span>
             </h4>
+            {{#note}}<p class="small text-muted" data-region="findings-group-note">{{note}}</p>{{/note}}
             <ul class="local-datacurso-heatmap-findings-list" data-region="findings-list">
                 {{#findings}}
                     <li class="local-datacurso-heatmap-finding local-datacurso-heatmap-finding-{{severity}} {{#hastarget}}local-datacurso-heatmap-finding-clickable{{/hastarget}}"

@@ -439,9 +439,12 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::findings($ctx, false);
 
         $this->assertSame(get_string('tab:findings', self::COMPONENT), $story->heading);
-        $this->assertSame('5', $story->overview[0]->figure);
+        $this->assertSame('3', $story->overview[0]->figure, 'only the findings of this period');
+        $this->assertSame(get_string('export:story:findings:total', self::COMPONENT), $story->overview[0]->text);
         $this->assertSame('2', $story->overview[1]->figure);
         $this->assertStringContainsString('Heading high', $story->overview[1]->text);
+        $this->assertSame('2', $story->overview[3]->figure);
+        $this->assertSame(get_string('export:story:findings:trend', self::COMPONENT), $story->overview[3]->text);
         $this->assertCount(4, $story->overview);
         $this->assertSame([
             get_string('export:story:findings:item', self::COMPONENT, (object) ['name' => 'Forum A', 'text' => 'Few visits.']),
@@ -454,10 +457,32 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::findings(['findingsgroups' => [self::findings_group('warn', ['Page C'])]], false);
 
         $this->assertSame(get_string('export:story:findings:totalone', self::COMPONENT), $story->overview[0]->text);
-        $this->assertSame([get_string('export:story:findings:otherone', self::COMPONENT)], array_map(
+        $this->assertSame([get_string('export:story:findings:alltableone', self::COMPONENT)], array_map(
+            fn(story_point $point): string => $point->text,
+            $story->details
+        ), 'nothing was detailed before, so no "other" finding');
+    }
+
+    public function test_findings_without_high_ones_point_to_the_table_without_others(): void {
+        $ctx = ['findingsgroups' => [self::findings_group('warn', ['A', 'B']), self::findings_group('info', ['C'])]];
+
+        $story = tab_story::findings($ctx, false);
+
+        $this->assertSame([get_string('export:story:findings:alltable', self::COMPONENT, 3)], array_map(
             fn(story_point $point): string => $point->text,
             $story->details
         ));
+    }
+
+    public function test_trend_only_findings_say_this_period_has_none(): void {
+        $story = tab_story::findings(['findingsgroups' => [self::findings_group('trend', ['Page D'])]], false);
+
+        $this->assertFalse($story->is_empty_state());
+        $this->assertSame(get_string('finding:empty', self::COMPONENT), $story->overview[0]->text);
+        $this->assertSame('', $story->overview[0]->figure);
+        $this->assertSame(get_string('export:story:findings:trendone', self::COMPONENT), $story->overview[1]->text);
+        $this->assertSame('1', $story->overview[1]->figure);
+        $this->assertCount(2, $story->overview);
     }
 
     public function test_findings_lists_at_most_twelve_high_findings(): void {

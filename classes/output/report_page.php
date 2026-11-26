@@ -537,6 +537,7 @@ final class report_page implements \renderable, \templatable {
                     'key' => $severity,
                     'heading' => get_string($stringkey, 'local_datacurso_heatmap'),
                     'count' => count($groupfindings),
+                    'note' => '',
                     'findings' => $groupfindings,
                 ];
             }
@@ -546,6 +547,8 @@ final class report_page implements \renderable, \templatable {
                 'key' => 'trend',
                 'heading' => get_string('finding:trendheading', 'local_datacurso_heatmap'),
                 'count' => count($context['trendfindings']),
+                // Trend cards follow the Before / after tab's two periods, never this tab's own.
+                'note' => get_string('finding:trendnote', 'local_datacurso_heatmap'),
                 'findings' => $context['trendfindings'],
             ];
         }
