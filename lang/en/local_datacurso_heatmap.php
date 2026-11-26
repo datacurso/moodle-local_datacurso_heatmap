@@ -372,6 +372,7 @@ $string['inst:kpi:noactivity'] = 'Courses with no activity';
 $string['inst:kpi:participation'] = 'Participation';
 $string['inst:leaving'] = 'Courses that stopped having data';
 $string['inst:nocourses'] = 'No course matches the filters.';
+$string['inst:perpage'] = 'Rows per page';
 $string['inst:pending'] = 'Calculating…';
 $string['inst:policy'] = 'This view does not rank teachers or compare people: reach counts enrolments, never distinct people. The totals only add up courses with at least {$a} students, and the course list shows figures only for those courses; the others show their status alone.';
 $string['inst:rb:categories'] = 'Institutional view: subcategories';

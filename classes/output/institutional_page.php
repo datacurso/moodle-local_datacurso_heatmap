@@ -50,6 +50,9 @@ final class institutional_page implements \renderable, \templatable {
         'active' => 'fa-circle-check',
     ];
 
+    /** @var int[] Choices of the "Rows per page" select of each table (task 3215). */
+    public const PER_PAGE_OPTIONS = [10, 20, 50, 100];
+
     /** @var \core_course_category Category being viewed (id 0 for the site). */
     private \core_course_category $category;
 
@@ -106,6 +109,8 @@ final class institutional_page implements \renderable, \templatable {
 
         $kpis = rollup::kpis($subtree['total'], config::min_cohort_size());
         $freshness = self::freshness_text($subtree['builtat']);
+        $haschildren = (bool) $subtree['children'];
+        $hascourses = course_list::has_courses($categoryid);
         return $base + [
             'disabled' => false,
             'pending' => false,
@@ -117,8 +122,11 @@ final class institutional_page implements \renderable, \templatable {
             'kpis' => self::kpis_context($kpis),
             'cards' => institutional_cards::build($kpis, $subtree['total']['last']),
             'changesline' => self::changes_line($kpis),
-            'haschildren' => (bool) $subtree['children'],
-            'hascourses' => course_list::has_courses($categoryid),
+            'haschildren' => $haschildren,
+            'hascourses' => $hascourses,
+            'hastables' => $haschildren || $hascourses,
+            'perpagesubcategories' => self::per_page_options(institutional_categories::PER_PAGE),
+            'perpagecourses' => self::per_page_options(institutional_courses::PER_PAGE),
             'legend' => [
                 'legendunit' => get_string('unitlabel:alcance', 'local_datacurso_heatmap'),
                 'legendswatches' => heat_scale::legend_swatches('percent'),
@@ -181,6 +189,20 @@ final class institutional_page implements \renderable, \templatable {
         $separator = $url->params() ? '&amp;' : '?';
         $base = $url->out(true) . $separator;
         return str_replace('href="' . $CFG->wwwroot . '/?', 'href="' . $base, $html);
+    }
+
+    /**
+     * The options of a "Rows per page" select, with the table's default size selected.
+     * amd/src/institutional_perpage.js applies the choice through core's dynamic table.
+     *
+     * @param int $default The table's default rows per page.
+     * @return array[] List of ['value' => int, 'selected' => bool].
+     */
+    private static function per_page_options(int $default): array {
+        return array_map(
+            fn(int $value): array => ['value' => $value, 'selected' => $value === $default],
+            self::PER_PAGE_OPTIONS
+        );
     }
 
     /**

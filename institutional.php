@@ -60,6 +60,7 @@ require_capability(rollup::CAPABILITY, $context);
 $url = new moodle_url('/local/datacurso_heatmap/institutional.php', array_filter(['categoryid' => $categoryid]));
 $PAGE->set_url($url);
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/institutional_links', 'init', [$url->out(false)]);
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/institutional_perpage', 'init');
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('admin');
 $PAGE->set_title(get_string('inst:title', 'local_datacurso_heatmap'));
