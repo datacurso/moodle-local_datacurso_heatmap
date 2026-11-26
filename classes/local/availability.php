@@ -264,10 +264,15 @@ final class availability {
         }
 
         if ($rules['cmode'] !== 'all') {
-            $lines[] = ['key' => 'course_' . $rules['cmode'], 'a' => [count($rules['cids'])]];
+            // Nothing chosen yet, one course, or several: each has its own sentence.
+            $count = count($rules['cids']);
+            $suffix = $count === 0 ? '_none' : ($count === 1 ? '_one' : '');
+            $lines[] = ['key' => 'course_' . $rules['cmode'] . $suffix, 'a' => $suffix === '' ? [$count] : null];
         }
 
-        if ($rules['kmode'] !== 'all') {
+        if ($rules['kmode'] !== 'all' && !$labels) {
+            $lines[] = ['key' => 'category_' . $rules['kmode'] . '_none', 'a' => null];
+        } else if ($rules['kmode'] !== 'all') {
             $shown = array_slice($labels, 0, 5);
             $more = max(0, count($labels) - count($shown));
             $list = implode(', ', $shown);

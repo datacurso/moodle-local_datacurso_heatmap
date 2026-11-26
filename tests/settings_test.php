@@ -212,15 +212,15 @@ final class settings_test extends \advanced_testcase {
     }
 
     /**
-     * An out-of-range number is saved as typed and the plugin uses the nearest limit; a value that
-     * is not a number is not saved and the setting reports that it is invalid.
+     * An out-of-range number or a value that is not a number is not saved and the setting reports
+     * the allowed range; a value stored before this check existed still uses the nearest limit.
      *
      * Case: MDL-UNIT-001.
      * Case: MDL-UNIT-003.
      * Case: MDL-UNIT-005.
      * Case: MDL-E2E-002.
      */
-    public function test_out_of_range_is_saved_as_typed_and_non_numeric_is_rejected(): void {
+    public function test_out_of_range_and_non_numeric_values_are_rejected(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         $settings = [];
@@ -240,13 +240,13 @@ final class settings_test extends \advanced_testcase {
         ];
         foreach ($numeric as $name => [$getter, $max]) {
             $setting = $settings[$name];
-            $this->assertSame('', $setting->write_setting('999999'), $name);
-            $this->assertSame('999999', get_config('local_datacurso_heatmap', $name), $name);
-            $this->assertSame($max, config::$getter(), $name);
+            $this->assertSame('', $setting->write_setting((string) $max), $name);
+            $this->assertNotSame('', $setting->write_setting('999999'), $name);
+            $this->assertNotSame('', $setting->write_setting('abc'), $name);
+            $this->assertSame((string) $max, get_config('local_datacurso_heatmap', $name), $name);
 
-            $error = $setting->write_setting('abc');
-            $this->assertNotSame('', $error, $name);
-            $this->assertSame('999999', get_config('local_datacurso_heatmap', $name), $name);
+            set_config($name, '999999', 'local_datacurso_heatmap');
+            $this->assertSame($max, config::$getter(), $name);
         }
     }
 
@@ -296,9 +296,13 @@ final class settings_test extends \advanced_testcase {
         $this->assertSame(3, config::intervention_max_per_day());
         $this->assertSame(2 * HOURSECS, config::intervention_cooldown_seconds());
 
-        // An out-of-range value uses the nearest limit, so sending keeps working.
-        $settings['interventionmaxrecipients']->write_setting('0');
-        $settings['interventionmaxperday']->write_setting('999999');
+        // An out-of-range value is refused; one stored before that check uses the nearest limit.
+        $this->assertNotSame('', $settings['interventionmaxrecipients']->write_setting('0'));
+        $this->assertNotSame('', $settings['interventionmaxperday']->write_setting('999999'));
+        $this->assertNotSame('', $settings['interventioncooldown']->write_setting(['v' => '1', 'u' => MINSECS]));
+        $this->assertSame(350, config::intervention_max_recipients());
+        set_config('interventionmaxrecipients', '0', 'local_datacurso_heatmap');
+        set_config('interventionmaxperday', '999999', 'local_datacurso_heatmap');
         $this->assertSame(1, config::intervention_max_recipients());
         $this->assertSame(500, config::intervention_max_per_day());
 

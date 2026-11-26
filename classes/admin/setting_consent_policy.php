@@ -101,7 +101,7 @@ final class setting_consent_policy extends \admin_setting_configselect {
                 new \moodle_url('/admin/tool/policy/managedocs.php'),
                 get_string('setting:consent:policy:manage', 'local_datacurso_heatmap')
             );
-            $this->description = trim($description . ' ' . \html_writer::div($link, 'mt-1'));
+            $this->description = trim($description . ' ' . \html_writer::div($link, 'mt-1 mb-3'));
         }
         $html = parent::output_html($data, $query);
         $this->description = $description;

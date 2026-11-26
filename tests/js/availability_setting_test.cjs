@@ -151,7 +151,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
 
         assert.equal(courseCard.picker.hidden, false, 'the picker must show once mode is not "all"');
         assert.equal(summary._children.length, 2);
-        assert.equal(summary._children[0].textContent, 'Hidden in 2 selected course(s).');
+        assert.equal(summary._children[0].textContent, 'Hidden in 2 selected courses.');
         assert.equal(summary._children[1].textContent, fixture.strings.rest_on);
     });
 
@@ -206,11 +206,12 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         courseCard.select.selectedOptions = [makeOption('Course A')];
         courseCard.card.fire('change');
         assert.deepEqual(summary._children.map(li => li.textContent), [
-            'Disponible solo en 1 curso(s) seleccionado(s).',
+            'Disponible solo en 1 curso seleccionado.',
             'El resto de los cursos permanece oculto.',
         ]);
-        const keys = ['all', 'course_hide', 'course_only', 'category_hide', 'category_only', 'override',
-            'rest_on', 'rest_off', 'andmore'].map(key => `setting:availability:summary:${key}`);
+        const keys = ['all', 'course_hide', 'course_only', 'course_hide_one', 'course_only_one', 'course_hide_none',
+            'course_only_none', 'category_hide', 'category_only', 'category_hide_none', 'category_only_none',
+            'override', 'rest_on', 'rest_off', 'andmore'].map(key => `setting:availability:summary:${key}`);
         assert.deepEqual(str.requests.map(request => request.key), keys);
     });
 }

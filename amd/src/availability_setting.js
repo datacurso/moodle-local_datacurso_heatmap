@@ -37,8 +37,9 @@ import {getStrings} from 'core/str';
 import Selectors from 'local_datacurso_heatmap/local/availability_setting/selectors';
 
 /** @var {string[]} Summary line template keys, in the order describe() may emit them. */
-const SUMMARY_KEYS = ['all', 'course_hide', 'course_only', 'category_hide', 'category_only', 'override',
-    'rest_on', 'rest_off', 'andmore'];
+const SUMMARY_KEYS = ['all', 'course_hide', 'course_only', 'course_hide_one', 'course_only_one', 'course_hide_none',
+    'course_only_none', 'category_hide', 'category_only', 'category_hide_none', 'category_only_none',
+    'override', 'rest_on', 'rest_off', 'andmore'];
 
 /**
  * Load the raw summary line templates (placeholders unsubstituted) from core/str.
@@ -76,9 +77,8 @@ const loadSummaryTemplates = async() => {
  *
  * @param {{course: {mode: string, count: number}, category: {mode: string, labels: string[]}}} state
  *        Current mode + selection for each card. A missing card defaults to `{mode: 'all'}`.
- * @param {Object<string, string>} strings Localized line templates keyed by summary key (`all`,
- *        `course_hide`, `course_only`, `category_hide`, `category_only`, `override`, `rest_on`,
- *        `rest_off`, `andmore`), each using at most one `{$a}` placeholder.
+ * @param {Object<string, string>} strings Localized line templates keyed by summary key (the
+ *        {@see SUMMARY_KEYS}), each using at most one `{$a}` placeholder.
  * @return {string[]} The summary lines, in the same order the PHP side emits them.
  */
 export const describe = (state, strings) => {
@@ -96,13 +96,17 @@ export const describe = (state, strings) => {
     const lines = [];
 
     if (courserestricted) {
-        const key = course.mode === 'hide' ? 'course_hide' : 'course_only';
-        lines.push(substitute(templates[key], course.count || 0));
+        // Nothing chosen yet, one course, or several: each has its own sentence.
+        const count = course.count || 0;
+        const suffix = count === 0 ? '_none' : (count === 1 ? '_one' : '');
+        lines.push(substitute(templates[`course_${course.mode}${suffix}`], count));
     }
 
-    if (categoryrestricted) {
+    const labels = category.labels || [];
+    if (categoryrestricted && labels.length === 0) {
+        lines.push(templates[`category_${category.mode}_none`] || '');
+    } else if (categoryrestricted) {
         const key = category.mode === 'hide' ? 'category_hide' : 'category_only';
-        const labels = category.labels || [];
         const shown = labels.slice(0, 5);
         const more = labels.length - shown.length;
         let list = shown.join(', ');
