@@ -75,28 +75,25 @@ if ($hassiteconfig) {
         ]
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/flushinterval',
         get_string('setting:flushinterval', 'local_datacurso_heatmap'),
         get_string('setting:flushinterval_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_FLUSH_INTERVAL,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_FLUSH_INTERVAL
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/idletimeout',
         get_string('setting:idletimeout', 'local_datacurso_heatmap'),
         get_string('setting:idletimeout_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_IDLE_TIMEOUT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_IDLE_TIMEOUT
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/ratelimit',
         get_string('setting:ratelimit', 'local_datacurso_heatmap'),
         get_string('setting:ratelimit_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_RATE_LIMIT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_RATE_LIMIT
     ));
 
     // Weekly teacher digest. On by default: see config::digest_enabled().
@@ -107,38 +104,40 @@ if ($hassiteconfig) {
         1
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/digesttimelimit',
         get_string('setting:digesttimelimit', 'local_datacurso_heatmap'),
         get_string('setting:digesttimelimit_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_DIGEST_TIMELIMIT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_DIGEST_TIMELIMIT
     ));
 
     // Follow-up message limits: plain settings, clamped by config::intervention_max_recipients(),
     // intervention_cooldown_seconds() and intervention_max_per_day().
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/interventionmaxrecipients',
         get_string('setting:interventionmaxrecipients', 'local_datacurso_heatmap'),
         get_string('setting:interventionmaxrecipients_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_MAX_RECIPIENTS,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_MAX_RECIPIENTS
     ));
 
-    $general->add(new admin_setting_configduration(
+    $interventioncooldown = new admin_setting_configduration(
         'local_datacurso_heatmap/interventioncooldown',
         get_string('setting:interventioncooldown', 'local_datacurso_heatmap'),
         get_string('setting:interventioncooldown_desc', 'local_datacurso_heatmap'),
         \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_COOLDOWN_SECONDS,
         HOURSECS
-    ));
+    );
+    $interventioncooldown->set_validate_function(
+        static fn(int $seconds): string =>
+            \local_datacurso_heatmap\local\config::validate_duration_setting('interventioncooldown', $seconds)
+    );
+    $general->add($interventioncooldown);
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/interventionmaxperday',
         get_string('setting:interventionmaxperday', 'local_datacurso_heatmap'),
         get_string('setting:interventionmaxperday_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_MAX_PER_DAY,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_MAX_PER_DAY
     ));
 
     // Institutional view: the kill switch plus its build budget. On by default; see
@@ -153,20 +152,18 @@ if ($hassiteconfig) {
         1
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/institutionalbatch',
         get_string('setting:institutionalbatch', 'local_datacurso_heatmap'),
         get_string('setting:institutionalbatch_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_BATCH,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_BATCH
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/institutionaltimelimit',
         get_string('setting:institutionaltimelimit', 'local_datacurso_heatmap'),
         get_string('setting:institutionaltimelimit_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_TIMELIMIT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_TIMELIMIT
     ));
 
     if ($hastabs) {
@@ -199,12 +196,11 @@ if ($hassiteconfig) {
         ? new admin_settingpage('local_datacurso_heatmap_retention', get_string('setting:tab:retention', 'local_datacurso_heatmap'))
         : $settings;
 
-    $retentiondays = new admin_setting_configtext(
+    $retentiondays = \local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/retentiondays',
         get_string('setting:retentiondays', 'local_datacurso_heatmap'),
         get_string('setting:retentiondays_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_RETENTION_DAYS,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_RETENTION_DAYS
     );
     // Raising the retention period above the aggregate retention raises that one too, so the
     // stored pair is never one the plugin would not apply.
@@ -224,28 +220,31 @@ if ($hassiteconfig) {
         [\local_datacurso_heatmap\local\config::class, 'validate_aggretentiondays']
     ));
 
-    $retention->add(new admin_setting_configduration(
+    $purgetimelimit = new admin_setting_configduration(
         'local_datacurso_heatmap/purgetimelimit',
         get_string('setting:purgetimelimit', 'local_datacurso_heatmap'),
         get_string('setting:purgetimelimit_desc', 'local_datacurso_heatmap'),
         \local_datacurso_heatmap\local\config::DEFAULT_PURGE_TIMELIMIT,
         MINSECS
-    ));
+    );
+    $purgetimelimit->set_validate_function(
+        static fn(int $seconds): string =>
+            \local_datacurso_heatmap\local\config::validate_duration_setting('purgetimelimit', $seconds)
+    );
+    $retention->add($purgetimelimit);
 
-    $retention->add(new admin_setting_configtext(
+    $retention->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/aggregatebatch',
         get_string('setting:aggregatebatch', 'local_datacurso_heatmap'),
         get_string('setting:aggregatebatch_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_AGGREGATE_BATCH,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_AGGREGATE_BATCH
     ));
 
-    $retention->add(new admin_setting_configtext(
+    $retention->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/aggregatetimelimit',
         get_string('setting:aggregatetimelimit', 'local_datacurso_heatmap'),
         get_string('setting:aggregatetimelimit_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_AGGREGATE_TIMELIMIT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_AGGREGATE_TIMELIMIT
     ));
 
     // Report snapshots: plain settings, no upgrade step. The kill switch
@@ -258,20 +257,18 @@ if ($hassiteconfig) {
         1
     ));
 
-    $retention->add(new admin_setting_configtext(
+    $retention->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/computeslots',
         get_string('setting:computeslots', 'local_datacurso_heatmap'),
         get_string('setting:computeslots_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_COMPUTE_SLOTS,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_COMPUTE_SLOTS
     ));
 
-    $retention->add(new admin_setting_configtext(
+    $retention->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/snapshotkeepdays',
         get_string('setting:snapshotkeepdays', 'local_datacurso_heatmap'),
         get_string('setting:snapshotkeepdays_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_SNAPSHOT_KEEPDAYS,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_SNAPSHOT_KEEPDAYS
     ));
 
     if ($hastabs) {
@@ -284,28 +281,25 @@ if ($hassiteconfig) {
         ? new admin_settingpage('local_datacurso_heatmap_cohorts', get_string('setting:tab:cohorts', 'local_datacurso_heatmap'))
         : $settings;
 
-    $cohorts->add(new admin_setting_configtext(
+    $cohorts->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/cohorthighpct',
         get_string('setting:cohorthighpct', 'local_datacurso_heatmap'),
         get_string('setting:cohorthighpct_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_COHORT_HIGH_PCT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_COHORT_HIGH_PCT
     ));
 
-    $cohorts->add(new admin_setting_configtext(
+    $cohorts->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/cohortriskpct',
         get_string('setting:cohortriskpct', 'local_datacurso_heatmap'),
         get_string('setting:cohortriskpct_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_COHORT_RISK_PCT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_COHORT_RISK_PCT
     ));
 
-    $cohorts->add(new admin_setting_configtext(
+    $cohorts->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/mincohortsize',
         get_string('setting:mincohortsize', 'local_datacurso_heatmap'),
         get_string('setting:mincohortsize_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_MIN_COHORT_SIZE,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_MIN_COHORT_SIZE
     ));
 
     if ($hastabs) {

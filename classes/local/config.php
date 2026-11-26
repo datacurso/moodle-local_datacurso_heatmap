@@ -849,8 +849,77 @@ final class config {
      * @return string Empty string if valid, otherwise a localized error message.
      */
     public static function validate_aggretentiondays(string $data): string {
+        $error = self::validate_int_setting('aggretentiondays', $data);
+        if ($error !== '') {
+            return $error;
+        }
         if ((int) $data < self::retention_days()) {
             return get_string('error:aggretentiondaystoolow', self::COMPONENT, self::retention_days());
+        }
+        return '';
+    }
+
+    /**
+     * Bounds of the numeric settings, the same ones their getters clamp to: the settings page
+     * rejects a value outside them on save, so the stored value is the one the plugin applies.
+     * Durations are in seconds.
+     *
+     * @return array<string,int[]> Setting name => [min, max], both inclusive.
+     */
+    public static function int_setting_bounds(): array {
+        return [
+            'flushinterval' => [self::MIN_FLUSH_INTERVAL, self::MAX_FLUSH_INTERVAL],
+            'idletimeout' => [self::MIN_IDLE_TIMEOUT, self::MAX_IDLE_TIMEOUT],
+            'ratelimit' => [self::MIN_RATE_LIMIT, self::MAX_RATE_LIMIT],
+            'digesttimelimit' => [self::MIN_DIGEST_TIMELIMIT, self::MAX_DIGEST_TIMELIMIT],
+            'interventionmaxrecipients' => [self::MIN_INTERVENTION_MAX_RECIPIENTS, self::MAX_INTERVENTION_MAX_RECIPIENTS],
+            'interventioncooldown' => [self::MIN_INTERVENTION_COOLDOWN_SECONDS, self::MAX_INTERVENTION_COOLDOWN_SECONDS],
+            'interventionmaxperday' => [self::MIN_INTERVENTION_MAX_PER_DAY, self::MAX_INTERVENTION_MAX_PER_DAY],
+            'institutionalbatch' => [self::MIN_INSTITUTIONAL_BATCH, self::MAX_INSTITUTIONAL_BATCH],
+            'institutionaltimelimit' => [self::MIN_INSTITUTIONAL_TIMELIMIT, self::MAX_INSTITUTIONAL_TIMELIMIT],
+            'retentiondays' => [self::MIN_RETENTION_DAYS, self::MAX_RETENTION_DAYS],
+            'aggretentiondays' => [self::MIN_AGGREGATE_RETENTION_DAYS, self::MAX_AGGREGATE_RETENTION_DAYS],
+            'purgetimelimit' => [self::MIN_PURGE_TIMELIMIT, self::MAX_PURGE_TIMELIMIT],
+            'aggregatebatch' => [self::MIN_AGGREGATE_BATCH, self::MAX_AGGREGATE_BATCH],
+            'aggregatetimelimit' => [self::MIN_AGGREGATE_TIMELIMIT, self::MAX_AGGREGATE_TIMELIMIT],
+            'computeslots' => [self::MIN_COMPUTE_SLOTS, self::MAX_COMPUTE_SLOTS],
+            'snapshotkeepdays' => [self::MIN_SNAPSHOT_KEEPDAYS, self::MAX_SNAPSHOT_KEEPDAYS],
+            'cohorthighpct' => [self::MIN_COHORT_PCT, self::MAX_COHORT_PCT],
+            'cohortriskpct' => [self::MIN_COHORT_PCT, self::MAX_COHORT_PCT],
+            'mincohortsize' => [self::MIN_COHORT_SIZE, self::MAX_COHORT_SIZE],
+        ];
+    }
+
+    /**
+     * Admin settings validator: a whole number within {@see self::int_setting_bounds()}.
+     *
+     * @param string $name Setting name, a key of {@see self::int_setting_bounds()}.
+     * @param string $data The raw value the admin is trying to save.
+     * @return string Empty string if valid, otherwise a localized error message.
+     */
+    public static function validate_int_setting(string $name, string $data): string {
+        [$min, $max] = self::int_setting_bounds()[$name];
+        $value = trim($data);
+        if (!preg_match('/^-?\d+$/', $value) || (int) $value < $min || (int) $value > $max) {
+            return get_string('error:outofrange', self::COMPONENT, (object) ['min' => $min, 'max' => $max]);
+        }
+        return '';
+    }
+
+    /**
+     * Admin settings validator for a duration setting, in seconds, within {@see self::int_setting_bounds()}.
+     *
+     * @param string $name Setting name, a key of {@see self::int_setting_bounds()}.
+     * @param int $seconds The duration the admin is trying to save.
+     * @return string Empty string if valid, otherwise a localized error message.
+     */
+    public static function validate_duration_setting(string $name, int $seconds): string {
+        [$min, $max] = self::int_setting_bounds()[$name];
+        if ($seconds < $min || $seconds > $max) {
+            return get_string('error:durationoutofrange', self::COMPONENT, (object) [
+                'min' => format_time($min),
+                'max' => format_time($max),
+            ]);
         }
         return '';
     }

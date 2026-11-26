@@ -50,6 +50,23 @@ final class setting_configtext_validated extends \admin_setting_configtext {
     }
 
     /**
+     * A whole-number text setting limited to the bounds in
+     * {@see \local_datacurso_heatmap\local\config::int_setting_bounds()}.
+     *
+     * @param string $name Setting name, 'local_datacurso_heatmap/<key of int_setting_bounds()>'.
+     * @param string $visiblename Localized label.
+     * @param string $description Localized help text.
+     * @param int $defaultsetting Default value.
+     * @return self The setting.
+     */
+    public static function bounded_int(string $name, string $visiblename, string $description, int $defaultsetting): self {
+        $key = substr($name, strpos($name, '/') + 1);
+        $validator = static fn(string $data): string =>
+            \local_datacurso_heatmap\local\config::validate_int_setting($key, $data);
+        return new self($name, $visiblename, $description, $defaultsetting, PARAM_INT, $validator);
+    }
+
+    /**
      * Reject the save with the validator's message before delegating to the normal save path.
      *
      * @param mixed $data Submitted value.
