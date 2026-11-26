@@ -145,9 +145,13 @@ final class pdf_story_page_visuals_test extends \advanced_testcase {
         $withicon = $this->write($this->full_story([self::card('forum', 'Forum A')]));
         $withouticon = $this->write($this->full_story([self::card('', 'Forum A')]));
 
+        // The closing's "What worries" card also draws a "!" glyph, so the card badge is the one more.
         $badge = $this->pdf_text('!');
-        $this->assertStringNotContainsString($badge, $withicon, 'the forum icon, not the fallback badge');
-        $this->assertStringContainsString($badge, $withouticon);
+        $this->assertSame(
+            substr_count($withicon, $badge) + 1,
+            substr_count($withouticon, $badge),
+            'the forum icon, not the fallback badge'
+        );
         $this->assertGreaterThan(strlen($withouticon), strlen($withicon), 'the icon paths are drawn');
     }
 
