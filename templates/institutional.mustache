@@ -84,11 +84,11 @@
                 aria-labelledby="institutional-download-{{download.categoryid}}">
                 <input type="hidden" name="sesskey" value="{{download.sesskey}}">
                 <input type="hidden" name="categoryid" value="{{download.categoryid}}">
-                <button type="submit" name="format" value="xlsx" class="dropdown-item" data-region="export-button" data-format="xlsx">
-                    <i class="fa fa-file-excel fa-fw" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
-                </button>
                 <button type="submit" name="format" value="pdf" class="dropdown-item" data-region="export-button" data-format="pdf">
                     <i class="fa fa-file-pdf fa-fw" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
+                </button>
+                <button type="submit" name="format" value="xlsx" class="dropdown-item" data-region="export-button" data-format="xlsx">
+                    <i class="fa fa-file-excel fa-fw" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
                 </button>
             </form>
         </div>

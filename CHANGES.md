@@ -142,6 +142,7 @@
 - The link of the course unavailable notice opens the Availability tab of the settings
 - The consent note reads in the singular when one student is left out
 - A selected Frustration metric is kept when the page reloads
+- Course report and institutional view: "Apply" and "Reset" stay together at the right end of the filters row (on the course map and before / after views they wrap to the right of the next line); the "Download" menu is wide enough for its group headers to fit on one line on a computer and still fits a phone; the institutional "Download" menu lists PDF first and then Excel, like the course report
 
 ## 1.0.2
 
