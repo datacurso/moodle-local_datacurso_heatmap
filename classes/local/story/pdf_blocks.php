@@ -225,7 +225,7 @@ final class pdf_blocks {
      * @param string[] $labels One label per column.
      * @param int[] $values One value per column.
      * @param array|null $quiet {start: int, length: int, label: string}: columns covered by the band.
-     * @param array<int, string> $sublabels Second line of labels, keyed by column index.
+     * @param string[] $sublabels Second line of labels, keyed by column index.
      * @return void
      */
     public static function columns(

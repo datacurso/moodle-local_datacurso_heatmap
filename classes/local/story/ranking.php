@@ -166,7 +166,7 @@ final class ranking {
      *
      * @param array[] $findings {@see \local_datacurso_heatmap\local\findings::compute()}.
      * @param array[] $activities Activities from {@see self::activities()}.
-     * @param array<int, string> $sections Section name of each cmid ({@see self::section_labels()}).
+     * @param string[] $sections Section name of each cmid ({@see self::section_labels()}).
      * @return array[] At most {@see self::MAX_SUGGESTIONS} entries {type, name, cmid, modname, section}.
      */
     public static function suggestions(array $findings, array $activities, array $sections = []): array {

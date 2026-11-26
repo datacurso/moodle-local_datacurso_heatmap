@@ -244,8 +244,11 @@ final class builder_test extends \advanced_testcase {
         $this->assertCount(3, $names);
         $fallback = get_string('story:sections:fallback', 'local_datacurso_heatmap', 2);
         $this->assertSame(['Week one', $fallback], array_slice($names, 1));
-        $this->assertNotSame(get_string('story:sections:fallback', 'local_datacurso_heatmap', 0), $names[0],
-            'the first section keeps its Moodle name');
+        $this->assertNotSame(
+            get_string('story:sections:fallback', 'local_datacurso_heatmap', 0),
+            $names[0],
+            'the first section keeps its Moodle name'
+        );
     }
 
     public function test_the_trend_window_and_its_quiet_end(): void {

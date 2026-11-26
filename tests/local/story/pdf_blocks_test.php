@@ -193,8 +193,10 @@ final class pdf_blocks_test extends \advanced_testcase {
         $this->draw_every_block($pdf, $canvas);
 
         $bytes = $pdf->Output('', 'S');
-        foreach (['Students who came in', 'The good', 'What worries', 'The first step', 'Nobody came in', 'Remind students.',
-                'Split long readings.', 'Now let us look at where they went.'] as $text) {
+        foreach (
+            ['Students who came in', 'The good', 'What worries', 'The first step', 'Nobody came in', 'Remind students.',
+                'Split long readings.', 'Now let us look at where they went.'] as $text
+        ) {
             $this->assertStringContainsString(\core_text::convert($text, 'utf-8', 'utf-16be'), $bytes, $text);
         }
     }

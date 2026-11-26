@@ -293,8 +293,11 @@ final class pdf_writer_test extends \advanced_testcase {
         $bytes = $this->write($story);
 
         $this->assertStringContainsString($this->pdf_text(get_string('story:when:quietband', 'local_datacurso_heatmap')), $bytes);
-        $sentence = get_string('story:when:quiettail', 'local_datacurso_heatmap',
-            (object) ['date' => narrative::date(make_timestamp(2026, 10, 24)), 'days' => 8]);
+        $sentence = get_string(
+            'story:when:quiettail',
+            'local_datacurso_heatmap',
+            (object) ['date' => narrative::date(make_timestamp(2026, 10, 24)), 'days' => 8]
+        );
         // The sentence wraps across lines: its first clause, with the date, is checked.
         $this->assertStringContainsString($this->pdf_text(explode(':', $sentence)[0]), $bytes);
     }
@@ -323,8 +326,11 @@ final class pdf_writer_test extends \advanced_testcase {
         $guide = array_values(array_filter($pages, fn(string $page): bool =>
             str_contains($page, $this->pdf_text(narrative::title('howto')))));
         $this->assertCount(1, $guide);
-        $this->assertStringContainsString($this->pdf_text(narrative::title('closing')), $guide[0],
-            'the guide shares its page with the closing chapter');
+        $this->assertStringContainsString(
+            $this->pdf_text(narrative::title('closing')),
+            $guide[0],
+            'the guide shares its page with the closing chapter'
+        );
     }
 
     /**

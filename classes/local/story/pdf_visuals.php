@@ -58,8 +58,11 @@ final class pdf_visuals {
         $active = $movement['active'] . ' / ' . $story['population'];
         $time = report::format_duration((int) $movement['seconds']);
         return [
-            new story_figure($active, get_string('story:fig:active', 'local_datacurso_heatmap'),
-                verdict::participation(narrative::participation($story))),
+            new story_figure(
+                $active,
+                get_string('story:fig:active', 'local_datacurso_heatmap'),
+                verdict::participation(narrative::participation($story))
+            ),
             new story_figure((string) $movement['views'], get_string('story:fig:views', 'local_datacurso_heatmap')),
             new story_figure($time, get_string('story:fig:time', 'local_datacurso_heatmap')),
         ];
