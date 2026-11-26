@@ -139,6 +139,10 @@ final class course_map {
      * activity that is hidden or restricted from students, even though
      * `cm_info::$uservisible` would already be true for them personally.
      *
+     * `sectionname` and `url` feed the detail panel's line under the title: the section the
+     * activity sits in (a delegated subsection's own name for an activity inside one) and the
+     * activity's own page, null when it has none.
+     *
      * @param array $cms Accumulator, passed by reference.
      * @param \core_course\cm_info $cm Course module.
      * @return void
@@ -147,8 +151,11 @@ final class course_map {
         if (isset($cms[$cm->id])) {
             return;
         }
+        $url = $cm->url;
         $cms[$cm->id] = [
             'name' => names::cm($cm),
+            'sectionname' => names::section($cm->get_course(), $cm->get_section_info()),
+            'url' => $url ? $url->out(false) : null,
             'modname' => $cm->modname,
             'iconurl' => (string) $cm->get_icon_url(),
             'visible' => (bool) $cm->visible,

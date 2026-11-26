@@ -58,8 +58,16 @@ Feature: Course map, detail panel and privacy of small groups
     And I should see "5 of 6 students" in the "[data-region='detail-panel']" "css_element"
     And I should see "Average active time" in the "[data-region='detail-panel']" "css_element"
     And I should see "Scroll depth" in the "[data-region='detail-panel']" "css_element"
+    And I should see "Section:" in the "[data-region='detail-context']" "css_element"
+    And "Open activity" "link" should exist in the "[data-region='detail-panel']" "css_element"
+    And "[data-region='detail-close']" "css_element" should not exist
+    And ".modal-backdrop.show[data-region='detail-backdrop']" "css_element" should exist
+    And I press the escape key
+    And "[data-region='detail-panel']" "css_element" should not be visible
+    And ".modal-backdrop.show[data-region='detail-backdrop']" "css_element" should not exist
+    And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
     And I click on "[data-region='detail-close-icon']" "css_element"
-    And "[data-region='detail-panel'].is-open" "css_element" should not exist
+    And "[data-region='detail-panel']" "css_element" should not be visible
 
   @MDL-E2E-006 @MDL-INT-021
   Scenario: A group under the minimum size hides the map with the privacy notice

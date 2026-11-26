@@ -442,10 +442,16 @@ final class report_page_test extends \advanced_testcase {
             $students[] = $this->getDataGenerator()->create_user();
             $this->getDataGenerator()->enrol_user(end($students)->id, $course->id, 'student');
         }
-        // One student of three opened the page in the map period, nobody before: +33.3 points.
+        // One student of three opened the page in the map period, nobody before (the period before
+        // has data on another page, so there is something to compare with): +33.3 points.
+        $other = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
         $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $students[0]->id, 'day' => $utcday - 3 * DAYSECS,
+            'seconds' => 0, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+        ]);
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $other, 'userid' => $students[1]->id, 'day' => $utcday - 13 * DAYSECS,
             'seconds' => 0, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
         ]);
         $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
@@ -582,7 +588,8 @@ final class report_page_test extends \advanced_testcase {
         };
 
         $en = $detail();
-        $this->assertStringContainsString('the 1 student who has not', $en['intervenetext']);
+        $this->assertSame('Send a message (1 student)', $en['intervenetext']);
+        $this->assertStringContainsString('the 1 student who has not', $en['intervenelabel']);
         $this->assertStringContainsString('1 contacted, 1 came back', implode("\n", $en['interventionhistory']));
         $this->assertStringContainsString('3 contacted, 2 came back', implode("\n", $en['interventionhistory']));
 
@@ -597,7 +604,8 @@ final class report_page_test extends \advanced_testcase {
         } finally {
             force_current_language('');
         }
-        $this->assertStringContainsString('al estudiante que aún no abre', $es['intervenetext']);
+        $this->assertSame('Enviar mensaje (1 estudiante)', $es['intervenetext']);
+        $this->assertStringContainsString('al estudiante que aún no abre', $es['intervenelabel']);
         $this->assertStringContainsString('1 contactado, 1 volvió a la actividad', implode("\n", $es['interventionhistory']));
         $this->assertStringContainsString('3 contactados, 2 volvieron a la actividad', implode("\n", $es['interventionhistory']));
     }

@@ -114,13 +114,26 @@ function fixture() {
     const intervenebutton = {
         hidden: true,
         textContent: '',
+        attrs: {},
+        setAttribute(name, value) { this.attrs[name] = String(value); },
+        removeAttribute(name) { delete this.attrs[name]; },
         addEventListener(name, fn) { interveneListeners[name] = [...(interveneListeners[name] || []), fn]; },
         fire(name, event) { (interveneListeners[name] || []).forEach(fn => fn(event)); },
     };
-    const closebutton = {
+    // The last focusable element of the panel (the "Open activity" link in the real template).
+    const lastfocusable = {
         focused: false,
         addEventListener(name, fn) { closeListeners[name] = [...(closeListeners[name] || []), fn]; },
         focus() { this.focused = true; document.activeElement = this; },
+    };
+    // The line under the title: the activity's section and its "Open activity" link.
+    const contextline = {hidden: true};
+    const sectionlabel = {textContent: ''};
+    const activitylink = {
+        hidden: true,
+        attrs: {},
+        setAttribute(name, value) { this.attrs[name] = String(value); },
+        removeAttribute(name) { delete this.attrs[name]; },
     };
     const closeiconbutton = {
         focused: false,
@@ -129,6 +142,7 @@ function fixture() {
     };
     const backdrop = {
         hidden: true,
+        classList: classListStub(),
         addEventListener(name, fn) { backdropListeners[name] = [...(backdropListeners[name] || []), fn]; },
     };
     const panel = {
@@ -184,12 +198,18 @@ function fixture() {
             if (selector.includes('detail-close-icon')) {
                 return closeiconbutton;
             }
-            if (selector.includes('detail-close')) {
-                return closebutton;
+            if (selector.includes('detail-context')) {
+                return contextline;
+            }
+            if (selector.includes('detail-section')) {
+                return sectionlabel;
+            }
+            if (selector.includes('detail-link')) {
+                return activitylink;
             }
             return null;
         },
-        querySelectorAll() { return [closeiconbutton, closebutton]; },
+        querySelectorAll() { return [closeiconbutton, lastfocusable]; },
     };
     const triggerbutton = {focused: false, focus() { this.focused = true; document.activeElement = this; }};
     const root = {
@@ -215,12 +235,14 @@ function fixture() {
     };
     document = {
         activeElement: triggerbutton,
+        body: {classList: classListStub()},
         querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; },
         createElement(tag) { return styledElement(tag); },
     };
     return {
         root, panel, title, icon, cards, callout, cohortsection, cohortbody, trendsection, trendbody,
-        findingssection, findingslist, chapterssection, chapterslist, closebutton, closeiconbutton, backdrop,
+        findingssection, findingslist, chapterssection, chapterslist, lastfocusable, closeiconbutton, backdrop,
+        contextline, sectionlabel, activitylink,
         closeListeners, closeIconListeners, panelListeners, backdropListeners, document, triggerbutton,
         intervenesection, intervenebutton, intervenehistory, interveneListeners,
     };
@@ -243,7 +265,8 @@ class CustomEventStub {
  * @return {Object} The module's exports.
  */
 const loadModule = (document, amd, str = coreStrStub(langPack('es')), templates = templatesStub()) => {
-    const load = createLoader({document, CustomEvent: CustomEventStub}, {'core/str': str, 'core/templates': templates}, amd);
+    const M = {cfg: {wwwroot: 'https://moodle.test'}};
+    const load = createLoader({document, CustomEvent: CustomEventStub, M}, {'core/str': str, 'core/templates': templates}, amd);
     return load('local_datacurso_heatmap/detail_panel');
 };
 
@@ -565,13 +588,6 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(triggerbutton.focused, true, 'focus must return to whatever had it before the panel opened');
     });
 
-    test(`${implementation}: the secondary close button also closes the panel`, async() => {
-        const {root, panel, closeListeners} = await run();
-        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
-        closeListeners.click.forEach(fn => fn());
-        assert.equal(panel.hidden, true);
-    });
-
     test(`${implementation}: clicking the backdrop closes the panel`, async() => {
         const {root, panel, backdropListeners} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
@@ -609,13 +625,13 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
     });
 
     test(`${implementation}: Shift+Tab on the first focusable element wraps to the last (focus trap)`, async() => {
-        const {root, panel, panelListeners, closebutton} = await run();
+        const {root, panel, panelListeners, lastfocusable} = await run();
         // Opening focuses the first focusable element (the header close-icon button, DOM-first).
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         let prevented = false;
         panelListeners.keydown.forEach(fn => fn({key: 'Tab', shiftKey: true, preventDefault: () => { prevented = true; }}));
         assert.equal(prevented, true);
-        assert.equal(closebutton.focused, true, 'Shift+Tab from the first element must wrap to the last');
+        assert.equal(lastfocusable.focused, true, 'Shift+Tab from the first element must wrap to the last');
     });
 
     test(`${implementation}: a section dchm:select event opens the panel with the section's name, ` +
@@ -682,8 +698,8 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(cards._children[1].textContent, 'Average active time3 minsper student who opened it');
         assert.equal(cards._children[2].textContent, 'Scroll depthNo scroll data for this activity.');
         assert.equal(cards._children[3].textContent, 'Students with frustration22 of 13');
-        assert.equal(cohortbody._children[0].textContent, 'Reach – High grades80%');
-        assert.equal(cohortbody._children[1].textContent, 'Reach – At risk20%');
+        assert.equal(cohortbody._children[0].textContent, 'High grades80%');
+        assert.equal(cohortbody._children[1].textContent, 'At risk20%');
     });
 
     test(`${implementation}: percentages use the percent format of the page language`, async() => {
@@ -711,7 +727,8 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         const keys = str.requests.map(request => request.key);
         assert.deepEqual(keys, ['nodata', 'percent', 'detail:reachlabel', 'detail:reachsub', 'detail:avgtimelabel',
             'detail:avgtimesub', 'detail:scrolllabel', 'detail:scrollnodata', 'detail:frustrationlabel',
-            'detail:cohortreachlabel', 'cohort:high', 'cohort:risk', 'detail:sectionnotyet', 'intervention:sentbutton']);
+            'detail:cohortreachlabel', 'cohort:high', 'cohort:risk', 'detail:sectionnotyet', 'intervention:sentbutton',
+            'detail:insection']);
     });
 
     test(`${implementation}: a selection made while the texts load is shown once they arrive`, async() => {
@@ -734,6 +751,95 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(fx.panel.hidden, false);
         assert.equal(fx.cards._children[0].textContent, 'Alcance50 %1 de 2 estudiantes');
     });
+    test(`${implementation}: opening shows Moodle's backdrop and locks the page scroll; closing undoes both`, async() => {
+        const {root, backdrop, document, closeIconListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        assert.equal(backdrop.classList.contains('show'), true);
+        assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), true);
+        closeIconListeners.click.forEach(fn => fn());
+        assert.equal(backdrop.hidden, true);
+        assert.equal(backdrop.classList.contains('show'), false);
+        assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), false);
+    });
+
+    test(`${implementation}: Escape closes the panel, unlocks the scroll and returns focus to the card`, async() => {
+        const {root, panelListeners, triggerbutton, document} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        assert.equal(triggerbutton.focused, false);
+        panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
+        assert.equal(triggerbutton.focused, true);
+        assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), false);
+    });
+
+    test(`${implementation}: the activity's section and its "Open activity" link show under the title`, async() => {
+        const {root, contextline, sectionlabel, activitylink} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', sectionname: 'Week 1',
+            url: 'https://moodle.test/mod/page/view.php?id=7', detail: {}}}});
+        assert.equal(contextline.hidden, false);
+        assert.equal(sectionlabel.textContent, 'Sección: Week 1');
+        assert.equal(activitylink.hidden, false);
+        assert.equal(activitylink.attrs.href, 'https://moodle.test/mod/page/view.php?id=7');
+    });
+
+    test(`${implementation}: a URL outside this site never becomes the link's href`, async() => {
+        const {root, contextline, sectionlabel, activitylink} = await run();
+        for (const url of ['https://evil.test/x', 'https://moodle.test.evil.test/x', 'javascript:alert(1)']) {
+            await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', sectionname: 'Week 1', url, detail: {}}}});
+            assert.equal(activitylink.hidden, true, url);
+            assert.equal(activitylink.attrs.href, undefined, url);
+            assert.equal(contextline.hidden, false, 'the section is still shown');
+            assert.equal(sectionlabel.textContent, 'Sección: Week 1');
+        }
+    });
+
+    test(`${implementation}: the section line and the link are hidden in a section's own view`, async() => {
+        const {root, contextline, activitylink} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', sectionname: 'Week 1',
+            url: 'https://moodle.test/mod/page/view.php?id=7', detail: {}}}});
+        await root.fire('dchm:select', {detail: {type: 'section', id: 3, text: ''}});
+        assert.equal(contextline.hidden, true);
+        assert.equal(activitylink.hidden, true);
+        assert.equal(activitylink.attrs.href, undefined);
+    });
+
+    test(`${implementation}: without the previous period's data the trend says so, without an arrow`, async() => {
+        const {root, trendsection, trendbody} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+            hastrendtext: false, hastrendnodatatext: true,
+            trendnodatatext: 'No hay datos del período anterior para comparar.',
+        }}}});
+        assert.equal(trendsection.hidden, false);
+        assert.equal(trendbody._children.length, 1, 'the sentence alone, no arrow');
+        assert.equal(trendbody._children[0].textContent, 'No hay datos del período anterior para comparar.');
+    });
+
+    test(`${implementation}: the cohort rows show the short level names, the bars carry the full name`, async() => {
+        const {root, cohortbody} = await run('es');
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+            cohortcompareavailable: true, highreachpct: 80, riskreachpct: 20, cohorttext: 'x',
+        }}}});
+        const [high, risk] = cohortbody._children;
+        assert.equal(high._children[0].textContent, 'Notas altas');
+        assert.equal(risk._children[0].textContent, 'En riesgo');
+        assert.equal(high._children[1]._children[0].attrs['aria-label'], 'Alcance – Notas altas');
+        assert.equal(risk._children[1]._children[0].attrs['aria-label'], 'Alcance – En riesgo');
+    });
+
+    test(`${implementation}: the short message button keeps the full sentence for screen readers`, async() => {
+        const {root, intervenebutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
+            showintervene: true, intervenetext: 'Enviar mensaje (2 estudiantes)',
+            intervenelabel: 'Enviar mensaje a los 2 estudiantes que aún no abren esta actividad',
+            intervenecriterion: 'notviewed', notyetcount: 2,
+        }}}});
+        assert.equal(intervenebutton.textContent, 'Enviar mensaje (2 estudiantes)');
+        assert.equal(intervenebutton.attrs['aria-label'], 'Enviar mensaje a los 2 estudiantes que aún no abren esta actividad');
+        assert.equal(intervenebutton.attrs.title, 'Enviar mensaje a los 2 estudiantes que aún no abren esta actividad');
+
+        await root.fire('dchm:intervened', {detail: {cmid: '7', sent: 2, nextallowedtext: '18/10, 09:00'}});
+        assert.equal(intervenebutton.attrs['aria-label'], undefined, 'after a send the visible text says it all');
+        assert.equal(intervenebutton.attrs.title, undefined);
+    });
 }
 
 test('task 3201: the panel uses Moodle components: card template, alert, close icon and progress bars', () => {
@@ -749,4 +855,22 @@ test('task 3201: the panel uses Moodle components: card template, alert, close i
     assert.match(panel, /<button type="button" class="btn btn-icon" data-region="detail-close-icon"[\s\S]*?\{\{#pix\}\} e\/cancel, core \{\{\/pix\}\}/);
     const css = read('styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(css, /color-mix|detail-closeicon|detail-bar-fill|detail-card-value|detail-trend-(up|down)/);
+});
+
+test('task 3221: one close button, Moodle backdrop, section line and the panel CSS', () => {
+    const read = file => fs.readFileSync(path.join(plugin, file), 'utf8');
+    const panel = read('templates/detail_panel.mustache');
+    assert.doesNotMatch(panel, /data-region="detail-close"/, 'the bottom Close button is gone: the × is the only close');
+    assert.match(panel, /<div class="modal-backdrop fade local-datacurso-heatmap-detail-backdrop" data-region="detail-backdrop" hidden><\/div>/);
+    assert.match(panel, /data-region="detail-context"[^>]*hidden/);
+    assert.match(panel, /<a [^>]*data-region="detail-link"[^>]*hidden/);
+    assert.match(panel, /\{\{#str\}\}detail:openactivity, local_datacurso_heatmap\{\{\/str\}\}/);
+    assert.doesNotMatch(panel, /Nothing in the panel links to the course/);
+    const css = read('styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.match(css, /\.local-datacurso-heatmap-detail-cards > :last-child:nth-child\(odd\)\s*\{\s*grid-column: 1 \/ -1;/);
+    assert.match(css, /\.local-datacurso-heatmap-detail-cohort-row\s*\{[^}]*grid-template-columns: max-content 1fr auto;/);
+    assert.match(css, /\.local-datacurso-heatmap-detail-cohort-label\s*\{[^}]*white-space: nowrap;/);
+    assert.match(css, /body\.local-datacurso-heatmap-detail-noscroll\s*\{\s*overflow: hidden;/);
+    assert.doesNotMatch(css, /local-datacurso-heatmap-detail-footer/);
+    assert.doesNotMatch(css, /rgba\(0, 0, 0, \.3\)/, 'the backdrop colour comes from Moodle\'s .modal-backdrop');
 });

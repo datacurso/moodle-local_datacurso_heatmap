@@ -20,7 +20,12 @@
  * "N students have not opened this yet" callout, an optional "Notas altas vs. En riesgo" cohort
  * comparison (two bars), an optional trend section (vs. the previous period) and related findings
  * -- all already resolved server-side into the cm's own `detail` object in the page's JSON island
- * (no extra request), and never links to or acts on the course.
+ * (no extra request). Under the title it shows the activity's section and an "Open activity" link;
+ * only a URL of this site ever becomes that link's href.
+ *
+ * The backdrop is Moodle's own `modal-backdrop fade` (shown with `show`), and the page does not
+ * scroll while the panel is open (a class of this plugin on the body: `modal-open` is not used,
+ * because the follow-up message dialog removes it when it closes).
  *
  * Every value rendered here is set via `textContent` (never `innerHTML` on anything derived from
  * the JSON island's own strings), so an activity/section name or an AI-adjacent string can never
@@ -33,11 +38,27 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {focusableIn, hideSection, readIsland} from 'local_datacurso_heatmap/local/detail_panel/elements';
+import {focusableIn, hideSection, readIsland, siteUrl} from 'local_datacurso_heatmap/local/detail_panel/elements';
 import {
     findSectionById, renderActivityCards, renderChapters, renderCohort, renderFindings, renderSectionCards, renderTrend,
 } from 'local_datacurso_heatmap/local/detail_panel/sections';
 import {fill, loadDetailStrings} from 'local_datacurso_heatmap/local/detail_panel/strings';
+
+/**
+ * Give a button with a short text its full sentence as accessible name and tooltip, or remove it.
+ *
+ * @param {Element} button The button.
+ * @param {?string} label The full sentence, or null when the visible text says it all.
+ */
+const setFullLabel = (button, label) => {
+    if (label) {
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
+    } else {
+        button.removeAttribute('aria-label');
+        button.removeAttribute('title');
+    }
+};
 
 /**
  * Initialise the detail panel.
@@ -73,7 +94,9 @@ export const init = async() => {
     const findingslist = panel.querySelector('[data-region="detail-findings-list"]');
     const chapterssection = panel.querySelector('[data-region="detail-chapters"]');
     const chapterslist = panel.querySelector('[data-region="detail-chapters-list"]');
-    const closebutton = panel.querySelector('[data-region="detail-close"]');
+    const contextline = panel.querySelector('[data-region="detail-context"]');
+    const sectionlabel = panel.querySelector('[data-region="detail-section"]');
+    const activitylink = panel.querySelector('[data-region="detail-link"]');
     const closeiconbutton = panel.querySelector('[data-region="detail-close-icon"]');
     const intervenesection = panel.querySelector('[data-region="detail-intervene"]');
     const intervenebutton = panel.querySelector('[data-region="detail-intervene-button"]');
@@ -94,14 +117,47 @@ export const init = async() => {
         if (panel.classList) {
             panel.classList.toggle('local-datacurso-heatmap-detail-open', open);
         }
+        if (backdrop) {
+            backdrop.hidden = !open;
+            if (backdrop.classList) {
+                backdrop.classList.toggle('show', open);
+            }
+        }
+        const body = document.body;
+        if (body && body.classList) {
+            body.classList.toggle('local-datacurso-heatmap-detail-noscroll', open);
+        }
+    };
+
+    /**
+     * Show the line under the title: the section's name and the "Open activity" link. Only a URL
+     * of this site becomes the link; without a section or a link the line is hidden.
+     *
+     * @param {?string} sectionname The activity's section name, or null in a section's own view.
+     * @param {?string} url The activity's page, or null.
+     */
+    const renderContext = (sectionname, url) => {
+        if (!contextline) {
+            return;
+        }
+        const href = siteUrl(url);
+        if (sectionlabel) {
+            sectionlabel.textContent = sectionname ? fill(strings.insection, sectionname) : '';
+        }
+        if (activitylink) {
+            if (href) {
+                activitylink.setAttribute('href', href);
+            } else {
+                activitylink.removeAttribute('href');
+            }
+            activitylink.hidden = !href;
+        }
+        contextline.hidden = !sectionname && !href;
     };
 
     const close = () => {
         panel.hidden = true;
         setOpenVisual(false);
-        if (backdrop) {
-            backdrop.hidden = true;
-        }
         if (trigger && typeof trigger.focus === 'function') {
             trigger.focus();
         }
@@ -114,13 +170,10 @@ export const init = async() => {
      */
     const finishOpen = () => {
         panel.hidden = false;
-        if (backdrop) {
-            backdrop.hidden = false;
-        }
         setOpenVisual(true);
 
         const focusable = focusableIn(panel);
-        const first = focusable[0] || closeiconbutton || closebutton;
+        const first = focusable[0] || closeiconbutton;
         if (first && typeof first.focus === 'function') {
             first.focus();
         }
@@ -145,6 +198,7 @@ export const init = async() => {
                 icon.hidden = true;
             }
         }
+        renderContext(cm.sectionname || null, cm.url || null);
 
         if (cards) {
             renderActivityCards(cards, detail, strings);
@@ -163,6 +217,8 @@ export const init = async() => {
         // alone, since capability is not something this module can check on its own).
         if (detail.showintervene && intervenesection && intervenebutton) {
             intervenebutton.textContent = detail.intervenetext || '';
+            // The short text ("Send a message (3 students)") keeps the full sentence as its name.
+            setFullLabel(intervenebutton, detail.intervenelabel);
             // The wait between sends is announced on the button itself.
             intervenebutton.disabled = Boolean(detail.intervenedisabled);
             intervenebutton.hidden = false;
@@ -222,6 +278,7 @@ export const init = async() => {
         if (icon) {
             icon.hidden = true;
         }
+        renderContext(null, null);
 
         const activities = (Array.isArray(section.children) ? section.children : [])
             .filter(child => child && child.iscm)
@@ -313,12 +370,11 @@ export const init = async() => {
             detail.intervenedisabled = true;
             detail.intervenetext = fill(strings.intervenesent, {count: sent.sent || 0, date: sent.nextallowedtext || ''});
             intervenebutton.textContent = detail.intervenetext;
+            detail.intervenelabel = null;
+            setFullLabel(intervenebutton, null);
             intervenebutton.disabled = true;
         });
     });
-    if (closebutton) {
-        closebutton.addEventListener('click', close);
-    }
     if (closeiconbutton) {
         closeiconbutton.addEventListener('click', close);
     }

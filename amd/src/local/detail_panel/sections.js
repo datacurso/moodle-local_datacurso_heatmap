@@ -127,10 +127,13 @@ export const renderCohort = (section, body, detail, strings) => {
     }
     body.innerHTML = '';
     if (detail.cohortcompareavailable) {
+        // Short names on screen, so they never wrap; the section heading already says "Reach".
         const highlabel = `${strings.cohortreachlabel} – ${strings.cohorthigh}`;
         const risklabel = `${strings.cohortreachlabel} – ${strings.cohortrisk}`;
-        body.appendChild(buildCohortRow(highlabel, fill(strings.percent, detail.highreachpct), detail.highreachpct));
-        body.appendChild(buildCohortRow(risklabel, fill(strings.percent, detail.riskreachpct), detail.riskreachpct));
+        body.appendChild(buildCohortRow(strings.cohorthigh, fill(strings.percent, detail.highreachpct),
+            detail.highreachpct, highlabel));
+        body.appendChild(buildCohortRow(strings.cohortrisk, fill(strings.percent, detail.riskreachpct),
+            detail.riskreachpct, risklabel));
         const timeline = document.createElement('p');
         timeline.className = 'local-datacurso-heatmap-detail-cohort-time';
         timeline.textContent = detail.cohorttext || '';
@@ -147,18 +150,29 @@ export const renderCohort = (section, body, detail, strings) => {
 };
 
 /**
- * Show the trend against the previous period with its arrow, or hide the section.
+ * Show the trend against the previous period with its arrow, the "no data from the previous
+ * period" sentence without an arrow, or hide the section. The rule lives in PHP
+ * (report_page::detail_trend()): this only paints what it decided.
  *
  * @param {?Element} section The trend section.
  * @param {?Element} body Its body.
  * @param {Object} detail The activity's detail.
  */
 export const renderTrend = (section, body, detail) => {
-    if (!detail.hastrendtext || !body) {
+    if (!body || (!detail.hastrendtext && !detail.hastrendnodatatext)) {
         hideSection(section, body);
         return;
     }
     body.innerHTML = '';
+    if (!detail.hastrendtext) {
+        const note = document.createElement('span');
+        note.textContent = detail.trendnodatatext;
+        body.appendChild(note);
+        if (section) {
+            section.hidden = false;
+        }
+        return;
+    }
     const arrow = document.createElement('span');
     arrow.className = 'text-danger font-weight-bold fw-bold mr-1 me-1';
     arrow.textContent = '↓';

@@ -223,40 +223,129 @@ final class report_page_cases_test extends \advanced_testcase {
     }
 
     /**
-     * The panel trend compares the reach with the period right before the map period, and a course
-     * without a course total says there are no grade levels instead of hiding them for privacy.
+     * Export the map of a course over the last 10 days and return the detail of one activity.
      *
-     * Case: MDL-UNIT-028.
-     * Case: MDL-INT-023.
+     * @param \stdClass $course Course.
+     * @param int $cmid Course module id.
+     * @return array The activity's detail payload.
      */
-    public function test_detail_trend_compares_with_the_period_before_the_map(): void {
+    private function detail_last_ten_days(\stdClass $course, int $cmid): array {
         global $PAGE;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
-        [$course, $cmid, $students] = $this->course_with_students(2);
-        $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
-        // Map period: the last 10 days. One of two students opened the page in it, nobody in the
-        // 10 days before: reach went up 50 points.
-        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'day' => $utcday - 3 * DAYSECS]);
         $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
         $start = $today->modify('-9 days')->getTimestamp();
         $end = $today->modify('+1 day')->getTimestamp();
-        // The Before / after tab compares other periods, where both students opened it: no change.
+        // The Before / after tab compares other periods: the panel must never use them.
         $side = ['suppressed' => false, 'population' => 2, 'metrics' => []];
         $rawcompare = ['before' => $side, 'after' => $side, 'rows' => [
             $cmid => ['before' => null, 'after' => null, 'deltaviews' => 0, 'deltaseconds' => 0.0, 'deltareachpp' => -100.0],
         ]];
         $extra = ['start' => $start, 'end' => $end, 'rawcompare' => $rawcompare] + $this->base_extra();
-
         $context = (new report_page($course, 'alcance', 'all', 0, $extra))
             ->export_for_template($PAGE->get_renderer('local_datacurso_heatmap'));
-        $detail = $context['sections'][0]['children'][0]['detail'];
+        $cms = $context['sections'][0]['children'];
+        return current(array_filter($cms, fn(array $cm): bool => $cm['cmid'] === $cmid))['detail'];
+    }
+
+    /**
+     * The panel trend compares the reach with the period right before the map period when both
+     * periods have data: an activity nobody opened before, in a period with other visits, went up.
+     *
+     * Case: MDL-UNIT-028.
+     * Case: MDL-INT-023.
+     */
+    public function test_detail_trend_compares_with_the_period_before_the_map(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        [$course, $cmid, $students] = $this->course_with_students(2);
+        $other = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
+        // Map period: one of two students opened the page. The 10 days before have data (another
+        // page), but nobody opened this page then: reach went up 50 points.
+        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'day' => $utcday - 3 * DAYSECS]);
+        $this->daily_row($course, $other, $students[1], ['views' => 1, 'day' => $utcday - 13 * DAYSECS]);
+
+        $detail = $this->detail_last_ten_days($course, $cmid);
 
         $this->assertSame(
             get_string('detail:trendup', 'local_datacurso_heatmap', format_float(50, 1, true, true)),
             $detail['trendtext']
         );
+        $this->assertTrue($detail['hastrendtext']);
+        $this->assertFalse($detail['hastrendnodatatext']);
+    }
+
+    /**
+     * A previous period without any data is not a 0 % reach: the panel says there is nothing to
+     * compare with and shows no rise.
+     *
+     * Case: MDL-UNIT-028.
+     */
+    public function test_detail_trend_without_previous_data_says_there_is_nothing_to_compare(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        [$course, $cmid, $students] = $this->course_with_students(2);
+        $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
+        // Visits only in the map period, none in the 10 days before.
+        $this->daily_row($course, $cmid, $students[0], ['views' => 1, 'day' => $utcday - 3 * DAYSECS]);
+
+        $detail = $this->detail_last_ten_days($course, $cmid);
+
+        $this->assertNull($detail['trendtext']);
+        $this->assertFalse($detail['hastrendtext']);
+        $this->assertTrue($detail['hastrendnodatatext']);
+        $this->assertSame(get_string('detail:trendnodata', 'local_datacurso_heatmap'), $detail['trendnodatatext']);
+        $this->assertNull($detail['trenddeltapp']);
+        $this->assertNull($detail['trendpositive']);
+    }
+
+    /**
+     * The trend rule of the panel: a sentence only when both periods have data, "nothing to
+     * compare with" when the previous one has none, and nothing for a delta of 0.
+     *
+     * Case: MDL-UNIT-028.
+     */
+    public function test_detail_trend_rule(): void {
+        $this->resetAfterTest();
+        $row = fn(float $delta): array => ['before' => null, 'after' => ['reach' => 19], 'deltareachpp' => $delta];
+
+        // Case a: Previous period empty, current one at 95 %: no rise, the "no data" sentence.
+        $empty = report_page::detail_trend($row(95.0), false);
+        $this->assertNull($empty['trendtext']);
+        $this->assertFalse($empty['hastrendtext']);
+        $this->assertSame(get_string('detail:trendnodata', 'local_datacurso_heatmap'), $empty['trendnodatatext']);
+        $this->assertTrue($empty['hastrendnodatatext']);
+        $this->assertNull($empty['trenddeltapp']);
+        $this->assertNull($empty['trendpositive']);
+
+        // Case b: Both periods with data, +10 points.
+        $up = report_page::detail_trend($row(10.0), true);
+        $this->assertSame(
+            get_string('detail:trendup', 'local_datacurso_heatmap', format_float(10, 1, true, true)),
+            $up['trendtext']
+        );
+        $this->assertTrue($up['trendpositive']);
+        $this->assertFalse($up['hastrendnodatatext']);
+
+        // Case c: Both with data, −5 points.
+        $down = report_page::detail_trend($row(-5.0), true);
+        $this->assertSame(
+            get_string('detail:trenddown', 'local_datacurso_heatmap', format_float(5, 1, true, true)),
+            $down['trendtext']
+        );
+        $this->assertFalse($down['trendpositive']);
+
+        // Case d: No change: nothing to say.
+        $same = report_page::detail_trend($row(0.0), true);
+        $this->assertNull($same['trendtext']);
+        $this->assertFalse($same['hastrendtext']);
+        $this->assertFalse($same['hastrendnodatatext']);
+
+        // No comparison at all (still being prepared, or hidden for privacy): no trend section.
+        $none = report_page::detail_trend(null, false);
+        $this->assertFalse($none['hastrendtext']);
+        $this->assertFalse($none['hastrendnodatatext']);
     }
 
     /**
