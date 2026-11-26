@@ -136,7 +136,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
         '7' => get_string('period:7', 'local_datacurso_heatmap'),
         '30' => get_string('period:30', 'local_datacurso_heatmap'),
         '90' => get_string('period:90', 'local_datacurso_heatmap'),
-        'all' => get_string('period:all', 'local_datacurso_heatmap', $tab['maxdays']),
+        'all' => get_string('period:all', 'local_datacurso_heatmap'),
     ];
     $periodctx = filters_context::period_context($prefix, $tabname, $presets, $periodlabels, $tab['dates'], $allparams, $courseid);
     $groupctx = filters_context::group_options($tab['group'], $context);

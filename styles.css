@@ -159,62 +159,6 @@
     gap: .25rem;
 }
 
-/*
- * Round-3 UX redesign, item 1: the sidebar's Filters card. Each filter group is a real <fieldset>/
- * <legend> pair (radiogroup semantics for Periodo/Estudiantes), stacked with breathing room between
- * them, replacing the old single flex-wrapped row of plain selects.
- */
-.local-datacurso-heatmap-filterfieldset {
-    border: 0;
-    padding: 0;
-    margin: 0 0 1rem;
-}
-
-.local-datacurso-heatmap-filterfieldset legend {
-    padding: 0;
-    margin-bottom: .4rem;
-}
-
-.local-datacurso-heatmap-filterfieldset:last-of-type {
-    margin-bottom: .75rem;
-}
-
-/* UX round 7 (item 1): the "Mostrar actividad entre" intro sentence above the always-visible
-   Desde/Hasta inputs. */
-.local-datacurso-heatmap-periodintro {
-    margin: 0 0 .35rem;
-}
-
-/* UX round 7 (item 1): the small "Últimos 7 días · Últimos 30 días · Todo el curso" preset LINKS
-   row below the always-visible date inputs -- plain inline links (not chips/buttons), since they
-   are a shortcut to fill the dates, never their own separate control state. */
-.local-datacurso-heatmap-periodpresetlinks {
-    margin: .5rem 0 0;
-}
-
-.local-datacurso-heatmap-periodpresetlink {
-    color: var(--dchm-accent);
-    text-decoration: underline;
-}
-
-/* The custom date-range reveal (Periodo: "Personalizado"). */
-.local-datacurso-heatmap-customrange {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: .75rem;
-    margin-top: .75rem;
-}
-
-.local-datacurso-heatmap-customrange[hidden] {
-    display: none;
-}
-
-/* Without JavaScript (core adds body.jsenabled when it runs) the custom range stays usable. */
-body:not(.jsenabled) .local-datacurso-heatmap-customrange {
-    display: flex !important; /* stylelint-disable-line declaration-no-important */
-}
-
 .local-datacurso-heatmap-toolbar-label {
     font-weight: 600;
 }
@@ -1176,9 +1120,8 @@ body.local-datacurso-heatmap-detail-noscroll {
 
 /*
  * Filters of one view (task 3198): a folding panel above the content (templates/filterspanel.
- * mustache), closed by default, with what is applied on its summary line. Inside, the groups
- * "Mostrando"/"Periodo"/"Comparar con"/"Estudiantes"/"Grupo"/"Métrica" sit in a grid of two or
- * three columns, without borders of their own.
+ * mustache), closed by default, with what is applied on its summary line. The controls inside are
+ * laid out by the "Filters row" block below.
  */
 .local-datacurso-heatmap-filterspanel-wrap {
     margin-bottom: 1rem;
@@ -1204,30 +1147,77 @@ body.local-datacurso-heatmap-detail-noscroll {
     gap: .85rem;
 }
 
-.local-datacurso-heatmap-tabfilters-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    gap: 1rem 1.5rem;
-    align-items: start;
+/* ==== Filters row (task 3220) ==========================================================
+ * templates/tabfilters.mustache: one row of selects and inputs of the same height, in the same
+ * order on every view, with Apply and Reset at the end. It wraps to a short column on a phone.
+ * Only form-control is used on the controls: no form-row or custom-select, which Bootstrap 5
+ * drops.
+ */
+.local-datacurso-heatmap-filterrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem 1rem;
 }
 
-.local-datacurso-heatmap-filtercard {
+.local-datacurso-heatmap-filterctl {
     display: flex;
     flex-direction: column;
+    flex: 1 1 11rem;
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-filterctl label {
+    margin-bottom: .25rem;
+}
+
+/* From and To of the period and of "Compare with": shown only for "Custom", side by side. */
+.local-datacurso-heatmap-customrange {
+    display: flex;
+    flex: 2 1 22rem;
+    gap: .75rem 1rem;
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-customrange .local-datacurso-heatmap-filterctl {
+    flex: 1 1 0;
+}
+
+.local-datacurso-heatmap-customrange[hidden] {
+    display: none;
+}
+
+/* Without JavaScript (core adds body.jsenabled when it runs) the dates are always visible and the
+   period select, which only fills them, is hidden. */
+body:not(.jsenabled) .local-datacurso-heatmap-customrange {
+    display: flex !important; /* stylelint-disable-line declaration-no-important */
+}
+
+body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
+    display: none;
+}
+
+.local-datacurso-heatmap-filteractions {
+    display: flex;
+    flex: 0 0 auto;
     gap: .5rem;
 }
 
-/* Small semibold/uppercase muted heading, shared by every card: a plain <p> for the "Mostrando"/
-   "Grupo"/"Métrica" cards, or a fieldset's own <legend> for the radiogroup-based ones -- either
-   way it reads consistently across every card. */
-.local-datacurso-heatmap-filtercard-heading {
-    font-size: .75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    color: var(--bs-secondary-color, #6c757d);
-    margin: 0 0 .35rem;
+.local-datacurso-heatmap-filternotes:not(:has(p)) {
+    display: none;
 }
+
+@media (max-width: 575.98px) {
+    .local-datacurso-heatmap-filterctl,
+    .local-datacurso-heatmap-customrange {
+        flex-basis: 100%;
+    }
+
+    .local-datacurso-heatmap-filteractions {
+        flex: 1 1 100%;
+    }
+}
+/* ==== End of filters row (task 3220) =================================================== */
 
 /*
  * View header (templates/viewheader.mustache): the title of the active view on the left, its
@@ -1281,23 +1271,6 @@ body.local-datacurso-heatmap-detail-noscroll {
 
 .local-datacurso-heatmap-statusline .alert {
     margin-bottom: .5rem;
-}
-
-.local-datacurso-heatmap-filtercard .local-datacurso-heatmap-filterfieldset {
-    margin: 0;
-}
-
-.local-datacurso-heatmap-filtercard .local-datacurso-heatmap-customrange {
-    flex-direction: column;
-    align-items: stretch;
-}
-
-.local-datacurso-heatmap-filtercard .local-datacurso-heatmap-applyrange-btn {
-    width: 100%;
-}
-
-.local-datacurso-heatmap-nogroupsnote {
-    margin: -.25rem 0 0;
 }
 
 /*

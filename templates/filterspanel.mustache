@@ -55,16 +55,16 @@
         </div>
     </details>
     {{#comparesummarytext}}
-        <p class="local-datacurso-heatmap-comparesummary small mt-2 mb-0" data-region="compare-summary">{{comparesummarytext}}</p>
+        <p class="local-datacurso-heatmap-comparesummary small px-3 mt-2 mb-0" data-region="compare-summary">{{comparesummarytext}}</p>
     {{/comparesummarytext}}
     {{! How many students the privacy policy leaves out, for the group of this view, and why the view
         shows no figures when too few remain. Empty when consent is off or nobody is left out. }}
     {{#privacynote}}
-        <p class="local-datacurso-heatmap-privacynote small text-muted mt-2 mb-0" role="note" data-region="tabfilters-privacynote">
+        <p class="local-datacurso-heatmap-privacynote small text-muted px-3 mt-2 mb-0" role="note" data-region="tabfilters-privacynote">
             <i class="fa fa-user-shield" aria-hidden="true"></i> {{text}}
         </p>
         {{#emptytext}}
-        <p class="local-datacurso-heatmap-privacynote small text-muted mt-1 mb-0" role="note" data-region="tabfilters-consentempty">{{emptytext}}</p>
+        <p class="local-datacurso-heatmap-privacynote small text-muted px-3 mt-1 mb-0" role="note" data-region="tabfilters-consentempty">{{emptytext}}</p>
         {{/emptytext}}
     {{/privacynote}}
     {{#noaccess}}
