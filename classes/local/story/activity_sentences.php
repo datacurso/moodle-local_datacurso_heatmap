@@ -118,11 +118,21 @@ final class activity_sentences {
             $duration = report::format_duration((int) $activity['avgtimeseconds']);
             $pieces[] = get_string('story:activity:time', self::COMPONENT, $duration);
         }
-        $reads = in_array($activity['type'] ?? '', self::READING_TYPES, true);
-        if ($reads && $activity['scrollpct'] !== null) {
+        $type = $activity['type'] ?? '';
+        if (self::reads((string) $type) && $activity['scrollpct'] !== null) {
             $pieces[] = get_string('story:activity:scroll', self::COMPONENT, $activity['scrollpct']);
         }
         return implode(self::SEPARATOR, $pieces);
+    }
+
+    /**
+     * Whether an activity type is read by scrolling, the only kind whose reading depth is told.
+     *
+     * @param string $type Module name.
+     * @return bool
+     */
+    public static function reads(string $type): bool {
+        return in_array($type, self::READING_TYPES, true);
     }
 
     /**

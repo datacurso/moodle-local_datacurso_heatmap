@@ -113,6 +113,37 @@ final class document_factory_test extends \advanced_testcase {
         $this->assertContains(get_string('export:filter:privacy', 'local_datacurso_heatmap'), $column);
     }
 
+    public function test_reading_depth_is_filled_only_for_page_book_and_file(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+        $story['activities'] = [];
+        foreach (['page', 'book', 'resource', 'forum', 'assign', 'quiz'] as $index => $type) {
+            $story['activities'][] = ['type' => $type] + $this->story_activity(20 + $index, ucfirst($type), 5, 50, 60, 70, 4);
+        }
+
+        $sheet = $this->load($story)->getSheet(0);
+
+        foreach ([2, 3, 4] as $row) {
+            $this->assertEqualsWithDelta(0.70, $sheet->getCell('I' . $row)->getValue(), 0.0001, "row $row reads");
+        }
+        foreach ([5, 6, 7] as $row) {
+            $this->assertSame('—', $sheet->getCell('I' . $row)->getValue(), "row $row is not read by scrolling");
+        }
+    }
+
+    public function test_change_without_a_previous_period_is_only_no_data(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+        $story['previous']['change'] = null;
+        $story['previous']['views'] = 0;
+
+        $sheet = $this->load($story)->getSheet(0);
+        $column = $this->column_a($sheet);
+        $row = array_search(get_string('story:fig:change', 'local_datacurso_heatmap'), $column, true) + 1;
+
+        $this->assertSame('—', $sheet->getCell('B' . $row)->getValue());
+    }
+
     public function test_a_name_that_looks_like_a_formula_stays_text(): void {
         $this->resetAfterTest();
         $story = $this->sample_story();
