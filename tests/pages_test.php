@@ -241,6 +241,31 @@ final class pages_test extends \advanced_testcase {
     }
 
     /**
+     * A category that does not exist gives Moodle's "invalid category" error, never a database
+     * error with its query.
+     */
+    public function test_institutional_unknown_category_is_a_moodle_error(): void {
+        global $DB;
+        $this->setAdminUser();
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course_categories}') + 1000;
+
+        try {
+            $this->run_endpoint('institutional.php', ['categoryid' => $missing], 'GET', false);
+            $this->fail('An unknown category must be refused');
+        } catch (\moodle_exception $e) {
+            $this->assertNotInstanceOf(\dml_exception::class, $e);
+            $this->assertSame('invalidcategoryid', $e->errorcode);
+        }
+        try {
+            $this->run_endpoint('institutional_export.php', ['categoryid' => $missing, 'format' => 'xlsx']);
+            $this->fail('An unknown category must be refused in the download too');
+        } catch (\moodle_exception $e) {
+            $this->assertNotInstanceOf(\dml_exception::class, $e);
+            $this->assertSame('invalidcategoryid', $e->errorcode);
+        }
+    }
+
+    /**
      * A teacher without the institutional capability cannot open the institutional view.
      *
      * Case: MDL-INT-033.

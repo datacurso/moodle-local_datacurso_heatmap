@@ -99,6 +99,10 @@
         {{/pending}}
 
         {{^pending}}
+        {{#fewdata}}
+        <div class="alert alert-info" role="status" data-region="institutional-fewdata">{{#str}}inst:fewdatanotice, local_datacurso_heatmap{{/str}}</div>
+        {{/fewdata}}
+        {{^fewdata}}
         <div class="row" data-region="institutional-kpis">
             {{#cards}}
             <div class="col-12 col-sm-6 col-xl-3 mb-3">
@@ -106,6 +110,7 @@
             </div>
             {{/cards}}
         </div>
+        {{/fewdata}}
         {{#changesline}}
         <p class="text-muted small" data-region="institutional-changes">{{changesline}}</p>
         {{/changesline}}
@@ -113,14 +118,18 @@
         {{#haschildren}}
         <section class="mt-4" data-region="institutional-subcategories">
             <h3 class="h4">{{#str}}inst:subcategories, local_datacurso_heatmap{{/str}}</h3>
-            {{{subcategoriesreport}}}
+            <div class="table-responsive">
+                {{{subcategoriesreport}}}
+            </div>
         </section>
         {{/haschildren}}
 
         {{#hascourses}}
         <section class="mt-4" data-region="institutional-courses">
             <h3 class="h4">{{#str}}inst:courses, local_datacurso_heatmap{{/str}}</h3>
-            {{{coursesreport}}}
+            <div class="table-responsive">
+                {{{coursesreport}}}
+            </div>
         </section>
         {{/hascourses}}
 

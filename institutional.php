@@ -38,10 +38,12 @@ use local_datacurso_heatmap\output\institutional_page;
 $categoryid = optional_param('categoryid', 0, PARAM_INT);
 
 require_login();
+$category = core_course_category::get($categoryid, IGNORE_MISSING, true);
+if (!$category) {
+    throw new moodle_exception('invalidcategoryid');
+}
 $context = $categoryid > 0 ? context_coursecat::instance($categoryid) : context_system::instance();
 require_capability(rollup::CAPABILITY, $context);
-
-$category = core_course_category::get($categoryid, MUST_EXIST, true);
 
 $url = new moodle_url('/local/datacurso_heatmap/institutional.php', array_filter(['categoryid' => $categoryid]));
 $PAGE->set_url($url);

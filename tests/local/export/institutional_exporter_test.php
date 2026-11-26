@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\rollup;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\output\institutional_cards;
 
 /**
  * {@see institutional_exporter} (institutional-view spec "export (MODIFIED) / Institutional
@@ -201,6 +202,38 @@ final class institutional_exporter_test extends \advanced_testcase {
                     $this->assertNull($cell->positive, 'no figure is coloured as good or bad');
                 }
             }
+        }
+    }
+
+    /**
+     * The reach reads the same in the card, the Excel and the PDF: one decimal with the
+     * language's separator ("80.0%") and an Excel format that keeps that decimal.
+     */
+    public function test_reach_is_written_like_the_card(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $child = $this->getDataGenerator()->create_category(['parent' => $category->id]);
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $this->insert_catsnap((int) $child->id, rollup::course_sums(self::agg(10, 3), self::agg(10, 4)));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->insert_course_snap($course, self::agg(10, 8));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $label = get_string('inst:kpi:meanreach', 'local_datacurso_heatmap');
+        $summary = array_values(array_filter(
+            $this->section($document, 'summary')->rows,
+            fn(array $row): bool => $row[0]->text === $label
+        ))[0][1];
+        $cells = [
+            'summary' => [$summary, 55.0],
+            'courses' => [$this->section($document, 'courses')->rows[0][3], 80.0],
+            'subcategories' => [$this->section($document, 'subcategories')->rows[0][2], 30.0],
+        ];
+        foreach ($cells as $key => [$cell, $reach]) {
+            $this->assertSame(institutional_cards::percent($reach), $cell->text, $key);
+            $this->assertSame('0.0%', $cell->numformat, $key);
         }
     }
 
