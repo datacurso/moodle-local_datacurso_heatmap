@@ -135,11 +135,12 @@ final class pdf_story_page_layout_test extends \advanced_testcase {
     public function test_closing_cards_draw_the_glyph_of_their_part(): void {
         $this->resetAfterTest();
 
-        $bytes = $this->write($this->story(0));
+        // Only the page content: the embedded font's binary may hold the same byte pairs by chance.
+        $content = implode('', $this->page_streams($this->write($this->story(0))));
 
-        $this->assertSame(1, substr_count($bytes, $this->pdf_text('→')), 'only the first step has an arrow');
-        $this->assertSame(1, substr_count($bytes, $this->pdf_text('+')), 'the good has its "+" even when neutral');
-        $this->assertSame(1, substr_count($bytes, $this->pdf_text('!')), 'what worries has its "!" even when neutral');
+        $this->assertSame(1, substr_count($content, $this->pdf_text('→')), 'only the first step has an arrow');
+        $this->assertSame(1, substr_count($content, $this->pdf_text('+')), 'the good has its "+" even when neutral');
+        $this->assertSame(1, substr_count($content, $this->pdf_text('!')), 'what worries has its "!" even when neutral');
     }
 
     public function test_the_daily_chart_follows_the_hours_chart(): void {

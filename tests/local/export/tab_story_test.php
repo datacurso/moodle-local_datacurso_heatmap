@@ -236,7 +236,8 @@ final class tab_story_test extends \advanced_testcase {
         $this->assertSame(get_string('export:story:calendar:peakone', self::COMPONENT, (object) [
             'day' => 'Day 2026-11-16', 'from' => '10', 'to' => '11',
         ]), $story->details[0]->text);
-        $this->assertSame('1', self::last($story->figures)->value, 'only the measured day without activity');
+        $figures = $story->figures;
+        $this->assertSame('1', $figures[array_key_last($figures)]->value, 'only the measured day without activity');
         $this->assertSame(get_string('export:story:calendar:hourone', self::COMPONENT, (object) [
             'from' => '10', 'to' => '11',
         ]), $story->details[1]->text);
@@ -404,7 +405,7 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::compare($ctx, false);
 
         $this->assertSame(get_string('tab:compare', self::COMPONENT), $story->heading);
-        // +38 % of reach reads good; without the seconds the time is not read; two big drops.
+        // A reach of +38 % reads good; without the seconds the time is not read; two big drops.
         $this->assertSame([
             get_string('tabstory:summary:compare:reach:good', self::COMPONENT),
             get_string('tabstory:summary:compare:drops', self::COMPONENT),
