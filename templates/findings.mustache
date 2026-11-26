@@ -18,13 +18,14 @@
     @template local_datacurso_heatmap/findings
 
     Findings tab. Cards are grouped by severity, and the before/after trend cards form their own
-    group, with a note that they compare the periods of the Before / after tab. The "no findings"
+    group, with a note that they compare the periods of the Before / after tab. Each group is a
+    Boost list group; the priority shows only in the badge. The "no findings"
     sentence speaks of this tab's own period, so it shows even when only trend cards do. Each card
     states its evidence and can list possible causes in a section that starts collapsed. Clicking
     a card opens the activity detail panel. The card text comes from the server as plain strings
     and is always escaped.
 
-    The filters for this tab are rendered in the sidebar. The cohort filter only selects which
+    The filters for this tab are in its folding filters panel. The cohort filter only selects which
     findings are shown, it does not recalculate them.
 
     Do not write two closing curly braces in a row anywhere in this comment. Mustache ends the
@@ -66,32 +67,29 @@
                 {{heading}} <span class="badge badge-secondary" data-region="findings-group-count">{{count}}</span>
             </h4>
             {{#note}}<p class="small text-muted" data-region="findings-group-note">{{note}}</p>{{/note}}
-            <ul class="local-datacurso-heatmap-findings-list" data-region="findings-list">
+            <ul class="list-group local-datacurso-heatmap-findings-list" data-region="findings-list">
                 {{#findings}}
-                    <li class="local-datacurso-heatmap-finding local-datacurso-heatmap-finding-{{severity}} {{#hastarget}}local-datacurso-heatmap-finding-clickable{{/hastarget}}"
+                    <li class="list-group-item{{#hastarget}} list-group-item-action{{/hastarget}} local-datacurso-heatmap-finding"
                         data-region="finding-card" data-type="{{type}}"
                         {{#hascmid}}data-cmid="{{cmid}}"{{/hascmid}}
                         {{#hassectionid}}data-section-id="{{sectionid}}"{{/hassectionid}}>
-                        {{#hastarget}}<button type="button" class="local-datacurso-heatmap-finding-btn" data-region="finding-button">{{/hastarget}}
-                            <span class="badge {{#ishigh}}badge-danger{{/ishigh}}{{#iswarn}}badge-warning{{/iswarn}}{{#isinfo}}badge-info{{/isinfo}}"
+                        {{#hastarget}}<button type="button" class="btn d-block w-100 p-0 border-0 text-left text-start" data-region="finding-button">{{/hastarget}}
+                            <span class="badge {{#ishigh}}badge-danger bg-danger{{/ishigh}}{{#iswarn}}badge-warning bg-warning text-dark{{/iswarn}}{{#isinfo}}badge-info bg-info{{/isinfo}}"
                                 data-region="finding-severity">
                                 {{#ishigh}}{{#str}}finding:severity:high, local_datacurso_heatmap{{/str}}{{/ishigh}}
                                 {{#iswarn}}{{#str}}finding:severity:warn, local_datacurso_heatmap{{/str}}{{/iswarn}}
                                 {{#isinfo}}{{#str}}finding:severity:info, local_datacurso_heatmap{{/str}}{{/isinfo}}
                             </span>
-                            {{#hasname}}<span class="d-block mb-3 local-datacurso-heatmap-finding-activity" data-region="finding-activity"><strong>{{name}}</strong></span>{{/hasname}}
+                            {{#hasname}}<span class="d-block mt-1" data-region="finding-activity"><strong>{{name}}</strong></span>{{/hasname}}
                             <span class="d-block local-datacurso-heatmap-finding-text">{{text}}</span>
                             {{#hastarget}}
-                                <span class="local-datacurso-heatmap-finding-affordance" data-region="finding-affordance" aria-hidden="true">
-                                    {{#str}}finding:viewdetail, local_datacurso_heatmap{{/str}}
-                                    <span class="local-datacurso-heatmap-finding-chevron">&rsaquo;</span>
-                                </span>
+                                <span class="d-block mt-1 small text-primary" data-region="finding-affordance" aria-hidden="true">{{#str}}finding:viewdetail, local_datacurso_heatmap{{/str}}</span>
                             {{/hastarget}}
                         {{#hastarget}}</button>{{/hastarget}}
                         {{#hascauses}}
-                            <details class="local-datacurso-heatmap-finding-causes" data-region="finding-causes">
+                            <details class="mt-2 small" data-region="finding-causes">
                                 <summary>{{#str}}finding:causeslabel, local_datacurso_heatmap{{/str}}</summary>
-                                <ul>
+                                <ul class="mb-0">
                                     {{#causes}}<li>{{.}}</li>{{/causes}}
                                 </ul>
                             </details>

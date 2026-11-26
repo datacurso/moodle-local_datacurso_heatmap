@@ -1,7 +1,7 @@
 /* Findings tab spacing: every group heading needs >=1.5rem of real
    top margin from the END of the previous group, >=0.75rem of margin-bottom down to its own first
-   card, a subtle separator or a hierarchical font size, a consistent gap between sibling cards, and
-   comfortable (>=1rem) card padding -- MEASURED, not eyeballed.
+   card, and a subtle separator and a hierarchical font size -- MEASURED, not eyeballed. The
+   findings themselves are Boost list-group items (task 3201), so their padding comes from Moodle.
 
    Approach note: this plugin's Node tests deliberately avoid a jsdom dependency (see
    tests/js/fixtures_test.cjs), and even where jsdom is reachable it does not run a real layout engine
@@ -84,8 +84,20 @@ test('findings.mustache still renders the exact selectors this spacing test meas
     // If any of these drift, the CSS assertions below would be silently measuring dead rules.
     assert.match(mustache, /class="local-datacurso-heatmap-findings-group"/);
     assert.match(mustache, /class="h6 local-datacurso-heatmap-findings-group-heading"/);
-    assert.match(mustache, /class="local-datacurso-heatmap-findings-list"/);
-    assert.match(mustache, /local-datacurso-heatmap-finding local-datacurso-heatmap-finding-\{\{severity\}\}/);
+    assert.match(mustache, /class="list-group local-datacurso-heatmap-findings-list"/);
+});
+
+test('task 3201: each finding is a Moodle list-group item, its priority only in the badge', () => {
+    assert.match(mustache,
+        /<li class="list-group-item\{\{#hastarget\}\} list-group-item-action\{\{\/hastarget\}\} local-datacurso-heatmap-finding"/);
+    assert.match(mustache, /badge \{\{#ishigh\}\}badge-danger bg-danger\{\{\/ishigh\}\}/);
+    assert.doesNotMatch(mustache, /local-datacurso-heatmap-finding-\{\{severity\}\}|finding-chevron|&rsaquo;/);
+    assert.doesNotMatch(css, /#c0392b|#b8860b/i, 'no fixed severity colours');
+    for (const selector of ['.local-datacurso-heatmap-finding', '.local-datacurso-heatmap-finding-btn:focus-visible',
+        '.local-datacurso-heatmap-finding-high', '.local-datacurso-heatmap-finding-warn', '.local-datacurso-heatmap-finding-info',
+        '.local-datacurso-heatmap-finding-affordance']) {
+        assert.ok(!hasExactRule(selector), `${selector} is gone`);
+    }
 });
 
 test('group heading top gap: >=1.5rem from the end of the PREVIOUS group, immune to margin collapse', () => {
@@ -135,50 +147,11 @@ test('group heading bottom gap: >=0.75rem down to its own first card', () => {
     const marginBottom = remValue(headingBlock, 'margin-bottom');
     assert.ok(marginBottom >= 0.75, `heading margin-bottom ${marginBottom}rem must be >= 0.75rem`);
 
-    // The list right below the heading (the first card's container) must not itself add a
-    // margin that would compound or shrink that gap unpredictably -- it is pinned to 0.
-    const listBlock = ruleBlock('.local-datacurso-heatmap-findings-list');
-    assert.match(listBlock, /margin:\s*0\b/, 'the findings list must not add its own margin above the first card');
 });
 
-test('a subtle separator (border) OR a hierarchical font size sets the heading apart from card text', () => {
+test('a separator and a larger heading set each group apart', () => {
     const groupPlusBlock = ruleBlock('.local-datacurso-heatmap-findings-group + .local-datacurso-heatmap-findings-group');
-    const hasSeparator = /border-top:\s*\S+\s+solid/.test(groupPlusBlock);
-
-    const headingBlock = ruleBlock('.local-datacurso-heatmap-findings-group-heading');
-    const headingFontSize = remValue(headingBlock, 'font-size');
-    // Card body text (.local-datacurso-heatmap-finding-text) declares no font-size of its own, so it
-    // inherits the plugin's root/body size, i.e. 1rem -- any explicit heading size above 1rem is a
-    // genuine hierarchy, not a coincidence of two unset values happening to render the same.
-    const findingTextBlock = ruleBlock('.local-datacurso-heatmap-finding-text');
-    assert.doesNotMatch(findingTextBlock, /font-size/, 'card text must stay at the inherited 1rem baseline for this comparison to be meaningful');
-    const hasHierarchy = headingFontSize > 1;
-
-    assert.ok(hasSeparator || hasHierarchy, 'need at least one of: a border separator, or heading font-size > 1rem');
-    // This round intentionally ships both, belt and suspenders.
-    assert.ok(hasSeparator, 'expected the border-top separator between groups');
-    assert.ok(hasHierarchy, `expected heading font-size (${headingFontSize}rem) > card text (1rem)`);
-});
-
-test('cards keep a consistent gap between siblings, including inside the trend group', () => {
-    // The trend group renders through the exact same `.local-datacurso-heatmap-findings-list` /
-    // `.local-datacurso-heatmap-finding` markup as every severity group (templates/findings.mustache's
-    // single shared `findingsgroups` loop -- see the template comment), so one shared CSS
-    // rule already guarantees consistency; this test pins its numeric value so a future edit can't
-    // silently shrink it back to "cramped".
-    const listBlock = ruleBlock('.local-datacurso-heatmap-findings-list');
-    assert.match(listBlock, /display:\s*flex/);
-    assert.match(listBlock, /flex-direction:\s*column/);
-    const gap = remValue(listBlock, 'gap');
-    assert.ok(gap >= 0.75, `card-to-card gap ${gap}rem must be >= 0.75rem for a "consistent, comfortable" reading`);
-});
-
-test('cards have comfortable internal padding (>=1rem on every side)', () => {
-    const cardBlock = ruleBlock('.local-datacurso-heatmap-finding');
-    const paddingMatch = cardBlock.match(/padding:\s*([0-9.]+)rem\s+([0-9.]+)rem/);
-    assert.ok(paddingMatch, `expected a two-value rem padding shorthand in:\n${cardBlock}`);
-    const vertical = parseFloat(paddingMatch[1]);
-    const horizontal = parseFloat(paddingMatch[2]);
-    assert.ok(vertical >= 1, `card vertical padding ${vertical}rem must be >= 1rem`);
-    assert.ok(horizontal >= 1, `card horizontal padding ${horizontal}rem must be >= 1rem`);
+    assert.match(groupPlusBlock, /border-top:\s*\S+\s+solid/, 'expected the border-top separator between groups');
+    const headingFontSize = remValue(ruleBlock('.local-datacurso-heatmap-findings-group-heading'), 'font-size');
+    assert.ok(headingFontSize > 1, `expected heading font-size (${headingFontSize}rem) > card text (1rem)`);
 });

@@ -248,7 +248,7 @@ El reporte se puede analizar con el asistente de IA del sitio, Jedomi (`local_je
 
 ![Pestaña Análisis con IA](__docs/images/settings-ai-es.png)
 
-Los administradores del sitio siempre pueden usar el análisis con IA, aunque los dos ajustes estén apagados. Con un ajuste apagado, Jedomi no recibe las funciones de esa parte del reporte; si se llega a ellas con la herramienta de servicios web de Jedomi, responden "El administrador no habilitó el análisis con IA.". El botón **Preguntar a Jedomi** aparece en el reporte de un curso solo cuando el ajuste del curso lo permite (o el usuario es administrador del sitio), el usuario puede ver el reporte y Jedomi ofrece su chat en la página (vea [Activarlo](#activarlo)).
+Los administradores del sitio siempre pueden usar el análisis con IA, aunque los dos ajustes estén apagados. Con un ajuste apagado, Jedomi no recibe las funciones de esa parte del reporte; si se llega a ellas con la herramienta de servicios web de Jedomi, responden "El administrador no habilitó el análisis con IA.". El botón **Preguntar a Jedomi** aparece en el reporte de un curso solo cuando el ajuste del curso lo permite (o el usuario es administrador del sitio), el usuario puede ver el reporte y Jedomi ofrece su chat en la página (vea [Activarlo](#activarlo)). Los docentes sin permiso de edición siguen la misma regla que los docentes (los dos pueden ver el reporte), así que con el ajuste del curso apagado solo los administradores del sitio ven el botón.
 
 ### Pestaña Salud de datos
 
@@ -285,7 +285,7 @@ Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 22 e
 3. El reporte abre en la vista **Mapa del curso**. Tiene tres zonas:
    - (1) El menú lateral con las cuatro vistas: **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**. En una pantalla angosta, como la de un celular, es una lista **Vista** arriba del contenido.
    - (2) El título de la vista con sus botones **Descargar** (**Excel** y **PDF**; en el mapa también la **Historia del curso**) y, cuando se ofrece el análisis con IA, **Preguntar a Jedomi**. Debajo, la antigüedad de los datos y **Actualizar ahora**.
-   - (3) El panel **Filtros** de la vista, cerrado, con los filtros aplicados escritos en su línea. Haga clic para abrirlo. Después vienen la vista y su leyenda de colores (Mapa del curso y Actividad por hora).
+   - (3) El panel **Filtros** de la vista, cerrado, con los filtros aplicados escritos en su línea. Haga clic para abrirlo. Debajo van la nota de los estudiantes que deja fuera la política de privacidad (si el consentimiento está activo), la leyenda de colores (Mapa del curso y Actividad por hora) y la vista.
 
    ![Vista general del reporte](__docs/images/report-overview-es.png)
 
@@ -293,7 +293,7 @@ Cuando una vista todavía no está lista, la pestaña muestra "Calculando… est
 
 ### Filtros
 
-Cada vista guarda sus propios filtros, así que cambiar una no cambia las demás. Haga clic en **Filtros**, arriba de la vista, para abrirlos; la línea ya dice qué está aplicado. Se abre solo cuando tiene un aviso, por ejemplo un período que se recortó. Adentro, **Mostrando** resume los filtros aplicados y tiene un enlace **Restablecer**.
+Cada vista guarda sus propios filtros, así que cambiar una no cambia las demás. Haga clic en **Filtros**, arriba de la vista, para abrirlos; la línea ya dice qué está aplicado. Se abre solo cuando tiene un aviso, por ejemplo un período que se recortó. Cada opción es un campo estándar de Moodle (fechas, botones de opción y listas) y se aplica de inmediato; **Restablecer**, al final, vuelve a los valores por defecto.
 
 1. **Período** (1): elija las fechas **Desde** y **Hasta** y haga clic en **Aplicar**, o use un atajo: **Últimos 7 días**, **Últimos 30 días** o **Desde el inicio del curso**. Cada pestaña tiene un período máximo (180 días para el mapa y los hallazgos, 31 para la actividad por hora, 90 para antes/después); un período más largo se recorta y la pestaña lo indica.
 2. **Nivel de calificación** (2): **Todos los participantes**, **Notas altas** o **En riesgo** (vea [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)). No está disponible si el curso no tiene total del curso. No aparece en Actividad por hora.
@@ -308,10 +308,10 @@ Cada vista guarda sus propios filtros, así que cambiar una no cambia las demás
 
 El mapa muestra todas las secciones y actividades, coloreadas según la métrica elegida.
 
-1. Elija la métrica en **Métrica** (1): **Alcance (vistas)**, **Tiempo en la actividad (promedio por estudiante)**, **Profundidad de scroll**, o **Frustración** (solo si alguna actividad del período tiene datos de frustración).
+1. Abra **Filtros** y elija la métrica en **Métrica** (1): **Alcance (vistas)**, **Tiempo en la actividad (promedio por estudiante)**, **Profundidad de scroll**, o **Frustración** (solo si alguna actividad del período tiene datos de frustración).
 2. Cada recuadro (2) muestra el nombre de la actividad y su valor, por ejemplo `77% (17/22)`: la abrieron 17 de los 22 estudiantes.
-3. La leyenda (3) explica los colores. Alcance, tiempo y scroll van del verde oscuro (bajo) al naranja intenso (alto). Frustración tiene su propia escala roja, donde más intenso es peor. Las actividades sin datos se dibujan con un rayado.
-4. Haga clic en un recuadro para abrir su [panel de detalle](#panel-de-detalle-de-una-actividad).
+3. La leyenda (3), arriba del mapa, explica los colores. Alcance, tiempo y scroll van del verde oscuro (bajo) al naranja intenso (alto). Frustración tiene su propia escala roja, donde más intenso es peor. Las actividades sin datos se dibujan con un rayado.
+4. Haga clic en un recuadro para abrir su [panel de detalle](#panel-de-detalle-de-una-actividad). Cada sección se pliega con un clic en su nombre.
 
 ![Mapa del curso](__docs/images/report-course-map-es.png)
 
@@ -368,7 +368,7 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 
 1. Haga clic en la pestaña **Actividad por hora** (1).
 2. La cuadrícula (2) tiene una fila por fecha y una columna por hora, en su propia zona horaria. Cada celda es la cantidad de estudiantes distintos activos en esa hora: los colores más cálidos indican más actividad. Las horas anteriores a los datos más antiguos conservados se marcan como fuera del período disponible.
-3. Debajo, el gráfico **Tendencia diaria** (3) muestra los estudiantes activos distintos por día.
+3. Debajo, **Tendencia diaria** (3) está plegada; haga clic para ver el gráfico de estudiantes activos distintos por día.
 
 ![Actividad por hora](__docs/images/report-activity-per-hour-es.png)
 
@@ -387,7 +387,7 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 
 ### Hallazgos
 
-1. Haga clic en la pestaña **Hallazgos** (1). La insignia de la pestaña indica cuántos hay.
+1. Haga clic en la pestaña **Hallazgos** (1). La insignia de la pestaña indica cuántos hallazgos tiene el período elegido (las tendencias antes/después van aparte y no se cuentan).
 2. Elija el período (2). En el ejemplo, **Últimos 7 días**.
 3. Cada tarjeta (3) enuncia un hecho medido, agrupada en **Requieren atención**, **Para revisar** e **Informativos**, con una insignia **Alta**, **Advertencia** o **Info**. Haga clic en **Ver detalle** para abrir el panel de detalle de la actividad.
 4. Despliegue **Posibles causas** (4) para ver ideas de qué hacer.
@@ -426,7 +426,7 @@ Las frases son textos fijos del plugin en el idioma del usuario, nunca escritos 
 
 ### Actualizar ahora
 
-La tarjeta de estado muestra la antigüedad de los datos (1), por ejemplo "Datos de hace 4 minutos". El reporte se arma con totales que la tarea de agregación actualiza cada 15 minutos.
+La línea bajo el título de la vista muestra la antigüedad de los datos (1), por ejemplo "Datos de hace 4 minutos". El reporte se arma con totales que la tarea de agregación actualiza cada 15 minutos.
 
 1. Haga clic en **Actualizar ahora** (2) para pedirle a Moodle que ejecute la agregación en cuanto la tome el cron.
 2. El botón se puede usar una vez cada 5 minutos por curso. El reporte recarga sus vistas cuando los datos nuevos están listos.

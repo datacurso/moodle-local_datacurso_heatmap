@@ -360,24 +360,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     overflow-wrap: anywhere;
 }
 
-.local-datacurso-heatmap-detail-closeicon {
-    flex-shrink: 0;
-    width: 2rem;
-    height: 2rem;
-    line-height: 1;
-    font-size: 1.25rem;
-    border: 1px solid var(--dchm-border);
-    border-radius: .25rem;
-    background: var(--dchm-surface);
-    color: var(--dchm-text);
-    cursor: pointer;
-}
-
-.local-datacurso-heatmap-detail-closeicon:focus-visible {
-    outline: 3px solid var(--dchm-accent);
-    outline-offset: 2px;
-}
-
 /* Item 3: "Resumen" metric-card grid -- 2 columns desktop, 1 column mobile. */
 .local-datacurso-heatmap-detail-cards {
     display: grid;
@@ -385,57 +367,18 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     gap: .75rem;
 }
 
-.local-datacurso-heatmap-detail-card {
-    display: flex;
-    flex-direction: column;
-    gap: .25rem;
-    border: 1px solid var(--dchm-border);
-    border-radius: .35rem;
-    padding: .75rem;
-}
-
-.local-datacurso-heatmap-detail-card-label {
-    font-size: .8rem;
-    font-weight: 600;
-    opacity: .8;
-}
-
-.local-datacurso-heatmap-detail-card-value {
-    font-size: 1.4rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.local-datacurso-heatmap-detail-card-sub {
-    font-size: .75rem;
-    opacity: .75;
-}
-
-.local-datacurso-heatmap-detail-bar {
-    display: block;
-    width: 100%;
-    height: .4rem;
-    border-radius: .2rem;
-    background: var(--dchm-border);
-    overflow: hidden;
-}
-
-.local-datacurso-heatmap-detail-bar-fill {
-    display: block;
-    height: 100%;
-    background: var(--dchm-accent);
-}
-
-/* Item 3: highlighted "N students have not opened this yet" callout. */
+/* The "N students have not opened this yet" note is a Boost alert; hidden until it has text. */
 .local-datacurso-heatmap-detail-callout {
     margin: 0;
-    padding: .75rem;
-    border: 1px solid var(--dchm-accent);
-    border-radius: .35rem;
-    background: color-mix(in srgb, var(--dchm-accent) 12%, var(--dchm-surface));
 }
 
 .local-datacurso-heatmap-detail-callout[hidden] {
     display: none;
+}
+
+/* Boost progress bars of the cards and the cohort rows: thinner than Boost's default. */
+.local-datacurso-heatmap-detail-progress {
+    height: .4rem;
 }
 
 /* Item 3: "Notas altas vs. En riesgo" cohort comparison rows. */
@@ -463,16 +406,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     display: flex;
     align-items: center;
     gap: .5rem;
-}
-
-.local-datacurso-heatmap-detail-trend-up {
-    color: #1e7e34;
-    font-weight: 700;
-}
-
-.local-datacurso-heatmap-detail-trend-down {
-    color: #c0392b;
-    font-weight: 700;
 }
 
 .local-datacurso-heatmap-detail-findings {
@@ -503,7 +436,11 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 }
 
 .local-datacurso-heatmap-section-title {
-    font-size: 1rem;
+    cursor: pointer;
+    margin-bottom: 0;
+}
+
+.local-datacurso-heatmap-section[open] > .local-datacurso-heatmap-section-title {
     margin-bottom: .5rem;
 }
 
@@ -736,100 +673,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     font-weight: 700;
 }
 
-.local-datacurso-heatmap-findings-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: .75rem;
-}
-
-.local-datacurso-heatmap-finding {
-    border: 1px solid var(--dchm-border);
-    border-left-width: 4px;
-    border-radius: .375rem;
-    /* Round-5 UX rescope: more breathing room per card (was .75rem 1rem) -- the reported
-       "crowded/grouped" complaint was as much about tight card padding as about the lack of
-       grouping itself. */
-    padding: 1rem 1.25rem;
-    background: var(--dchm-surface);
-    color: var(--dchm-text);
-}
-
-/*
- * A11y fix (tech debt): the finding card's own interactive region is now a real
- * `<button type="button">` nested inside the `<li>` (templates/findings.mustache), not the `<li>`
- * itself carrying `role="button"` (which lost list semantics for assistive tech). Reset it back to
- * a plain block so it is visually indistinguishable from the old `<li role="button">` card.
- */
-.local-datacurso-heatmap-finding-btn {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    border: 0;
-    margin: 0;
-    padding: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: inherit;
-    cursor: pointer;
-}
-
-.local-datacurso-heatmap-finding-btn:focus-visible {
-    outline: 3px solid var(--dchm-accent);
-    outline-offset: 2px;
-}
-
-.local-datacurso-heatmap-finding-high {
-    border-left-color: #c0392b;
-}
-
-.local-datacurso-heatmap-finding-warn {
-    border-left-color: #b8860b;
-}
-
-.local-datacurso-heatmap-finding-info {
-    border-left-color: var(--dchm-accent);
-}
-
-.local-datacurso-heatmap-finding-text {
-    margin-bottom: 0;
-}
-
-.local-datacurso-heatmap-finding-causes summary {
-    cursor: pointer;
-    color: var(--dchm-accent);
-}
-
-/*
- * Item 3 (finding-card consistency, UI/UX round 4): every card with a real target (an activity or
- * a section, `hastarget` in templates/findings.mustache) gets the SAME trailing chevron +
- * "Ver detalle" affordance, so nothing ever looks clickable without actually doing something --
- * cursor/focus-ring themselves come from the generic `[role="button"]` selector above, set by
- * amd/src/findings.js on the same cards this class marks server-side.
- */
-.local-datacurso-heatmap-finding-clickable {
-    display: flex;
-    flex-direction: column;
-}
-
-.local-datacurso-heatmap-finding-affordance {
-    display: inline-flex;
-    align-items: center;
-    gap: .15rem;
-    align-self: flex-end;
-    margin-top: .5rem;
-    font-size: .8rem;
-    color: var(--dchm-accent);
-}
-
-.local-datacurso-heatmap-finding-chevron {
-    font-size: 1.1rem;
-    line-height: 1;
-}
-
 .local-datacurso-heatmap-findings-empty {
     color: var(--dchm-text);
     opacity: .75;
@@ -1048,8 +891,8 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
    instead of pushing the column past the right edge. */
 .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change {
     white-space: normal;
-    min-width: 10rem;
-    max-width: 16rem;
+    min-width: 18rem;
+    max-width: 20rem;
 }
 
 /* Short section names ("Nueva sección") stay on one line. */
@@ -1149,6 +992,12 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
         border-radius: .375rem;
         margin-bottom: .75rem;
         padding: .5rem .75rem;
+    }
+
+    .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change,
+    .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section {
+        min-width: 0;
+        max-width: none;
     }
 
     .local-datacurso-heatmap-compare-table td,
@@ -1385,6 +1234,16 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     gap: .5rem .75rem;
 }
 
+/* The "could not open" alert of Ask Jedomi sits under the button and takes no room until it has
+   text (no d-block class: its !important would beat :empty). */
+.local-datacurso-heatmap-askjedomi-status {
+    display: block;
+}
+
+.local-datacurso-heatmap-askjedomi-status:empty {
+    display: none;
+}
+
 /* Ask Jedomi lines up with the download buttons even when a note appears under them. */
 .local-datacurso-heatmap-viewheader-actions {
     align-items: flex-start;
@@ -1475,14 +1334,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     overflow-y: auto;
 }
 
-/* Severity badge stays a compact pill at the top-left of its card (never stretched by the card's flex column). */
-.local-datacurso-heatmap-finding [data-region="finding-severity"] {
-    align-self: flex-start;
-    display: inline-block;
-    width: auto;
-    max-width: max-content;
-}
-
 /* "Comparando X con Y": a plain line at the bottom of the "Comparar con" card. */
 .local-datacurso-heatmap-comparesummary {
     margin: .25rem 0 0;
@@ -1543,6 +1394,13 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     font-size: 1.75rem;
     font-weight: 700;
     line-height: 1.2;
+}
+
+/* The four summary cards: a grid that fits the column, so a phone never scrolls sideways. */
+.local-datacurso-heatmap-institutional-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
 }
 
 .local-datacurso-heatmap-institutional-card-change {

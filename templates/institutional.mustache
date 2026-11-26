@@ -103,11 +103,9 @@
         <div class="alert alert-info" role="status" data-region="institutional-fewdata">{{#str}}inst:fewdatanotice, local_datacurso_heatmap{{/str}}</div>
         {{/fewdata}}
         {{^fewdata}}
-        <div class="row" data-region="institutional-kpis">
+        <div class="local-datacurso-heatmap-institutional-kpis mb-3" data-region="institutional-kpis">
             {{#cards}}
-            <div class="col-12 col-sm-6 col-xl-3 mb-3">
                 {{> local_datacurso_heatmap/institutional_kpi_card }}
-            </div>
             {{/cards}}
         </div>
         {{/fewdata}}
@@ -133,11 +131,13 @@
         </section>
         {{/hascourses}}
 
-        {{#legend}}
-        <div class="local-datacurso-heatmap-institutional-legend mt-3" data-region="institutional-legend">
-            {{> local_datacurso_heatmap/legend }}
-        </div>
-        {{/legend}}
+        {{^fewdata}}
+            {{#legend}}
+            <div class="local-datacurso-heatmap-institutional-legend mt-3" data-region="institutional-legend">
+                {{> local_datacurso_heatmap/legend }}
+            </div>
+            {{/legend}}
+        {{/fewdata}}
         {{/pending}}
     {{/disabled}}
 </div>

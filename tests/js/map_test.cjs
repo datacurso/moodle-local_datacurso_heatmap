@@ -268,3 +268,11 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.deepEqual(labels, ['', '', '', '', '', '']);
     });
 }
+
+test('task 3201: each map section folds with its name as the summary, open by default', () => {
+    const template = require('node:fs').readFileSync(
+        require('node:path').join(__dirname, '..', '..', 'templates/map_section.mustache'), 'utf8');
+    assert.match(template, /<details class="local-datacurso-heatmap-section[^"]*" data-region="map-section" open>/);
+    assert.match(template, /<summary class="local-datacurso-heatmap-section-title h6">/);
+    assert.match(template, /<\/details>\s*$/);
+});

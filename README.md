@@ -285,7 +285,7 @@ The examples below use a demo course, *Heatmap analysis course*, with 22 demo st
 3. The report opens on the **Course map** view. It has three areas:
    - (1) The side menu with the four views: **Course map**, **Activity per hour**, **Before / after** and **Findings**. On a narrow screen, such as a phone, it is a **View** list above the content.
    - (2) The title of the view with its **Download** buttons (**Excel** and **PDF**; on the map also the **Course story**) and, when the AI analysis is offered, **Ask Jedomi**. Below it, the data age and **Refresh now**.
-   - (3) The **Filters** panel of the view, closed, with the filters applied written on its line. Click it to open it. The view and its colour legend (Course map and Activity per hour) follow.
+   - (3) The **Filters** panel of the view, closed, with the filters applied written on its line. Click it to open it. Below it, the note on students left out by the privacy policy (when consent is on), the colour legend (Course map and Activity per hour) and the view.
 
    ![Course report overview](__docs/images/report-overview.png)
 
@@ -293,7 +293,7 @@ When a view is not ready yet, the tab shows "Calculating… this view is being p
 
 ### Filters
 
-Each view keeps its own filters, so changing one view does not change the others. Click **Filters** above the view to open them; the line itself already says what is applied. It opens by itself when it has a notice, for example a period that was shortened. Inside, **Showing** summarises the filters applied and has a **Reset** link.
+Each view keeps its own filters, so changing one view does not change the others. Click **Filters** above the view to open them; the line itself already says what is applied. It opens by itself when it has a notice, for example a period that was shortened. Each choice is a standard Moodle field (dates, radio buttons and lists) and applies at once; **Reset** at the bottom goes back to the defaults.
 
 1. **Period** (1): pick **From** and **To** dates and click **Apply**, or use a shortcut: **Last 7 days**, **Last 30 days** or **Since the start of the course**. Each tab has a maximum period (180 days for the map and findings, 31 for activity per hour, 90 for before/after); a longer period is shortened and the tab says so.
 2. **Grade level** (2): **All participants**, **High grades** or **At risk** (see [Grade levels tab](#grade-levels-tab)). Unavailable when the course has no course total. Not offered in Activity per hour.
@@ -308,10 +308,10 @@ Each view keeps its own filters, so changing one view does not change the others
 
 The map shows every section and activity, coloured by the metric you pick.
 
-1. Choose the metric in **Metric** (1): **Reach (views)**, **Time on task (avg. per student)**, **Scroll depth**, or **Frustration** (only when some activity in the period has frustration data).
+1. Open **Filters** and choose the metric in **Metric** (1): **Reach (views)**, **Time on task (avg. per student)**, **Scroll depth**, or **Frustration** (only when some activity in the period has frustration data).
 2. Each tile (2) shows the activity name and its value, for example `77% (17/22)`: 17 of the 22 students opened it.
-3. The legend (3) explains the colours. Reach, time and scroll go from dark green (low) to deep orange (high). Frustration has its own red scale, where more intense means worse. Activities with no data are drawn with a hatched pattern.
-4. Click a tile to open its [detail panel](#activity-detail-panel).
+3. The legend (3), above the map, explains the colours. Reach, time and scroll go from dark green (low) to deep orange (high). Frustration has its own red scale, where more intense means worse. Activities with no data are drawn with a hatched pattern.
+4. Click a tile to open its [detail panel](#activity-detail-panel). Each section can be folded by clicking its name.
 
 ![Course map](__docs/images/report-course-map.png)
 
@@ -368,7 +368,7 @@ This window is the only place where the plugin shows individual students, and it
 
 1. Click the **Activity per hour** tab (1).
 2. The grid (2) has one row per date and one column per hour, in your own time zone. Each cell is the number of different students active in that hour: warmer colours mean more activity. Hours before the oldest kept data are marked as outside the available period.
-3. Below, the **Daily trend** chart (3) shows different active students per day.
+3. Below, **Daily trend** (3) is folded; click it to see the chart of different active students per day.
 
 ![Activity per hour](__docs/images/report-activity-per-hour.png)
 
@@ -387,7 +387,7 @@ This window is the only place where the plugin shows individual students, and it
 
 ### Findings
 
-1. Click the **Findings** tab (1). The badge on the tab shows how many findings there are.
+1. Click the **Findings** tab (1). The badge on the tab shows how many findings the chosen period has (the before / after trends are listed apart and not counted).
 2. Choose the period (2). In the example, **Last 7 days**.
 3. Each finding card (3) states a measured fact, grouped under **Needs attention**, **Worth a look** and **Informational**, with a **High**, **Warning** or **Info** badge. Click **View detail** to open the activity's detail panel.
 4. Expand **Possible causes** (4) for ideas on what to do.
@@ -426,7 +426,7 @@ The sentences are fixed texts of the plugin in the user's language, never writte
 
 ### Refresh now
 
-The status card shows how old the data is (1), for example "Data from 4 minutes ago". The report is built from totals the merge task updates every 15 minutes.
+The line under the title of the view shows how old the data is (1), for example "Data from 4 minutes ago". The report is built from totals the merge task updates every 15 minutes.
 
 1. Click **Refresh now** (2) to ask Moodle to run the merge task as soon as cron picks it up.
 2. The button can be used once every 5 minutes per course. The report reloads its views when the new data is ready.

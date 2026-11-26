@@ -15,15 +15,18 @@
 
 /**
  * DOM building blocks of the detail panel: the JSON island reader, the focus-trap list, the
- * metric cards, the cohort bars and the hidden-section reset.
+ * metric cards (templates/detail_card.mustache, through core/templates), the cohort bars and the
+ * hidden-section reset.
  *
- * Every value is set via `textContent`, never `innerHTML`, so an activity name can never inject
- * markup into the page.
+ * Card texts are escaped by the template; every other value is set via `textContent`, never
+ * `innerHTML`, so an activity name can never inject markup into the page.
  *
  * @module     local_datacurso_heatmap/local/detail_panel/elements
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import Templates from 'core/templates';
 
 /**
  * Read and parse the `dchm-data` JSON island, if present and valid.
@@ -65,41 +68,41 @@ export const focusableIn = panel => {
 };
 
 /**
- * Build one metric-card element (item 3: "Resumen" grid, 2 columns desktop / 1 mobile via CSS).
+ * The context of one metric card (templates/detail_card.mustache).
  *
  * @param {string} label Card label (already localized).
  * @param {string} value Big headline value (already formatted).
  * @param {?string} sub Secondary, smaller line under the value, or null/undefined to skip.
  * @param {?number} barpct A 0-100 bar percentage, or null/undefined for no bar.
- * @return {Element} The card element.
+ * @return {Object} Template context.
  */
-export const buildCard = (label, value, sub, barpct) => {
-    const card = document.createElement('div');
-    card.className = 'local-datacurso-heatmap-detail-card';
-    const labelEl = document.createElement('span');
-    labelEl.className = 'local-datacurso-heatmap-detail-card-label';
-    labelEl.textContent = label;
-    const valueEl = document.createElement('span');
-    valueEl.className = 'local-datacurso-heatmap-detail-card-value';
-    valueEl.textContent = value;
-    card.appendChild(labelEl);
-    card.appendChild(valueEl);
-    if (typeof barpct === 'number') {
-        const bar = document.createElement('span');
-        bar.className = 'local-datacurso-heatmap-detail-bar';
-        const fill = document.createElement('span');
-        fill.className = 'local-datacurso-heatmap-detail-bar-fill';
-        fill.style.width = Math.max(0, Math.min(100, barpct)) + '%';
-        bar.appendChild(fill);
-        card.appendChild(bar);
+export const cardContext = (label, value, sub, barpct) => ({
+    label,
+    value,
+    sub: sub || '',
+    hasbar: typeof barpct === 'number',
+    barpct: typeof barpct === 'number' ? Math.max(0, Math.min(100, barpct)) : 0,
+});
+
+/**
+ * Render the metric cards into the grid, in order. A newer render of the same grid wins: when a
+ * teacher opens another activity before the cards arrive, the older cards are dropped.
+ *
+ * @param {Element} container The card grid.
+ * @param {Object[]} contexts Card contexts from {@see cardContext}.
+ * @return {Promise<void>}
+ */
+export const renderCards = async(container, contexts) => {
+    const token = (container.dchmRenderToken || 0) + 1;
+    container.dchmRenderToken = token;
+    container.innerHTML = '';
+    const rendered = await Promise.all(
+        contexts.map(context => Templates.renderForPromise('local_datacurso_heatmap/detail_card', context))
+    );
+    if (container.dchmRenderToken !== token) {
+        return;
     }
-    if (sub) {
-        const subEl = document.createElement('span');
-        subEl.className = 'local-datacurso-heatmap-detail-card-sub';
-        subEl.textContent = sub;
-        card.appendChild(subEl);
-    }
-    return card;
+    rendered.forEach(({html, js}) => Templates.appendNodeContents(container, html, js));
 };
 
 /**
@@ -116,11 +119,17 @@ export const buildCohortRow = (label, value, barpct) => {
     const labelEl = document.createElement('span');
     labelEl.className = 'local-datacurso-heatmap-detail-cohort-label';
     labelEl.textContent = label;
+    const pct = Math.max(0, Math.min(100, barpct));
     const bar = document.createElement('span');
-    bar.className = 'local-datacurso-heatmap-detail-bar';
+    bar.className = 'progress local-datacurso-heatmap-detail-progress';
     const fill = document.createElement('span');
-    fill.className = 'local-datacurso-heatmap-detail-bar-fill';
-    fill.style.width = Math.max(0, Math.min(100, barpct)) + '%';
+    fill.className = 'progress-bar';
+    fill.setAttribute('role', 'progressbar');
+    fill.setAttribute('aria-valuenow', String(pct));
+    fill.setAttribute('aria-valuemin', '0');
+    fill.setAttribute('aria-valuemax', '100');
+    fill.setAttribute('aria-label', label);
+    fill.style.width = pct + '%';
     bar.appendChild(fill);
     const valueEl = document.createElement('span');
     valueEl.className = 'local-datacurso-heatmap-detail-cohort-value';
