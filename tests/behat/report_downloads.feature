@@ -28,8 +28,19 @@ Feature: Report downloads use the filters on screen
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I click on "Filters" "text" in the "[data-region='filters-panel-map']" "css_element"
     And I set the field with xpath "//input[@id='map-from']" to "##-3 days##%Y-%m-%d##"
-    When I click on "Download as Excel" "button" in the "[data-region='view-header-map']" "css_element"
+    And I click on "Download" "button" in the "[data-region='view-header-map']" "css_element"
+    When I click on "Download Course map as Excel" "button" in the "[data-region='view-header-map']" "css_element"
     Then I should see "Apply your filter changes before downloading."
+
+  @MDL-UNIT-035
+  Scenario: The download menu of a tab names the tab and offers the course story
+    Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
+    And I click on "Activity per hour" "button" in the "[data-region='tabs']" "css_element"
+    When I click on "Download" "button" in the "[data-region='view-header-calendar']" "css_element"
+    Then I should see "What you see in this tab: Activity per hour" in the "[data-region='view-header-calendar']" "css_element"
+    And I should see "Course story (whole course)" in the "[data-region='view-header-calendar']" "css_element"
+    And "Download Activity per hour as PDF" "button" should exist in the "[data-region='view-header-calendar']" "css_element"
+    And "Download the course story as PDF" "button" should exist in the "[data-region='view-header-calendar']" "css_element"
 
   @MDL-E2E-009 @MDL-INT-031
   Scenario: A download link opened from another site does not download

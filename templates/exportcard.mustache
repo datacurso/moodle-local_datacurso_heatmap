@@ -17,45 +17,51 @@
 {{!
     @template local_datacurso_heatmap/exportcard
 
-    Download buttons of one tab, Excel and PDF, as a small labelled button group next to the
-    title of the view (templates/viewheader.mustache). The file matches the view on screen. One
-    group is rendered per tab and CSS shows only the active tab's header.
+    One "Download" dropdown per tab, next to the title of the view (templates/viewheader.mustache).
+    One menu is rendered per tab and CSS shows only the active tab's header, so each menu names its
+    own tab. The menu has two groups, PDF first and then Excel in both: what the tab shows, and the
+    course story (templates/storybuttons.mustache, whole course, always from the map's filters).
+    The toggle carries data-toggle and data-bs-toggle, so it opens on Bootstrap 4 and 5, which
+    also handle the keyboard (Enter, arrows, Escape back to the toggle).
 
-    The buttons are not inside the tab's filter form. Each one names that form through the HTML
+    The items are not inside the tab's filter form. Each one names that form through the HTML
     form attribute, so a download always uses the filters already applied, never unapplied
     edits. The form is rendered by the filters panel, so a standalone card has no formid and the
-    attribute is left out. The buttons are disabled while the view is still being calculated or when the user
-    has no group data for it, with a short note that says why.
-
-    The storybuttons block is empty by default. The map's header fills it with the course story
-    buttons (templates/storybuttons.mustache), so they sit right after the Excel and PDF buttons.
-    No dropdown menu: its toggle attribute differs between Bootstrap 4 and 5.
+    attribute is left out. The tab items are disabled while the view is still being calculated or
+    when the user has no group data for it, with a short note that says why. Every item keeps
+    data-region="export-button" inside data-region="export-card", which amd/src/filters.js uses
+    to show the unapplied-dates warning.
 
     Example context (json):
     {
         "tabname": "map",
+        "tablabel": "Course map",
         "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map&sesskey=example",
         "exportdisabled": false
     }
 }}
-<div class="local-datacurso-heatmap-exportcard" data-region="export-card">
-    <div class="local-datacurso-heatmap-exportgroups">
-        <span class="local-datacurso-heatmap-exportlabel small text-muted" id="dchm-export-heading-{{tabname}}">{{#str}}export:heading, local_datacurso_heatmap{{/str}}</span>
-        <div class="btn-group btn-group-sm" role="group" aria-labelledby="dchm-export-heading-{{tabname}}" data-region="export-buttons">
-            <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
-                class="btn btn-outline-secondary local-datacurso-heatmap-exportbtn" data-region="export-button"
-                data-format="xlsx" aria-label="{{#str}}export:xlsxlabel, local_datacurso_heatmap{{/str}}"
-                {{#exportdisabled}}disabled{{/exportdisabled}}>
-                <i class="fa fa-file-excel" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
-            </button>
+<div class="dropdown local-datacurso-heatmap-exportcard" data-region="export-card">
+    <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" id="dchm-download-{{tabname}}"
+        data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        <i class="fa fa-download" aria-hidden="true"></i> {{#str}}export:heading, local_datacurso_heatmap{{/str}}
+    </button>
+    <div class="dropdown-menu dropdown-menu-right dropdown-menu-end" aria-labelledby="dchm-download-{{tabname}}">
+        <h6 class="dropdown-header" id="dchm-download-{{tabname}}-tab">{{#str}}export:group:tab, local_datacurso_heatmap, {{tablabel}}{{/str}}</h6>
+        <div role="group" aria-labelledby="dchm-download-{{tabname}}-tab">
             <button type="submit" name="format" value="pdf" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
-                class="btn btn-outline-secondary local-datacurso-heatmap-exportbtn" data-region="export-button"
-                data-format="pdf" aria-label="{{#str}}export:pdflabel, local_datacurso_heatmap{{/str}}"
+                class="dropdown-item" data-region="export-button" data-format="pdf"
+                aria-label="{{#str}}export:tabpdflabel, local_datacurso_heatmap, {{tablabel}}{{/str}}"
                 {{#exportdisabled}}disabled{{/exportdisabled}}>
-                <i class="fa fa-file-pdf" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
+                <i class="fa fa-file-pdf fa-fw" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
+            </button>
+            <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
+                class="dropdown-item" data-region="export-button" data-format="xlsx"
+                aria-label="{{#str}}export:tabxlsxlabel, local_datacurso_heatmap, {{tablabel}}{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-excel fa-fw" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
             </button>
         </div>
-        {{$storybuttons}}{{/storybuttons}}
+        {{> local_datacurso_heatmap/storybuttons}}
     </div>
     {{#exportdisabled}}
         <p class="small text-muted mb-0" role="status" data-region="export-pending-note">{{#str}}export:pendingnote, local_datacurso_heatmap{{/str}}</p>

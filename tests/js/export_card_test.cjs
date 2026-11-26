@@ -73,25 +73,26 @@ test('templates/exportcard.mustache defines the export card', () => {
     assert.notEqual(exportcard.indexOf('data-region="export-card"'), -1);
 });
 
-test('both export buttons carry form="{{formid}}" plus formaction/formmethod=post, never the form\'s own action', () => {
+test('the tab items carry form="{{formid}}" plus formaction/formmethod=post, never the form\'s own action', () => {
     // POST keeps the export URL's own query (courseid, tab, sesskey); a GET submission would drop it.
     // The form attribute is guarded so a standalone example without a form stays valid HTML.
-    const buttonpattern = new RegExp('<button type="submit" name="format" value="(xlsx|pdf)" ' +
+    const itempattern = new RegExp('<button type="submit" name="format" value="(xlsx|pdf)" ' +
         '\\{\\{#formid\\}\\}form="\\{\\{formid\\}\\}"\\{\\{/formid\\}\\} formaction="\\{\\{exporturl\\}\\}" formmethod="post"', 'g');
-    const matches = [...exportcard.matchAll(buttonpattern)].map(match => match[1]);
-    assert.deepEqual(matches.sort(), ['pdf', 'xlsx']);
+    const matches = [...exportcard.matchAll(itempattern)].map(match => match[1]);
+    assert.deepEqual(matches, ['pdf', 'xlsx'], 'PDF first, then Excel.');
 });
 
-test('both export buttons are disabled server-side while exportdisabled', () => {
+test('both tab items are disabled server-side while exportdisabled', () => {
     const disabledcount = (exportcard.match(/\{\{#exportdisabled\}\}disabled\{\{\/exportdisabled\}\}/g) || []).length;
-    assert.equal(disabledcount, 2, 'each export button needs its own {{#exportdisabled}}disabled{{/exportdisabled}}.');
+    assert.equal(disabledcount, 2, 'each tab item needs its own {{#exportdisabled}}disabled{{/exportdisabled}}.');
 });
 
-test('the export buttons use Font Awesome file icons, aria-hidden, with an accessible aria-label on the button', () => {
-    assert.match(exportcard, /<i class="fa fa-file-excel" aria-hidden="true"><\/i>/);
-    assert.match(exportcard, /<i class="fa fa-file-pdf" aria-hidden="true"><\/i>/);
-    assert.match(exportcard, /aria-label="\{\{#str\}\}export:xlsxlabel, local_datacurso_heatmap\{\{\/str\}\}"/);
-    assert.match(exportcard, /aria-label="\{\{#str\}\}export:pdflabel, local_datacurso_heatmap\{\{\/str\}\}"/);
+test('the tab items use Font Awesome file icons, aria-hidden, with an aria-label naming the tab', () => {
+    assert.match(exportcard, /<i class="fa fa-file-excel fa-fw" aria-hidden="true"><\/i>/);
+    assert.match(exportcard, /<i class="fa fa-file-pdf fa-fw" aria-hidden="true"><\/i>/);
+    assert.match(exportcard, /aria-label="\{\{#str\}\}export:tabxlsxlabel, local_datacurso_heatmap, \{\{tablabel\}\}\{\{\/str\}\}"/);
+    assert.match(exportcard, /aria-label="\{\{#str\}\}export:tabpdflabel, local_datacurso_heatmap, \{\{tablabel\}\}\{\{\/str\}\}"/);
+    assert.doesNotMatch(exportcard, /export:(pdf|xlsx)label/, 'the generic labels are gone.');
 });
 
 test('the export card heading and button labels use export:* language strings, never hardcoded text', () => {
@@ -117,10 +118,48 @@ test('the pending note only renders while exportdisabled, using export:pendingno
     assert.match(guarded, /\{\{#str\}\}export:pendingnote, local_datacurso_heatmap\{\{\/str\}\}/);
 });
 
-test('the Excel and PDF buttons form a small labelled button group', () => {
-    assert.match(exportcard, /<span class="[^"]*" id="dchm-export-heading-\{\{tabname\}\}">\{\{#str\}\}export:heading, local_datacurso_heatmap\{\{\/str\}\}<\/span>/);
-    assert.match(exportcard, /<div class="btn-group btn-group-sm[^"]*" role="group" aria-labelledby="dchm-export-heading-\{\{tabname\}\}"[^>]*data-region="export-buttons"/);
-    assert.doesNotMatch(exportcard, /data-(bs-)?toggle=/, 'no dropdown: it differs between Bootstrap 4 and 5.');
+test('one "Download" dropdown toggle per card, valid on Bootstrap 4 and 5', () => {
+    const toggles = exportcard.match(/<button[^>]*dropdown-toggle[^>]*>/g) || [];
+    assert.equal(toggles.length, 1);
+    const toggle = toggles[0];
+    assert.match(toggle, /type="button"/);
+    assert.match(toggle, /class="btn btn-outline-secondary btn-sm dropdown-toggle"/);
+    assert.match(toggle, /id="dchm-download-\{\{tabname\}\}"/);
+    assert.match(toggle, /data-toggle="dropdown"/);
+    assert.match(toggle, /data-bs-toggle="dropdown"/);
+    assert.match(toggle, /aria-haspopup="true"/);
+    assert.match(toggle, /aria-expanded="false"/);
+    assert.doesNotMatch(toggle, /disabled/, 'the menu always opens; its items carry the disabled state.');
+    assert.match(exportcard, /<i class="fa fa-download" aria-hidden="true"><\/i> \{\{#str\}\}export:heading, local_datacurso_heatmap\{\{\/str\}\}/);
+    assert.match(exportcard,
+        /<div class="dropdown-menu dropdown-menu-right dropdown-menu-end[^"]*" aria-labelledby="dchm-download-\{\{tabname\}\}">/);
+    assert.match(exportcard, /<div class="dropdown local-datacurso-heatmap-exportcard" data-region="export-card">/);
+});
+
+test('the menu has two groups: the tab, by name, and the course story', () => {
+    assert.match(exportcard,
+        /<h6 class="dropdown-header[^"]*" id="dchm-download-\{\{tabname\}\}-tab">\{\{#str\}\}export:group:tab, local_datacurso_heatmap, \{\{tablabel\}\}\{\{\/str\}\}<\/h6>/);
+    assert.match(exportcard, /role="group" aria-labelledby="dchm-download-\{\{tabname\}\}-tab"/);
+    assert.match(exportcard, /\{\{> local_datacurso_heatmap\/storybuttons\}\}/);
+    assert.ok(exportcard.indexOf('{{> local_datacurso_heatmap/storybuttons}}') > exportcard.indexOf('export:group:tab'),
+        'the story group comes after the tab group.');
+    assert.ok(exportcard.indexOf('{{> local_datacurso_heatmap/storybuttons}}') < exportcard.indexOf('export-unapplied-warning'),
+        'inside the menu, above the warning line.');
+});
+
+test('every menu item is a submit dropdown-item that keeps the unapplied-dates guard hook', () => {
+    const items = exportcard.match(/<button type="submit"[\s\S]*?<\/button>/g) || [];
+    assert.equal(items.length, 2);
+    items.forEach(item => {
+        assert.match(item, /class="dropdown-item"/);
+        assert.match(item, /data-region="export-button"/);
+    });
+    assert.doesNotMatch(exportcard, /btn-group|\$storybuttons/, 'no button groups and no story block any more.');
+    const markup = exportcard.slice(exportcard.indexOf('}}\n<div'));
+    const card = markup.indexOf('data-region="export-card"');
+    assert.ok(card !== -1 && card < markup.indexOf('data-region="export-button"') &&
+        card < markup.indexOf('data-region="export-unapplied-warning"'),
+        'the items and the warning share the card that amd/src/filters.js finds with closest().');
 });
 
 test('viewheader.mustache includes the exportcard partial once per tab, each in its own view header', () => {

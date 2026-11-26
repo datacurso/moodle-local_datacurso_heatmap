@@ -255,4 +255,36 @@ final class report_page_builders_test extends \advanced_testcase {
         [$course, $extra] = $this->fixture();
         $this->assertNull((new report_page($course, 'alcance', 'all', 0, $extra))->compare_context(null));
     }
+
+    /**
+     * The course story of every tab's download menu posts the map's filter form and follows the
+     * map's disabled state (task 3219).
+     *
+     * Case: MDL-UNIT-035.
+     */
+    public function test_story_context_uses_the_map_form_and_state(): void {
+        [$course, $extra] = $this->fixture();
+        $extra['mapfilters']['formid'] = 'dchm-map-filters-form';
+
+        $map = (new report_page($course, 'alcance', 'all', 0, $extra))->map_context($this->renderer());
+        $this->assertSame(['formid' => 'dchm-map-filters-form', 'disabled' => false], $map['story']);
+
+        $map = (new report_page($course, 'alcance', 'all', 0, ['mapnoaccess' => true] + $extra))->map_context($this->renderer());
+        $this->assertSame(['formid' => 'dchm-map-filters-form', 'disabled' => true], $map['story']);
+
+        $full = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->renderer());
+        $this->assertSame($full['mapfilters']['formid'], $full['story']['formid']);
+    }
+
+    /**
+     * Without the map's filters (no map form on the page) there is no course story entry.
+     *
+     * Case: MDL-UNIT-035.
+     */
+    public function test_story_context_absent_without_map_filters(): void {
+        [$course, $extra] = $this->fixture();
+        unset($extra['mapfilters']);
+        $map = (new report_page($course, 'alcance', 'all', 0, $extra))->map_context($this->renderer());
+        $this->assertArrayNotHasKey('story', $map);
+    }
 }
