@@ -588,6 +588,222 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
+     * Every sentence of a story (overview, bars title, details and closing).
+     *
+     * @param story $story Story.
+     * @return string
+     */
+    private static function story_text(story $story): string {
+        $points = array_merge($story->overview, $story->details);
+        $lines = array_map(fn(story_point $point): string => trim($point->figure . ' ' . $point->text), $points);
+        $lines[] = $story->barstitle;
+        foreach ($story->closing as $card) {
+            $lines[] = $card->caption;
+        }
+        return implode("\n", $lines);
+    }
+
+    /**
+     * 3210 review: the site holds no course of its own, yet its story names the highlighted
+     * courses and the courses that need attention of its subcategories (with the reason in plain
+     * words), and never a course under the privacy minimum.
+     */
+    public function test_site_story_names_courses_of_its_subcategories(): void {
+        global $USER;
+        $this->setAdminUser();
+        $child = $this->getDataGenerator()->create_category(['name' => 'Facultad']);
+        $this->insert_catsnap(0, rollup::zero());
+        $this->insert_catsnap((int) $child->id, rollup::course_sums(self::agg(30, 18), self::agg(30, 18)));
+        $bright = $this->getDataGenerator()->create_course(['category' => $child->id, 'fullname' => 'Bright course']);
+        $quiet = $this->getDataGenerator()->create_course(['category' => $child->id, 'fullname' => 'Quiet course']);
+        $tiny = $this->getDataGenerator()->create_course(['category' => $child->id, 'fullname' => 'Tiny course']);
+        $this->insert_course_snap($bright, self::agg(10, 9));
+        $this->insert_course_snap($quiet, self::agg(10, 0));
+        $this->insert_course_snap($tiny, ['status' => 'fewstudents']);
+
+        $document = institutional_exporter::build(0, (int) $USER->id);
+        $text = self::story_text($document->story);
+
+        $this->assertStringContainsString(get_string('inststory:highlights', 'local_datacurso_heatmap'), $text);
+        $this->assertStringContainsString('Bright course', $text);
+        $this->assertStringContainsString(get_string('inststory:attention', 'local_datacurso_heatmap'), $text);
+        $this->assertStringContainsString(
+            get_string('inststory:attention:noactivity', 'local_datacurso_heatmap', 'Quiet course'),
+            $text
+        );
+        $this->assertStringNotContainsString('Tiny course', $text);
+    }
+
+    /**
+     * 3210 review: a course of a subcategory the viewer may not see in the institutional view is
+     * never named in the story, even with figures above the privacy minimum.
+     */
+    public function test_story_never_names_a_course_of_a_category_the_viewer_cannot_see(): void {
+        global $DB;
+        $manager = $this->getDataGenerator()->create_user();
+        $parent = $this->getDataGenerator()->create_category(['name' => 'Parent']);
+        $open = $this->getDataGenerator()->create_category(['parent' => $parent->id, 'name' => 'Open']);
+        $closed = $this->getDataGenerator()->create_category(['parent' => $parent->id, 'name' => 'Closed']);
+        $this->assign_manager($manager, $parent->id);
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);
+        assign_capability(rollup::CAPABILITY, CAP_PROHIBIT, $roleid, \context_coursecat::instance($closed->id)->id, true);
+        accesslib_clear_all_caches_for_unit_testing();
+        $sums = rollup::course_sums(self::agg(10, 8), self::agg(10, 8));
+        foreach ([$parent, $open, $closed] as $category) {
+            $this->insert_catsnap((int) $category->id, $sums);
+        }
+        $seen = $this->getDataGenerator()->create_course(['category' => $open->id, 'fullname' => 'Seen course']);
+        $hidden = $this->getDataGenerator()->create_course(['category' => $closed->id, 'fullname' => 'Forbidden course']);
+        $this->insert_course_snap($seen, self::agg(10, 9));
+        $this->insert_course_snap($hidden, self::agg(10, 10));
+
+        $document = institutional_exporter::build((int) $parent->id, (int) $manager->id);
+        $text = self::story_text($document->story);
+
+        $this->assertStringContainsString('Seen course', $text);
+        $this->assertStringNotContainsString('Forbidden course', $text);
+    }
+
+    /**
+     * 3210 review: the institutional PDF leads from one chapter to the next with a bridge sentence
+     * (subcategories, courses and closing).
+     */
+    public function test_pdf_has_a_bridge_before_each_chapter_after_the_first(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category(['name' => 'Ciencias']);
+        $child = $this->getDataGenerator()->create_category(['parent' => $category->id, 'name' => 'Biologia']);
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $this->insert_catsnap((int) $child->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Quimica']);
+        $this->insert_course_snap($course, self::agg(10, 8));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+        $bytes = $this->write_pdf($document);
+
+        $positions = [];
+        foreach (['subcategories', 'courses', 'closing'] as $chapter) {
+            $bridge = get_string('inststory:bridge:' . $chapter, 'local_datacurso_heatmap');
+            $position = strpos($bytes, self::pdf_text($bridge));
+            $this->assertNotFalse($position, "the $chapter bridge is in the PDF");
+            $positions[] = $position;
+        }
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions, 'the bridges follow the order of the chapters');
+    }
+
+    /**
+     * 3210 review: a short table that does not fit under the one before it starts on the next page
+     * whole, with its title, instead of leaving a few rows alone on the last page.
+     */
+    public function test_pdf_short_table_is_never_split_away_from_its_title(): void {
+        for ($first = 14; $first <= 34; $first++) {
+            $short = $this->table('coldactivities', 'Cold table', 'Cold', 7);
+            $bytes = $this->write_pdf($this->flow_document([$this->table('subcategories', 'Sub table', 'Sub', $first), $short]));
+
+            $pages = array_values(array_filter(
+                self::pages($bytes),
+                fn(string $page): bool => str_contains($page, self::pdf_text('Cold-0'))
+            ));
+            $this->assertCount(1, $pages, "with $first rows above, the 7 short rows stay on one page");
+            $this->assertStringContainsString(self::pdf_text('Cold table'), $pages[0], 'with their title');
+            $this->assertSame(7, substr_count($pages[0], self::pdf_text('Cold-0')));
+        }
+    }
+
+    /**
+     * 3210 review: a table longer than a page repeats its title as "(continued)" on every page it
+     * runs onto, and never leaves fewer than three rows alone on a page.
+     */
+    public function test_pdf_long_table_repeats_its_title_and_keeps_its_tail(): void {
+        $continued = get_string('inststory:continued', 'local_datacurso_heatmap', 'Long table');
+        for ($count = 26; $count <= 64; $count += 3) {
+            $long = $this->table('subcategories', 'Long table', 'Long', $count);
+            $bytes = $this->write_pdf($this->flow_document([$long]));
+
+            $pages = array_values(array_filter(
+                self::pages($bytes),
+                fn(string $page): bool => str_contains($page, self::pdf_text('Long-'))
+            ));
+            $rows = 0;
+            foreach ($pages as $index => $page) {
+                $onpage = substr_count($page, self::pdf_text('Long-'));
+                $rows += $onpage;
+                $this->assertGreaterThanOrEqual(3, $onpage, "$count rows: page $index keeps at least three rows");
+                if ($index > 0) {
+                    $this->assertStringContainsString(self::pdf_text($continued), $page, "$count rows: page $index");
+                }
+            }
+            $this->assertSame($count, $rows);
+        }
+    }
+
+    /**
+     * A flowing (institutional) document told as a short story, with the given tables.
+     *
+     * @param section[] $sections Tables.
+     * @return document
+     */
+    private function flow_document(array $sections): document {
+        $story = new story('Story', [new story_point('One sentence.')]);
+        $lines = [['label' => 'Category', 'value' => 'Site']];
+        return new document('Export', $lines, $sections, 'Site', $sections[0]->key, true, $story, []);
+    }
+
+    /**
+     * A one-column table whose rows read "{prefix}-001", "{prefix}-002"...
+     *
+     * @param string $key Section key.
+     * @param string $title Title.
+     * @param string $prefix Row prefix.
+     * @param int $count Rows.
+     * @return section
+     */
+    private function table(string $key, string $title, string $prefix, int $count): section {
+        $columns = [['label' => 'Name', 'width' => 40.0, 'weight' => 1.0]];
+        $rows = [];
+        for ($i = 1; $i <= $count; $i++) {
+            $rows[] = [cell::text(sprintf('%s-%03d', $prefix, $i))];
+        }
+        return new section($key, $title, $columns, $rows);
+    }
+
+    /**
+     * Write a document as an uncompressed PDF and return its bytes.
+     *
+     * @param document $document Document.
+     * @return string
+     */
+    private function write_pdf(document $document): string {
+        $path = make_request_directory() . '/inst.pdf';
+        pdf_writer::write($document, $path);
+        return file_get_contents($path);
+    }
+
+    /**
+     * A text as the PDF writes it.
+     *
+     * @param string $text Text.
+     * @return string
+     */
+    private static function pdf_text(string $text): string {
+        return \core_text::convert($text, 'utf-8', 'utf-16be');
+    }
+
+    /**
+     * The content of each page of an uncompressed PDF, in page order.
+     *
+     * @param string $bytes PDF bytes.
+     * @return string[]
+     */
+    private static function pages(string $bytes): array {
+        $parts = preg_split('/\/Type \/Page\b(?!s)/', $bytes);
+        array_shift($parts);
+        return $parts;
+    }
+
+    /**
      * Assign the manager archetype role (which carries viewinstitutional)
      * to $user at $categoryid's context.
      *
