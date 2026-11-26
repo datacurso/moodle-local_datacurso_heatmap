@@ -310,7 +310,8 @@ final class xlsx_writer {
     }
 
     /**
-     * Apply the column layout. A wrapped column (Hallazgo, ~60 characters) gets real word wrap.
+     * Apply the column layout. Every column wraps its text (final QA: long activity names,
+     * finding types and headers in narrow columns), so a cell grows in height, never hides text.
      *
      * @param worksheet $sheet Target sheet.
      * @param array $layout See {@see self::column_layout()}.
@@ -319,11 +320,7 @@ final class xlsx_writer {
     private static function apply_column_layout(worksheet $sheet, array $layout): void {
         foreach ($layout as $col => $column) {
             $width = max(self::MIN_WIDTH, min(self::MAX_WIDTH, $column['width']));
-            $format = null;
-            if ($column['wrap']) {
-                $format = ['text_wrap' => 1];
-            }
-            $sheet->set_column($col, $col, $width, $format);
+            $sheet->set_column($col, $col, $width, ['text_wrap' => 1, 'v_align' => 'top']);
         }
     }
 }
