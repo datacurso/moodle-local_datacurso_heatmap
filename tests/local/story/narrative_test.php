@@ -185,6 +185,10 @@ final class narrative_test extends \advanced_testcase {
         $story = $this->sample_story();
         $story['days'] = 163;
         $story['trend']['truncated'] = true;
+        $story['trend']['days'] = [];
+        foreach (range(0, 30) as $offset) {
+            $story['trend']['days'][] = ['date' => date('Y-m-d', mktime(12, 0, 0, 10, 27 + $offset, 2026)), 'count' => 3];
+        }
         $story['trend']['windowfrom'] = '2026-10-27';
         $story['trend']['windowto'] = '2026-11-26';
 
