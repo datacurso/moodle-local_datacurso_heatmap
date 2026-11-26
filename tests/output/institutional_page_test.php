@@ -420,7 +420,7 @@ final class institutional_page_test extends \advanced_testcase {
             rollup::fold_category((int) $category->id, $tz);
         }
         $this->setAdminUser();
-        $export = fn(\stdClass $category): array =>
+        $export = fn(\core_course_category $category): array =>
             (new institutional_page(\core_course_category::get((int) $category->id), 2))->export_for_template($this->renderer());
 
         $this->assertTrue($export($withcourses)['hastables']);
