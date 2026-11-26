@@ -53,11 +53,12 @@ test('no rule targets the chart-container class that core chart markup does not 
         'the chart-container selector is gone');
 });
 
-test('task 3201: the daily trend folds under the grid and redraws its chart when opened', () => {
+test('task 3216: the daily trend is open on entry and redraws its chart when shown again', () => {
     const template = fs.readFileSync(path.join(plugin, 'templates/calendar.mustache'), 'utf8');
     assert.match(template,
-        /<details class="local-datacurso-heatmap-calendar-trend" data-region="calendar-trend">\s*<summary class="h6" data-region="calendar-trend-heading">/);
-    assert.ok(template.indexOf('{{{trendchart}}}') > template.indexOf('</summary>'), 'the chart is inside the folded part');
+        /<details class="local-datacurso-heatmap-calendar-trend" data-region="calendar-trend" open>\s*<summary class="h6" data-region="calendar-trend-heading">/);
+    assert.ok(template.indexOf('{{{trendchart}}}') > template.indexOf('</summary>'), 'the chart is inside the details');
+    assert.ok(template.indexOf('{{{trendchart}}}') < template.indexOf('</details>'), 'the chart is inside the details');
     for (const file of ['amd/src/calendar.js', 'amd/build/calendar.min.js']) {
         const source = fs.readFileSync(path.join(plugin, file), 'utf8');
         assert.match(source, /calendar-trend/, file);
