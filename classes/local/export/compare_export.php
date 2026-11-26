@@ -142,7 +142,21 @@ final class compare_export {
             return [];
         }
         $sorted = self::apply_cmpsort($ctx['rows'] ?? [], $cmpsort);
-        return array_map([self::class, 'row'], $sorted);
+        return array_map([self::class, 'row_cells'], $sorted);
+    }
+
+    /**
+     * An average time as an Excel duration, or no data when nobody's time was measured ("—").
+     *
+     * @param string $text compare_context() text.
+     * @param float $seconds Average seconds.
+     * @return cell
+     */
+    private static function time_cell(string $text, float $seconds): cell {
+        if ($text === '—') {
+            return cell::nodata($text);
+        }
+        return cell::number($text, $seconds / 86400.0, '[h]:mm:ss');
     }
 
     /**
@@ -152,7 +166,7 @@ final class compare_export {
      * @param array $row compare_context() row.
      * @return cell[]
      */
-    private static function row(array $row): array {
+    public static function row_cells(array $row): array {
         $beforereach = (int) ($row['beforereachpct'] ?? 0);
         $afterreach = (int) ($row['afterreachpct'] ?? 0);
         $beforeseconds = (float) ($row['beforeavgseconds'] ?? 0);
@@ -167,8 +181,8 @@ final class compare_export {
             cell::number(percent::format($afterreach), $afterreach / 100.0, percent::excel_format()),
             cell::number((string) ($row['beforeviews'] ?? 0), (float) ($row['beforeviews'] ?? 0)),
             cell::number((string) ($row['afterviews'] ?? 0), (float) ($row['afterviews'] ?? 0)),
-            cell::number((string) ($row['beforeseconds'] ?? ''), $beforeseconds / 86400.0, '[h]:mm:ss'),
-            cell::number((string) ($row['afterseconds'] ?? ''), $afterseconds / 86400.0, '[h]:mm:ss'),
+            self::time_cell((string) ($row['beforeseconds'] ?? ''), $beforeseconds),
+            self::time_cell((string) ($row['afterseconds'] ?? ''), $afterseconds),
             cell::delta((string) ($row['deltadisplay'] ?? ''), $delta, $positive),
         ];
     }

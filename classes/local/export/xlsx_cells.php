@@ -53,7 +53,7 @@ final class xlsx_cells {
         $palette = theme_palette::current();
         $hex = fn(array $rgb): string => vsprintf('#%02x%02x%02x', $rgb);
         return ['bold' => 1, 'bg_color' => $hex($palette->primary_rgb()), 'color' => $hex($palette->on_primary_rgb()),
-            'border' => 1];
+            'border' => 1, 'text_wrap' => 1, 'v_align' => 'top'];
     }
 
     /**
@@ -68,12 +68,13 @@ final class xlsx_cells {
      */
     public static function write_cell(worksheet $sheet, int $row, int $col, cell $cell): void {
         $text = $cell->text;
-        if ($cell->indent > 0) {
-            $text = str_repeat('   ', $cell->indent) . $cell->text;
-        }
         $format = self::cell_format($cell);
         if ($cell->number === null || $cell->nodata || $cell->suppressed) {
             $sheet->write_string($row, $col, $text, $format ?: null);
+            if ($cell->indent > 0) {
+                // Excel's own indent: leading spaces would break sorting and filtering.
+                $sheet->set_indent($row, $col, $cell->indent);
+            }
             return;
         }
         $sheet->write_number($row, $col, $cell->number, $format ?: null);

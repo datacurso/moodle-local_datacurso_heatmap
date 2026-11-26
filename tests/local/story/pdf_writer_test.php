@@ -230,6 +230,31 @@ final class pdf_writer_test extends \advanced_testcase {
         $this->assertStringNotContainsString($this->pdf_text('Compared with the previous period'), $bytes);
     }
 
+    public function test_a_period_without_activity_tells_its_sentence_once(): void {
+        $story = $this->sample_story();
+        $story['emptyreason'] = 'noactivity';
+
+        $bytes = $this->write($story);
+
+        $this->assertSame(1, substr_count($bytes, $this->pdf_text('There is no activity data in this period')));
+        $this->assertStringNotContainsString($this->pdf_text(narrative::title('when')), $bytes);
+        $this->assertStringContainsString($this->pdf_text(narrative::title('howto')), $bytes);
+    }
+
+    public function test_a_single_day_names_one_date(): void {
+        $story = $this->sample_story();
+        $story['start'] = make_timestamp(2026, 11, 4);
+        $story['end'] = make_timestamp(2026, 11, 5);
+        $story['previous']['from'] = '2026-11-03';
+        $story['previous']['to'] = '2026-11-03';
+
+        $bytes = $this->write($story);
+
+        $day = narrative::date(make_timestamp(2026, 11, 4));
+        $this->assertStringContainsString($this->pdf_text(get_string('story:cover:day', 'local_datacurso_heatmap', $day)), $bytes);
+        $this->assertStringNotContainsString($this->pdf_text('From ' . $day), $bytes);
+    }
+
     public function test_the_change_arrow_is_drawn_with_a_font_that_has_its_glyph(): void {
         $story = $this->sample_story();
         $story['previous']['change'] = 12;

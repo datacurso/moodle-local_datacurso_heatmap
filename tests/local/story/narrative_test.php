@@ -50,6 +50,22 @@ final class narrative_test extends \advanced_testcase {
         return implode(' | ', $chapters[$chapter]);
     }
 
+    /**
+     * A previous period of one day is named by its single date, never "from X to X".
+     */
+    public function test_a_one_day_previous_period_names_one_date(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+        $story['previous']['from'] = '2026-11-03';
+        $story['previous']['to'] = '2026-11-03';
+        $day = narrative::date(make_timestamp(2026, 11, 3));
+
+        $movement = narrative::chapters($story)['movement'][0];
+
+        $this->assertStringContainsString('(' . get_string('story:range:day', 'local_datacurso_heatmap', $day) . ')', $movement);
+        $this->assertStringNotContainsString($day . ' to ' . $day, $movement);
+    }
+
     public function test_chapters_come_from_the_general_to_the_detail(): void {
         $chapters = narrative::chapters($this->sample_story());
 

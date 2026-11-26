@@ -64,6 +64,19 @@ final class worksheet extends \MoodleExcelWorksheet {
     }
 
     /**
+     * Indent one cell's text by $level steps, with Excel's own alignment indent.
+     *
+     * @param int $row Zero-indexed row.
+     * @param int $col Zero-indexed column.
+     * @param int $level Indent steps.
+     * @return void
+     */
+    public function set_indent(int $row, int $col, int $level): void {
+        $address = CellAddress::fromColumnAndRow($col + 1, $row + 1);
+        $this->worksheet->getStyle($address)->getAlignment()->setIndent($level);
+    }
+
+    /**
      * Apply an arbitrary Excel number format CODE (e.g. '0%', '[h]:mm:ss') to
      * one cell -- {@see \MoodleExcelFormat::set_num_format()} only recognises a small fixed preset
      * list (by numeric index OR one of its own exact preset strings, see its own source), so

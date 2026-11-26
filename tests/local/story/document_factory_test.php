@@ -167,6 +167,18 @@ final class document_factory_test extends \advanced_testcase {
         $this->assertSame(\local_datacurso_heatmap\local\percent::format(0), narrative::change_text(0));
     }
 
+    public function test_a_period_without_activity_writes_only_its_sentence(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+        $story['emptyreason'] = 'noactivity';
+
+        $sheet = $this->load($story)->getSheet(0);
+
+        $this->assertSame(get_string('story:empty:noactivity', 'local_datacurso_heatmap'), $sheet->getCell('A1')->getValue());
+        $this->assertNotContains(get_string('export:col:section', 'local_datacurso_heatmap'), $this->column_a($sheet));
+        $this->assertNotContains('Reading 1', array_map(fn($row) => $row[1] ?? null, $sheet->toArray()));
+    }
+
     public function test_a_name_that_looks_like_a_formula_stays_text(): void {
         $this->resetAfterTest();
         $story = $this->sample_story();

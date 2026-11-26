@@ -343,9 +343,9 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     public function test_column_wrap_flag_enables_word_wrap_on_data_cells(): void {
-        // A column def's own `wrap` flag (Hallazgo, ~60 chars wide) must make its
-        // DATA cells wrap, not just the empty column default -- verified on a real written cell,
-        // never assumed from the column-level style alone.
+        // Every column wraps its data cells and its header (final QA: long headers such as
+        // "Tiempo promedio por estudiante (antes)" in a 14-character column), verified on real
+        // written cells, never assumed from the column-level style alone.
         $columns = [
             ['label' => 'Actividad', 'width' => 20.0, 'weight' => 1.0],
             ['label' => 'Hallazgo', 'width' => 60.0, 'weight' => 1.0, 'wrap' => true],
@@ -356,7 +356,20 @@ final class xlsx_writer_test extends \basic_testcase {
 
         // Row 1 = header, row 2 = the data row written above.
         $this->assertTrue($sheet->getStyle('B2')->getAlignment()->getWrapText());
-        $this->assertFalse($sheet->getStyle('A2')->getAlignment()->getWrapText(), "a column with no 'wrap' flag must not wrap");
+        $this->assertTrue($sheet->getStyle('A2')->getAlignment()->getWrapText(), 'every text column wraps');
+        $this->assertTrue($sheet->getStyle('A1')->getAlignment()->getWrapText(), 'long headers wrap');
+        $this->assertTrue($sheet->getStyle('B1')->getAlignment()->getWrapText(), 'long headers wrap');
+    }
+
+    /**
+     * A nested activity is indented with Excel's own cell indent, never with leading spaces that
+     * break sorting and filtering.
+     */
+    public function test_indent_is_a_cell_indent_not_spaces(): void {
+        $sheet = $this->write_and_load($this->build_document());
+
+        $this->assertSame('Foro', $sheet->getCell('B3')->getValue());
+        $this->assertSame(1, $sheet->getStyle('B3')->getAlignment()->getIndent());
     }
 
     public function test_workbook_properties_are_set(): void {
