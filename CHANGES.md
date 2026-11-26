@@ -58,6 +58,7 @@
 - Saving a visit reads the student's last reported time through a new index instead of all their visits (the plugin must be reinstalled: the visit table gains an index)
 - Building the institutional view checks which courses have students in one query per category instead of several per course
 - The README matches the current code in English and Spanish: seven settings tabs, the cleanup time limit, where consent is required, the AI analysis tab and the Ask Jedomi card, how follow-up returns and the weekly summary recipients are counted, the before/after sort, how the AI functions answer, and uninstalling before deleting the folder; the settings and download screenshots are retaken
+- The Excel downloads are flatter: the main table has Excel's filter on its header row, the map lists one row per activity with its section and no section title rows, findings carry their priority in a new first column instead of group title rows, the days of the activity by hour view are real Excel dates, the map's times are rounded to the second, the institutional view names activity types in the reader's language and the coloured map column reads "Reach (views), coloured"
 
 ### Fixed
 

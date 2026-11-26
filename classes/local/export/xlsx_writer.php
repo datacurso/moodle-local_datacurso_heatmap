@@ -124,7 +124,8 @@ final class xlsx_writer {
     }
 
     /**
-     * Write the main table from row 1 and freeze its header row (and its label columns).
+     * Write the main table from row 1, freeze its header row (and its label columns) and put
+     * Excel's filter on its header and data rows.
      *
      * @param worksheet $sheet Target sheet.
      * @param section|null $main Main section.
@@ -141,7 +142,25 @@ final class xlsx_writer {
             $freezecol = $main->freeze[1];
         }
         $sheet->freeze_panes($freezerow, $freezecol);
-        return self::write_table($sheet, $main, 0);
+        $next = self::write_table($sheet, $main, 0);
+        self::apply_autofilter($sheet, $main);
+        return $next;
+    }
+
+    /**
+     * Excel's filter on the main table only (one filter per sheet): its single header row and
+     * its data rows, never the legend below. A table without rows or without a header row
+     * (privacy notice, empty period, a caption-value summary) gets none.
+     *
+     * @param worksheet $sheet Target sheet.
+     * @param section $main Main section, written from row 1.
+     * @return void
+     */
+    private static function apply_autofilter(worksheet $sheet, section $main): void {
+        if ($main->headerrows !== 1 || !$main->rows || !$main->columns) {
+            return;
+        }
+        $sheet->set_autofilter(count($main->rows), count($main->columns) - 1);
     }
 
     /**

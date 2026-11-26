@@ -70,7 +70,8 @@ final class findings_export {
     }
 
     /**
-     * Severity, type, activity (wrapping, for long names), finding (wrapping) and causes.
+     * Priority (the page's group), severity, type, activity (wrapping, for long names), finding
+     * (wrapping) and causes.
      *
      * @return array
      */
@@ -81,6 +82,7 @@ final class findings_export {
             'weight' => $weight,
         ];
         return [
+            $column('priority', 20.0, 1.4),
             $column('severity', 14.0, 1.2),
             $column('type', 18.0, 1.4),
             ['wrap' => true] + $column('activity', 40.0, 2.2),
@@ -90,7 +92,8 @@ final class findings_export {
     }
 
     /**
-     * A bold title row per priority group, then one row per finding.
+     * One row per finding, in the page's group order, each carrying its group's title in the
+     * Priority column (no title rows, so the table sorts and filters by priority).
      *
      * @param array $ctx Findings context.
      * @param bool $noaccess Whether the viewer may see no group data.
@@ -102,11 +105,10 @@ final class findings_export {
         }
         $rows = [];
         foreach (($ctx['findingsgroups'] ?? []) as $group) {
-            $blanks = array_fill(0, 4, cell::text('', true));
-            $rows[] = array_merge([cell::text((string) ($group['heading'] ?? ''), true)], $blanks);
-            $findings = $group['findings'] ?? [];
-            $findingrows = array_map([self::class, 'finding_row'], $findings);
-            array_push($rows, ...$findingrows);
+            $heading = (string) ($group['heading'] ?? '');
+            foreach (($group['findings'] ?? []) as $finding) {
+                $rows[] = self::finding_row($finding, $heading);
+            }
         }
         return $rows;
     }
@@ -115,11 +117,13 @@ final class findings_export {
      * One finding, with the page's own localized severity and type labels, never raw codes.
      *
      * @param array $finding Exported finding.
+     * @param string $heading The title of the finding's group.
      * @return cell[]
      */
-    private static function finding_row(array $finding): array {
+    private static function finding_row(array $finding, string $heading): array {
         $causes = implode('; ', $finding['causes'] ?? []);
         return [
+            cell::text($heading),
             cell::text(self::label('finding:severity:', (string) ($finding['severity'] ?? ''))),
             cell::text(self::label('finding:type:', (string) ($finding['type'] ?? ''))),
             cell::text((string) ($finding['name'] ?? '')),
