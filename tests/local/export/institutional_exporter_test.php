@@ -788,7 +788,9 @@ final class institutional_exporter_test extends \advanced_testcase {
      * @return string
      */
     private static function pdf_text(string $text): string {
-        return \core_text::convert($text, 'utf-8', 'utf-16be');
+        // TCPDF escapes the backslash and the parentheses of every string it writes.
+        $utf16 = \core_text::convert($text, 'utf-8', 'utf-16be');
+        return strtr($utf16, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)']);
     }
 
     /**
