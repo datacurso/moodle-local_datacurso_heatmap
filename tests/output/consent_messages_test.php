@@ -252,7 +252,7 @@ final class consent_messages_test extends \advanced_testcase {
 
     /**
      * The explanation that the report shows no figures because very few students consented is
-     * given under the filters of every tab, without an exact small number.
+     * given below the filters panel of every tab, without an exact small number.
      *
      * Case: MDL-INT-050.
      */
@@ -271,9 +271,9 @@ final class consent_messages_test extends \advanced_testcase {
         $this->assertSame($explanation, $note['emptytext']);
         $this->assertSame(get_string('privacy:excluded:required:few', 'local_datacurso_heatmap', 5), $note['text']);
 
-        // Every tab renders the same filters partial with its own note.
+        // Every tab renders the same filters panel with its own note, outside the folded part.
         $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
-            'local_datacurso_heatmap/tabfilters',
+            'local_datacurso_heatmap/filterspanel',
             ['tabname' => 'findings', 'privacynote' => $note]
         );
         $this->assertStringContainsString(s($explanation), $html);
