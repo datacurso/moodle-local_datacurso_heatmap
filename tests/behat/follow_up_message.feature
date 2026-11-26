@@ -38,7 +38,7 @@ Feature: Follow-up message to students who did not open an activity and its retu
   Scenario: The message goes to the two students kept selected and one of them comes back
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
-    And I click on "Send a message to the 3 students who have not opened this activity yet" "button"
+    And I click on "Send a message (3 students)" "button"
     And I should see "Carla Absent" in the "Send follow-up message" "dialogue"
     And the field "Subject" matches value "Following up on Lectura 1"
     And I set the field "Elena Absent" to "0"
@@ -60,11 +60,11 @@ Feature: Follow-up message to students who did not open an activity and its retu
   Scenario: The teacher closes the follow-up dialog with the keyboard without sending
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
-    And I click on "Send a message to the 3 students who have not opened this activity yet" "button"
+    And I click on "Send a message (3 students)" "button"
     And I should see "Dario Absent" in the "Send follow-up message" "dialogue"
     When I press the escape key
     Then "Send follow-up message" "dialogue" should not exist
-    And "Send a message to the 3 students who have not opened this activity yet" "button" should exist
+    And "Send a message (3 students)" "button" should exist
 
   @MDL-UNIT-034
   Scenario: The dialog shows the limit message when the server refuses a send with too many recipients
@@ -72,7 +72,7 @@ Feature: Follow-up message to students who did not open an activity and its retu
       | interventionmaxrecipients | 2 | local_datacurso_heatmap |
     And I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
-    And I click on "Send a message to the 3 students who have not opened this activity yet" "button"
+    And I click on "Send a message (3 students)" "button"
     And I should see "Elena Absent" in the "Send follow-up message" "dialogue"
     When I click on "Send" "button" in the "Send follow-up message" "dialogue"
     Then I should see "A single send cannot target more than 2 students." in the "Send follow-up message" "dialogue"

@@ -582,7 +582,8 @@ final class report_page_test extends \advanced_testcase {
         };
 
         $en = $detail();
-        $this->assertStringContainsString('the 1 student who has not', $en['intervenetext']);
+        $this->assertSame('Send a message (1 student)', $en['intervenetext']);
+        $this->assertStringContainsString('the 1 student who has not', $en['intervenelabel']);
         $this->assertStringContainsString('1 contacted, 1 came back', implode("\n", $en['interventionhistory']));
         $this->assertStringContainsString('3 contacted, 2 came back', implode("\n", $en['interventionhistory']));
 
@@ -597,7 +598,8 @@ final class report_page_test extends \advanced_testcase {
         } finally {
             force_current_language('');
         }
-        $this->assertStringContainsString('al estudiante que aún no abre', $es['intervenetext']);
+        $this->assertSame('Enviar mensaje (1 estudiante)', $es['intervenetext']);
+        $this->assertStringContainsString('al estudiante que aún no abre', $es['intervenelabel']);
         $this->assertStringContainsString('1 contactado, 1 volvió a la actividad', implode("\n", $es['interventionhistory']));
         $this->assertStringContainsString('3 contactados, 2 volvieron a la actividad', implode("\n", $es['interventionhistory']));
     }
