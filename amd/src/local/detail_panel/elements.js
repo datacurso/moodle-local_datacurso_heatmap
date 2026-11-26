@@ -106,14 +106,30 @@ export const renderCards = async(container, contexts) => {
 };
 
 /**
- * Build one labelled cohort bar row (item 3: "Notas altas vs. En riesgo").
+ * The URL of a page of this site, or null for anything else (another site, a script URL, nothing).
  *
- * @param {string} label Row label (already localized).
+ * @param {?string} url Candidate URL.
+ * @return {?string} The URL when it starts with this site's wwwroot, otherwise null.
+ */
+export const siteUrl = url => {
+    const wwwroot = (typeof M !== 'undefined' && M.cfg && M.cfg.wwwroot) ? String(M.cfg.wwwroot) : '';
+    if (!wwwroot || typeof url !== 'string' || !url.startsWith(wwwroot + '/')) {
+        return null;
+    }
+    return url;
+};
+
+/**
+ * Build one labelled cohort bar row (item 3: "Notas altas vs. En riesgo"): the short level name
+ * on screen, the full name ("Alcance – Notas altas") on the progress bar for screen readers.
+ *
+ * @param {string} label Short row label (already localized).
  * @param {string} value Displayed value text alongside the bar.
  * @param {number} barpct A 0-100 bar percentage.
+ * @param {string} [fulllabel] Full name of the bar, the short label when omitted.
  * @return {Element} The row element.
  */
-export const buildCohortRow = (label, value, barpct) => {
+export const buildCohortRow = (label, value, barpct, fulllabel = label) => {
     const row = document.createElement('div');
     row.className = 'local-datacurso-heatmap-detail-cohort-row';
     const labelEl = document.createElement('span');
@@ -128,7 +144,7 @@ export const buildCohortRow = (label, value, barpct) => {
     fill.setAttribute('aria-valuenow', String(pct));
     fill.setAttribute('aria-valuemin', '0');
     fill.setAttribute('aria-valuemax', '100');
-    fill.setAttribute('aria-label', label);
+    fill.setAttribute('aria-label', fulllabel);
     fill.style.width = pct + '%';
     bar.appendChild(fill);
     const valueEl = document.createElement('span');

@@ -442,10 +442,16 @@ final class report_page_test extends \advanced_testcase {
             $students[] = $this->getDataGenerator()->create_user();
             $this->getDataGenerator()->enrol_user(end($students)->id, $course->id, 'student');
         }
-        // One student of three opened the page in the map period, nobody before: +33.3 points.
+        // One student of three opened the page in the map period, nobody before (the period before
+        // has data on another page, so there is something to compare with): +33.3 points.
+        $other = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
         $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [
             'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $students[0]->id, 'day' => $utcday - 3 * DAYSECS,
+            'seconds' => 0, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+        ]);
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $other, 'userid' => $students[1]->id, 'day' => $utcday - 13 * DAYSECS,
             'seconds' => 0, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
         ]);
         $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());

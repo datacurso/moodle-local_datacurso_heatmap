@@ -274,16 +274,21 @@ final class report_page implements \renderable, \templatable {
 
         // Panel trend per cm: the map period against the period of equal length right before it,
         // with the map's own group and grade level (never the Before / after tab's periods).
+        // report::compare() counts a period without data as 0 %, so the panel only reads a delta
+        // as a trend when both periods have data ({@see self::detail_trend()}).
         $comparerows = [];
+        $bothperiods = false;
         if ($mappending === null && !$mapnoaccess && !$suppressed) {
             try {
-                $comparerows = report::compare(
+                $compared = report::compare(
                     $this->course,
                     report::previous_period($start, $end),
                     ['start' => $start, 'end' => $end],
                     $this->groupid,
                     $this->cohort
-                )['rows'];
+                );
+                $comparerows = $compared['rows'];
+                $bothperiods = self::period_has_data($compared['before']) && self::period_has_data($compared['after']);
             } catch (snapshot_pending $exception) {
                 // The trend is optional: without the previous period the panel shows none.
                 $comparerows = [];
@@ -344,6 +349,7 @@ final class report_page implements \renderable, \templatable {
                     $cohortcompareavailable,
                     (bool) $cohortbuckets['available'],
                     $comparerows[$cmid] ?? null,
+                    $bothperiods,
                     $findingsbycmid[$cmid] ?? [],
                     // Intervention fields only ever apply to a real activity: never the course page
                     // or a section-level rollup, see export_detail()'s own docblock for why
@@ -1460,6 +1466,62 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * Whether one period of {@see report::compare()} has data to compare: not hidden for privacy,
+     * with a population and at least one activity with figures.
+     *
+     * @param array $side The `before` or `after` side of a {@see report::compare()} result.
+     * @return bool True when the period has data.
+     */
+    public static function period_has_data(array $side): bool {
+        return empty($side['suppressed']) && (int) ($side['population'] ?? 0) > 0 && !empty($side['metrics']);
+    }
+
+    /**
+     * The detail panel's trend against the previous period. {@see report::compare()} counts a
+     * period without data as 0 %, so a delta only means something when both periods have data:
+     * otherwise the panel says there is nothing to compare with. A delta of 0 says nothing.
+     *
+     * @param ?array $comparerow This activity's {@see report::compare()} `rows[cmid]` entry, or
+     *      null when there is no comparison (still being prepared, hidden for privacy, or no data
+     *      for the activity in either period).
+     * @param bool $bothperiods Whether both periods have data ({@see self::period_has_data()}).
+     * @return array{trendtext: ?string, hastrendtext: bool, trendnodatatext: ?string,
+     *      hastrendnodatatext: bool, trenddeltapp: ?float, trendpositive: ?bool}
+     */
+    public static function detail_trend(?array $comparerow, bool $bothperiods): array {
+        $trend = [
+            'trendtext' => null,
+            'hastrendtext' => false,
+            'trendnodatatext' => null,
+            'hastrendnodatatext' => false,
+            'trenddeltapp' => null,
+            'trendpositive' => null,
+        ];
+        if ($comparerow === null) {
+            return $trend;
+        }
+        if (!$bothperiods) {
+            $trend['trendnodatatext'] = get_string('detail:trendnodata', 'local_datacurso_heatmap');
+            $trend['hastrendnodatatext'] = true;
+            return $trend;
+        }
+        $deltapp = round((float) $comparerow['deltareachpp'], 1);
+        $trend['trenddeltapp'] = $deltapp;
+        $trend['trendpositive'] = $deltapp >= 0;
+        if ($deltapp > 0) {
+            $trend['trendtext'] = get_string('detail:trendup', 'local_datacurso_heatmap', format_float($deltapp, 1, true, true));
+        } else if ($deltapp < 0) {
+            $trend['trendtext'] = get_string(
+                'detail:trenddown',
+                'local_datacurso_heatmap',
+                format_float(abs($deltapp), 1, true, true)
+            );
+        }
+        $trend['hastrendtext'] = $trend['trendtext'] !== null;
+        return $trend;
+    }
+
+    /**
      * Build one cm's detail-panel payload: extended, plain-language, k-anonymity-safe facts
      * already resolved server-side (never baked into the raw matrix/finding structs themselves),
      * so amd/src/detail_panel.js only ever has to render pre-formatted strings from data already
@@ -1480,6 +1542,7 @@ final class report_page implements \renderable, \templatable {
      * @param bool $cohortavailable Whether the course has a usable course total, so grade levels exist.
      * @param ?array $comparerow This cm's {@see report::compare()} `rows[cmid]` entry for the map
      *                           period against the period before it, or null when unavailable.
+     * @param bool $bothperiods Whether both periods of that comparison have data.
      * @param string[] $relatedfindings Already-localized finding texts naming this cm.
      * @param bool $allowintervene Whether the "Enviar mensaje" action may show for this cm at all:
      *      false for the course page/section rollups (never a valid intervention target) or when
@@ -1500,6 +1563,7 @@ final class report_page implements \renderable, \templatable {
         bool $cohortcompareavailable,
         bool $cohortavailable,
         ?array $comparerow,
+        bool $bothperiods,
         array $relatedfindings,
         bool $allowintervene = false,
         array $history = [],
@@ -1535,12 +1599,21 @@ final class report_page implements \renderable, \templatable {
         $showintervene = $allowintervene && $notyet > 0;
         // The wait between sends is announced on the button itself, before writing a message.
         $intervenedisabled = $showintervene && $nextallowed > time();
+        // The button is short ("Send a message (3 students)"); the full sentence travels as its
+        // accessible name, so a screen reader still hears who receives it.
         $intervenetext = null;
+        $intervenelabel = null;
         if ($intervenedisabled) {
             $intervenetext = get_string('intervention:waitbutton', 'local_datacurso_heatmap', self::short_datetime($nextallowed));
         } else if ($showintervene) {
+            $one = $notyet === 1;
             $intervenetext = get_string(
-                $notyet === 1 ? 'intervention:sendbuttonone' : 'intervention:sendbutton',
+                $one ? 'intervention:sendbuttonone' : 'intervention:sendbutton',
+                'local_datacurso_heatmap',
+                $notyet
+            );
+            $intervenelabel = get_string(
+                $one ? 'intervention:sendbuttonlabelone' : 'intervention:sendbuttonlabel',
                 'local_datacurso_heatmap',
                 $notyet
             );
@@ -1618,21 +1691,7 @@ final class report_page implements \renderable, \templatable {
             $cohorthiddentext = get_string('detail:cohorthidden', 'local_datacurso_heatmap');
         }
 
-        $trenddeltapp = null;
-        $trendtext = null;
-        if ($comparerow !== null) {
-            $deltapp = round($comparerow['deltareachpp'], 1);
-            $trenddeltapp = $deltapp;
-            if ($deltapp > 0) {
-                $trendtext = get_string('detail:trendup', 'local_datacurso_heatmap', format_float($deltapp, 1, true, true));
-            } else if ($deltapp < 0) {
-                $trendtext = get_string(
-                    'detail:trenddown',
-                    'local_datacurso_heatmap',
-                    format_float(abs($deltapp), 1, true, true)
-                );
-            }
-        }
+        $trend = self::detail_trend($comparerow, $bothperiods);
 
         // Note: "reach > 0" is NOT a valid "has scroll data" signal -- an activity can be opened by
         // everyone and still carry zero real scroll samples (a quiz page, or any view too short to
@@ -1661,8 +1720,10 @@ final class report_page implements \renderable, \templatable {
             'hascohorttext' => $cohorttext !== null,
             'cohorthiddentext' => $cohorthiddentext,
             'hascohorthiddentext' => $cohorthiddentext !== null,
-            'trendtext' => $trendtext,
-            'hastrendtext' => $trendtext !== null,
+            'trendtext' => $trend['trendtext'],
+            'hastrendtext' => $trend['hastrendtext'],
+            'trendnodatatext' => $trend['trendnodatatext'],
+            'hastrendnodatatext' => $trend['hastrendnodatatext'],
             'findings' => array_values($relatedfindings),
             'hasfindings' => (bool) $relatedfindings,
 
@@ -1682,13 +1743,14 @@ final class report_page implements \renderable, \templatable {
             'riskreachpct' => $riskreachpct,
             'hightimetext' => $hightimetext,
             'risktimetext' => $risktimetext,
-            'trenddeltapp' => $trenddeltapp,
-            'trendpositive' => $trenddeltapp !== null ? $trenddeltapp >= 0 : null,
+            'trenddeltapp' => $trend['trenddeltapp'],
+            'trendpositive' => $trend['trendpositive'],
 
             // Intervention action + history.
             'showintervene' => $showintervene,
             'intervenedisabled' => $intervenedisabled,
             'intervenetext' => $intervenetext,
+            'intervenelabel' => $intervenelabel,
             'intervenecriterion' => intervention::CRITERION_NOTVIEWED,
             'interventionhistory' => $interventionhistory,
             'hasinterventionhistory' => (bool) $interventionhistory,

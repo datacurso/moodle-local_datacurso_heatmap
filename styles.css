@@ -295,8 +295,8 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 
 /*
  * Item 4: the detail panel is an overlay drawer sliding in from the right over the map tab
- * (never a permanent column -- the left 30% is already the filters sidebar), with a
- * dimmed backdrop. `hidden` still fully removes it from layout/AT when closed; the transform/
+ * (never a permanent column -- the left 30% is already the filters sidebar), over Moodle's own
+ * `.modal-backdrop` (theme colour and opacity). `hidden` still fully removes it from layout/AT when closed; the transform/
  * transition only animates the OPEN state (amd/src/detail_panel.js removes `hidden` first, then
  * the next frame adds `.local-datacurso-heatmap-detail-open` to trigger the slide-in, and reverses
  * the order on close so a screen reader never sees a mid-transition, hidden-attribute-inconsistent
@@ -330,15 +330,13 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     transform: translateX(0);
 }
 
-.local-datacurso-heatmap-detail-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, .3);
-    z-index: 1040;
-}
-
 .local-datacurso-heatmap-detail-backdrop[hidden] {
     display: none;
+}
+
+/* Task 3221: the page behind the open panel does not scroll. */
+body.local-datacurso-heatmap-detail-noscroll {
+    overflow: hidden;
 }
 
 /*
@@ -363,11 +361,29 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     overflow-wrap: anywhere;
 }
 
+/* Task 3221: the section and the "Open activity" link under the title. */
+.local-datacurso-heatmap-detail-context {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin: -.75rem 0 0;
+}
+
+.local-datacurso-heatmap-detail-context[hidden],
+.local-datacurso-heatmap-detail-link[hidden] {
+    display: none;
+}
+
 /* Item 3: "Resumen" metric-card grid -- 2 columns desktop, 1 column mobile. */
 .local-datacurso-heatmap-detail-cards {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: .75rem;
+}
+
+/* Task 3221: an odd last card takes the whole row, so 3 cards leave no gap (4 stay 2 + 2). */
+.local-datacurso-heatmap-detail-cards > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
 }
 
 /* The "N students have not opened this yet" note is a Boost alert; hidden until it has text. */
@@ -387,10 +403,15 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 /* Item 3: "Notas altas vs. En riesgo" cohort comparison rows. */
 .local-datacurso-heatmap-detail-cohort-row {
     display: grid;
-    grid-template-columns: 8rem 1fr auto;
+    grid-template-columns: max-content 1fr auto;
     align-items: center;
     gap: .5rem;
     margin-bottom: .5rem;
+}
+
+/* Task 3221: the short level names ("High grades", "At risk") stay on one line. */
+.local-datacurso-heatmap-detail-cohort-label {
+    white-space: nowrap;
 }
 
 .local-datacurso-heatmap-detail-cohort-value {
@@ -424,11 +445,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 .local-datacurso-heatmap-detail-findings ul {
     margin: .35rem 0 0;
     padding-left: 1.25rem;
-}
-
-.local-datacurso-heatmap-detail-footer {
-    margin-top: auto;
-    padding-top: .5rem;
 }
 
 .local-datacurso-heatmap-section {
