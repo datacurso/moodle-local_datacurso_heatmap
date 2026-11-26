@@ -295,8 +295,23 @@ final class periods_test extends \advanced_testcase {
         $this->assertSame([false, false, false], array_column($context['periodpresets'], 'selected'));
         $this->assertTrue($context['iscustomperiod']);
 
-        $tabfilters = filters_context::tabfilters('map', 'map', 'https://example.com/view.php', 2, [], $context,
-            '2026-09-02', '2026-09-20', 'https://example.com/reset', 'summary', null, null, true, null, false);
+        $tabfilters = filters_context::tabfilters(
+            'map',
+            'map',
+            'https://example.com/view.php',
+            2,
+            [],
+            $context,
+            '2026-09-02',
+            '2026-09-20',
+            'https://example.com/reset',
+            'summary',
+            null,
+            null,
+            true,
+            null,
+            false
+        );
         $this->assertTrue($tabfilters['iscustomperiod']);
     }
 
