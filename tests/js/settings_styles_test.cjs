@@ -26,3 +26,15 @@ test('the settings templates use Moodle markup only', () => {
     }
     assert.equal(fs.existsSync(path.join(plugin, 'templates/setting_cards.mustache')), false);
 });
+
+test('description lists keep the bottom margin core gives a description paragraph', () => {
+    // Core ends a setting description with a <p> (1rem bottom margin). A list or block that closes
+    // a description with mb-0 glues its last line to the next row's label (3199 QA follow-up).
+    const help = fs.readFileSync(path.join(plugin, 'templates/setting_choice_help.mustache'), 'utf8');
+    assert.match(help, /<ul class="[^"]*\bmb-3\b/);
+    assert.doesNotMatch(help, /<ul class="[^"]*\bmb-0\b/);
+    const summary = fs.readFileSync(path.join(plugin, 'templates/setting_availability_summary.mustache'), 'utf8');
+    assert.doesNotMatch(summary, /<ul class="mb-0"/);
+    const policy = fs.readFileSync(path.join(plugin, 'classes/admin/setting_consent_policy.php'), 'utf8');
+    assert.match(policy, /html_writer::div\(\$link, 'mt-1 mb-3'\)/);
+});
