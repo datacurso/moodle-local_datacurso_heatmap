@@ -118,7 +118,8 @@ final class ranking {
     /**
      * Each section of the course map with the highest reach of its activities, in course order.
      * Sections are told apart by the map, never by name, so two sections with the same name stay
-     * two rows; a section without any activity of the map is left out.
+     * two rows; a section without any activity of the map is left out. A section without a name
+     * of its own is called by its number ("Section 2"); the first section keeps Moodle's name.
      *
      * @param \stdClass $course Course record.
      * @param array[] $activities Activities.
@@ -127,10 +128,11 @@ final class ranking {
      */
     public static function sections(\stdClass $course, array $activities, int $population): array {
         $map = course_map::build($course);
+        $modinfo = get_fast_modinfo($course);
         $reach = array_column($activities, 'reachcount', 'cmid');
         $sections = [];
         foreach ($map['sections'] as $node) {
-            $section = self::section_reach($node, $reach);
+            $section = self::section_reach($node, $reach, self::section_label($modinfo, $node));
             if ($section !== null) {
                 $sections[] = self::section_figures($section, $population);
             }
@@ -139,24 +141,51 @@ final class ranking {
     }
 
     /**
+     * The section of every activity of the map, named as {@see self::sections()} names it.
+     *
+     * @param \stdClass $course Course record.
+     * @return array<int, string> cmid => section name.
+     */
+    public static function section_labels(\stdClass $course): array {
+        $map = course_map::build($course);
+        $modinfo = get_fast_modinfo($course);
+        $labels = [];
+        foreach ($map['sections'] as $node) {
+            $label = self::section_label($modinfo, $node);
+            foreach (self::section_cmids($node) as $cmid) {
+                $labels[$cmid] = $label;
+            }
+        }
+        return $labels;
+    }
+
+    /**
      * The finding types of the period, in the order findings lists them, without repeats, each
-     * with the name of the activity its first finding is about ('' when it names none).
+     * with the activity its first finding is about: its name, cmid, module name (for its icon)
+     * and section ('' and 0 when it names none).
      *
      * @param array[] $findings {@see \local_datacurso_heatmap\local\findings::compute()}.
      * @param array[] $activities Activities from {@see self::activities()}.
-     * @return array[] At most {@see self::MAX_SUGGESTIONS} entries {type, name}.
+     * @param string[] $sections Section name of each cmid ({@see self::section_labels()}).
+     * @return array[] At most {@see self::MAX_SUGGESTIONS} entries {type, name, cmid, modname, section}.
      */
-    public static function suggestions(array $findings, array $activities): array {
-        $names = array_column($activities, 'name', 'cmid');
+    public static function suggestions(array $findings, array $activities, array $sections = []): array {
+        $bycm = array_column($activities, null, 'cmid');
         $bytype = [];
         foreach ($findings as $finding) {
             $type = (string) $finding['type'];
             if (isset($bytype[$type])) {
                 continue;
             }
-            $cmid = (int) ($finding['cmid'] ?? 0);
-            $name = $names[$cmid] ?? '';
-            $bytype[$type] = ['type' => $type, 'name' => (string) $name];
+            $activity = $bycm[(int) ($finding['cmid'] ?? 0)] ?? null;
+            $cmid = $activity === null ? 0 : (int) $activity['cmid'];
+            $bytype[$type] = [
+                'type' => $type,
+                'name' => $activity === null ? '' : (string) $activity['name'],
+                'cmid' => $cmid,
+                'modname' => $activity === null ? '' : (string) $activity['type'],
+                'section' => (string) ($sections[$cmid] ?? ''),
+            ];
         }
         return array_slice(array_values($bytype), 0, self::MAX_SUGGESTIONS);
     }
@@ -195,15 +224,32 @@ final class ranking {
      *
      * @param array $node Section node of {@see course_map::build()}.
      * @param int[] $reach Students reached, keyed by cmid.
+     * @param string $name Name of the section.
      * @return array{name: string, reachcount: int}|null Null when the section has no activity.
      */
-    private static function section_reach(array $node, array $reach): ?array {
+    private static function section_reach(array $node, array $reach, string $name): ?array {
         $cmids = self::section_cmids($node);
         $counts = array_intersect_key($reach, array_flip($cmids));
         if (!$counts) {
             return null;
         }
-        return ['name' => (string) $node['name'], 'reachcount' => (int) max($counts)];
+        return ['name' => $name, 'reachcount' => (int) max($counts)];
+    }
+
+    /**
+     * The name of a section node: its own name, "Section N" when it has none, or the map's name
+     * for the first section (Moodle's "General"). The map itself is left as it is.
+     *
+     * @param \course_modinfo $modinfo Course modinfo.
+     * @param array $node Section node of {@see course_map::build()}.
+     * @return string
+     */
+    private static function section_label(\course_modinfo $modinfo, array $node): string {
+        $info = $modinfo->get_section_info_by_id((int) ($node['id'] ?? 0));
+        if ($info === null || (int) $info->section === 0 || trim((string) $info->name) !== '') {
+            return (string) $node['name'];
+        }
+        return get_string('story:sections:fallback', 'local_datacurso_heatmap', (int) $info->section);
     }
 
     /**

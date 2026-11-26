@@ -186,7 +186,13 @@ final class builder_test extends \advanced_testcase {
         $this->assertNull($story['nudges'][0]['finding']);
         $this->assertSame('coldactivity', $story['nudges'][1]['finding']);
         $coldname = $story['nudges'][1]['name'];
-        $this->assertSame([['type' => 'coldactivity', 'name' => $coldname]], $story['suggestions']);
+        $this->assertSame([[
+            'type' => 'coldactivity',
+            'name' => $coldname,
+            'cmid' => $data['cmids'][1],
+            'modname' => 'page',
+            'section' => $story['sections'][0]['name'],
+        ]], $story['suggestions'], 'each suggestion carries its activity, icon type and section');
         $this->assertSame('', $story['emptyreason']);
     }
 
@@ -220,6 +226,52 @@ final class builder_test extends \advanced_testcase {
         $this->assertSame([6, 3], array_column($story['sections'], 'reachcount'));
     }
 
+    public function test_a_section_without_a_name_is_called_by_its_number(): void {
+        global $DB;
+        $data = $this->course();
+        $this->setUser($data['teacher']);
+        $generator = $this->getDataGenerator();
+        $generator->create_module('page', ['course' => $data['course']->id, 'section' => 1]);
+        $generator->create_module('page', ['course' => $data['course']->id, 'section' => 2]);
+        $DB->set_field('course_sections', 'name', 'Week one', ['course' => $data['course']->id, 'section' => 1]);
+        $DB->set_field('course_sections', 'name', null, ['course' => $data['course']->id, 'section' => 2]);
+        rebuild_course_cache((int) $data['course']->id, true);
+        [$start, $end] = $this->last_days(10);
+
+        $story = builder::build(get_course($data['course']->id), $start, $end, 0);
+
+        $names = array_column($story['sections'], 'name');
+        $this->assertCount(3, $names);
+        $fallback = get_string('story:sections:fallback', 'local_datacurso_heatmap', 2);
+        $this->assertSame(['Week one', $fallback], array_slice($names, 1));
+        $this->assertNotSame(
+            get_string('story:sections:fallback', 'local_datacurso_heatmap', 0),
+            $names[0],
+            'the first section keeps its Moodle name'
+        );
+    }
+
+    public function test_the_trend_window_and_its_quiet_end(): void {
+        global $DB;
+        $data = $this->course();
+        $this->setUser($data['teacher']);
+        // Every visit a week ago: the last days of the chart have nobody.
+        $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $data['course']->id]);
+        $this->ai_views($data['course'], $data['cmids'][0], $data['students'], 7);
+        [$start, $end] = $this->last_days(10);
+
+        $story = builder::build($data['course'], $start, $end, 0);
+
+        $days = $story['trend']['days'];
+        $this->assertSame($days[0]['date'], $story['trend']['windowfrom']);
+        $this->assertSame(end($days)['date'], $story['trend']['windowto']);
+        $quiet = $story['trend']['quiet'];
+        $this->assertNotNull($quiet);
+        $this->assertGreaterThanOrEqual(5, $quiet['days']);
+        $this->assertSame(count($days) - $quiet['start'], $quiet['days']);
+        $this->assertSame($days[$quiet['start']]['date'], $quiet['from']);
+    }
+
     public function test_trend_lists_each_day_and_the_busiest_one(): void {
         $data = $this->course();
         $this->setUser($data['teacher']);
@@ -230,6 +282,7 @@ final class builder_test extends \advanced_testcase {
         $this->assertFalse($story['trend']['truncated']);
         $this->assertCount(10, $story['trend']['days']);
         $this->assertSame(6, $story['trend']['busiest']['count']);
+        $this->assertNull($story['trend']['quiet'], 'students came in today');
     }
 
     public function test_a_period_longer_than_31_days_shows_the_last_31_and_says_so(): void {

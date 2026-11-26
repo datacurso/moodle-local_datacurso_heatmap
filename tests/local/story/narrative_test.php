@@ -16,6 +16,8 @@
 
 namespace local_datacurso_heatmap\local\story;
 
+use local_datacurso_heatmap\local\export\story_figure;
+use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\report;
 
 defined('MOODLE_INTERNAL') || die();
@@ -36,7 +38,7 @@ final class narrative_test extends \advanced_testcase {
     use \local_datacurso_heatmap\story_fixtures;
 
     /** @var string[] Story chapters that carry figures. */
-    private const FIGURE_CHAPTERS = ['summary', 'movement', 'when', 'sections', 'stars', 'nudges'];
+    private const FIGURE_CHAPTERS = ['summary', 'movement', 'when', 'sections', 'stars', 'nudges', 'closing'];
 
     /**
      * The sentences of one chapter as one string.
@@ -70,11 +72,24 @@ final class narrative_test extends \advanced_testcase {
         $chapters = narrative::chapters($this->sample_story());
 
         $this->assertSame(narrative::CHAPTERS, array_keys($chapters));
-        $order = ['cover', 'summary', 'movement', 'when', 'sections', 'stars', 'nudges', 'actions', 'howto'];
+        $order = ['cover', 'summary', 'movement', 'when', 'sections', 'stars', 'nudges', 'actions', 'closing', 'howto'];
         $this->assertSame($order, narrative::CHAPTERS);
         foreach ($chapters as $key => $sentences) {
             $this->assertNotEmpty($sentences, $key);
             $this->assertNotSame('', narrative::title($key), $key);
+        }
+    }
+
+    public function test_every_chapter_after_the_summary_opens_with_its_bridge(): void {
+        $bridges = [];
+        foreach (['movement', 'when', 'sections', 'stars', 'nudges', 'actions', 'closing'] as $key) {
+            $bridge = narrative::bridge($key);
+            $this->assertSame(get_string('story:bridge:' . $key, 'local_datacurso_heatmap'), $bridge, $key);
+            $bridges[] = $bridge;
+        }
+        $this->assertCount(7, array_unique($bridges));
+        foreach (['cover', 'summary', 'howto'] as $key) {
+            $this->assertSame('', narrative::bridge($key), $key);
         }
     }
 
@@ -91,24 +106,55 @@ final class narrative_test extends \advanced_testcase {
         $this->assertStringContainsString('Group: Group A', $this->chapter($story, 'cover'));
     }
 
-    public function test_summary_counts_students_visits_and_time(): void {
+    public function test_summary_interprets_the_figures_instead_of_repeating_them(): void {
         $summary = $this->chapter($this->sample_story(), 'summary');
 
-        $this->assertStringContainsString('13 of 14 students (93%) came into the course at least once.', $summary);
-        $this->assertStringContainsString('There were 340 visits to activities.', $summary);
-        $this->assertStringContainsString('Students spent ' . report::format_duration(66000) . ' in total', $summary);
-        $this->assertStringNotContainsString('hours', str_replace(report::format_duration(66000), '', $summary));
+        $this->assertStringNotContainsString('There were 340 visits', $summary, 'the boxes already show the visits');
+        $this->assertStringNotContainsString('13 of 14 students', $summary, 'the boxes already show the students');
+        $this->assertStringContainsString(get_string(
+            'story:summary:verdict:good',
+            'local_datacurso_heatmap',
+            percent::format(93)
+        ), $summary);
+        // 340 visits by 13 students: about 26 each; 66000 seconds: about 5077 each.
+        $this->assertStringContainsString(get_string('story:summary:pervisit', 'local_datacurso_heatmap', 26), $summary);
+        $this->assertStringContainsString(get_string(
+            'story:summary:perstudent',
+            'local_datacurso_heatmap',
+            report::format_duration(5077)
+        ), $summary);
     }
 
-    public function test_summary_uses_the_singular_for_one_student_and_one_visit(): void {
+    public function test_summary_reads_participation_as_good_fair_or_low(): void {
+        $story = $this->sample_story();
+        $story['movement']['active'] = 10;
+        $this->assertStringContainsString(get_string(
+            'story:summary:verdict:neutral',
+            'local_datacurso_heatmap',
+            percent::format(71)
+        ), $this->chapter($story, 'summary'));
+
+        $story['movement']['active'] = 5;
+        $this->assertStringContainsString(get_string(
+            'story:summary:verdict:worry',
+            'local_datacurso_heatmap',
+            percent::format(36)
+        ), $this->chapter($story, 'summary'));
+    }
+
+    public function test_summary_uses_the_singular_for_one_visit(): void {
         $story = $this->sample_story();
         $story['population'] = 1;
         $story['movement'] = ['active' => 1, 'views' => 1, 'seconds' => 0];
 
         $summary = $this->chapter($story, 'summary');
 
-        $this->assertStringContainsString('1 of 1 student (100%) came into the course at least once.', $summary);
-        $this->assertStringContainsString('There was 1 visit to an activity.', $summary);
+        $this->assertStringContainsString(get_string(
+            'story:summary:verdict:good',
+            'local_datacurso_heatmap',
+            percent::format(100)
+        ), $summary);
+        $this->assertStringContainsString(get_string('story:summary:pervisitone', 'local_datacurso_heatmap'), $summary);
         $this->assertStringContainsString('No active time was measured.', $summary);
     }
 
@@ -143,11 +189,80 @@ final class narrative_test extends \advanced_testcase {
         $story['trend']['busiest']['count'] = 1;
         $this->assertStringContainsString('with 1 active student.', $this->chapter($story, 'when'));
 
-        $story['trend']['truncated'] = true;
-        $this->assertStringContainsString('last 31 days', $this->chapter($story, 'when'));
+        $average = get_string('story:when:average', 'local_datacurso_heatmap', 9);
+        $this->assertStringContainsString($average, $this->chapter($story, 'when'));
 
         $story['trend']['busiest'] = null;
         $this->assertStringContainsString('No student came into the course on any day', $this->chapter($story, 'when'));
+    }
+
+    public function test_the_chart_window_names_its_dates_and_the_length_of_the_period(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+        $story['days'] = 163;
+        $story['trend']['truncated'] = true;
+        $story['trend']['days'] = [];
+        foreach (range(0, 30) as $offset) {
+            $story['trend']['days'][] = ['date' => date('Y-m-d', mktime(12, 0, 0, 10, 27 + $offset, 2026)), 'count' => 3];
+        }
+        $story['trend']['windowfrom'] = '2026-10-27';
+        $story['trend']['windowto'] = '2026-11-26';
+
+        $when = $this->chapter($story, 'when');
+
+        $this->assertStringContainsString(get_string('story:when:window', 'local_datacurso_heatmap', (object) [
+            'from' => narrative::date(make_timestamp(2026, 10, 27)),
+            'to' => narrative::date(make_timestamp(2026, 11, 26)),
+            'days' => 31,
+            'length' => get_string('story:when:length:months', 'local_datacurso_heatmap', 5),
+        ]), $when);
+        $this->assertStringNotContainsString(
+            get_string('story:when:length:months', 'local_datacurso_heatmap', 5),
+            $this->chapter($this->sample_story(), 'when'),
+            'a period that fits the chart names no window'
+        );
+    }
+
+    public function test_a_quiet_end_of_the_chart_is_explained(): void {
+        $this->resetAfterTest();
+        $story = $this->sample_story();
+        $story['trend']['quiet'] = ['start' => 23, 'from' => '2026-11-19', 'days' => 8];
+
+        $when = $this->chapter($story, 'when');
+
+        $this->assertStringContainsString(get_string('story:when:quiettail', 'local_datacurso_heatmap', (object) [
+            'date' => narrative::date(make_timestamp(2026, 11, 19)),
+            'days' => 8,
+        ]), $when);
+    }
+
+    public function test_the_sections_path_tells_the_drop_from_the_first_to_the_last(): void {
+        $story = $this->sample_story();
+        $story['sections'] = [
+            ['name' => 'Section 1', 'reachcount' => 38, 'reachpct' => 95, 'level' => 6],
+            ['name' => 'Section 2', 'reachcount' => 30, 'reachpct' => 75, 'level' => 5],
+            ['name' => 'Section 3', 'reachcount' => 24, 'reachpct' => 60, 'level' => 5],
+        ];
+
+        $sections = narrative::chapters($story)['sections'];
+
+        $a = (object) ['first' => 'Section 1', 'firstpct' => percent::format(95), 'last' => 'Section 3',
+            'lastpct' => percent::format(60)];
+        $this->assertSame(get_string('story:sections:trend:drop', 'local_datacurso_heatmap', $a), $sections[0]);
+
+        $story['sections'][2]['reachpct'] = 90;
+        $a->lastpct = percent::format(90);
+        $this->assertSame(
+            get_string('story:sections:trend:steady', 'local_datacurso_heatmap', $a),
+            narrative::chapters($story)['sections'][0]
+        );
+
+        $story['sections'] = [$story['sections'][0]];
+        $this->assertStringNotContainsString(
+            get_string('story:sections:trend:steady', 'local_datacurso_heatmap', $a),
+            $this->chapter($story, 'sections'),
+            'one section has no path to tell'
+        );
     }
 
     public function test_sections_say_how_far_students_got(): void {
@@ -179,6 +294,7 @@ final class narrative_test extends \advanced_testcase {
         $story = $this->sample_story();
         $actions = narrative::chapters($story)['actions'];
         $this->assertSame([
+            get_string('story:actions:intro', 'local_datacurso_heatmap'),
             get_string('story:suggest:line', 'local_datacurso_heatmap', (object) [
                 'name' => 'Forum',
                 'reason' => get_string('story:reason:coldactivity', 'local_datacurso_heatmap'),
@@ -191,13 +307,92 @@ final class narrative_test extends \advanced_testcase {
         $this->assertSame(get_string('story:actions:none', 'local_datacurso_heatmap'), $this->chapter($story, 'actions'));
     }
 
+    public function test_an_action_about_an_activity_not_told_before_says_where_it_is(): void {
+        $story = $this->sample_story();
+        $story['activities'][] = ['type' => 'book'] + $this->story_activity(14, 'Unit 1 handbook', 10, 71, 300, 69, 5);
+        $story['suggestions'] = [['type' => 'cohortgap', 'name' => 'Unit 1 handbook', 'cmid' => 14, 'modname' => 'book',
+            'section' => 'Section 2']];
+
+        $actions = $this->chapter($story, 'actions');
+        $cards = narrative::action_cards($story);
+
+        $where = ['name' => 'Unit 1 handbook', 'section' => 'Section 2', 'pct' => percent::format(71),
+            'level' => narrative::level_word(5)];
+        $this->assertStringContainsString(get_string('story:actions:where', 'local_datacurso_heatmap', (object) $where), $actions);
+        $this->assertSame('book', $cards[0]['type']);
+        $this->assertSame('Unit 1 handbook', $cards[0]['name']);
+        $this->assertStringContainsString(
+            get_string('story:actions:wherecard', 'local_datacurso_heatmap', (object) $where),
+            $cards[0]['why']
+        );
+        $this->assertStringContainsString(get_string('story:reason:cohortgap', 'local_datacurso_heatmap'), $cards[0]['why']);
+        $this->assertSame(get_string('story:suggest:cohortgap', 'local_datacurso_heatmap'), $cards[0]['todo']);
+    }
+
+    public function test_action_cards_of_activities_told_before_carry_their_icon_reason_and_suggestion(): void {
+        $cards = narrative::action_cards($this->sample_story());
+
+        $this->assertSame([
+            ['type' => 'page', 'name' => 'Forum', 'why' => get_string('story:reason:coldactivity', 'local_datacurso_heatmap'),
+                'todo' => get_string('story:suggest:coldactivity', 'local_datacurso_heatmap')],
+            ['type' => '', 'name' => '', 'why' => '', 'todo' => get_string('story:suggest:shallowread', 'local_datacurso_heatmap')],
+        ], $cards);
+    }
+
+    public function test_the_closing_tells_the_good_the_worry_and_the_first_step(): void {
+        $story = $this->sample_story();
+
+        $closing = narrative::closing($story);
+
+        $this->assertCount(3, $closing);
+        $this->assertSame(get_string('story:closing:heading:good', 'local_datacurso_heatmap'), $closing[0]->value);
+        $this->assertSame(story_figure::GOOD, $closing[0]->tone);
+        $this->assertSame(get_string('story:closing:good', 'local_datacurso_heatmap', (object) ['name' => 'Reading 1',
+            'pct' => percent::format(93)]), $closing[0]->caption);
+        // Unit 1 (93%) to Unit 3 (36%) is the largest fall between two sections in a row.
+        $this->assertSame(story_figure::WORRY, $closing[1]->tone);
+        $this->assertSame(get_string('story:closing:worry', 'local_datacurso_heatmap', (object) ['section' => 'Unit 3',
+            'pct' => percent::format(36), 'previous' => percent::format(93)]), $closing[1]->caption);
+        $this->assertSame(get_string('story:closing:step', 'local_datacurso_heatmap', (object) ['name' => 'Forum',
+            'suggest' => get_string('story:suggest:coldactivity', 'local_datacurso_heatmap')]), $closing[2]->caption);
+        $this->assertSame(get_string('story:closing:heading:step', 'local_datacurso_heatmap'), $closing[2]->value);
+    }
+
+    public function test_the_closing_has_its_fallbacks(): void {
+        $story = $this->sample_story();
+        $story['stars'] = [];
+        $story['movement']['active'] = 10;
+        $story['sections'] = [$story['sections'][0]];
+        $story['suggestions'] = [];
+
+        $closing = narrative::closing($story);
+        $this->assertSame(get_string('story:closing:good:none', 'local_datacurso_heatmap'), $closing[0]->caption);
+        $this->assertSame(
+            get_string('story:closing:worry:unopened', 'local_datacurso_heatmap', 'Quiz'),
+            $closing[1]->caption,
+            'without a section drop, the first nudge'
+        );
+        $this->assertSame(get_string('story:closing:step:none', 'local_datacurso_heatmap'), $closing[2]->caption);
+
+        $story['movement']['active'] = 13;
+        $story['nudges'] = [];
+        $closing = narrative::closing($story);
+        $this->assertSame(
+            get_string('story:closing:good:participation', 'local_datacurso_heatmap', percent::format(93)),
+            $closing[0]->caption
+        );
+        $this->assertSame(get_string('story:closing:worry:none', 'local_datacurso_heatmap'), $closing[1]->caption);
+        $this->assertSame(get_string('story:chapter:closing', 'local_datacurso_heatmap'), narrative::title('closing'));
+    }
+
     public function test_reading_depth_is_told_only_for_reading_activities(): void {
         $quiz = ['type' => 'quiz'] + $this->story_activity(21, 'Unit 1 quiz', 10, 71, 300, 69, 5);
         $page = $this->story_activity(22, 'Reading 2', 10, 71, 300, 69, 5);
         $book = ['type' => 'book'] + $page;
         $file = ['type' => 'resource'] + $page;
 
-        $reading = get_string('story:activity:scroll', 'local_datacurso_heatmap', \local_datacurso_heatmap\local\percent::format(69));
+        $percent = \local_datacurso_heatmap\local\percent::format(69);
+        $reading = get_string('story:activity:scroll', 'local_datacurso_heatmap', $percent);
         $this->assertStringNotContainsString($reading, activity_sentences::evidence($quiz, 14));
         $this->assertStringContainsString($reading, activity_sentences::evidence($page, 14));
         $this->assertStringContainsString($reading, activity_sentences::evidence($book, 14));
@@ -265,7 +460,7 @@ final class narrative_test extends \advanced_testcase {
         $chapters = narrative::chapters($story);
 
         $hidden = get_string('story:suppressed', 'local_datacurso_heatmap', 5);
-        foreach (['summary', 'movement', 'when', 'sections', 'stars', 'nudges'] as $key) {
+        foreach (self::FIGURE_CHAPTERS as $key) {
             $this->assertSame([$hidden], $chapters[$key], $key);
         }
         $this->assertStringNotContainsString('340', implode(' ', array_merge(...array_values($chapters))));
@@ -290,7 +485,7 @@ final class narrative_test extends \advanced_testcase {
         include($CFG->dirroot . '/local/datacurso_heatmap/lang/es/local_datacurso_heatmap.php');
         $strings = $string;
 
-        foreach (['story:summary:active', 'story:sections:some', 'story:activity:reach', 'story:when:busiest'] as $key) {
+        foreach (['story:when:average', 'story:sections:some', 'story:activity:reach', 'story:when:busiest'] as $key) {
             $this->assertStringContainsString('estudiantes', $strings[$key], $key);
             $this->assertStringNotContainsString('horas', $strings[$key], $key);
         }

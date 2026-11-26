@@ -18,7 +18,9 @@ namespace local_datacurso_heatmap\local\export;
 
 /**
  * The story of one course tab for its PDF, from the general to the detail: a heading, the
- * overview sentences ("In short") and the point-by-point sentences.
+ * overview sentences ("In short") and the point-by-point sentences, and optionally the visuals
+ * drawn with {@see \local_datacurso_heatmap\local\story\pdf_blocks}: big figures, bars,
+ * columns, activity cards and the three closing cards.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -32,6 +34,14 @@ final class story {
      * @param story_point[] $overview General sentences, one to five.
      * @param story_point[] $details Point-by-point sentences, possibly none.
      * @param bool $emptystate Whether the story is the single "no data / below the minimum" sentence.
+     * @param story_figure[] $figures One to four big figures, with their tone.
+     * @param story_bar[] $bars Horizontal bars.
+     * @param string $barstitle Sentence or title written before the bars ('' = none).
+     * @param array|null $columns Columns chart: {labels: string[], values: int[], quiet: ?array
+     *      {start, length, label}, caption: string}, or null.
+     * @param array[] $cards Activities for cards, in the {@see \local_datacurso_heatmap\local\story\ranking::activities()}
+     *      shape (cmid, name, type, reachcount, reachpct, avgtimeseconds, scrollpct, level, optional finding).
+     * @param story_figure[] $closing Three closing cards (the good, what worries, the first step).
      */
     public function __construct(
         /** @var string Tab name. */
@@ -42,6 +52,18 @@ final class story {
         public readonly array $details = [],
         /** @var bool Whether this is the single "no data / below the minimum" sentence. */
         private readonly bool $emptystate = false,
+        /** @var story_figure[] Big figures. */
+        public readonly array $figures = [],
+        /** @var story_bar[] Horizontal bars. */
+        public readonly array $bars = [],
+        /** @var string Sentence or title before the bars. */
+        public readonly string $barstitle = '',
+        /** @var array|null Columns chart {labels, values, quiet, caption}. */
+        public readonly ?array $columns = null,
+        /** @var array[] Activities for cards. */
+        public readonly array $cards = [],
+        /** @var story_figure[] Three closing cards. */
+        public readonly array $closing = [],
     ) {
     }
 

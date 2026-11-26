@@ -28,27 +28,22 @@ use local_datacurso_heatmap\local\export\theme_palette;
  * Accents (titles, rules, big numbers, daily bars) use the theme's primary colour
  * ({@see theme_palette}); the reach colours keep the fixed heat scale of the map, and every
  * colour is written next to its level word. Only `Cell`/`MultiCell` and shapes are used, never
- * HTML. The visuals live in {@see pdf_visuals} and {@see pdf_cards}.
+ * HTML. The visuals live in {@see pdf_visuals} and {@see pdf_cards}, drawn with the shared
+ * {@see pdf_blocks} on a portrait {@see pdf_canvas}.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class pdf_writer {
-    /** @var float Page margin in mm. */
-    public const MARGIN_MM = 15.0;
+    /** @var string[] Chapters short enough to start with less room left on the page. */
+    private const SHORT_CHAPTERS = ['closing', 'howto'];
 
-    /** @var float Printable width in mm (A4 portrait, 210 - 2 x margin). */
-    public const WIDTH_MM = 180.0;
+    /** @var float Room the short chapters need below their title, in mm. */
+    private const SHORT_ROOM_MM = 25.0;
 
-    /** @var float Room a chapter needs below its title before it starts on a new page. */
-    private const CHAPTER_ROOM_MM = 45.0;
-
-    /** @var float Bottom margin kept clear for the footer. */
-    public const BOTTOM_MM = 18.0;
-
-    /** @var float Line height of a sentence, in mm. */
-    private const LINE_MM = 5.5;
+    /** @var float Font size of the reading guide, in points. */
+    private const GUIDE_PT = 8.0;
 
     /**
      * Write the story to a PDF file.
@@ -63,8 +58,9 @@ final class pdf_writer {
         global $CFG;
         require_once($CFG->libdir . '/pdflib.php');
         $palette ??= theme_palette::current();
+        $canvas = pdf_canvas::portrait();
         $generated = userdate(time());
-        $pdf = new heatmap_pdf((string) $story['coursename'], $generated, 'P', 'mm', 'A4', true, 'UTF-8');
+        $pdf = new heatmap_pdf((string) $story['coursename'], $generated, $canvas->orientation(), 'mm', 'A4', true, 'UTF-8');
         // Compression off, as the other downloads: the sentences stay readable in the file.
         $pdf->SetCompression(false);
         $pdf->SetCreator('Moodle');
@@ -72,13 +68,12 @@ final class pdf_writer {
         $pdf->SetTitle(get_string('story:title', 'local_datacurso_heatmap'));
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(true);
-        $pdf->SetMargins(self::MARGIN_MM, self::MARGIN_MM, self::MARGIN_MM);
-        $pdf->SetAutoPageBreak(true, self::BOTTOM_MM);
+        $canvas->apply($pdf);
         $pdf->setRTL(right_to_left());
         $pdf->AddPage();
-        self::cover($pdf, $story, $chapters['cover'], $palette);
+        self::cover($pdf, $canvas, $story, $chapters['cover'], $palette);
         foreach (narrative::printed_chapters($story) as $key) {
-            self::chapter($pdf, $story, $key, $chapters[$key], $palette);
+            self::chapter($pdf, $canvas, $story, $key, $chapters[$key], $palette);
         }
         $pdf->Output($path, 'F');
     }
@@ -87,69 +82,118 @@ final class pdf_writer {
      * The cover: title, course, period, group, data age and who generated it.
      *
      * @param \pdf $pdf Document.
+     * @param pdf_canvas $canvas Canvas.
      * @param array $story Story.
      * @param string[] $sentences Cover sentences (course, period, group).
      * @param theme_palette $palette Accent colours.
      * @return void
      */
-    private static function cover(\pdf $pdf, array $story, array $sentences, theme_palette $palette): void {
+    private static function cover(\pdf $pdf, pdf_canvas $canvas, array $story, array $sentences, theme_palette $palette): void {
         global $USER;
         $pdf->SetFillColor(...$palette->primary_rgb());
-        $pdf->Rect(self::MARGIN_MM, $pdf->GetY(), self::WIDTH_MM, 2, 'F');
+        $pdf->Rect($canvas->margin, $pdf->GetY(), $canvas->width, 2, 'F');
         $pdf->Ln(6);
         $pdf->SetTextColor(...$palette->title_rgb());
         $pdf->SetFont('freesans', 'B', 24);
-        $pdf->MultiCell(self::WIDTH_MM, 11, narrative::title('cover'), 0, 'L');
+        $pdf->MultiCell($canvas->width, 11, narrative::title('cover'), 0, 'L');
         $pdf->SetTextColor(...pdf_cell_colors::TEXT);
         $pdf->SetFont('freesans', 'B', 15);
-        $pdf->MultiCell(self::WIDTH_MM, 8, (string) array_shift($sentences), 0, 'L');
+        $pdf->MultiCell($canvas->width, 8, (string) array_shift($sentences), 0, 'L');
         $pdf->SetFont('freesans', '', 11);
-        $pdf->MultiCell(self::WIDTH_MM, 6, implode(' · ', $sentences), 0, 'L');
+        $pdf->MultiCell($canvas->width, 6, implode(' · ', $sentences), 0, 'L');
         $pdf->SetTextColor(...pdf_cell_colors::MUTED);
         $pdf->SetFont('freesans', '', 8);
         $byline = get_string('export:filter:generatedby', 'local_datacurso_heatmap') . ': ' . fullname($USER);
-        $pdf->MultiCell(self::WIDTH_MM, 4.5, trim($story['freshness'] . ' · ' . $byline, ' ·'), 0, 'L');
+        $pdf->MultiCell($canvas->width, 4.5, trim($story['freshness'] . ' · ' . $byline, ' ·'), 0, 'L');
         $pdf->Ln(4);
     }
 
     /**
-     * One chapter: title, visual and sentences.
+     * One chapter: title, the sentence that leads into it, its visual and its sentences.
      *
      * @param \pdf $pdf Document.
+     * @param pdf_canvas $canvas Canvas.
      * @param array $story Story.
      * @param string $key Chapter key.
      * @param string[] $sentences Chapter sentences.
      * @param theme_palette $palette Accent colours.
      * @return void
      */
-    private static function chapter(\pdf $pdf, array $story, string $key, array $sentences, theme_palette $palette): void {
-        self::title($pdf, $key, $palette);
-        if ($story['suppressed'] || $story['emptyreason'] !== '' || !self::has_visual($story, $key)) {
-            self::sentences($pdf, $sentences);
+    private static function chapter(
+        \pdf $pdf,
+        pdf_canvas $canvas,
+        array $story,
+        string $key,
+        array $sentences,
+        theme_palette $palette
+    ): void {
+        $room = in_array($key, self::SHORT_CHAPTERS, true) ? self::SHORT_ROOM_MM : pdf_blocks::CHAPTER_ROOM_MM;
+        pdf_blocks::chapter_title($pdf, $canvas, $palette, narrative::title($key), $room);
+        $figures = !$story['suppressed'] && $story['emptyreason'] === '';
+        if ($figures) {
+            pdf_blocks::bridge($pdf, $canvas, $palette, narrative::bridge($key));
+        }
+        if (!$figures || !self::has_visual($story, $key)) {
+            pdf_blocks::sentences($pdf, $canvas, $palette, $sentences);
             return;
         }
-        $visuals = [
-            'summary' => fn() => pdf_visuals::big_numbers($pdf, $story, $palette),
-            'movement' => fn() => pdf_visuals::change($pdf, $story),
-            'when' => fn() => pdf_visuals::daily_bars($pdf, $story['trend']['days'], $palette),
-            'sections' => fn() => pdf_visuals::section_bars($pdf, $story['sections'], (int) $story['population']),
-            'stars' => fn() => pdf_cards::cards($pdf, $story['stars'], (int) $story['population'], $palette),
-            'nudges' => fn() => pdf_cards::cards($pdf, $story['nudges'], (int) $story['population'], $palette),
-            'howto' => fn() => pdf_visuals::legend($pdf),
-        ];
-        // Cards and section bars already show every item: only the introduction of the cards is
-        // written, before them; every other chapter writes its sentences below its visual.
-        $before = [];
-        $after = $sentences;
-        if (in_array($key, ['stars', 'nudges'], true)) {
-            $before = array_slice($sentences, 0, 1);
-            $after = [];
-        } else if ($key === 'sections') {
-            $after = [];
+        [$before, $after] = self::split($story, $key, $sentences);
+        pdf_blocks::sentences($pdf, $canvas, $palette, $before);
+        self::visual($pdf, $canvas, $story, $key, $palette);
+        if ($key === 'howto') {
+            self::two_columns($pdf, $canvas, $after);
+            return;
         }
-        self::sentences($pdf, $before);
-        $visuals[$key]();
-        self::sentences($pdf, $after);
+        pdf_blocks::sentences($pdf, $canvas, $palette, $after);
+    }
+
+    /**
+     * The sentences a chapter writes before and after its visual. Cards, bars and the closing
+     * already show every item: only their introduction is written, before them; every other
+     * chapter writes its sentences below its visual.
+     *
+     * @param array $story Story.
+     * @param string $key Chapter key.
+     * @param string[] $sentences Chapter sentences.
+     * @return array{0: string[], 1: string[]} Sentences before and after.
+     */
+    private static function split(array $story, string $key, array $sentences): array {
+        if (in_array($key, ['stars', 'nudges', 'actions'], true)) {
+            return [array_slice($sentences, 0, 1), []];
+        }
+        if ($key === 'sections') {
+            // Only the path sentence: the per-section sentences are the bars.
+            return [array_filter([narrative::sections_trend($story['sections'])]), []];
+        }
+        if ($key === 'closing') {
+            return [[], []];
+        }
+        return [[], $sentences];
+    }
+
+    /**
+     * Draw the visual of one chapter.
+     *
+     * @param \pdf $pdf Document.
+     * @param pdf_canvas $canvas Canvas.
+     * @param array $story Story.
+     * @param string $key Chapter key.
+     * @param theme_palette $palette Accent colours.
+     * @return void
+     */
+    private static function visual(\pdf $pdf, pdf_canvas $canvas, array $story, string $key, theme_palette $palette): void {
+        $population = (int) $story['population'];
+        match ($key) {
+            'summary' => pdf_visuals::big_numbers($pdf, $canvas, $story, $palette),
+            'movement' => pdf_visuals::change($pdf, $canvas, $story, $palette),
+            'when' => pdf_visuals::daily_bars($pdf, $canvas, $story['trend']['days'], $palette, narrative::quiet_band($story)),
+            'sections' => pdf_visuals::section_bars($pdf, $canvas, $story['sections'], $population, $palette),
+            'stars' => pdf_cards::cards($pdf, $canvas, $story['stars'], $population, $palette),
+            'nudges' => pdf_cards::cards($pdf, $canvas, $story['nudges'], $population, $palette),
+            'actions' => pdf_cards::action_cards($pdf, $canvas, narrative::action_cards($story), $palette),
+            'closing' => pdf_blocks::closing($pdf, $canvas, $palette, narrative::closing($story)),
+            'howto' => pdf_visuals::legend($pdf, $canvas),
+        };
     }
 
     /**
@@ -167,65 +211,43 @@ final class pdf_writer {
             'sections' => (bool) $story['sections'],
             'stars' => (bool) $story['stars'],
             'nudges' => (bool) $story['nudges'],
-            'actions' => false,
+            'actions' => (bool) $story['suggestions'],
+            'closing' => true,
             'howto' => true,
         ];
         return $available[$key];
     }
 
     /**
-     * A chapter title in the theme colour with a rule below; a new page when the chapter would
-     * start too low.
+     * The reading guide's sentences in two columns of small print, so the guide fits under the
+     * closing instead of opening a page of its own.
      *
      * @param \pdf $pdf Document.
-     * @param string $key Chapter key.
-     * @param theme_palette $palette Accent colours.
-     * @return void
-     */
-    private static function title(\pdf $pdf, string $key, theme_palette $palette): void {
-        $limit = $pdf->getPageHeight() - self::BOTTOM_MM - self::CHAPTER_ROOM_MM;
-        if ($pdf->GetY() > $limit) {
-            $pdf->AddPage();
-        }
-        $pdf->Ln(3);
-        $pdf->SetTextColor(...$palette->title_rgb());
-        $pdf->SetFont('freesans', 'B', 14);
-        $pdf->MultiCell(self::WIDTH_MM, 8, narrative::title($key), 0, 'L');
-        $pdf->SetDrawColor(...$palette->primary_rgb());
-        $pdf->SetLineWidth(0.4);
-        $y = $pdf->GetY();
-        $pdf->Line(self::MARGIN_MM, $y, self::MARGIN_MM + self::WIDTH_MM, $y);
-        $pdf->SetLineWidth(0.2);
-        $pdf->Ln(2);
-    }
-
-    /**
-     * Sentences, one paragraph each.
-     *
-     * @param \pdf $pdf Document.
+     * @param pdf_canvas $canvas Canvas.
      * @param string[] $sentences Sentences.
      * @return void
      */
-    public static function sentences(\pdf $pdf, array $sentences): void {
+    private static function two_columns(\pdf $pdf, pdf_canvas $canvas, array $sentences): void {
+        $gap = 6.0;
+        $width = ($canvas->width - $gap) / 2;
+        $half = (int) ceil(count($sentences) / 2);
+        $columns = [array_slice($sentences, 0, $half), array_slice($sentences, $half)];
+        $pdf->SetFont('freesans', '', self::GUIDE_PT);
         $pdf->SetTextColor(...pdf_cell_colors::TEXT);
-        $pdf->SetFont('freesans', '', 10);
-        foreach ($sentences as $sentence) {
-            $pdf->MultiCell(self::WIDTH_MM, self::LINE_MM, $sentence, 0, 'L');
-            $pdf->Ln(1);
+        $heights = array_map(fn(array $column): float => array_sum(array_map(
+            fn(string $sentence): float => $pdf->getStringHeight($width, $sentence) + 1,
+            $column
+        )), $columns);
+        $canvas->ensure_room($pdf, max($heights));
+        $top = $pdf->GetY();
+        foreach ($columns as $index => $column) {
+            $x = $canvas->margin + $index * ($width + $gap);
+            $pdf->SetY($top);
+            foreach ($column as $sentence) {
+                $pdf->MultiCell($width, 3.5, $sentence, 0, 'L', false, 1, $x);
+                $pdf->Ln(1);
+            }
         }
-    }
-
-    /**
-     * Start a new page when the room left above the footer is less than needed.
-     *
-     * @param \pdf $pdf Document.
-     * @param float $needed Room needed, in mm.
-     * @return void
-     */
-    public static function ensure_room(\pdf $pdf, float $needed): void {
-        $bottom = $pdf->getPageHeight() - self::BOTTOM_MM;
-        if ($pdf->GetY() + $needed > $bottom) {
-            $pdf->AddPage();
-        }
+        $pdf->SetXY($canvas->margin, $top + max($heights));
     }
 }
