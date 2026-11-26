@@ -188,7 +188,8 @@ test('tabfilters.mustache keeps its filter groups and every control inside the S
         const idx = source.indexOf(`data-region="${region}"`);
         assert.ok(formOpen < idx && idx < formClose, `${region} must be inside the form.`);
     }
-    assert.match(source, /class="local-datacurso-heatmap-tabfilters-grid"/, 'the groups sit in a grid.');
+    assert.match(source, /class="local-datacurso-heatmap-filterrow"/, 'the controls sit in one row (task 3220).');
+    assert.doesNotMatch(source, /tabfilters-grid/, 'no grid of cards of different heights.');
 });
 
 test('the "Comparing X with Y" sentence stays visible below the folded panel of the before / after view', () => {

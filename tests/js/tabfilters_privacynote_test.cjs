@@ -38,3 +38,9 @@ test('the reset link stays inside the form with its view as target', () => {
     assert.ok(link > filters.indexOf('data-region="tab-filters-form"') && link < filters.lastIndexOf('</form>'));
     assert.match(filters, /<a href="\{\{reseturl\}\}"[^>]*data-region="reset-filters"\s+data-tab-target="\{\{tabname\}\}"/);
 });
+
+test('the privacy note and the comparison sentence keep the side margin of the panel body (task 3220)', () => {
+    assert.match(panel, /<p class="local-datacurso-heatmap-comparesummary small px-3 mt-2 mb-0" data-region="compare-summary">/);
+    assert.match(panel, /<p class="local-datacurso-heatmap-privacynote small text-muted px-3 mt-2 mb-0" role="note" data-region="tabfilters-privacynote">/);
+    assert.match(panel, /<p class="local-datacurso-heatmap-privacynote small text-muted px-3 mt-1 mb-0" role="note" data-region="tabfilters-consentempty">/);
+});

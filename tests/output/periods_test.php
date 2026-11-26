@@ -269,4 +269,86 @@ final class periods_test extends \advanced_testcase {
             $this->assertSame(get_string('tab:' . $tabname, 'local_datacurso_heatmap'), $context['tablabel'], $tabname);
         }
     }
+    /**
+     * The period select marks the shortcut whose dates are the applied ones; dates typed by hand
+     * that match no shortcut leave "Custom" selected (task 3220).
+     *
+     * Case: MDL-UNIT-023.
+     */
+    public function test_period_select_marks_the_matching_shortcut_or_custom(): void {
+        $this->resetAfterTest();
+        $presets = [
+            '7' => ['from' => '2026-09-19', 'to' => '2026-09-25'],
+            '30' => ['from' => '2026-08-27', 'to' => '2026-09-25'],
+            'all' => ['from' => '2026-06-01', 'to' => '2026-09-25', 'capped' => false],
+        ];
+        $labels = ['7' => '7', '30' => '30', 'all' => 'all'];
+        $applied = report::date_filters('2026-08-27', '2026-09-25', report::MAX_STANDARD_RANGE_DAYS);
+
+        $context = filters_context::period_context('map', 'map', $presets, $labels, $applied, [], 2);
+        $selected = array_column($context['periodpresets'], 'selected', 'value');
+        $this->assertSame(['7' => false, '30' => true, 'all' => false], $selected);
+        $this->assertFalse($context['iscustomperiod']);
+
+        $typed = report::date_filters('2026-09-02', '2026-09-20', report::MAX_STANDARD_RANGE_DAYS);
+        $context = filters_context::period_context('map', 'map', $presets, $labels, $typed, [], 2);
+        $this->assertSame([false, false, false], array_column($context['periodpresets'], 'selected'));
+        $this->assertTrue($context['iscustomperiod']);
+
+        $tabfilters = filters_context::tabfilters(
+            'map',
+            'map',
+            'https://example.com/view.php',
+            2,
+            [],
+            $context,
+            '2026-09-02',
+            '2026-09-20',
+            'https://example.com/reset',
+            'summary',
+            null,
+            null,
+            true,
+            null,
+            false
+        );
+        $this->assertTrue($tabfilters['iscustomperiod']);
+    }
+
+    /**
+     * When two shortcuts cover the same dates (a course that started a few days ago), only the
+     * first one is selected.
+     *
+     * Case: MDL-UNIT-023.
+     */
+    public function test_period_select_marks_only_one_shortcut(): void {
+        $this->resetAfterTest();
+        $range = ['from' => '2026-09-19', 'to' => '2026-09-25'];
+        $presets = ['7' => $range, '30' => $range, 'all' => $range + ['capped' => false]];
+        $labels = ['7' => '7', '30' => '30', 'all' => 'all'];
+        $applied = report::date_filters('2026-09-19', '2026-09-25', report::MAX_STANDARD_RANGE_DAYS);
+
+        $context = filters_context::period_context('map', 'map', $presets, $labels, $applied, [], 2);
+        $this->assertSame([true, false, false], array_column($context['periodpresets'], 'selected'));
+    }
+
+    /**
+     * The "Since the start of the course" shortcut no longer carries the tab maximum: the maximum
+     * stays only in the note under the filters (task 3220).
+     *
+     * Case: MDL-UNIT-011.
+     */
+    public function test_since_course_start_label_leaves_the_maximum_to_the_note(): void {
+        // The plugin's own language files are read directly: the PHPUnit site has only English
+        // installed, so get_string() in Spanish would fall back to English.
+        $labels = [];
+        foreach (['en', 'es'] as $lang) {
+            $string = [];
+            include(__DIR__ . '/../../lang/' . $lang . '/local_datacurso_heatmap.php');
+            $labels[$lang] = $string['period:all'];
+            $this->assertStringNotContainsString('{$a', $labels[$lang], $lang);
+        }
+        $this->assertSame('Since the start of the course', $labels['en']);
+        $this->assertSame('Desde el inicio del curso', $labels['es']);
+    }
 }

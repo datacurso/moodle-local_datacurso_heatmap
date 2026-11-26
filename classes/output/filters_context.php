@@ -66,11 +66,10 @@ final class filters_context {
     }
 
     /**
-     * Build one tab's own "Periodo" card context: the period is an
-     * always-visible, always-editable date range (never a hidden "custom" reveal gated behind a preset
-     * chip), plus a handful of small preset LINKS ("Últimos 7 días · Últimos 30 días · Todo el curso")
-     * that just fill both date inputs and submit -- there is no separate "which preset is active" radio
-     * state to track any more, since the two date inputs ARE the period, always.
+     * Build one tab's period context: the shortcuts of the period select (last 7 days, last 30
+     * days, since the start of the course), each with its dates and whether it is the applied one,
+     * plus "Custom" when the applied dates match no shortcut. The From and To inputs stay the
+     * period that the URL carries.
      *
      * @param string $prefix Tab GET-param prefix (map|cal|cmp|fnd).
      * @param string $tabname Tab's own `data-tab` name (map|calendar|compare|findings).
@@ -79,8 +78,8 @@ final class filters_context {
      * @param array $dates Tab's own resolved {@see report::date_filters()} result.
      * @param array $allparams Every tab's own currently-resolved param name => value.
      * @param int $courseid Course id.
-     * @return array{periodpresets: array, rangelabel: string, maxnote: string, allcapped: bool,
-     *               rangeclamped: bool, clampednotice: string}
+     * @return array{periodpresets: array, iscustomperiod: bool, rangelabel: string, maxnote: string,
+     *               allcapped: bool, rangeclamped: bool, clampednotice: string}
      */
     public static function period_context(
         string $prefix,
@@ -93,8 +92,15 @@ final class filters_context {
     ): array {
         $periodpresets = [];
         $presetkeys = ['7', '30', 'all'];
-        foreach ($presetkeys as $index => $key) {
+        // The period select shows the shortcut whose dates are the applied ones (the first one when
+        // two shortcuts cover the same dates); none matching means the dates were typed: "Custom".
+        $iscustomperiod = true;
+        foreach ($presetkeys as $key) {
             $range = $presets[$key];
+            $selected = $iscustomperiod && ($dates['from'] ?? null) === $range['from'] && ($dates['to'] ?? null) === $range['to'];
+            if ($selected) {
+                $iscustomperiod = false;
+            }
             $periodpresets[] = [
                 'value' => $key,
                 'label' => $labels[$key],
@@ -109,9 +115,7 @@ final class filters_context {
                     $range['from'],
                     $range['to']
                 ),
-                // Mustache has no "is this the last item" built-in: precomputed here so the template
-                // can skip the " · " separator after the final link (templates/tabfilters.mustache).
-                'last' => $index === count($presetkeys) - 1,
+                'selected' => $selected,
             ];
         }
         // Exact-dates summary, e.g.
@@ -164,6 +168,7 @@ final class filters_context {
 
         return [
             'periodpresets' => $periodpresets,
+            'iscustomperiod' => $iscustomperiod,
             'rangelabel' => $rangelabel,
             // H11: each tab has its own maximum span; say it instead of changing numbers silently.
             'maxnote' => !empty($dates['maxdays'])
@@ -415,6 +420,7 @@ final class filters_context {
             'courseid' => $courseid,
             'hiddenfields' => $hiddenfields,
             'periodpresets' => $periodctx['periodpresets'],
+            'iscustomperiod' => $periodctx['iscustomperiod'] ?? false,
             'allcapped' => $periodctx['allcapped'],
             'rangelabel' => $periodctx['rangelabel'],
             'rangeclamped' => $periodctx['rangeclamped'] ?? false,

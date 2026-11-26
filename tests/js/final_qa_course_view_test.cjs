@@ -61,18 +61,21 @@ test('Moodle\'s fixed "?" button never covers the end of the before/after table'
     assert.match(ruleBody('.local-datacurso-heatmap-compare-table td:last-child'), /padding-right:\s*2\.5rem/);
 });
 
-test('the compare filters show one period title, "Período actual", as the legend of its card', () => {
+test('the compare filters show one period title, "Período actual", as the label of the period select', () => {
     const template = read('templates/tabfilters.mustache');
     assert.doesNotMatch(template, /comparepairlabel/);
-    const legend = template.match(/<legend[^>]*>([\s\S]*?)<\/legend>/)[1];
-    assert.match(legend, /\{\{#hascomparerange\}\}\{\{#str\}\}compare:currentlegend, local_datacurso_heatmap\{\{\/str\}\}\{\{\/hascomparerange\}\}/);
-    assert.match(legend, /\{\{\^hascomparerange\}\}\{\{#str\}\}periodfilter, local_datacurso_heatmap\{\{\/str\}\}\{\{\/hascomparerange\}\}/);
+    const label = template.match(/<label for="\{\{prefix\}\}-period"[^>]*>([\s\S]*?)<\/label>/)[1];
+    assert.match(label, /\{\{#hascomparerange\}\}\{\{#str\}\}compare:currentlegend, local_datacurso_heatmap\{\{\/str\}\}\{\{\/hascomparerange\}\}/);
+    assert.match(label, /\{\{\^hascomparerange\}\}\{\{#str\}\}periodfilter, local_datacurso_heatmap\{\{\/str\}\}\{\{\/hascomparerange\}\}/);
 });
 
-test('the filter cards share the full width of the open panel', () => {
-    const body = ruleBody('.local-datacurso-heatmap-tabfilters-grid');
-    assert.match(body, /repeat\(auto-fit,/);
-    assert.doesNotMatch(body, /auto-fill/);
+test('the filter controls share one row of equal height that wraps on a phone (task 3220)', () => {
+    const row = ruleBody('.local-datacurso-heatmap-filterrow');
+    assert.match(row, /display:\s*flex/);
+    assert.match(row, /flex-wrap:\s*wrap/);
+    assert.match(row, /align-items:\s*flex-end/);
+    assert.match(ruleBody('.local-datacurso-heatmap-filterctl'), /flex:\s*1 1 11rem/);
+    assert.doesNotMatch(css, /tabfilters-grid|filtercard|filterfieldset|periodpresetlink|applyrange-btn/, 'the old card rules are gone');
 });
 
 test('with JavaScript on, the content waits for tabs.js before showing a view, and shows anyway after 3s', () => {

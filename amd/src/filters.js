@@ -14,15 +14,11 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Wires the map tab's metric selector to a client-side recolor (switching metric
- * recolors the map "without a page reload"), plus every tab's OWN auto-submitting
- * filter controls (one independent filters row per tab, `[data-region="tab-filters-form"]` --
- * templates/tabfilters.mustache): the "Periodo" preset chips, the "Estudiantes" cohort segmented
- * control and the "Grupo" select all submit THEIR OWN form immediately on change (there is no
- * generic "Apply filters" button on a JS-enabled page). Only the metric switch itself is required
- * to avoid a reload; every other control here is a plain GET submit, same as before, the
- * only difference is WHO triggers it (JS on change, instead of a manual button click) and which of
- * the (now possibly several, one per tab) forms it submits.
+ * Wires every report tab's filters form (templates/tabfilters.mustache). One rule for all of them:
+ * Period, Group, Grade level and Compare with apply with the form's "Apply" button, never on
+ * change. Only the map's Metric acts at once, because it only recolours the map (no new data). The
+ * period and compare-with selects fill or reveal their own From and To inputs. The download
+ * menu's guard warns when any filter was changed and not applied yet.
  *
  * @module     local_datacurso_heatmap/filters
  * @copyright  2026 DataCurso
@@ -56,6 +52,17 @@ const queryAll = (element, selector) => (
 );
 
 /**
+ * `element.querySelector()`, tolerating a reduced test double without it ({@see queryAll}).
+ *
+ * @param {Element} element Element to query within.
+ * @param {string} selector CSS selector.
+ * @return {?Element} The first match, or null.
+ */
+const queryOne = (element, selector) => (
+    typeof element.querySelector === 'function' ? element.querySelector(selector) : null
+);
+
+/**
  * Carry a metric chosen without reloading into every other tab's form and link: their hidden
  * `metric` fields and the `metric` parameter of their links (reset links, presets without JS),
  * so applying a filter on another tab comes back with the metric the teacher is looking at.
@@ -74,10 +81,9 @@ const syncMetricElsewhere = (root, metric) => {
 };
 
 /**
- * Wire the map tab's metric selector's live recolor (unchanged behaviour, see this module's own
- * docblock) plus keeping its own tab-filters form's hidden `metric` input (`[data-region=
- * "metric-hidden"]`) in sync, so a later auto-submit of any OTHER control in that same form (e.g.
- * a period/cohort/group change) still carries the currently selected metric along.
+ * Wire the map tab's metric selector: it recolours the map at once (no reload) and keeps its own
+ * form's hidden `metric` input (`[data-region="metric-hidden"]`) in sync, so "Apply" carries the
+ * metric being looked at.
  *
  * @param {Element} root Report root element.
  */
@@ -117,106 +123,104 @@ const setCustomInputsEnabled = (inputs, enabled) => {
 };
 
 /**
- * The value of the checked radio in a group, or '' when none is checked.
+ * The chosen `<option>` of a select, found by its value.
  *
- * @param {Array} radios The group's radios.
- * @return {string}
+ * @param {Element} select The select.
+ * @return {?Object} The option, or null.
  */
-const checkedValue = radios => {
-    const checked = radios.find(radio => radio.checked);
-    if (!checked) {
-        return '';
+const chosenOption = select => Array.from(select.options || []).find(option => option.value === select.value) || null;
+
+/**
+ * Fill a From/To pair with the dates an option carries in `data-from`/`data-to`.
+ *
+ * @param {Object} option The chosen option.
+ * @param {?Element} fromInput From input.
+ * @param {?Element} toInput To input.
+ */
+const fillDates = (option, fromInput, toInput) => {
+    if (fromInput) {
+        fromInput.value = (option && option.dataset.from) || '';
     }
-    return checked.value;
+    if (toInput) {
+        toInput.value = (option && option.dataset.to) || '';
+    }
 };
 
 /**
- * Wire ONE preset-chip radio group (the compare tab's own second "Comparar
- * con" chip row -- "Período anterior"/"Personalizado"). Picking the fixed preset fills the (now
- * hidden) from/to inputs from that chip's own `data-from`/`data-to`, disables them and submits
- * immediately (the server takes the preset, never those dates); picking the group's own "custom"
- * value only enables and reveals the custom date-range fields, never auto-submits -- the teacher
- * still has to type a range and press "Comparar". On load, the inputs start disabled while a fixed
- * preset is the checked choice.
+ * Wire the period select. A shortcut fills From and To and hides them; they stay enabled, because
+ * they are what the form sends (the select has no name). "Custom" shows them and focuses From.
+ * Nothing is submitted: "Apply" does that.
  *
- * @param {Element} form One tab's own `[data-region="tab-filters-form"]` element.
- * @param {Object} regions `{radios, from, to, customRange}` `data-region` names for this group's
- *                         own radios/date inputs/custom-range reveal container.
- * @param {Function} submit Submits the form (no-op if none of this group's radios are present).
+ * The From input's min/max only fit the dates typed by hand: a shortcut can lie outside them, and
+ * a hidden input that fails them would block "Apply" without a visible message. They are removed
+ * while a shortcut is chosen and put back for "Custom"; the server clamps the range anyway.
+ *
+ * @param {Element} form One tab's `[data-region="tab-filters-form"]` element.
  */
-const wirePresetGroup = (form, regions, submit) => {
-    const radios = queryAll(form, `[data-region="${regions.radios}"]`);
-    if (!radios.length) {
+const wirePeriodSelect = form => {
+    const select = queryOne(form, '[data-region="period-select"]');
+    if (!select) {
         return;
     }
-    const fromInput = form.querySelector(`[data-region="${regions.from}"]`);
-    const toInput = form.querySelector(`[data-region="${regions.to}"]`);
-    const customRange = form.querySelector(`[data-region="${regions.customRange}"]`);
-    const inputs = [fromInput, toInput];
-    const initial = checkedValue(radios);
-    if (initial !== '' && initial !== 'custom') {
-        setCustomInputsEnabled(inputs, false);
-    }
+    const fromInput = queryOne(form, '[data-region="range-from"]');
+    const toInput = queryOne(form, '[data-region="range-to"]');
+    const range = queryOne(form, '[data-region="custom-range"]');
+    const limits = fromInput ? {min: fromInput.min, max: fromInput.max} : null;
 
-    radios.forEach(radio => {
-        radio.addEventListener('change', () => {
-            if (radio.value === 'custom') {
-                setCustomInputsEnabled(inputs, true);
-                if (customRange) {
-                    customRange.hidden = false;
-                }
-                if (fromInput && typeof fromInput.focus === 'function') {
+    select.addEventListener('change', () => {
+        const custom = select.value === 'custom';
+        if (range) {
+            range.hidden = !custom;
+        }
+        if (custom) {
+            if (fromInput) {
+                fromInput.min = limits.min;
+                fromInput.max = limits.max;
+                if (typeof fromInput.focus === 'function') {
                     fromInput.focus();
                 }
-                return;
             }
-            if (customRange) {
-                customRange.hidden = true;
-            }
-            if (fromInput) {
-                fromInput.value = radio.dataset.from || '';
-            }
-            if (toInput) {
-                toInput.value = radio.dataset.to || '';
-            }
-            setCustomInputsEnabled(inputs, false);
-            submit();
-        });
+            return;
+        }
+        fillDates(chosenOption(select), fromInput, toInput);
+        if (fromInput) {
+            fromInput.min = '';
+            fromInput.max = '';
+        }
     });
 };
 
 /**
- * Wire the "Periodo" card's own preset LINKS (replaces the old
- * "Periodo" preset radio chips -- the two date inputs are now always visible and ARE the period,
- * so there is no more "custom" option to reveal). Each link already carries a real href (a no-JS
- * click just navigates there, view.php's own local_datacurso_heatmap_view_preset_url()); with JS,
- * clicking one instead fills the SAME tab's own date inputs from the link's own `data-from`/
- * `data-to` and submits immediately, never triggering a full navigation.
+ * Wire the before / after view's "Compare with" select. "Previous period" fills its From and To,
+ * hides and disables them (the server takes the choice, never those dates); "Custom" enables and
+ * shows them and focuses From. Nothing is submitted: "Apply" does that.
  *
- * @param {Element} form One tab's own `[data-region="tab-filters-form"]` element.
- * @param {Function} submit Submits the form.
+ * @param {Element} form One tab's `[data-region="tab-filters-form"]` element.
  */
-const wirePresetLinks = (form, submit) => {
-    const links = queryAll(form, '[data-region="period-preset-link"]');
-    if (!links.length) {
+const wireCompareSelect = form => {
+    const select = queryOne(form, '[data-region="compare-preset-select"]');
+    if (!select) {
         return;
     }
-    const fromInput = form.querySelector('[data-region="range-from"]');
-    const toInput = form.querySelector('[data-region="range-to"]');
+    const fromInput = queryOne(form, '[data-region="compare-range-from"]');
+    const toInput = queryOne(form, '[data-region="compare-range-to"]');
+    const range = queryOne(form, '[data-region="compare-custom-range"]');
+    const inputs = [fromInput, toInput];
+    setCustomInputsEnabled(inputs, select.value === 'custom');
 
-    links.forEach(link => {
-        link.addEventListener('click', event => {
-            if (typeof event.preventDefault === 'function') {
-                event.preventDefault();
+    select.addEventListener('change', () => {
+        const custom = select.value === 'custom';
+        setCustomInputsEnabled(inputs, custom);
+        if (range) {
+            range.hidden = !custom;
+        }
+        if (custom) {
+            if (fromInput && typeof fromInput.focus === 'function') {
+                fromInput.focus();
             }
-            if (fromInput) {
-                fromInput.value = link.dataset.from || '';
-            }
-            if (toInput) {
-                toInput.value = link.dataset.to || '';
-            }
-            submit();
-        });
+            return;
+        }
+        fillDates(chosenOption(select), fromInput, toInput);
     });
 };
 
@@ -262,6 +266,19 @@ const exportButtons = form => {
 };
 
 /**
+ * Whether a named select (Group, Grade level, Compare with) is no longer on the option the page
+ * was rendered with. A select rendered without a `selected` option starts on its first one.
+ *
+ * @param {Element} select The select.
+ * @return {boolean}
+ */
+const isSelectChanged = select => {
+    const options = Array.from(select.options || []);
+    const rendered = Math.max(0, options.findIndex(option => option.defaultSelected));
+    return options.length > 0 && select.selectedIndex !== rendered;
+};
+
+/**
  * Wire the "Descargar" card's own submit guard (spec "Dirty-date JS guard, graceful no-JS";
  * design's export.php docblock): every `<input type="date">` in THIS tab's own form. Two cases,
  * checked only when the submission actually came from an export button ({@see isExportSubmit}):
@@ -271,9 +288,10 @@ const exportButtons = form => {
  *     route to whichever submit button happens to be first/default in the form, not necessarily
  *     the one the teacher meant to activate. That is never a deliberate "download this" click, so
  *     it is redirected to a normal filter-apply submit instead (this tab's own view.php action),
- *     exactly as if the teacher had clicked "Aplicar rango" themselves.
+ *     exactly as if the teacher had clicked "Apply" themselves.
  * (b) A genuine click on an export button, but with an unapplied edit: if any date input's value
- *     no longer matches its own `defaultValue` (typed, never submitted), the click is blocked and
+ *     no longer matches its own `defaultValue`, or any named select is no longer on the option the
+ *     page was rendered with ({@see isSelectChanged}, task 3220), the click is blocked and
  *     the card's own warning line (`[data-region="export-unapplied-warning"]`) is revealed instead
  *     -- exporting must never silently ship stale, unapplied filters. Moved-to-infobar change: that
  *     warning line is no longer inside this form either, so it is found the same way as the export
@@ -305,7 +323,8 @@ const wireExportGuard = form => {
             return;
         }
 
-        const dirty = queryAll(form, 'input[type="date"]').some(input => input.value !== input.defaultValue);
+        const dirty = queryAll(form, 'input[type="date"]').some(input => input.value !== input.defaultValue)
+            || queryAll(form, 'select[name]').some(isSelectChanged);
         if (dirty) {
             event.preventDefault();
             exportButtons(form).forEach(button => {
@@ -321,31 +340,16 @@ const wireExportGuard = form => {
 };
 
 /**
- * Wire one tab's own filters form: the "Periodo" preset links ({@see wirePresetLinks}), the
- * "Comparar con" chips (compare tab only, {@see wirePresetGroup}), every other auto-
- * submitting control in the SAME form -- the "Estudiantes" cohort segmented control and the
- * "Grupo" select, both a plain "submit on change" -- plus the "Descargar" card's own submit guard
- * ({@see wireExportGuard}). Every control here is scoped to THIS form (never the whole page),
- * since the report renders up to four of these forms at once, one per tab.
+ * Wire one tab's filters form: the period select ({@see wirePeriodSelect}), the "Compare with"
+ * select ({@see wireCompareSelect}) and the download guard ({@see wireExportGuard}). Group and
+ * Grade level need no wiring: they apply with "Apply" like everything else. Every control is
+ * scoped to this form, since the report renders four of them, one per tab.
  *
- * @param {Element} form One tab's own `[data-region="tab-filters-form"]` element.
+ * @param {Element} form One tab's `[data-region="tab-filters-form"]` element.
  */
 const initFormFilters = form => {
-    const submit = () => {
-        if (typeof form.requestSubmit === 'function') {
-            form.requestSubmit();
-        }
-    };
-
-    wirePresetLinks(form, submit);
-    wirePresetGroup(form, {
-        radios: 'compare-preset', from: 'compare-range-from', to: 'compare-range-to', customRange: 'compare-custom-range',
-    }, submit);
-
-    queryAll(form, '[data-region="cohort-option"], [data-region="group-select"]').forEach(control => {
-        control.addEventListener('change', submit);
-    });
-
+    wirePeriodSelect(form);
+    wireCompareSelect(form);
     wireExportGuard(form);
 };
 
