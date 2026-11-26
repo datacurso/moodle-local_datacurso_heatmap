@@ -137,7 +137,10 @@ final class institutional_exporter {
         // The main table leads the single Excel sheet; the PDF tells the story first and its tables
         // follow, without the summary and the policy (the story tells them).
         $title = get_string('export:title', 'local_datacurso_heatmap');
-        $story = institutional_story::build($tree, $kpis, $courses, $k);
+        // The story picks its highlighted courses and those that need attention from the whole
+        // permitted subtree (the site holds no course of its own), never from a hidden category.
+        $storycourses = course_list::subtree_rows($tree['categoryids'] ?? [], $k, $userid);
+        $story = institutional_story::build($tree, $kpis, $storycourses, $k);
         return new document($title, $headerlines, $sections, $categoryname, $mainkey, true, $story, ['summary', 'policy']);
     }
 

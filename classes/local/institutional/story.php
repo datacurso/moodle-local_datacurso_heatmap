@@ -56,7 +56,8 @@ final class story {
      *
      * @param array $tree {@see rollup::subtree()} result.
      * @param array $kpis {@see rollup::kpis()} of the subtree total.
-     * @param array[] $courses {@see course_list::row()} rows of the category's own courses.
+     * @param array[] $courses {@see course_list::row()} rows of the courses of the permitted
+     *      subtree ({@see course_list::subtree_rows()}): the category's own and its subcategories'.
      * @param int $k Minimum group size.
      * @return export_story
      */
@@ -340,8 +341,8 @@ final class story {
      * @param array $kpis KPIs.
      * @param array[] $highlights Highlighted courses.
      * @param array[] $attention Courses that need attention.
-     * @param array[]|null $courses Aggregable course rows; null when the category has no course
-     *      of its own (the site, or a category whose courses are all in its subcategories).
+     * @param array[]|null $courses Aggregable course rows; null when the subtree has no course
+     *      with figures at all.
      * @param int $k Minimum group size.
      * @return story_point[]
      */

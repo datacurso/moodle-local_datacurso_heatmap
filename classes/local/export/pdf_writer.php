@@ -31,6 +31,9 @@ final class pdf_writer {
     /** @var float Bottom margin kept clear for the page-break check / footer. */
     private const BOTTOM_MARGIN_MM = 15.0;
 
+    /** @var int Fewest rows of a flowing table left alone at the top or the foot of a page. */
+    private const MIN_FLOW_ROWS = 3;
+
     /** @var string[] Sections a story-told document leaves out of its PDF. */
     private const STORY_SKIPPED_KEYS = ['filtros', 'comparekpi'];
 
@@ -141,15 +144,57 @@ final class pdf_writer {
         );
         $first = true;
         foreach ($tables as $section) {
-            if ($first || !$document->flow || !self::fits_start($pdf, $section)) {
+            if ($first || !$document->flow || !self::starts_here($pdf, $section)) {
                 $pdf->AddPage();
             } else {
                 $pdf->Ln(3);
             }
             $first = false;
             self::render_section_title($pdf, $section, $palette);
-            self::render_section($pdf, $section, $palette);
+            self::render_section($pdf, $section, $palette, $document->flow);
         }
+    }
+
+    /**
+     * Whether a flowing table starts on the current page: when it fits there whole, or, when it
+     * would not fit on a page of its own either, when at least {@see self::MIN_FLOW_ROWS} of its
+     * rows fit there. A short table never leaves a few rows alone on the next page.
+     *
+     * @param \pdf $pdf Target document.
+     * @param section $section Section about to be rendered.
+     * @return bool
+     */
+    private static function starts_here(\pdf $pdf, section $section): bool {
+        if (!self::fits_start($pdf, $section)) {
+            return false;
+        }
+        if (!$section->columns || !$section->rows) {
+            return true;
+        }
+        $widths = pdf_table_metrics::column_widths($section->columns);
+        $top = 3 + 7 + ($section->legend ? 20 : 0);
+        $top += $section->headerrows > 0 ? pdf_table_metrics::column_header_height($pdf, $section, $widths) : 0;
+        $heights = array_values(pdf_table_metrics::row_heights($pdf, $section, $widths));
+        $bottom = $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM;
+        $room = $bottom - $pdf->GetY() - $top;
+        $whole = array_sum($heights);
+        if ($whole <= $room) {
+            return true;
+        }
+        $margins = $pdf->getMargins();
+        if ($whole <= $bottom - $margins['top'] - $top) {
+            return false;
+        }
+        $fit = 0;
+        $used = 0.0;
+        foreach ($heights as $height) {
+            if ($used + $height > $room) {
+                break;
+            }
+            $used += $height;
+            $fit++;
+        }
+        return $fit >= self::MIN_FLOW_ROWS;
     }
 
     /**
@@ -239,12 +284,17 @@ final class pdf_writer {
      * own table, never after it -- a vertical legend used to spill onto its own extra page), then
      * column headers and data rows (or $emptytext).
      *
+     * A flowing table (the institutional one) repeats its title as "(continued)" above the column
+     * header on every page it runs onto, and moves its last rows together so that no page keeps
+     * fewer than {@see self::MIN_FLOW_ROWS} of them alone.
+     *
      * @param \pdf $pdf Target document.
      * @param section $section Section to render.
      * @param theme_palette $palette Theme colours.
+     * @param bool $flow Whether the table belongs to a flowing document.
      * @return void
      */
-    private static function render_section(\pdf $pdf, section $section, theme_palette $palette): void {
+    private static function render_section(\pdf $pdf, section $section, theme_palette $palette, bool $flow = false): void {
         if ($section->legend) {
             pdf_legend::render($pdf, $section, pdf_table_metrics::PAGE_WIDTH_MM);
         }
@@ -262,10 +312,18 @@ final class pdf_writer {
             $pdf->MultiCell(0, pdf_table_metrics::DEFAULT_ROW_HEIGHT_MM, $section->emptytext, 0, 'L');
         } else {
             $heights = self::fitted_heights($pdf, $section, $widths);
+            $onpage = 0;
             foreach ($section->rows as $index => $row) {
                 $height = $heights[$index];
-                if ($pdf->GetY() + $height > $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM) {
+                $bottom = $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM;
+                $tail = $flow && $onpage > 0 && self::tail_breaks($pdf, $heights, $index, $bottom);
+                if ($tail || $pdf->GetY() + $height > $bottom) {
                     $pdf->AddPage();
+                    $onpage = 0;
+                    if ($flow) {
+                        $continued = get_string('inststory:continued', 'local_datacurso_heatmap', $section->title);
+                        self::render_section_title($pdf, new section($section->key, $continued, [], []), $palette);
+                    }
                     if ($section->headerrows > 0) {
                         // The SAME wrap-aware height every time the header row repeats
                         // after a page break, never the old fixed height it used to draw over the
@@ -274,8 +332,30 @@ final class pdf_writer {
                     }
                 }
                 self::render_row($pdf, $row, $widths, $height);
+                $onpage++;
             }
         }
+    }
+
+    /**
+     * Whether the last {@see self::MIN_FLOW_ROWS} rows of a table start at $index and do not all
+     * fit on the current page: they then move to the next page together, so the table never
+     * ends with one or two rows alone.
+     *
+     * @param \pdf $pdf Target document.
+     * @param float[] $heights Row heights, keyed like the rows.
+     * @param int|string $index Key of the row about to be drawn.
+     * @param float $bottom Lowest Y a row may reach, in mm.
+     * @return bool
+     */
+    private static function tail_breaks(\pdf $pdf, array $heights, $index, float $bottom): bool {
+        $keys = array_keys($heights);
+        $position = array_search($index, $keys, true);
+        if ($position === false || count($keys) - $position !== self::MIN_FLOW_ROWS) {
+            return false;
+        }
+        $tail = array_sum(array_slice($heights, $position));
+        return $pdf->GetY() + $tail > $bottom;
     }
 
     /**
