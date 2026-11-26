@@ -49,6 +49,19 @@ final class worksheet extends \MoodleExcelWorksheet {
     }
 
     /**
+     * Turn on Excel's filter over the range from A1 to ($lastrow, $lastcol): the header row
+     * gets the filter arrows, every row below up to $lastrow is sorted and filtered with it.
+     *
+     * @param int $lastrow Zero-indexed last row of the range.
+     * @param int $lastcol Zero-indexed last column of the range.
+     * @return void
+     */
+    public function set_autofilter(int $lastrow, int $lastcol): void {
+        $last = Coordinate::stringFromColumnIndex($lastcol + 1) . ($lastrow + 1);
+        $this->worksheet->setAutoFilter('A1:' . $last);
+    }
+
+    /**
      * Set the print area to fit within one printable page width (design: "31x24 calendar must fit
      * legibly" applies to the PDF; the xlsx sheet only needs a sane default print scale so a
      * printed copy is not absurdly wide).

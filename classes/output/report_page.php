@@ -979,7 +979,9 @@ final class report_page implements \renderable, \templatable {
                     'display' => $display,
                 ];
             }, $row['cells']);
-            $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
+            // The Y-m-d date rides along for the Excel download (a real date cell); the template
+            // ignores it.
+            $rows[] = ['dayname' => $daylabel, 'date' => $row['date'], 'cells' => $cells];
         }
         return $rows;
     }

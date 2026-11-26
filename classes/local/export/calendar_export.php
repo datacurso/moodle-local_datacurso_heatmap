@@ -83,7 +83,7 @@ final class calendar_export {
      * @return array
      */
     private static function columns(array $hours): array {
-        $columns = [['label' => get_string('export:col:day', 'local_datacurso_heatmap'), 'width' => 14.0, 'weight' => 25.0]];
+        $columns = [['label' => get_string('export:col:day', 'local_datacurso_heatmap'), 'width' => 16.0, 'weight' => 25.0]];
         foreach ($hours as $hour) {
             $columns[] = ['label' => (string) $hour['hour'], 'width' => 5.0, 'weight' => 10.5];
         }
@@ -104,9 +104,24 @@ final class calendar_export {
         $rows = [];
         foreach (($ctx['rows'] ?? []) as $daterow) {
             $cells = array_map([self::class, 'hour_cell'], $daterow['cells']);
-            $rows[] = array_merge([cell::text((string) $daterow['dayname'])], $cells);
+            $rows[] = array_merge([self::day_cell($daterow)], $cells);
         }
         return $rows;
+    }
+
+    /**
+     * The day of a grid row: a real Excel date with the page's own label as its text, or the
+     * label alone when the row carries no date.
+     *
+     * @param array $daterow Context row {dayname, date, cells}.
+     * @return cell
+     */
+    private static function day_cell(array $daterow): cell {
+        $label = (string) $daterow['dayname'];
+        if (empty($daterow['date'])) {
+            return cell::text($label);
+        }
+        return cell::date($label, (string) $daterow['date']);
     }
 
     /**
@@ -149,7 +164,8 @@ final class calendar_export {
      */
     private static function trend_row(array $day): array {
         $count = (float) $day['count'];
-        return [cell::text((string) $day['date']), cell::number((string) $day['count'], $count)];
+        $date = (string) $day['date'];
+        return [cell::date($date, $date), cell::number((string) $day['count'], $count)];
     }
 
     /**

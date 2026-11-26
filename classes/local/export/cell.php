@@ -151,6 +151,22 @@ final class cell {
     }
 
     /**
+     * A calendar day: a real Excel date (its serial number with the language's date format), so
+     * a spreadsheet sorts and filters it as a date, while the PDF keeps the page's own text.
+     * No timezone is applied: the date already comes resolved in the viewer's timezone.
+     *
+     * @param string $text Display text (e.g. "Wed 28 Oct", "2026-10-28").
+     * @param string $isodate The day as Y-m-d.
+     * @return self
+     */
+    public static function date(string $text, string $isodate): self {
+        [$year, $month, $day] = array_map('intval', explode('-', $isodate) + [0, 0, 0]);
+        $serial = (float) \PhpOffice\PhpSpreadsheet\Shared\Date::formattedPHPToExcel($year, $month, $day);
+        $format = get_string('export:xlsx:dateformat', 'local_datacurso_heatmap');
+        return new self($text, $serial, $format, 0, false, false, false, 0);
+    }
+
+    /**
      * A k-anonymity-suppressed cell.
      *
      * @param string $text Display text (localized suppressed caption).

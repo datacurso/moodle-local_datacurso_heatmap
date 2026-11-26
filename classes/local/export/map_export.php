@@ -176,7 +176,8 @@ final class map_export {
     }
 
     /**
-     * One section (or subsection): a bold title row, then its activities and subsections.
+     * One section (or subsection): its activities and subsections, flat. No title row: each
+     * activity names its section in column A, so the table sorts and filters by section.
      *
      * @param array $node One exported section or activity.
      * @param string[] $metricnames Metric names in column order.
@@ -186,11 +187,10 @@ final class map_export {
      */
     private static function node_rows(array $node, array $metricnames, string $sectionname, string $currentmetric): array {
         if (!empty($node['iscm'])) {
-            return [self::cm_row($node, $metricnames, $sectionname, 1, $currentmetric)];
+            return [self::cm_row($node, $metricnames, $sectionname, 0, $currentmetric)];
         }
         $name = (string) ($node['name'] ?? $node['sectionname'] ?? '');
-        $blanks = array_fill(0, count($metricnames), cell::text(''));
-        $rows = [array_merge([cell::text($name, true), cell::text('', true)], $blanks)];
+        $rows = [];
         foreach (($node['children'] ?? []) as $child) {
             array_push($rows, ...self::node_rows($child, $metricnames, $name, $currentmetric));
         }
@@ -198,7 +198,7 @@ final class map_export {
     }
 
     /**
-     * One activity row: section, indented name, then one cell per metric. Only the selected
+     * One activity row: section, name, then one cell per metric. Only the selected
      * metric gets a heat fill; the others show their real value without colour.
      *
      * @param array $cm One exported activity (its `metrics` keyed by name or a named list).
@@ -250,7 +250,12 @@ final class map_export {
         }
         $display = (string) ($entry['display'] ?? $entry['value'] ?? '');
         $divisor = self::EXCEL_DIVISORS[$metricname] ?? 1.0;
-        $excelvalue = (float) ($entry['value'] ?? 0) / $divisor;
+        $value = (float) ($entry['value'] ?? 0);
+        if ($metricname === 'tiempo') {
+            // Whole seconds, like the page shows: never a fraction of a second in the duration.
+            $value = round($value);
+        }
+        $excelvalue = $value / $divisor;
         $numformat = self::NUMFORMATS[$metricname] ?? null;
         if (!$coloured) {
             return cell::number($display, $excelvalue, $numformat);

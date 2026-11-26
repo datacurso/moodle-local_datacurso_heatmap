@@ -33,6 +33,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
  * @covers \local_datacurso_heatmap\local\export\workbook
  * @covers \local_datacurso_heatmap\local\export\worksheet
  * @covers \local_datacurso_heatmap\local\export\xlsx_cells
+ * @covers \local_datacurso_heatmap\local\export\cell
  */
 final class xlsx_writer_test extends \basic_testcase {
     /** @var string[] Temp files to clean up. */
@@ -370,6 +371,88 @@ final class xlsx_writer_test extends \basic_testcase {
 
         $this->assertSame('Foro', $sheet->getCell('B3')->getValue());
         $this->assertSame(1, $sheet->getStyle('B3')->getAlignment()->getIndent());
+    }
+
+    /**
+     * Read one raw part of a written xlsx file (never trust the reader alone for the filter tag).
+     *
+     * @param string $path Xlsx path.
+     * @param string $part Part name inside the zip.
+     * @return string
+     */
+    private function xlsx_part(string $path, string $part): string {
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path) === true);
+        $xml = (string) $zip->getFromName($part);
+        $zip->close();
+        return $xml;
+    }
+
+    /**
+     * The main table carries Excel's filter over its header and data rows (3225): 3 columns,
+     * 3 data rows, so A1:C4.
+     */
+    public function test_main_table_has_autofilter_on_header_and_data_rows(): void {
+        $path = $this->temp_path();
+        xlsx_writer::write($this->build_document(), $path);
+
+        $xml = $this->xlsx_part($path, 'xl/worksheets/sheet1.xml');
+        $this->assertStringContainsString('<autoFilter ref="A1:C4"', $xml);
+        $sheet = IOFactory::load($path)->getSheet(0);
+        $this->assertSame('A1:C4', $sheet->getAutoFilter()->getRange());
+    }
+
+    /**
+     * The filter ends at the last data row: the legend and the tables below stay out of it.
+     */
+    public function test_autofilter_excludes_legend_and_secondary_tables(): void {
+        $sheet = $this->write_and_load($this->build_compare_document());
+
+        // Compare: 4 columns, 1 data row; the summary table below (row 4 on) is not filtered.
+        $this->assertSame('A1:D2', $sheet->getAutoFilter()->getRange());
+
+        $mapsheet = $this->write_and_load($this->build_document());
+        // Legend caption sits on row 6, after the filtered range A1:C4.
+        $this->assertSame('A1:C4', $mapsheet->getAutoFilter()->getRange());
+    }
+
+    public function test_no_autofilter_when_main_table_is_empty(): void {
+        $columns = [['label' => 'Actividad', 'width' => 20.0, 'weight' => 1.0]];
+        $section = new section('findings', 'Hallazgos', $columns, [], 1, null, 'Sin datos');
+        $sheet = $this->write_and_load(new document('H', [], [$section]));
+
+        $this->assertSame('', $sheet->getAutoFilter()->getRange());
+    }
+
+    public function test_no_autofilter_when_main_table_has_no_header_row(): void {
+        $columns = [
+            ['label' => '', 'width' => 20.0, 'weight' => 1.0],
+            ['label' => '', 'width' => 20.0, 'weight' => 1.0],
+        ];
+        $section = new section('summary', 'Resumen', $columns, [[cell::text('Cursos'), cell::text('3')]], 0);
+        $sheet = $this->write_and_load(new document('R', [], [$section]));
+
+        $this->assertSame('', $sheet->getAutoFilter()->getRange());
+    }
+
+    /**
+     * A day is stored as a real Excel date (3225): numeric, with a date format, and the
+     * cell keeps its text for the PDF.
+     */
+    public function test_date_cell_is_a_numeric_excel_date(): void {
+        $datecell = cell::date('Mié 28 oct.', '2026-10-28');
+        $this->assertSame('Mié 28 oct.', $datecell->text, 'the PDF keeps the page text');
+        $this->assertSame(get_string('export:xlsx:dateformat', 'local_datacurso_heatmap'), $datecell->numformat);
+
+        $columns = [['label' => 'Día', 'width' => 16.0, 'weight' => 1.0]];
+        $section = new section('calendar', 'Calendario', $columns, [[$datecell]], 1, [1, 1]);
+        $sheet = $this->write_and_load(new document('C', [], [$section]));
+
+        $cell = $sheet->getCell('A2');
+        $this->assertSame(DataType::TYPE_NUMERIC, $cell->getDataType());
+        $this->assertTrue(\PhpOffice\PhpSpreadsheet\Shared\Date::isDateTime($cell));
+        $expected = (float) \PhpOffice\PhpSpreadsheet\Shared\Date::formattedPHPToExcel(2026, 10, 28);
+        $this->assertEquals($expected, $cell->getValue());
     }
 
     public function test_workbook_properties_are_set(): void {

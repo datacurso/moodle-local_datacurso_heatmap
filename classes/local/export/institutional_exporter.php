@@ -407,7 +407,7 @@ final class institutional_exporter {
         $rows = [];
         foreach ($kpis['bymod'] as $mod) {
             $rows[] = [
-                cell::text((string) $mod['modname']),
+                cell::text(self::type_name((string) $mod['modname'])),
                 cell::number((string) $mod['cms'], (float) $mod['cms']),
                 cell::number((string) $mod['cold'], (float) $mod['cold']),
             ];
@@ -418,6 +418,20 @@ final class institutional_exporter {
             $columns,
             $rows
         );
+    }
+
+    /**
+     * Localised name of an activity type ("Assignment"), or its plugin name ("assign") when the
+     * type has none, like the course story does.
+     *
+     * @param string $modname Module name.
+     * @return string
+     */
+    private static function type_name(string $modname): string {
+        if (get_string_manager()->string_exists('modulename', 'mod_' . $modname)) {
+            return get_string('modulename', 'mod_' . $modname);
+        }
+        return $modname;
     }
 
     /**
