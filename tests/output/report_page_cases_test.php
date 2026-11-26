@@ -310,7 +310,7 @@ final class report_page_cases_test extends \advanced_testcase {
         $this->resetAfterTest();
         $row = fn(float $delta): array => ['before' => null, 'after' => ['reach' => 19], 'deltareachpp' => $delta];
 
-        // (a) Previous period empty, current one at 95 %: no rise, the "no data" sentence.
+        // Case a: Previous period empty, current one at 95 %: no rise, the "no data" sentence.
         $empty = report_page::detail_trend($row(95.0), false);
         $this->assertNull($empty['trendtext']);
         $this->assertFalse($empty['hastrendtext']);
@@ -319,7 +319,7 @@ final class report_page_cases_test extends \advanced_testcase {
         $this->assertNull($empty['trenddeltapp']);
         $this->assertNull($empty['trendpositive']);
 
-        // (b) Both periods with data, +10 points.
+        // Case b: Both periods with data, +10 points.
         $up = report_page::detail_trend($row(10.0), true);
         $this->assertSame(
             get_string('detail:trendup', 'local_datacurso_heatmap', format_float(10, 1, true, true)),
@@ -328,7 +328,7 @@ final class report_page_cases_test extends \advanced_testcase {
         $this->assertTrue($up['trendpositive']);
         $this->assertFalse($up['hastrendnodatatext']);
 
-        // (c) Both with data, −5 points.
+        // Case c: Both with data, −5 points.
         $down = report_page::detail_trend($row(-5.0), true);
         $this->assertSame(
             get_string('detail:trenddown', 'local_datacurso_heatmap', format_float(5, 1, true, true)),
@@ -336,7 +336,7 @@ final class report_page_cases_test extends \advanced_testcase {
         );
         $this->assertFalse($down['trendpositive']);
 
-        // (d) No change: nothing to say.
+        // Case d: No change: nothing to say.
         $same = report_page::detail_trend($row(0.0), true);
         $this->assertNull($same['trendtext']);
         $this->assertFalse($same['hastrendtext']);
