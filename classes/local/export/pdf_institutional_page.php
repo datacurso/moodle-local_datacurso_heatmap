@@ -24,7 +24,7 @@ use local_datacurso_heatmap\local\story\pdf_canvas;
  * The story pages of the institutional PDF ({@see \local_datacurso_heatmap\local\institutional\story}),
  * from the general to the detail: a cover line, the figures and their reading, the subcategories
  * as bars, the courses and the cold activities, the closing cards, the privacy policy and the
- * report details. Every drawing is a shared {@see pdf_blocks} block on a landscape
+ * report details. Each chapter after the first opens with a bridge sentence. Every drawing is a shared {@see pdf_blocks} block on a landscape
  * {@see pdf_canvas}; this class only puts them in order.
  *
  * @package local_datacurso_heatmap
@@ -32,8 +32,8 @@ use local_datacurso_heatmap\local\story\pdf_canvas;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class pdf_institutional_page {
-    /** @var float Room the closing needs below its title (its three cards), in mm. */
-    private const CLOSING_ROOM_MM = 40.0;
+    /** @var float Room the closing needs below its title (its bridge and three cards), in mm. */
+    private const CLOSING_ROOM_MM = 46.0;
 
     /** @var float Line height of a report detail, in mm. */
     private const DETAIL_LINE_MM = 4.0;
@@ -64,14 +64,17 @@ final class pdf_institutional_page {
 
         if ($story->bars || $story->barstitle !== '') {
             pdf_blocks::chapter_title($pdf, $canvas, $palette, self::str('inststory:chapter:subcategories'));
+            pdf_blocks::bridge($pdf, $canvas, $palette, self::str('inststory:bridge:subcategories'));
             self::sentences($pdf, $canvas, $palette, array_filter([$story->barstitle]));
             pdf_blocks::bars($pdf, $canvas, $palette, $story->bars);
         }
         if ($story->details) {
             pdf_blocks::chapter_title($pdf, $canvas, $palette, self::str('inststory:chapter:courses'));
+            pdf_blocks::bridge($pdf, $canvas, $palette, self::str('inststory:bridge:courses'));
             self::sentences($pdf, $canvas, $palette, self::texts($story->details));
         }
         pdf_blocks::chapter_title($pdf, $canvas, $palette, self::str('story:chapter:closing'), self::CLOSING_ROOM_MM);
+        pdf_blocks::bridge($pdf, $canvas, $palette, self::str('inststory:bridge:closing'));
         pdf_blocks::closing($pdf, $canvas, $palette, $story->closing);
         self::report_details($pdf, $canvas, $document, $palette);
     }

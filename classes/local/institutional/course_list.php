@@ -86,6 +86,66 @@ final class course_list {
     }
 
     /**
+     * The courses of a set of categories (a whole permitted subtree) that have a usable inst row,
+     * read like {@see self::row()}: the institutional story picks its highlighted courses and the
+     * courses that need attention from them. A course without a row has no figures to tell and is
+     * left out; a hidden course is left out unless the viewer may see hidden courses.
+     *
+     * @param int[] $categoryids Permitted categories ({@see rollup::subtree()} `categoryids`).
+     * @param int $k Minimum group size.
+     * @param int $userid Viewer.
+     * @return array[] {@see self::row()} rows, sorted by fullname.
+     */
+    public static function subtree_rows(array $categoryids, int $k, int $userid): array {
+        global $DB;
+        $categoryids = array_values(array_filter(array_unique(array_map('intval', $categoryids))));
+        if (!$categoryids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($categoryids, SQL_PARAMS_NAMED, 'cat');
+        $params += [
+            'siteid' => SITEID,
+            'viewkey' => self::VIEWKEY,
+            'variant' => builder::timezone()->getName(),
+            'ctxlevel' => CONTEXT_COURSE,
+        ];
+        $ctxfields = \context_helper::get_preload_record_columns_sql('ctx');
+        $records = $DB->get_recordset_sql(
+            "SELECT c.id, c.fullname, c.visible, s.payload, $ctxfields
+               FROM {course} c
+               JOIN {local_datacurso_heatmap_snap} s
+                    ON s.courseid = c.id AND s.groupid = 0 AND s.viewkey = :viewkey AND s.variant = :variant
+               JOIN {context} ctx ON ctx.instanceid = c.id AND ctx.contextlevel = :ctxlevel
+              WHERE c.category $insql AND c.id <> :siteid
+           ORDER BY c.fullname ASC, c.id ASC",
+            $params
+        );
+        $rows = [];
+        foreach ($records as $record) {
+            \context_helper::preload_from_record($record);
+            if (!self::usable_payload($record->payload) || !self::visible_to($record, $userid)) {
+                continue;
+            }
+            $rows[] = self::row($record, $k, null);
+        }
+        $records->close();
+        return $rows;
+    }
+
+    /**
+     * Whether the viewer may see a course: a visible one, or a hidden one with the capability to
+     * see hidden courses.
+     *
+     * @param \stdClass $record Course record {id, visible}.
+     * @param int $userid Viewer.
+     * @return bool
+     */
+    private static function visible_to(\stdClass $record, int $userid): bool {
+        return (bool) $record->visible
+            || has_capability('moodle/course:viewhiddencourses', \context_course::instance((int) $record->id), $userid);
+    }
+
+    /**
      * Whether the category holds at least one course of its own.
      *
      * @param int $categoryid Category id.

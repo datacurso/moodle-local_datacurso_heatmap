@@ -221,7 +221,9 @@ final class rollup {
      * @param \core_course_category $category Category (the top-level one, id 0, for the site).
      * @param int $userid Viewer.
      * @return ?array Null when the category has no rollup yet (the page shows pending), otherwise
-     *      {total, own, children: [{id, name, sums}], builtat}.
+     *      {total, own, children: [{id, name, sums}], builtat, categoryids}; `categoryids` are the
+     *      permitted categories of the subtree (0 for the site row), the only ones whose courses
+     *      the viewer may see.
      */
     public static function subtree(\core_course_category $category, int $userid): ?array {
         $rows = self::subtree_rows((int) $category->id);
@@ -256,6 +258,7 @@ final class rollup {
             'own' => isset($permitted[$rootid]) ? $permitted[$rootid]->data : null,
             'children' => self::children($rootid, $permitted),
             'builtat' => $builtat,
+            'categoryids' => array_map('intval', array_keys($permitted)),
         ];
     }
 
