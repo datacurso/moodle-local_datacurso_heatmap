@@ -22,6 +22,7 @@ use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_list;
 use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\institutional\story as institutional_story;
 use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\snapshot_pending;
 use local_datacurso_heatmap\output\institutional_cards;
@@ -133,9 +134,11 @@ final class institutional_exporter {
         $keys = array_map(fn(section $section): string => $section->key, $sections);
         $mainkey = array_values(array_intersect(['courses', 'subcategories', 'summary'], $keys))[0];
 
-        // The main table leads the single Excel sheet; the PDF runs through the sections in order.
+        // The main table leads the single Excel sheet; the PDF tells the story first and its tables
+        // follow, without the summary and the policy (the story tells them).
         $title = get_string('export:title', 'local_datacurso_heatmap');
-        return new document($title, $headerlines, $sections, $categoryname, $mainkey, true);
+        $story = institutional_story::build($tree, $kpis, $courses, $k);
+        return new document($title, $headerlines, $sections, $categoryname, $mainkey, true, $story, ['summary', 'policy']);
     }
 
     /**
