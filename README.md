@@ -149,49 +149,51 @@ Path: *Site administration > Plugins > Local plugins > DataCurso Heatmap > Gener
 
 ### Availability tab
 
-Use it to limit the plugin to some courses or categories. By default it is on everywhere.
+Use it to limit the plugin to some courses or categories. By default it is on everywhere. Each setting is a standard Moodle settings row: a drop-down list, a description that says what each option does, and the default value under it.
 
 1. Click the **Availability** tab (1).
-2. In **Availability by course** (2), choose one mode:
-   - **All courses (default)**: no restriction.
+2. In **Availability by course** (2), choose one mode in the list:
+   - **All courses** (default): no restriction.
    - **Hide in selected courses**: off only in the courses you pick.
    - **Show only in selected courses**: on only in the courses you pick.
 
-   When you choose one of the last two, a course picker appears under the options. Type part of a course name and select it.
+   When you choose one of the last two, a course picker appears under the list. Type part of a course name and select it.
 3. In **Availability by category** (3), choose the same kind of mode for categories. A category includes all its subcategories.
-4. Read **Current effect** at the bottom: it summarises what your choice does before you save.
+4. Read **Current effect** at the bottom: it summarises what your choice does before you save, followed by what disabling a course or category means.
 5. Click **Save changes**.
 
 ![Availability tab](__docs/images/settings-availability.png)
 
 Rules:
 
-- When a course is listed in the course card, the course card decides, whatever the category card says.
-- Each card keeps at most 500 entries. "Show only in selected" with an empty list cannot be saved.
+- When a course is listed in **Availability by course**, that setting decides, whatever **Availability by category** says.
+- Each picker keeps at most 500 entries. "Show only in selected" with an empty list cannot be saved.
 - In a disabled course the tracker is not loaded, the navigation link disappears, the report shows a notice, follow-up messages and refresh are refused, the weekly summary skips it and the institutional view shows it as "Not tracked". Data already recorded is kept, but activity from the time the course was off is not recovered.
 
-**Example:** to try the plugin in two pilot courses only, choose **Show only in selected courses**, pick the two courses and save. Leave the category card on **All categories (default)**.
+**Example:** to try the plugin in two pilot courses only, choose **Show only in selected courses**, pick the two courses and save. Leave **Availability by category** on **All categories**.
 
 ### Privacy tab (consent)
 
 Consent checking is optional and **off** by default. While it is off, every student who can be tracked is tracked. To turn it on you need the Policies admin tool (`tool_policy`) set as the site policy handler (*Site administration > Users > Privacy and policies > Policy settings*, **Site policy handler** = *Policies*) and an optional policy for logged-in users with a current version.
 
 1. Click the **Privacy** tab (1). The top of the tab shows the current state and warns about anything missing, for example when the site policy handler is not `tool_policy`. It also links to a **Model consent notice** and a **DPIA template** (see below).
-2. **Enable consent tracking** (2): choose **On** to start checking consent, or leave **Off (default)**.
+Every setting of this tab is a standard Moodle settings row with a drop-down list; its description says what each option does and the default is shown under it. The state and data-health notices keep Moodle's own alert colours.
+
+2. **Enable consent tracking** (2): choose **On** to start checking consent, or leave **Off** (default).
 3. **Legal basis mode** (3):
    - **Requires authorization**: only students who accepted the chosen policy are tracked. Nobody is tracked until they accept.
    - **Notice + objection**: every student is tracked unless they declined the policy. Moodle shows the policy at login and students can object at any time.
 4. **Privacy policy** (4): pick the optional policy that serves as the legal basis. Only current-version, optional policies for logged-in users are listed. **Manage policies** opens Moodle's policy administration.
-5. **Where consent is required** (5): **Whole site (default)**, or **Selected courses and categories** (see below).
+5. **Where consent is required** (5): **Whole site** (default), or **Selected courses and categories** (see below).
 6. **Delete data when consent is withdrawn** (6):
    - **Delete** (default): when a student declines or withdraws, a background task deletes their heatmap data.
    - **Keep**: existing data stays, but the student is no longer counted in the reports and no new activity is recorded.
-7. **Existing data** (7): a one-time decision about data collected before consent was turned on. **Keep existing data**, or **Delete existing data** of the students who have not consented. Deleting requires ticking the confirmation checkbox, which shows how many students are affected. Nothing is deleted until you choose.
+7. **Existing data** (7): a one-time decision about data collected before consent was turned on. It starts on **Not decided yet** (default); choose **Keep existing data**, or **Delete existing data** of the students who have not consented. Deleting requires ticking the confirmation checkbox under the list, which shows how many students are affected. Nothing is deleted until you choose. Once the decision is applied, the list is disabled and shows the date.
 8. Click **Save changes**.
 
 **Where consent is required.** Choose where the single policy applies:
 
-- **Whole site (default)**: every course asks for consent, as described above.
+- **Whole site** (default): every course asks for consent, as described above.
 - **Selected courses and categories**: only the chosen courses, and the courses of the chosen categories and their subcategories, ask for consent. Pick courses, categories or both (at most 500 of each); saving this option with nothing chosen is refused, and if the selection ends up empty (for example because the chosen courses were deleted) the plugin applies consent to the whole site.
 
 Courses outside the selection track students without asking, exactly as if consent were off; their reports show no consent note and a withdrawal does not touch their data. Moving a course to another category can bring it into the selection or take it out, and that change applies at once. A course that comes into the selection through a selected category reopens the **Existing data** decision; a course that leaves it is tracked without asking from then on. Moving a whole category under a selected one, or out of it, does the same for all its courses. Deleting a selected course or category removes it from the selection, and deleting the last selected item returns consent to the whole site and reopens the decision. Widening the selection, going back to the whole site, or turning consent on again reopens the **Existing data** decision, which then counts only the students of courses inside the selection. Courses that leave the selection keep their data.

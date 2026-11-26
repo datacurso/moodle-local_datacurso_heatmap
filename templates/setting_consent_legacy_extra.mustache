@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/setting_consent_legacy_extra
+
+    What the "Existing data" setting shows under its select (classes/admin/setting_consent_legacy.php):
+    the "applied on" notice once the decision is final; otherwise the pending-deletion notice,
+    how many students a deletion affects, the acceptance rate and the confirmation checkbox.
+
+    Context variables required for this template:
+    * done string - "Applied on ..." once final, or empty.
+    * pending bool - Whether a deletion is saved but not finished.
+    * affected string - Affected students sentence.
+    * rate string - Acceptance rate sentence, or empty.
+    * confirmid string - Checkbox id.
+    * confirmname string - Checkbox name.
+    * confirm string - Checkbox label.
+
+    Example context (json):
+    {
+        "done": "",
+        "pending": false,
+        "affected": "This affects 3 student(s).",
+        "rate": "Current acceptance rate: 50%.",
+        "confirmid": "id_s_local_datacurso_heatmap_consentlegacy_confirm",
+        "confirmname": "s_local_datacurso_heatmap_consentlegacy_confirm",
+        "confirm": "I understand this will delete the data of 3 student(s)."
+    }
+}}
+<div class="local_datacurso_heatmap-setting_consent_legacy_extra mt-2">
+    {{#done}}
+        <p class="alert alert-info mb-0">{{done}}</p>
+    {{/done}}
+    {{^done}}
+        {{#pending}}
+            <p class="alert alert-warning">{{#str}}setting:consent:legacy:deletepending, local_datacurso_heatmap{{/str}}</p>
+        {{/pending}}
+        <p class="mb-1">{{affected}}</p>
+        {{#rate}}<p class="mb-1">{{rate}}</p>{{/rate}}
+        <div class="form-check">
+            <input type="checkbox" class="form-check-input" id="{{confirmid}}" name="{{confirmname}}" value="1">
+            <label class="form-check-label" for="{{confirmid}}">{{confirm}}</label>
+        </div>
+    {{/done}}
+</div>

@@ -149,44 +149,46 @@ Ruta: *Administración del sitio > Extensiones > Extensiones locales > DataCurso
 
 ### Pestaña Disponibilidad
 
-Sirve para limitar el plugin a algunos cursos o categorías. Por defecto está activo en todos.
+Sirve para limitar el plugin a algunos cursos o categorías. Por defecto está activo en todos. Cada ajuste es una fila estándar de la configuración de Moodle: una lista desplegable, una descripción que dice qué hace cada opción y el valor predeterminado debajo.
 
 1. Haga clic en la pestaña **Disponibilidad** (1).
-2. En **Disponibilidad por curso** (2), elija un modo:
-   - **Todos los cursos (por defecto)**: sin restricción.
+2. En **Disponibilidad por curso** (2), elija un modo en la lista:
+   - **Todos los cursos** (por defecto): sin restricción.
    - **Ocultar en cursos seleccionados**: desactivado solo en los cursos que elija.
    - **Mostrar solo en cursos seleccionados**: activo solo en los cursos que elija.
 
-   Al elegir uno de los dos últimos aparece un selector de cursos debajo de las opciones. Escriba parte del nombre del curso y selecciónelo.
+   Al elegir uno de los dos últimos aparece un selector de cursos debajo de la lista. Escriba parte del nombre del curso y selecciónelo.
 3. En **Disponibilidad por categorías** (3), elija el mismo tipo de modo para categorías. Una categoría incluye todas sus subcategorías.
-4. Lea **Efecto actual** al final: resume qué hace su elección antes de guardar.
+4. Lea **Efecto actual** al final: resume qué hace su elección antes de guardar, seguido de qué significa desactivar un curso o una categoría.
 5. Haga clic en **Guardar cambios**.
 
 ![Pestaña Disponibilidad](__docs/images/settings-availability-es.png)
 
 Reglas:
 
-- Cuando un curso está en la tarjeta de cursos, decide la tarjeta de cursos, diga lo que diga la de categorías.
-- Cada tarjeta guarda hasta 500 elementos. "Mostrar solo en cursos/categorías seleccionados" con la lista vacía no se puede guardar.
+- Cuando un curso está en **Disponibilidad por curso**, decide ese ajuste, diga lo que diga **Disponibilidad por categorías**.
+- Cada selector guarda hasta 500 elementos. "Mostrar solo en cursos/categorías seleccionados" con la lista vacía no se puede guardar.
 - En un curso desactivado el tracker no se carga, desaparece el enlace de navegación, el reporte muestra un aviso, se rechazan los mensajes de seguimiento y la actualización, el resumen semanal lo omite y la vista institucional lo muestra como "Sin seguimiento". Los datos ya registrados se conservan, pero la actividad del tiempo en que estuvo desactivado no se recupera.
 
-**Ejemplo:** para probar el plugin solo en dos cursos piloto, elija **Mostrar solo en cursos seleccionados**, seleccione los dos cursos y guarde. Deje la tarjeta de categorías en **Todas las categorías (por defecto)**.
+**Ejemplo:** para probar el plugin solo en dos cursos piloto, elija **Mostrar solo en cursos seleccionados**, seleccione los dos cursos y guarde. Deje **Disponibilidad por categorías** en **Todas las categorías**.
 
 ### Pestaña Privacidad (consentimiento)
 
 La verificación de consentimiento es opcional y viene **desactivada**. Mientras está desactivada, se registra a todos los estudiantes que se pueden registrar. Para activarla se necesita la herramienta de políticas (`tool_policy`) como gestor de políticas del sitio (*Administración del sitio > Usuarios > Privacidad y políticas > Configuración de políticas*, **Gestor de políticas del sitio** = *Políticas*) y una política opcional para usuarios con sesión iniciada con una versión vigente.
 
 1. Haga clic en la pestaña **Privacidad** (1). Arriba se ve el estado actual y un aviso si falta algo, por ejemplo cuando el gestor de políticas del sitio no es `tool_policy`. También hay enlaces a un **Modelo de aviso de consentimiento** y a una **Plantilla de DPIA** (vea más abajo).
-2. **Habilitar el seguimiento con consentimiento** (2): elija **Activado** para empezar a verificar el consentimiento, o deje **Desactivado (por defecto)**.
+Cada ajuste de esta pestaña es una fila estándar de la configuración de Moodle con una lista desplegable; su descripción dice qué hace cada opción y el valor predeterminado aparece debajo. Los avisos de estado y de salud de datos conservan los colores de alerta de Moodle.
+
+2. **Habilitar el seguimiento con consentimiento** (2): elija **Activado** para empezar a verificar el consentimiento, o deje **Desactivado** (por defecto).
 3. **Modo de base legal** (3):
    - **Requiere autorización**: solo se registra a los estudiantes que aceptaron la política elegida. Nadie queda registrado hasta que acepte.
    - **Aviso + oposición**: se registra a todos los estudiantes salvo a los que rechazaron la política. Moodle muestra la política al iniciar sesión y los estudiantes pueden oponerse cuando quieran.
 4. **Política de privacidad** (4): elija la política opcional que sirve de base legal. Solo aparecen políticas opcionales, vigentes y para usuarios con sesión iniciada. **Gestionar políticas** abre la administración de políticas de Moodle.
-5. **Dónde se pide el consentimiento** (5): **Todo el sitio (por defecto)**, o **Cursos y categorías seleccionados** (vea más abajo).
+5. **Dónde se pide el consentimiento** (5): **Todo el sitio** (por defecto), o **Cursos y categorías seleccionados** (vea más abajo).
 6. **Borrar datos al retirar el consentimiento** (6):
    - **Borrar** (por defecto): cuando un estudiante rechaza o retira su aceptación, una tarea en segundo plano borra sus datos del mapa de calor.
    - **Conservar**: los datos existentes se quedan, pero el estudiante deja de contarse en los reportes y no se registra actividad nueva.
-7. **Datos existentes** (7): una decisión única sobre los datos registrados antes de activar el consentimiento. **Conservar datos existentes** o **Borrar datos existentes** de los estudiantes que no dieron su consentimiento. Para borrar hay que marcar la casilla de confirmación, que indica cuántos estudiantes se ven afectados. No se borra nada hasta que se elija.
+7. **Datos existentes** (7): una decisión única sobre los datos registrados antes de activar el consentimiento. Empieza en **Sin decidir todavía** (por defecto); elija **Conservar datos existentes** o **Borrar datos existentes** de los estudiantes que no dieron su consentimiento. Para borrar hay que marcar la casilla de confirmación debajo de la lista, que indica cuántos estudiantes se ven afectados. No se borra nada hasta que se elija. Una vez aplicada la decisión, la lista queda deshabilitada y muestra la fecha.
 8. Haga clic en **Guardar cambios**.
 
 **Dónde se pide el consentimiento.** Elija dónde se aplica la única política:

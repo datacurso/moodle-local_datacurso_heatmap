@@ -28,7 +28,7 @@ require_once(__DIR__ . '/../fixtures/consent_fixtures.php');
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \local_datacurso_heatmap\admin\setting_cards
+ * @covers \local_datacurso_heatmap\admin\setting_choice
  * @covers \local_datacurso_heatmap\admin\setting_consent_switch
  * @covers \local_datacurso_heatmap\admin\setting_consent_policy
  * @covers \local_datacurso_heatmap\admin\setting_consent_legacy
@@ -53,23 +53,22 @@ final class admin_setting_consent_test extends \advanced_testcase {
         $this->resetAfterTest();
     }
 
-    public function test_setting_cards_renders_without_any_db_work_at_construct_time(): void {
+    public function test_setting_choice_renders_without_any_db_work_at_construct_time(): void {
         global $DB;
         $before = $DB->perf_get_reads();
-        $setting = new setting_cards(
+        $setting = new setting_choice(
             'local_datacurso_heatmap/consentmode',
             'Modo',
             'desc',
             'required',
             ['required' => 'Requiere autorización', 'objection' => 'Aviso + oposición'],
-            ['required' => ['tone' => 'ok', 'icon' => 'fa-circle-check', 'desc' => 'd1']],
-            'fa-scale-balanced'
+            ['required' => 'd1']
         );
         $this->assertSame(0, $DB->perf_get_reads() - $before, 'construct must not touch the DB');
 
         $html = $setting->output_html('required');
         $this->assertStringContainsString('Requiere autorización', $html);
-        $this->assertStringContainsString('is-selected', $html);
+        $this->assertMatchesRegularExpression('/value="required"\s+selected/', $html);
     }
 
     public function test_switch_write_refuses_below_required_version(): void {
@@ -360,7 +359,9 @@ final class admin_setting_consent_test extends \advanced_testcase {
         $this->assertSame('', $setting->write_setting('keep'));
 
         $html = $setting->output_html('keep');
-        $this->assertStringContainsString('local-datacurso-heatmap-cards-donenotice', $html, 'Keep must show "Applied on [date]"');
+        $donetime = (int) get_config('local_datacurso_heatmap', 'consentlegacydone');
+        $done = get_string('setting:consent:legacy:done', 'local_datacurso_heatmap', userdate($donetime));
+        $this->assertStringContainsString($done, $html, 'Keep must show "Applied on [date]"');
 
         $_POST['s_local_datacurso_heatmap_consentlegacy_confirm'] = '1';
         $setting->write_setting('delete');

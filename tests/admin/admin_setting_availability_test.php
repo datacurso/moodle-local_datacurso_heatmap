@@ -210,33 +210,33 @@ final class admin_setting_availability_test extends \advanced_testcase {
     }
 
     /**
-     * output_html() renders 3 radios, marks the selected one, and hides the picker under 'all'.
+     * output_html() renders the mode select with the stored mode selected and hides the picker under 'all'.
      */
-    public function test_output_html_renders_three_radios_with_selected_class_and_hidden_picker(): void {
+    public function test_output_html_renders_the_mode_select_and_hidden_picker(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
 
         $html = $setting->output_html(['mode' => 'all', 'ids' => []]);
 
         $this->assertStringContainsString('data-region="dchm-availability-card"', $html);
-        $this->assertSame(3, substr_count($html, 'type="radio"'));
-        $this->assertStringContainsString('is-selected', $html);
-        $this->assertStringContainsString('hidden', $html);
+        $this->assertSame(3, preg_match_all('/<option value="(all|hide|only)"/', $html));
+        $this->assertMatchesRegularExpression('/value="all"\s+selected/', $html);
+        $this->assertMatchesRegularExpression('/data-region="dchm-availability-picker"[^>]*hidden/', $html);
     }
 
     /**
-     * output_html() shows the error alert when admin_get_root() has an error for this setting.
+     * output_html() shows the error in the row when admin_get_root() has an error for this setting.
      */
-    public function test_output_html_shows_the_error_alert(): void {
+    public function test_output_html_shows_the_error(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
-        admin_get_root(true)->errors[$setting->get_full_name()] = (object) [
-            'error' => get_string('setting:availability:error:mode', 'local_datacurso_heatmap'),
-        ];
+        $message = get_string('setting:availability:error:mode', 'local_datacurso_heatmap');
+        admin_get_root(true)->errors[$setting->get_full_name()] = (object) ['error' => $message];
 
         $html = $setting->output_html(['mode' => 'bogus', 'ids' => []]);
 
-        $this->assertStringContainsString('alert-danger', $html);
+        $this->assertStringContainsString('<span class="error">' . s($message), $html);
+        admin_get_root(true);
     }
 
     /**

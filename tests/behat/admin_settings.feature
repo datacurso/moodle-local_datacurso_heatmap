@@ -25,3 +25,29 @@ Feature: Administrators configure the heatmap plugin
   Scenario: An administrator opens the institutional view
     When I am on the "local_datacurso_heatmap > Institutional view" page logged in as "admin"
     Then I should see "Institutional view"
+
+  @javascript
+  Scenario: The privacy settings are standard lists that keep their values
+    Given I log in as "admin"
+    And I navigate to "Plugins > Local plugins > DataCurso Heatmap" in site administration
+    And I click on "Privacy" "link"
+    And I should see "Default: Not decided yet"
+    When I set the field "Legal basis mode" to "Notice + objection"
+    And I set the field "Delete data when consent is withdrawn" to "Keep"
+    And I press "Save changes"
+    Then I should see "Changes saved"
+    And I click on "Privacy" "link"
+    And the field "Legal basis mode" matches value "Notice + objection"
+    And the field "Delete data when consent is withdrawn" matches value "Keep"
+    And the field "Existing data" matches value "Not decided yet"
+
+  @javascript
+  Scenario: Deleting existing data before consent is ready shows the error in its row
+    Given I log in as "admin"
+    And I navigate to "Plugins > Local plugins > DataCurso Heatmap" in site administration
+    And I click on "Privacy" "link"
+    When I set the field "Existing data" to "Delete existing data"
+    And I press "Save changes"
+    And I click on "Privacy" "link"
+    Then I should see "Cannot delete yet: turn consent tracking on and choose a valid policy first." in the "#admin-consentlegacy" "css_element"
+    And the field "Existing data" matches value "Delete existing data"

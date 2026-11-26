@@ -205,7 +205,7 @@ The Privacy tab also links to a model consent notice and a DPIA template, in Eng
 
 ## Availability per course and category
 
-In the **Availability** tab an administrator can limit the plugin to some courses. There are two cards, one for courses and one for categories. Each has three modes:
+In the **Availability** tab an administrator can limit the plugin to some courses. There are two settings, one for courses and one for categories, each a standard Moodle drop-down list with three modes:
 
 - **All courses** / **All categories** (default): no restriction.
 - **Hide in selected courses** / **categories**: off in the listed ones.
@@ -214,8 +214,8 @@ In the **Availability** tab an administrator can limit the plugin to some course
 Rules:
 
 - A category includes all its subcategories.
-- When a course is listed in the course card, the course card decides, whatever the category card says.
-- Each card keeps at most 500 ids. "Show only in selected" with an empty list cannot be saved, and an empty list always behaves as "All".
+- When a course is listed in the course setting, the course setting decides, whatever the category setting says.
+- Each setting keeps at most 500 ids. "Show only in selected" with an empty list cannot be saved, and an empty list always behaves as "All".
 - The tab shows a live summary of the effect.
 
 In a course where the heatmap is off: the tracker is not loaded, anything sent is rejected, standard log views are no longer merged, the navigation link disappears, the report shows a notice (with a link to the Availability tab of the settings for administrators), follow-up messages and refresh are refused, no views are prepared in advance, the weekly summary skips it and the institutional view shows it as "Not tracked". Data already recorded is kept. Activity from the time the course was off is not recovered when it is turned back on.
@@ -265,7 +265,7 @@ All settings are in *Site administration > Plugins > Local plugins > DataCurso H
 | General | Institutional build batch size | 50 courses (1 to 1000) |
 | General | Institutional build time budget | 60 seconds (10 to 300) |
 | General | Follow-up message limits: recipients per message, messages per teacher per course per day, wait before the same activity again | 200, 10, 24 hours |
-| Availability | Course card, category card | All courses, all categories |
+| Availability | Availability by course, Availability by category | All courses, all categories |
 | Privacy | Enable consent tracking | Off |
 | Privacy | Legal basis mode | Requires authorization |
 | Privacy | Privacy policy | None |
