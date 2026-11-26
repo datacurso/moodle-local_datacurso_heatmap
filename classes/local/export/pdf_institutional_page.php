@@ -24,8 +24,8 @@ use local_datacurso_heatmap\local\story\pdf_canvas;
  * The story pages of the institutional PDF ({@see \local_datacurso_heatmap\local\institutional\story}),
  * from the general to the detail: a cover line, the figures and their reading, the subcategories
  * as bars, the courses and the cold activities, the closing cards, the privacy policy and the
- * report details. Each chapter after the first opens with a bridge sentence. Every drawing is a shared {@see pdf_blocks} block on a landscape
- * {@see pdf_canvas}; this class only puts them in order.
+ * report details. Each chapter after the first opens with a bridge sentence. Every drawing is a
+ * shared {@see pdf_blocks} block on a landscape {@see pdf_canvas}; this class only puts them in order.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
