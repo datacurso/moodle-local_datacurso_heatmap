@@ -19,6 +19,7 @@ namespace local_datacurso_heatmap\local\story;
 use local_datacurso_heatmap\local\export\cell;
 use local_datacurso_heatmap\local\export\document;
 use local_datacurso_heatmap\local\export\section;
+use local_datacurso_heatmap\local\export\story;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\percent;
 
@@ -57,7 +58,12 @@ final class document_factory {
             $sections[] = self::summary_section($story);
         }
         $title = get_string('story:title', self::COMPONENT);
-        return new document($title, self::header_lines($story), $sections, '', self::MAIN_KEY);
+        $empty = null;
+        if (!$story['suppressed'] && $story['emptyreason'] !== '') {
+            // Nothing to tell: the PDF's one sentence, never a table of zeros and dashes.
+            $empty = story::empty_state($title, get_string('story:empty:' . $story['emptyreason'], self::COMPONENT));
+        }
+        return new document($title, self::header_lines($story), $sections, '', self::MAIN_KEY, false, $empty);
     }
 
     /**

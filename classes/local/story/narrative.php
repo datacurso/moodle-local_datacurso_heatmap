@@ -68,6 +68,24 @@ final class narrative {
     }
 
     /**
+     * The chapters the PDF prints after the cover. Without figures (no students, no activity or
+     * too few students) every figure chapter would repeat the same sentence: only the first one
+     * is printed, under its title, then the suggestions and how to read the report.
+     *
+     * @param array $story Story.
+     * @return string[] Chapter keys, in reading order, without the cover.
+     */
+    public static function printed_chapters(array $story): array {
+        $keys = array_slice(self::CHAPTERS, 1);
+        if (!$story['suppressed'] && $story['emptyreason'] === '') {
+            return $keys;
+        }
+        $first = self::FIGURE_CHAPTERS[0];
+        return array_values(array_filter($keys, fn(string $key): bool =>
+            $key === $first || !in_array($key, self::FIGURE_CHAPTERS, true)));
+    }
+
+    /**
      * The word of one heat level ("Almost everyone"), written next to its colour.
      *
      * @param int $level Heat level, 1 to 6.
@@ -107,10 +125,11 @@ final class narrative {
      * @return string[]
      */
     private static function cover(array $story): array {
-        $period = get_string('story:cover:period', self::COMPONENT, (object) [
-            'from' => self::date($story['start']),
-            'to' => self::date($story['end'] - 1),
-        ]);
+        $from = self::date($story['start']);
+        $to = self::date($story['end'] - 1);
+        $period = $from === $to
+            ? get_string('story:cover:day', self::COMPONENT, $from)
+            : get_string('story:cover:period', self::COMPONENT, (object) ['from' => $from, 'to' => $to]);
         $group = get_string('story:cover:allgroups', self::COMPONENT);
         if ($story['groupname'] !== '') {
             $group = get_string('story:cover:group', self::COMPONENT, $story['groupname']);
@@ -189,9 +208,13 @@ final class narrative {
      */
     private static function movement(array $story): array {
         $previous = $story['previous'];
+        $from = self::date(make_timestamp(...self::date_parts($previous['from'])));
+        $to = self::date(make_timestamp(...self::date_parts($previous['to'])));
+        $range = $from === $to
+            ? get_string('story:range:day', self::COMPONENT, $from)
+            : get_string('story:range', self::COMPONENT, (object) ['from' => $from, 'to' => $to]);
         $a = (object) [
-            'from' => self::date(make_timestamp(...self::date_parts($previous['from']))),
-            'to' => self::date(make_timestamp(...self::date_parts($previous['to']))),
+            'range' => $range,
             'views' => (int) $story['movement']['views'],
             'previous' => (int) $previous['views'],
             'pct' => percent::format(abs((int) $previous['change'])),

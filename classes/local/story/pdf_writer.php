@@ -77,7 +77,7 @@ final class pdf_writer {
         $pdf->setRTL(right_to_left());
         $pdf->AddPage();
         self::cover($pdf, $story, $chapters['cover'], $palette);
-        foreach (array_slice(narrative::CHAPTERS, 1) as $key) {
+        foreach (narrative::printed_chapters($story) as $key) {
             self::chapter($pdf, $story, $key, $chapters[$key], $palette);
         }
         $pdf->Output($path, 'F');
