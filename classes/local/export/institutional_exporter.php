@@ -22,6 +22,7 @@ use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_list;
 use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\snapshot_pending;
 use local_datacurso_heatmap\output\institutional_cards;
 
@@ -44,9 +45,6 @@ use local_datacurso_heatmap\output\institutional_cards;
 final class institutional_exporter {
     /** @var string Compact "no data"/suppressed cell glyph, matching {@see exporter}'s own convention. */
     private const SUPPRESSED_SYMBOL = '—';
-
-    /** @var string Excel format of a reach: one decimal, like the card ("80,0 %"). */
-    private const REACH_FORMAT = '0.0%';
 
     /**
      * Handle one institutional export download: capability check, kill switch, serve-only build
@@ -259,7 +257,7 @@ final class institutional_exporter {
             [$label('inst:kpi:meanreach'), cell::number(
                 institutional_cards::percent((float) $kpis['meanreach']),
                 $kpis['meanreach'] / 100.0,
-                self::REACH_FORMAT
+                percent::excel_format(1)
             )],
             [$label('inst:kpi:noactivity'), cell::number((string) $kpis['noactivity'], (float) $kpis['noactivity'])],
             [$label('inst:kpi:cold'), cell::text($kpis['cold'] . ' / ' . $kpis['cms'])],
@@ -377,7 +375,7 @@ final class institutional_exporter {
             institutional_cards::percent($reach),
             $reach / 100.0,
             heat_scale::bucket('alcance', $reach),
-            self::REACH_FORMAT
+            percent::excel_format(1)
         );
     }
 

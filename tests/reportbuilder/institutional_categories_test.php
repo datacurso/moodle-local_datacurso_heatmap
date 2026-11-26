@@ -37,6 +37,17 @@ final class institutional_categories_test extends \advanced_testcase {
     use report_rows;
 
     /**
+     * The site-level subcategory table offers Report Builder's own download, like the course table.
+     */
+    public function test_subcategories_can_be_downloaded(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $report = $this->create_report(institutional_categories::class, 0);
+        $this->assertTrue($report->is_downloadable());
+        $this->assertSame(get_string('inst:rb:categories', 'local_datacurso_heatmap'), $report->get_downloadfilename());
+    }
+
+    /**
      * Only the children the viewer may see, by name; a prohibited one never appears.
      */
     public function test_only_permitted_children_by_name(): void {

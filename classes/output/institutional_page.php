@@ -141,27 +141,46 @@ final class institutional_page implements \renderable, \templatable {
         }
         $context = $data['categoryid'] ? \context_coursecat::instance($data['categoryid']) : \context_system::instance();
         $parameters = ['categoryid' => $data['categoryid']];
+        $url = new \moodle_url('/local/datacurso_heatmap/institutional.php', array_filter($parameters));
         if ($data['haschildren']) {
-            $data['subcategoriesreport'] = system_report_factory::create(
+            $data['subcategoriesreport'] = self::rebase_links(system_report_factory::create(
                 institutional_categories::class,
                 $context,
                 'local_datacurso_heatmap',
                 'institutional',
                 0,
                 $parameters
-            )->output();
+            )->output(), $url);
         }
         if ($data['hascourses']) {
-            $data['coursesreport'] = system_report_factory::create(
+            $data['coursesreport'] = self::rebase_links(system_report_factory::create(
                 institutional_courses::class,
                 $context,
                 'local_datacurso_heatmap',
                 'institutional',
                 0,
                 $parameters
-            )->output();
+            )->output(), $url);
         }
         return $data;
+    }
+
+    /**
+     * Point the sort and paging links of a Report Builder table to the institutional view. Core
+     * gives every system report table the site root as base URL ("/?tsort=..."), so opening such a
+     * link in a new tab, or without JavaScript, left the view; the table reads tsort, tdir and page
+     * from the request, so the same parameters work on this page. amd/src/institutional_links.js
+     * does the same after each table refresh.
+     *
+     * @param string $html Table HTML.
+     * @param \moodle_url $url The institutional view URL of this category.
+     * @return string
+     */
+    public static function rebase_links(string $html, \moodle_url $url): string {
+        global $CFG;
+        $separator = $url->params() ? '&amp;' : '?';
+        $base = $url->out(true) . $separator;
+        return str_replace('href="' . $CFG->wwwroot . '/?', 'href="' . $base, $html);
     }
 
     /**

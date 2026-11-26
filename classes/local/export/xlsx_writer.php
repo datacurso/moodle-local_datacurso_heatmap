@@ -219,7 +219,7 @@ final class xlsx_writer {
      */
     private static function write_header_row(worksheet $sheet, array $columns, int $row): void {
         foreach ($columns as $col => $coldef) {
-            $sheet->write_string($row, $col, $coldef['label'], xlsx_cells::HEADER_FORMAT);
+            $sheet->write_string($row, $col, $coldef['label'], xlsx_cells::header_format());
         }
     }
 

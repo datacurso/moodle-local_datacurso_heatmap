@@ -126,6 +126,20 @@ final class xlsx_writer_test extends \basic_testcase {
     }
 
     /**
+     * A column header has the theme colour of the PDF headers, with its readable text colour.
+     *
+     * @param \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet Sheet.
+     * @param string $address Cell address.
+     */
+    private function assert_theme_header(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, string $address): void {
+        $palette = theme_palette::current();
+        $hex = fn(array $rgb): string => strtoupper(vsprintf('%02x%02x%02x', $rgb));
+        $style = $sheet->getStyle($address);
+        $this->assertSame($hex($palette->primary_rgb()), strtoupper($style->getFill()->getStartColor()->getRGB()));
+        $this->assertSame($hex($palette->on_primary_rgb()), strtoupper($style->getFont()->getColor()->getRGB()));
+    }
+
+    /**
      * One sheet named after the main table; the Filtros sheet no longer exists.
      *
      * Case: MDL-INT-031.
@@ -145,7 +159,7 @@ final class xlsx_writer_test extends \basic_testcase {
         $this->assertSame('Sección', $sheet->getCell('A1')->getValue());
         $this->assertSame('Alcance', $sheet->getCell('C1')->getValue());
         $this->assertTrue($sheet->getStyle('A1')->getFont()->getBold());
-        $this->assertSame('F1F3F5', strtoupper($sheet->getStyle('A1')->getFill()->getStartColor()->getRGB()));
+        $this->assert_theme_header($sheet, 'A1');
         // Freeze [1, 2]: the header row and the two label columns stay visible.
         $this->assertSame('C2', $sheet->getFreezePane());
     }
@@ -273,7 +287,7 @@ final class xlsx_writer_test extends \basic_testcase {
         // Rows 1-2 calendar, row 3 blank, row 4 title, row 5 header, row 6 data.
         $this->assertSame('Tendencia', $sheet->getCell('A4')->getValue());
         $this->assertSame('Fecha', $sheet->getCell('A5')->getValue());
-        $this->assertSame('F1F3F5', strtoupper($sheet->getStyle('B5')->getFill()->getStartColor()->getRGB()));
+        $this->assert_theme_header($sheet, 'B5');
         $this->assertSame('2026-08-01', $sheet->getCell('A6')->getValue());
         $this->assertSame('B2', $sheet->getFreezePane());
     }

@@ -241,21 +241,19 @@ final class pages_test extends \advanced_testcase {
     }
 
     /**
-     * A category that does not exist gives Moodle's "invalid category" error, never a database
-     * error with its query.
+     * A category that does not exist gives a 404 Moodle page with the "invalid category" error,
+     * never a database error with its query; the download refuses it with Moodle's exception.
      */
     public function test_institutional_unknown_category_is_a_moodle_error(): void {
         global $DB;
         $this->setAdminUser();
         $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course_categories}') + 1000;
 
-        try {
-            $this->run_endpoint('institutional.php', ['categoryid' => $missing], 'GET', false);
-            $this->fail('An unknown category must be refused');
-        } catch (\moodle_exception $e) {
-            $this->assertNotInstanceOf(\dml_exception::class, $e);
-            $this->assertSame('invalidcategoryid', $e->errorcode);
-        }
+        $response = $this->run_endpoint('institutional.php', ['categoryid' => $missing], 'GET', false);
+        $this->assertSame(404, $response['status']);
+        $this->assertStringContainsString(get_string('invalidcategoryid', 'error'), $response['raw']);
+        $this->assertStringContainsString('continuebutton', $response['raw']);
+        $this->assertStringNotContainsString('SELECT', $response['raw']);
         try {
             $this->run_endpoint('institutional_export.php', ['categoryid' => $missing, 'format' => 'xlsx']);
             $this->fail('An unknown category must be refused in the download too');
