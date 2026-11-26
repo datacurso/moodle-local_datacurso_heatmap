@@ -72,6 +72,27 @@
             {{#cmpfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/cmpfilters}}
             {{#fndfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/fndfilters}}
 
+            {{! Legends above the views, so a long course map never pushes them out of sight. The map
+                legend first, so amd/src/filters.js finds its unit first. styles.css shows each one
+                only with its own view. }}
+            <section class="local-datacurso-heatmap-legendbar" data-region="sidebar-legend" data-direction="{{legenddirection}}">
+                {{> local_datacurso_heatmap/legend}}
+                <p class="local-datacurso-heatmap-legend-direction small mb-1" data-region="legend-direction"{{^legendworse}} hidden{{/legendworse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>
+                <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
+            </section>
+            {{#calendar}}{{#available}}{{^suppressed}}
+            <section class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
+                <div class="local-datacurso-heatmap-calendarlegend" data-region="calendar-toolbar">
+                    <p class="small mb-1">
+                        <span class="local-datacurso-heatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datacurso_heatmap{{/str}}</span>
+                        <span class="text-muted">{{#str}}calendar:timezone, local_datacurso_heatmap, {{timezone}}{{/str}}</span>
+                    </p>
+                    {{> local_datacurso_heatmap/legend}}
+                    <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
+                </div>
+            </section>
+            {{/suppressed}}{{/available}}{{/calendar}}
+
             <div data-region="tabs">
                 <div role="tabpanel" id="dchm-panel-map" aria-labelledby="dchm-tab-map" tabindex="0"
                     class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="map">
@@ -94,26 +115,6 @@
                     {{> local_datacurso_heatmap/findings}}
                 </div>
             </div>
-
-            {{! Legends below the views: the map legend first, so amd/src/filters.js finds its unit
-                first. styles.css shows each one only with its own view. }}
-            <section class="local-datacurso-heatmap-legendbar" data-region="sidebar-legend" data-direction="{{legenddirection}}">
-                {{> local_datacurso_heatmap/legend}}
-                <p class="local-datacurso-heatmap-legend-direction small mb-1" data-region="legend-direction"{{^legendworse}} hidden{{/legendworse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>
-                <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
-            </section>
-            {{#calendar}}{{#available}}{{^suppressed}}
-            <section class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
-                <div class="local-datacurso-heatmap-calendarlegend" data-region="calendar-toolbar">
-                    <p class="small mb-1">
-                        <span class="local-datacurso-heatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datacurso_heatmap{{/str}}</span>
-                        <span class="text-muted">{{#str}}calendar:timezone, local_datacurso_heatmap, {{timezone}}{{/str}}</span>
-                    </p>
-                    {{> local_datacurso_heatmap/legend}}
-                    <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
-                </div>
-            </section>
-            {{/suppressed}}{{/available}}{{/calendar}}
 
             {{> local_datacurso_heatmap/detail_panel}}
         </div>

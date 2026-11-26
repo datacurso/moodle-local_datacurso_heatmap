@@ -60,3 +60,21 @@ test('the activity name keeps whole words and a minimum width now that the table
     assert.match(body, /min-width:\s*12rem/);
     assert.doesNotMatch(body, /break-word/);
 });
+
+test('task 3201: the summary figures are Moodle cards and the table uses Moodle striping', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/compare.mustache'), 'utf8');
+    const kpis = template.match(/data-region="compare-kpis"[\s\S]*?<div class="local-datacurso-heatmap-compare-scroll/)[0];
+    assert.equal((kpis.match(/<div class="card local-datacurso-heatmap-kpi" data-region="compare-kpi">/g) || []).length, 3);
+    assert.equal((kpis.match(/<p class="small text-muted mb-1">/g) || []).length, 3, 'labels in plain small muted text');
+    assert.doesNotMatch(template, /kpi-alert|kpi-label/);
+    assert.match(template, /<table class="local-datacurso-heatmap-compare-table table table-striped table-hover table-sm"/);
+    assert.doesNotMatch(css, /--dchm-row-|text-transform:\s*uppercase[^}]*\}\s*\.local-datacurso-heatmap-kpi-value/);
+    assert.doesNotMatch(css, /\.local-datacurso-heatmap-kpi-label/);
+});
+
+test('task 3201: columns share the width: the section keeps short names whole, the change wraps', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/compare.mustache'), 'utf8');
+    assert.match(template, /<td class="local-datacurso-heatmap-compare-section"/);
+    assert.match(ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section'), /min-width:\s*8rem/);
+    assert.match(ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change'), /max-width:\s*16rem/);
+});

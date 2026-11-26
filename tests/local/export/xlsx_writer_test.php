@@ -296,6 +296,25 @@ final class xlsx_writer_test extends \basic_testcase {
         $this->assertSame('A2', $sheet->getFreezePane(), 'the header row freezes even without a column freeze');
     }
 
+    /**
+     * A view with nothing to tell (empty period, too few students) writes the same sentence as
+     * the PDF instead of a table full of dashes, then the report details.
+     */
+    public function test_empty_story_writes_its_sentence_instead_of_the_tables(): void {
+        $base = $this->build_document();
+        $story = story::empty_state('Mapa', 'No hay datos de actividad en este periodo.');
+        $document = new document($base->title, $base->headerlines, $base->sections, '', '', false, $story);
+
+        $sheet = $this->write_and_load($document);
+
+        $this->assertSame('No hay datos de actividad en este periodo.', $sheet->getCell('A1')->getValue());
+        $values = array_merge(...$sheet->rangeToArray('A1:C' . $sheet->getHighestRow(), null, false, false));
+        $this->assertNotContains('—', $values, 'no table of dashes');
+        $this->assertNotContains('Foro', $values, 'no activity rows');
+        $this->assertContains(get_string('export:reportdata', 'local_datacurso_heatmap'), $values);
+        $this->assertContains('Demo', $values, 'the report details still follow');
+    }
+
     public function test_document_without_tables_still_writes_the_report_details(): void {
         $headerlines = [['label' => 'Curso', 'value' => 'Demo']];
         $path = $this->temp_path();

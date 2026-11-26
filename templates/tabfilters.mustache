@@ -64,7 +64,7 @@
         "exportdisabled": false,
         "cmpsort": "",
         "noaccess": false,
-        "privacynote": {"text": "3 estudiantes no incluidos (privacidad).", "emptytext": ""}
+        "privacynote": null
     }
 }}
 <form action="{{formurl}}" method="get" class="local-datacurso-heatmap-tabfilters" id="{{formid}}"
@@ -75,29 +75,6 @@
     {{/hiddenfields}}
 
     <div class="local-datacurso-heatmap-tabfilters-grid">
-    {{! Showing card: a summary of the active filters and the reset link. Always the first card. }}
-    <div class="local-datacurso-heatmap-filtercard" data-region="tabfilters-summary-card">
-        <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}filtercard:showing, local_datacurso_heatmap{{/str}}</p>
-        <div class="local-datacurso-heatmap-filterssummary" data-region="tabfilters-summary">
-            <span data-region="tabfilters-summary-text">{{summarytext}}</span>
-            <a href="{{reseturl}}" class="local-datacurso-heatmap-filtersreset" data-region="reset-filters"
-                data-tab-target="{{tabname}}">
-                {{#str}}resetfilters, local_datacurso_heatmap{{/str}}
-            </a>
-        </div>
-        {{! Note for teachers on how many students are excluded because of consent, for the group of
-            this tab, and why the tab shows no figures when too few students remain. Empty when consent
-            is off, nobody is excluded or the tab has no access. }}
-        {{#privacynote}}
-            <p class="local-datacurso-heatmap-privacynote" role="note" data-region="tabfilters-privacynote">
-                <i class="fa fa-user-shield" aria-hidden="true"></i> {{text}}
-            </p>
-            {{#emptytext}}
-            <p class="local-datacurso-heatmap-privacynote" role="note" data-region="tabfilters-consentempty">{{emptytext}}</p>
-            {{/emptytext}}
-        {{/privacynote}}
-    </div>
-
     {{! Period card. The From and To inputs are always visible and define the period. The preset
         links below fill both inputs and submit through amd/src/filters.js. Without JavaScript they
         are plain links with the same dates. On the compare tab this card also shows the current
@@ -144,14 +121,14 @@
         <div class="local-datacurso-heatmap-filtercard" data-region="compare-range-filter-card">
             <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="compare-range-filter">
                 <legend class="local-datacurso-heatmap-filtercard-heading">{{#str}}compare:rangelegend, local_datacurso_heatmap{{/str}}</legend>
-                <div class="local-datacurso-heatmap-chipgroup" role="radiogroup" aria-label="{{#str}}compare:rangelegend, local_datacurso_heatmap{{/str}}">
+                <div role="radiogroup" aria-label="{{#str}}compare:rangelegend, local_datacurso_heatmap{{/str}}">
                     {{#comparepresets}}
-                        <span class="local-datacurso-heatmap-chip">
-                            <input type="radio" id="{{inputid}}" class="local-datacurso-heatmap-chip-input"
+                        <div class="form-check form-check-inline">
+                            <input type="radio" id="{{inputid}}" class="form-check-input"
                                 data-region="compare-preset" name="{{prefix}}comparepreset" value="{{value}}"
                                 data-from="{{from}}" data-to="{{to}}" {{#active}}checked{{/active}}>
-                            <label for="{{inputid}}" class="local-datacurso-heatmap-chip-label">{{label}}</label>
-                        </span>
+                            <label for="{{inputid}}" class="form-check-label">{{label}}</label>
+                        </div>
                     {{/comparepresets}}
                 </div>
                 <div class="local-datacurso-heatmap-customrange" data-region="compare-custom-range" {{^iscomparecustomactive}}hidden{{/iscomparecustomactive}}>
@@ -179,20 +156,19 @@
         </div>
     {{/hascomparerange}}
 
-    {{! Students card. The segmented control stacks at full width in its grid column so the three
-        options stay readable. }}
+    {{! Students card: Moodle's own radios, one per grade level. }}
     {{#hascohort}}
         <div class="local-datacurso-heatmap-filtercard" data-region="cohort-filter-card">
             <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="cohort-filter">
                 <legend class="local-datacurso-heatmap-filtercard-heading">{{#str}}cohortfilter, local_datacurso_heatmap{{/str}}</legend>
-                <div class="local-datacurso-heatmap-segmented local-datacurso-heatmap-segmented-stacked" role="radiogroup" aria-label="{{#str}}cohortfilter, local_datacurso_heatmap{{/str}}">
+                <div role="radiogroup" aria-label="{{#str}}cohortfilter, local_datacurso_heatmap{{/str}}">
                     {{#cohortoptions}}
-                        <span class="local-datacurso-heatmap-segmented-item">
-                            <input type="radio" id="{{inputid}}" class="local-datacurso-heatmap-segmented-input"
+                        <div class="form-check form-check-inline">
+                            <input type="radio" id="{{inputid}}" class="form-check-input"
                                 data-region="cohort-option" name="{{cohortname}}" value="{{value}}"
                                 {{#selected}}checked{{/selected}} {{#disabled}}disabled{{/disabled}}>
-                            <label for="{{inputid}}" class="local-datacurso-heatmap-segmented-label">{{label}}</label>
-                        </span>
+                            <label for="{{inputid}}" class="form-check-label">{{label}}</label>
+                        </div>
                     {{/cohortoptions}}
                 </div>
                 {{#cohortunavailable}}<p class="small text-muted mb-0">{{#str}}cohortunavailable, local_datacurso_heatmap{{/str}}</p>{{/cohortunavailable}}
@@ -234,6 +210,11 @@
         </div>
     {{/hasmetric}}
     </div>
+
+    <p class="mb-0 small">
+        <a href="{{reseturl}}" class="local-datacurso-heatmap-filtersreset" data-region="reset-filters"
+            data-tab-target="{{tabname}}">{{#str}}resetfilters, local_datacurso_heatmap{{/str}}</a>
+    </p>
 
     <noscript>
         <button type="submit" class="btn btn-primary mt-2">{{#str}}applyfilters, local_datacurso_heatmap{{/str}}</button>

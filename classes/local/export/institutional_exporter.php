@@ -45,6 +45,9 @@ final class institutional_exporter {
     /** @var string Compact "no data"/suppressed cell glyph, matching {@see exporter}'s own convention. */
     private const SUPPRESSED_SYMBOL = '—';
 
+    /** @var string Excel format of a reach: one decimal, like the card ("80,0 %"). */
+    private const REACH_FORMAT = '0.0%';
+
     /**
      * Handle one institutional export download: capability check, kill switch, serve-only build
      * (never inline compute, R9), then either a redirect (disabled / still pending) or a real file
@@ -253,7 +256,11 @@ final class institutional_exporter {
         $rows = [
             [$label('inst:kpi:participation'), cell::text(institutional_cards::percent((float) $kpis['participation'])
                 . ' · ' . $last['active'] . ' / ' . $last['pop'])],
-            [$label('inst:kpi:meanreach'), cell::number($kpis['meanreach'] . '%', $kpis['meanreach'] / 100.0, '0%')],
+            [$label('inst:kpi:meanreach'), cell::number(
+                institutional_cards::percent((float) $kpis['meanreach']),
+                $kpis['meanreach'] / 100.0,
+                self::REACH_FORMAT
+            )],
             [$label('inst:kpi:noactivity'), cell::number((string) $kpis['noactivity'], (float) $kpis['noactivity'])],
             [$label('inst:kpi:cold'), cell::text($kpis['cold'] . ' / ' . $kpis['cms'])],
             [$label('export:inst:trend:participation'), cell::text(institutional_cards::change('participation', $kpis)['text'])],
@@ -366,7 +373,12 @@ final class institutional_exporter {
      * @return cell
      */
     private static function reach_cell(float $reach): cell {
-        return cell::heat($reach . '%', $reach / 100.0, heat_scale::bucket('alcance', $reach), '0%');
+        return cell::heat(
+            institutional_cards::percent($reach),
+            $reach / 100.0,
+            heat_scale::bucket('alcance', $reach),
+            self::REACH_FORMAT
+        );
     }
 
     /**

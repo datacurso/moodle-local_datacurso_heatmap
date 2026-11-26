@@ -24,7 +24,8 @@ namespace local_datacurso_heatmap\local\export;
  * and last a "Report details" block with one row per {@see document::$headerlines} entry (name
  * in column A, value in column B). The order comes from {@see flat_sheet_layout}; the auxiliary
  * 'filtros' section is never written because the report details already carry it. No cell is
- * ever merged, so the table can be sorted and filtered.
+ * ever merged, so the table can be sorted and filtered. A view with nothing to tell (its story is
+ * the single "no data" sentence) writes that sentence and the report details only, like its PDF.
  *
  * SECURITY: only write_string()/write_number() are ever called (see {@see xlsx_cells}).
  *
@@ -59,10 +60,17 @@ final class xlsx_writer {
         $layout = self::column_layout($sections);
         self::apply_column_layout($sheet, $layout);
 
-        $row = self::write_main_table($sheet, $main);
-        $secondary = array_slice($sections, 1);
-        $row = self::write_secondary_tables($sheet, $secondary, $row);
-        self::write_report_details($sheet, $document, $row);
+        if ($document->story !== null && $document->story->is_empty_state()) {
+            // Nothing to tell: the PDF's one sentence, never a table full of dashes.
+            $sentence = $document->story->overview ? $document->story->overview[0]->text : '';
+            $sheet->write_string(0, 0, $sentence);
+            self::write_report_details($sheet, $document, 1);
+        } else {
+            $row = self::write_main_table($sheet, $main);
+            $secondary = array_slice($sections, 1);
+            $row = self::write_secondary_tables($sheet, $secondary, $row);
+            self::write_report_details($sheet, $document, $row);
+        }
 
         $subject = self::subject($document, $main);
         $workbook->set_properties($document->title, $subject);

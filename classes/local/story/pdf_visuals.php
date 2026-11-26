@@ -77,14 +77,12 @@ final class pdf_visuals {
     public static function change(\pdf $pdf, array $story): void {
         $change = (int) $story['previous']['change'];
         $colour = pdf_cell_colors::MUTED;
-        $text = '0%';
         if ($change > 0) {
             $colour = self::UP;
-            $text = '▲ +' . $change . '%';
         } else if ($change < 0) {
             $colour = self::DOWN;
-            $text = '▼ ' . $change . '%';
         }
+        $text = narrative::change_text($change);
         $boxes = [[$text, get_string('story:fig:change', 'local_datacurso_heatmap')]];
         // The bold FreeSans has no ▲ / ▼ glyph (it prints a box with a question mark); the regular one has.
         self::boxes($pdf, $boxes, $colour, $colour, '');

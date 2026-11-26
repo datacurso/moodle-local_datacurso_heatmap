@@ -46,6 +46,9 @@ require_login();
 // A download builds data and logs an event: never on a request forged from another site.
 require_sesskey();
 
+if (!core_course_category::get($categoryid, IGNORE_MISSING, true)) {
+    throw new moodle_exception('invalidcategoryid');
+}
 $context = $categoryid > 0 ? context_coursecat::instance($categoryid) : context_system::instance();
 $PAGE->set_url(new moodle_url(
     '/local/datacurso_heatmap/institutional_export.php',

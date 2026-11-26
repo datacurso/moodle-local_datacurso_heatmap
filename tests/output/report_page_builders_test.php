@@ -200,19 +200,18 @@ final class report_page_builders_test extends \advanced_testcase {
     }
 
     /**
-     * Findings badge counts trend only findings.
+     * The findings badge counts only the findings of the chosen period: the before / after trends
+     * compare two other periods, so a period without findings shows no number.
      *
      * Case: MDL-UNIT-031.
      */
-    public function test_findings_badge_counts_trend_only_findings(): void {
+    public function test_findings_badge_counts_only_period_findings(): void {
         [$course, $extra] = $this->fixture();
         $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
             ->findings_context([], $extra['rawtrendfindings'], get_fast_modinfo($course));
-        $this->assertSame(1, $findings['findingscount']);
-        $this->assertSame(
-            $findings['findingscount'],
-            array_sum(array_column($findings['findingsgroups'], 'count'))
-        );
+        $this->assertSame(0, $findings['findingscount']);
+        $this->assertFalse($findings['hasfindings']);
+        $this->assertTrue($findings['hasfindingsgroups'], 'the trend cards are still shown');
     }
 
     /**
@@ -224,8 +223,8 @@ final class report_page_builders_test extends \advanced_testcase {
         [$course, $extra] = $this->fixture();
         $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
             ->findings_context($extra['rawfindings'], $extra['rawtrendfindings'], get_fast_modinfo($course));
-        // The tab badge counts every finding the tab shows: one severity card plus one trend card.
-        $this->assertSame(2, $findings['findingscount']);
+        // The tab badge counts the period's findings only, never the before / after trend card.
+        $this->assertSame(1, $findings['findingscount']);
         $this->assertTrue($findings['hasfindings']);
         $this->assertTrue($findings['hastrendfindings']);
         $this->assertSame(['warn', 'trend'], array_column($findings['findingsgroups'], 'key'));

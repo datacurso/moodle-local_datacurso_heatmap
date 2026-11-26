@@ -74,6 +74,13 @@ function makeSelect(value) {
     };
 }
 
+/** Minimal stand-in for the DOM Event constructor (the calendar view dispatches a resize). */
+class FakeEvent {
+    constructor(type) {
+        this.type = type;
+    }
+}
+
 function makeStorage() {
     const items = new Map();
     return {
@@ -100,11 +107,25 @@ function fixture({initialHash = '', withSelect = true, storage = makeStorage()} 
     const tabselect = withSelect ? makeSelect('map') : null;
     const location = {hash: initialHash};
     // Mirrors a real history.replaceState(): it changes the URL, and location.hash reflects that.
+    const seturl = url => {
+        const hashindex = url.indexOf('#');
+        location.hash = hashindex === -1 ? '' : url.slice(hashindex);
+    };
     const history = {
+        pushed: [],
         replaceState(state, title, url) {
-            const hashindex = url.indexOf('#');
-            location.hash = hashindex === -1 ? '' : url.slice(hashindex);
+            seturl(url);
         },
+        pushState(state, title, url) {
+            this.pushed.push(url);
+            seturl(url);
+        },
+    };
+    const windowlisteners = {};
+    const window = {
+        addEventListener(evt, fn) { windowlisteners[evt] = [...(windowlisteners[evt] || []), fn]; },
+        fire(evt) { (windowlisteners[evt] || []).forEach(fn => fn({type: evt})); },
+        dispatchEvent() { return true; },
     };
     const root = {
         dataset: {},
@@ -139,7 +160,7 @@ function fixture({initialHash = '', withSelect = true, storage = makeStorage()} 
         },
     };
     const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
-    return {root, tabs, panels, forms, resetlinks, tabselect, filterpanels, storage, document, history, location};
+    return {root, tabs, panels, forms, resetlinks, tabselect, filterpanels, storage, document, history, location, window};
 }
 
 /**
@@ -167,10 +188,10 @@ const loadSelectors = amd => {
     return selectors;
 };
 
-const loadAmd = (document, history, location, sessionStorage) => {
+const loadAmd = (document, history, location, sessionStorage, window) => {
     let exports;
     vm.runInNewContext(runtime, {
-        document, history, location, sessionStorage,
+        document, history, location, sessionStorage, window, Event: FakeEvent,
         // Grunt's real AMD build (rollup, exports-interop) calls the factory with an `exports`
         // object as its first argument and mutates it, rather than returning it, and depends on
         // `['exports']` rather than nothing.
@@ -192,10 +213,10 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         const fx = fixture(options);
         let exportsobj;
         if (amd) {
-            exportsobj = loadAmd(fx.document, fx.history, fx.location, fx.storage);
+            exportsobj = loadAmd(fx.document, fx.history, fx.location, fx.storage, fx.window);
         } else {
             const context = {document: fx.document, history: fx.history, location: fx.location, console,
-                sessionStorage: fx.storage,
+                sessionStorage: fx.storage, window: fx.window, Event: FakeEvent,
                 Selectors: loadSelectors(false)};
             vm.createContext(context);
             const body = code.replace(/^import Selectors from '[^']+';$/m, '').replace('export const init', 'const init');
@@ -247,6 +268,32 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(tabs[3].getAttribute('aria-selected'), 'true');
         assert.equal(panels.findings.hidden, false);
         assert.equal(panels.map.hidden, true);
+    });
+
+    test(`${implementation}: opening a view adds a history entry, so Back returns to the previous view`, () => {
+        const {tabs, history, tabselect} = run();
+        assert.deepEqual(history.pushed, [], 'loading the page never adds an entry');
+        tabs[1].fire('click');
+        tabs[1].fire('click');
+        tabselect.value = 'findings';
+        tabselect.fire('change');
+        tabs[3].fire('keydown', {key: 'Home', preventDefault() {}});
+        assert.deepEqual(history.pushed, ['#dchm-tab=calendar', '#dchm-tab=findings', '#dchm-tab=map']);
+    });
+
+    test(`${implementation}: Back/Forward and a hash typed by hand switch the view without a new entry`, () => {
+        const {tabs, panels, history, location, window} = run();
+        location.hash = '#dchm-tab=findings';
+        window.fire('hashchange');
+        assert.equal(tabs[3].getAttribute('aria-selected'), 'true');
+        assert.equal(panels.findings.hidden, false);
+        location.hash = '#dchm-tab=calendar';
+        window.fire('popstate');
+        assert.equal(tabs[1].getAttribute('aria-selected'), 'true');
+        location.hash = '#maincontent';
+        window.fire('hashchange');
+        assert.equal(tabs[1].getAttribute('aria-selected'), 'true', 'another page anchor keeps the view');
+        assert.deepEqual(history.pushed, []);
     });
 
     test(`${implementation}: an unrecognised hash falls back to the server-marked active tab`, () => {

@@ -46,14 +46,6 @@
     --dchm-heat-5-text: #1a1a1a;
     --dchm-heat-6-text: #fff;
 
-    /*
-     * Round-5 UX rescope: neutral (non-brand) overlay tokens for the compare table's zebra
-     * striping/row-hover, a translucent grey rather than a --dchm-surface-derived colour, so it
-     * reads correctly against --dchm-surface in both light and dark themes without needing a
-     * second light/dark-specific pair of literals.
-     */
-    --dchm-row-stripe: rgba(127, 127, 127, .06);
-    --dchm-row-hover: rgba(127, 127, 127, .14);
 }
 
 /*
@@ -129,6 +121,12 @@
     gap: .5rem;
 }
 
+/* Boost's focus halo is the same blue as the active item: a white inner outline keeps it visible. */
+.local-datacurso-heatmap-tab.active:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+}
+
 .local-datacurso-heatmap-tabpanel[hidden] {
     display: none;
 }
@@ -178,49 +176,6 @@
     margin-bottom: .75rem;
 }
 
-/* "Periodo" preset chips: a native radio, visually hidden but still focusable/clickable via its
-   label (standard accessible "radio as button" technique) -- arrow-key navigation between chips
-   comes for free from the browser's own same-name radio-group behaviour. */
-.local-datacurso-heatmap-chipgroup {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-}
-
-.local-datacurso-heatmap-chip-input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-.local-datacurso-heatmap-chip-label {
-    display: inline-block;
-    padding: .35rem .8rem;
-    border: 1px solid var(--dchm-border);
-    border-radius: 999px;
-    font-size: .85rem;
-    cursor: pointer;
-    background: var(--dchm-surface);
-    color: var(--dchm-text);
-}
-
-.local-datacurso-heatmap-chip-input:checked + .local-datacurso-heatmap-chip-label {
-    background: var(--dchm-accent);
-    border-color: var(--dchm-accent);
-    color: #fff;
-}
-
-.local-datacurso-heatmap-chip-input:focus-visible + .local-datacurso-heatmap-chip-label {
-    outline: 3px solid var(--dchm-accent);
-    outline-offset: 2px;
-}
-
 /* UX round 7 (item 1): the "Mostrar actividad entre" intro sentence above the always-visible
    Desde/Hasta inputs. */
 .local-datacurso-heatmap-periodintro {
@@ -255,101 +210,6 @@
 /* Without JavaScript (core adds body.jsenabled when it runs) the custom range stays usable. */
 body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     display: flex !important; /* stylelint-disable-line declaration-no-important */
-}
-
-/* "Estudiantes" segmented control: same visually-hidden-radio + styled-label technique as the
-   period chips above, but rendered as one joined button group instead of separate pill chips. */
-.local-datacurso-heatmap-segmented {
-    display: flex;
-    border: 1px solid var(--dchm-border);
-    border-radius: .375rem;
-    overflow: hidden;
-}
-
-.local-datacurso-heatmap-segmented-item {
-    flex: 1 1 0;
-    position: relative;
-}
-
-.local-datacurso-heatmap-segmented-item:not(:last-child) {
-    border-right: 1px solid var(--dchm-border);
-}
-
-.local-datacurso-heatmap-segmented-input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-.local-datacurso-heatmap-segmented-label {
-    display: block;
-    text-align: center;
-    padding: .4rem .5rem;
-    font-size: .85rem;
-    cursor: pointer;
-    background: var(--dchm-surface);
-    color: var(--dchm-text);
-}
-
-.local-datacurso-heatmap-segmented-input:checked + .local-datacurso-heatmap-segmented-label {
-    background: var(--dchm-accent);
-    color: #fff;
-}
-
-.local-datacurso-heatmap-segmented-input:disabled + .local-datacurso-heatmap-segmented-label {
-    opacity: .5;
-    cursor: not-allowed;
-}
-
-.local-datacurso-heatmap-segmented-input:focus-visible + .local-datacurso-heatmap-segmented-label {
-    outline: 3px solid var(--dchm-accent);
-    outline-offset: -3px;
-}
-
-/*
- * Round-3 UX redesign, item 1: the active-filters summary (report.mustache, top of the main
- * column) -- period/cohort/group chips (plain, non-interactive pills, unlike the sidebar's
- * clickable radio chips above) plus a Restablecer link, with the freshness/refresh line right
- * below.
- */
-.local-datacurso-heatmap-filterssummary {
-    margin-bottom: 1rem;
-}
-
-.local-datacurso-heatmap-filterchips {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .4rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.local-datacurso-heatmap-filterchip {
-    padding: .2rem .6rem;
-    border: 1px solid var(--dchm-border);
-    border-radius: 999px;
-    font-size: .8rem;
-    background: var(--dchm-surface);
-    color: var(--dchm-text);
-}
-
-.local-datacurso-heatmap-filterchip:not(:last-child)::after {
-    content: "\00b7";
-    margin-left: .4rem;
-    color: var(--bs-secondary-color, #6c757d);
-}
-
-.local-datacurso-heatmap-filtersreset {
-    margin-left: .75rem;
-    font-size: .85rem;
 }
 
 .local-datacurso-heatmap-toolbar-label {
@@ -1153,7 +1013,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     opacity: .85;
 }
 
-/* KPI strip (round-5 UX rescope): 2-3 stat tiles above the per-activity table. */
+/* Summary figures above the before / after table: three Boost cards in one row that wraps. */
 .local-datacurso-heatmap-compare-kpis {
     display: flex;
     flex-wrap: wrap;
@@ -1163,33 +1023,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 
 .local-datacurso-heatmap-kpi {
     flex: 1 1 12rem;
-    border: 1px solid var(--dchm-border);
-    border-radius: .375rem;
-    padding: .75rem 1rem;
-    background: var(--dchm-surface);
-}
-
-.local-datacurso-heatmap-kpi-label {
-    margin: 0 0 .25rem;
-    font-size: .75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    color: var(--bs-secondary-color, #6c757d);
-}
-
-.local-datacurso-heatmap-kpi-value {
-    margin: 0;
-    font-size: 1.1rem;
-    font-weight: 600;
-}
-
-.local-datacurso-heatmap-kpi-delta {
-    display: inline-flex;
-    align-items: center;
-    gap: .15rem;
-    font-size: .85rem;
-    font-weight: 600;
 }
 
 .local-datacurso-heatmap-compare-table {
@@ -1216,6 +1049,12 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change {
     white-space: normal;
     min-width: 10rem;
+    max-width: 16rem;
+}
+
+/* Short section names ("Nueva sección") stay on one line. */
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section {
+    min-width: 8rem;
 }
 
 /* Long durations ("3 horas 28 minutos") kept on one line pushed the table far past the middle
@@ -1239,19 +1078,8 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     min-width: 12rem;
 }
 
-/* Zebra striping + row hover/focus (round-5 UX rescope): plain CSS, neutral overlay tokens. */
-.local-datacurso-heatmap-compare-table tbody tr:nth-child(odd) {
-    background: var(--dchm-row-stripe);
-}
-
 .local-datacurso-heatmap-compare-table tbody tr[data-region="compare-row"] {
     cursor: pointer;
-}
-
-.local-datacurso-heatmap-compare-table tbody tr[data-region="compare-row"]:hover,
-.local-datacurso-heatmap-compare-table tbody tr[data-region="compare-row"]:focus-visible {
-    background: var(--dchm-row-hover);
-    outline: none;
 }
 
 /*
@@ -1321,10 +1149,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
         border-radius: .375rem;
         margin-bottom: .75rem;
         padding: .5rem .75rem;
-    }
-
-    .local-datacurso-heatmap-compare-table tbody tr:nth-child(odd) {
-        background: var(--dchm-surface);
     }
 
     .local-datacurso-heatmap-compare-table td,
@@ -1561,6 +1385,11 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     gap: .5rem .75rem;
 }
 
+/* Ask Jedomi lines up with the download buttons even when a note appears under them. */
+.local-datacurso-heatmap-viewheader-actions {
+    align-items: flex-start;
+}
+
 .local-datacurso-heatmap-storybuttons {
     gap: .5rem;
 }
@@ -1585,10 +1414,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     margin: 0;
 }
 
-.local-datacurso-heatmap-filtercard .local-datacurso-heatmap-filterssummary {
-    margin-bottom: 0;
-}
-
 .local-datacurso-heatmap-filtercard .local-datacurso-heatmap-customrange {
     flex-direction: column;
     align-items: stretch;
@@ -1596,27 +1421,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 
 .local-datacurso-heatmap-filtercard .local-datacurso-heatmap-applyrange-btn {
     width: 100%;
-}
-
-/* "Estudiantes" segmented control: stacked full-width options (one per row) instead of one joined
-   button group, so each option's label stays legible in the narrower sidebar column. */
-.local-datacurso-heatmap-segmented-stacked {
-    flex-direction: column;
-    border: 0;
-    border-radius: 0;
-    gap: .4rem;
-}
-
-.local-datacurso-heatmap-segmented-stacked .local-datacurso-heatmap-segmented-item {
-    /* The base rule's `flex: 1 1 0` is for the horizontal group; in a column it collapses items to 0 height. */
-    flex: 0 0 auto;
-    border: 1px solid var(--dchm-border);
-    border-radius: .375rem;
-    overflow: hidden;
-}
-
-.local-datacurso-heatmap-segmented-stacked .local-datacurso-heatmap-segmented-item:not(:last-child) {
-    border-right: 1px solid var(--dchm-border);
 }
 
 .local-datacurso-heatmap-nogroupsnote {
@@ -1647,14 +1451,14 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     display: none;
 }
 
-/* Legends below the content: the map's only with the map, the calendar's only with the calendar. */
+/* Legends above the content: the map's only with the map, the calendar's only with the calendar. */
 .local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="sidebar-legend"],
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="sidebar-calendar-legend"] {
     display: none;
 }
 
 .local-datacurso-heatmap-legendbar {
-    margin-top: 1rem;
+    margin: .75rem 0;
     max-width: 32rem;
 }
 
@@ -1704,28 +1508,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     margin-left: auto;
 }
 
-/*
- * Student-consent change (task 2.9): the teacher-facing exclusion note, rendered right after each
- * tab's "Mostrando" summary text (templates/tabfilters.mustache). Contrast: var(--bs-secondary-
- * color, #6a737b) on white is 4.82:1, already verified AA-passing for this exact colour elsewhere
- * in this file -- reused here rather than a new colour, so this never needs its own separate contrast check. NO @media (prefers-color-
- * scheme) here -- dark mode follows the theme's own [data-bs-theme="dark"] flip, exactly like
- * every other themed rule in this file (a Node test forbids the media-query form outright).
- */
-.local-datacurso-heatmap-privacynote {
-    margin: .4rem 0 0;
-    font-size: .85rem;
-    color: var(--bs-secondary-color, #6a737b);
-}
-
-.local-datacurso-heatmap-privacynote .fa {
-    margin-right: .25rem;
-}
-
-[data-bs-theme="dark"] .local-datacurso-heatmap-privacynote {
-    color: var(--bs-secondary-color, #adb5bd);
-}
-
 /* setting_consent_status's own panel (classes/admin/setting_consent_status.php). */
 .local-datacurso-heatmap-consentstatus-state,
 .local-datacurso-heatmap-consentstatus-disclaimer,
@@ -1773,7 +1555,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     height: .5rem;
     margin: .5rem 0 .25rem;
     border-radius: .25rem;
-    background: var(--dchm-row-hover);
+    background: var(--bs-secondary-bg, #e9ecef);
     overflow: hidden;
 }
 
