@@ -205,7 +205,7 @@ La pestaña Privacidad también enlaza un modelo de aviso de consentimiento y un
 
 ## Disponibilidad por curso y categoría
 
-En la pestaña **Disponibilidad** un administrador puede limitar el plugin a algunos cursos. Hay dos tarjetas, una para cursos y otra para categorías. Cada una tiene tres modos:
+En la pestaña **Disponibilidad** un administrador puede limitar el plugin a algunos cursos. Hay dos ajustes, uno para cursos y otro para categorías, cada uno una lista desplegable estándar de Moodle con tres modos:
 
 - **Todos los cursos** / **Todas las categorías** (por defecto): sin restricción.
 - **Ocultar en cursos** / **categorías seleccionados**: apagado en los de la lista.
@@ -214,8 +214,8 @@ En la pestaña **Disponibilidad** un administrador puede limitar el plugin a alg
 Reglas:
 
 - Una categoría incluye todas sus subcategorías.
-- Cuando un curso está en la lista de la tarjeta de cursos, decide la tarjeta de cursos, diga lo que diga la de categorías.
-- Cada tarjeta guarda como máximo 500 ids. "Mostrar solo en seleccionados" con la lista vacía no se puede guardar, y una lista vacía siempre se comporta como "Todos".
+- Cuando un curso está en la lista del ajuste de cursos, decide el ajuste de cursos, diga lo que diga el de categorías.
+- Cada ajuste guarda como máximo 500 ids. "Mostrar solo en seleccionados" con la lista vacía no se puede guardar, y una lista vacía siempre se comporta como "Todos".
 - La pestaña muestra un resumen en vivo del efecto.
 
 En un curso donde el mapa de calor está apagado: el tracker no se carga, lo que se envíe se rechaza, las vistas del log estándar dejan de combinarse, desaparece el enlace de navegación, el reporte muestra un aviso (con un enlace a la pestaña Disponibilidad de la configuración para los administradores), se rechazan los mensajes de seguimiento y el botón de actualizar, no se preparan vistas de antemano, el resumen semanal lo omite y la vista institucional lo muestra como "Sin seguimiento". Los datos ya registrados se conservan. La actividad del tiempo en que el curso estuvo apagado no se recupera cuando se vuelve a encender.
@@ -265,7 +265,7 @@ Toda la configuración está en *Administración del sitio > Extensiones > Exten
 | General | Tamaño de lote de construcción institucional | 50 cursos (1 a 1000) |
 | General | Presupuesto de tiempo de construcción institucional | 60 segundos (10 a 300) |
 | General | Límites de los mensajes de seguimiento: destinatarios por mensaje, mensajes por docente por curso por día, espera antes de la misma actividad | 200, 10, 24 horas |
-| Disponibilidad | Tarjeta de cursos, tarjeta de categorías | Todos los cursos, todas las categorías |
+| Disponibilidad | Disponibilidad por curso, Disponibilidad por categorías | Todos los cursos, todas las categorías |
 | Privacidad | Habilitar el seguimiento con consentimiento | Desactivado |
 | Privacidad | Modo de base legal | Requiere autorización |
 | Privacidad | Política de privacidad | Ninguna |
