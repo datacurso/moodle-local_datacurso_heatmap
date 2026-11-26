@@ -171,8 +171,8 @@ final class tab_story_period_visuals_test extends \advanced_testcase {
         $this->assertSame([80.0, 50.0, 20.0, 60.0], array_map(fn(story_bar $bar): float => $bar->pct, $story->bars));
         $this->assertSame(0, $story->bars[0]->level, 'before in the theme colour');
         $this->assertSame(get_string('tabstory:compare:before', self::COMPONENT, $pct(80)), $story->bars[0]->caption);
-        $this->assertSame(get_string('tabstory:compare:after', self::COMPONENT, (object) ['pct' => $pct(50), 'change' => 'change -30']),
-            $story->bars[1]->caption);
+        $after = (object) ['pct' => $pct(50), 'change' => 'change -30'];
+        $this->assertSame(get_string('tabstory:compare:after', self::COMPONENT, $after), $story->bars[1]->caption);
         $this->assertSame([
             get_string('tabstory:closing:good:compare', self::COMPONENT, (object) ['name' => 'Up', 'change' => 'change 40']),
             get_string('tabstory:closing:worry:compare', self::COMPONENT, (object) ['name' => 'Down', 'change' => 'change -30']),

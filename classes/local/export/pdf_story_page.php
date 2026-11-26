@@ -16,27 +16,26 @@
 
 namespace local_datacurso_heatmap\local\export;
 
+use local_datacurso_heatmap\local\story\pdf_blocks;
+use local_datacurso_heatmap\local\story\pdf_canvas;
+
 /**
- * Page 1 of a course tab's PDF: the tab's story from the general to the detail ("In short", then
- * "Point by point"), and the report details at its foot, the only place they appear. Titles take
- * the theme colour; each key figure is in bold right before its sentence.
+ * Page 1 of a course tab's PDF: the tab's story from the general to the detail, on an A4
+ * landscape {@see pdf_canvas}. The big figures, the overview ("In short"), the chart and the
+ * activity cards, the point-by-point sentences, the closing and the report details at its foot,
+ * the only place they appear. The visuals are drawn by {@see pdf_story_visuals} with the shared
+ * story blocks; a story with nothing to tell is its one sentence.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class pdf_story_page {
-    /** @var float Printable width in mm (A4 landscape minus margins). */
-    private const WIDTH_MM = 277.0;
-
-    /** @var float Bottom margin kept clear for the footer, in mm. */
-    private const BOTTOM_MM = 15.0;
-
-    /** @var float Line height of a sentence, in mm. */
-    private const LINE_MM = 5.5;
-
     /** @var float Line height of a report detail, in mm. */
     private const DETAIL_LINE_MM = 4.0;
+
+    /** @var float Room a block of sentences needs below its title before it starts on a new page. */
+    private const BLOCK_ROOM_MM = 20.0;
 
     /** @var int[] Grey of the subtitle and the report details. */
     private const MUTED = [0x49, 0x50, 0x57];
@@ -54,31 +53,38 @@ final class pdf_story_page {
      * @return void
      */
     public static function render(\pdf $pdf, document $document, story $story, theme_palette $palette): void {
+        $canvas = pdf_canvas::landscape();
         $pdf->AddPage();
-        self::heading($pdf, $document, $story, $palette);
-        self::block($pdf, get_string('export:story:overview', 'local_datacurso_heatmap'), $story->overview, $palette);
+        self::heading($pdf, $canvas, $document, $story, $palette);
+        pdf_blocks::figures($pdf, $canvas, $palette, $story->figures);
+        self::block($pdf, $canvas, get_string('export:story:overview', 'local_datacurso_heatmap'), $story->overview, $palette);
+        pdf_story_visuals::chart($pdf, $canvas, $story, $palette);
+        pdf_story_visuals::cards($pdf, $canvas, $story->cards, $palette);
         if ($story->details) {
-            self::block($pdf, get_string('export:story:details', 'local_datacurso_heatmap'), $story->details, $palette);
+            self::block($pdf, $canvas, get_string('export:story:details', 'local_datacurso_heatmap'), $story->details, $palette);
         }
-        self::report_details($pdf, $document, $palette);
+        pdf_story_visuals::closing($pdf, $canvas, $story->closing, $palette);
+        self::report_details($pdf, $canvas, $document, $palette);
     }
 
     /**
      * The tab's name in the theme colour and, in grey, the course, the period and the group.
      *
      * @param \pdf $pdf Target document.
+     * @param pdf_canvas $canvas Page measures.
      * @param document $document Owning document.
      * @param story $story The tab's story.
      * @param theme_palette $palette Theme colours.
      * @return void
      */
-    private static function heading(\pdf $pdf, document $document, story $story, theme_palette $palette): void {
+    private static function heading(\pdf $pdf, pdf_canvas $canvas, document $document, story $story, theme_palette $palette): void {
         $pdf->SetFont('freesans', 'B', 16);
         $pdf->SetTextColor(...$palette->title_rgb());
         $pdf->Cell(0, 9, $story->heading, 0, 1, 'L');
         $pdf->SetFont('freesans', '', 10);
         $pdf->SetTextColor(...self::MUTED);
-        $pdf->MultiCell(self::WIDTH_MM, self::LINE_MM, self::subtitle($document), 0, 'L');
+        $subtitle = self::subtitle($document);
+        $pdf->MultiCell($canvas->width, $canvas->line, $subtitle, 0, 'L', false, 1, $canvas->margin);
         $pdf->Ln(3);
     }
 
@@ -115,75 +121,58 @@ final class pdf_story_page {
      * A titled block of sentences.
      *
      * @param \pdf $pdf Target document.
+     * @param pdf_canvas $canvas Page measures.
      * @param string $title Block title.
      * @param story_point[] $points Sentences.
      * @param theme_palette $palette Theme colours.
      * @return void
      */
-    private static function block(\pdf $pdf, string $title, array $points, theme_palette $palette): void {
-        self::ensure_room($pdf, 20.0);
-        self::title($pdf, $title, $palette);
+    private static function block(\pdf $pdf, pdf_canvas $canvas, string $title, array $points, theme_palette $palette): void {
+        pdf_blocks::chapter_title($pdf, $canvas, $palette, $title, self::BLOCK_ROOM_MM);
         foreach ($points as $point) {
-            self::ensure_room($pdf, self::LINE_MM * 2);
-            self::sentence($pdf, $point);
+            $canvas->ensure_room($pdf, $canvas->line * 2);
+            self::sentence($pdf, $canvas, $point);
         }
-        $pdf->Ln(3);
-    }
-
-    /**
-     * A block title in the theme colour, underlined.
-     *
-     * @param \pdf $pdf Target document.
-     * @param string $title Title.
-     * @param theme_palette $palette Theme colours.
-     * @return void
-     */
-    private static function title(\pdf $pdf, string $title, theme_palette $palette): void {
-        $pdf->SetFont('freesans', 'B', 12);
-        $pdf->SetTextColor(...$palette->title_rgb());
-        $pdf->Cell(0, 7, $title, 0, 1, 'L');
-        $pdf->SetDrawColor(...$palette->title_rgb());
-        $y = $pdf->GetY();
-        $left = $pdf->getMargins()['left'];
-        $pdf->Line($left, $y, $left + self::WIDTH_MM, $y);
-        $pdf->SetDrawColor(0, 0, 0);
-        $pdf->Ln(2);
+        $pdf->Ln(1);
     }
 
     /**
      * One sentence: a bullet, its figure in bold (when it has one), then its text.
      *
      * @param \pdf $pdf Target document.
+     * @param pdf_canvas $canvas Page measures.
      * @param story_point $point Sentence.
      * @return void
      */
-    private static function sentence(\pdf $pdf, story_point $point): void {
+    private static function sentence(\pdf $pdf, pdf_canvas $canvas, story_point $point): void {
+        $pdf->SetX($canvas->margin);
         $pdf->SetTextColor(...pdf_cell_colors::TEXT);
         $pdf->SetFont('freesans', '', 10);
-        $pdf->Write(self::LINE_MM, '•  ');
+        $pdf->Write($canvas->line, '•  ');
         if ($point->figure !== '') {
             $pdf->SetFont('freesans', 'B', 10);
-            $pdf->Write(self::LINE_MM, $point->figure . ' ');
+            $pdf->Write($canvas->line, $point->figure . ' ');
             $pdf->SetFont('freesans', '', 10);
         }
-        $pdf->Write(self::LINE_MM, $point->text);
-        $pdf->Ln(self::LINE_MM + 1);
+        $pdf->Write($canvas->line, $point->text);
+        $pdf->Ln($canvas->line + 1);
     }
 
     /**
      * The report details at the foot of the page, or on the next page when they do not fit.
      *
      * @param \pdf $pdf Target document.
+     * @param pdf_canvas $canvas Page measures.
      * @param document $document Owning document.
      * @param theme_palette $palette Theme colours.
      * @return void
      */
-    private static function report_details(\pdf $pdf, document $document, theme_palette $palette): void {
+    private static function report_details(\pdf $pdf, pdf_canvas $canvas, document $document, theme_palette $palette): void {
         $lines = array_map(fn(array $line): string => $line['label'] . ': ' . $line['value'], $document->headerlines);
         $pdf->SetFont('freesans', '', 8);
-        $needed = 10.0 + self::lines_height($pdf, $lines);
-        self::ensure_room($pdf, $needed);
-        $bottom = $pdf->getPageHeight() - self::BOTTOM_MM;
+        $needed = 10.0 + self::lines_height($pdf, $canvas, $lines);
+        $canvas->ensure_room($pdf, $needed);
+        $bottom = $pdf->getPageHeight() - $canvas->bottom;
         $pdf->SetY(max($pdf->GetY(), $bottom - $needed));
         $pdf->SetFont('freesans', 'B', 10);
         $pdf->SetTextColor(...$palette->title_rgb());
@@ -191,7 +180,7 @@ final class pdf_story_page {
         $pdf->SetFont('freesans', '', 8);
         $pdf->SetTextColor(...self::MUTED);
         foreach ($lines as $line) {
-            $pdf->MultiCell(self::WIDTH_MM, self::DETAIL_LINE_MM, $line, 0, 'L');
+            $pdf->MultiCell($canvas->width, self::DETAIL_LINE_MM, $line, 0, 'L', false, 1, $canvas->margin);
         }
         $pdf->SetTextColor(...pdf_cell_colors::TEXT);
     }
@@ -200,27 +189,15 @@ final class pdf_story_page {
      * Height of the report details, each line wrapped to the page width.
      *
      * @param \pdf $pdf Target document, with the details font set.
+     * @param pdf_canvas $canvas Page measures.
      * @param string[] $lines Lines.
      * @return float
      */
-    private static function lines_height(\pdf $pdf, array $lines): float {
+    private static function lines_height(\pdf $pdf, pdf_canvas $canvas, array $lines): float {
         $height = 0.0;
         foreach ($lines as $line) {
-            $height += $pdf->getNumLines($line, self::WIDTH_MM) * self::DETAIL_LINE_MM;
+            $height += $pdf->getNumLines($line, $canvas->width) * self::DETAIL_LINE_MM;
         }
         return $height;
-    }
-
-    /**
-     * Start a new page when the room left above the footer is less than needed.
-     *
-     * @param \pdf $pdf Target document.
-     * @param float $needed Room needed, in mm.
-     * @return void
-     */
-    private static function ensure_room(\pdf $pdf, float $needed): void {
-        if ($pdf->GetY() + $needed > $pdf->getPageHeight() - self::BOTTOM_MM) {
-            $pdf->AddPage();
-        }
     }
 }

@@ -167,7 +167,11 @@ final class pdf_story_page_visuals_test extends \advanced_testcase {
     }
 
     public function test_compare_summary_table_and_filters_stay_out_of_a_story_pdf(): void {
-        $sections = [$this->table('comparekpi', 'Summary'), $this->table('compare', 'Before-after'), $this->table('filtros', 'Filters')];
+        $sections = [
+            $this->table('comparekpi', 'Summary'),
+            $this->table('compare', 'Before-after'),
+            $this->table('filtros', 'Filters'),
+        ];
 
         $bytes = $this->write($this->full_story([]), $sections);
 

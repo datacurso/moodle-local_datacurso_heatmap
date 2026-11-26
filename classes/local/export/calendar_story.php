@@ -60,9 +60,13 @@ final class calendar_story {
         $daynames = array_column($ctx['rows'] ?? [], 'dayname');
         $overview = [self::peak_sentence($peak, (string) ($daynames[$peak['row']] ?? ''))];
         $singleday = count($grid) === 1;
-        $busiestday = self::busiest_trend_day($rawtrend);
+        $trenddays = self::trend_days($rawtrend);
+        $busiestday = self::busiest_trend_day($trenddays);
         // A one-day period has no "busiest day": the busiest-hour sentence already names it.
-        if ($busiestday !== null && !$singleday) {
+        if ($singleday) {
+            $busiestday = null;
+        }
+        if ($busiestday !== null) {
             $date = narrative::date(self::timestamp($busiestday['date']));
             $text = get_string(self::plural('peakday', $busiestday['count']), tab_story::COMPONENT, $date);
             $overview[] = new story_point($text, (string) $busiestday['count']);
@@ -83,7 +87,12 @@ final class calendar_story {
                 'count' => $quiet['count'],
             ]));
         }
-        return new story($heading, $overview, $details);
+        $tail = calendar_story_visuals::quiet_sentence($trenddays);
+        if ($tail !== null) {
+            $details[] = new story_point($tail);
+        }
+        $visuals = calendar_story_visuals::build($grid, $trenddays, $busiestday, $idle);
+        return new story($heading, $overview, $details, false, ...$visuals);
     }
 
     /**
@@ -137,17 +146,29 @@ final class calendar_story {
     }
 
     /**
-     * The day of the daily trend with the most active students; the earliest wins a tie.
+     * The days of a usable daily trend, oldest first; none without a trend, when it is not
+     * available or below the privacy floor.
      *
      * @param ?array $rawtrend Raw daily trend, or null.
-     * @return ?array{date: string, count: int} Null without a usable trend or any activity.
+     * @return array List of {date, count}.
      */
-    private static function busiest_trend_day(?array $rawtrend): ?array {
+    private static function trend_days(?array $rawtrend): array {
         if ($rawtrend === null || empty($rawtrend['available']) || !empty($rawtrend['suppressed'])) {
-            return null;
+            return [];
         }
+        $days = $rawtrend['days'] ?? [];
+        return array_values($days);
+    }
+
+    /**
+     * The day of the daily trend with the most active students; the earliest wins a tie.
+     *
+     * @param array $days Trend days, each {date, count}.
+     * @return ?array{date: string, count: int} Null without any activity.
+     */
+    private static function busiest_trend_day(array $days): ?array {
         $best = null;
-        foreach (($rawtrend['days'] ?? []) as $day) {
+        foreach ($days as $day) {
             $count = (int) $day['count'];
             if ($count > 0 && ($best === null || $count > $best['count'])) {
                 $best = ['date' => (string) $day['date'], 'count' => $count];
@@ -200,7 +221,7 @@ final class calendar_story {
      * @param array $grid Raw grid rows.
      * @return int[] Keyed by hour.
      */
-    private static function hour_totals(array $grid): array {
+    public static function hour_totals(array $grid): array {
         $totals = array_fill(0, 24, 0);
         foreach ($grid as $row) {
             $totals = self::add_cells($totals, $row['cells'] ?? []);
@@ -289,7 +310,7 @@ final class calendar_story {
      * @param string $date Date.
      * @return int
      */
-    private static function timestamp(string $date): int {
+    public static function timestamp(string $date): int {
         $parts = array_map('intval', explode('-', $date));
         return make_timestamp($parts[0], $parts[1], $parts[2]);
     }

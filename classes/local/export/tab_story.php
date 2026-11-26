@@ -18,7 +18,8 @@ namespace local_datacurso_heatmap\local\export;
 
 /**
  * Builds the story of each course tab for its PDF from the context the tab already computed for
- * its table: no database query, no current user, no clock, no student names.
+ * its table: no current user, no clock, no student names. The only read is the activity type of
+ * a card's course module, for its icon.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -101,5 +102,43 @@ final class tab_story {
         $kept = array_slice($points, 0, self::MAX_DETAILS);
         $kept[] = new story_point(get_string('export:story:more', self::COMPONENT, $rest));
         return $kept;
+    }
+
+    /**
+     * One of the three closing cards of a tab: its heading, its sentence and its tone. A good or
+     * worrying sentence takes its tone only when it was found; a fallback sentence stays neutral.
+     *
+     * @param string $part 'good', 'worry' or 'step'.
+     * @param string $text Sentence.
+     * @param bool $found Whether the sentence tells something found, not a fallback.
+     * @return story_figure
+     */
+    public static function closing_card(string $part, string $text, bool $found): story_figure {
+        $heading = get_string('story:closing:heading:' . $part, self::COMPONENT);
+        $tone = story_figure::NEUTRAL;
+        if ($found && $part === 'good') {
+            $tone = story_figure::GOOD;
+        }
+        if ($found && $part === 'worry') {
+            $tone = story_figure::WORRY;
+        }
+        return new story_figure($heading, $text, $tone);
+    }
+
+    /**
+     * The module name of a course module, for its card's icon; '' when there is none.
+     *
+     * @param mixed $cmid Course module id, or null.
+     * @return string
+     */
+    public static function modname($cmid): string {
+        if (empty($cmid)) {
+            return '';
+        }
+        $cm = get_coursemodule_from_id('', (int) $cmid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return '';
+        }
+        return (string) $cm->modname;
     }
 }
