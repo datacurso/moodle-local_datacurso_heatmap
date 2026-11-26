@@ -34,7 +34,7 @@ Feature: The heatmap is available only in the selected courses
     And I log in as "admin"
     And I navigate to "Plugins > Local plugins > DataCurso Heatmap" in site administration
     And I should see "Available only in 1 selected course."
-    And I should see "Hidden in the categories: Category A."
+    And I should see "Hidden in the category: Category A."
     And I should see "Individual course rules take priority over category rules."
     And I log out
     When I am on the "Course 1" course page logged in as "teacher1"

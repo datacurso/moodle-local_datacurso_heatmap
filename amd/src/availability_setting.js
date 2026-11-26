@@ -38,7 +38,8 @@ import Selectors from 'local_datacurso_heatmap/local/availability_setting/select
 
 /** @var {string[]} Summary line template keys, in the order describe() may emit them. */
 const SUMMARY_KEYS = ['all', 'course_hide', 'course_only', 'course_hide_one', 'course_only_one', 'course_hide_none',
-    'course_only_none', 'category_hide', 'category_only', 'category_hide_none', 'category_only_none',
+    'course_only_none', 'category_hide', 'category_only', 'category_hide_one', 'category_only_one', 'category_hide_none',
+    'category_only_none',
     'override', 'rest_on', 'rest_off', 'andmore'];
 
 /**
@@ -106,7 +107,8 @@ export const describe = (state, strings) => {
     if (categoryrestricted && labels.length === 0) {
         lines.push(templates[`category_${category.mode}_none`] || '');
     } else if (categoryrestricted) {
-        const key = category.mode === 'hide' ? 'category_hide' : 'category_only';
+        // One category reads in the singular ("in the category: X"), like summary_lines().
+        const key = (category.mode === 'hide' ? 'category_hide' : 'category_only') + (labels.length === 1 ? '_one' : '');
         const shown = labels.slice(0, 5);
         const more = labels.length - shown.length;
         let list = shown.join(', ');

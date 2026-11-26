@@ -57,6 +57,6 @@ final class admin_setting_availability_summary_test extends \advanced_testcase {
         $setting = new setting_availability_summary('local_datacurso_heatmap/availabilitysummary', 'Summary');
         $html = $setting->output_html(null);
 
-        $this->assertStringContainsString('Hidden in the categories: Faculty / Category A.', $html);
+        $this->assertStringContainsString('Hidden in the category: Faculty / Category A.', $html);
     }
 }

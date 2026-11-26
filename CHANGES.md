@@ -59,6 +59,7 @@
 
 ### Fixed
 
+- Plugin settings: with one category chosen the availability summary reads in the singular ("Hidden in the category: X"), and the duration range error says "1 minute" instead of "1 minutes"
 - Downloads: every Excel column and header wraps its text; nested activities use Excel's own indent instead of leading spaces; the course story Excel of a period without activity has only the "no data" sentence, and its PDF prints that sentence once; a single day reads "On 4 November 2026" in the course story; the hourly activity download of a single day has no trend table; the findings PDF counts only the period's findings in "the other N findings"; activities without measured time show "—" in the before/after view and its downloads instead of "0 minutes"
 - Institutional view: the sort and page links of its tables stay on the view of the same category (also opened in a new tab or without JavaScript); a category that does not exist shows Moodle's error page with a way back (404) instead of an exception; the site level offers Report Builder's own download of the subcategory table; Excel table headers use the theme colour of the PDF headers, and the Excel reach cell displays like the card ("80,0 %")
 - Every percentage of the report is written the same way on screen, in the PDF and in the Excel text, in the user's language ("95 %", "+125 %" and a decimal comma in Spanish), and the Excel percent cells display the same way

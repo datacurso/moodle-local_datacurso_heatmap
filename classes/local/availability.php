@@ -279,7 +279,9 @@ final class availability {
             if ($more > 0) {
                 $list .= ' ' . get_string('setting:availability:summary:andmore', 'local_datacurso_heatmap', $more);
             }
-            $lines[] = ['key' => 'category_' . $rules['kmode'], 'a' => [$list]];
+            // One category reads in the singular ("in the category: X").
+            $suffix = count($labels) === 1 ? '_one' : '';
+            $lines[] = ['key' => 'category_' . $rules['kmode'] . $suffix, 'a' => [$list]];
         }
 
         if ($rules['cmode'] !== 'all' && $rules['kmode'] !== 'all') {
