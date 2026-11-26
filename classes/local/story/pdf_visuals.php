@@ -86,7 +86,8 @@ final class pdf_visuals {
             $text = '▼ ' . $change . '%';
         }
         $boxes = [[$text, get_string('story:fig:change', 'local_datacurso_heatmap')]];
-        self::boxes($pdf, $boxes, $colour, $colour);
+        // The bold FreeSans has no ▲ / ▼ glyph (it prints a box with a question mark); the regular one has.
+        self::boxes($pdf, $boxes, $colour, $colour, '');
     }
 
     /**
@@ -96,9 +97,16 @@ final class pdf_visuals {
      * @param array $boxes List of [value, caption].
      * @param int[] $valuecolour RGB of the values.
      * @param int[] $bordercolour RGB of the borders.
+     * @param string $valuestyle Font style of the values ('B' bold, '' regular).
      * @return void
      */
-    private static function boxes(\pdf $pdf, array $boxes, array $valuecolour, array $bordercolour): void {
+    private static function boxes(
+        \pdf $pdf,
+        array $boxes,
+        array $valuecolour,
+        array $bordercolour,
+        string $valuestyle = 'B'
+    ): void {
         pdf_writer::ensure_room($pdf, self::BOX_MM + 4);
         $gap = 4.0;
         $width = (pdf_writer::WIDTH_MM - $gap * 2) / 3;
@@ -108,7 +116,7 @@ final class pdf_visuals {
             $pdf->SetDrawColor(...$bordercolour);
             $pdf->RoundedRect($x, $y, $width, self::BOX_MM, 2, '1111', 'D');
             $pdf->SetTextColor(...$valuecolour);
-            $pdf->SetFont('freesans', 'B', 18);
+            $pdf->SetFont('freesans', $valuestyle, 18);
             $pdf->SetXY($x, $y + 3);
             $pdf->Cell($width, 10, $value, 0, 0, 'C');
             $pdf->SetTextColor(...pdf_cell_colors::MUTED);
