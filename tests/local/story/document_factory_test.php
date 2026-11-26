@@ -160,11 +160,11 @@ final class document_factory_test extends \advanced_testcase {
             $column = $this->column_a($sheet);
             $row = array_search(get_string('story:fig:change', 'local_datacurso_heatmap'), $column, true) + 1;
 
-            $percent = get_string('inst:percent', 'local_datacurso_heatmap', abs($change));
+            $percent = \local_datacurso_heatmap\local\percent::format(abs($change));
             $this->assertSame($prefix . $percent . ' (107)', $sheet->getCell('B' . $row)->getValue());
             $this->assertSame($prefix . $percent, narrative::change_text($change));
         }
-        $this->assertSame(get_string('inst:percent', 'local_datacurso_heatmap', 0), narrative::change_text(0));
+        $this->assertSame(\local_datacurso_heatmap\local\percent::format(0), narrative::change_text(0));
     }
 
     public function test_a_name_that_looks_like_a_formula_stays_text(): void {

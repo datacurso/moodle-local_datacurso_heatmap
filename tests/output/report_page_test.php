@@ -728,7 +728,7 @@ final class report_page_test extends \advanced_testcase {
         $this->assertSame(implode(' · ', [
             get_string('detail:chapterreadersone', 'local_datacurso_heatmap'),
             get_string('detail:chaptertime', 'local_datacurso_heatmap', $duration),
-            get_string('detail:chapterscroll', 'local_datacurso_heatmap', 80),
+            get_string('detail:chapterscroll', 'local_datacurso_heatmap', \local_datacurso_heatmap\local\percent::format(80)),
         ]), $bookdetail['chapters'][0]['text']);
         $this->assertSame(get_string('detail:chapternotread', 'local_datacurso_heatmap'), $bookdetail['chapters'][1]['text']);
         $this->assertFalse($details[$page->name]['haschapters']);

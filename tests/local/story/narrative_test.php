@@ -181,7 +181,7 @@ final class narrative_test extends \advanced_testcase {
         $book = ['type' => 'book'] + $page;
         $file = ['type' => 'resource'] + $page;
 
-        $reading = get_string('story:activity:scroll', 'local_datacurso_heatmap', 69);
+        $reading = get_string('story:activity:scroll', 'local_datacurso_heatmap', \local_datacurso_heatmap\local\percent::format(69));
         $this->assertStringNotContainsString($reading, activity_sentences::evidence($quiz, 14));
         $this->assertStringContainsString($reading, activity_sentences::evidence($page, 14));
         $this->assertStringContainsString($reading, activity_sentences::evidence($book, 14));

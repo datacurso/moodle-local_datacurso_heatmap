@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\export\cell;
 use local_datacurso_heatmap\local\export\document;
 use local_datacurso_heatmap\local\export\section;
 use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\percent;
 
 /**
  * The course story as a neutral export document for the plain, one-sheet Excel of
@@ -113,7 +114,8 @@ final class document_factory {
             cell::text((string) $activity['name']),
             cell::text($type),
             cell::number((string) $activity['reachcount'], (float) $activity['reachcount']),
-            cell::heat($activity['reachpct'] . '% · ' . $word, $activity['reachpct'] / 100, $level, '0%'),
+            cell::heat(percent::format((float) $activity['reachpct']) . ' · ' . $word, $activity['reachpct'] / 100, $level,
+                percent::excel_format()),
             cell::text($word),
             cell::number((string) $activity['views'], (float) $activity['views']),
             self::time_cell($activity['avgtimeseconds']),
@@ -160,7 +162,7 @@ final class document_factory {
         if ($pct === null || !activity_sentences::reads($type)) {
             return cell::nodata(self::NODATA);
         }
-        return cell::number($pct . '%', $pct / 100, '0%');
+        return cell::number(percent::format($pct), $pct / 100, percent::excel_format());
     }
 
     /**

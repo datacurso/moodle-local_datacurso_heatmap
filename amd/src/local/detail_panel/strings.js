@@ -29,6 +29,7 @@ import {getStrings} from 'core/str';
 /** @var {Object<string, string>} String identifiers keyed by the name the panel uses. */
 const KEYS = {
     nodata: 'nodata',
+    percent: 'percent',
     reachlabel: 'detail:reachlabel',
     reachsub: 'detail:reachsub',
     avgtimelabel: 'detail:avgtimelabel',

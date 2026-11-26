@@ -40,6 +40,13 @@ final class digest {
     /** @var string Plugin component. */
     public const COMPONENT = 'local_datacurso_heatmap';
 
+    /** @var string[] Finding types whose value is a percentage. */
+    private const PERCENT_VALUE_TYPES = [findings::TYPE_COLD_ACTIVITY, findings::TYPE_MATERIAL_SKIPPED,
+        findings::TYPE_SECTION_DROP, findings::TYPE_SHALLOW_READ, findings::TYPE_TREND];
+
+    /** @var string[] Finding types whose baseline is a percentage. */
+    private const PERCENT_BASELINE_TYPES = [findings::TYPE_SECTION_DROP, findings::TYPE_TREND];
+
     /** @var string Message provider name (db/messages.php). */
     public const PROVIDER = 'weeklydigest';
 
@@ -454,11 +461,15 @@ final class digest {
      */
     private static function line_args(array $finding, \course_modinfo $modinfo): \stdClass {
         $duration = $finding['type'] === findings::TYPE_COHORT_GAP;
-        return (object) [
-            'name' => self::target_name($finding, $modinfo),
-            'value' => self::format_number((float) $finding['value'], $duration),
-            'baseline' => self::format_number((float) $finding['baseline'], $duration),
-        ];
+        $value = self::format_number((float) $finding['value'], $duration);
+        $baseline = self::format_number((float) $finding['baseline'], $duration);
+        if (in_array($finding['type'], self::PERCENT_VALUE_TYPES, true)) {
+            $value = percent::format((float) $finding['value']);
+        }
+        if (in_array($finding['type'], self::PERCENT_BASELINE_TYPES, true)) {
+            $baseline = percent::format((float) $finding['baseline']);
+        }
+        return (object) ['name' => self::target_name($finding, $modinfo), 'value' => $value, 'baseline' => $baseline];
     }
 
     /**

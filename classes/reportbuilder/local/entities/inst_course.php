@@ -30,6 +30,7 @@ use local_datacurso_heatmap\local\institutional\course_list;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\output\institutional_page;
+use local_datacurso_heatmap\local\percent;
 
 /**
  * A course of the institutional view, with its last-30-days institutional row.
@@ -302,7 +303,7 @@ final class inst_course extends base {
         if ($figure === 'cold') {
             return (string) $course['coldcount'];
         }
-        $text = get_string('inst:percent', 'local_datacurso_heatmap', format_float($course['reachpct'], 1));
+        $text = percent::format((float) $course['reachpct'], 1);
         if ($this->downloading) {
             return $text;
         }

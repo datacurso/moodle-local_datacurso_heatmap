@@ -19,6 +19,7 @@ namespace local_datacurso_heatmap\local\story;
 use local_datacurso_heatmap\local\export\pdf_cell_colors;
 use local_datacurso_heatmap\local\export\theme_palette;
 use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\percent;
 
 /**
  * The drawings of the story PDF that are not activity cards: the big numbers, the change against
@@ -243,7 +244,7 @@ final class pdf_visuals {
         $colours = pdf_cell_colors::for_level((int) $section['level']);
         $pdf->SetFillColor(...$colours['fg']);
         $pdf->Rect($left + 63, $y + 1.5, $track * (int) $section['reachpct'] / 100, 4, 'F');
-        $label = $section['reachcount'] . '/' . $population . ' (' . $section['reachpct'] . '%) · '
+        $label = $section['reachcount'] . '/' . $population . ' (' . percent::format((float) $section['reachpct']) . ') · '
             . narrative::level_word((int) $section['level']);
         $pdf->SetXY($left + 135, $y);
         $pdf->Cell(45, self::SECTION_ROW_MM, $label, 0, 1, 'L');

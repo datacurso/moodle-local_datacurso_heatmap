@@ -22,6 +22,7 @@ use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\course_map;
 use local_datacurso_heatmap\local\intervention;
 use local_datacurso_heatmap\local\names;
+use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
@@ -1145,9 +1146,9 @@ final class report_page implements \renderable, \templatable {
     private static function reach_change(float $before, float $after): array {
         $points = (int) round($after - $before);
         $signed = fn(int $value): string => $value > 0 ? '+' . $value : ($value < 0 ? '−' . abs($value) : '0');
-        $a = (object) ['before' => (int) round($before), 'after' => (int) round($after), 'points' => $signed($points)];
+        $a = (object) ['before' => percent::format($before), 'after' => percent::format($after), 'points' => $signed($points)];
         if ($before > 0) {
-            $a->relative = $signed((int) round(($after - $before) / $before * 100));
+            $a->relative = percent::signed(($after - $before) / $before * 100);
             $display = get_string('compare:change', 'local_datacurso_heatmap', $a);
         } else {
             $display = get_string('compare:changenorelative', 'local_datacurso_heatmap', $a);
@@ -1497,7 +1498,7 @@ final class report_page implements \renderable, \templatable {
         $reach = (int) ($row['reach'] ?? 0);
         $pct = (int) round(report::reach_share($reach, $population));
         $reachtext = get_string('detail:reach', 'local_datacurso_heatmap', (object) [
-            'pct' => $pct, 'reach' => $reach, 'population' => $population,
+            'pct' => percent::format($pct), 'reach' => $reach, 'population' => $population,
         ]);
 
         // The metric-card grid's headline
@@ -1734,7 +1735,7 @@ final class report_page implements \renderable, \templatable {
         }
         if ((int) ($figures['scrollreach'] ?? 0) > 0) {
             $scroll = (int) max(0, min(100, round((float) $figures['scroll'])));
-            $parts[] = get_string('detail:chapterscroll', 'local_datacurso_heatmap', $scroll);
+            $parts[] = get_string('detail:chapterscroll', 'local_datacurso_heatmap', percent::format($scroll));
         }
         return implode(' · ', $parts);
     }
@@ -1821,7 +1822,7 @@ final class report_page implements \renderable, \templatable {
                 return [$value, report::format_duration((int) round($value))];
             case 'scroll':
                 $value = (float) $row['scroll'];
-                return [$value, format_float($value, 0) . '%'];
+                return [$value, percent::format($value)];
             case 'frustracion':
                 // Fixed thresholds need a fixed UNIT: `row['frustration']`
                 // is a raw SUM of rage/dead-clicks across every student who touched this cm
@@ -1841,7 +1842,7 @@ final class report_page implements \renderable, \templatable {
                 $reach = (int) ($row['reach'] ?? 0);
                 $pct = round(report::reach_share($reach, $population));
                 $display = get_string('alcancedisplay', 'local_datacurso_heatmap', (object) [
-                    'pct' => $pct,
+                    'pct' => percent::format($pct),
                     'reach' => $reach,
                     'population' => $population,
                 ]);

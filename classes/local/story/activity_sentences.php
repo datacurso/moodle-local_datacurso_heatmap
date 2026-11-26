@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\local\story;
 
 use local_datacurso_heatmap\local\report;
+use local_datacurso_heatmap\local\percent;
 
 /**
  * The sentences about single activities of the course story: the evidence of a star ("13 of 14
@@ -112,7 +113,7 @@ final class activity_sentences {
         $pieces = [get_string('story:activity:reach', self::COMPONENT, (object) [
             'count' => $activity['reachcount'],
             'population' => $population,
-            'pct' => $activity['reachpct'],
+            'pct' => percent::format((float) $activity['reachpct']),
         ])];
         if ($activity['avgtimeseconds'] !== null) {
             $duration = report::format_duration((int) $activity['avgtimeseconds']);
@@ -120,7 +121,7 @@ final class activity_sentences {
         }
         $type = $activity['type'] ?? '';
         if (self::reads((string) $type) && $activity['scrollpct'] !== null) {
-            $pieces[] = get_string('story:activity:scroll', self::COMPONENT, $activity['scrollpct']);
+            $pieces[] = get_string('story:activity:scroll', self::COMPONENT, percent::format((float) $activity['scrollpct']));
         }
         return implode(self::SEPARATOR, $pieces);
     }
