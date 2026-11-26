@@ -15,7 +15,7 @@
 
 /**
  * Course/category availability admin settings (design: Course/category availability): toggles the
- * `.is-selected` state and the picker's `hidden` attribute when a mode radio changes, and
+ * picker's `hidden` attribute when the mode select changes (the consent scope setting too), and
  * re-renders the "current effect" summary client-side so it always matches what a fresh page load
  * with the same state would render server-side (design: "Live summary parity").
  *
@@ -26,7 +26,7 @@
  * `$PAGE->requires->js_call_amd('core/form-autocomplete', 'enhance', [...])`
  * (classes/admin/setting_availability.php) -- that call fires a native 'change' event on the
  * original `<select>` whenever its selection changes, which this module's own delegated 'change'
- * listener (bound on each card, not on the select directly) already picks up.
+ * listener (bound on each setting's wrapper, not on the select directly) already picks up.
  *
  * @module     local_datacurso_heatmap/availability_setting
  * @copyright  2026 DataCurso
@@ -34,6 +34,7 @@
  */
 
 import {getStrings} from 'core/str';
+import Selectors from 'local_datacurso_heatmap/local/availability_setting/selectors';
 
 /** @var {string[]} Summary line template keys, in the order describe() may emit them. */
 const SUMMARY_KEYS = ['all', 'course_hide', 'course_only', 'category_hide', 'category_only', 'override',
@@ -123,26 +124,38 @@ export const describe = (state, strings) => {
 };
 
 /**
+ * The mode chosen in a setting's select, or its closed mode when there is no select.
+ *
+ * @param {Element} card A `[data-region="dchm-availability-card"]` wrapper.
+ * @return {string} The selected value.
+ */
+const selectedMode = card => {
+    const select = card.querySelector(Selectors.modeselect);
+    if (select && select.value) {
+        return select.value;
+    }
+    return (card.dataset && card.dataset.closedmode) || 'all';
+};
+
+/**
  * Read the live DOM state of every `[data-region="dchm-availability-card"]` on the page.
  *
  * @param {Document|Element} root Node to search under (normally `document`).
- * @return {Object<string, {mode: string, count: number, labels: string[]}>} Keyed by each card's
- *         `data-kind` ('course'/'category').
+ * @return {Object<string, {mode: string, count: number, labels: string[]}>} Keyed by each setting's
+ *         `data-kind` ('course'/'category'/'consentscope').
  */
 export const readState = root => {
     const state = {};
     if (!root || typeof root.querySelectorAll !== 'function') {
         return state;
     }
-    Array.from(root.querySelectorAll('[data-region="dchm-availability-card"]')).forEach(card => {
+    Array.from(root.querySelectorAll(Selectors.regions.card)).forEach(card => {
         const kind = card.dataset && card.dataset.kind;
         if (!kind) {
             return;
         }
-        const radios = Array.from(card.querySelectorAll('input[type="radio"]'));
-        const checked = radios.find(radio => radio.checked);
-        const mode = checked ? checked.value : 'all';
-        const select = card.querySelector('select');
+        const mode = selectedMode(card);
+        const select = card.querySelector(Selectors.pickerselect);
         const selected = select ? Array.from(select.selectedOptions || []) : [];
         state[kind] = {
             mode,
@@ -154,16 +167,31 @@ export const readState = root => {
 };
 
 /**
- * Initialise the availability cards, the consent scope card and the summary panel. The summary
- * only describes the 'course' and 'category' cards.
+ * Show or hide a setting's pickers for its selected mode.
  *
- * @return {Promise<void>} Resolves once the summary texts are loaded and the cards wired.
+ * @param {Element} card A `[data-region="dchm-availability-card"]` wrapper.
+ */
+const syncPickers = card => {
+    // The consent scope setting names the value that hides its pickers; the availability settings
+    // hide theirs under "all".
+    const closedmode = (card.dataset && card.dataset.closedmode) || 'all';
+    const mode = selectedMode(card);
+    Array.from(card.querySelectorAll(Selectors.regions.picker)).forEach(picker => {
+        picker.hidden = mode === closedmode;
+    });
+};
+
+/**
+ * Initialise the availability settings, the consent scope setting and the current effect. The
+ * current effect only describes the 'course' and 'category' settings.
+ *
+ * @return {Promise<void>} Resolves once the summary texts are loaded and the settings wired.
  */
 export const init = async() => {
     if (document.body && document.body.dataset.availabilityInitialised) {
         return;
     }
-    const cards = Array.from(document.querySelectorAll('[data-region="dchm-availability-card"]'));
+    const cards = Array.from(document.querySelectorAll(Selectors.regions.card));
     if (!cards.length) {
         return;
     }
@@ -171,9 +199,9 @@ export const init = async() => {
         document.body.dataset.availabilityInitialised = '1';
     }
 
-    // The cards react at once; the summary waits for its texts.
+    // The pickers react at once; the summary waits for its texts.
     let strings = null;
-    const summary = document.querySelector('[data-region="dchm-availability-summary"]');
+    const summary = document.querySelector(Selectors.regions.summary);
 
     const render = () => {
         if (!summary || !strings) {
@@ -188,27 +216,10 @@ export const init = async() => {
         });
     };
 
-    const syncCard = card => {
-        const optioncards = Array.from(card.querySelectorAll('[data-region="dchm-availability-optioncard"]'));
-        optioncards.forEach(optioncard => {
-            const radio = optioncard.querySelector('input[type="radio"]');
-            optioncard.classList.toggle('is-selected', !!(radio && radio.checked));
-        });
-        const radios = Array.from(card.querySelectorAll('input[type="radio"]'));
-        const checked = radios.find(radio => radio.checked);
-        // The consent scope card (setting_consent_scope.mustache) names the option that hides its
-        // pickers; the availability cards hide theirs under "all".
-        const closedmode = (card.dataset && card.dataset.closedmode) || 'all';
-        const mode = checked ? checked.value : closedmode;
-        Array.from(card.querySelectorAll('[data-region="dchm-availability-picker"]')).forEach(picker => {
-            picker.hidden = mode === closedmode;
-        });
-    };
-
     cards.forEach(card => {
-        syncCard(card);
+        syncPickers(card);
         card.addEventListener('change', () => {
-            syncCard(card);
+            syncPickers(card);
             render();
         });
     });

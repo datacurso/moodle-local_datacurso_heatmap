@@ -55,21 +55,17 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
 }
 
 /** Minimal stub element supporting the subset of the DOM API availability_setting.js relies on. */
-function makeRadio(mode, checked) {
-    return {type: 'radio', value: mode, checked};
-}
-
 function makeOption(text) {
     return {text};
 }
 
-function makeCard(kind, {mode = 'all', options = [], modes = ['all', 'hide', 'only'], closedmode, pickers = 1} = {}) {
+/**
+ * A stub setting: the mode select (core template, inside data-region="dchm-availability-mode") and
+ * one or more pickers whose selects hold the chosen courses or categories.
+ */
+function makeCard(kind, {mode = 'all', options = [], closedmode, pickers = 1} = {}) {
     const listeners = {};
-    const radios = modes.map(m => makeRadio(m, m === mode));
-    const optioncards = radios.map(radio => ({
-        classList: {_selected: false, toggle(name, force) { this._selected = force; }},
-        querySelector: sel => (sel.includes('radio') ? radio : null),
-    }));
+    const modeselect = {value: mode};
     const select = {selectedOptions: options.map(makeOption)};
     const pickerlist = Array.from({length: pickers}, () => ({hidden: mode === (closedmode || 'all')}));
     const picker = pickerlist[0];
@@ -78,28 +74,25 @@ function makeCard(kind, {mode = 'all', options = [], modes = ['all', 'hide', 'on
         addEventListener(evt, fn) { listeners[evt] = [...(listeners[evt] || []), fn]; },
         fire(evt) { (listeners[evt] || []).forEach(fn => fn()); },
         querySelectorAll(sel) {
-            if (sel.includes('optioncard')) {
-                return optioncards;
+            if (sel.includes('radio') || sel.includes('optioncard')) {
+                throw new Error('the settings have no radio cards any more: ' + sel);
             }
-            if (sel.includes('radio')) {
-                return radios;
-            }
-            if (sel.includes('picker')) {
+            if (sel.includes('dchm-availability-picker')) {
                 return pickerlist;
             }
             return [];
         },
         querySelector(sel) {
-            if (sel === 'select') {
-                return select;
+            if (sel === '[data-region="dchm-availability-mode"] select') {
+                return modeselect;
             }
-            if (sel.includes('picker')) {
-                return picker;
+            if (sel === '[data-region="dchm-availability-picker"] select') {
+                return select;
             }
             return null;
         },
     };
-    return {card, radios, optioncards, select, picker, pickerlist};
+    return {card, modeselect, select, picker, pickerlist};
 }
 
 function documentFixture(cards) {
@@ -144,7 +137,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(summary._children[0].textContent, fixture.strings.all);
     });
 
-    test(`${implementation}: changing a card's mode toggles is-selected and the picker, and re-renders`, async() => {
+    test(`${implementation}: changing the mode select toggles the picker and re-renders`, async() => {
         const courseCard = makeCard('course', {mode: 'all'});
         const categoryCard = makeCard('category', {mode: 'all'});
         const {document: doc, summary} = documentFixture([courseCard, categoryCard]);
@@ -152,38 +145,33 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         await init();
 
         // Simulate the admin switching the course card to "hide" with 2 courses selected.
-        courseCard.radios.forEach(radio => { radio.checked = (radio.value === 'hide'); });
+        courseCard.modeselect.value = 'hide';
         courseCard.select.selectedOptions = [makeOption('Course A'), makeOption('Course B')];
         courseCard.card.fire('change');
 
         assert.equal(courseCard.picker.hidden, false, 'the picker must show once mode is not "all"');
-        assert.equal(
-            courseCard.optioncards[1].classList._selected, true,
-            'the "hide" option card must gain is-selected'
-        );
         assert.equal(summary._children.length, 2);
         assert.equal(summary._children[0].textContent, 'Hidden in 2 selected course(s).');
         assert.equal(summary._children[1].textContent, fixture.strings.rest_on);
     });
 
-    test(`${implementation}: the consent scope card shows both pickers only for "selected"`, async() => {
+    test(`${implementation}: the consent scope shows both pickers only for "selected"`, async() => {
         const courseCard = makeCard('course', {mode: 'all'});
         const scopeCard = makeCard('consentscope', {
-            mode: 'site', modes: ['site', 'selected'], closedmode: 'site', pickers: 2,
+            mode: 'site', closedmode: 'site', pickers: 2,
         });
         const {document: doc, summary} = documentFixture([courseCard, scopeCard]);
         const {init} = load(amd, {document: doc});
         await init();
         assert.deepEqual(scopeCard.pickerlist.map(p => p.hidden), [true, true]);
 
-        scopeCard.radios.forEach(radio => { radio.checked = (radio.value === 'selected'); });
+        scopeCard.modeselect.value = 'selected';
         scopeCard.card.fire('change');
         assert.deepEqual(scopeCard.pickerlist.map(p => p.hidden), [false, false]);
-        assert.equal(scopeCard.optioncards[1].classList._selected, true);
         // The availability summary only describes the availability cards.
         assert.equal(summary._children[0].textContent, fixture.strings.all);
 
-        scopeCard.radios.forEach(radio => { radio.checked = (radio.value === 'site'); });
+        scopeCard.modeselect.value = 'site';
         scopeCard.card.fire('change');
         assert.deepEqual(scopeCard.pickerlist.map(p => p.hidden), [true, true]);
     });
@@ -196,7 +184,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
 
         await init();
         await init();
-        courseCard.radios.forEach(radio => { radio.checked = (radio.value === 'only'); });
+        courseCard.modeselect.value = 'only';
         courseCard.select.selectedOptions = [makeOption('Course A')];
         courseCard.card.fire('change');
 
@@ -214,7 +202,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         await init();
         assert.equal(summary._children[0].textContent, 'El heatmap está disponible en todos los cursos.');
 
-        courseCard.radios.forEach(radio => { radio.checked = (radio.value === 'only'); });
+        courseCard.modeselect.value = 'only';
         courseCard.select.selectedOptions = [makeOption('Course A')];
         courseCard.card.fire('change');
         assert.deepEqual(summary._children.map(li => li.textContent), [

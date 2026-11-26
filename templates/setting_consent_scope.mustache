@@ -17,69 +17,50 @@
 {{!
     @template local_datacurso_heatmap/setting_consent_scope
 
-    Consent scope card, used by classes/admin/setting_consent_scope.php: the whole site or only
-    selected courses and categories. It reuses the availability card's markup and regions, so
-    amd/src/availability_setting.js marks the chosen option and shows both pickers only while
-    "selected" is chosen (data-closedmode names the option that hides them). The pickers keep
-    their values while hidden. Icons are decorative Font Awesome glyphs.
+    Field of the "Where consent is required" setting (classes/admin/setting_consent_scope.php),
+    rendered inside the standard admin row: the core select (whole site or selected courses and
+    categories), then the course and category pickers, shown only for "selected"
+    (data-closedmode names the value that hides them; amd/src/availability_setting.js toggles them).
+    The pickers keep their values while hidden.
+
+    Data attributes required for JS:
+    * data-region="dchm-availability-card", data-kind and data-closedmode on the wrapper.
+    * data-region="dchm-availability-mode" around the select.
+    * data-region="dchm-availability-picker" on the pickers block.
+
+    Context variables required for this template:
+    * fullname string - Setting form name.
+    * select object - Context of core_admin/setting_configselect (id, name, options, readonly).
+    * pickerhidden bool - Whether the pickers start hidden.
+    * courseoptions, categoryoptions array - Each with value, label and selected.
 
     Example context (json):
     {
         "fullname": "s_local_datacurso_heatmap_consentscope",
-        "title": "Where consent is required",
-        "subtitle": "The whole site or only some courses and categories.",
-        "error": "",
-        "options": [
-            {"value": "site", "tone": "ok", "icon": "fa-earth-americas", "checked": true,
-             "title": "Whole site", "desc": "Every course asks for consent."},
-            {"value": "selected", "tone": "only", "icon": "fa-circle-check", "checked": false,
-             "title": "Selected courses and categories", "desc": "Only the courses you choose ask for consent."}
-        ],
+        "select": {
+            "id": "id_s_local_datacurso_heatmap_consentscope",
+            "name": "s_local_datacurso_heatmap_consentscope[scope]",
+            "readonly": false,
+            "options": [
+                {"value": "site", "name": "Whole site", "selected": true},
+                {"value": "selected", "name": "Selected courses and categories", "selected": false}
+            ]
+        },
         "pickerhidden": true,
         "courseoptions": [{"value": 5, "label": "Course 5", "selected": true}],
         "categoryoptions": [{"value": 2, "label": "Category 2", "selected": false}]
     }
 }}
-<div class="local-datacurso-heatmap-availability" data-region="dchm-availability-card" data-kind="consentscope" data-closedmode="site">
-    {{#error}}
-        <div class="alert alert-danger" role="alert">{{error}}</div>
-    {{/error}}
-    <div class="local-datacurso-heatmap-availability-header">
-        <span class="local-datacurso-heatmap-availability-headericon">
-            <i class="fa fa-user-shield" aria-hidden="true"></i>
-        </span>
-        <div class="local-datacurso-heatmap-availability-headertext">
-            <p class="local-datacurso-heatmap-availability-title">{{title}}</p>
-            <p class="local-datacurso-heatmap-availability-subtitle">{{subtitle}}</p>
-        </div>
+<div class="local_datacurso_heatmap-setting_consent_scope" data-region="dchm-availability-card" data-kind="consentscope" data-closedmode="site">
+    <div data-region="dchm-availability-mode">
+        {{#select}}{{> core_admin/setting_configselect}}{{/select}}
     </div>
-    <fieldset class="local-datacurso-heatmap-availability-fieldset">
-        <legend class="local-datacurso-heatmap-availability-legend">
-            {{#str}}setting:consent:scope:legend, local_datacurso_heatmap{{/str}}
-        </legend>
-        {{#options}}
-        <label class="local-datacurso-heatmap-availability-option{{#checked}} is-selected{{/checked}}"
-            data-region="dchm-availability-optioncard">
-            <input type="radio" class="local-datacurso-heatmap-availability-radio"
-                name="{{fullname}}[scope]" value="{{value}}" {{#checked}}checked{{/checked}}>
-            <span class="local-datacurso-heatmap-availability-optionicon" data-tone="{{tone}}">
-                <i class="fa {{icon}}" aria-hidden="true"></i>
-            </span>
-            <span class="local-datacurso-heatmap-availability-optiontext">
-                <span class="local-datacurso-heatmap-availability-optiontitle">{{title}}</span>
-                <span class="local-datacurso-heatmap-availability-optiondesc">{{desc}}</span>
-            </span>
-        </label>
-        {{/options}}
-    </fieldset>
-    <div class="local-datacurso-heatmap-availability-picker" data-region="dchm-availability-picker"
-        {{#pickerhidden}}hidden{{/pickerhidden}}>
-        <div class="local-datacurso-heatmap-availability-pickerfield">
-            <label class="local-datacurso-heatmap-availability-pickerlabel" for="{{fullname}}_courseids">
+    <div class="mt-3" data-region="dchm-availability-picker" {{#pickerhidden}}hidden{{/pickerhidden}}>
+        <div class="mb-3">
+            <label class="d-block" for="{{fullname}}_courseids">
                 {{#str}}setting:consent:scope:courses, local_datacurso_heatmap{{/str}}
             </label>
-            <select id="{{fullname}}_courseids" class="local-datacurso-heatmap-availability-pickerselect"
-                name="{{fullname}}[courseids][]" multiple="multiple"
+            <select id="{{fullname}}_courseids" name="{{fullname}}[courseids][]" multiple="multiple"
                 data-requiredcapabilities="" data-exclude="1" data-limittoenrolled="0"
                 data-includefrontpage="0" data-onlywithcompletion="0">
                 {{#courseoptions}}
@@ -87,19 +68,16 @@
                 {{/courseoptions}}
             </select>
         </div>
-        <div class="local-datacurso-heatmap-availability-pickerfield">
-            <label class="local-datacurso-heatmap-availability-pickerlabel" for="{{fullname}}_categoryids">
+        <div>
+            <label class="d-block" for="{{fullname}}_categoryids">
                 {{#str}}setting:consent:scope:categories, local_datacurso_heatmap{{/str}}
             </label>
-            <select id="{{fullname}}_categoryids" class="local-datacurso-heatmap-availability-pickerselect"
-                name="{{fullname}}[categoryids][]" multiple="multiple">
+            <select id="{{fullname}}_categoryids" name="{{fullname}}[categoryids][]" multiple="multiple">
                 {{#categoryoptions}}
                 <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
                 {{/categoryoptions}}
             </select>
         </div>
-        <p class="local-datacurso-heatmap-availability-pickerhelp">
-            {{#str}}setting:consent:scope:pickerhelp, local_datacurso_heatmap{{/str}}
-        </p>
+        <p class="form-text text-muted mb-0">{{#str}}setting:consent:scope:pickerhelp, local_datacurso_heatmap{{/str}}</p>
     </div>
 </div>

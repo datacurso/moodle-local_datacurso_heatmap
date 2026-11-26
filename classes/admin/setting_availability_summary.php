@@ -26,7 +26,7 @@ use local_datacurso_heatmap\local\availability;
  * Renders the initial server-computed summary lines plus a static list of what disabling a
  * course/category does, and queues `local_datacurso_heatmap/availability_setting`'s `init()`, which
  * re-renders the SAME summary lines client-side (from the SAME localized templates, which the
- * module loads through core/str) whenever the admin changes either card, without a page reload
+ * module loads through core/str) whenever the admin changes either setting, without a page reload
  * (design: "Live summary parity").
  *
  * @package local_datacurso_heatmap
@@ -71,8 +71,8 @@ final class setting_availability_summary extends \admin_setting {
      * The only place {@see availability::describe()} (Batch 1) is called: lazily, at render time.
      *
      * @param mixed $data Ignored (this setting has no stored value).
-     * @param string $query Ignored.
-     * @return string The rendered `<div class="form-item">`.
+     * @param string $query Admin search query, highlighted by core.
+     * @return string HTML.
      */
     public function output_html($data, $query = '') {
         global $OUTPUT, $PAGE;
@@ -89,7 +89,6 @@ final class setting_availability_summary extends \admin_setting {
         );
 
         $context = [
-            'summaryheading' => get_string('setting:availabilitysummary', 'local_datacurso_heatmap'),
             'effectsheading' => get_string('setting:availability:effects:heading', 'local_datacurso_heatmap'),
             'summarylines' => $summarylines,
             'effects' => $effects,
@@ -97,13 +96,12 @@ final class setting_availability_summary extends \admin_setting {
 
         // Idempotent by root/dataset guard inside the module itself (see amd/src/availability_
         // setting.js) -- safe to queue unconditionally even though settings.php also renders the
-        // two setting_availability() cards this same page load.
+        // two setting_availability() rows this same page load.
         $PAGE->requires->js_call_amd('local_datacurso_heatmap/availability_setting', 'init', []);
 
-        return \html_writer::div(
-            $OUTPUT->render_from_template('local_datacurso_heatmap/setting_availability_summary', $context),
-            'form-item local-datacurso-heatmap-availability-summary-setting'
-        );
+        $element = $OUTPUT->render_from_template('local_datacurso_heatmap/setting_availability_summary', $context);
+        // A standard row with no field label: the lines are text, not an input.
+        return format_admin_setting($this, $this->visiblename, $element, '', false, '', null, $query);
     }
 
     /**

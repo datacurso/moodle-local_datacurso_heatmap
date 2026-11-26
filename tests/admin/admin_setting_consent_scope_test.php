@@ -193,7 +193,7 @@ final class admin_setting_consent_scope_test extends \advanced_testcase {
     }
 
     /**
-     * The card shows the two options and both pickers, hidden while the whole site is chosen.
+     * The setting shows the scope select and both pickers, hidden while the whole site is chosen.
      *
      * @return void
      */
@@ -201,7 +201,7 @@ final class admin_setting_consent_scope_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course(['fullname' => 'Selected course']);
 
         $html = $this->setting()->output_html(null);
-        $this->assertStringContainsString('value="site" checked', $html);
+        $this->assertMatchesRegularExpression('/value="site"\s+selected/', $html);
         $this->assertStringContainsString('name="s_local_datacurso_heatmap_consentscope[courseids][]"', $html);
         $this->assertStringContainsString('name="s_local_datacurso_heatmap_consentscope[categoryids][]"', $html);
         $this->assertStringContainsString('data-kind="consentscope" data-closedmode="site"', $html);
@@ -209,6 +209,6 @@ final class admin_setting_consent_scope_test extends \advanced_testcase {
 
         $html = $this->setting()->output_html(['scope' => 'selected', 'courseids' => [$course->id], 'categoryids' => []]);
         $this->assertStringContainsString('Selected course', $html);
-        $this->assertStringContainsString('value="selected" checked', $html);
+        $this->assertMatchesRegularExpression('/value="selected"\s+selected/', $html);
     }
 }

@@ -25,9 +25,9 @@ use local_datacurso_heatmap\local\course_selector;
 /**
  * Where the consent policy applies: the whole site, or only selected courses and categories.
  *
- * One card storing three keys together (`consentscope`, `consentcourseids`, `consentcategoryids`),
+ * One setting storing three keys together (`consentscope`, `consentcourseids`, `consentcategoryids`),
  * so "selected" can never be saved with nothing chosen. It uses the course and category pickers of
- * the availability cards ({@see setting_availability}) and their page script, which shows the
+ * the availability settings ({@see setting_availability}) and their page script, which shows the
  * pickers only while "selected" is chosen.
  *
  * When the save brings more courses under the gate (back to the whole site, or a selection that
@@ -43,8 +43,8 @@ final class setting_consent_scope extends \admin_setting {
      * Constructor.
      *
      * @param string $name Full setting name ('local_datacurso_heatmap/consentscope').
-     * @param string $visiblename Localized card title.
-     * @param string $description Localized card subtitle.
+     * @param string $visiblename Localized setting name.
+     * @param string $description Localized description.
      */
     public function __construct(string $name, string $visiblename, string $description) {
         parent::__construct($name, $visiblename, $description, '');
@@ -168,77 +168,108 @@ final class setting_consent_scope extends \admin_setting {
     }
 
     /**
-     * Render the card: the two options and the course and category pickers.
+     * Render the standard admin row: the scope select (core template) and the two pickers below it.
+     * A failed save's error is shown by {@see format_admin_setting()} itself.
      *
      * @param mixed $data Posted value after a failed save, or the stored/default value.
-     * @param string $query Admin search query (unused).
+     * @param string $query Admin search query, highlighted by core.
      * @return string HTML.
      */
     public function output_html($data, $query = '') {
-        global $DB, $OUTPUT, $PAGE;
+        global $OUTPUT, $PAGE;
 
-        $current = is_array($data) ? $data : ($this->get_setting() ?? $this->get_defaultsetting());
-        $scope = in_array($current['scope'] ?? '', consent::SCOPES, true) ? $current['scope'] : 'site';
-        $courseids = array_values(array_filter(array_map('intval', (array) ($current['courseids'] ?? []))));
-        $categoryids = array_values(array_filter(array_map('intval', (array) ($current['categoryids'] ?? []))));
-
-        $error = '';
-        $errors = admin_get_root()->errors ?? [];
-        if (isset($errors[$this->get_full_name()])) {
-            $error = $errors[$this->get_full_name()]->error ?? (string) $errors[$this->get_full_name()];
+        $current = $data;
+        if (!is_array($current)) {
+            $current = $this->get_setting() ?? $this->get_defaultsetting();
         }
-
-        $options = [];
-        foreach (['site' => ['ok', 'fa-earth-americas'], 'selected' => ['only', 'fa-circle-check']] as $value => [$tone, $icon]) {
-            $options[] = [
-                'value' => $value,
-                'tone' => $tone,
-                'icon' => $icon,
-                'checked' => $scope === $value,
-                'title' => get_string("setting:consent:scope:$value", 'local_datacurso_heatmap'),
-                'desc' => get_string("setting:consent:scope:{$value}_desc", 'local_datacurso_heatmap'),
-            ];
+        $scope = 'site';
+        if (in_array($current['scope'] ?? '', consent::SCOPES, true)) {
+            $scope = $current['scope'];
         }
-
-        $courseoptions = [];
-        if ($courseids) {
-            $courses = $DB->get_records_list('course', 'id', $courseids, 'fullname', 'id, fullname');
-            foreach ($courseids as $id) {
-                if (isset($courses[$id])) {
-                    // Unescaped here: the template escapes the label itself.
-                    $label = format_string($courses[$id]->fullname, true, ['escape' => false]);
-                    $courseoptions[] = ['value' => $id, 'label' => $label, 'selected' => true];
-                }
-            }
-        }
-        $categoryoptions = [];
-        foreach (\core_course_category::make_categories_list('', 0, ' / ') as $id => $label) {
-            $categoryoptions[] = ['value' => $id, 'label' => $label, 'selected' => in_array((int) $id, $categoryids, true)];
-        }
+        $courseids = self::clean_ids($current['courseids'] ?? []);
+        $categoryids = self::clean_ids($current['categoryids'] ?? []);
 
         $fullname = $this->get_full_name();
         $this->queue_autocomplete($fullname . '_courseids', 'course');
         $this->queue_autocomplete($fullname . '_categoryids', 'category');
         $PAGE->requires->js_call_amd('local_datacurso_heatmap/availability_setting', 'init', []);
 
+        $choices = [];
+        $help = [];
+        foreach (consent::SCOPES as $value) {
+            $choices[$value] = get_string("setting:consent:scope:$value", 'local_datacurso_heatmap');
+            $help[$value] = get_string("setting:consent:scope:{$value}_desc", 'local_datacurso_heatmap');
+        }
         $context = [
             'fullname' => $fullname,
-            'title' => $this->visiblename,
-            'subtitle' => $this->description,
-            'error' => $error,
-            'options' => $options,
+            'select' => [
+                'id' => $this->get_id(),
+                'name' => $fullname . '[scope]',
+                'options' => option_help::select_options($choices, $scope),
+                'readonly' => $this->is_readonly(),
+            ],
             'pickerhidden' => $scope === 'site',
-            'courseoptions' => $courseoptions,
-            'categoryoptions' => $categoryoptions,
+            'courseoptions' => $this->course_options($courseids),
+            'categoryoptions' => $this->category_options($categoryids),
         ];
-        return \html_writer::div(
-            $OUTPUT->render_from_template('local_datacurso_heatmap/setting_consent_scope', $context),
-            'form-item local-datacurso-heatmap-availability-setting'
-        );
+        $element = $OUTPUT->render_from_template('local_datacurso_heatmap/setting_consent_scope', $context);
+        $description = option_help::description((string) $this->description, $choices, $help);
+        return format_admin_setting($this, $this->visiblename, $element, $description, true, '', $choices['site'], $query);
     }
 
     /**
-     * Enhance a picker with core/form-autocomplete, as the availability cards do.
+     * Positive integer ids from a posted or stored list.
+     *
+     * @param mixed $raw Ids.
+     * @return int[]
+     */
+    private static function clean_ids($raw): array {
+        $ids = array_map('intval', (array) $raw);
+        return array_values(array_filter($ids));
+    }
+
+    /**
+     * The selected courses as picker options (the rest are searched on the server).
+     *
+     * @param int[] $courseids Selected course ids.
+     * @return array<int, array{value: int, label: string, selected: bool}>
+     */
+    private function course_options(array $courseids): array {
+        global $DB;
+
+        if (!$courseids) {
+            return [];
+        }
+        $courses = $DB->get_records_list('course', 'id', $courseids, 'fullname', 'id, fullname');
+        $options = [];
+        foreach ($courseids as $id) {
+            if (!isset($courses[$id])) {
+                continue;
+            }
+            // Unescaped here: the template escapes the label itself.
+            $label = format_string($courses[$id]->fullname, true, ['escape' => false]);
+            $options[] = ['value' => $id, 'label' => $label, 'selected' => true];
+        }
+        return $options;
+    }
+
+    /**
+     * Every category as a picker option, the selected ones marked.
+     *
+     * @param int[] $categoryids Selected category ids.
+     * @return array<int, array{value: int, label: string, selected: bool}>
+     */
+    private function category_options(array $categoryids): array {
+        $categories = \core_course_category::make_categories_list('', 0, ' / ');
+        $options = [];
+        foreach ($categories as $id => $label) {
+            $options[] = ['value' => $id, 'label' => $label, 'selected' => in_array((int) $id, $categoryids, true)];
+        }
+        return $options;
+    }
+
+    /**
+     * Enhance a picker with core/form-autocomplete, as the availability settings do.
      *
      * @param string $elementid The select element id.
      * @param string $kind 'course' (searched on the server) or 'category' (every option preloaded).
