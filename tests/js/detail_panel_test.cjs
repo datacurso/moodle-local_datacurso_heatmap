@@ -294,11 +294,11 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
             hastrendtext: true, trendpositive: true, trendtext: 'Up.',
         }}}});
-        assert.equal(trendbody._children[0].className, 'text-success font-weight-bold fw-bold');
+        assert.equal(trendbody._children[0].className, 'text-success font-weight-bold fw-bold mr-1 me-1');
         await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {
             hastrendtext: true, trendpositive: false, trendtext: 'Down.',
         }}}});
-        assert.equal(trendbody._children[0].className, 'text-danger font-weight-bold fw-bold');
+        assert.equal(trendbody._children[0].className, 'text-danger font-weight-bold fw-bold mr-1 me-1');
     });
 
     test(`${implementation}: panel and backdrop stay hidden until a dchm:select event arrives`, async() => {

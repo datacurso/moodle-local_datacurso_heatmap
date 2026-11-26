@@ -64,7 +64,7 @@ test('task 3201: the "could not open" message is a small Moodle danger alert, hi
     const template = fs.readFileSync(path.join(plugin, 'templates/askjedomi.mustache'), 'utf8');
     assert.match(template, /<button type="button" class="btn btn-outline-secondary btn-sm"/);
     assert.match(template,
-        /<span class="alert alert-danger small d-block py-1 px-2 mt-1 mb-0 local-datacurso-heatmap-askjedomi-status" data-region="ask-jedomi-status"/);
+        /<span class="alert alert-danger small py-1 px-2 mt-1 mb-0 local-datacurso-heatmap-askjedomi-status" data-region="ask-jedomi-status"/);
     const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
     assert.match(css, /\.local-datacurso-heatmap-askjedomi-status:empty\s*\{\s*display:\s*none;?\s*\}/);
 });

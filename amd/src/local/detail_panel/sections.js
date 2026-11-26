@@ -160,10 +160,10 @@ export const renderTrend = (section, body, detail) => {
     }
     body.innerHTML = '';
     const arrow = document.createElement('span');
-    arrow.className = 'text-danger font-weight-bold fw-bold';
+    arrow.className = 'text-danger font-weight-bold fw-bold mr-1 me-1';
     arrow.textContent = '↓';
     if (detail.trendpositive) {
-        arrow.className = 'text-success font-weight-bold fw-bold';
+        arrow.className = 'text-success font-weight-bold fw-bold mr-1 me-1';
         arrow.textContent = '↑';
     }
     arrow.setAttribute('aria-hidden', 'true');

@@ -34,3 +34,14 @@ test('the notice string exists in both languages', () => {
         assert.match(read(`lang/${lang}/local_datacurso_heatmap.php`), /\$string\['inst:fewdatanotice'\] = '/);
     }
 });
+
+test('the four cards sit in a grid without the negative gutters of a Bootstrap row', () => {
+    assert.match(main, /<div class="local-datacurso-heatmap-institutional-kpis mb-3" data-region="institutional-kpis">/);
+    assert.doesNotMatch(main, /class="row" data-region="institutional-kpis"|col-xl-3/);
+    const css = read('styles.css');
+    assert.match(css, /\.local-datacurso-heatmap-institutional-kpis\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(auto-fit, minmax\(14rem, 1fr\)\)/);
+});
+
+test('the heat legend is left out when there are no figures to colour', () => {
+    assert.match(main, /\{\{\^fewdata\}\}\s*\{\{#legend\}\}/);
+});

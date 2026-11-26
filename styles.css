@@ -891,8 +891,8 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
    instead of pushing the column past the right edge. */
 .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change {
     white-space: normal;
-    min-width: 10rem;
-    max-width: 16rem;
+    min-width: 18rem;
+    max-width: 20rem;
 }
 
 /* Short section names ("Nueva sección") stay on one line. */
@@ -992,6 +992,12 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
         border-radius: .375rem;
         margin-bottom: .75rem;
         padding: .5rem .75rem;
+    }
+
+    .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change,
+    .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section {
+        min-width: 0;
+        max-width: none;
     }
 
     .local-datacurso-heatmap-compare-table td,
@@ -1228,7 +1234,12 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     gap: .5rem .75rem;
 }
 
-/* The "could not open" alert of Ask Jedomi takes no room until it has text. */
+/* The "could not open" alert of Ask Jedomi sits under the button and takes no room until it has
+   text (no d-block class: its !important would beat :empty). */
+.local-datacurso-heatmap-askjedomi-status {
+    display: block;
+}
+
 .local-datacurso-heatmap-askjedomi-status:empty {
     display: none;
 }
@@ -1383,6 +1394,13 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     font-size: 1.75rem;
     font-weight: 700;
     line-height: 1.2;
+}
+
+/* The four summary cards: a grid that fits the column, so a phone never scrolls sideways. */
+.local-datacurso-heatmap-institutional-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
 }
 
 .local-datacurso-heatmap-institutional-card-change {
