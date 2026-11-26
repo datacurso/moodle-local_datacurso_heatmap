@@ -22,7 +22,8 @@ namespace local_datacurso_heatmap\local\export;
  * colour of the box: green, the theme colour or orange.
  *
  * The closing cards of a story ("In short") use the same shape: the value is the card's heading
- * ("The good") and the caption its sentence.
+ * ("The good") and the caption its sentence; a card may carry the glyph of its part, so "The good"
+ * keeps its "+" even when nothing good was found and its tone stays neutral.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -44,6 +45,7 @@ final class story_figure {
      * @param string $value Big value, already formatted ("40 / 40").
      * @param string $caption Caption under the value, already localized.
      * @param string $tone One of {@see self::GOOD}, {@see self::NEUTRAL}, {@see self::WORRY}.
+     * @param string $glyph Glyph of a closing card's badge ('' = the glyph of its tone).
      */
     public function __construct(
         /** @var string Big value, already formatted. */
@@ -52,6 +54,8 @@ final class story_figure {
         public readonly string $caption,
         /** @var string Tone of the figure. */
         public readonly string $tone = self::NEUTRAL,
+        /** @var string Glyph of a closing card's badge, '' for the glyph of its tone. */
+        public readonly string $glyph = '',
     ) {
         if (!in_array($tone, [self::GOOD, self::NEUTRAL, self::WORRY], true)) {
             throw new \coding_exception('Unknown story figure tone: ' . $tone);

@@ -63,6 +63,12 @@ final class pdf_blocks {
     /** @var float Height of one bar row, in mm. */
     private const BAR_ROW_MM = 7.0;
 
+    /** @var float Font size of a big figure's value, in points. */
+    private const FIGURE_PT = 18.0;
+
+    /** @var float Smallest font size a long value shrinks to before it wraps, in points. */
+    private const FIGURE_MIN_PT = 10.0;
+
     /** @var float Diameter of a closing card badge, in mm. */
     private const BADGE_MM = 9.0;
 
@@ -163,11 +169,7 @@ final class pdf_blocks {
             $pdf->SetDrawColor(...$borderrgb);
             $pdf->RoundedRect($x, $y, $width, self::BOX_MM, 2, '1111', 'D');
             $pdf->SetTextColor(...$valuergb);
-            // The bold FreeSans has no ▲ / ▼ glyph (it prints a box with a question mark); the regular one has.
-            $style = preg_match('/[▲▼]/u', $figure->value) ? '' : 'B';
-            $pdf->SetFont('freesans', $style, 18);
-            $pdf->SetXY($x, $y + 3);
-            $pdf->Cell($width, 10, $figure->value, 0, 0, 'C');
+            self::figure_value($pdf, $figure->value, $x, $y, $width);
             $pdf->SetTextColor(...pdf_cell_colors::MUTED);
             $pdf->SetFont('freesans', '', 8);
             $pdf->SetXY($x + 2, $y + 14);
@@ -175,6 +177,59 @@ final class pdf_blocks {
             $x += $width + self::GAP_MM;
         }
         $pdf->SetXY($c->margin, $y + self::BOX_MM + 3);
+    }
+
+    /**
+     * The font size that fits a big figure's value on one line inside its box: 18 pt, or smaller
+     * down to 10 pt for a long value ("6 minutes 36 seconds → 8 minutes 21 seconds").
+     *
+     * @param \pdf $pdf Document.
+     * @param string $value Value.
+     * @param float $width Width of the box, in mm.
+     * @return float Points.
+     */
+    public static function figure_font_size(\pdf $pdf, string $value, float $width): float {
+        $style = self::figure_style($value);
+        $room = $width - 4;
+        $size = self::FIGURE_PT;
+        while ($size > self::FIGURE_MIN_PT && $pdf->GetStringWidth($value, 'freesans', $style, $size) > $room) {
+            $size -= 1.0;
+        }
+        return $size;
+    }
+
+    /**
+     * The font style of a figure's value: bold, except for a value with ▲ / ▼, which the bold
+     * FreeSans lacks (it prints a box with a question mark).
+     *
+     * @param string $value Value.
+     * @return string
+     */
+    private static function figure_style(string $value): string {
+        return preg_match('/[▲▼]/u', $value) ? '' : 'B';
+    }
+
+    /**
+     * The value of a big figure in its tone colour (already set), centred in its box: on one line
+     * at the size that fits, or wrapped at the smallest size when even that is too wide.
+     *
+     * @param \pdf $pdf Document.
+     * @param string $value Value.
+     * @param float $x Left of the box.
+     * @param float $y Top of the box.
+     * @param float $width Width of the box.
+     * @return void
+     */
+    private static function figure_value(\pdf $pdf, string $value, float $x, float $y, float $width): void {
+        $style = self::figure_style($value);
+        $size = self::figure_font_size($pdf, $value, $width);
+        $pdf->SetFont('freesans', $style, $size);
+        if ($pdf->GetStringWidth($value) <= $width - 4) {
+            $pdf->SetXY($x, $y + 3);
+            $pdf->Cell($width, 10, $value, 0, 0, 'C');
+            return;
+        }
+        $pdf->MultiCell($width - 4, 5, $value, 0, 'C', false, 1, $x + 2, $y + 2, true, 0, false, true, 11, 'M', true);
     }
 
     /**
@@ -281,13 +336,7 @@ final class pdf_blocks {
         }
         $count = count($three);
         $width = ($c->width - self::GAP_MM * ($count - 1)) / $count;
-        $textwidth = $width - 6;
-        $pdf->SetFont('freesans', '', 9);
-        $height = 0.0;
-        foreach ($three as $card) {
-            $height = max($height, $pdf->getStringHeight($textwidth, $card->caption));
-        }
-        $height += self::BADGE_MM + 10;
+        $height = self::closing_height($pdf, $c, $three);
         $c->ensure_room($pdf, $height + 3);
         $y = $pdf->GetY() + 1;
         $x = $c->margin;
@@ -296,6 +345,28 @@ final class pdf_blocks {
             $x += $width + self::GAP_MM;
         }
         $pdf->SetXY($c->margin, $y + $height + 3);
+    }
+
+    /**
+     * Height of the closing cards (all as tall as the tallest), without the space around them.
+     *
+     * @param \pdf $pdf Document.
+     * @param pdf_canvas $c Canvas.
+     * @param story_figure[] $three Cards.
+     * @return float mm; 0 without cards.
+     */
+    public static function closing_height(\pdf $pdf, pdf_canvas $c, array $three): float {
+        if (!$three) {
+            return 0.0;
+        }
+        $count = count($three);
+        $width = ($c->width - self::GAP_MM * ($count - 1)) / $count;
+        $pdf->SetFont('freesans', '', 9);
+        $height = 0.0;
+        foreach ($three as $card) {
+            $height = max($height, $pdf->getStringHeight($width - 6, $card->caption));
+        }
+        return $height + self::BADGE_MM + 10;
     }
 
     /**
@@ -427,7 +498,8 @@ final class pdf_blocks {
         $pdf->RoundedRect($x, $y, $width, $height, 2, '1111', 'D');
         $fill = $card->tone === story_figure::NEUTRAL ? $p->primary_rgb() : $accent;
         $glyphrgb = $card->tone === story_figure::NEUTRAL ? $p->on_primary_rgb() : [0xff, 0xff, 0xff];
-        self::badge($pdf, self::TONE_GLYPH[$card->tone], $x + 3, $y + 3, self::BADGE_MM, $fill, $glyphrgb);
+        $glyph = $card->glyph !== '' ? $card->glyph : self::TONE_GLYPH[$card->tone];
+        self::badge($pdf, $glyph, $x + 3, $y + 3, self::BADGE_MM, $fill, $glyphrgb);
         $pdf->SetTextColor(...$accent);
         $pdf->SetFont('freesans', 'B', 11);
         $pdf->SetXY($x + self::BADGE_MM + 5, $y + 3);
