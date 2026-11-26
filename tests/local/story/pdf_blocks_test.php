@@ -165,10 +165,11 @@ final class pdf_blocks_test extends \advanced_testcase {
 
         $this->draw_every_block($pdf, $canvas);
 
+        // Read the cursor before the output: TCPDF clears its state once the document is written.
+        $this->assertLessThanOrEqual($margin + $width, $pdf->GetX());
         $right = $this->rightmost($pdf->Output('', 'S'));
         $this->assertLessThanOrEqual(($margin + $width) * self::PT_PER_MM + 0.05, $right, 'nothing goes past the margin');
         $this->assertGreaterThan(($margin + $width - 2) * self::PT_PER_MM, $right, 'the blocks use the whole width');
-        $this->assertLessThanOrEqual($margin + $width, $pdf->GetX());
     }
 
     public function test_a_block_too_tall_for_the_room_left_starts_a_new_page(): void {
