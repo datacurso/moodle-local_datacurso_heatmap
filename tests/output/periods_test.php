@@ -324,14 +324,16 @@ final class periods_test extends \advanced_testcase {
      * Case: MDL-UNIT-011.
      */
     public function test_since_course_start_label_leaves_the_maximum_to_the_note(): void {
-        $this->resetAfterTest();
+        // The plugin's own language files are read directly: the PHPUnit site has only English
+        // installed, so get_string() in Spanish would fall back to English.
+        $labels = [];
         foreach (['en', 'es'] as $lang) {
-            $label = get_string_manager()->get_string('period:all', 'local_datacurso_heatmap', 180, $lang);
-            $this->assertStringNotContainsString('180', $label, $lang);
+            $string = [];
+            include(__DIR__ . '/../../lang/' . $lang . '/local_datacurso_heatmap.php');
+            $labels[$lang] = $string['period:all'];
+            $this->assertStringNotContainsString('{$a', $labels[$lang], $lang);
         }
-        $this->assertSame('Since the start of the course',
-            get_string_manager()->get_string('period:all', 'local_datacurso_heatmap', null, 'en'));
-        $this->assertSame('Desde el inicio del curso',
-            get_string_manager()->get_string('period:all', 'local_datacurso_heatmap', null, 'es'));
+        $this->assertSame('Since the start of the course', $labels['en']);
+        $this->assertSame('Desde el inicio del curso', $labels['es']);
     }
 }
