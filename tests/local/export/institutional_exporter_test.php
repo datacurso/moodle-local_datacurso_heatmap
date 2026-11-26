@@ -185,7 +185,8 @@ final class institutional_exporter_test extends \advanced_testcase {
         $text = fn(string $value): string => \core_text::convert($value, 'utf-8', 'utf-16be');
         $heading = strpos($bytes, $text($document->story->heading));
         $closing = strpos($bytes, $text(get_string('story:chapter:closing', 'local_datacurso_heatmap')));
-        $table = strpos($bytes, $text(get_string('export:inst:sheet:courses', 'local_datacurso_heatmap')));
+        // The last "Courses": the story's own chapter title also starts with that word.
+        $table = strrpos($bytes, $text(get_string('export:inst:sheet:courses', 'local_datacurso_heatmap')));
         $this->assertNotFalse($heading);
         $this->assertNotFalse($closing);
         $this->assertNotFalse($table);
@@ -202,9 +203,9 @@ final class institutional_exporter_test extends \advanced_testcase {
 
     /**
      * Task 3210: with too little data in the whole subtree the PDF story is the single "too
-     * little data" sentence.
+     * little data" sentence, and the Excel keeps its summary table (no empty-state sheet).
      */
-    public function test_pdf_story_of_a_few_data_category_is_the_empty_state(): void {
+    public function test_pdf_story_of_a_few_data_category_is_one_sentence(): void {
         $manager = $this->getDataGenerator()->create_user();
         $category = $this->getDataGenerator()->create_category();
         $this->assign_manager($manager, $category->id);
@@ -212,8 +213,10 @@ final class institutional_exporter_test extends \advanced_testcase {
 
         $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
 
-        $this->assertTrue($document->story->is_empty_state());
+        $this->assertFalse($document->story->is_empty_state(), 'the Excel keeps its tables');
+        $this->assertSame([], $document->story->figures);
         $this->assertSame(get_string('inst:fewdatanotice', 'local_datacurso_heatmap'), $document->story->overview[0]->text);
+        $this->assertSame('summary', $document->sections[0]->key);
     }
 
     /**

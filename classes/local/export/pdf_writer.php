@@ -108,28 +108,45 @@ final class pdf_writer {
     }
 
     /**
-     * A course tab told as a story: the story page first, then one table per page with only its
-     * title. The "Filters" table is left out (its lines are the report details of page 1) and so is
-     * the before / after summary table (its figures are in the story). A story with nothing to tell
-     * (no data, no students, below the privacy floor) is its one sentence alone: no empty tables.
+     * A document told as a story: the story page first, then the tables with only their title.
+     * The "Filters" table is left out (its lines are the report details of page 1), and so are the
+     * before / after summary table and the document's own {@see document::$storyskip} sections
+     * (their figures are in the story).
+     *
+     * A course tab puts each table on its own page, and a story with nothing to tell (no data, no
+     * students, below the privacy floor) is its one sentence alone: no empty tables. A flowing
+     * document (the institutional one) has its own story page ({@see pdf_institutional_page})
+     * and its tables run one after the other, since the course statuses are worth reading even
+     * when the totals are under the privacy floor.
      *
      * @param \pdf $pdf Target document.
      * @param document $document Document.
-     * @param story $story The tab's story.
+     * @param story $story The document's story.
      * @param theme_palette $palette Theme colours.
      * @return void
      */
     private static function write_story(\pdf $pdf, document $document, story $story, theme_palette $palette): void {
-        pdf_story_page::render($pdf, $document, $story, $palette);
-        if ($story->is_empty_state()) {
-            return;
+        if ($document->flow) {
+            pdf_institutional_page::render($pdf, $document, $story, $palette);
+        } else {
+            pdf_story_page::render($pdf, $document, $story, $palette);
+            if ($story->is_empty_state()) {
+                return;
+            }
         }
+        $skipped = array_merge(self::STORY_SKIPPED_KEYS, $document->storyskip);
         $tables = array_filter(
             $document->sections,
-            fn(section $section): bool => !in_array($section->key, self::STORY_SKIPPED_KEYS, true)
+            fn(section $section): bool => !in_array($section->key, $skipped, true)
         );
+        $first = true;
         foreach ($tables as $section) {
-            $pdf->AddPage();
+            if ($first || !$document->flow || !self::fits_start($pdf, $section)) {
+                $pdf->AddPage();
+            } else {
+                $pdf->Ln(3);
+            }
+            $first = false;
             self::render_section_title($pdf, $section, $palette);
             self::render_section($pdf, $section, $palette);
         }

@@ -143,12 +143,16 @@ final class institutional_story_test extends \advanced_testcase {
 
     /**
      * Fewer than the privacy minimum in the whole tree: the story is the single "too little data"
-     * sentence, without figures.
+     * sentence, without figures, bars or closing. It is not marked as an empty state, which would
+     * replace the Excel sheet with the sentence: the institutional Excel keeps its tables.
      */
-    public function test_fewdata_tree_is_the_empty_state(): void {
+    public function test_fewdata_tree_is_the_single_sentence(): void {
         $story = self::build(rollup::course_sums(self::agg(3, 2), self::agg(3, 2)));
-        $this->assertTrue($story->is_empty_state());
+        $this->assertFalse($story->is_empty_state());
         $this->assertSame([], $story->figures);
+        $this->assertSame([], $story->bars);
+        $this->assertSame([], $story->closing);
+        $this->assertCount(1, $story->overview);
         $this->assertSame(get_string('inst:fewdatanotice', 'local_datacurso_heatmap'), $story->overview[0]->text);
     }
 

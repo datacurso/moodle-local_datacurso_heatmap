@@ -48,6 +48,8 @@ final class document {
      *      first row do not fit.
      * @param ?story $story PDF only: the tab's story. When set, page 1 tells it, the report details
      *      go only at its foot and each table follows on its own page with just its title.
+     * @param string[] $storyskip PDF only: keys of the sections a story-told PDF leaves out because
+     *      the story already tells them (the institutional summary and policy); the Excel keeps them.
      */
     public function __construct(
         /** @var string Document title (PDF header block / xlsx core property). */
@@ -64,6 +66,8 @@ final class document {
         public readonly bool $flow = false,
         /** @var ?story PDF only: the tab's story, told on page 1 before the tables. */
         public readonly ?story $story = null,
+        /** @var string[] PDF only: sections a story-told PDF leaves out. */
+        public readonly array $storyskip = [],
     ) {
     }
 
