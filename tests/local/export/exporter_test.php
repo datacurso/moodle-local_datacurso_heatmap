@@ -336,7 +336,7 @@ final class exporter_test extends \advanced_testcase {
     public function test_activity_and_section_columns_wrap_in_excel(): void {
         [$course, $renderer] = $this->course_and_renderer();
         $state = view_state::from_array($course, []);
-        $expected = ['map' => [0, 1], 'compare' => [0, 1], 'findings' => [2]];
+        $expected = ['map' => [0, 1], 'compare' => [0, 1], 'findings' => [3]];
         foreach ($expected as $tab => $columns) {
             $document = exporter::build($state, $tab, $this->report_page_for($course, $state, $tab), $renderer);
             $section = flat_sheet_layout::main_section($document);

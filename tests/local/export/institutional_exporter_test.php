@@ -136,6 +136,25 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
+     * 3225: the cold activities table names each activity type in the reader's language
+     * ("Page"), never the internal plugin name ("page").
+     */
+    public function test_cold_activities_name_the_activity_type_in_the_reader_language(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->insert_course_snap($course, self::agg(10, 8));
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $names = array_map(fn(array $row): string => $row[0]->text, $this->section($document, 'coldactivities')->rows);
+        $this->assertSame([get_string('modulename', 'mod_page')], $names);
+        $this->assertNotContains('page', $names);
+    }
+
+    /**
      * QA 3197: the site holds no course of its own, so its download has no empty "Courses"
      * table: the subcategories lead the Excel sheet instead.
      */
