@@ -252,7 +252,8 @@ final class pdf_writer_test extends \advanced_testcase {
         preg_match_all('/\/F(\d+) [\d.]+ Tf/', substr($bytes, 0, $position), $selections);
         $fontid = end($selections[1]);
         $this->assertSame(1, preg_match('/\/F' . $fontid . ' (\d+) 0 R/', $bytes, $reference));
-        $this->assertSame(1, preg_match('/\n' . $reference[1] . ' 0 obj\n<<[^>]*\/BaseFont \/(?:[A-Z]{6}\+)?(\w+)/', $bytes, $font));
+        $pattern = '/\n' . $reference[1] . ' 0 obj\n<<[^>]*\/BaseFont \/(?:[A-Z]{6}\+)?(\w+)/';
+        $this->assertSame(1, preg_match($pattern, $bytes, $font));
         return $font[1];
     }
 }
