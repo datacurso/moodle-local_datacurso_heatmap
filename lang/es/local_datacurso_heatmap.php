@@ -373,6 +373,7 @@ $string['inst:kpi:participation'] = 'Participación';
 $string['inst:leaving'] = 'Cursos que dejaron de tener datos';
 $string['inst:nocourses'] = 'Ningún curso coincide con los filtros.';
 $string['inst:pending'] = 'Calculando…';
+$string['inst:perpage'] = 'Filas por página';
 $string['inst:policy'] = 'Esta vista no clasifica docentes ni compara personas: el alcance cuenta matrículas, nunca personas distintas. Los totales solo suman cursos con al menos {$a} estudiantes, y la lista de cursos muestra cifras solo de esos cursos; los demás muestran solo su estado.';
 $string['inst:rb:categories'] = 'Vista institucional: subcategorías';
 $string['inst:rb:courses'] = 'Vista institucional: cursos';

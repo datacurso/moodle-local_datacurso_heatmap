@@ -1467,8 +1467,39 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     color: var(--dchm-heat-6-text);
 }
 
+/* Task 3215: above the first table the legend is one compact line: caption, colour bar and
+   "No data" side by side, without the "Less"/"More" row. The shared legend partial is unchanged. */
 .local-datacurso-heatmap-institutional-legend .local-datacurso-heatmap-legend {
-    max-width: 36rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem 1rem;
+}
+
+.local-datacurso-heatmap-institutional-legend .local-datacurso-heatmap-legend-caption {
+    margin: 0;
+}
+
+.local-datacurso-heatmap-institutional-legend .local-datacurso-heatmap-legend-bar {
+    flex: 0 1 24rem;
+    min-width: 12rem;
+}
+
+.local-datacurso-heatmap-institutional-legend .local-datacurso-heatmap-legend-ends {
+    display: none;
+}
+
+.local-datacurso-heatmap-institutional-legend .local-datacurso-heatmap-legend-nodata {
+    margin: 0;
+}
+
+/* Task 3215: the "Rows per page" select sits next to the title of each table. */
+.local-datacurso-heatmap-institutional-tablehead {
+    gap: .5rem;
+}
+
+.local-datacurso-heatmap-institutional-perpage {
+    gap: .5rem;
 }
 
 /*

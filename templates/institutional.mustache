@@ -19,8 +19,10 @@
 
     Institutional view of a category or of the whole site, in one column: a context line (period
     and data age), the policy in a collapsible block, a Download button, four summary cards, and
-    the subcategories and courses as Report Builder tables (rendered by PHP and passed as HTML in
-    subcategoriesreport and coursesreport). Colour appears only on reach (the heat scale).
+    the colour legend in one line above the first table, and the subcategories and courses as Report
+    Builder tables (rendered by PHP and passed as HTML in subcategoriesreport and coursesreport), each
+    with a "Rows per page" select handled by amd/src/institutional_perpage.js. Colour appears only on
+    reach (the heat scale).
 
     Example context (json):
     {
@@ -45,6 +47,9 @@
         "changesline": "2 cursos empezaron a tener datos · 0 dejaron de tener datos",
         "haschildren": true,
         "hascourses": true,
+        "hastables": true,
+        "perpagesubcategories": [{"value": 10, "selected": false}, {"value": 20, "selected": true}],
+        "perpagecourses": [{"value": 10, "selected": false}, {"value": 50, "selected": true}],
         "subcategoriesreport": "<p>Report Builder table</p>",
         "coursesreport": "<p>Report Builder table</p>",
         "legend": {"legendunit": "% de estudiantes alcanzados", "legendswatches": [{"bucket": 1, "rangelabel": "0%"}]}
@@ -113,9 +118,30 @@
         <p class="text-muted small" data-region="institutional-changes">{{changesline}}</p>
         {{/changesline}}
 
+        {{^fewdata}}
+            {{#hastables}}
+            {{#legend}}
+            <div class="local-datacurso-heatmap-institutional-legend mt-3" data-region="institutional-legend">
+                {{> local_datacurso_heatmap/legend }}
+            </div>
+            {{/legend}}
+            {{/hastables}}
+        {{/fewdata}}
+
         {{#haschildren}}
         <section class="mt-4" data-region="institutional-subcategories">
-            <h3 class="h4">{{#str}}inst:subcategories, local_datacurso_heatmap{{/str}}</h3>
+            <div class="local-datacurso-heatmap-institutional-tablehead d-flex flex-wrap align-items-center justify-content-between mb-2">
+                <h3 class="h4 mb-0">{{#str}}inst:subcategories, local_datacurso_heatmap{{/str}}</h3>
+                <div class="local-datacurso-heatmap-institutional-perpage d-flex align-items-center small">
+                    <label for="institutional-perpage-subcategories" class="mb-0">{{#str}}inst:perpage, local_datacurso_heatmap{{/str}}</label>
+                    <select id="institutional-perpage-subcategories" class="custom-select custom-select-sm form-select form-select-sm w-auto"
+                        data-action="local_datacurso_heatmap-perpage">
+                        {{#perpagesubcategories}}
+                        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{value}}</option>
+                        {{/perpagesubcategories}}
+                    </select>
+                </div>
+            </div>
             <div class="table-responsive">
                 {{{subcategoriesreport}}}
             </div>
@@ -124,20 +150,24 @@
 
         {{#hascourses}}
         <section class="mt-4" data-region="institutional-courses">
-            <h3 class="h4">{{#str}}inst:courses, local_datacurso_heatmap{{/str}}</h3>
+            <div class="local-datacurso-heatmap-institutional-tablehead d-flex flex-wrap align-items-center justify-content-between mb-2">
+                <h3 class="h4 mb-0">{{#str}}inst:courses, local_datacurso_heatmap{{/str}}</h3>
+                <div class="local-datacurso-heatmap-institutional-perpage d-flex align-items-center small">
+                    <label for="institutional-perpage-courses" class="mb-0">{{#str}}inst:perpage, local_datacurso_heatmap{{/str}}</label>
+                    <select id="institutional-perpage-courses" class="custom-select custom-select-sm form-select form-select-sm w-auto"
+                        data-action="local_datacurso_heatmap-perpage">
+                        {{#perpagecourses}}
+                        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{value}}</option>
+                        {{/perpagecourses}}
+                    </select>
+                </div>
+            </div>
             <div class="table-responsive">
                 {{{coursesreport}}}
             </div>
         </section>
         {{/hascourses}}
 
-        {{^fewdata}}
-            {{#legend}}
-            <div class="local-datacurso-heatmap-institutional-legend mt-3" data-region="institutional-legend">
-                {{> local_datacurso_heatmap/legend }}
-            </div>
-            {{/legend}}
-        {{/fewdata}}
         {{/pending}}
     {{/disabled}}
 </div>
