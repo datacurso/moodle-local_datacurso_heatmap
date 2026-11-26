@@ -31,6 +31,7 @@
 
 ### Changed
 
+- The daily trend of the activity per hour view is open when the teacher enters the view; it can still be hidden and shown again from its title
 - The institutional view shows the colour legend as one line just above the first table, and each table (subcategories and courses) has a "Rows per page" choice of 10, 20, 50 or 100 that is kept while paging, sorting and filtering
 - The course report uses Moodle's own components: the Compare with and Students filters are standard radios, findings are a Moodle list with the priority only in its badge, the detail panel cards come from a template with Moodle progress bars, an info alert and Moodle's close button, the before / after figures are cards over a striped table, the daily trend of the hourly view and each map section fold, and the documentation page renders through a template
 - The heat legend sits above the view, the filters panel no longer repeats the applied filters in a Showing card, and the note on students left out by the privacy policy shows below the panel even when it is closed

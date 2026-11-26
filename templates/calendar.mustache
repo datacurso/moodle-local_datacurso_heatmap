@@ -114,11 +114,12 @@
                 </p>
             {{/hasoutofperiod}}
             {{#hastrend}}
-                {{! Daily trend chart below the grid, folded so the grid never needs a long scroll.
-                    Chart.js sizes itself wrongly inside a hidden container, so amd/src/calendar.js
-                    fires a window resize event when it is opened (and amd/src/tabs.js when the
-                    calendar view becomes active) and the core chart code redraws it. }}
-                <details class="local-datacurso-heatmap-calendar-trend" data-region="calendar-trend">
+                {{! Daily trend chart below the grid, open on entry; the teacher hides and shows it
+                    again from its title. Chart.js sizes itself wrongly inside a hidden container, so
+                    amd/src/calendar.js fires a window resize event when it is opened again (and
+                    amd/src/tabs.js when the calendar view becomes active) and the core chart code
+                    redraws it. }}
+                <details class="local-datacurso-heatmap-calendar-trend" data-region="calendar-trend" open>
                     <summary class="h6" data-region="calendar-trend-heading">{{#str}}calendar:trendheading, local_datacurso_heatmap{{/str}}</summary>
                     {{{trendchart}}}
                 </details>
