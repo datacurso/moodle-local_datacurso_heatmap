@@ -48,6 +48,9 @@ final class calendar_export_test extends \advanced_testcase {
     private function calendar_document(): document {
         global $DB, $PAGE;
         $this->resetAfterTest();
+        // The daily trend is keyed by UTC days, so its dates match the grid's local days only in a
+        // time zone behind UTC: the site's own (Bogotá), not PHPUnit's default (Perth).
+        $this->setTimezone('America/Bogota');
         $this->setAdminUser();
         set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
