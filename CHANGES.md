@@ -59,6 +59,7 @@
 
 ### Fixed
 
+- Institutional view: the sort and page links of its tables stay on the view of the same category (also opened in a new tab or without JavaScript); a category that does not exist shows Moodle's error page with a way back (404) instead of an exception; the site level offers Report Builder's own download of the subcategory table; Excel table headers use the theme colour of the PDF headers, and the Excel reach cell displays like the card ("80,0 %")
 - Every percentage of the report is written the same way on screen, in the PDF and in the Excel text, in the user's language ("95 %", "+125 %" and a decimal comma in Spanish), and the Excel percent cells display the same way
 - Course view: the story buttons come in the same order as the downloads (Excel, PDF); the before/after time pair stays on one line when there is room; Moodle's "?" button no longer covers the end of the before/after table; the before/after filters show a single "Current period" title and the filter groups use the full width; a link to a view (`#dchm-tab=compare`) no longer shows the course map for a moment before the view opens
 - After a failed save, the plugin settings page opens on the tab that holds the error instead of General
