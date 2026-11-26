@@ -59,6 +59,10 @@
 
 ### Fixed
 
+- After a failed save, the plugin settings page opens on the tab that holds the error instead of General
+- Numeric plugin settings reject values outside their limits on save with Moodle's standard error (for example inactivity 99999 or retention 0), using the limits their descriptions already give
+- The availability summary says no course or category has been chosen yet instead of "0 course(s)" or "categories: .", and uses proper singular and plural sentences
+- The plugin settings keep a space between a description's list and the next setting
 - Back, Forward or a hash typed by hand switch the view of the course report; opening a view adds a history entry
 - The institutional view no longer scrolls sideways on a phone, and an unknown category shows Moodle's invalid category error instead of a database error
 - The course story Excel shows the change against the previous period without a literal apostrophe, written like the PDF card
