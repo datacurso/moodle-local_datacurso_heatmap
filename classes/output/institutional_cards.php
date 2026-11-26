@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\output;
 
 use local_datacurso_heatmap\local\heat_scale;
+use local_datacurso_heatmap\local\percent;
 
 /**
  * The four summary cards of the institutional view (participation, mean reach, courses with no
@@ -122,7 +123,7 @@ final class institutional_cards {
      * @return string
      */
     public static function percent(float $value): string {
-        return get_string('inst:percent', 'local_datacurso_heatmap', format_float($value, 1));
+        return percent::format($value, 1);
     }
 
     /**

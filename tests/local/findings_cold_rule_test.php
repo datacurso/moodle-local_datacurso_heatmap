@@ -33,10 +33,10 @@ final class findings_cold_rule_test extends \advanced_testcase {
     }
 
     /**
-     * RULE_VERSION is part of every settings hash: 5 since the text uses the language's decimal separator.
+     * RULE_VERSION is part of every settings hash: 6 since the text uses the language's percent format.
      */
     public function test_rule_version_unchanged(): void {
-        $this->assertSame(5, findings::RULE_VERSION);
+        $this->assertSame(6, findings::RULE_VERSION);
     }
 
     /**
@@ -128,7 +128,7 @@ final class findings_cold_rule_test extends \advanced_testcase {
             'text' => get_string(
                 'finding:coldactivity',
                 'local_datacurso_heatmap',
-                (object) ['pct' => 20, 'views' => 2, 'median' => 10]
+                (object) ['pct' => \local_datacurso_heatmap\local\percent::format(20), 'views' => 2, 'median' => 10]
             ),
             'sectionid' => null,
         ]];

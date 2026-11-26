@@ -325,9 +325,9 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(icon.src, 'https://example.test/icon.png');
         // Reach, average time, scroll depth: three cards (no frustration data supplied).
         assert.equal(cards._children.length, 3);
-        assert.equal(cards._children[0].textContent, 'Alcance62%13 de 21 estudiantes');
+        assert.equal(cards._children[0].textContent, 'Alcance62 %13 de 21 estudiantes');
         assert.equal(cards._children[1].textContent, 'Tiempo activo promedio3 minspor estudiante que la abrió');
-        assert.equal(cards._children[2].textContent, 'Profundidad de scroll40%');
+        assert.equal(cards._children[2].textContent, 'Profundidad de scroll40 %');
     });
 
     test(`${implementation}: the average-time card value is the formatted duration only, never the full sentence`, async() => {
@@ -686,6 +686,16 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(cohortbody._children[1].textContent, 'Reach – At risk20%');
     });
 
+    test(`${implementation}: percentages use the percent format of the page language`, async() => {
+        const {root, cohortbody} = await run('es');
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+            reachpct: 62, reachcount: 13, reachpopulation: 21,
+            cohortcompareavailable: true, highreachpct: 80, riskreachpct: 20, cohorttext: 'x',
+        }}}});
+        assert.match(cohortbody._children[0].textContent, /80 %$/);
+        assert.match(cohortbody._children[1].textContent, /20 %$/);
+    });
+
     test(`${implementation}: a card without data shows the no-data text of the page language`, async() => {
         const {root, cards} = await run('en');
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
@@ -699,7 +709,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         await fx.root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         await fx.root.fire('dchm:select', {detail: {type: 'section', id: 3, text: ''}});
         const keys = str.requests.map(request => request.key);
-        assert.deepEqual(keys, ['nodata', 'detail:reachlabel', 'detail:reachsub', 'detail:avgtimelabel',
+        assert.deepEqual(keys, ['nodata', 'percent', 'detail:reachlabel', 'detail:reachsub', 'detail:avgtimelabel',
             'detail:avgtimesub', 'detail:scrolllabel', 'detail:scrollnodata', 'detail:frustrationlabel',
             'detail:cohortreachlabel', 'cohort:high', 'cohort:risk', 'detail:sectionnotyet', 'intervention:sentbutton']);
     });
@@ -722,7 +732,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         await ready;
         await new Promise(resolve => setImmediate(resolve));
         assert.equal(fx.panel.hidden, false);
-        assert.equal(fx.cards._children[0].textContent, 'Alcance50%1 de 2 estudiantes');
+        assert.equal(fx.cards._children[0].textContent, 'Alcance50 %1 de 2 estudiantes');
     });
 }
 

@@ -21,6 +21,7 @@ use local_datacurso_heatmap\local\snapshot_pending;
 use local_datacurso_heatmap\local\tab_data;
 use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\report_page;
+use local_datacurso_heatmap\local\percent;
 
 /**
  * The before / after tab's download: the comparison table in the teacher's sort order, and the
@@ -162,8 +163,8 @@ final class compare_export {
         return [
             cell::text((string) ($row['sectionname'] ?? '')),
             cell::text((string) ($row['name'] ?? '')),
-            cell::number($beforereach . '%', $beforereach / 100.0, '0%'),
-            cell::number($afterreach . '%', $afterreach / 100.0, '0%'),
+            cell::number(percent::format($beforereach), $beforereach / 100.0, percent::excel_format()),
+            cell::number(percent::format($afterreach), $afterreach / 100.0, percent::excel_format()),
             cell::number((string) ($row['beforeviews'] ?? 0), (float) ($row['beforeviews'] ?? 0)),
             cell::number((string) ($row['afterviews'] ?? 0), (float) ($row['afterviews'] ?? 0)),
             cell::number((string) ($row['beforeseconds'] ?? ''), $beforeseconds / 86400.0, '[h]:mm:ss'),

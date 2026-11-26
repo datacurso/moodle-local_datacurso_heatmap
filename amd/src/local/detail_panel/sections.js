@@ -42,7 +42,7 @@ const reachCard = (detail, strings) => {
         return cardContext(strings.reachlabel, strings.nodata, null, null);
     }
     const sub = fill(strings.reachsub, {reach: detail.reachcount, population: detail.reachpopulation});
-    return cardContext(strings.reachlabel, detail.reachpct + '%', sub, detail.reachpct);
+    return cardContext(strings.reachlabel, fill(strings.percent, detail.reachpct), sub, detail.reachpct);
 };
 
 /**
@@ -56,7 +56,7 @@ const scrollCard = (detail, strings) => {
     if (!detail.hasscrolldata) {
         return cardContext(strings.scrolllabel, strings.scrollnodata, null, null);
     }
-    return cardContext(strings.scrolllabel, detail.scrollpct + '%', null, detail.scrollpct);
+    return cardContext(strings.scrolllabel, fill(strings.percent, detail.scrollpct), null, detail.scrollpct);
 };
 
 /**
@@ -100,7 +100,7 @@ export const renderSectionCards = (cards, activities, strings) => {
         let value = strings.nodata;
         let barpct = null;
         if (typeof detail.reachpct === 'number') {
-            value = detail.reachpct + '%';
+            value = fill(strings.percent, detail.reachpct);
             barpct = detail.reachpct;
         }
         let sub = null;
@@ -129,8 +129,8 @@ export const renderCohort = (section, body, detail, strings) => {
     if (detail.cohortcompareavailable) {
         const highlabel = `${strings.cohortreachlabel} – ${strings.cohorthigh}`;
         const risklabel = `${strings.cohortreachlabel} – ${strings.cohortrisk}`;
-        body.appendChild(buildCohortRow(highlabel, detail.highreachpct + '%', detail.highreachpct));
-        body.appendChild(buildCohortRow(risklabel, detail.riskreachpct + '%', detail.riskreachpct));
+        body.appendChild(buildCohortRow(highlabel, fill(strings.percent, detail.highreachpct), detail.highreachpct));
+        body.appendChild(buildCohortRow(risklabel, fill(strings.percent, detail.riskreachpct), detail.riskreachpct));
         const timeline = document.createElement('p');
         timeline.className = 'local-datacurso-heatmap-detail-cohort-time';
         timeline.textContent = detail.cohorttext || '';

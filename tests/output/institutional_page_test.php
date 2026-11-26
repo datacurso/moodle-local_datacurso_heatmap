@@ -274,7 +274,7 @@ final class institutional_page_test extends \advanced_testcase {
 
         $cards = $this->cards((int) $category->id);
 
-        $percent = fn(float $value): string => get_string('inst:percent', 'local_datacurso_heatmap', format_float($value, 1));
+        $percent = fn(float $value): string => \local_datacurso_heatmap\local\percent::format($value, 1);
         $expected = get_string('inst:trend:base', 'local_datacurso_heatmap', (object) [
             'courses' => 1,
             'total' => 2,

@@ -23,6 +23,7 @@ use core_reportbuilder\local\report\filter;
 use lang_string;
 use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\names;
+use local_datacurso_heatmap\local\percent;
 
 /**
  * A direct subcategory of the institutional view, with the figures of its permitted subtree.
@@ -152,7 +153,7 @@ final class inst_category extends base {
         if ($kpis === null || $kpis['fewdata']) {
             return $figure === 'participation' ? get_string('inst:fewdata', 'local_datacurso_heatmap') : self::NOFIGURE;
         }
-        $percent = fn(float $value): string => get_string('inst:percent', 'local_datacurso_heatmap', format_float($value, 1));
+        $percent = fn(float $value): string => percent::format($value, 1);
         switch ($figure) {
             case 'participation':
                 return $percent((float) $kpis['participation']);

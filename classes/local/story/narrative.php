@@ -16,6 +16,8 @@
 
 namespace local_datacurso_heatmap\local\story;
 
+use local_datacurso_heatmap\local\percent;
+
 /**
  * The sentences of the course story: fixed language strings filled with the figures of a
  * {@see builder::build()} story, one list per chapter, from the general to the detail.
@@ -148,7 +150,8 @@ final class narrative {
         if ($population === 1) {
             $key = 'story:summary:activeone';
         }
-        return get_string($key, self::COMPONENT, (object) ['active' => $active, 'population' => $population, 'pct' => $pct]);
+        $a = (object) ['active' => $active, 'population' => $population, 'pct' => percent::format($pct)];
+        return get_string($key, self::COMPONENT, $a);
     }
 
     /**
@@ -191,7 +194,7 @@ final class narrative {
             'to' => self::date(make_timestamp(...self::date_parts($previous['to']))),
             'views' => (int) $story['movement']['views'],
             'previous' => (int) $previous['views'],
-            'pct' => abs((int) $previous['change']),
+            'pct' => percent::format(abs((int) $previous['change'])),
         ];
         $key = 'story:movement:same';
         if ($previous['change'] === null) {
@@ -213,11 +216,11 @@ final class narrative {
      * @return string
      */
     public static function change_text(int $change): string {
-        $percent = get_string('inst:percent', self::COMPONENT, abs($change));
+        $percent = percent::signed($change);
         if ($change > 0) {
-            return '▲ +' . $percent;
+            return '▲ ' . $percent;
         }
-        return $change < 0 ? '▼ −' . $percent : $percent;
+        return $change < 0 ? '▼ ' . $percent : $percent;
     }
 
     /**
@@ -270,7 +273,7 @@ final class narrative {
             'name' => $section['name'],
             'count' => $section['reachcount'],
             'population' => $population,
-            'pct' => $section['reachpct'],
+            'pct' => percent::format((float) $section['reachpct']),
         ];
         $key = 'story:sections:some';
         if ((int) $section['reachcount'] === 0) {

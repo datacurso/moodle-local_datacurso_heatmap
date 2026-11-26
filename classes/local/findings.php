@@ -63,8 +63,9 @@ final class findings {
      * 3: one severity rule for every finding ({@see self::severity()}).
      * 4: comparison findings name the two ranges they compare.
      * 5: decimals in the text use the language's decimal separator.
+     * 6: percentages in the text use the language's percent format ({@see percent}).
      */
-    public const RULE_VERSION = 5;
+    public const RULE_VERSION = 6;
 
     /** @var string[] Course-module types treated as "expects full reading" (spec/Low Scroll Depth). */
     private const READING_MODNAMES = ['page', 'book'];
@@ -186,7 +187,7 @@ final class findings {
                 self::severity(self::COLD_ACTIVITY_PCT - $pct, self::COLD_ACTIVITY_PCT),
                 ['notpromoted', 'duedatefar'],
                 get_string('finding:coldactivity', 'local_datacurso_heatmap', (object) [
-                    'pct' => round($pct), 'views' => $value, 'median' => format_float($median, 1, true, true),
+                    'pct' => percent::format($pct), 'views' => $value, 'median' => format_float($median, 1, true, true),
                 ])
             );
         }
@@ -282,7 +283,7 @@ final class findings {
                 ['contentchange', 'accessissue'],
                 get_string('finding:sectiondrop', 'local_datacurso_heatmap', (object) [
                     'section' => $section['name'], 'droppp' => round($droppp),
-                    'before' => round($priorpct), 'after' => round($curpct),
+                    'before' => percent::format($priorpct), 'after' => percent::format($curpct),
                     'beforerange' => self::range_label($start - $length, $start),
                     'afterrange' => self::range_label($start, $end),
                 ]),
@@ -446,7 +447,7 @@ final class findings {
                 self::SHALLOW_READ_PCT,
                 self::severity(self::SHALLOW_READ_PCT - $median, self::SHALLOW_READ_PCT),
                 ['readingdifficulty', 'contentlength'],
-                get_string('finding:shallowread', 'local_datacurso_heatmap', round($median))
+                get_string('finding:shallowread', 'local_datacurso_heatmap', percent::format($median))
             );
         }
         return $out;
@@ -687,7 +688,7 @@ final class findings {
             self::severity($pct - self::MATERIAL_SKIPPED_PCT, self::MATERIAL_SKIPPED_PCT),
             ['materialnotlinked', 'materialoptional'],
             get_string('finding:materialskipped', 'local_datacurso_heatmap', (object) [
-                'pct' => round($pct), 'submitters' => $total,
+                'pct' => percent::format($pct), 'submitters' => $total,
             ])
         );
     }
@@ -886,7 +887,7 @@ final class findings {
                     self::severity(abs($deltapp) - self::TREND_PP, self::TREND_PP),
                     ['trendshift'],
                     get_string('finding:trend' . $direction, 'local_datacurso_heatmap', (object) [
-                        'droppp' => round(abs($deltapp)), 'before' => round($pcta), 'after' => round($pctb),
+                        'droppp' => round(abs($deltapp)), 'before' => percent::format($pcta), 'after' => percent::format($pctb),
                         'beforerange' => self::range_label($rangea['start'], $rangea['end']),
                         'afterrange' => self::range_label($rangeb['start'], $rangeb['end']),
                     ])
