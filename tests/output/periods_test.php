@@ -234,4 +234,39 @@ final class periods_test extends \advanced_testcase {
         $this->assertStringNotContainsString('366', get_string('invaliddates', 'local_datacurso_heatmap'));
         $this->assertStringNotContainsString('366', get_string('period:invaliddates', 'local_datacurso_heatmap'));
     }
+
+    /**
+     * Each tab's filters carry the tab's own name, which its download menu shows (task 3219).
+     *
+     * Case: MDL-UNIT-035.
+     */
+    public function test_tabfilters_carries_the_tab_label_for_the_download_menu(): void {
+        $this->resetAfterTest();
+        $dates = report::date_filters('', '', report::MAX_CALENDAR_RANGE_DAYS);
+        $range = ['from' => 'a', 'to' => 'b'];
+        $presets = ['7' => $range, '30' => $range, 'all' => $range];
+        $labels = ['7' => '7', '30' => '30', 'all' => 'all'];
+        $tabs = ['map' => 'map', 'cal' => 'calendar', 'cmp' => 'compare', 'fnd' => 'findings'];
+        foreach ($tabs as $prefix => $tabname) {
+            $periodctx = filters_context::period_context($prefix, $tabname, $presets, $labels, $dates, [], 2);
+            $context = filters_context::tabfilters(
+                $prefix,
+                $tabname,
+                'https://example.com/view.php',
+                2,
+                [],
+                $periodctx,
+                '',
+                '',
+                'https://example.com/reset',
+                'summary',
+                null,
+                null,
+                false,
+                null,
+                false
+            );
+            $this->assertSame(get_string('tab:' . $tabname, 'local_datacurso_heatmap'), $context['tablabel'], $tabname);
+        }
+    }
 }

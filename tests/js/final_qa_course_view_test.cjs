@@ -41,13 +41,13 @@ function ruleBody(selector) {
     return '';
 }
 
-test('the story buttons come in the same order as "Descargar": Excel, then PDF', () => {
+test('both download groups list PDF first, then Excel', () => {
     const buttons = read('templates/storybuttons.mustache').match(/<button[\s\S]*?<\/button>/g) || [];
     const formats = buttons.map(button => (button.match(/value="([a-z]+)"/) || [])[1]);
-    assert.deepEqual(formats, ['xlsx', 'pdf']);
-    const card = read('templates/exportcard.mustache').match(/<button[\s\S]*?<\/button>/g) || [];
+    assert.deepEqual(formats, ['pdf', 'xlsx']);
+    const card = read('templates/exportcard.mustache').match(/<button type="submit"[\s\S]*?<\/button>/g) || [];
     const cardformats = card.map(button => (button.match(/value="([a-z]+)"/) || [])[1]);
-    assert.deepEqual(cardformats, ['xlsx', 'pdf']);
+    assert.deepEqual(cardformats, ['pdf', 'xlsx']);
 });
 
 test('a before/after time value never breaks inside, so the pair stays on one line when there is room', () => {

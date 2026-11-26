@@ -16,38 +16,44 @@ const exportcard = readTemplate('exportcard.mustache');
 const viewheader = readTemplate('viewheader.mustache');
 const storybuttons = readTemplate('storybuttons.mustache');
 
-test('the export card offers a story block, empty by default', () => {
-    assert.match(exportcard, /\{\{\$storybuttons\}\}\{\{\/storybuttons\}\}/);
-    const block = exportcard.indexOf('{{$storybuttons}}');
-    assert.ok(block > exportcard.indexOf('data-region="export-buttons"'), 'below the Excel and PDF buttons');
-    assert.ok(block < exportcard.indexOf('data-region="export-unapplied-warning"'), 'above the unapplied-dates warning');
+const TABS = ['map', 'calendar', 'compare', 'findings'];
+
+test('every tab\'s download menu holds the course story (task 3219)', () => {
+    assert.match(exportcard, /\{\{> local_datacurso_heatmap\/storybuttons\}\}/);
+    assert.doesNotMatch(viewheader, /storybuttons/, 'no header fills a story block any more.');
+    for (const tab of TABS) {
+        assert.match(viewheader,
+            new RegExp(`data-region="view-header-${tab}"[\\s\\S]{0,600}\\{\\{> local_datacurso_heatmap/exportcard\\}\\}`));
+    }
 });
 
-test('only the map card fills the story block', () => {
-    const mapcard = /\{\{#mapfilters\}\}[\s\S]{0,300}\{\{< local_datacurso_heatmap\/exportcard\}\}\{\{\$storybuttons\}\}\{\{> local_datacurso_heatmap\/storybuttons\}\}\{\{\/storybuttons\}\}\{\{\/local_datacurso_heatmap\/exportcard\}\}\{\{\/mapfilters\}\}/;
-    assert.match(viewheader, mapcard);
-    assert.equal((viewheader.match(/local_datacurso_heatmap\/storybuttons/g) || []).length, 1);
+test('the story group renders only with the root story context and reads the map form from it', () => {
+    const open = storybuttons.indexOf('{{#story}}');
+    const close = storybuttons.lastIndexOf('{{/story}}');
+    assert.ok(open !== -1 && close > open);
+    const body = storybuttons.slice(open, close);
+    assert.match(body, /<div class="dropdown-divider"><\/div>/);
+    assert.match(body,
+        /<h6 class="dropdown-header[^"]*" id="dchm-download-\{\{tabname\}\}-story">\{\{#str\}\}export:group:story, local_datacurso_heatmap\{\{\/str\}\}<\/h6>/);
+    assert.match(body, /role="group" aria-labelledby="dchm-download-\{\{tabname\}\}-story"/);
+    assert.ok((body.match(/<button/g) || []).length === 2, 'both items live inside {{#story}}.');
 });
 
-test('both story buttons post the map form to story.php with the session key', () => {
+test('both story items post the map form to story.php with the session key', () => {
     const buttons = storybuttons.match(/<button[\s\S]*?<\/button>/g) || [];
     assert.equal(buttons.length, 2);
     const formats = buttons.map(button => (button.match(/value="([a-z]+)"/) || [])[1]);
-    assert.deepEqual(formats, ['xlsx', 'pdf']);
+    assert.deepEqual(formats, ['pdf', 'xlsx'], 'PDF first, then Excel.');
     buttons.forEach(button => {
         assert.match(button, /type="submit" name="format"/);
-        assert.match(button, /\{\{#formid\}\}form="\{\{formid\}\}"\{\{\/formid\}\}/);
+        assert.match(button, /class="dropdown-item"/);
+        assert.match(button, /\{\{#formid\}\}form="\{\{formid\}\}"\{\{\/formid\}\}/, 'story.formid: the map form');
         assert.match(button,
             /formaction="\{\{config\.wwwroot\}\}\/local\/datacurso_heatmap\/story\.php\?courseid=\{\{courseid\}\}&amp;sesskey=\{\{config\.sesskey\}\}"/);
         assert.match(button, /formmethod="post"/);
         assert.match(button, /data-region="export-button"/, 'shares the unapplied-dates guard of amd/src/filters.js');
-        assert.match(button, /\{\{#exportdisabled\}\}disabled\{\{\/exportdisabled\}\}/);
+        assert.match(button, /\{\{#disabled\}\}disabled\{\{\/disabled\}\}/, 'story.disabled: the map is being calculated');
+        assert.doesNotMatch(button, /exportdisabled/, 'never the current tab\'s state');
         assert.match(button, /aria-label="\{\{#str\}\}story:(pdf|xlsx)label, local_datacurso_heatmap\{\{\/str\}\}"/);
     });
-});
-
-test('the story buttons are a labelled group', () => {
-    assert.match(storybuttons, /role="group" aria-labelledby="dchm-story-heading"/);
-    assert.match(storybuttons, /id="dchm-story-heading"/);
-    assert.match(storybuttons, /\{\{#str\}\}story:button, local_datacurso_heatmap\{\{\/str\}\}/);
 });

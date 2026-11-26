@@ -127,12 +127,18 @@ test('each view has its own header with its visible title, downloads and Ask Jed
     assert.match(header, /data-region="refresh-button"/);
 });
 
-test('the course story buttons stay in the map\'s download group, and only there', () => {
+test('the course story is no longer injected by the map header: every download menu has it', () => {
     const header = readTemplate('viewheader.mustache');
-    const mapcard = '{{#mapfilters}}{{< local_datacurso_heatmap/exportcard}}{{$storybuttons}}' +
-        '{{> local_datacurso_heatmap/storybuttons}}{{/storybuttons}}{{/local_datacurso_heatmap/exportcard}}';
-    assert.ok(header.includes(mapcard));
-    assert.equal((header.match(/local_datacurso_heatmap\/storybuttons/g) || []).length, 1);
+    assert.doesNotMatch(header, /storybuttons/);
+    assert.match(readTemplate('exportcard.mustache'), /\{\{> local_datacurso_heatmap\/storybuttons\}\}/);
+});
+
+test('the download menu headers wrap and never push the page sideways at 390 px', () => {
+    const rule = css.match(/\.local-datacurso-heatmap-exportcard \.dropdown-header\s*\{([^}]*)\}/);
+    assert.ok(rule, 'a rule for the menu group headers');
+    assert.match(rule[1], /white-space:\s*normal/);
+    assert.match(rule[1], /max-width:\s*calc\(100vw - 2rem\)/);
+    assert.doesNotMatch(css, /local-datacurso-heatmap-(exportgroups|exportlabel|storybuttons)/, 'no CSS for the old button groups.');
 });
 
 test('the legends sit above the views, under the filters, so a long map never hides them', () => {
