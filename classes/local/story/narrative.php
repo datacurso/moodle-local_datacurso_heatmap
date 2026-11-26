@@ -205,6 +205,22 @@ final class narrative {
     }
 
     /**
+     * The change of the visits against the previous period, as the card, the Excel and the
+     * sentences write it: an arrow, the sign and the percent of the user's language ("▲ +278 %").
+     * It never starts with a sign, so a spreadsheet keeps it as plain text.
+     *
+     * @param int $change Change in percent.
+     * @return string
+     */
+    public static function change_text(int $change): string {
+        $percent = get_string('inst:percent', self::COMPONENT, abs($change));
+        if ($change > 0) {
+            return '▲ +' . $percent;
+        }
+        return $change < 0 ? '▼ −' . $percent : $percent;
+    }
+
+    /**
      * When the course moved: the busiest day of the daily trend.
      *
      * @param array $story Story.

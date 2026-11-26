@@ -144,6 +144,29 @@ final class document_factory_test extends \advanced_testcase {
         $this->assertSame('—', $sheet->getCell('B' . $row)->getValue());
     }
 
+    /**
+     * The change against the previous period reads like the PDF card ("▲ +278 %"), with the
+     * percent written as the language writes it, and never starts with a sign that Excel would
+     * have to protect with a literal apostrophe.
+     */
+    public function test_change_reads_like_the_card_without_an_apostrophe(): void {
+        $this->resetAfterTest();
+        foreach ([278 => '▲ +', -6 => '▼ −'] as $change => $prefix) {
+            $story = $this->sample_story();
+            $story['previous']['change'] = $change;
+            $story['previous']['views'] = 107;
+
+            $sheet = $this->load($story)->getSheet(0);
+            $column = $this->column_a($sheet);
+            $row = array_search(get_string('story:fig:change', 'local_datacurso_heatmap'), $column, true) + 1;
+
+            $percent = get_string('inst:percent', 'local_datacurso_heatmap', abs($change));
+            $this->assertSame($prefix . $percent . ' (107)', $sheet->getCell('B' . $row)->getValue());
+            $this->assertSame($prefix . $percent, narrative::change_text($change));
+        }
+        $this->assertSame(get_string('inst:percent', 'local_datacurso_heatmap', 0), narrative::change_text(0));
+    }
+
     public function test_a_name_that_looks_like_a_formula_stays_text(): void {
         $this->resetAfterTest();
         $story = $this->sample_story();

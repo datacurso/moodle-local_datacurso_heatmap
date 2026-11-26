@@ -173,7 +173,7 @@ final class document_factory {
         $movement = $story['movement'];
         $change = self::NODATA;
         if ($story['previous']['change'] !== null) {
-            $change = sprintf('%+d%%', $story['previous']['change']) . ' (' . $story['previous']['views'] . ')';
+            $change = narrative::change_text((int) $story['previous']['change']) . ' (' . $story['previous']['views'] . ')';
         }
         $lines = [
             ['story:fig:active', $movement['active'] . ' / ' . $story['population']],
