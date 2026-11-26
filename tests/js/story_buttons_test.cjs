@@ -33,7 +33,7 @@ test('both story buttons post the map form to story.php with the session key', (
     const buttons = storybuttons.match(/<button[\s\S]*?<\/button>/g) || [];
     assert.equal(buttons.length, 2);
     const formats = buttons.map(button => (button.match(/value="([a-z]+)"/) || [])[1]);
-    assert.deepEqual(formats, ['pdf', 'xlsx']);
+    assert.deepEqual(formats, ['xlsx', 'pdf']);
     buttons.forEach(button => {
         assert.match(button, /type="submit" name="format"/);
         assert.match(button, /\{\{#formid\}\}form="\{\{formid\}\}"\{\{\/formid\}\}/);

@@ -77,15 +77,11 @@
     <div class="local-datacurso-heatmap-tabfilters-grid">
     {{! Period card. The From and To inputs are always visible and define the period. The preset
         links below fill both inputs and submit through amd/src/filters.js. Without JavaScript they
-        are plain links with the same dates. On the compare tab this card also shows the current
-        period caption. On the calendar tab the note that cohorts do not apply goes at the bottom of
-        this card. }}
+        are plain links with the same dates. On the compare tab the card is titled "current period".
+        On the calendar tab the note that cohorts do not apply goes at the bottom of this card. }}
     <div class="local-datacurso-heatmap-filtercard" data-region="period-filter-card">
-        {{#hascomparerange}}
-            <p class="local-datacurso-heatmap-comparepairlabel small text-muted mb-1">{{#str}}compare:currentlegend, local_datacurso_heatmap{{/str}}</p>
-        {{/hascomparerange}}
         <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="period-filter">
-            <legend class="local-datacurso-heatmap-filtercard-heading">{{#str}}periodfilter, local_datacurso_heatmap{{/str}}</legend>
+            <legend class="local-datacurso-heatmap-filtercard-heading">{{#hascomparerange}}{{#str}}compare:currentlegend, local_datacurso_heatmap{{/str}}{{/hascomparerange}}{{^hascomparerange}}{{#str}}periodfilter, local_datacurso_heatmap{{/str}}{{/hascomparerange}}</legend>
             <p class="small text-muted local-datacurso-heatmap-periodintro">{{#str}}period:between, local_datacurso_heatmap{{/str}}</p>
             <div class="local-datacurso-heatmap-customrange" data-region="custom-range">
                 <div class="local-datacurso-heatmap-filter">

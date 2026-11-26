@@ -1,7 +1,7 @@
 /* Compare table width: at a desktop width the middle column is only ~550px wide, and long
    durations ("3 horas 28 minutos -> 13 minutos 31 segundos") kept on one line pushed the table to
    ~770px, hiding the reach change column (the one that matters) behind a horizontal scroll.
-   The time cell must let each value wrap, one value per line, and the column headers must wrap. */
+   The time cell must let each value wrap, between the two values, and the column headers must wrap. */
 'use strict';
 
 const {test} = require('node:test');
@@ -42,11 +42,11 @@ test('the time cell renders each value in its own span', () => {
     assert.equal(values.length, 2, 'before and after values each in their own span');
 });
 
-test('the time column wraps, one value per line', () => {
+test('the time column wraps between values, never inside one', () => {
     assert.match(ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-time'),
         /white-space:\s*normal/);
     assert.match(ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-value'),
-        /display:\s*block/);
+        /display:\s*inline-block/);
 });
 
 test('numeric column headers may wrap (beats the nowrap of .local-datacurso-heatmap-num)', () => {

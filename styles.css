@@ -9,6 +9,9 @@
     --dchm-surface: var(--bs-body-bg, var(--body-bg, #fff));
     --dchm-text: var(--bs-body-color, var(--body-color, #333));
     --dchm-border: var(--bs-border-color, var(--border-color, #ccc));
+    /* Room under the report, so Moodle's fixed "?" button at the bottom right never sits over the
+       last rows of a view once the page is scrolled to its end. */
+    margin-bottom: 4rem;
 
     /*
      * Unification round ("agrega el mismo esquema de colores para course map"): ONE shared
@@ -845,10 +848,6 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     padding-left: 1rem;
 }
 
-.local-datacurso-heatmap-comparepairlabel {
-    flex-basis: 100%;
-    margin: 0;
-}
 
 .local-datacurso-heatmap-comparesummary {
     margin: .5rem 0 0;
@@ -908,7 +907,13 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 }
 
 .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-value {
-    display: block;
+    display: inline-block;
+    white-space: nowrap;
+}
+
+/* The reach change is the last column: keep its text clear of Moodle's fixed "?" button. */
+.local-datacurso-heatmap-compare-table td:last-child {
+    padding-right: 2.5rem;
 }
 
 .local-datacurso-heatmap-compare-table thead .local-datacurso-heatmap-num {
@@ -1185,7 +1190,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 
 .local-datacurso-heatmap-tabfilters-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: 1rem 1.5rem;
     align-items: start;
 }
@@ -1464,4 +1469,22 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
 
 .local-datacurso-heatmap-institutional-legend .local-datacurso-heatmap-legend {
     max-width: 36rem;
+}
+
+/*
+ * Final QA: the page shows the server's default view (the map) until tabs.js reads the URL hash,
+ * about a second after load, so a link to "#dchm-tab=compare" first showed the map. While
+ * JavaScript is on (core adds body.jsenabled at the top of the body) and tabs.js has not run yet,
+ * the content column stays invisible. The animation shows it after 3 s anyway, so a module that
+ * fails to load never hides the report.
+ */
+body.jsenabled .local-datacurso-heatmap:not([data-tabs-initialised]) .local-datacurso-heatmap-main {
+    visibility: hidden;
+    animation: local-datacurso-heatmap-reveal 0s 3s forwards;
+}
+
+@keyframes local-datacurso-heatmap-reveal {
+    to {
+        visibility: visible;
+    }
 }
