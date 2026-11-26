@@ -403,6 +403,50 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
+     * Sort and paging links of the Report Builder tables stay on the institutional view of the
+     * same category: core gives every system report the site root as base URL.
+     */
+    public function test_table_links_point_to_the_institutional_view(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $parent = $generator->create_category(['name' => 'Parent links']);
+        $child = $generator->create_category(['name' => 'Child links', 'parent' => $parent->id]);
+        $this->seed_course((int) $parent->id, 'active');
+        $this->seed_course((int) $child->id, 'active');
+        $tz = \core_date::get_server_timezone_object();
+        rollup::fold_category((int) $child->id, $tz);
+        rollup::fold_category((int) $parent->id, $tz);
+        $this->setAdminUser();
+
+        $data = (new institutional_page(\core_course_category::get((int) $parent->id), 2))->export_page($this->renderer());
+
+        $base = $CFG->wwwroot . '/local/datacurso_heatmap/institutional.php?categoryid=' . $parent->id . '&amp;';
+        foreach (['subcategoriesreport', 'coursesreport'] as $key) {
+            $this->assertStringContainsString('href="' . $base . 'tsort=', $data[$key], $key);
+            $this->assertStringNotContainsString('href="' . $CFG->wwwroot . '/?', $data[$key], $key);
+        }
+    }
+
+    /**
+     * The rewrite keeps every other link and parameter of the table untouched.
+     */
+    public function test_rebase_links_only_touches_root_links(): void {
+        global $CFG;
+        $url = new \moodle_url('/local/datacurso_heatmap/institutional.php', ['categoryid' => 7]);
+        $html = '<a href="' . $CFG->wwwroot . '/?tsort=c1_name&amp;tdir=3">x</a>'
+            . '<a href="' . $CFG->wwwroot . '/?page=1">y</a>'
+            . '<a href="' . $CFG->wwwroot . '/course/view.php?id=2">z</a>';
+        $out = institutional_page::rebase_links($html, $url);
+        $base = $CFG->wwwroot . '/local/datacurso_heatmap/institutional.php?categoryid=7&amp;';
+        $this->assertStringContainsString('href="' . $base . 'tsort=c1_name&amp;tdir=3"', $out);
+        $this->assertStringContainsString('href="' . $base . 'page=1"', $out);
+        $this->assertStringContainsString('href="' . $CFG->wwwroot . '/course/view.php?id=2"', $out);
+        $site = institutional_page::rebase_links('<a href="' . $CFG->wwwroot . '/?page=2">', new \moodle_url('/local/datacurso_heatmap/institutional.php'));
+        $this->assertStringContainsString('href="' . $CFG->wwwroot . '/local/datacurso_heatmap/institutional.php?page=2"', $site);
+    }
+
+    /**
      * H23: the policy note names the current k, the cold KPI carries its activity total, and every
      * legend status comes with its explanation.
      *

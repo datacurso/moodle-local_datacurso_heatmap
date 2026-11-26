@@ -43,8 +43,18 @@ final class xlsx_cells {
     /** @var string The grey of a nodata cell and of the nodata legend swatch. */
     private const NODATA_FILL = '#e9ecef';
 
-    /** @var array Column header format: bold, light grey, bordered (the Excel stays plain). */
-    public const HEADER_FORMAT = ['bold' => 1, 'bg_color' => '#f1f3f5', 'border' => 1];
+    /**
+     * Column header format: bold and bordered, filled with the theme colour of the PDF headers
+     * ({@see theme_palette}) and its readable text colour, so both downloads look alike.
+     *
+     * @return array
+     */
+    public static function header_format(): array {
+        $palette = theme_palette::current();
+        $hex = fn(array $rgb): string => vsprintf('#%02x%02x%02x', $rgb);
+        return ['bold' => 1, 'bg_color' => $hex($palette->primary_rgb()), 'color' => $hex($palette->on_primary_rgb()),
+            'border' => 1];
+    }
 
     /**
      * Write one neutral {@see cell} at ($row, $col), choosing write_string vs write_number and the

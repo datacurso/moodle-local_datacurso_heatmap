@@ -206,6 +206,34 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
+     * In Spanish the Excel reach cell displays like the card ("80,0 %"): a percent number format
+     * with the same space before the sign (Excel shows the reader's decimal separator).
+     */
+    public function test_reach_excel_format_follows_the_language(): void {
+        global $CFG;
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category();
+        $this->assign_manager($manager, $category->id);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->insert_course_snap($course, self::agg(10, 8));
+        $dir = $CFG->langotherroot . '/es';
+        make_writable_directory($dir);
+        file_put_contents($dir . '/langconfig.php', "<?php\n\$string['thislanguage'] = 'Español';\n"
+            . "\$string['thislanguageint'] = 'Spanish';\n\$string['parentlanguage'] = '';\n\$string['decsep'] = ',';\n");
+        get_string_manager()->reset_caches(true);
+
+        force_current_language('es');
+        try {
+            $cell = $this->section(institutional_exporter::build((int) $category->id, (int) $manager->id), 'courses')->rows[0][3];
+        } finally {
+            force_current_language('');
+        }
+        $this->assertSame('80,0 %', $cell->text);
+        $this->assertSame('0.0 %', $cell->numformat);
+    }
+
+    /**
      * The reach reads the same in the card, the Excel and the PDF: one decimal with the
      * language's separator ("80.0%") and an Excel format that keeps that decimal.
      */

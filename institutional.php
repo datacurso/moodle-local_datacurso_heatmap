@@ -40,13 +40,26 @@ $categoryid = optional_param('categoryid', 0, PARAM_INT);
 require_login();
 $category = core_course_category::get($categoryid, IGNORE_MISSING, true);
 if (!$category) {
-    throw new moodle_exception('invalidcategoryid');
+    // A category that does not exist (an old or mistyped link): Moodle's normal page with the
+    // error and a way back to the site view, answered as 404, never an exception or a query.
+    http_response_code(404);
+    $PAGE->set_url(new moodle_url('/local/datacurso_heatmap/institutional.php', ['categoryid' => $categoryid]));
+    $PAGE->set_context(context_system::instance());
+    $PAGE->set_pagelayout('admin');
+    $PAGE->set_title(get_string('inst:title', 'local_datacurso_heatmap'));
+    $PAGE->set_heading(get_string('inst:title', 'local_datacurso_heatmap'));
+    echo $OUTPUT->header();
+    echo $OUTPUT->notification(get_string('invalidcategoryid', 'error'), \core\output\notification::NOTIFY_ERROR, false);
+    echo $OUTPUT->continue_button(new moodle_url('/local/datacurso_heatmap/institutional.php'));
+    echo $OUTPUT->footer();
+    return;
 }
 $context = $categoryid > 0 ? context_coursecat::instance($categoryid) : context_system::instance();
 require_capability(rollup::CAPABILITY, $context);
 
 $url = new moodle_url('/local/datacurso_heatmap/institutional.php', array_filter(['categoryid' => $categoryid]));
 $PAGE->set_url($url);
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/institutional_links', 'init', [$url->out(false)]);
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('admin');
 $PAGE->set_title(get_string('inst:title', 'local_datacurso_heatmap'));

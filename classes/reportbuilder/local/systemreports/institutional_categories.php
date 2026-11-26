@@ -72,7 +72,7 @@ final class institutional_categories extends system_report {
         $this->add_filters_from_entities(['inst_category:name']);
         $this->set_initial_sort_column('inst_category:name', SORT_ASC);
         $this->set_default_per_page(self::PER_PAGE);
-        $this->set_downloadable(false);
+        $this->set_downloadable(true, get_string('inst:rb:categories', 'local_datacurso_heatmap'));
     }
 
     /**
