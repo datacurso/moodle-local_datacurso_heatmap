@@ -55,6 +55,43 @@ Feature: The category manager reads the institutional view
     And I should not see "Busy course" in the "[data-region='institutional-courses']" "css_element"
 
   @MDL-E2E-010 @MDL-INT-033 @javascript
+  Scenario: The legend comes first and the course table keeps the rows per page chosen
+    Given the following "courses" exist:
+      | fullname        | shortname | category |
+      | Extra course 01 | EXTRA01   | FAC      |
+      | Extra course 02 | EXTRA02   | FAC      |
+      | Extra course 03 | EXTRA03   | FAC      |
+      | Extra course 04 | EXTRA04   | FAC      |
+      | Extra course 05 | EXTRA05   | FAC      |
+      | Extra course 06 | EXTRA06   | FAC      |
+      | Extra course 07 | EXTRA07   | FAC      |
+      | Extra course 08 | EXTRA08   | FAC      |
+      | Extra course 09 | EXTRA09   | FAC      |
+      | Extra course 10 | EXTRA10   | FAC      |
+    And I am on the "FAC" "local_datacurso_heatmap > Institutional view" page logged in as "manager1"
+    And I run all adhoc tasks
+    When I am on the "FAC" "local_datacurso_heatmap > Institutional view" page
+    Then I should see "Colour shows:" in the "[data-region='institutional-legend']" "css_element"
+    And the field "Rows per page" in the "[data-region='institutional-courses']" "css_element" matches value "50"
+    And the field "Rows per page" in the "[data-region='institutional-subcategories']" "css_element" matches value "20"
+    And I should see "Quiet course" in the "[data-region='institutional-courses']" "css_element"
+    And I set the field "Rows per page" in the "[data-region='institutional-courses']" "css_element" to "10"
+    And I should not see "Quiet course" in the "[data-region='institutional-courses']" "css_element"
+    And I click on "2" "link" in the "[data-region='institutional-courses'] .pagination" "css_element"
+    And I should see "Quiet course" in the "[data-region='institutional-courses']" "css_element"
+    And I should not see "Busy course" in the "[data-region='institutional-courses']" "css_element"
+    And the field "Rows per page" in the "[data-region='institutional-courses']" "css_element" matches value "10"
+    And I click on "Filters" "button" in the "[data-region='institutional-courses']" "css_element"
+    And I set the following fields in the "Status" "core_reportbuilder > Filter" to these values:
+      | Status operator | Is equal to      |
+      | Status value    | No students (11) |
+    And I click on "Apply" "button" in the "[data-region='institutional-courses'] [data-region='report-filters']" "css_element"
+    And I should not see "Busy course" in the "[data-region='institutional-courses']" "css_element"
+    And I should not see "Quiet course" in the "[data-region='institutional-courses']" "css_element"
+    And I should see "2" in the "[data-region='institutional-courses'] .pagination" "css_element"
+    And the field "Rows per page" in the "[data-region='institutional-courses']" "css_element" matches value "10"
+
+  @MDL-E2E-010 @MDL-INT-033 @javascript
   Scenario: The manager opens the report of a course from the course table
     Given I am on the "FAC" "local_datacurso_heatmap > Institutional view" page logged in as "manager1"
     And I run all adhoc tasks

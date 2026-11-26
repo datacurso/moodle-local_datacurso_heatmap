@@ -403,6 +403,73 @@ final class institutional_page_test extends \advanced_testcase {
     }
 
     /**
+     * Task 3215: the colour legend sits above the first table, so the view says there is a table
+     * (subcategories or courses of its own) and leaves the legend out when there is none.
+     */
+    public function test_has_tables_with_subcategories_or_own_courses_only(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $tz = \core_date::get_server_timezone_object();
+        $withcourses = $generator->create_category(['name' => 'With courses']);
+        $this->seed_course((int) $withcourses->id, 'active', 20, 10);
+        $parent = $generator->create_category(['name' => 'Only children']);
+        $child = $generator->create_category(['name' => 'Child', 'parent' => $parent->id]);
+        $this->seed_course((int) $child->id, 'active', 20, 10);
+        $empty = $generator->create_category(['name' => 'Empty']);
+        foreach ([$withcourses, $child, $parent, $empty] as $category) {
+            rollup::fold_category((int) $category->id, $tz);
+        }
+        $this->setAdminUser();
+        $export = fn(\stdClass $category): array =>
+            (new institutional_page(\core_course_category::get((int) $category->id), 2))->export_for_template($this->renderer());
+
+        $this->assertTrue($export($withcourses)['hastables']);
+        $this->assertTrue($export($parent)['hastables']);
+        $data = $export($empty);
+        $this->assertFalse($data['pending']);
+        $this->assertFalse($data['hastables']);
+        $html = $this->renderer()->render_from_template('local_datacurso_heatmap/institutional', $data);
+        $this->assertStringNotContainsString('data-region="institutional-legend"', $html);
+    }
+
+    /**
+     * Task 3215: each table has a "Rows per page" choice of 10, 20, 50 and 100, with the report's
+     * own default selected (20 for subcategories, 50 for courses), and the legend comes first.
+     */
+    public function test_each_table_offers_rows_per_page_and_the_legend_comes_first(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $tz = \core_date::get_server_timezone_object();
+        $parent = $generator->create_category(['name' => 'Parent rows']);
+        $child = $generator->create_category(['name' => 'Child rows', 'parent' => $parent->id]);
+        $this->seed_course((int) $parent->id, 'active', 20, 10);
+        $this->seed_course((int) $child->id, 'active', 20, 10);
+        rollup::fold_category((int) $child->id, $tz);
+        rollup::fold_category((int) $parent->id, $tz);
+        $this->setAdminUser();
+
+        $page = new institutional_page(\core_course_category::get((int) $parent->id), 2);
+        $data = $page->export_for_template($this->renderer());
+
+        $this->assertSame([10, 20, 50, 100], institutional_page::PER_PAGE_OPTIONS);
+        $expected = fn(int $default): array => array_map(
+            fn(int $value): array => ['value' => $value, 'selected' => $value === $default],
+            institutional_page::PER_PAGE_OPTIONS
+        );
+        $this->assertSame($expected(20), $data['perpagesubcategories']);
+        $this->assertSame($expected(50), $data['perpagecourses']);
+
+        $html = $this->renderer()
+            ->render_from_template('local_datacurso_heatmap/institutional', $page->export_page($this->renderer()));
+        $this->assertSame(2, substr_count($html, 'data-action="local_datacurso_heatmap-perpage"'));
+        $this->assertStringContainsString('id="institutional-perpage-subcategories"', $html);
+        $this->assertStringContainsString('id="institutional-perpage-courses"', $html);
+        $legend = strpos($html, 'data-region="institutional-legend"');
+        $this->assertNotFalse($legend);
+        $this->assertLessThan(strpos($html, 'data-region="institutional-subcategories"'), $legend);
+    }
+
+    /**
      * Sort and paging links of the Report Builder tables stay on the institutional view of the
      * same category: core gives every system report the site root as base URL.
      */
