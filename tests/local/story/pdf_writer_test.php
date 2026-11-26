@@ -309,7 +309,8 @@ final class pdf_writer_test extends \advanced_testcase {
         $bytes = $this->write($story);
 
         $this->assertStringContainsString($this->pdf_text('Unit 1 handbook'), $bytes);
-        $this->assertStringContainsString($this->pdf_text(get_string('story:suggest:cohortgap', 'local_datacurso_heatmap')), $bytes);
+        $todo = get_string('story:suggest:cohortgap', 'local_datacurso_heatmap');
+        $this->assertStringContainsString($this->pdf_text($todo), $bytes);
     }
 
     public function test_the_reading_guide_never_opens_a_page_alone(): void {

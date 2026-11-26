@@ -60,6 +60,7 @@
 - Building the institutional view checks which courses have students in one query per category instead of several per course
 - The README matches the current code in English and Spanish: seven settings tabs, the cleanup time limit, where consent is required, the AI analysis tab and the Ask Jedomi card, how follow-up returns and the weekly summary recipients are counted, the before/after sort, how the AI functions answer, and uninstalling before deleting the folder; the settings and download screenshots are retaken
 - The Excel downloads are flatter: the main table has Excel's filter on its header row, the map lists one row per activity with its section and no section title rows, findings carry their priority in a new first column instead of group title rows, the days of the activity by hour view are real Excel dates, the map's times are rounded to the second, the institutional view names activity types in the reader's language and the coloured map column reads "Reach (views), coloured"
+- The course story PDF tells more: it says whether participation, the change against the previous period and the path through the sections are good, fair or worrying, leads from one chapter to the next, names unnamed sections "Section N", gives the dates of the daily chart and explains a quiet stretch at its end, shows the suggestions as cards with icons (introducing activities not shown before with their section), ends with an "In short" chapter (the good, what worries and the first step) and fits the reading guide under it; the Excel does not change
 
 ### Fixed
 

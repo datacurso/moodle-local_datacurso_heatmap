@@ -47,7 +47,8 @@ final class pdf_visuals {
     }
 
     /**
-     * The big numbers of the summary: students who came in, visits and active time.
+     * The big numbers of the summary: students who came in (in the tone of the participation,
+     * {@see verdict::participation()}), visits and active time.
      *
      * @param array $story Story.
      * @return story_figure[]
@@ -57,14 +58,16 @@ final class pdf_visuals {
         $active = $movement['active'] . ' / ' . $story['population'];
         $time = report::format_duration((int) $movement['seconds']);
         return [
-            new story_figure($active, get_string('story:fig:active', 'local_datacurso_heatmap')),
+            new story_figure($active, get_string('story:fig:active', 'local_datacurso_heatmap'),
+                verdict::participation(narrative::participation($story))),
             new story_figure((string) $movement['views'], get_string('story:fig:views', 'local_datacurso_heatmap')),
             new story_figure($time, get_string('story:fig:time', 'local_datacurso_heatmap')),
         ];
     }
 
     /**
-     * The change of the visits against the previous period, green up and orange down.
+     * The change of the visits against the previous period in the tone {@see verdict::change()}
+     * reads (green up, orange down), then this period's and the previous period's visits as two bars.
      *
      * @param \pdf $pdf Document.
      * @param pdf_canvas $canvas Canvas.
@@ -74,14 +77,36 @@ final class pdf_visuals {
      */
     public static function change(\pdf $pdf, pdf_canvas $canvas, array $story, theme_palette $palette): void {
         $change = (int) $story['previous']['change'];
-        $tone = story_figure::NEUTRAL;
-        if ($change > 0) {
-            $tone = story_figure::GOOD;
-        } else if ($change < 0) {
-            $tone = story_figure::WORRY;
-        }
-        $figure = new story_figure(narrative::change_text($change), get_string('story:fig:change', 'local_datacurso_heatmap'), $tone);
+        $figure = new story_figure(
+            narrative::change_text($change),
+            get_string('story:fig:change', 'local_datacurso_heatmap'),
+            verdict::change($change)
+        );
         pdf_blocks::figures($pdf, $canvas, $palette, [$figure]);
+        $now = (int) $story['movement']['views'];
+        $before = (int) $story['previous']['views'];
+        $max = max(1, $now, $before);
+        pdf_blocks::bars($pdf, $canvas, $palette, [
+            self::visits_bar('story:movement:bar:now', $now, $max),
+            self::visits_bar('story:movement:bar:before', $before, $max),
+        ]);
+    }
+
+    /**
+     * One bar of visits in the theme colour.
+     *
+     * @param string $label Language string of the label.
+     * @param int $visits Visits.
+     * @param int $max Largest number of visits of the chart.
+     * @return story_bar
+     */
+    private static function visits_bar(string $label, int $visits, int $max): story_bar {
+        return new story_bar(
+            get_string($label, 'local_datacurso_heatmap'),
+            $visits / $max * 100,
+            0,
+            get_string('story:movement:bar:visits', 'local_datacurso_heatmap', $visits)
+        );
     }
 
     /**

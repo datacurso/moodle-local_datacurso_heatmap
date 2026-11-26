@@ -36,6 +36,15 @@ use local_datacurso_heatmap\local\export\theme_palette;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class pdf_writer {
+    /** @var string[] Chapters short enough to start with less room left on the page. */
+    private const SHORT_CHAPTERS = ['closing', 'howto'];
+
+    /** @var float Room the short chapters need below their title, in mm. */
+    private const SHORT_ROOM_MM = 25.0;
+
+    /** @var float Font size of the reading guide, in points. */
+    private const GUIDE_PT = 8.0;
+
     /**
      * Write the story to a PDF file.
      *
@@ -100,7 +109,7 @@ final class pdf_writer {
     }
 
     /**
-     * One chapter: title, visual and sentences.
+     * One chapter: title, the sentence that leads into it, its visual and its sentences.
      *
      * @param \pdf $pdf Document.
      * @param pdf_canvas $canvas Canvas.
@@ -118,34 +127,73 @@ final class pdf_writer {
         array $sentences,
         theme_palette $palette
     ): void {
-        pdf_blocks::chapter_title($pdf, $canvas, $palette, narrative::title($key));
-        if ($story['suppressed'] || $story['emptyreason'] !== '' || !self::has_visual($story, $key)) {
+        $room = in_array($key, self::SHORT_CHAPTERS, true) ? self::SHORT_ROOM_MM : pdf_blocks::CHAPTER_ROOM_MM;
+        pdf_blocks::chapter_title($pdf, $canvas, $palette, narrative::title($key), $room);
+        $figures = !$story['suppressed'] && $story['emptyreason'] === '';
+        if ($figures) {
+            pdf_blocks::bridge($pdf, $canvas, $palette, narrative::bridge($key));
+        }
+        if (!$figures || !self::has_visual($story, $key)) {
             pdf_blocks::sentences($pdf, $canvas, $palette, $sentences);
             return;
         }
-        $population = (int) $story['population'];
-        $visuals = [
-            'summary' => fn() => pdf_visuals::big_numbers($pdf, $canvas, $story, $palette),
-            'movement' => fn() => pdf_visuals::change($pdf, $canvas, $story, $palette),
-            'when' => fn() => pdf_visuals::daily_bars($pdf, $canvas, $story['trend']['days'], $palette),
-            'sections' => fn() => pdf_visuals::section_bars($pdf, $canvas, $story['sections'], $population, $palette),
-            'stars' => fn() => pdf_cards::cards($pdf, $canvas, $story['stars'], $population, $palette),
-            'nudges' => fn() => pdf_cards::cards($pdf, $canvas, $story['nudges'], $population, $palette),
-            'howto' => fn() => pdf_visuals::legend($pdf, $canvas),
-        ];
-        // Cards and section bars already show every item: only the introduction of the cards is
-        // written, before them; every other chapter writes its sentences below its visual.
-        $before = [];
-        $after = $sentences;
-        if (in_array($key, ['stars', 'nudges'], true)) {
-            $before = array_slice($sentences, 0, 1);
-            $after = [];
-        } else if ($key === 'sections') {
-            $after = [];
-        }
+        [$before, $after] = self::split($story, $key, $sentences);
         pdf_blocks::sentences($pdf, $canvas, $palette, $before);
-        $visuals[$key]();
+        self::visual($pdf, $canvas, $story, $key, $palette);
+        if ($key === 'howto') {
+            self::two_columns($pdf, $canvas, $after);
+            return;
+        }
         pdf_blocks::sentences($pdf, $canvas, $palette, $after);
+    }
+
+    /**
+     * The sentences a chapter writes before and after its visual. Cards, bars and the closing
+     * already show every item: only their introduction is written, before them; every other
+     * chapter writes its sentences below its visual.
+     *
+     * @param array $story Story.
+     * @param string $key Chapter key.
+     * @param string[] $sentences Chapter sentences.
+     * @return array{0: string[], 1: string[]} Sentences before and after.
+     */
+    private static function split(array $story, string $key, array $sentences): array {
+        if (in_array($key, ['stars', 'nudges', 'actions'], true)) {
+            return [array_slice($sentences, 0, 1), []];
+        }
+        if ($key === 'sections') {
+            // Only the path sentence: the per-section sentences are the bars.
+            return [array_filter([narrative::sections_trend($story['sections'])]), []];
+        }
+        if ($key === 'closing') {
+            return [[], []];
+        }
+        return [[], $sentences];
+    }
+
+    /**
+     * Draw the visual of one chapter.
+     *
+     * @param \pdf $pdf Document.
+     * @param pdf_canvas $canvas Canvas.
+     * @param array $story Story.
+     * @param string $key Chapter key.
+     * @param theme_palette $palette Accent colours.
+     * @return void
+     */
+    private static function visual(\pdf $pdf, pdf_canvas $canvas, array $story, string $key, theme_palette $palette): void {
+        $population = (int) $story['population'];
+        match ($key) {
+            'summary' => pdf_visuals::big_numbers($pdf, $canvas, $story, $palette),
+            'movement' => pdf_visuals::change($pdf, $canvas, $story, $palette),
+            'when' => pdf_visuals::daily_bars($pdf, $canvas, $story['trend']['days'], $palette, narrative::quiet_band($story)),
+            'sections' => pdf_visuals::section_bars($pdf, $canvas, $story['sections'], $population, $palette),
+            'stars' => pdf_cards::cards($pdf, $canvas, $story['stars'], $population, $palette),
+            'nudges' => pdf_cards::cards($pdf, $canvas, $story['nudges'], $population, $palette),
+            'actions' => pdf_cards::action_cards($pdf, $canvas, narrative::action_cards($story), $palette),
+            'closing' => pdf_blocks::closing($pdf, $canvas, $palette, narrative::closing($story)),
+            'howto' => pdf_visuals::legend($pdf, $canvas),
+        };
     }
 
     /**
@@ -163,9 +211,43 @@ final class pdf_writer {
             'sections' => (bool) $story['sections'],
             'stars' => (bool) $story['stars'],
             'nudges' => (bool) $story['nudges'],
-            'actions' => false,
+            'actions' => (bool) $story['suggestions'],
+            'closing' => true,
             'howto' => true,
         ];
         return $available[$key];
+    }
+
+    /**
+     * The reading guide's sentences in two columns of small print, so the guide fits under the
+     * closing instead of opening a page of its own.
+     *
+     * @param \pdf $pdf Document.
+     * @param pdf_canvas $canvas Canvas.
+     * @param string[] $sentences Sentences.
+     * @return void
+     */
+    private static function two_columns(\pdf $pdf, pdf_canvas $canvas, array $sentences): void {
+        $gap = 6.0;
+        $width = ($canvas->width - $gap) / 2;
+        $half = (int) ceil(count($sentences) / 2);
+        $columns = [array_slice($sentences, 0, $half), array_slice($sentences, $half)];
+        $pdf->SetFont('freesans', '', self::GUIDE_PT);
+        $pdf->SetTextColor(...pdf_cell_colors::TEXT);
+        $heights = array_map(fn(array $column): float => array_sum(array_map(
+            fn(string $sentence): float => $pdf->getStringHeight($width, $sentence) + 1,
+            $column
+        )), $columns);
+        $canvas->ensure_room($pdf, max($heights));
+        $top = $pdf->GetY();
+        foreach ($columns as $index => $column) {
+            $x = $canvas->margin + $index * ($width + $gap);
+            $pdf->SetY($top);
+            foreach ($column as $sentence) {
+                $pdf->MultiCell($width, 3.5, $sentence, 0, 'L', false, 1, $x);
+                $pdf->Ln(1);
+            }
+        }
+        $pdf->SetXY($canvas->margin, $top + max($heights));
     }
 }

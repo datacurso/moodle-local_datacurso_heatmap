@@ -174,7 +174,8 @@ final class narrative_test extends \advanced_testcase {
         $story['trend']['busiest']['count'] = 1;
         $this->assertStringContainsString('with 1 active student.', $this->chapter($story, 'when'));
 
-        $this->assertStringContainsString(get_string('story:when:average', 'local_datacurso_heatmap', 9), $this->chapter($story, 'when'));
+        $average = get_string('story:when:average', 'local_datacurso_heatmap', 9);
+        $this->assertStringContainsString($average, $this->chapter($story, 'when'));
 
         $story['trend']['busiest'] = null;
         $this->assertStringContainsString('No student came into the course on any day', $this->chapter($story, 'when'));

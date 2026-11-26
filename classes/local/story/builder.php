@@ -158,7 +158,8 @@ final class builder {
             'suppressed' => true,
             'movement' => ['active' => null, 'views' => null, 'seconds' => null],
             'previous' => null,
-            'trend' => ['days' => [], 'truncated' => false, 'busiest' => null],
+            'trend' => ['days' => [], 'truncated' => false, 'busiest' => null, 'windowfrom' => '', 'windowto' => '',
+                'quiet' => null],
             'sections' => [],
             'activities' => [],
             'stars' => [],
@@ -214,7 +215,7 @@ final class builder {
             'activities' => $activities,
             'stars' => $stars,
             'nudges' => $nudges,
-            'suggestions' => ranking::suggestions($views['findings'], $activities),
+            'suggestions' => ranking::suggestions($views['findings'], $activities, ranking::section_labels($course)),
             'emptyreason' => self::empty_reason($population, $active, $totals['views']),
         ];
     }
@@ -234,21 +235,26 @@ final class builder {
     }
 
     /**
-     * The daily trend of active students (at most the last 31 days) and its busiest day.
+     * The daily trend of active students (at most the last 31 days), its busiest day, the first
+     * and last day it shows and the quiet stretch at its end ({@see verdict::quiet_tail()}).
      *
      * @param array $trend {@see calendar::daily_trend()}.
      * @param int $span Length of the period in seconds.
-     * @return array{days: array, truncated: bool, busiest: ?array}
+     * @return array{days: array, truncated: bool, busiest: ?array, windowfrom: string, windowto: string, quiet: ?array}
      */
     private static function trend(array $trend, int $span): array {
         $days = [];
         if (!empty($trend['available']) && empty($trend['suppressed'])) {
             $days = array_values($trend['days']);
         }
+        $last = $days ? $days[count($days) - 1] : null;
         return [
             'days' => $days,
             'truncated' => $span > calendar::MAX_RANGE_DAYS * DAYSECS,
             'busiest' => self::busiest($days),
+            'windowfrom' => $days ? (string) $days[0]['date'] : '',
+            'windowto' => $last !== null ? (string) $last['date'] : '',
+            'quiet' => verdict::quiet_tail($days),
         ];
     }
 
