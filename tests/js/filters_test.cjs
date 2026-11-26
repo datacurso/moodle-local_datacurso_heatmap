@@ -59,13 +59,16 @@ function fixture(islandtext) {
 }
 
 /**
- * Fixture for the per-tab filters form auto-submit wiring (period chips, cohort, group),
- * one form per tab.
+ * Fixture for one tab's filters form (task 3220): Period, Group, Grade level and Compare with are
+ * selects that wait for "Apply"; only the period and compare-with selects fill or reveal dates.
  */
 function tabFormFixture() {
     const requestSubmitCalls = [];
-    const fromInput = {value: '', focus() { fromInput.focused = true; }, focused: false};
-    const toInput = {value: ''};
+    const fromInput = {
+        value: '2026-08-27', min: '2026-03-30', max: '2026-09-25', disabled: false,
+        focus() { fromInput.focused = true; }, focused: false,
+    };
+    const toInput = {value: '2026-09-25', disabled: false};
     const customRange = {hidden: true};
 
     function makeControl(value, data) {
@@ -78,79 +81,48 @@ function tabFormFixture() {
         };
     }
 
-    // The "Periodo" card's own preset chips became plain LINKS (the two date
-    // inputs are now always visible and ARE the period, so there is no more "custom" radio option
-    // to reveal -- see amd/src/filters.js's own wirePresetLinks()).
-    const periodLinks = [
-        makeControl('7', {from: '2026-09-19', to: '2026-09-25'}),
+    const periodSelect = makeControl('30');
+    periodSelect.options = [
+        {value: '7', dataset: {from: '2026-09-19', to: '2026-09-25'}},
+        {value: '30', dataset: {from: '2026-08-27', to: '2026-09-25'}},
+        {value: 'all', dataset: {from: '2026-06-01', to: '2026-09-25'}},
+        {value: 'custom', dataset: {}},
     ];
-    const cohortRadio = makeControl('high');
-    const groupSelect = makeControl('3');
+    const cohortSelect = makeControl('all');
+    const groupSelect = makeControl('0');
 
-    // The compare tab's own second "Comparar con" chip group -- same
-    // interaction as the period chips, but its own `data-region` names so it can coexist with the
-    // period group in the SAME form (see amd/src/filters.js's `wirePresetGroup()`).
-    const compareFromInput = {value: '', disabled: false};
+    const compareFromInput = {value: '', disabled: false, focus() { compareFromInput.focused = true; }, focused: false};
     const compareToInput = {value: '', disabled: false, focus() { compareToInput.focused = true; }, focused: false};
     const compareCustomRange = {hidden: true};
-    const comparePresetRadios = [
-        makeControl('previous', {from: '2026-08-13', to: '2026-09-11'}),
-        makeControl('custom', {}),
+    const compareSelect = makeControl('previous');
+    compareSelect.options = [
+        {value: 'previous', dataset: {from: '2026-08-13', to: '2026-09-11'}},
+        {value: 'custom', dataset: {}},
     ];
 
     const form = {
-        requestSubmit() {
-            requestSubmitCalls.push({comparedisabled: [compareFromInput.disabled, compareToInput.disabled]});
-        },
-        // The export guard's own `wireExportGuard()` (report-export change) attaches a 'submit'
-        // listener to every tab's own form; this fixture's own tests exercise none of that path
-        // (see tests/js/export_guard_test.cjs instead), so a no-op stub is enough to let `init()`
-        // wire the rest of the form without throwing.
-        addEventListener() { /* no-op: covered separately by export_guard_test.cjs */ },
+        requestSubmit() { requestSubmitCalls.push(true); },
+        // The export guard is covered by tests/js/export_guard_test.cjs.
+        addEventListener() { /* no-op */ },
         querySelector(selector) {
-            if (selector.includes('compare-range-from')) {
-                return compareFromInput;
-            }
-            if (selector.includes('compare-range-to')) {
-                return compareToInput;
-            }
-            if (selector.includes('compare-custom-range')) {
-                return compareCustomRange;
-            }
-            if (selector.includes('range-from')) {
-                return fromInput;
-            }
-            if (selector.includes('range-to')) {
-                return toInput;
-            }
-            if (selector.includes('custom-range')) {
-                return customRange;
-            }
-            return null;
+            const regions = [
+                ['compare-range-from', compareFromInput], ['compare-range-to', compareToInput],
+                ['compare-custom-range', compareCustomRange], ['compare-preset-select', compareSelect],
+                ['period-select', periodSelect], ['range-from', fromInput], ['range-to', toInput],
+                ['custom-range', customRange], ['cohort-select', cohortSelect], ['group-select', groupSelect],
+            ];
+            const match = regions.find(([region]) => selector.includes(`"${region}"`));
+            return match ? match[1] : null;
         },
         querySelectorAll(selector) {
-            if (selector.includes('compare-preset')) {
-                return comparePresetRadios;
-            }
-            if (selector.includes('period-preset-link')) {
-                return periodLinks;
-            }
-            if (selector.includes('cohort-option')) {
-                return [cohortRadio, groupSelect];
-            }
-            return [];
+            const found = this.querySelector(selector);
+            return found ? [found] : [];
         },
     };
 
     const root = {
         dataset: {},
-        querySelector(selector) {
-            if (selector.includes('metric-select') || selector.includes('dchm-data') ||
-                selector.includes('legend-unit') || selector.includes('metric-hidden')) {
-                return null;
-            }
-            return null;
-        },
+        querySelector() { return null; },
         querySelectorAll(selector) {
             if (selector.includes('tab-filters-form')) {
                 return [form];
@@ -160,8 +132,8 @@ function tabFormFixture() {
     };
     const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
     return {
-        root, document, form, requestSubmitCalls, fromInput, toInput, customRange, periodLinks, cohortRadio, groupSelect,
-        compareFromInput, compareToInput, compareCustomRange, comparePresetRadios,
+        root, document, form, requestSubmitCalls, fromInput, toInput, customRange, periodSelect, cohortSelect, groupSelect,
+        compareFromInput, compareToInput, compareCustomRange, compareSelect,
     };
 }
 
@@ -269,114 +241,147 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
 }
 
 /**
- * Every tab's own auto-submitting filters form (no more generic "Apply
- * filters" button, see templates/tabfilters.mustache) -- "Periodo" preset chips, "Estudiantes"
- * cohort segmented control, "Grupo" select, all scoped to THAT tab's own form.
+ * Every tab's filters form (task 3220): one rule, everything waits for "Apply" except the metric.
  */
 for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
     const loadTabForm = fx => loadModule(fx.document, amd);
 
-    test(`${implementation}: clicking a period preset link fills from/to and submits that tab's own form, ` +
-        'without navigating (the dates are always visible now, no more custom radio)', () => {
+    test(`${implementation}: choosing a period shortcut fills from/to, hides the dates and does not submit`, () => {
         const fx = tabFormFixture();
+        fx.customRange.hidden = false;
         loadTabForm(fx).init();
-        let prevented = false;
-        fx.periodLinks[0].fire('click', {preventDefault() { prevented = true; }});
-        assert.equal(prevented, true, 'a JS-enabled click must never fall through to the link\'s own navigation.');
+        fx.periodSelect.value = '7';
+        fx.periodSelect.fire('change');
         assert.equal(fx.fromInput.value, '2026-09-19');
         assert.equal(fx.toInput.value, '2026-09-25');
-        assert.equal(fx.requestSubmitCalls.length, 1);
+        assert.equal(fx.customRange.hidden, true);
+        assert.equal(fx.fromInput.disabled, false, 'the dates still travel: they are the period.');
+        assert.equal(fx.toInput.disabled, false);
+        assert.equal(fx.requestSubmitCalls.length, 0);
     });
 
-    test(`${implementation}: selecting the "Período anterior" compare-with preset fills the ` +
-        "compare from/to inputs and submits that tab's own form", () => {
+    test(`${implementation}: a hidden shortcut date never blocks "Apply" with the custom range limits`, () => {
         const fx = tabFormFixture();
         loadTabForm(fx).init();
-        fx.comparePresetRadios[0].fire('change');
+        fx.periodSelect.value = 'all';
+        fx.periodSelect.fire('change');
+        assert.equal(fx.fromInput.min, '');
+        assert.equal(fx.fromInput.max, '');
+        fx.periodSelect.value = 'custom';
+        fx.periodSelect.fire('change');
+        assert.equal(fx.fromInput.min, '2026-03-30', 'Custom gets its limits back.');
+        assert.equal(fx.fromInput.max, '2026-09-25');
+    });
+
+    test(`${implementation}: "Custom" shows the dates, focuses From and does not submit`, () => {
+        const fx = tabFormFixture();
+        loadTabForm(fx).init();
+        fx.periodSelect.value = 'custom';
+        fx.periodSelect.fire('change');
+        assert.equal(fx.customRange.hidden, false);
+        assert.equal(fx.fromInput.focused, true);
+        assert.equal(fx.fromInput.value, '2026-08-27', 'the applied dates are kept as a starting point.');
+        assert.equal(fx.requestSubmitCalls.length, 0);
+    });
+
+    test(`${implementation}: "Previous period" fills and disables the compare-with dates, without submitting`, () => {
+        const fx = tabFormFixture();
+        fx.compareSelect.value = 'custom';
+        loadTabForm(fx).init();
+        fx.compareSelect.value = 'previous';
+        fx.compareSelect.fire('change');
         assert.equal(fx.compareFromInput.value, '2026-08-13');
         assert.equal(fx.compareToInput.value, '2026-09-11');
-        assert.equal(fx.requestSubmitCalls.length, 1);
+        assert.deepEqual([fx.compareFromInput.disabled, fx.compareToInput.disabled], [true, true]);
         assert.equal(fx.compareCustomRange.hidden, true);
+        assert.equal(fx.requestSubmitCalls.length, 0);
     });
 
-    test(`${implementation}: "Previous period" never sends the compare-with dates: both inputs are ` +
-        'disabled (not validated, not submitted) when it is chosen', () => {
+    test(`${implementation}: compare-with "Custom" enables and shows its dates, without submitting`, () => {
         const fx = tabFormFixture();
         loadTabForm(fx).init();
-        fx.comparePresetRadios[1].fire('change');
-        fx.comparePresetRadios[0].fire('change');
-        assert.equal(fx.requestSubmitCalls.length, 1);
-        assert.deepEqual(fx.requestSubmitCalls[0].comparedisabled, [true, true]);
+        fx.compareSelect.value = 'custom';
+        fx.compareSelect.fire('change');
+        assert.equal(fx.compareCustomRange.hidden, false);
+        assert.deepEqual([fx.compareFromInput.disabled, fx.compareToInput.disabled], [false, false]);
+        assert.equal(fx.compareFromInput.focused, true);
+        assert.equal(fx.compareToInput.focused, false);
+        assert.equal(fx.customRange.hidden, true, 'the period dates are untouched.');
+        assert.equal(fx.requestSubmitCalls.length, 0);
     });
 
-    test(`${implementation}: "Custom" enables the compare-with inputs again`, () => {
-        const fx = tabFormFixture();
-        fx.comparePresetRadios[0].checked = true;
-        loadTabForm(fx).init();
-        fx.comparePresetRadios[1].fire('change');
-        assert.equal(fx.compareFromInput.disabled, false);
-        assert.equal(fx.compareToInput.disabled, false);
-    });
-
-    test(`${implementation}: on load, the compare-with inputs are disabled only while "Previous ` +
-        'period" is the checked choice', () => {
+    test(`${implementation}: on load, the compare-with dates are disabled only while "Previous period" is chosen`, () => {
         const previous = tabFormFixture();
-        previous.comparePresetRadios[0].checked = true;
         loadTabForm(previous).init();
-        assert.equal(previous.compareFromInput.disabled, true);
-        assert.equal(previous.compareToInput.disabled, true);
+        assert.deepEqual([previous.compareFromInput.disabled, previous.compareToInput.disabled], [true, true]);
 
         const custom = tabFormFixture();
-        custom.comparePresetRadios[1].checked = true;
+        custom.compareSelect.value = 'custom';
         loadTabForm(custom).init();
-        assert.equal(custom.compareFromInput.disabled, false);
-        assert.equal(custom.compareToInput.disabled, false);
+        assert.deepEqual([custom.compareFromInput.disabled, custom.compareToInput.disabled], [false, false]);
     });
 
-    test(`${implementation}: selecting "Personalizado" in the compare-with group reveals its own ` +
-        'custom range without submitting, independently of the period group', () => {
+    test(`${implementation}: changing the grade level or the group waits for "Apply"`, () => {
         const fx = tabFormFixture();
         loadTabForm(fx).init();
-        fx.comparePresetRadios[1].fire('change');
-        assert.equal(fx.compareCustomRange.hidden, false);
-        assert.equal(fx.requestSubmitCalls.length, 0);
-        assert.equal(fx.compareToInput.focused, false, 'only the from input is ever focused.');
-        assert.equal(fx.customRange.hidden, true, 'the PERIOD group\'s own custom range must be untouched.');
-    });
-
-    test(`${implementation}: changing the cohort segmented control submits that tab's own form`, () => {
-        const fx = tabFormFixture();
-        loadTabForm(fx).init();
-        fx.cohortRadio.fire('change');
-        assert.equal(fx.requestSubmitCalls.length, 1);
-    });
-
-    test(`${implementation}: changing the group select submits that tab's own form`, () => {
-        const fx = tabFormFixture();
-        loadTabForm(fx).init();
+        fx.cohortSelect.value = 'risk';
+        fx.cohortSelect.fire('change');
+        fx.groupSelect.value = '3';
         fx.groupSelect.fire('change');
-        assert.equal(fx.requestSubmitCalls.length, 1);
+        assert.equal(fx.requestSubmitCalls.length, 0);
     });
 
     test(`${implementation}: no-ops when no tab filters forms are present (minimal root fixture)`, () => {
-        // Mirrors the plain metric-select-only fixture() above, whose querySelectorAll returns
-        // nothing -- the wiring must tolerate zero forms instead of throwing.
         const fx = fixture();
         assert.doesNotThrow(() => loadTabForm(fx).init());
     });
 }
 
-test('"Compare with" and "Students" are standard Moodle radios with the same names and values', () => {
-    const template = fs.readFileSync(path.join(plugin, 'templates/tabfilters.mustache'), 'utf8');
-    for (const [region, name] of [['compare-preset', '{{prefix}}comparepreset'], ['cohort-option', '{{cohortname}}']]) {
-        const pattern = new RegExp(
-            '<div class="form-check form-check-inline">\\s*<input type="radio" id="\\{\\{inputid\\}\\}" class="form-check-input"\\s+'
-            + `data-region="${region}" name="${name.replace(/[{}]/g, '\\$&')}" value="\\{\\{value\\}\\}"`
-        );
-        assert.match(template, pattern, region);
-    }
-    assert.match(template, /<label for="\{\{inputid\}\}" class="form-check-label">\{\{label\}\}<\/label>/);
+const tabfilters = fs.readFileSync(path.join(plugin, 'templates/tabfilters.mustache'), 'utf8');
+
+test('Period, Grade level and Compare with are selects; the URL names and values do not change', () => {
+    assert.match(tabfilters, /<select class="form-control" id="\{\{prefix\}\}-period" data-region="period-select">/,
+        'the period select has no name: the dates travel');
+    assert.match(tabfilters, /<option value="\{\{value\}\}" data-from="\{\{from\}\}" data-to="\{\{to\}\}"/);
+    assert.match(tabfilters, /<option value="custom"[^>]*>\{\{#str\}\}period:custom, local_datacurso_heatmap\{\{\/str\}\}<\/option>/);
+    assert.match(tabfilters, /name="\{\{prefix\}\}from"/);
+    assert.match(tabfilters, /name="\{\{prefix\}\}to"/);
+    assert.match(tabfilters, /<select class="form-control" id="\{\{prefix\}\}-cohort" name="\{\{cohortname\}\}" data-region="cohort-select">/);
+    assert.match(tabfilters, /<select class="form-control" id="\{\{prefix\}\}-comparepreset" name="\{\{prefix\}\}comparepreset"\s+data-region="compare-preset-select">/);
+    assert.doesNotMatch(tabfilters, /type="radio"/, 'no radios left');
+    assert.doesNotMatch(tabfilters, /period-preset-link|period:between|period:applyrange|compare:submit|<noscript>/);
     const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
-    assert.doesNotMatch(template, /chip|segmented/, 'no home-made chips or segmented control');
+    assert.doesNotMatch(tabfilters, /chip|segmented/, 'no home-made chips or segmented control');
     assert.doesNotMatch(css, /-chip|-segmented|filterchip/, 'their CSS is gone');
+});
+
+test('the filters keep one order in every view: Period, Group, Grade level, the view\'s own, then the buttons', () => {
+    const at = region => tabfilters.indexOf(`data-region="${region}"`);
+    const order = ['period-filter-card', 'group-filter-card', 'cohort-filter-card', 'metric-filter-card',
+        'compare-range-filter-card', 'filter-actions'];
+    order.forEach(region => assert.notEqual(at(region), -1, region));
+    for (let i = 1; i < order.length; i++) {
+        assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} before ${order[i]}`);
+    }
+});
+
+test('"Apply" and "Reset" sit together in the last block of the row', () => {
+    const start = tabfilters.indexOf('data-region="filter-actions"');
+    const end = tabfilters.indexOf('</div>', start);
+    const block = tabfilters.slice(start, end);
+    assert.match(block, /<button type="submit" class="btn btn-primary"[^>]*>\{\{#str\}\}applyfilters, local_datacurso_heatmap\{\{\/str\}\}<\/button>/);
+    assert.match(block, /<a href="\{\{reseturl\}\}" class="btn btn-secondary[^"]*" data-region="reset-filters"/);
+    for (const lang of ['en', 'es']) {
+        const strings = fs.readFileSync(path.join(plugin, `lang/${lang}/local_datacurso_heatmap.php`), 'utf8');
+        assert.match(strings, lang === 'en' ? /\$string\['applyfilters'\] = 'Apply';/ : /\$string\['applyfilters'\] = 'Aplicar';/);
+        assert.doesNotMatch(strings, /'period:between'|'period:applyrange'|'compare:submit'/);
+    }
+});
+
+test('the dates show only for "Custom", and always without JavaScript', () => {
+    assert.match(tabfilters, /data-region="custom-range" \{\{\^iscustomperiod\}\}hidden\{\{\/iscustomperiod\}\}/);
+    assert.match(tabfilters, /data-region="compare-custom-range" \{\{\^iscomparecustomactive\}\}hidden\{\{\/iscomparecustomactive\}\}/);
+    const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
+    assert.match(css, /body:not\(\.jsenabled\) \.local-datacurso-heatmap-customrange\s*\{\s*display:\s*flex !important/);
+    assert.match(css, /body:not\(\.jsenabled\) \.local-datacurso-heatmap-periodselect\s*\{\s*display:\s*none/);
 });

@@ -73,5 +73,6 @@ Feature: Course map, detail panel and privacy of small groups
   Scenario: A group under the minimum size hides the map with the privacy notice
     Given I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I click on "Filters" "text" in the "[data-region='filters-panel-map']" "css_element"
-    When I set the field "map-group" to "Small group"
+    And I set the field "map-group" to "Small group"
+    When I click on "Apply" "button" in the "[data-region='filters-panel-map']" "css_element"
     Then I should see "Fewer than 5 contributing students: data hidden to protect their privacy."

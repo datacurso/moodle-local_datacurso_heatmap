@@ -35,6 +35,19 @@ function makeDateInput(value, defaultValue) {
 }
 
 /**
+ * A minimal named `<select>` stand-in (Group, Grade level, Compare with): its options remember
+ * which one the page was rendered with (`defaultSelected`).
+ *
+ * @param {number} selectedIndex Option chosen now.
+ * @param {number} renderedIndex Option the page was rendered with (server-applied state).
+ * @return {Object} Fake select element.
+ */
+function makeSelect(selectedIndex, renderedIndex) {
+    const options = [0, 1, 2].map(index => ({defaultSelected: index === renderedIndex}));
+    return {tagName: 'SELECT', name: 'mapgroupid', selectedIndex, options};
+}
+
+/**
  * A minimal export `<button>` stand-in, usable as `event.submitter`. Moved-to-infobar change: it
  * also stands in for one of `form.elements`' own members, so it carries `closest()`, scoped to
  * whichever `card` fixture (its own "Descargar" card, holding the warning line) it belongs to.
@@ -78,7 +91,7 @@ function cardFixture(warning) {
  * @param {Object} [options] `{dateInputs, containsActive, id}`.
  * @return {Object} `{form, fire, requestSubmitCalls, submitCalls, warning}`.
  */
-function formFixture({dateInputs = [], containsActive = () => false, id = 'dchm-map-filters-form'} = {}) {
+function formFixture({dateInputs = [], selects = [], containsActive = () => false, id = 'dchm-map-filters-form'} = {}) {
     const listeners = {};
     const requestSubmitCalls = [];
     const submitCalls = [];
@@ -95,6 +108,9 @@ function formFixture({dateInputs = [], containsActive = () => false, id = 'dchm-
         querySelectorAll(selector) {
             if (selector.includes('input[type="date"]')) {
                 return dateInputs;
+            }
+            if (selector.includes('select[name]')) {
+                return selects;
             }
             return [];
         },
@@ -260,5 +276,30 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         fire({submitter: fallbackButton, preventDefault() { prevented = true; }});
         assert.equal(prevented, true);
         assert.equal(warning.hidden, false);
+    });
+    test(`${implementation}: an export click with a group or level changed and not applied is blocked (task 3220)`, () => {
+        const {form, fire, warning} = formFixture({
+            dateInputs: [makeDateInput('2026-09-01', '2026-09-01')],
+            selects: [makeSelect(0, 0), makeSelect(2, 1)],
+        });
+        load(documentFixture(form, null)).init();
+
+        let prevented = false;
+        fire({submitter: makeExportButton('xlsx'), preventDefault() { prevented = true; }});
+        assert.equal(prevented, true);
+        assert.equal(warning.hidden, false);
+    });
+
+    test(`${implementation}: selects still on their applied option let the download through`, () => {
+        const {form, fire, warning} = formFixture({
+            dateInputs: [makeDateInput('2026-09-01', '2026-09-01')],
+            selects: [makeSelect(1, 1), makeSelect(0, -1)],
+        });
+        load(documentFixture(form, null)).init();
+
+        let prevented = false;
+        fire({submitter: makeExportButton('pdf'), preventDefault() { prevented = true; }});
+        assert.equal(prevented, false, 'a select rendered without a selected option starts on its first one.');
+        assert.equal(warning.hidden, true);
     });
 }

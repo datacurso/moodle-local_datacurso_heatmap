@@ -376,4 +376,25 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame('high', $state->to_params()['mapcohort']);
         $this->assertSame($this->day(-6), $state->to_params()['calfrom']);
     }
+    /**
+     * Links and bookmarks saved before the filters became selects keep working: the same URL keys
+     * and values are read the same way (task 3220).
+     *
+     * Case: MDL-UNIT-014.
+     */
+    public function test_saved_links_with_the_old_filter_keys_still_work(): void {
+        $course = $this->course();
+        $state = view_state::from_array($course, [
+            'mapfrom' => $this->day(-6), 'mapto' => $this->day(0), 'mapcohort' => 'risk',
+            'cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0), 'cmpcomparepreset' => 'custom',
+            'comparefrom' => $this->day(-20), 'compareto' => $this->day(-14),
+        ]);
+        $params = $state->to_params();
+        $this->assertSame($this->day(-6), $params['mapfrom']);
+        $this->assertSame($this->day(0), $params['mapto']);
+        $this->assertSame('risk', $params['mapcohort']);
+        $this->assertSame('custom', $params['cmpcomparepreset']);
+        $this->assertSame($this->day(-20), $params['comparefrom']);
+        $this->assertSame($this->day(-14), $params['compareto']);
+    }
 }
