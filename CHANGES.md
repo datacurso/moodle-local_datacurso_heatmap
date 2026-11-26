@@ -59,6 +59,8 @@
 
 ### Fixed
 
+- Every percentage of the report is written the same way on screen, in the PDF and in the Excel text, in the user's language ("95 %", "+125 %" and a decimal comma in Spanish), and the Excel percent cells display the same way
+- Course view: the story buttons come in the same order as the downloads (Excel, PDF); the before/after time pair stays on one line when there is room; Moodle's "?" button no longer covers the end of the before/after table; the before/after filters show a single "Current period" title and the filter groups use the full width; a link to a view (`#dchm-tab=compare`) no longer shows the course map for a moment before the view opens
 - After a failed save, the plugin settings page opens on the tab that holds the error instead of General
 - Numeric plugin settings reject values outside their limits on save with Moodle's standard error (for example inactivity 99999 or retention 0), using the limits their descriptions already give
 - The availability summary says no course or category has been chosen yet instead of "0 course(s)" or "categories: .", and uses proper singular and plural sentences
