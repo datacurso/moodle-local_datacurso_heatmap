@@ -10,6 +10,8 @@
         "course_only_none": "No course chosen yet: choose the courses where it is available.",
         "category_hide": "Hidden in the categories: {$a}.",
         "category_only": "Available only in the categories: {$a}.",
+        "category_hide_one": "Hidden in the category: {$a}.",
+        "category_only_one": "Available only in the category: {$a}.",
         "category_hide_none": "No category chosen yet: choose the categories to hide.",
         "category_only_none": "No category chosen yet: choose the categories where it is available.",
         "override": "Individual course rules take priority over category rules.",
@@ -60,7 +62,7 @@
             "state": {"course": {"mode": "hide", "count": 1}, "category": {"mode": "only", "labels": ["Cat X"]}},
             "expected": [
                 "Hidden in 1 selected course.",
-                "Available only in the categories: Cat X.",
+                "Available only in the category: Cat X.",
                 "Individual course rules take priority over category rules.",
                 "Every other course stays hidden."
             ]
@@ -72,7 +74,7 @@
             "state": {"course": {"mode": "only", "count": 1}, "category": {"mode": "hide", "labels": ["Cat Z"]}},
             "expected": [
                 "Available only in 1 selected course.",
-                "Hidden in the categories: Cat Z.",
+                "Hidden in the category: Cat Z.",
                 "Individual course rules take priority over category rules.",
                 "Every other course stays hidden."
             ]
@@ -104,6 +106,20 @@
             "labels": [],
             "state": {"course": {"mode": "all", "count": 0}, "category": {"mode": "only", "labels": []}},
             "expected": ["No category chosen yet: choose the categories where it is available.", "Every other course stays hidden."]
+        },
+        {
+            "name": "only 1 category",
+            "rules": {"cmode": "all", "cids": [], "kmode": "only", "kids": [7]},
+            "labels": ["Sciences"],
+            "state": {"course": {"mode": "all", "count": 0}, "category": {"mode": "only", "labels": ["Sciences"]}},
+            "expected": ["Available only in the category: Sciences.", "Every other course stays hidden."]
+        },
+        {
+            "name": "hide 1 category",
+            "rules": {"cmode": "all", "cids": [], "kmode": "hide", "kids": [7]},
+            "labels": ["Sciences"],
+            "state": {"course": {"mode": "all", "count": 0}, "category": {"mode": "hide", "labels": ["Sciences"]}},
+            "expected": ["Hidden in the category: Sciences.", "Every other course stays available."]
         }
     ]
 }

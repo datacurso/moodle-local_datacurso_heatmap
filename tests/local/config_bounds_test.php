@@ -80,8 +80,9 @@ final class config_bounds_test extends \advanced_testcase {
         $this->assertSame('', config::validate_duration_setting('purgetimelimit', 300));
         $error = config::validate_duration_setting('purgetimelimit', 30);
         $this->assertSame(get_string('error:durationoutofrange', 'local_datacurso_heatmap', (object) [
-            'min' => format_time(60), 'max' => format_time(3600),
+            'min' => duration::format(60), 'max' => duration::format(3600),
         ]), $error);
+        $this->assertStringContainsString('1 minute ', $error, 'the singular, never "1 minutes"');
         $this->assertNotSame('', config::validate_duration_setting('interventioncooldown', 31 * DAYSECS));
     }
 

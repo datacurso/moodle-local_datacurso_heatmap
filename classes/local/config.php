@@ -917,8 +917,8 @@ final class config {
         [$min, $max] = self::int_setting_bounds()[$name];
         if ($seconds < $min || $seconds > $max) {
             return get_string('error:durationoutofrange', self::COMPONENT, (object) [
-                'min' => format_time($min),
-                'max' => format_time($max),
+                'min' => duration::format($min),
+                'max' => duration::format($max),
             ]);
         }
         return '';

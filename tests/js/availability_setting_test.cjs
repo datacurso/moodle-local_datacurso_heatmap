@@ -210,8 +210,8 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
             'El resto de los cursos permanece oculto.',
         ]);
         const keys = ['all', 'course_hide', 'course_only', 'course_hide_one', 'course_only_one', 'course_hide_none',
-            'course_only_none', 'category_hide', 'category_only', 'category_hide_none', 'category_only_none',
-            'override', 'rest_on', 'rest_off', 'andmore'].map(key => `setting:availability:summary:${key}`);
+            'course_only_none', 'category_hide', 'category_only', 'category_hide_one', 'category_only_one',
+            'category_hide_none', 'category_only_none', 'override', 'rest_on', 'rest_off', 'andmore'].map(key => `setting:availability:summary:${key}`);
         assert.deepEqual(str.requests.map(request => request.key), keys);
     });
 }
