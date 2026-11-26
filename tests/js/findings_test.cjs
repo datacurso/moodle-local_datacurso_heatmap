@@ -196,3 +196,16 @@ test('the Findings tab badge shows whenever any finding group (trend included) i
     assert.match(tabnav,
         /\{\{#hasfindingsgroups\}\}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindingsgroups\}\}/);
 });
+
+test('the Findings tab says there are no findings in its period even when trend cards show', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/findings.mustache'), 'utf8');
+    assert.match(template,
+        /\{\{\^hasfindings\}\}\s*<p class="local-datacurso-heatmap-findings-empty">\{\{#str\}\}finding:empty, local_datacurso_heatmap\{\{\/str\}\}<\/p>\s*\{\{\/hasfindings\}\}/);
+    assert.doesNotMatch(template, /\{\{\^hasfindingsgroups\}\}/);
+});
+
+test('a findings group can say which periods it compares', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/findings.mustache'), 'utf8');
+    assert.match(template,
+        /\{\{#note\}\}<p class="small text-muted" data-region="findings-group-note">\{\{note\}\}<\/p>\{\{\/note\}\}/);
+});

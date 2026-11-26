@@ -233,6 +233,21 @@ final class report_page_builders_test extends \advanced_testcase {
     }
 
     /**
+     * The before / after trend group says it compares the Before / after tab's periods, not the
+     * findings period; the severity groups carry no note.
+     *
+     * Case: MDL-UNIT-031.
+     */
+    public function test_trend_group_notes_it_follows_the_compare_periods(): void {
+        [$course, $extra] = $this->fixture();
+        $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->findings_context($extra['rawfindings'], $extra['rawtrendfindings'], get_fast_modinfo($course));
+        $notes = array_column($findings['findingsgroups'], 'note', 'key');
+        $this->assertSame(get_string('finding:trendnote', 'local_datacurso_heatmap'), $notes['trend']);
+        $this->assertSame('', $notes['warn']);
+    }
+
+    /**
      * Compare context null when not requested.
      *
      * Case: MDL-UNIT-013.

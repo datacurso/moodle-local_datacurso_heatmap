@@ -62,8 +62,9 @@ final class findings {
      * 2: adds {@see self::TYPE_MATERIAL_SKIPPED}; v1 rows are served stale while they rebuild.
      * 3: one severity rule for every finding ({@see self::severity()}).
      * 4: comparison findings name the two ranges they compare.
+     * 5: decimals in the text use the language's decimal separator.
      */
-    public const RULE_VERSION = 4;
+    public const RULE_VERSION = 5;
 
     /** @var string[] Course-module types treated as "expects full reading" (spec/Low Scroll Depth). */
     private const READING_MODNAMES = ['page', 'book'];
@@ -185,7 +186,7 @@ final class findings {
                 self::severity(self::COLD_ACTIVITY_PCT - $pct, self::COLD_ACTIVITY_PCT),
                 ['notpromoted', 'duedatefar'],
                 get_string('finding:coldactivity', 'local_datacurso_heatmap', (object) [
-                    'pct' => round($pct), 'views' => $value, 'median' => round($median, 1),
+                    'pct' => round($pct), 'views' => $value, 'median' => format_float($median, 1, true, true),
                 ])
             );
         }
@@ -494,7 +495,9 @@ final class findings {
                 self::HIGH_FRUSTRATION_AVG,
                 self::severity($avg - self::HIGH_FRUSTRATION_AVG, self::HIGH_FRUSTRATION_AVG),
                 ['frustrationux'],
-                get_string('finding:highfrustration', 'local_datacurso_heatmap', (object) ['avg' => round($avg, 1)])
+                get_string('finding:highfrustration', 'local_datacurso_heatmap', (object) [
+                    'avg' => format_float($avg, 1, true, true),
+                ])
             );
         }
         return $out;

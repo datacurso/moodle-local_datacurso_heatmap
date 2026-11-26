@@ -117,7 +117,7 @@ final class document_factory {
             cell::text($word),
             cell::number((string) $activity['views'], (float) $activity['views']),
             self::time_cell($activity['avgtimeseconds']),
-            self::scroll_cell($activity['scrollpct']),
+            self::scroll_cell((string) $activity['type'], $activity['scrollpct']),
         ];
     }
 
@@ -149,13 +149,15 @@ final class document_factory {
     }
 
     /**
-     * Reading depth as a percentage, or no data.
+     * Reading depth as a percentage, or no data: only a page, a book or a file is read by
+     * scrolling, the same rule as the PDF ({@see activity_sentences::reads()}).
      *
+     * @param string $type Module name.
      * @param int|null $pct Median scroll depth.
      * @return cell
      */
-    private static function scroll_cell(?int $pct): cell {
-        if ($pct === null) {
+    private static function scroll_cell(string $type, ?int $pct): cell {
+        if ($pct === null || !activity_sentences::reads($type)) {
             return cell::nodata(self::NODATA);
         }
         return cell::number($pct . '%', $pct / 100, '0%');
@@ -171,13 +173,13 @@ final class document_factory {
         $movement = $story['movement'];
         $change = self::NODATA;
         if ($story['previous']['change'] !== null) {
-            $change = sprintf('%+d%%', $story['previous']['change']);
+            $change = sprintf('%+d%%', $story['previous']['change']) . ' (' . $story['previous']['views'] . ')';
         }
         $lines = [
             ['story:fig:active', $movement['active'] . ' / ' . $story['population']],
             ['story:fig:views', (string) $movement['views']],
             ['story:fig:time', report::format_duration((int) $movement['seconds'])],
-            ['story:fig:change', $change . ' (' . $story['previous']['views'] . ')'],
+            ['story:fig:change', $change],
         ];
         $rows = array_map(
             fn(array $line): array => [cell::text(get_string($line[0], self::COMPONENT), true), cell::text($line[1])],

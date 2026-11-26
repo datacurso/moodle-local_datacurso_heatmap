@@ -231,14 +231,30 @@ final class tab_story_test extends \advanced_testcase {
     }
 
     public function test_calendar_busiest_day_with_one_student_uses_the_singular(): void {
-        [$ctx, $grid] = self::calendar_input([['2026-11-16', 1, [10 => 1]]]);
-        $trend = ['available' => true, 'suppressed' => false, 'days' => [['date' => '2026-11-16', 'count' => 1]]];
+        [$ctx, $grid] = self::calendar_input([['2026-11-16', 1, [10 => 1]], ['2026-11-17', 2, [9 => 1]]]);
+        $trend = ['available' => true, 'suppressed' => false, 'days' => [
+            ['date' => '2026-11-16', 'count' => 1],
+            ['date' => '2026-11-17', 'count' => 1],
+        ]];
 
         $story = tab_story::calendar($ctx, $grid, $trend, false);
 
         $date = \local_datacurso_heatmap\local\story\narrative::date(make_timestamp(2026, 11, 16));
         $this->assertSame(get_string('export:story:calendar:peakdayone', self::COMPONENT, $date), $story->overview[1]->text);
         $this->assertSame('1', $story->overview[1]->figure);
+    }
+
+    public function test_calendar_of_a_single_day_speaks_of_that_day(): void {
+        [$ctx, $grid] = self::calendar_input([['2026-11-04', 3, [10 => 5, 11 => 1]]]);
+        $trend = ['available' => true, 'suppressed' => false, 'days' => [['date' => '2026-11-04', 'count' => 6]]];
+
+        $story = tab_story::calendar($ctx, $grid, $trend, false);
+
+        $this->assertCount(1, $story->overview, 'no "busiest day" when the period is that one day');
+        $this->assertSame([
+            get_string('export:story:calendar:hourday', self::COMPONENT, (object) ['from' => '10', 'to' => '11', 'count' => 5]),
+            get_string('export:story:calendar:hourdayone', self::COMPONENT, (object) ['from' => '11', 'to' => '12']),
+        ], array_map(fn(story_point $point): string => $point->text, $story->details));
     }
 
     /**
@@ -332,7 +348,10 @@ final class tab_story_test extends \advanced_testcase {
      * @return array
      */
     private static function compare_row(string $name, float $delta): array {
-        return ['name' => $name, 'sectionname' => 'S', 'deltareachpp' => $delta, 'deltadisplay' => 'change ' . $delta];
+        return [
+            'name' => $name, 'sectionname' => 'S', 'deltareachpp' => $delta, 'deltadisplay' => 'change ' . $delta,
+            'beforeviews' => 4, 'afterviews' => 6, 'beforereachpct' => 40, 'afterreachpct' => 50,
+        ];
     }
 
     /**
@@ -367,10 +386,15 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::compare($ctx, false);
 
         $this->assertSame(get_string('tab:compare', self::COMPONENT), $story->heading);
-        $this->assertSame('from 39% to 54% (+15 points, +38%)', $story->overview[0]->figure);
-        $this->assertSame(get_string('export:story:fromto', self::COMPONENT, (object) [
+        $this->assertSame('', $story->overview[0]->figure, 'a full sentence with its subject, no lowercase lead-in');
+        $this->assertSame(
+            get_string('export:story:compare:reach', self::COMPONENT, 'from 39% to 54% (+15 points, +38%)'),
+            $story->overview[0]->text
+        );
+        $this->assertSame('', $story->overview[1]->figure);
+        $this->assertSame(get_string('export:story:compare:time', self::COMPONENT, (object) [
             'before' => '2 mins', 'after' => '3 mins',
-        ]), $story->overview[1]->figure);
+        ]), $story->overview[1]->text);
         $this->assertSame('2', $story->overview[2]->figure);
         $lines = array_map(fn(story_point $point): string => $point->text, $story->details);
         $this->assertSame([
@@ -401,6 +425,34 @@ final class tab_story_test extends \advanced_testcase {
             fn(story_point $point): string => $point->text,
             $story->details
         ));
+    }
+
+    public function test_compare_with_an_empty_earlier_period_says_so_instead_of_rises(): void {
+        $rows = [self::compare_row('Page A', 95), self::compare_row('Page B', 60)];
+        $rows = array_map(fn(array $row): array => ['beforeviews' => 0, 'beforereachpct' => 0] + $row, $rows);
+
+        $story = tab_story::compare(self::compare_ctx($rows), false);
+
+        $this->assertTrue($story->is_empty_state());
+        $this->assertSame([get_string('export:story:compare:emptybefore', self::COMPONENT)], self::lines($story));
+    }
+
+    public function test_compare_with_an_empty_later_period_says_so_instead_of_drops(): void {
+        $rows = [self::compare_row('Page A', -95)];
+        $rows = array_map(fn(array $row): array => ['afterviews' => 0, 'afterreachpct' => 0] + $row, $rows);
+
+        $story = tab_story::compare(self::compare_ctx($rows), false);
+
+        $this->assertTrue($story->is_empty_state());
+        $this->assertSame([get_string('export:story:compare:emptyafter', self::COMPONENT)], self::lines($story));
+    }
+
+    public function test_compare_with_both_periods_empty_has_no_data(): void {
+        $rows = [['beforeviews' => 0, 'beforereachpct' => 0, 'afterviews' => 0, 'afterreachpct' => 0] + self::compare_row('A', 0)];
+
+        $story = tab_story::compare(self::compare_ctx($rows), false);
+
+        $this->assertSame([get_string('nodata', self::COMPONENT)], self::lines($story));
     }
 
     public function test_compare_without_data_or_access_or_privacy_is_one_sentence(): void {
@@ -439,9 +491,12 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::findings($ctx, false);
 
         $this->assertSame(get_string('tab:findings', self::COMPONENT), $story->heading);
-        $this->assertSame('5', $story->overview[0]->figure);
+        $this->assertSame('3', $story->overview[0]->figure, 'only the findings of this period');
+        $this->assertSame(get_string('export:story:findings:total', self::COMPONENT), $story->overview[0]->text);
         $this->assertSame('2', $story->overview[1]->figure);
         $this->assertStringContainsString('Heading high', $story->overview[1]->text);
+        $this->assertSame('2', $story->overview[3]->figure);
+        $this->assertSame(get_string('export:story:findings:trend', self::COMPONENT), $story->overview[3]->text);
         $this->assertCount(4, $story->overview);
         $this->assertSame([
             get_string('export:story:findings:item', self::COMPONENT, (object) ['name' => 'Forum A', 'text' => 'Few visits.']),
@@ -454,10 +509,32 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::findings(['findingsgroups' => [self::findings_group('warn', ['Page C'])]], false);
 
         $this->assertSame(get_string('export:story:findings:totalone', self::COMPONENT), $story->overview[0]->text);
-        $this->assertSame([get_string('export:story:findings:otherone', self::COMPONENT)], array_map(
+        $this->assertSame([get_string('export:story:findings:alltableone', self::COMPONENT)], array_map(
+            fn(story_point $point): string => $point->text,
+            $story->details
+        ), 'nothing was detailed before, so no "other" finding');
+    }
+
+    public function test_findings_without_high_ones_point_to_the_table_without_others(): void {
+        $ctx = ['findingsgroups' => [self::findings_group('warn', ['A', 'B']), self::findings_group('info', ['C'])]];
+
+        $story = tab_story::findings($ctx, false);
+
+        $this->assertSame([get_string('export:story:findings:alltable', self::COMPONENT, 3)], array_map(
             fn(story_point $point): string => $point->text,
             $story->details
         ));
+    }
+
+    public function test_trend_only_findings_say_this_period_has_none(): void {
+        $story = tab_story::findings(['findingsgroups' => [self::findings_group('trend', ['Page D'])]], false);
+
+        $this->assertFalse($story->is_empty_state());
+        $this->assertSame(get_string('finding:empty', self::COMPONENT), $story->overview[0]->text);
+        $this->assertSame('', $story->overview[0]->figure);
+        $this->assertSame(get_string('export:story:findings:trendone', self::COMPONENT), $story->overview[1]->text);
+        $this->assertSame('1', $story->overview[1]->figure);
+        $this->assertCount(2, $story->overview);
     }
 
     public function test_findings_lists_at_most_twelve_high_findings(): void {

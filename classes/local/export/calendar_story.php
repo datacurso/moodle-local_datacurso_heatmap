@@ -59,8 +59,10 @@ final class calendar_story {
         }
         $daynames = array_column($ctx['rows'] ?? [], 'dayname');
         $overview = [self::peak_sentence($peak, (string) ($daynames[$peak['row']] ?? ''))];
+        $singleday = count($grid) === 1;
         $busiestday = self::busiest_trend_day($rawtrend);
-        if ($busiestday !== null) {
+        // A one-day period has no "busiest day": the busiest-hour sentence already names it.
+        if ($busiestday !== null && !$singleday) {
             $date = narrative::date(self::timestamp($busiestday['date']));
             $text = get_string(self::plural('peakday', $busiestday['count']), tab_story::COMPONENT, $date);
             $overview[] = new story_point($text, (string) $busiestday['count']);
@@ -73,7 +75,7 @@ final class calendar_story {
         if ($idle > 0) {
             $overview[] = new story_point(get_string($idlekey, tab_story::COMPONENT), (string) $idle);
         }
-        $details = self::hour_sentences($grid);
+        $details = self::hour_sentences($grid, $singleday);
         $quiet = self::quietest_weekday($grid);
         if ($quiet !== null) {
             $details[] = new story_point(get_string(self::plural('quietday', $quiet['count']), tab_story::COMPONENT, (object) [
@@ -222,19 +224,25 @@ final class calendar_story {
     }
 
     /**
-     * One sentence for each of the busiest hours with any activity.
+     * One sentence for each of the busiest hours with any activity: added up over every day, or
+     * that day's own count when the period is a single day.
      *
      * @param array $grid Raw grid rows.
+     * @param bool $singleday Whether the period is a single day.
      * @return story_point[]
      */
-    private static function hour_sentences(array $grid): array {
+    private static function hour_sentences(array $grid, bool $singleday): array {
         $totals = array_filter(self::hour_totals($grid), fn(int $count): bool => $count > 0);
         // Hours start in order and the sort is stable, so the earlier hour stays first on a tie.
         arsort($totals);
         $top = array_slice($totals, 0, self::TOP_HOURS, true);
+        $name = 'hour';
+        if ($singleday) {
+            $name = 'hourday';
+        }
         $points = [];
         foreach ($top as $hour => $count) {
-            $points[] = new story_point(get_string(self::plural('hour', $count), tab_story::COMPONENT, (object) [
+            $points[] = new story_point(get_string(self::plural($name, $count), tab_story::COMPONENT, (object) [
                 'from' => sprintf('%02d', $hour),
                 'to' => sprintf('%02d', $hour + 1),
                 'count' => $count,

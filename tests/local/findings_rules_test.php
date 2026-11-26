@@ -181,6 +181,31 @@ final class findings_rules_test extends \advanced_testcase {
     }
 
     /**
+     * The decimals in a finding's text use the language's own decimal separator, like the map
+     * and the detail panel ("3,4" in Spanish, never "3.4").
+     *
+     * Case: MDL-INT-026.
+     */
+    public function test_finding_text_uses_the_language_decimal_separator(): void {
+        global $CFG;
+        $dir = $CFG->langotherroot . '/xx';
+        make_writable_directory($dir);
+        file_put_contents($dir . '/langconfig.php', "<?php\n\$string['thislanguage'] = 'Test';\n"
+            . "\$string['thislanguageint'] = 'Test';\n\$string['parentlanguage'] = '';\n\$string['decsep'] = ',';\n");
+        get_string_manager()->reset_caches(true);
+        force_current_language('xx');
+        try {
+            $found = $this->frustration_with([4, 4, 3, 3, 3]);
+        } finally {
+            force_current_language('');
+        }
+
+        $this->assertCount(1, $found);
+        $this->assertStringContainsString('3,4', $found[0]['text']);
+        $this->assertStringNotContainsString('3.4', $found[0]['text']);
+    }
+
+    /**
      * Build a grade level gap scenario: five high-grade students with 200 seconds each and five
      * at-risk students with the given seconds each, on one page.
      *

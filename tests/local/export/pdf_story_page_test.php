@@ -185,6 +185,54 @@ final class pdf_story_page_test extends \advanced_testcase {
         $this->assertSame(2, $this->pages($bytes), 'the 31x24 grid starts on page 2 and is not split');
     }
 
+    /**
+     * A plain one-line table of the given number of rows, like the daily trend.
+     *
+     * @param int $count Rows.
+     * @return section
+     */
+    private function long_table(int $count): section {
+        $rows = [];
+        for ($day = 1; $day <= $count; $day++) {
+            $rows[] = [cell::text('Day ' . $day), cell::text((string) $day)];
+        }
+        return new section('trend', 'Trend', [
+            ['label' => 'Date', 'width' => 20.0, 'weight' => 1.0],
+            ['label' => 'Students', 'width' => 20.0, 'weight' => 1.0],
+        ], $rows);
+    }
+
+    public function test_month_long_trend_table_stays_on_one_page_without_orphan_rows(): void {
+        $document = new document('Export', $this->headerlines(), [$this->long_table(31)], '', '', false, $this->story());
+
+        $bytes = $this->write($document);
+
+        $this->assertSame(2, $this->pages($bytes), 'the 31 rows are compacted onto the table page');
+        $this->assertStringContainsString($this->pdf_text('Day 31'), $bytes);
+    }
+
+    public function test_table_too_long_to_compact_still_breaks_and_repeats_its_header(): void {
+        $document = new document('Export', $this->headerlines(), [$this->long_table(60)], '', '', false, $this->story());
+
+        $bytes = $this->write($document);
+
+        $this->assertSame(3, $this->pages($bytes));
+        $this->assertSame(2, substr_count($bytes, $this->pdf_text('Students')), 'header row on both table pages');
+        $this->assertStringContainsString($this->pdf_text('Day 60'), $bytes);
+    }
+
+    public function test_empty_state_story_prints_only_its_sentence_page(): void {
+        $story = story::empty_state('Course map', 'There is no data in the selected period.');
+        $sections = [$this->table('map', 'Map'), $this->long_table(3)];
+        $document = new document('Export', $this->headerlines(), $sections, '', '', false, $story);
+
+        $bytes = $this->write($document);
+
+        $this->assertSame(1, $this->pages($bytes), 'no table pages after an empty state');
+        $this->assertStringContainsString($this->pdf_text('There is no data in the selected period.'), $bytes);
+        $this->assertStringNotContainsString($this->pdf_text('Trend'), $bytes);
+    }
+
     public function test_many_details_flow_onto_the_next_page_and_keep_the_report_details(): void {
         $details = [];
         for ($i = 1; $i <= 40; $i++) {

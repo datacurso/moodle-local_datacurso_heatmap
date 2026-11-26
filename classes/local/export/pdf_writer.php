@@ -28,12 +28,6 @@ namespace local_datacurso_heatmap\local\export;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class pdf_writer {
-    /** @var float A4 landscape printable width in mm (297 - 2 x 10mm margin). */
-    private const PAGE_WIDTH_MM = 277.0;
-
-    /** @var float Default row height in mm, when a section sets no explicit {@see section::$rowheightmm}. */
-    private const DEFAULT_ROW_HEIGHT_MM = 6.0;
-
     /** @var float Bottom margin kept clear for the page-break check / footer. */
     private const BOTTOM_MARGIN_MM = 15.0;
 
@@ -116,7 +110,8 @@ final class pdf_writer {
     /**
      * A course tab told as a story: the story page first, then one table per page with only its
      * title. The "Filters" table is left out (its lines are the report details of page 1) and so is
-     * the before / after summary table (its figures are in the story).
+     * the before / after summary table (its figures are in the story). A story with nothing to tell
+     * (no data, no students, below the privacy floor) is its one sentence alone: no empty tables.
      *
      * @param \pdf $pdf Target document.
      * @param document $document Document.
@@ -126,6 +121,9 @@ final class pdf_writer {
      */
     private static function write_story(\pdf $pdf, document $document, story $story, theme_palette $palette): void {
         pdf_story_page::render($pdf, $document, $story, $palette);
+        if ($story->is_empty_state()) {
+            return;
+        }
         $tables = array_filter(
             $document->sections,
             fn(section $section): bool => !in_array($section->key, self::STORY_SKIPPED_KEYS, true)
@@ -147,9 +145,13 @@ final class pdf_writer {
     private static function fits_start(\pdf $pdf, section $section): bool {
         $needed = 3 + 7 + 1 + ($section->legend ? 20 : 0);
         if ($section->columns) {
-            $widths = self::column_widths($section->columns);
-            $needed += $section->headerrows > 0 ? self::column_header_height($pdf, $section, $widths) : 0;
-            $needed += $section->rows ? self::row_height($pdf, $section, $section->rows[0], $widths) : self::DEFAULT_ROW_HEIGHT_MM;
+            $widths = pdf_table_metrics::column_widths($section->columns);
+            $needed += $section->headerrows > 0 ? pdf_table_metrics::column_header_height($pdf, $section, $widths) : 0;
+            $firstrow = pdf_table_metrics::DEFAULT_ROW_HEIGHT_MM;
+            if ($section->rows) {
+                $firstrow = pdf_table_metrics::row_height($pdf, $section, $section->rows[0], $widths);
+            }
+            $needed += $firstrow;
         }
         return $pdf->GetY() + $needed <= $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM;
     }
@@ -227,23 +229,24 @@ final class pdf_writer {
      */
     private static function render_section(\pdf $pdf, section $section, theme_palette $palette): void {
         if ($section->legend) {
-            pdf_legend::render($pdf, $section, self::PAGE_WIDTH_MM);
+            pdf_legend::render($pdf, $section, pdf_table_metrics::PAGE_WIDTH_MM);
         }
         if (!$section->columns) {
             return;
         }
-        $widths = self::column_widths($section->columns);
-        $headerheight = self::column_header_height($pdf, $section, $widths);
+        $widths = pdf_table_metrics::column_widths($section->columns);
+        $headerheight = pdf_table_metrics::column_header_height($pdf, $section, $widths);
         if ($section->headerrows > 0) {
             self::render_column_header($pdf, $section, $widths, $headerheight, $palette);
         }
 
         if (!$section->rows && $section->emptytext !== null) {
             $pdf->SetFont('freesans', 'I', 9);
-            $pdf->MultiCell(0, self::DEFAULT_ROW_HEIGHT_MM, $section->emptytext, 0, 'L');
+            $pdf->MultiCell(0, pdf_table_metrics::DEFAULT_ROW_HEIGHT_MM, $section->emptytext, 0, 'L');
         } else {
-            foreach ($section->rows as $row) {
-                $height = self::row_height($pdf, $section, $row, $widths);
+            $heights = self::fitted_heights($pdf, $section, $widths);
+            foreach ($section->rows as $index => $row) {
+                $height = $heights[$index];
                 if ($pdf->GetY() + $height > $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM) {
                     $pdf->AddPage();
                     if ($section->headerrows > 0) {
@@ -259,47 +262,23 @@ final class pdf_writer {
     }
 
     /**
-     * The column-header row's own height (item A): the tallest column LABEL's wrapped line count,
-     * the same {@see \TCPDF::getNumLines()}-based logic {@see self::row_height()} already uses for
-     * data rows -- a fixed height drew the header text over the first data row whenever a label
-     * (e.g. "Tiempo en la actividad (promedio por estudiante)") wrapped onto 2-3 lines.
+     * Each row's height. A table of one-line rows that would leave a few orphan rows on an extra
+     * page is compacted so it ends on fewer pages ({@see pdf_table_metrics::fitted_row_height()}).
      *
-     * @param \pdf $pdf Target document.
+     * @param \pdf $pdf Target document, its cursor right below the column header.
      * @param section $section Owning section.
      * @param float[] $widths Column widths in mm.
-     * @return float Header row height in mm.
+     * @return float[] Keyed like the section's rows.
      */
-    private static function column_header_height(\pdf $pdf, section $section, array $widths): float {
-        $pdf->SetFont('freesans', 'B', 9);
-        $maxlines = 1;
-        foreach ($section->columns as $col => $coldef) {
-            $width = $widths[$col] ?? 20.0;
-            $label = $coldef['label'] !== '' ? $coldef['label'] : ' ';
-            $maxlines = max($maxlines, $pdf->getNumLines($label, $width));
+    private static function fitted_heights(\pdf $pdf, section $section, array $widths): array {
+        $heights = pdf_table_metrics::row_heights($pdf, $section, $widths);
+        $wrapped = array_filter($heights, fn(float $height): bool => $height > pdf_table_metrics::DEFAULT_ROW_HEIGHT_MM);
+        if ($section->rowheightmm > 0.0 || $wrapped) {
+            return $heights;
         }
-        return max(self::DEFAULT_ROW_HEIGHT_MM, $maxlines * 4.5);
-    }
-
-    /**
-     * Proportional column widths (mm) from each column's own `weight`, scaled to fill the full
-     * printable width. A caller that passes literal mm values summing to {@see self::PAGE_WIDTH_MM}
-     * (e.g. the calendar's own 25 + 24 x 10.5) gets those EXACT widths back unchanged.
-     *
-     * @param array $columns Section columns.
-     *      Shape: array<int, array{label: string, width: float, weight: float}>.
-     * @return float[] Width in mm, keyed by column index.
-     */
-    private static function column_widths(array $columns): array {
-        $total = 0.0;
-        foreach ($columns as $coldef) {
-            $total += (float) ($coldef['weight'] ?? 1.0);
-        }
-        $total = $total > 0.0 ? $total : count($columns);
-        $widths = [];
-        foreach ($columns as $col => $coldef) {
-            $widths[$col] = self::PAGE_WIDTH_MM * ((float) ($coldef['weight'] ?? 1.0) / $total);
-        }
-        return $widths;
+        $room = $pdf->getPageHeight() - self::BOTTOM_MARGIN_MM - $pdf->GetY();
+        $height = pdf_table_metrics::fitted_row_height(count($heights), $room);
+        return array_fill_keys(array_keys($heights), $height);
     }
 
     /**
@@ -310,7 +289,7 @@ final class pdf_writer {
      * @param \pdf $pdf Target document.
      * @param section $section Section whose columns to draw.
      * @param float[] $widths Column widths in mm.
-     * @param float $height Row height in mm ({@see self::column_header_height()}).
+     * @param float $height Row height in mm ({@see pdf_table_metrics::column_header_height()}).
      * @param theme_palette $palette Theme colours.
      * @return void
      */
@@ -336,29 +315,6 @@ final class pdf_writer {
         }
         $pdf->SetTextColor(...pdf_cell_colors::TEXT);
         $pdf->SetXY($left, $y + $height);
-    }
-
-    /**
-     * The row's own height: an explicit {@see section::$rowheightmm} wins outright (a dense,
-     * uniform grid); otherwise the tallest column's own wrapped line count.
-     *
-     * @param \pdf $pdf Target document (for {@see \TCPDF::getNumLines()}).
-     * @param section $section Owning section.
-     * @param cell[] $row One row of cells.
-     * @param float[] $widths Column widths in mm.
-     * @return float Row height in mm.
-     */
-    private static function row_height(\pdf $pdf, section $section, array $row, array $widths): float {
-        if ($section->rowheightmm > 0.0) {
-            return $section->rowheightmm;
-        }
-        $maxlines = 1;
-        foreach ($row as $col => $cell) {
-            $width = $widths[$col] ?? 20.0;
-            $text = $cell->text !== '' ? $cell->text : ' ';
-            $maxlines = max($maxlines, $pdf->getNumLines($text, $width));
-        }
-        return max(self::DEFAULT_ROW_HEIGHT_MM, $maxlines * 4.5);
     }
 
     /**

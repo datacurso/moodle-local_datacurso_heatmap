@@ -17,8 +17,8 @@
 namespace local_datacurso_heatmap\local\export;
 
 /**
- * The findings tab's story: how many findings and how many of each priority, then one sentence
- * per finding that needs attention.
+ * The findings tab's story: how many findings this period has and how many of each priority, the
+ * before / after trends apart, then one sentence per finding that needs attention.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -27,6 +27,9 @@ namespace local_datacurso_heatmap\local\export;
 final class findings_story {
     /** @var string Key of the group listed one finding at a time. */
     private const LISTED_GROUP = 'high';
+
+    /** @var string Key of the before / after trend group. */
+    private const TREND_GROUP = 'trend';
 
     /**
      * Build the story.
@@ -48,48 +51,85 @@ final class findings_story {
     }
 
     /**
-     * The total, then one sentence per priority group.
+     * The findings of this period and one sentence per priority group, then the before / after
+     * trends, which follow the two periods of the before / after tab and never count as this
+     * period's findings.
      *
      * @param array $groups findings_context()'s `findingsgroups`.
      * @return story_point[]
      */
     private static function overview(array $groups): array {
-        $total = array_sum(array_column($groups, 'count'));
-        $key = 'export:story:findings:total';
-        if ($total === 1) {
-            $key = 'export:story:findings:totalone';
-        }
-        $points = [new story_point(get_string($key, tab_story::COMPONENT), (string) $total)];
-        foreach ($groups as $group) {
+        $periodgroups = array_filter($groups, fn(array $group): bool => $group['key'] !== self::TREND_GROUP);
+        $points = [self::period_total(array_sum(array_column($periodgroups, 'count')))];
+        foreach ($periodgroups as $group) {
             $text = get_string('export:story:findings:group', tab_story::COMPONENT, (string) $group['heading']);
             $points[] = new story_point($text, (string) $group['count']);
+        }
+        $trendgroups = array_filter($groups, fn(array $group): bool => $group['key'] === self::TREND_GROUP);
+        $trends = array_sum(array_column($trendgroups, 'count'));
+        if ($trends > 0) {
+            $points[] = new story_point(get_string(self::singular('trend', $trends), tab_story::COMPONENT), (string) $trends);
         }
         return $points;
     }
 
     /**
-     * One sentence per finding that needs attention, then the others as a count.
+     * How many findings this period has, or the page's own "no findings" sentence.
+     *
+     * @param int $total Findings of this period.
+     * @return story_point
+     */
+    private static function period_total(int $total): story_point {
+        if ($total === 0) {
+            return new story_point(get_string('finding:empty', tab_story::COMPONENT));
+        }
+        return new story_point(get_string(self::singular('total', $total), tab_story::COMPONENT), (string) $total);
+    }
+
+    /**
+     * One sentence per finding that needs attention, then where the rest are: "the other N" only
+     * after some were listed.
      *
      * @param array $groups findings_context()'s `findingsgroups`.
      * @return story_point[]
      */
     private static function details(array $groups): array {
-        $listed = [];
-        $others = 0;
-        foreach ($groups as $group) {
-            if ($group['key'] !== self::LISTED_GROUP) {
-                $others += (int) $group['count'];
-                continue;
-            }
-            $listed = array_map(fn(array $finding): story_point => self::finding_sentence($finding), $group['findings']);
-        }
+        $listedgroups = array_filter($groups, fn(array $group): bool => $group['key'] === self::LISTED_GROUP);
+        $listedfindings = array_merge([], ...array_column($listedgroups, 'findings'));
+        $listed = array_map(fn(array $finding): story_point => self::finding_sentence($finding), $listedfindings);
+        $rest = array_sum(array_column($groups, 'count')) - count($listedfindings);
         $points = tab_story::cap($listed);
-        if ($others === 1) {
-            $points[] = new story_point(get_string('export:story:findings:otherone', tab_story::COMPONENT));
-        } else if ($others > 1) {
-            $points[] = new story_point(get_string('export:story:findings:others', tab_story::COMPONENT, $others));
+        if ($rest < 1) {
+            return $points;
         }
+        $name = 'alltable';
+        if ($listed) {
+            $name = 'others';
+        }
+        if ($rest === 1) {
+            $points[] = new story_point(get_string(self::singular($name, 1), tab_story::COMPONENT));
+            return $points;
+        }
+        $points[] = new story_point(get_string('export:story:findings:' . $name, tab_story::COMPONENT, $rest));
         return $points;
+    }
+
+    /**
+     * The string key of a findings sentence, in the singular when the count is one.
+     *
+     * @param string $name Sentence name ('total', 'trend', 'alltable' or 'others').
+     * @param int $count Count the sentence gives.
+     * @return string
+     */
+    private static function singular(string $name, int $count): string {
+        $key = 'export:story:findings:' . $name;
+        if ($count !== 1) {
+            return $key;
+        }
+        if ($name === 'others') {
+            return 'export:story:findings:otherone';
+        }
+        return $key . 'one';
     }
 
     /**

@@ -55,6 +55,12 @@
 
 ### Fixed
 
+- Course tab PDFs: a table of one-line rows that would leave two or three rows on an almost empty last page (the daily trend of a 30 or 31 day range) uses slightly shorter rows and ends on fewer pages; a tab with nothing to tell (no data, no students, below the minimum group size) prints only its sentence, without empty tables
+- Findings: the story and the "no findings" sentence count only the findings of the chosen period; the before / after trends are told apart and say they compare the two periods of the before / after tab (also on screen), and "the other N findings" is said only after some were listed
+- Course story: the change figure of the PDF shows its arrow instead of a missing-glyph box; the Excel fills the reading depth only for pages, books and files, like the PDF, and shows "—" without a previous period
+- Durations read in full words in English too ("6 minutes 23 seconds", "0 minutes"), like in Spanish; the before / after story opens with full sentences
+- Decimals in the findings use the language's decimal separator ("7,3" in Spanish), like the map and the detail panel
+- The before / after story says which period has no activity instead of telling every activity "went up from 0 %"; the activity by hour story of a single day speaks of that day
 - The before / after downloads name "Period B" also when the default range (the previous period) is used
 - The summary of the before / after Excel shows the reach change in words ("from 39% to 54% (+15 points, +38%)") instead of a bare number, and its labels wrap
 - Long section and activity names wrap in the Excel of the course map, the before / after and the findings

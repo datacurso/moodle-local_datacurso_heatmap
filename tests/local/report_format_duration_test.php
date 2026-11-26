@@ -54,14 +54,14 @@ final class report_format_duration_test extends \advanced_testcase {
     }
 
     /**
-     * A real, positive duration reads in English as core format_time() does.
+     * A real, positive duration reads in English in full words, like every other duration.
      *
      * Case: MDL-UNIT-048.
      */
-    public function test_positive_duration_delegates_to_format_time(): void {
+    public function test_positive_duration_reads_in_full_words(): void {
         $this->resetAfterTest();
 
-        $this->assertSame(format_time(90), report::format_duration(90));
+        $this->assertSame('1 minute 30 seconds', report::format_duration(90));
     }
 
     /**
@@ -74,8 +74,8 @@ final class report_format_duration_test extends \advanced_testcase {
         $this->resetAfterTest();
 
         $this->assertStringContainsString('0 min', report::format_duration(0));
-        $this->assertStringContainsString('sec', report::format_duration(45));
-        $this->assertStringContainsString('min', report::format_duration(5 * MINSECS));
+        $this->assertStringContainsString('seconds', report::format_duration(45));
+        $this->assertStringContainsString('minutes', report::format_duration(5 * MINSECS));
         $this->assertStringContainsString('hour', report::format_duration(2 * HOURSECS));
     }
 }
