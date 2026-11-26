@@ -65,6 +65,24 @@ const textFor = (cell, headercells, format, nodataformat, outofperiodformat) => 
 };
 
 /**
+ * The daily trend is folded under the grid. Chart.js sizes its canvas while it is hidden, so on
+ * opening a window resize lets core's chart code measure it again.
+ *
+ * @param {Element} root Report root.
+ */
+const watchTrend = root => {
+    const trend = root.querySelector('[data-region="calendar-trend"]');
+    if (!trend) {
+        return;
+    }
+    trend.addEventListener('toggle', () => {
+        if (trend.open) {
+            window.dispatchEvent(new Event('resize'));
+        }
+    });
+};
+
+/**
  * Initialise the calendar's hover status line.
  *
  * @return {Promise<void>} Resolves once the status texts are loaded and the listeners wired.
@@ -80,6 +98,7 @@ export const init = async() => {
         return;
     }
     root.dataset.calendarInitialised = '1';
+    watchTrend(root);
 
     const [format, nodataformat, outofperiodformat] = await getStrings([
         {key: 'calendar:statusformat', component: COMPONENT},

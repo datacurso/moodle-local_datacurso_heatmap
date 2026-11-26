@@ -19,7 +19,7 @@
 
     Activity calendar by date and hour. A table with one row per date and one column per hour.
     Each cell shows the number of active students and a colour level, and cells without data say
-    so. A daily trend chart for the same range sits below the grid. Both are hidden when fewer
+    so. A daily trend chart for the same range sits below the grid, folded. Both are hidden when fewer
     students than the minimum cohort size contributed.
 
     The filters for this tab are rendered in the sidebar. The calendar has no cohort filter
@@ -114,13 +114,14 @@
                 </p>
             {{/hasoutofperiod}}
             {{#hastrend}}
-                {{! Daily trend chart below the grid. Chart.js sizes itself wrongly inside a hidden
-                    container, so amd/src/tabs.js fires a window resize event when the calendar tab
-                    becomes active and the core chart code redraws it. }}
-                <div class="local-datacurso-heatmap-calendar-trend" data-region="calendar-trend">
-                    <h4 class="h6" data-region="calendar-trend-heading">{{#str}}calendar:trendheading, local_datacurso_heatmap{{/str}}</h4>
+                {{! Daily trend chart below the grid, folded so the grid never needs a long scroll.
+                    Chart.js sizes itself wrongly inside a hidden container, so amd/src/calendar.js
+                    fires a window resize event when it is opened (and amd/src/tabs.js when the
+                    calendar view becomes active) and the core chart code redraws it. }}
+                <details class="local-datacurso-heatmap-calendar-trend" data-region="calendar-trend">
+                    <summary class="h6" data-region="calendar-trend-heading">{{#str}}calendar:trendheading, local_datacurso_heatmap{{/str}}</summary>
                     {{{trendchart}}}
-                </div>
+                </details>
             {{/hastrend}}
         {{/suppressed}}
     {{/available}}

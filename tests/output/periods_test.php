@@ -106,8 +106,23 @@ final class periods_test extends \advanced_testcase {
         $long = report::date_filters($today->modify('-59 days')->format('Y-m-d'), $today->format('Y-m-d'), 31);
         $build = function (array $dates, ?array $comparectx) use ($presets, $labels): array {
             $periodctx = filters_context::period_context('cal', 'calendar', $presets, $labels, $dates, [], 2);
-            return filters_context::tabfilters('cal', 'calendar', 'https://example.com/view.php', 2, [], $periodctx,
-                '', '', 'https://example.com/reset', 'summary', null, null, false, $comparectx, false);
+            return filters_context::tabfilters(
+                'cal',
+                'calendar',
+                'https://example.com/view.php',
+                2,
+                [],
+                $periodctx,
+                '',
+                '',
+                'https://example.com/reset',
+                'summary',
+                null,
+                null,
+                false,
+                $comparectx,
+                false
+            );
         };
         $compare = fn(string $error): array => ['from' => '2026-01-01', 'to' => '2026-01-10', 'error' => $error,
             'presets' => [], 'iscustomactive' => true, 'summary' => ''];

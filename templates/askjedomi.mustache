@@ -21,7 +21,7 @@
     button's title and is read by screen readers through aria-describedby. styles.css shows only
     the active tab's header. The button
     opens the Jedomi chat with the suggested question in the message field; the teacher can
-    change it and sends it. It is disabled until local_datacurso_heatmap/ask_jedomi listens to it. Rendered only when the button is offered (jedomi_button::is_offered()).
+    change it and sends it. If Jedomi cannot open, a small danger alert says so under the button. It is disabled until local_datacurso_heatmap/ask_jedomi listens to it. Rendered only when the button is offered (jedomi_button::is_offered()).
 
     Example context (json):
     {
@@ -36,6 +36,6 @@
         <i class="fa fa-comments" aria-hidden="true"></i> {{#str}}ai:askjedomi, local_datacurso_heatmap{{/str}}
     </button>
     <span id="dchm-askjedomi-help-{{tabname}}" class="sr-only visually-hidden">{{#str}}ai:askjedomi:help, local_datacurso_heatmap{{/str}}</span>
-    <span class="small text-danger" data-region="ask-jedomi-status" role="status" aria-live="polite"></span>
+    <span class="alert alert-danger small d-block py-1 px-2 mt-1 mb-0 local-datacurso-heatmap-askjedomi-status" data-region="ask-jedomi-status" role="status" aria-live="polite"></span>
 </span>
 {{/askjedomi}}

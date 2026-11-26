@@ -31,6 +31,9 @@
 
 ### Changed
 
+- The course report uses Moodle's own components: the Compare with and Students filters are standard radios, findings are a Moodle list with the priority only in its badge, the detail panel cards come from a template with Moodle progress bars, an info alert and Moodle's close button, the before / after figures are cards over a striped table, the daily trend of the hourly view and each map section fold, and the documentation page renders through a template
+- The heat legend sits above the view, the filters panel no longer repeats the applied filters in a Showing card, and the note on students left out by the privacy policy shows below the panel even when it is closed
+- A category of the institutional view with too little data shows one notice instead of four cards, and the reach reads with one decimal in the card, the Excel and the PDF
 - The Availability and Privacy tabs of the plugin settings look like the rest of Moodle's settings: every setting is a standard row with its name, technical name, a drop-down list, a description that says what each option does and the default value, without option cards, coloured icons or a framed "Current effect" box. The stored settings and their values do not change. "Existing data" has a "Not decided yet" option, its default, and its list is disabled once the decision is applied. The option labels no longer say "(default)", since the row shows the default
 - The course report has a side menu with its four views (course map, activity per hour, before / after, findings), with Moodle's list look and the chosen view highlighted, instead of tabs that wrapped to two rows; on narrow screens it becomes a "View" select. The right-hand column is gone: the title of each view is visible, with Excel, PDF, the course story (map) and "Ask Jedomi" next to it and the data age with "Refresh now" below, and the colour legend goes under the map or the hourly grid. The filters fold into a "Filters" panel above the view, closed by default and with what is applied on its summary line; it opens by itself when it has a notice to read. The views get the full width, and the before / after table no longer breaks activity names. Links with `#dchm-tab=` and the downloads with the applied filters work as before
 - The PDF of each course tab (course map, activity by hour, before / after, findings) is told as a story: page 1 says the main figures in short sentences ("In short"), then one sentence per section, activity or finding ("Point by point"), with the report details only at its foot; then each table follows on its own page with just its title, and there is no "Filters" page. The sentences use the figures the tab already shows, in English and Spanish, and name no student; a group below the minimum size gets the same single sentence as the screen. The Excel files and the institutional PDF do not change
@@ -56,6 +59,12 @@
 
 ### Fixed
 
+- Back, Forward or a hash typed by hand switch the view of the course report; opening a view adds a history entry
+- The institutional view no longer scrolls sideways on a phone, and an unknown category shows Moodle's invalid category error instead of a database error
+- The course story Excel shows the change against the previous period without a literal apostrophe, written like the PDF card
+- An Excel of a view with nothing to tell writes the same no-data sentence as its PDF instead of a table of dashes
+- The findings badge counts only the findings of the chosen period, not the before / after trends
+- Ask Jedomi stays level with the download buttons when a note appears under them, and the active menu item shows its keyboard focus
 - Course tab PDFs: a table of one-line rows that would leave two or three rows on an almost empty last page (the daily trend of a 30 or 31 day range) uses slightly shorter rows and ends on fewer pages; a tab with nothing to tell (no data, no students, below the minimum group size) prints only its sentence, without empty tables
 - Findings: the story and the "no findings" sentence count only the findings of the chosen period; the before / after trends are told apart and say they compare the two periods of the before / after tab (also on screen), and "the other N findings" is said only after some were listed
 - Course story: the change figure of the PDF shows its arrow instead of a missing-glyph box; the Excel fills the reading depth only for pages, books and files, like the PDF, and shows "—" without a previous period

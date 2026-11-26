@@ -73,6 +73,19 @@ final class unavailable_notice_test extends \advanced_testcase {
     }
 
     /**
+     * The notice title is an alert heading sized for an alert, not a page heading.
+     */
+    public function test_notice_title_is_an_alert_heading(): void {
+        global $OUTPUT, $PAGE;
+        $PAGE->set_url('/');
+        $context = (new unavailable_notice(false))->export_for_template($PAGE->get_renderer('core'));
+        $html = $OUTPUT->render_from_template('local_datacurso_heatmap/unavailable_notice', $context);
+
+        $this->assertMatchesRegularExpression('~<h4 class="alert-heading h5">~', $html);
+        $this->assertStringNotContainsString('<h3', $html);
+    }
+
+    /**
      * The administrator's link opens the settings on the Availability tab.
      *
      * Case: MDL-INT-012.

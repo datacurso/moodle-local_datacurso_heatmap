@@ -18,15 +18,16 @@
  * the cohort comparison, the trend line, the related findings and a book's chapters.
  *
  * Every value comes from the activity's own `detail` object in the page's JSON island, every
- * label from the texts {@see module:local_datacurso_heatmap/local/detail_panel/strings} loads,
- * and everything is set via `textContent`.
+ * label from the texts {@see module:local_datacurso_heatmap/local/detail_panel/strings} loads.
+ * The cards are rendered from templates/detail_card.mustache; everything else is set via
+ * `textContent`.
  *
  * @module     local_datacurso_heatmap/local/detail_panel/sections
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {buildCard, buildCohortRow, hideSection} from 'local_datacurso_heatmap/local/detail_panel/elements';
+import {buildCohortRow, cardContext, hideSection, renderCards} from 'local_datacurso_heatmap/local/detail_panel/elements';
 import {fill} from 'local_datacurso_heatmap/local/detail_panel/strings';
 
 /**
@@ -34,14 +35,14 @@ import {fill} from 'local_datacurso_heatmap/local/detail_panel/strings';
  *
  * @param {Object} detail The activity's detail.
  * @param {Object<string, string>} strings The panel's texts.
- * @return {Element} The card.
+ * @return {Object} The card context.
  */
 const reachCard = (detail, strings) => {
     if (typeof detail.reachpct !== 'number') {
-        return buildCard(strings.reachlabel, strings.nodata, null, null);
+        return cardContext(strings.reachlabel, strings.nodata, null, null);
     }
     const sub = fill(strings.reachsub, {reach: detail.reachcount, population: detail.reachpopulation});
-    return buildCard(strings.reachlabel, detail.reachpct + '%', sub, detail.reachpct);
+    return cardContext(strings.reachlabel, detail.reachpct + '%', sub, detail.reachpct);
 };
 
 /**
@@ -49,13 +50,13 @@ const reachCard = (detail, strings) => {
  *
  * @param {Object} detail The activity's detail.
  * @param {Object<string, string>} strings The panel's texts.
- * @return {Element} The card.
+ * @return {Object} The card context.
  */
 const scrollCard = (detail, strings) => {
     if (!detail.hasscrolldata) {
-        return buildCard(strings.scrolllabel, strings.scrollnodata, null, null);
+        return cardContext(strings.scrolllabel, strings.scrollnodata, null, null);
     }
-    return buildCard(strings.scrolllabel, detail.scrollpct + '%', null, detail.scrollpct);
+    return cardContext(strings.scrolllabel, detail.scrollpct + '%', null, detail.scrollpct);
 };
 
 /**
@@ -65,21 +66,24 @@ const scrollCard = (detail, strings) => {
  * @param {Element} cards The grid.
  * @param {Object} detail The activity's detail.
  * @param {Object<string, string>} strings The panel's texts.
+ * @return {Promise<void>} Resolved once the cards are on the page.
  */
 export const renderActivityCards = (cards, detail, strings) => {
-    cards.innerHTML = '';
-    cards.appendChild(reachCard(detail, strings));
     // The headline value is the formatted duration only ("23 mins 2 secs"), never the sentence.
     let avgtime = strings.nodata;
     if (detail.hasavgtimetext) {
         avgtime = detail.avgtimeduration;
     }
-    cards.appendChild(buildCard(strings.avgtimelabel, avgtime, strings.avgtimesub, null));
-    cards.appendChild(scrollCard(detail, strings));
+    const contexts = [
+        reachCard(detail, strings),
+        cardContext(strings.avgtimelabel, avgtime, strings.avgtimesub, null),
+        scrollCard(detail, strings),
+    ];
     if (detail.hasfrustrationtext) {
         const count = String(detail.frustrationcount || 0);
-        cards.appendChild(buildCard(strings.frustrationlabel, count, detail.frustrationtext, null));
+        contexts.push(cardContext(strings.frustrationlabel, count, detail.frustrationtext, null));
     }
+    return renderCards(cards, contexts);
 };
 
 /**
@@ -88,10 +92,10 @@ export const renderActivityCards = (cards, detail, strings) => {
  * @param {Element} cards The grid.
  * @param {Object[]} activities The section's own activities.
  * @param {Object<string, string>} strings The panel's texts.
+ * @return {Promise<void>} Resolved once the cards are on the page.
  */
 export const renderSectionCards = (cards, activities, strings) => {
-    cards.innerHTML = '';
-    activities.forEach(activity => {
+    const contexts = activities.map(activity => {
         const detail = activity.detail || {};
         let value = strings.nodata;
         let barpct = null;
@@ -103,8 +107,9 @@ export const renderSectionCards = (cards, activities, strings) => {
         if (detail.hasavgtimetext) {
             sub = detail.avgtimeduration;
         }
-        cards.appendChild(buildCard(activity.name || '', value, sub, barpct));
+        return cardContext(activity.name || '', value, sub, barpct);
     });
+    return renderCards(cards, contexts);
 };
 
 /**
@@ -155,10 +160,10 @@ export const renderTrend = (section, body, detail) => {
     }
     body.innerHTML = '';
     const arrow = document.createElement('span');
-    arrow.className = 'local-datacurso-heatmap-detail-trend-down';
+    arrow.className = 'text-danger font-weight-bold fw-bold';
     arrow.textContent = '↓';
     if (detail.trendpositive) {
-        arrow.className = 'local-datacurso-heatmap-detail-trend-up';
+        arrow.className = 'text-success font-weight-bold fw-bold';
         arrow.textContent = '↑';
     }
     arrow.setAttribute('aria-hidden', 'true');

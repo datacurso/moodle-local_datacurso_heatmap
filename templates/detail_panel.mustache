@@ -18,7 +18,8 @@
     @template local_datacurso_heatmap/detail_panel
 
     Empty shell for the activity detail panel. amd/src/detail_panel.js fills it from the data
-    already on the page, without another request: summary cards, the number of students who have
+    already on the page, without another request: summary cards (templates/detail_card.mustache),
+    the number of students who have
     not opened the activity, the high grades vs. at risk comparison, the trend, a book's chapters
     and related findings. Nothing in the panel links to the course.
 
@@ -35,9 +36,9 @@
         <img class="local-datacurso-heatmap-detail-icon" data-region="detail-icon"
             src="{{config.wwwroot}}/pix/spacer.gif" alt="" hidden>
         <h3 class="h5 local-datacurso-heatmap-detail-title" id="datacurso-heatmap-detail-title" data-region="detail-title"></h3>
-        <button type="button" class="local-datacurso-heatmap-detail-closeicon" data-region="detail-close-icon"
+        <button type="button" class="btn btn-icon" data-region="detail-close-icon"
             aria-label="{{#str}}closepanel, local_datacurso_heatmap{{/str}}">
-            <span aria-hidden="true">&times;</span>
+            {{#pix}} e/cancel, core {{/pix}}
         </button>
     </div>
 
@@ -49,7 +50,7 @@
         <div class="local-datacurso-heatmap-detail-cards" data-region="detail-cards"></div>
     </section>
 
-    <p class="local-datacurso-heatmap-detail-callout" data-region="detail-callout" hidden></p>
+    <p class="alert alert-info local-datacurso-heatmap-detail-callout" data-region="detail-callout" hidden></p>
 
     <section class="local-datacurso-heatmap-detail-intervene" data-region="detail-intervene" hidden>
         <button type="button" class="btn btn-sm btn-primary" data-region="detail-intervene-button"></button>
