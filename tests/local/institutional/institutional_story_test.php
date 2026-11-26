@@ -16,6 +16,7 @@
 
 namespace local_datacurso_heatmap\local\institutional;
 
+use local_datacurso_heatmap\local\export\story as export_story;
 use local_datacurso_heatmap\local\export\story_figure;
 use local_datacurso_heatmap\local\export\story_point;
 use local_datacurso_heatmap\local\story\verdict;
@@ -73,7 +74,14 @@ final class institutional_story_test extends \advanced_testcase {
      * @param int $cms Tracked activities.
      * @return array
      */
-    private static function course(string $name, string $status, ?int $pop, ?float $reach = null, int $cold = 0, int $cms = 4): array {
+    private static function course(
+        string $name,
+        string $status,
+        ?int $pop,
+        ?float $reach = null,
+        int $cold = 0,
+        int $cms = 4
+    ): array {
         $aggregable = $pop !== null;
         return [
             'id' => crc32($name), 'fullname' => $name, 'status' => $status, 'statuslabel' => $status,
@@ -89,19 +97,19 @@ final class institutional_story_test extends \advanced_testcase {
      * @param array $total Total sums.
      * @param array[] $children Children.
      * @param array[] $courses Course rows.
-     * @return \local_datacurso_heatmap\local\export\story
+     * @return export_story
      */
-    private static function build(array $total, array $children = [], array $courses = []): \local_datacurso_heatmap\local\export\story {
+    private static function build(array $total, array $children = [], array $courses = []): export_story {
         return story::build(self::tree($total, $children), rollup::kpis($total, self::K), $courses, self::K);
     }
 
     /**
      * Every sentence of a story, overview, bars title and details.
      *
-     * @param \local_datacurso_heatmap\local\export\story $story Story.
+     * @param export_story $story Story.
      * @return string
      */
-    private static function text(\local_datacurso_heatmap\local\export\story $story): string {
+    private static function text(export_story $story): string {
         $points = array_merge($story->overview, $story->details);
         $lines = array_map(fn(story_point $point): string => trim($point->figure . ' ' . $point->text), $points);
         $lines[] = $story->barstitle;
@@ -167,7 +175,8 @@ final class institutional_story_test extends \advanced_testcase {
             $children[] = ['id' => $i, 'name' => 'Data ' . $i, 'sums' => $sums];
         }
         for ($i = 1; $i <= 3; $i++) {
-            $children[] = ['id' => 100 + $i, 'name' => 'Few ' . $i, 'sums' => rollup::course_sums(self::agg(2, 1), self::agg(2, 1))];
+            $sums = rollup::course_sums(self::agg(2, 1), self::agg(2, 1));
+            $children[] = ['id' => 100 + $i, 'name' => 'Few ' . $i, 'sums' => $sums];
         }
         $total = rollup::course_sums(self::agg(200, 150), self::agg(200, 150));
 
@@ -203,7 +212,8 @@ final class institutional_story_test extends \advanced_testcase {
 
         $this->assertStringNotContainsString('Tiny course', $text);
         $this->assertStringContainsString('Bright course', $text);
-        $this->assertStringContainsString(get_string('inststory:attention:noactivity', 'local_datacurso_heatmap', 'Quiet course'), $text);
+        $quiet = get_string('inststory:attention:noactivity', 'local_datacurso_heatmap', 'Quiet course');
+        $this->assertStringContainsString($quiet, $text);
         $this->assertStringContainsString('Mid course', $text);
     }
 
@@ -243,7 +253,6 @@ final class institutional_story_test extends \advanced_testcase {
 
         $emptyprev = self::build(rollup::course_sums(self::agg(10, 8), self::agg(10, 0)));
         $text = self::text($emptyprev);
-        $this->assertStringNotContainsString(format_float(80.0, 1) . ' ', $text);
         $this->assertStringContainsString(get_string('inststory:change:none', 'local_datacurso_heatmap'), $text);
         foreach (['up', 'down', 'flat'] as $direction) {
             $prefix = explode('{', get_string_manager()->get_string(

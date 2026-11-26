@@ -162,7 +162,10 @@ final class story {
         $participation = (float) $kpis['participation'];
         $reach = (float) $kpis['meanreach'];
         $lines = [
-            self::str('inststory:participation:' . verdict::participation($participation), institutional_cards::percent($participation)),
+            self::str(
+                'inststory:participation:' . verdict::participation($participation),
+                institutional_cards::percent($participation)
+            ),
             self::str('inststory:reach:' . verdict::reach($reach), institutional_cards::percent($reach)),
             self::noactivity_sentence($kpis),
         ];
@@ -471,7 +474,8 @@ final class story {
         $participation = (float) $kpis['participation'];
         $reach = (float) $kpis['meanreach'];
         if ($kpis['noactivity'] > 0 && $kpis['noactivity'] * 2 >= $total) {
-            $text = self::str('inststory:closing:worry:noactivity', (object) ['count' => (int) $kpis['noactivity'], 'total' => $total]);
+            $a = (object) ['count' => (int) $kpis['noactivity'], 'total' => $total];
+            $text = self::str('inststory:closing:worry:noactivity', $a);
             return ['key' => 'noactivity', 'text' => $text];
         }
         if (verdict::participation($participation) === story_figure::WORRY) {
@@ -485,7 +489,8 @@ final class story {
             return ['key' => 'course', 'text' => self::attention_sentence($attention[0])];
         }
         if ($kpis['cold'] > 0) {
-            $text = self::str('inststory:closing:worry:cold', (object) ['cold' => (int) $kpis['cold'], 'cms' => (int) $kpis['cms']]);
+            $a = (object) ['cold' => (int) $kpis['cold'], 'cms' => (int) $kpis['cms']];
+            $text = self::str('inststory:closing:worry:cold', $a);
             return ['key' => 'cold', 'text' => $text];
         }
         return ['key' => 'none', 'text' => self::str('inststory:closing:worry:none')];
