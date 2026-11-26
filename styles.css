@@ -1230,12 +1230,11 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     min-width: 0;
 }
 
-.local-datacurso-heatmap-viewheader-actions,
-.local-datacurso-heatmap-exportgroups,
-.local-datacurso-heatmap-storybuttons {
+/* Ask Jedomi lines up with the "Download" menu even when a note appears under it. */
+.local-datacurso-heatmap-viewheader-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: .5rem .75rem;
 }
 
@@ -1249,21 +1248,15 @@ body:not(.jsenabled) .local-datacurso-heatmap-customrange {
     display: none;
 }
 
-/* Ask Jedomi lines up with the download buttons even when a note appears under them. */
-.local-datacurso-heatmap-viewheader-actions {
-    align-items: flex-start;
-}
-
-.local-datacurso-heatmap-storybuttons {
-    gap: .5rem;
-}
-
 .local-datacurso-heatmap-exportcard {
     max-width: 100%;
 }
 
-.local-datacurso-heatmap-exportlabel {
-    white-space: nowrap;
+/* The "Download" menu opens to the left of its toggle; its group headers wrap so a long tab name
+   never makes the page scroll sideways on a phone. */
+.local-datacurso-heatmap-exportcard .dropdown-header {
+    white-space: normal;
+    max-width: calc(100vw - 2rem);
 }
 
 .local-datacurso-heatmap-statusline {

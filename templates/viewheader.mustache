@@ -18,8 +18,8 @@
     @template local_datacurso_heatmap/viewheader
 
     Header of the active view, at the top of the content column: the visible title of the view
-    and its short description, with the downloads (Excel, PDF and, on the map, the course story)
-    and "Ask Jedomi" to its right. Below it, one line with the data age and "Refresh now", shared
+    and its short description, with the "Download" menu (the view and the course story) and
+    "Ask Jedomi" to its right. Below it, one line with the data age and "Refresh now", shared
     by every view. One header is rendered per view and styles.css shows only the active one.
 
     mapfilters, cmpfilters and fndfilters are at the root context, while the calendar filters are
@@ -32,7 +32,7 @@
         "freshnessstale": false,
         "courseid": 2,
         "logstorepartial": false,
-        "mapfilters": {"tabname": "map",
+        "mapfilters": {"tabname": "map", "tablabel": "Course map",
             "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map&sesskey=example", "exportdisabled": false}
     }
 }}
@@ -43,7 +43,7 @@
             <p class="small text-muted mb-0">{{#str}}tab:map:desc, local_datacurso_heatmap{{/str}}</p>
         </div>
         <div class="local-datacurso-heatmap-viewheader-actions">
-            {{#mapfilters}}{{< local_datacurso_heatmap/exportcard}}{{$storybuttons}}{{> local_datacurso_heatmap/storybuttons}}{{/storybuttons}}{{/local_datacurso_heatmap/exportcard}}{{/mapfilters}}
+            {{#mapfilters}}{{> local_datacurso_heatmap/exportcard}}{{/mapfilters}}
             {{#mapfilters}}{{> local_datacurso_heatmap/askjedomi}}{{/mapfilters}}
         </div>
     </div>

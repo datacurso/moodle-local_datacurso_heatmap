@@ -409,6 +409,7 @@ final class filters_context {
         $context = [
             'prefix' => $prefix,
             'tabname' => $tabname,
+            'tablabel' => get_string('tab:' . $tabname, 'local_datacurso_heatmap'),
             'formid' => 'dchm-' . $prefix . '-filters-form',
             'formurl' => $formurl,
             'courseid' => $courseid,

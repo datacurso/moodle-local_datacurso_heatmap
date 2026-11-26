@@ -166,7 +166,8 @@ final class report_page implements \renderable, \templatable {
      * The course-map tab's own context: the map tree with heat values per metric, the legend,
      * the metric/cohort selectors and the `dchm-data` JSON island, plus the map's own
      * "Calculando…" (`mappending`) and no-access (`mapnoaccess`) states and its filters row with
-     * `exportdisabled` set while either applies.
+     * `exportdisabled` set while either applies, and the `story` entry (map form id and disabled
+     * state) that every tab's download menu uses for the course story.
      *
      * Security (report-export change): with `$extra['mapnoaccess']` set (view_state::group_empty()),
      * NOTHING is fetched -- no matrix, no cohort metadata -- and the map renders empty. Without the
@@ -488,6 +489,12 @@ final class report_page implements \renderable, \templatable {
             $mapfilters = $this->extra['mapfilters'];
             $mapfilters['exportdisabled'] = !empty($mapfilters['exportdisabled']) || $mappending !== null || $mapnoaccess;
             $context['mapfilters'] = $mapfilters;
+            // Task 3219: every tab's "Download" menu offers the course story, which always submits
+            // the map's own form (story.php reads only the map's dates and group).
+            $context['story'] = [
+                'formid' => $mapfilters['formid'] ?? '',
+                'disabled' => $mapfilters['exportdisabled'],
+            ];
         }
         return $context;
     }
