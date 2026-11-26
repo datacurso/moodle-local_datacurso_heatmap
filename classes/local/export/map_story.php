@@ -53,7 +53,12 @@ final class map_story {
         }
         $overview = self::overview($activities, $metric, (string) ($ctx['legendunit'] ?? ''));
         $details = self::section_sentences($sections, $metric);
-        return new story($heading, $overview, tab_story::cap($details));
+        $bysection = array_map(fn(array $section): array => [
+            'name' => self::section_name($section),
+            'activities' => self::section_activities($section, $metric),
+        ], $sections);
+        $visuals = map_story_visuals::build($activities, $bysection, $metric);
+        return new story($heading, $overview, tab_story::cap($details), false, ...$visuals);
     }
 
     /**
@@ -122,7 +127,7 @@ final class map_story {
      * @param int $sign 1 for the highest, -1 for the lowest.
      * @return ?array
      */
-    private static function extreme(array $measured, int $sign): ?array {
+    public static function extreme(array $measured, int $sign): ?array {
         $best = null;
         foreach ($measured as $activity) {
             if ($best === null || ($activity['value'] - $best['value']) * $sign > 0) {
@@ -155,7 +160,7 @@ final class map_story {
      * @return story_point
      */
     private static function section_sentence(array $section, string $metric): story_point {
-        $name = (string) ($section['name'] ?? $section['sectionname'] ?? '');
+        $name = self::section_name($section);
         $activities = self::section_activities($section, $metric);
         $measured = array_values(array_filter($activities, fn(array $activity): bool => !$activity['nodata']));
         $best = self::extreme($measured, 1);
@@ -172,11 +177,22 @@ final class map_story {
     }
 
     /**
+     * The name of an exported section.
+     *
+     * @param array $section Exported section.
+     * @return string
+     */
+    private static function section_name(array $section): string {
+        $name = $section['name'] ?? $section['sectionname'] ?? '';
+        return (string) $name;
+    }
+
+    /**
      * Every activity inside a section, nested subsections included, in course order.
      *
      * @param array $node Exported section (or the root holding the top-level sections).
      * @param string $metric Selected metric.
-     * @return array Activities, each {name, value, display, nodata}.
+     * @return array Activities, each {name, type, value, display, nodata}.
      */
     private static function section_activities(array $node, string $metric): array {
         $activities = [];
@@ -195,12 +211,14 @@ final class map_story {
      *
      * @param array $cm Exported activity.
      * @param string $metric Selected metric.
-     * @return array{name: string, value: float, display: string, nodata: bool}
+     * @return array{name: string, type: string, value: float, display: string, nodata: bool}
      */
     private static function activity(array $cm, string $metric): array {
         $entry = self::metric_entry($cm['metrics'] ?? [], $metric);
+        $type = $cm['modname'] ?? '';
         return [
             'name' => (string) ($cm['name'] ?? ''),
+            'type' => (string) $type,
             'value' => (float) ($entry['value'] ?? 0),
             'display' => (string) ($entry['display'] ?? ''),
             'nodata' => $entry === null || !empty($entry['nodata']),

@@ -39,8 +39,8 @@ final class story {
      * @param string $barstitle Sentence or title written before the bars ('' = none).
      * @param array|null $columns Columns chart: {labels: string[], values: int[], quiet: ?array
      *      {start, length, label}, caption: string}, or null.
-     * @param array[] $cards Activities for cards, in the {@see \local_datacurso_heatmap\local\story\ranking::activities()}
-     *      shape (cmid, name, type, reachcount, reachpct, avgtimeseconds, scrollpct, level, optional finding).
+     * @param array[] $cards Activity cards, each {type: module name or '', name, why, todo}, drawn by
+     *      {@see \local_datacurso_heatmap\local\story\pdf_cards::action_cards()} in two columns.
      * @param story_figure[] $closing Three closing cards (the good, what worries, the first step).
      */
     public function __construct(
@@ -60,7 +60,7 @@ final class story {
         public readonly string $barstitle = '',
         /** @var array|null Columns chart {labels, values, quiet, caption}. */
         public readonly ?array $columns = null,
-        /** @var array[] Activities for cards. */
+        /** @var array[] Activity cards {type, name, why, todo}. */
         public readonly array $cards = [],
         /** @var story_figure[] Three closing cards. */
         public readonly array $closing = [],

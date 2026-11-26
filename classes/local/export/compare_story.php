@@ -63,7 +63,11 @@ final class compare_story {
         if (!$details) {
             $details = [new story_point(get_string('export:story:compare:nochange', tab_story::COMPONENT))];
         }
-        return new story($heading, self::overview($ctx['kpi'] ?? []), $details);
+        $kpi = $ctx['kpi'] ?? [];
+        $drops = self::movers($rows, -1);
+        $gains = self::movers($rows, 1);
+        $visuals = compare_story_visuals::build($kpi, $drops, $gains);
+        return new story($heading, self::overview($kpi), $details, false, ...$visuals);
     }
 
     /**
@@ -107,18 +111,30 @@ final class compare_story {
     }
 
     /**
-     * The activities that went down ($sign -1) or up ($sign 1) the most, biggest change first;
-     * the table's order breaks a tie.
+     * The rows of the activities that went down ($sign -1) or up ($sign 1) the most, biggest
+     * change first; the table's order breaks a tie.
+     *
+     * @param array $rows compare_context() rows.
+     * @param int $sign -1 for the drops, 1 for the gains.
+     * @return array Up to {@see self::TOP_MOVES} rows.
+     */
+    private static function movers(array $rows, int $sign): array {
+        $moved = array_filter($rows, fn(array $row): bool => (float) $row['deltareachpp'] * $sign > 0);
+        // The sort is stable, so the table's order breaks a tie.
+        usort($moved, fn(array $a, array $b): int => ((float) $b['deltareachpp'] * $sign) <=> ((float) $a['deltareachpp'] * $sign));
+        return array_slice($moved, 0, self::TOP_MOVES);
+    }
+
+    /**
+     * The sentences of the activities that went down ($sign -1) or up ($sign 1) the most, biggest
+     * change first; the table's order breaks a tie.
      *
      * @param array $rows compare_context() rows.
      * @param int $sign -1 for the drops, 1 for the gains.
      * @return story_point[]
      */
     private static function moves(array $rows, int $sign): array {
-        $moved = array_filter($rows, fn(array $row): bool => (float) $row['deltareachpp'] * $sign > 0);
-        // The sort is stable, so the table's order breaks a tie.
-        usort($moved, fn(array $a, array $b): int => ((float) $b['deltareachpp'] * $sign) <=> ((float) $a['deltareachpp'] * $sign));
-        $top = array_slice($moved, 0, self::TOP_MOVES);
+        $top = self::movers($rows, $sign);
         $key = 'export:story:compare:up';
         if ($sign < 0) {
             $key = 'export:story:compare:down';

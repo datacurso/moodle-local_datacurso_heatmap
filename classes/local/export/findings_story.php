@@ -47,7 +47,8 @@ final class findings_story {
         if (!$groups) {
             return story::empty_state($heading, get_string('finding:empty', tab_story::COMPONENT));
         }
-        return new story($heading, self::overview($groups), self::details($groups));
+        $visuals = findings_story_visuals::build($groups);
+        return new story($heading, self::overview($groups), self::details($groups), false, ...$visuals);
     }
 
     /**
