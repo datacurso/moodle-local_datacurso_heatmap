@@ -42,11 +42,12 @@ final class pdf_story_visuals {
     /** @var float Room the chart needs below its transition sentence, in mm. */
     private const CHART_ROOM_MM = 30.0;
 
-    /** @var float Room the closing needs below its title, in mm. */
-    private const CLOSING_ROOM_MM = 50.0;
+    /** @var float Room the closing's title and transition sentence take above its cards, in mm. */
+    private const CLOSING_HEAD_MM = 22.0;
 
     /**
-     * The chart: the bars with their title, or the columns with their caption.
+     * The chart: the bars with their title, or the columns with their caption, then the daily
+     * columns with theirs.
      *
      * @param \pdf $pdf Document.
      * @param pdf_canvas $canvas Page measures.
@@ -55,7 +56,7 @@ final class pdf_story_visuals {
      * @return void
      */
     public static function chart(\pdf $pdf, pdf_canvas $canvas, story $story, theme_palette $palette): void {
-        if (!$story->bars && $story->columns === null) {
+        if (!$story->bars && $story->columns === null && $story->daily === null) {
             return;
         }
         $canvas->ensure_room($pdf, self::CHART_ROOM_MM);
@@ -66,6 +67,9 @@ final class pdf_story_visuals {
         }
         if ($story->columns !== null) {
             self::columns($pdf, $canvas, $story->columns, $palette);
+        }
+        if ($story->daily !== null) {
+            self::columns($pdf, $canvas, $story->daily, $palette);
         }
     }
 
@@ -110,20 +114,30 @@ final class pdf_story_visuals {
     }
 
     /**
-     * The closing: its title, its transition sentence and the three closing cards.
+     * The closing: its title, its transition sentence and the three closing cards, all on one
+     * page together with what must follow them there ($tail: the report details), so that never
+     * stands alone on a page of its own.
      *
      * @param \pdf $pdf Document.
      * @param pdf_canvas $canvas Page measures.
      * @param story_figure[] $closing Closing cards.
      * @param theme_palette $palette Accent colours.
+     * @param float $tail Room what follows the closing needs on the same page, in mm.
      * @return void
      */
-    public static function closing(\pdf $pdf, pdf_canvas $canvas, array $closing, theme_palette $palette): void {
+    public static function closing(
+        \pdf $pdf,
+        pdf_canvas $canvas,
+        array $closing,
+        theme_palette $palette,
+        float $tail = 0.0
+    ): void {
         if (!$closing) {
             return;
         }
+        $room = self::CLOSING_HEAD_MM + pdf_blocks::closing_height($pdf, $canvas, $closing) + 4 + $tail;
         $title = get_string('tabstory:closing:title', self::COMPONENT);
-        pdf_blocks::chapter_title($pdf, $canvas, $palette, $title, self::CLOSING_ROOM_MM);
+        pdf_blocks::chapter_title($pdf, $canvas, $palette, $title, $room);
         $bridge = get_string('tabstory:bridge:closing', self::COMPONENT);
         pdf_blocks::bridge($pdf, $canvas, $palette, $bridge);
         pdf_blocks::closing($pdf, $canvas, $palette, $closing);
@@ -150,7 +164,7 @@ final class pdf_story_visuals {
      *
      * @param \pdf $pdf Document.
      * @param pdf_canvas $canvas Page measures.
-     * @param array $columns {labels, values, quiet, caption}.
+     * @param array $columns {labels, values, quiet, caption} and optionally sublabels.
      * @param theme_palette $palette Accent colours.
      * @return void
      */
@@ -159,7 +173,8 @@ final class pdf_story_visuals {
         $values = $columns['values'] ?? [];
         $quiet = $columns['quiet'] ?? null;
         $caption = $columns['caption'] ?? '';
-        pdf_blocks::columns($pdf, $canvas, $palette, $labels, $values, $quiet);
+        $sublabels = $columns['sublabels'] ?? [];
+        pdf_blocks::columns($pdf, $canvas, $palette, $labels, $values, $quiet, $sublabels);
         if ((string) $caption !== '') {
             pdf_blocks::sentences($pdf, $canvas, $palette, [(string) $caption]);
         }

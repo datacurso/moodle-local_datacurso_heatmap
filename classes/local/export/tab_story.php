@@ -32,6 +32,9 @@ final class tab_story {
     /** @var string Component. */
     public const COMPONENT = 'local_datacurso_heatmap';
 
+    /** @var string[] Glyph of each closing card's badge, by part, whatever its tone. */
+    private const CLOSING_GLYPH = ['good' => '+', 'worry' => '!', 'step' => '→'];
+
     /**
      * Course map tab.
      *
@@ -105,8 +108,9 @@ final class tab_story {
     }
 
     /**
-     * One of the three closing cards of a tab: its heading, its sentence and its tone. A good or
-     * worrying sentence takes its tone only when it was found; a fallback sentence stays neutral.
+     * One of the three closing cards of a tab: its heading, its sentence, its tone and the glyph of
+     * its part. A good or worrying sentence takes its tone only when it was found; a fallback
+     * sentence stays neutral but keeps its part's glyph ("+" for the good, never an arrow).
      *
      * @param string $part 'good', 'worry' or 'step'.
      * @param string $text Sentence.
@@ -122,7 +126,7 @@ final class tab_story {
         if ($found && $part === 'worry') {
             $tone = story_figure::WORRY;
         }
-        return new story_figure($heading, $text, $tone);
+        return new story_figure($heading, $text, $tone, self::CLOSING_GLYPH[$part]);
     }
 
     /**

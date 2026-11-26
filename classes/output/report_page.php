@@ -1146,6 +1146,9 @@ final class report_page implements \renderable, \templatable {
                 'avgreachchange' => self::reach_change((float) $avgreachbefore, (float) $avgreachafter),
                 'avgtimebefore' => report::format_duration($avgtimebefore),
                 'avgtimeafter' => report::format_duration($avgtimeafter),
+                // The same averages in seconds, for the PDF's compact figure and its reading.
+                'avgtimebeforesecs' => $avgtimebefore,
+                'avgtimeaftersecs' => $avgtimeafter,
                 'bigdropcount' => $bigdropcount,
             ],
         ];

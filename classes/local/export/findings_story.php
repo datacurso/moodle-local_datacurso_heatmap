@@ -17,8 +17,9 @@
 namespace local_datacurso_heatmap\local\export;
 
 /**
- * The findings tab's story: how many findings this period has and how many of each priority, the
- * before / after trends apart, then one sentence per finding that needs attention.
+ * The findings tab's story: "In short" reads the figures (whether something needs attention now,
+ * and that the before / after trends belong to the other tab) instead of repeating the counts,
+ * then one sentence per finding that needs attention.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -52,39 +53,29 @@ final class findings_story {
     }
 
     /**
-     * The findings of this period and one sentence per priority group, then the before / after
-     * trends, which follow the two periods of the before / after tab and never count as this
-     * period's findings.
+     * The general sentences: urgent or calm, or the page's own "no findings" sentence, then the
+     * note that the before / after trends follow the two periods of the before / after tab and
+     * never count as this period's findings. No count of the big boxes.
      *
      * @param array $groups findings_context()'s `findingsgroups`.
      * @return story_point[]
      */
     private static function overview(array $groups): array {
         $periodgroups = array_filter($groups, fn(array $group): bool => $group['key'] !== self::TREND_GROUP);
-        $points = [self::period_total(array_sum(array_column($periodgroups, 'count')))];
-        foreach ($periodgroups as $group) {
-            $text = get_string('export:story:findings:group', tab_story::COMPONENT, (string) $group['heading']);
-            $points[] = new story_point($text, (string) $group['count']);
+        $urgent = array_values(array_filter($periodgroups, fn(array $group): bool => $group['key'] === self::LISTED_GROUP));
+        $text = get_string('finding:empty', tab_story::COMPONENT);
+        if ($urgent) {
+            $text = get_string('tabstory:summary:findings:urgent', tab_story::COMPONENT, (string) $urgent[0]['heading']);
         }
+        if (!$urgent && array_sum(array_column($periodgroups, 'count')) > 0) {
+            $text = get_string('tabstory:summary:findings:calm', tab_story::COMPONENT);
+        }
+        $points = [new story_point($text)];
         $trendgroups = array_filter($groups, fn(array $group): bool => $group['key'] === self::TREND_GROUP);
-        $trends = array_sum(array_column($trendgroups, 'count'));
-        if ($trends > 0) {
-            $points[] = new story_point(get_string(self::singular('trend', $trends), tab_story::COMPONENT), (string) $trends);
+        if (array_sum(array_column($trendgroups, 'count')) > 0) {
+            $points[] = new story_point(get_string('tabstory:summary:findings:trend', tab_story::COMPONENT));
         }
         return $points;
-    }
-
-    /**
-     * How many findings this period has, or the page's own "no findings" sentence.
-     *
-     * @param int $total Findings of this period.
-     * @return story_point
-     */
-    private static function period_total(int $total): story_point {
-        if ($total === 0) {
-            return new story_point(get_string('finding:empty', tab_story::COMPONENT));
-        }
-        return new story_point(get_string(self::singular('total', $total), tab_story::COMPONENT), (string) $total);
     }
 
     /**
@@ -120,7 +111,7 @@ final class findings_story {
     /**
      * The string key of a findings sentence, in the singular when the count is one.
      *
-     * @param string $name Sentence name ('total', 'trend', 'alltable' or 'others').
+     * @param string $name Sentence name ('alltable' or 'others').
      * @param int $count Count the sentence gives.
      * @return string
      */

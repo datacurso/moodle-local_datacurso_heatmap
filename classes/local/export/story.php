@@ -42,6 +42,8 @@ final class story {
      * @param array[] $cards Activity cards, each {type: module name or '', name, why, todo}, drawn by
      *      {@see \local_datacurso_heatmap\local\story\pdf_cards::action_cards()} in two columns.
      * @param story_figure[] $closing Three closing cards (the good, what worries, the first step).
+     * @param array|null $daily Daily chart drawn after the columns, same shape as $columns plus
+     *      `sublabels` (string[] keyed by column: the month under a day), or null.
      */
     public function __construct(
         /** @var string Tab name. */
@@ -64,6 +66,8 @@ final class story {
         public readonly array $cards = [],
         /** @var story_figure[] Three closing cards. */
         public readonly array $closing = [],
+        /** @var array|null Daily chart {labels, values, quiet, sublabels, caption}. */
+        public readonly ?array $daily = null,
     ) {
     }
 
