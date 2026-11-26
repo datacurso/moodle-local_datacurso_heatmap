@@ -97,13 +97,19 @@ final class tab_story_test extends \advanced_testcase {
 
         $this->assertSame(get_string('tab:map', self::COMPONENT), $story->heading);
         $this->assertFalse($story->is_empty_state());
-        $outof = get_string('export:story:outof', self::COMPONENT, (object) ['count' => 3, 'total' => 5]);
-        $this->assertSame($outof, $story->overview[0]->figure);
-        $this->assertSame('80%', $story->overview[2]->figure);
-        $this->assertStringContainsString('Forum A', $story->overview[2]->text);
-        $this->assertSame('20%', $story->overview[3]->figure);
-        $this->assertStringContainsString('Quiz C', $story->overview[3]->text);
-        $this->assertSame('2', $story->overview[4]->figure, 'two activities without data');
+        // In short reads the figures (an average of 52 %, a steady path, some activities unopened).
+        $metric = get_string('metric:alcance', self::COMPONENT);
+        $this->assertSame([
+            get_string('tabstory:summary:map:level:neutral', self::COMPONENT, $metric),
+            get_string('tabstory:summary:map:path:steady', self::COMPONENT),
+            get_string('tabstory:summary:map:unopened', self::COMPONENT),
+            get_string('export:story:map:metric', self::COMPONENT, (object) [
+                'metric' => $metric,
+                'unit' => get_string('unitlabel:alcance', self::COMPONENT),
+            ]),
+        ], array_map(fn(story_point $point): string => $point->text, $story->overview));
+        $this->assertStringContainsString('Forum A', $story->figures[1]->caption, 'the highest is a figure');
+        $this->assertStringContainsString('Quiz C', $story->figures[2]->caption, 'the lowest is a figure');
         $this->assertCount(2, $story->details, 'one sentence per section');
         $this->assertStringStartsWith('Unit 1:', $story->details[0]->text);
         $this->assertStringContainsString('Forum A', $story->details[0]->text);
@@ -116,8 +122,8 @@ final class tab_story_test extends \advanced_testcase {
 
         $story = tab_story::map($ctx);
 
-        $this->assertStringContainsString('First', $story->overview[2]->text);
-        $this->assertStringNotContainsString('Second', $story->overview[2]->text);
+        $this->assertStringContainsString('First', $story->figures[1]->caption);
+        $this->assertStringNotContainsString('Second', $story->figures[1]->caption);
     }
 
     public function test_map_nested_subsection_counts_into_its_section(): void {
@@ -159,8 +165,12 @@ final class tab_story_test extends \advanced_testcase {
 
         $story = tab_story::map($ctx);
 
-        $figures = array_map(fn(story_point $point): string => $point->figure, $story->overview);
-        $this->assertSame(['1 of 1', '', '70%'], $figures, 'no lowest and no "without data" sentence');
+        $this->assertCount(2, $story->figures, 'no lowest');
+        $this->assertNotContains(
+            get_string('tabstory:summary:map:unopened', self::COMPONENT),
+            array_map(fn(story_point $point): string => $point->text, $story->overview),
+            'no "without data" sentence'
+        );
     }
 
     public function test_map_single_activity_course_reads_its_singlecm(): void {
@@ -169,7 +179,7 @@ final class tab_story_test extends \advanced_testcase {
 
         $story = tab_story::map($ctx);
 
-        $this->assertStringContainsString('Lone page', $story->overview[2]->text);
+        $this->assertStringContainsString('Lone page', $story->figures[1]->caption);
         $this->assertSame([], $story->details);
     }
 
@@ -192,12 +202,15 @@ final class tab_story_test extends \advanced_testcase {
         $this->assertSame([get_string('nodata', self::COMPONENT)], self::lines($story));
     }
 
-    public function test_map_uses_the_singular_for_one_activity_without_data(): void {
+    public function test_map_says_some_activities_are_not_opened_without_counting_them(): void {
         $ctx = self::map_ctx([['name' => 'Unit 1', 'children' => [self::cm('Page A', 40), self::cm('Page B', null)]]]);
 
         $story = tab_story::map($ctx);
 
-        $this->assertSame(get_string('export:story:map:nodataone', self::COMPONENT), self::last($story->overview)->text);
+        $this->assertContains(
+            get_string('tabstory:summary:map:unopened', self::COMPONENT),
+            array_map(fn(story_point $point): string => $point->text, $story->overview)
+        );
     }
 
     public function test_map_without_any_data_in_the_period_says_so(): void {
@@ -222,12 +235,11 @@ final class tab_story_test extends \advanced_testcase {
 
         $this->assertSame(get_string('export:story:calendar:peakone', self::COMPONENT, (object) [
             'day' => 'Day 2026-11-16', 'from' => '10', 'to' => '11',
-        ]), $story->overview[0]->text);
-        $this->assertSame('1', $story->overview[1]->figure, 'only the measured day without activity');
-        $this->assertSame(get_string('export:story:calendar:idledayone', self::COMPONENT), $story->overview[1]->text);
+        ]), $story->details[0]->text);
+        $this->assertSame('1', self::last($story->figures)->value, 'only the measured day without activity');
         $this->assertSame(get_string('export:story:calendar:hourone', self::COMPONENT, (object) [
             'from' => '10', 'to' => '11',
-        ]), $story->details[0]->text);
+        ]), $story->details[1]->text);
     }
 
     public function test_calendar_busiest_day_with_one_student_uses_the_singular(): void {
@@ -240,8 +252,8 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::calendar($ctx, $grid, $trend, false);
 
         $date = \local_datacurso_heatmap\local\story\narrative::date(make_timestamp(2026, 11, 16));
-        $this->assertSame(get_string('export:story:calendar:peakdayone', self::COMPONENT, $date), $story->overview[1]->text);
-        $this->assertSame('1', $story->overview[1]->figure);
+        $this->assertSame(get_string('tabstory:fig:calendar:peakday', self::COMPONENT, $date), $story->figures[0]->caption);
+        $this->assertSame('1', $story->figures[0]->value);
     }
 
     public function test_calendar_of_a_single_day_speaks_of_that_day(): void {
@@ -250,11 +262,12 @@ final class tab_story_test extends \advanced_testcase {
 
         $story = tab_story::calendar($ctx, $grid, $trend, false);
 
-        $this->assertCount(1, $story->overview, 'no "busiest day" when the period is that one day');
+        $this->assertCount(1, $story->overview, 'no rhythm of the days when the period is that one day');
+        $this->assertCount(2, $story->figures, 'no "busiest day" when the period is that one day');
         $this->assertSame([
             get_string('export:story:calendar:hourday', self::COMPONENT, (object) ['from' => '10', 'to' => '11', 'count' => 5]),
             get_string('export:story:calendar:hourdayone', self::COMPONENT, (object) ['from' => '11', 'to' => '12']),
-        ], array_map(fn(story_point $point): string => $point->text, $story->details));
+        ], array_map(fn(story_point $point): string => $point->text, array_slice($story->details, 1)));
     }
 
     /**
@@ -293,17 +306,18 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::calendar($ctx, $grid, $trend, false);
 
         $this->assertSame(get_string('tab:calendar', self::COMPONENT), $story->heading);
-        $this->assertSame('9', $story->overview[0]->figure);
-        $this->assertStringContainsString('Day 2026-11-17', $story->overview[0]->text);
-        $this->assertStringContainsString('10:00', $story->overview[0]->text, 'the first of two tied hours');
-        $this->assertSame('11', $story->overview[1]->figure);
-        $this->assertSame('1', $story->overview[2]->figure, 'one day without activity');
+        // The busiest single slot leads the details, told apart from the busiest hour overall.
+        $this->assertSame('9', $story->details[0]->figure);
+        $this->assertStringContainsString('Day 2026-11-17', $story->details[0]->text);
+        $this->assertStringContainsString('10:00', $story->details[0]->text, 'the first of two tied hours');
+        $this->assertSame('11', $story->figures[0]->value);
+        $this->assertSame('1', $story->figures[2]->value, 'one day without activity');
         // Busiest hours: 10 (13), 11 (9), 18 (3); then the quietest weekday among the present ones.
-        $this->assertStringContainsString('10:00', $story->details[0]->text);
-        $this->assertStringContainsString('13', $story->details[0]->text);
-        $this->assertStringContainsString('11:00', $story->details[1]->text);
-        $this->assertStringContainsString('18:00', $story->details[2]->text);
-        $this->assertStringContainsString(get_string('wednesday', 'calendar'), $story->details[3]->text);
+        $this->assertStringContainsString('10:00', $story->details[1]->text);
+        $this->assertStringContainsString('13', $story->details[1]->text);
+        $this->assertStringContainsString('11:00', $story->details[2]->text);
+        $this->assertStringContainsString('18:00', $story->details[3]->text);
+        $this->assertStringContainsString(get_string('wednesday', 'calendar'), $story->details[4]->text);
     }
 
     public function test_calendar_last_hour_ends_at_midnight(): void {
@@ -311,8 +325,12 @@ final class tab_story_test extends \advanced_testcase {
 
         $story = tab_story::calendar($ctx, $grid, null, false);
 
-        $this->assertStringContainsString('24:00', $story->overview[0]->text);
-        $this->assertCount(1, $story->overview, 'no trend sentence without a trend; no idle days');
+        $this->assertStringContainsString('24:00', $story->details[0]->text);
+        $this->assertSame(
+            [get_string('tabstory:summary:calendar:time:evening', self::COMPONENT)],
+            array_map(fn(story_point $point): string => $point->text, $story->overview),
+            'one day: only the time of day'
+        );
     }
 
     public function test_calendar_without_any_activity_says_so(): void {
@@ -386,16 +404,11 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::compare($ctx, false);
 
         $this->assertSame(get_string('tab:compare', self::COMPONENT), $story->heading);
-        $this->assertSame('', $story->overview[0]->figure, 'a full sentence with its subject, no lowercase lead-in');
-        $this->assertSame(
-            get_string('export:story:compare:reach', self::COMPONENT, 'from 39% to 54% (+15 points, +38%)'),
-            $story->overview[0]->text
-        );
-        $this->assertSame('', $story->overview[1]->figure);
-        $this->assertSame(get_string('export:story:compare:time', self::COMPONENT, (object) [
-            'before' => '2 mins', 'after' => '3 mins',
-        ]), $story->overview[1]->text);
-        $this->assertSame('2', $story->overview[2]->figure);
+        // +38 % of reach reads good; without the seconds the time is not read; two big drops.
+        $this->assertSame([
+            get_string('tabstory:summary:compare:reach:good', self::COMPONENT),
+            get_string('tabstory:summary:compare:drops', self::COMPONENT),
+        ], array_map(fn(story_point $point): string => $point->text, $story->overview));
         $lines = array_map(fn(story_point $point): string => $point->text, $story->details);
         $this->assertSame([
             get_string('export:story:compare:down', self::COMPONENT, (object) ['name' => 'Drop 30', 'change' => 'change -30']),
@@ -415,7 +428,10 @@ final class tab_story_test extends \advanced_testcase {
         $this->assertStringContainsString('Down 8', $story->details[0]->text);
         $this->assertStringContainsString('Down 3', $story->details[1]->text);
         $this->assertStringContainsString('Up 9', $story->details[2]->text);
-        $this->assertSame(get_string('export:story:compare:bigdropsone', self::COMPONENT), $story->overview[2]->text);
+        $this->assertContains(
+            get_string('tabstory:summary:compare:drops', self::COMPONENT),
+            array_map(fn(story_point $point): string => $point->text, $story->overview)
+        );
     }
 
     public function test_compare_without_moves_says_nothing_changed(): void {
@@ -491,13 +507,10 @@ final class tab_story_test extends \advanced_testcase {
         $story = tab_story::findings($ctx, false);
 
         $this->assertSame(get_string('tab:findings', self::COMPONENT), $story->heading);
-        $this->assertSame('3', $story->overview[0]->figure, 'only the findings of this period');
-        $this->assertSame(get_string('export:story:findings:total', self::COMPONENT), $story->overview[0]->text);
-        $this->assertSame('2', $story->overview[1]->figure);
-        $this->assertStringContainsString('Heading high', $story->overview[1]->text);
-        $this->assertSame('2', $story->overview[3]->figure);
-        $this->assertSame(get_string('export:story:findings:trend', self::COMPONENT), $story->overview[3]->text);
-        $this->assertCount(4, $story->overview);
+        $this->assertSame([
+            get_string('tabstory:summary:findings:urgent', self::COMPONENT, 'Heading high'),
+            get_string('tabstory:summary:findings:trend', self::COMPONENT),
+        ], array_map(fn(story_point $point): string => $point->text, $story->overview));
         $this->assertSame([
             get_string('export:story:findings:item', self::COMPONENT, (object) ['name' => 'Forum A', 'text' => 'Few visits.']),
             get_string('export:story:findings:item', self::COMPONENT, (object) ['name' => 'Quiz B', 'text' => 'Few visits.']),
@@ -508,7 +521,7 @@ final class tab_story_test extends \advanced_testcase {
     public function test_findings_with_one_finding_uses_the_singular(): void {
         $story = tab_story::findings(['findingsgroups' => [self::findings_group('warn', ['Page C'])]], false);
 
-        $this->assertSame(get_string('export:story:findings:totalone', self::COMPONENT), $story->overview[0]->text);
+        $this->assertSame(get_string('tabstory:summary:findings:calm', self::COMPONENT), $story->overview[0]->text);
         $this->assertSame([get_string('export:story:findings:alltableone', self::COMPONENT)], array_map(
             fn(story_point $point): string => $point->text,
             $story->details
@@ -532,8 +545,8 @@ final class tab_story_test extends \advanced_testcase {
         $this->assertFalse($story->is_empty_state());
         $this->assertSame(get_string('finding:empty', self::COMPONENT), $story->overview[0]->text);
         $this->assertSame('', $story->overview[0]->figure);
-        $this->assertSame(get_string('export:story:findings:trendone', self::COMPONENT), $story->overview[1]->text);
-        $this->assertSame('1', $story->overview[1]->figure);
+        $this->assertSame(get_string('tabstory:summary:findings:trend', self::COMPONENT), $story->overview[1]->text);
+        $this->assertSame('', $story->overview[1]->figure);
         $this->assertCount(2, $story->overview);
     }
 
