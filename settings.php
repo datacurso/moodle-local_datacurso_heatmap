@@ -34,7 +34,8 @@ if ($hassiteconfig) {
     $hastabs = class_exists('theme_boost_admin_settingspage_tabs');
 
     if ($hastabs) {
-        $settings = new theme_boost_admin_settingspage_tabs(
+        // Same page, but it opens the tab holding a validation error (see settingspage_tabs).
+        $settings = new \local_datacurso_heatmap\admin\settingspage_tabs(
             'local_datacurso_heatmap',
             get_string('pluginname', 'local_datacurso_heatmap')
         );
