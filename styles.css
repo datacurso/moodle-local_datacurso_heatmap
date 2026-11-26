@@ -1197,10 +1197,16 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
     display: none;
 }
 
+/* Apply and Reset stay together at the right end of the row. When the view has more controls
+   than fit (the map with Metric, before / after with Compare with), they wrap together to the
+   right of the next line. */
 .local-datacurso-heatmap-filteractions {
     display: flex;
     flex: 0 0 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
     gap: .5rem;
+    margin-left: auto;
 }
 
 .local-datacurso-heatmap-filternotes:not(:has(p)) {
@@ -1263,6 +1269,19 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
 .local-datacurso-heatmap-exportcard .dropdown-header {
     white-space: normal;
     max-width: calc(100vw - 2rem);
+}
+
+/* Wide enough for the group headers ("What you see in this tab: ...") to fit on one line on a
+   desktop, never wider than the screen on a phone, where they wrap. */
+.local-datacurso-heatmap-exportcard .dropdown-menu {
+    min-width: min(22rem, calc(100vw - 2rem));
+    max-width: calc(100vw - 2rem);
+}
+
+@media (min-width: 576px) {
+    .local-datacurso-heatmap-exportcard .dropdown-header {
+        white-space: nowrap;
+    }
 }
 
 .local-datacurso-heatmap-statusline {
