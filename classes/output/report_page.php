@@ -1089,8 +1089,9 @@ final class report_page implements \renderable, \templatable {
                     'hassectionname' => $sectionname !== null && $sectionname !== '',
                     'beforeviews' => (int) ($row['before']['views'] ?? 0),
                     'afterviews' => (int) ($row['after']['views'] ?? 0),
-                    'beforeseconds' => report::format_duration((int) round($beforeavg)),
-                    'afterseconds' => report::format_duration((int) round($afteravg)),
+                    // No student with measured time (a link, a file): "—" like the map, never "0 minutes".
+                    'beforeseconds' => $beforetimereach > 0 ? report::format_duration((int) round($beforeavg)) : '—',
+                    'afterseconds' => $aftertimereach > 0 ? report::format_duration((int) round($afteravg)) : '—',
                     'beforeavgseconds' => (float) round($beforeavg),
                     'afteravgseconds' => (float) round($afteravg),
                     'beforereachpct' => $beforereachpct,

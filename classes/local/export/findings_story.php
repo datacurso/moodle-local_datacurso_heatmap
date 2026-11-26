@@ -97,7 +97,9 @@ final class findings_story {
         $listedgroups = array_filter($groups, fn(array $group): bool => $group['key'] === self::LISTED_GROUP);
         $listedfindings = array_merge([], ...array_column($listedgroups, 'findings'));
         $listed = array_map(fn(array $finding): story_point => self::finding_sentence($finding), $listedfindings);
-        $rest = array_sum(array_column($groups, 'count')) - count($listedfindings);
+        // Only this period's findings: the before / after trends are told apart, never "other findings".
+        $periodgroups = array_filter($groups, fn(array $group): bool => $group['key'] !== self::TREND_GROUP);
+        $rest = array_sum(array_column($periodgroups, 'count')) - count($listedfindings);
         $points = tab_story::cap($listed);
         if ($rest < 1) {
             return $points;

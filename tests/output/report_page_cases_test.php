@@ -260,6 +260,33 @@ final class report_page_cases_test extends \advanced_testcase {
     }
 
     /**
+     * An activity whose time nobody measured (a link, a file) shows "—", like the map, never
+     * "0 minutes"; the downloads carry the same cell as no data.
+     */
+    public function test_compare_row_without_measured_time_shows_a_dash(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $cmid = (int) $this->getDataGenerator()->create_module('url', ['course' => $course->id])->cmid;
+        $side = ['suppressed' => false, 'population' => 4, 'metrics' => []];
+        $raw = ['before' => $side, 'after' => $side, 'rows' => [
+            $cmid => [
+                'before' => ['reach' => 2, 'views' => 3, 'seconds' => 0, 'timereach' => 0],
+                'after' => ['reach' => 2, 'views' => 3, 'seconds' => 120, 'timereach' => 2],
+                'deltareachpp' => 0.0,
+            ],
+        ]];
+        $row = (new report_page($course, 'alcance', 'all', 0, $this->base_extra()))->compare_context($raw)['rows'][0];
+        $this->assertSame('—', $row['beforeseconds']);
+        $this->assertSame(report::format_duration(60), $row['afterseconds']);
+
+        $cells = \local_datacurso_heatmap\local\export\compare_export::row_cells($row);
+        $this->assertTrue($cells[6]->nodata);
+        $this->assertSame('—', $cells[6]->text);
+        $this->assertFalse($cells[7]->nodata);
+    }
+
+    /**
      * Each row time of the comparison is expressed like the indicator above it: per student.
      *
      * Case: MDL-INT-025.

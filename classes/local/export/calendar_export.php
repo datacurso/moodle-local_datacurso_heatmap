@@ -64,7 +64,13 @@ final class calendar_export {
             4.6,
             (string) ($ctx['legendunit'] ?? get_string('unitlabel:calendar:date', 'local_datacurso_heatmap'))
         );
-        $sections = [$calendarsection, self::trend_section($rawtrend), export_header::filtros_section($headerlines)];
+        $sections = [$calendarsection];
+        $dates = $state->tab('calendar')['dates'];
+        if ((int) $dates['end'] - (int) $dates['start'] > DAYSECS) {
+            // A single day has no trend: its one figure is the busiest day the story already tells.
+            $sections[] = self::trend_section($rawtrend);
+        }
+        $sections[] = export_header::filtros_section($headerlines);
         $story = tab_story::calendar($ctx, $rawgrid, $rawtrend, $noaccess);
         $title = get_string('export:title', 'local_datacurso_heatmap');
         return new document($title, $headerlines, $sections, '', '', false, $story);

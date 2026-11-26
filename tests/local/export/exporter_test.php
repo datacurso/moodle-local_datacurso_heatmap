@@ -109,6 +109,21 @@ final class exporter_test extends \advanced_testcase {
     }
 
     /**
+     * A single day has no trend table: its one figure is already the busiest day of the story,
+     * and the PDF would print it alone on a last page.
+     */
+    public function test_calendar_document_of_one_day_has_no_trend(): void {
+        [$course, $renderer] = $this->course_and_renderer();
+        $day = userdate(time(), '%Y-%m-%d', 99, false);
+        $state = view_state::from_array($course, ['calfrom' => $day, 'calto' => $day]);
+        $reportpage = $this->report_page_for($course, $state, 'calendar');
+
+        $document = exporter::build($state, 'calendar', $reportpage, $renderer);
+
+        $this->assertSame(['calendar', 'filtros'], array_map(fn($s) => $s->key, $document->sections));
+    }
+
+    /**
      * Compare document has compare then filtros sections.
      *
      * Case: MDL-INT-031.
