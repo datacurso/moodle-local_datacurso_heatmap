@@ -21,9 +21,10 @@ use local_datacurso_heatmap\local\story\verdict;
 
 /**
  * The visuals of the activity-by-hour tab's story: the busiest day, the busiest hour and the days
- * without activity as big figures, the 24 hours of the day as columns, and the three closing
- * cards. The quiet stretch at the end of the period comes from {@see verdict::quiet_tail()}, as
- * in the course story.
+ * without activity as big figures, the 24 hours of the day as columns, one column per day with
+ * the quiet stretch at its end (when the period has a daily trend), and the three closing cards.
+ * The quiet stretch at the end of the period comes from {@see verdict::quiet_tail()}, as in the
+ * course story.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -37,7 +38,7 @@ final class calendar_story_visuals {
      * @param array $trenddays Usable daily trend days, each {date, count}; none without a trend.
      * @param array|null $busiestday {date, count} of the busiest day, or null when not told.
      * @param int $idle Measured days without any activity.
-     * @return array {figures, columns, closing}.
+     * @return array {figures, columns, daily, closing}.
      */
     public static function build(array $grid, array $trenddays, ?array $busiestday, int $idle): array {
         $totals = calendar_story::hour_totals($grid);
@@ -46,7 +47,44 @@ final class calendar_story_visuals {
         $figures = self::figures($busiestday, $peakhour, $totals[$peakhour], $idle, $idletone);
         $columns = self::columns($totals);
         $closing = self::closing($peakhour, $trenddays, $idle, $idletone);
-        return ['figures' => $figures, 'columns' => $columns, 'closing' => $closing];
+        $daily = self::daily($trenddays);
+        return ['figures' => $figures, 'columns' => $columns, 'daily' => $daily, 'closing' => $closing];
+    }
+
+    /**
+     * One column per day of the daily trend: the day number below, the month under the first day
+     * and where a month starts, and the grey band of the quiet stretch at the end
+     * ({@see verdict::quiet_tail()}), as in the course story. Null with fewer than two days.
+     *
+     * @param array $trenddays Trend days, each {date, count}, oldest first.
+     * @return array|null {labels, values, quiet, sublabels, caption}.
+     */
+    private static function daily(array $trenddays): ?array {
+        if (count($trenddays) < 2) {
+            return null;
+        }
+        $labels = [];
+        $sublabels = [];
+        foreach ($trenddays as $index => $day) {
+            $date = (string) $day['date'];
+            $labels[] = substr($date, 8, 2);
+            if ($index === 0 || substr($date, 8, 2) === '01') {
+                $sublabels[$index] = userdate(calendar_story::timestamp($date), '%b');
+            }
+        }
+        $quiet = null;
+        $tail = verdict::quiet_tail($trenddays);
+        if ($tail !== null) {
+            $quiet = ['start' => $tail['start'], 'length' => $tail['days'],
+                'label' => get_string('story:when:quietband', tab_story::COMPONENT)];
+        }
+        return [
+            'labels' => $labels,
+            'values' => array_map(fn(array $day): int => (int) $day['count'], $trenddays),
+            'quiet' => $quiet,
+            'sublabels' => $sublabels,
+            'caption' => get_string('tabstory:calendar:daily', tab_story::COMPONENT),
+        ];
     }
 
     /**

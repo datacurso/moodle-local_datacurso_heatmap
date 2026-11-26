@@ -17,10 +17,13 @@
 namespace local_datacurso_heatmap\local\export;
 
 use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\story\verdict;
 
 /**
- * The course map tab's story: how many activities have data, what the colour measures, the
- * highest and lowest activity, then one sentence per section.
+ * The course map tab's story: "In short" reads the figures (how the course does on the chosen
+ * measure, how the sections hold from the first to the last, whether every activity is in use)
+ * instead of repeating them, then one sentence per section. Unnamed sections read "Section N",
+ * as in the course story.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -51,57 +54,66 @@ final class map_story {
         if (!self::has_data($activities)) {
             return story::empty_state($heading, get_string('export:story:periodnodata', tab_story::COMPONENT));
         }
-        $overview = self::overview($activities, $metric, (string) ($ctx['legendunit'] ?? ''));
-        $details = self::section_sentences($sections, $metric);
+        $courseid = (int) ($ctx['courseid'] ?? 0);
         $bysection = array_map(fn(array $section): array => [
-            'name' => self::section_name($section),
+            'name' => self::section_name($section, $courseid),
             'activities' => self::section_activities($section, $metric),
         ], $sections);
+        $overview = self::overview($activities, $bysection, $metric, (string) ($ctx['legendunit'] ?? ''));
+        $details = self::section_sentences($bysection);
         $visuals = map_story_visuals::build($activities, $bysection, $metric);
         return new story($heading, $overview, tab_story::cap($details), false, ...$visuals);
     }
 
     /**
-     * The general sentences.
+     * The general sentences: how the course reads on the measure, the path through the sections,
+     * whether every activity is in use, and what the colours show. No figure of the big boxes.
      *
      * @param array $activities Activities in course order, each {name, value, display, nodata}.
+     * @param array $bysection Top-level sections, each {name, activities}.
      * @param string $metric Selected metric.
      * @param string $unit The metric's unit caption.
      * @return story_point[]
      */
-    private static function overview(array $activities, string $metric, string $unit): array {
-        $measured = array_values(array_filter($activities, fn(array $activity): bool => !$activity['nodata']));
-        $outof = get_string('export:story:outof', tab_story::COMPONENT, (object) [
-            'count' => count($measured),
-            'total' => count($activities),
-        ]);
+    private static function overview(array $activities, array $bysection, string $metric, string $unit): array {
         $metricname = get_string('metric:' . $metric, tab_story::COMPONENT);
-        $points = [
-            new story_point(get_string('export:story:map:withdata', tab_story::COMPONENT), $outof),
-            new story_point(get_string('export:story:map:metric', tab_story::COMPONENT, (object) [
-                'metric' => $metricname,
-                'unit' => $unit,
-            ])),
-        ];
-        $highest = self::extreme($measured, 1);
-        if ($highest !== null) {
-            $text = get_string('export:story:map:highest', tab_story::COMPONENT, $highest['name']);
-            $points[] = new story_point($text, $highest['display']);
+        $tone = map_story_visuals::tone($metric, (float) map_story_visuals::average($activities));
+        $points = [new story_point(get_string('tabstory:summary:map:level:' . $tone, tab_story::COMPONENT, $metricname))];
+        $path = self::path($bysection, $metric);
+        if ($path !== null) {
+            $points[] = new story_point(get_string('tabstory:summary:map:path:' . $path, tab_story::COMPONENT));
         }
-        $lowest = self::extreme($measured, -1);
-        if ($lowest !== null && count($measured) > 1) {
-            $text = get_string('export:story:map:lowest', tab_story::COMPONENT, $lowest['name']);
-            $points[] = new story_point($text, $lowest['display']);
+        $measured = array_filter($activities, fn(array $activity): bool => !$activity['nodata']);
+        $coverage = 'allopened';
+        if (count($measured) < count($activities)) {
+            $coverage = 'unopened';
         }
-        $missing = count($activities) - count($measured);
-        $missingkey = 'export:story:map:nodata';
-        if ($missing === 1) {
-            $missingkey = 'export:story:map:nodataone';
-        }
-        if ($missing > 0) {
-            $points[] = new story_point(get_string($missingkey, tab_story::COMPONENT), (string) $missing);
-        }
+        $points[] = new story_point(get_string('tabstory:summary:map:' . $coverage, tab_story::COMPONENT));
+        $points[] = new story_point(get_string('export:story:map:metric', tab_story::COMPONENT, (object) [
+            'metric' => $metricname,
+            'unit' => $unit,
+        ]));
         return $points;
+    }
+
+    /**
+     * How a percent measure holds from the first section with data to the last
+     * ({@see verdict::section_trend()}); null for another measure or fewer than two sections.
+     *
+     * @param array $bysection Sections, each {name, activities}.
+     * @param string $metric Selected metric.
+     * @return string|null 'drop', 'slow', 'steady' or 'rise'.
+     */
+    private static function path(array $bysection, string $metric): ?string {
+        if (!in_array($metric, map_story_visuals::PERCENT_METRICS, true)) {
+            return null;
+        }
+        $averages = array_map(fn(array $section): ?float => map_story_visuals::average($section['activities']), $bysection);
+        $known = array_values(array_filter($averages, fn(?float $average): bool => $average !== null));
+        if (count($known) < 2) {
+            return null;
+        }
+        return verdict::section_trend($known[0], $known[count($known) - 1]);
     }
 
     /**
@@ -140,28 +152,22 @@ final class map_story {
     /**
      * One sentence per top-level section.
      *
-     * @param array $sections Exported sections.
-     * @param string $metric Selected metric.
+     * @param array $bysection Sections, each {name, activities}.
      * @return story_point[]
      */
-    private static function section_sentences(array $sections, string $metric): array {
-        $points = [];
-        foreach ($sections as $section) {
-            $points[] = self::section_sentence($section, $metric);
-        }
-        return $points;
+    private static function section_sentences(array $bysection): array {
+        return array_map(fn(array $section): story_point => self::section_sentence($section), $bysection);
     }
 
     /**
      * The sentence of one section, its subsections included.
      *
-     * @param array $section Exported section.
-     * @param string $metric Selected metric.
+     * @param array $section {name, activities}.
      * @return story_point
      */
-    private static function section_sentence(array $section, string $metric): story_point {
-        $name = self::section_name($section);
-        $activities = self::section_activities($section, $metric);
+    private static function section_sentence(array $section): story_point {
+        $name = $section['name'];
+        $activities = $section['activities'];
         $measured = array_values(array_filter($activities, fn(array $activity): bool => !$activity['nodata']));
         $best = self::extreme($measured, 1);
         if ($best === null) {
@@ -177,14 +183,25 @@ final class map_story {
     }
 
     /**
-     * The name of an exported section.
+     * The name of an exported section: its own name, or "Section N" for a section without one
+     * (Moodle would say "New section" for each), as in the course story. The first section keeps
+     * the map's name.
      *
      * @param array $section Exported section.
+     * @param int $courseid Course id, 0 when unknown (the map's name is kept).
      * @return string
      */
-    private static function section_name(array $section): string {
-        $name = $section['name'] ?? $section['sectionname'] ?? '';
-        return (string) $name;
+    private static function section_name(array $section, int $courseid): string {
+        $name = (string) ($section['name'] ?? $section['sectionname'] ?? '');
+        $id = (int) ($section['id'] ?? 0);
+        if ($courseid <= 0 || $id <= 0) {
+            return $name;
+        }
+        $info = get_fast_modinfo($courseid)->get_section_info_by_id($id);
+        if ($info === null || (int) $info->section === 0 || trim((string) $info->name) !== '') {
+            return $name;
+        }
+        return get_string('story:sections:fallback', tab_story::COMPONENT, (int) $info->section);
     }
 
     /**

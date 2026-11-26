@@ -17,11 +17,13 @@
 namespace local_datacurso_heatmap\local\export;
 
 use local_datacurso_heatmap\local\config;
-use local_datacurso_heatmap\local\story\narrative;
+use local_datacurso_heatmap\local\story\verdict;
 
 /**
- * The activity-by-hour tab's story: the busiest hour, the busiest day and the days without
- * activity, then the busiest hours and the quietest day of the week.
+ * The activity-by-hour tab's story: "In short" reads the figures (how regularly students came in,
+ * at what time of day they study) instead of repeating them; the details tell the busiest single
+ * slot (one hour of one day, apart from the busiest hour overall of the figures), the busiest
+ * hours, the quietest day of the week and the quiet end of the period.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -30,6 +32,9 @@ use local_datacurso_heatmap\local\story\narrative;
 final class calendar_story {
     /** @var int Busiest hours listed point by point. */
     private const TOP_HOURS = 3;
+
+    /** @var array<string, int> First hour of each part of the day, from the latest. */
+    private const DAY_PARTS = ['evening' => 18, 'afternoon' => 12, 'morning' => 6, 'night' => 0];
 
     /** @var string[] Core calendar strings of the weekdays, by 'w' number (0 = Sunday). */
     private const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -58,28 +63,17 @@ final class calendar_story {
             return story::empty_state($heading, get_string('export:story:calendar:none', tab_story::COMPONENT));
         }
         $daynames = array_column($ctx['rows'] ?? [], 'dayname');
-        $overview = [self::peak_sentence($peak, (string) ($daynames[$peak['row']] ?? ''))];
         $singleday = count($grid) === 1;
         $trenddays = self::trend_days($rawtrend);
         $busiestday = self::busiest_trend_day($trenddays);
-        // A one-day period has no "busiest day": the busiest-hour sentence already names it.
+        // A one-day period has no "busiest day": the busiest slot already names it.
         if ($singleday) {
             $busiestday = null;
         }
-        if ($busiestday !== null) {
-            $date = narrative::date(self::timestamp($busiestday['date']));
-            $text = get_string(self::plural('peakday', $busiestday['count']), tab_story::COMPONENT, $date);
-            $overview[] = new story_point($text, (string) $busiestday['count']);
-        }
         $idle = self::idle_days($grid);
-        $idlekey = 'export:story:calendar:idledays';
-        if ($idle === 1) {
-            $idlekey = 'export:story:calendar:idledayone';
-        }
-        if ($idle > 0) {
-            $overview[] = new story_point(get_string($idlekey, tab_story::COMPONENT), (string) $idle);
-        }
-        $details = self::hour_sentences($grid, $singleday);
+        $overview = self::overview($grid, $idle);
+        $details = [self::peak_sentence($peak, (string) ($daynames[$peak['row']] ?? ''))];
+        array_push($details, ...self::hour_sentences($grid, $singleday));
         $quiet = self::quietest_weekday($grid);
         if ($quiet !== null) {
             $details[] = new story_point(get_string(self::plural('quietday', $quiet['count']), tab_story::COMPONENT, (object) [
@@ -93,6 +87,52 @@ final class calendar_story {
         }
         $visuals = calendar_story_visuals::build($grid, $trenddays, $busiestday, $idle);
         return new story($heading, $overview, $details, false, ...$visuals);
+    }
+
+    /**
+     * The general sentences: how regularly students came in (with two measured days or more) and
+     * the part of the day they study in. No figure of the big boxes.
+     *
+     * @param array $grid Raw grid rows (with at least one active hour).
+     * @param int $idle Measured days without activity.
+     * @return story_point[]
+     */
+    private static function overview(array $grid, int $idle): array {
+        $points = [];
+        $measured = count(array_filter($grid, fn(array $row): bool => self::is_measured_day($row['cells'] ?? [])));
+        if ($measured > 1) {
+            $tone = verdict::participation(($measured - $idle) / $measured * 100);
+            $points[] = new story_point(get_string('tabstory:summary:calendar:days:' . $tone, tab_story::COMPONENT));
+        }
+        $totals = self::hour_totals($grid);
+        $hour = (int) array_search(max($totals), $totals, true);
+        $points[] = new story_point(get_string('tabstory:summary:calendar:time:' . self::day_part($hour), tab_story::COMPONENT));
+        return $points;
+    }
+
+    /**
+     * The part of the day an hour belongs to.
+     *
+     * @param int $hour Hour, 0 to 23.
+     * @return string 'night', 'morning', 'afternoon' or 'evening'.
+     */
+    private static function day_part(int $hour): string {
+        foreach (self::DAY_PARTS as $part => $from) {
+            if ($hour >= $from) {
+                return $part;
+            }
+        }
+        return 'night';
+    }
+
+    /**
+     * Whether a day has at least one measured hour.
+     *
+     * @param array $cells Raw cells of one day.
+     * @return bool
+     */
+    private static function is_measured_day(array $cells): bool {
+        return (bool) array_filter($cells, fn(array $cell): bool => empty($cell['nodata']));
     }
 
     /**
@@ -130,7 +170,8 @@ final class calendar_story {
     }
 
     /**
-     * The busiest-hour sentence.
+     * The busiest-slot sentence: one hour of one day, unlike the busiest hour of the figures,
+     * which adds up every day.
      *
      * @param array $peak {row, hour, count}.
      * @param string $dayname The day's label, as on screen.
@@ -196,8 +237,7 @@ final class calendar_story {
      * @return bool
      */
     private static function is_idle_day(array $cells): bool {
-        $measured = array_filter($cells, fn(array $cell): bool => empty($cell['nodata']));
-        return $measured && self::row_peak($cells) === null;
+        return self::is_measured_day($cells) && self::row_peak($cells) === null;
     }
 
     /**

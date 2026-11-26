@@ -16,6 +16,7 @@
 
 namespace local_datacurso_heatmap\local\export;
 
+use local_datacurso_heatmap\local\duration;
 use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\story\verdict;
@@ -62,11 +63,9 @@ final class compare_story_visuals {
         $before = (float) $before;
         $after = (float) $after;
         $reach = self::from_to(percent::format($before), percent::format($after));
-        $reachtone = verdict::change(self::relative_change($before, $after));
+        $reachtone = verdict::change(compare_story::relative($before, $after));
         $reachcaption = get_string('tabstory:fig:compare:reach', tab_story::COMPONENT);
-        $timebefore = $kpi['avgtimebefore'] ?? '';
-        $timeafter = $kpi['avgtimeafter'] ?? '';
-        $time = self::from_to((string) $timebefore, (string) $timeafter);
+        $time = self::from_to(self::time($kpi, 'before'), self::time($kpi, 'after'));
         $timecaption = get_string('tabstory:fig:compare:time', tab_story::COMPONENT);
         $drops = $kpi['bigdropcount'] ?? 0;
         $drops = (int) $drops;
@@ -94,17 +93,19 @@ final class compare_story_visuals {
     }
 
     /**
-     * The change in percent of the first value; null when the first is 0.
+     * The average time of one period for a big figure: compact ("6 min 36 s") from its seconds,
+     * or the screen's own text when the seconds are not given.
      *
-     * @param float $before Before.
-     * @param float $after After.
-     * @return float|null
+     * @param array $kpi compare_context()'s `kpi`.
+     * @param string $side 'before' or 'after'.
+     * @return string
      */
-    private static function relative_change(float $before, float $after): ?float {
-        if ($before <= 0) {
-            return null;
+    private static function time(array $kpi, string $side): string {
+        $seconds = $kpi['avgtime' . $side . 'secs'] ?? null;
+        if ($seconds === null) {
+            return (string) ($kpi['avgtime' . $side] ?? '');
         }
-        return ($after - $before) / $before * 100;
+        return duration::short((int) $seconds);
     }
 
     /**

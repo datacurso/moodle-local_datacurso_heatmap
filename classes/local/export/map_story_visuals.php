@@ -36,7 +36,7 @@ final class map_story_visuals {
     private const CARDS = 3;
 
     /** @var string[] Metrics measured in percent: their bars fill by their own value. */
-    private const PERCENT_METRICS = ['alcance', 'scroll'];
+    public const PERCENT_METRICS = ['alcance', 'scroll'];
 
     /** @var string Metric on which a lower value is better. */
     private const WORSE_METRIC = 'frustracion';
@@ -175,7 +175,7 @@ final class map_story_visuals {
      * @param array $activities Activities.
      * @return float|null
      */
-    private static function average(array $activities): ?float {
+    public static function average(array $activities): ?float {
         $measured = array_filter($activities, fn(array $activity): bool => !$activity['nodata']);
         if (!$measured) {
             return null;

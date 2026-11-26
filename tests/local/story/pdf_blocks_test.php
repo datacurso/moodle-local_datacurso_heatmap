@@ -185,6 +185,21 @@ final class pdf_blocks_test extends \advanced_testcase {
         $this->assertSame(2, $pdf->getNumPages(), 'enough room on the new page');
     }
 
+    public function test_a_long_figure_value_shrinks_to_fit_its_box(): void {
+        $this->resetAfterTest();
+        $canvas = pdf_canvas::landscape();
+        $pdf = $this->pdf($canvas);
+        $width = ($canvas->width - 8) / 3;
+
+        $this->assertSame(18.0, pdf_blocks::figure_font_size($pdf, '41 % → 49 %', $width), 'a value that fits keeps its size');
+        $long = '6 minutos 36 segundos → 8 minutos 21 segundos';
+        $size = pdf_blocks::figure_font_size($pdf, $long, $width);
+        $this->assertLessThan(18.0, $size);
+        $pdf->SetFont('freesans', 'B', $size);
+        $this->assertLessThanOrEqual($width - 4, $pdf->GetStringWidth($long), 'the value fits inside its box');
+        $this->assertGreaterThanOrEqual(10.0, pdf_blocks::figure_font_size($pdf, str_repeat('very long ', 20), $width));
+    }
+
     public function test_the_figures_and_closing_cards_print_their_texts(): void {
         $this->resetAfterTest();
         $canvas = pdf_canvas::landscape();

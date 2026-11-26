@@ -55,6 +55,30 @@ final class duration {
     }
 
     /**
+     * The same two largest units as {@see self::format()}, in their short form ("6 min 36 s"),
+     * for a big figure where the long words do not fit; zero or less reads "0 min".
+     *
+     * @param int $seconds Seconds.
+     * @return string
+     */
+    public static function short(int $seconds): string {
+        $component = 'local_datacurso_heatmap';
+        if ($seconds <= 0) {
+            return get_string('duration:short:min', $component, 0);
+        }
+        $counts = self::counts($seconds);
+        $names = array_keys($counts);
+        $largest = array_key_first(array_filter($counts));
+        $first = array_search($largest, $names, true);
+        $kept = array_filter(array_slice($counts, $first, 2, true));
+        $parts = [];
+        foreach ($kept as $unit => $count) {
+            $parts[] = get_string('duration:short:' . $unit, $component, $count);
+        }
+        return implode(' ', $parts);
+    }
+
+    /**
      * How many of each unit a duration holds, from the largest.
      *
      * @param int $seconds Seconds.
