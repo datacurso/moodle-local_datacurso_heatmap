@@ -20,7 +20,9 @@
  * (templates/report.mustache): this module only ever toggles which one is shown, moves the roving
  * tabindex, handles arrow-key/Home/End navigation per the WAI-ARIA Authoring Practices tabs
  * pattern, and keeps the select on the same view. The active view is remembered in the URL hash
- * so a reload (including a filter form's plain GET submit) keeps the same view selected.
+ * so a reload (including a filter form's plain GET submit) keeps the same view selected. Opening a
+ * view adds a history entry, so Back and Forward move between views, and a hash changed by hand
+ * switches the view too.
  *
  * @module     local_datacurso_heatmap/tabs
  * @copyright  2026 DataCurso
@@ -31,6 +33,40 @@ import Selectors from 'local_datacurso_heatmap/local/tabs/selectors';
 
 /** @type {string} URL hash prefix identifying a tab, e.g. "#dchm-tab=calendar". */
 const HASH_PREFIX = '#dchm-tab=';
+
+/** @type {string} History mode: add an entry (a view the teacher opened). */
+const HISTORY_PUSH = 'push';
+
+/** @type {string} History mode: rewrite the current entry (the view shown on page load). */
+const HISTORY_REPLACE = 'replace';
+
+/** @type {string} History mode: leave the URL alone (it already names the view). */
+const HISTORY_NONE = 'none';
+
+/**
+ * Write a view's hash into the address bar.
+ *
+ * @param {string} tabname View name.
+ * @param {string} mode One of the HISTORY_* modes.
+ */
+const writeHash = (tabname, mode) => {
+    if (mode === HISTORY_NONE || typeof location === 'undefined') {
+        return;
+    }
+    const hash = HASH_PREFIX + tabname;
+    if (location.hash === hash && mode === HISTORY_PUSH) {
+        return;
+    }
+    if (typeof history === 'undefined' || !history.replaceState) {
+        location.hash = hash.slice(1);
+        return;
+    }
+    if (mode === HISTORY_PUSH && history.pushState) {
+        history.pushState(null, '', hash);
+    } else {
+        history.replaceState(null, '', hash);
+    }
+};
 
 /** @type {string} Session storage key naming the view whose filters were just applied. */
 const REOPEN_KEY = 'local_datacurso_heatmap/filters-reopen';
@@ -86,7 +122,7 @@ export const init = () => {
 
     const panelFor = tab => root.querySelector(Selectors.panel(tab.dataset.tab));
 
-    const select = (tab, focus) => {
+    const select = (tab, focus, mode = HISTORY_PUSH) => {
         tabs.forEach(candidate => {
             const active = candidate === tab;
             candidate.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -122,14 +158,21 @@ export const init = () => {
         if (focus && typeof tab.focus === 'function') {
             tab.focus();
         }
-        if (typeof history !== 'undefined' && history.replaceState) {
-            history.replaceState(null, '', HASH_PREFIX + tab.dataset.tab);
-        } else if (typeof location !== 'undefined') {
-            location.hash = HASH_PREFIX.slice(1) + tab.dataset.tab;
-        }
+        writeHash(tab.dataset.tab, mode);
     };
 
     const byName = name => tabs.find(tab => tab.dataset.tab === name);
+    const serverDefault = tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0];
+
+    /**
+     * The view named in the URL hash, or null.
+     *
+     * @return {HTMLElement|null}
+     */
+    const fromHash = () => {
+        const hash = (typeof location !== 'undefined' && location.hash) || '';
+        return hash.startsWith(HASH_PREFIX) ? byName(hash.slice(HASH_PREFIX.length)) || null : null;
+    };
 
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => select(tab, false));
@@ -170,10 +213,20 @@ export const init = () => {
     // Restore the tab named in the URL hash (e.g. after a filter form's plain GET reload), or
     // fall back to whichever tab the server already marked active (spec item 1: "Mapa del curso"
     // by default) -- never assume the first tab in the DOM is the one to select.
-    const hash = (typeof location !== 'undefined' && location.hash) || '';
-    const requested = hash.startsWith(HASH_PREFIX) ? hash.slice(HASH_PREFIX.length) : null;
-    const initial = (requested && byName(requested)) || tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0];
-    select(initial, false);
+    select(fromHash() || serverDefault, false, HISTORY_REPLACE);
+
+    // Back/Forward and a hash typed by hand: show the view the URL now names without adding another
+    // history entry. Other hashes (Moodle's "skip to main content" link) leave the view alone.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        const followUrl = () => {
+            const tab = fromHash();
+            if (tab) {
+                select(tab, false, HISTORY_NONE);
+            }
+        };
+        window.addEventListener('hashchange', followUrl);
+        window.addEventListener('popstate', followUrl);
+    }
 
     // Each tab now owns its own filters form
     // (templates/tabfilters.mustache), and each one carries a

@@ -26,7 +26,7 @@
 
     Example context (json):
     {
-        "hasfindingsgroups": true,
+        "hasfindings": true,
         "findingscount": 3
     }
 }}
@@ -52,7 +52,7 @@
             class="list-group-item list-group-item-action local-datacurso-heatmap-tab" data-tab="findings"
             aria-selected="false" tabindex="-1">
             {{#str}}tab:findings, local_datacurso_heatmap{{/str}}
-            {{#hasfindingsgroups}}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">{{findingscount}}</span>{{/hasfindingsgroups}}
+            {{#hasfindings}}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">{{findingscount}}</span>{{/hasfindings}}
         </button>
     </div>
     <div class="local-datacurso-heatmap-tabselect">

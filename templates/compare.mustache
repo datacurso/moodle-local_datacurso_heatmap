@@ -23,7 +23,8 @@
     Invalid or overlapping ranges are rejected on the server and shown as an error message, both
     here and in the comparison range filter card.
 
-    The filters for this tab, including the comparison range, are rendered in the sidebar.
+    The filters for this tab, including the comparison range, are in its folding filters panel.
+    Summary figures are Boost cards and the table uses Boost's striped, hover and small styles.
 
     Example context (json):
     {
@@ -72,29 +73,33 @@
             {{/compare.hasrows}}
             {{#compare.hasrows}}
                 <div class="local-datacurso-heatmap-compare-kpis" data-region="compare-kpis">
-                    <div class="local-datacurso-heatmap-kpi" data-region="compare-kpi">
-                        <p class="local-datacurso-heatmap-kpi-label">{{#str}}compare:kpi:avgreach, local_datacurso_heatmap{{/str}}</p>
-                        {{#compare.kpi.avgreachchange}}
-                        <p class="local-datacurso-heatmap-kpi-value">
-                            <span class="local-datacurso-heatmap-kpi-delta {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}">
-                                {{#deltaup}}&uarr;{{/deltaup}}{{#deltadown}}&darr;{{/deltadown}}
+                    <div class="card local-datacurso-heatmap-kpi" data-region="compare-kpi">
+                        <div class="card-body p-3">
+                            <p class="small text-muted mb-1">{{#str}}compare:kpi:avgreach, local_datacurso_heatmap{{/str}}</p>
+                            {{#compare.kpi.avgreachchange}}
+                            <p class="mb-0 font-weight-bold fw-bold {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}">
+                                {{#deltaup}}<span aria-hidden="true">&uarr;</span>{{/deltaup}}{{#deltadown}}<span aria-hidden="true">&darr;</span>{{/deltadown}}
                                 {{deltadisplay}}
-                            </span>
-                        </p>
-                        {{/compare.kpi.avgreachchange}}
+                            </p>
+                            {{/compare.kpi.avgreachchange}}
+                        </div>
                     </div>
-                    <div class="local-datacurso-heatmap-kpi" data-region="compare-kpi">
-                        <p class="local-datacurso-heatmap-kpi-label">{{#str}}compare:kpi:avgtime, local_datacurso_heatmap{{/str}}</p>
-                        <p class="local-datacurso-heatmap-kpi-value">{{compare.kpi.avgtimebefore}} &rarr; {{compare.kpi.avgtimeafter}}</p>
+                    <div class="card local-datacurso-heatmap-kpi" data-region="compare-kpi">
+                        <div class="card-body p-3">
+                            <p class="small text-muted mb-1">{{#str}}compare:kpi:avgtime, local_datacurso_heatmap{{/str}}</p>
+                            <p class="mb-0 font-weight-bold fw-bold">{{compare.kpi.avgtimebefore}} &rarr; {{compare.kpi.avgtimeafter}}</p>
+                        </div>
                     </div>
-                    <div class="local-datacurso-heatmap-kpi local-datacurso-heatmap-kpi-alert" data-region="compare-kpi">
-                        <p class="local-datacurso-heatmap-kpi-label">{{#str}}compare:kpi:bigdrops, local_datacurso_heatmap{{/str}}</p>
-                        <p class="local-datacurso-heatmap-kpi-value">{{compare.kpi.bigdropcount}}</p>
+                    <div class="card local-datacurso-heatmap-kpi" data-region="compare-kpi">
+                        <div class="card-body p-3">
+                            <p class="small text-muted mb-1">{{#str}}compare:kpi:bigdrops, local_datacurso_heatmap{{/str}}</p>
+                            <p class="mb-0 font-weight-bold fw-bold">{{compare.kpi.bigdropcount}}</p>
+                        </div>
                     </div>
                 </div>
 
                 <div class="local-datacurso-heatmap-compare-scroll" data-region="compare-scroll">
-                    <table class="local-datacurso-heatmap-compare-table table" data-region="compare-table">
+                    <table class="local-datacurso-heatmap-compare-table table table-striped table-hover table-sm" data-region="compare-table">
                         <caption class="sr-only">{{#str}}compare:heading, local_datacurso_heatmap{{/str}}</caption>
                         <thead>
                             <tr>
@@ -113,7 +118,7 @@
                             {{#compare.rows}}
                                 <tr data-region="compare-row" data-cmid="{{cmid}}" data-delta="{{deltareachpp}}" tabindex="0" role="button">
                                     <th scope="row" data-label="{{#str}}compare:column:activity, local_datacurso_heatmap{{/str}}">{{name}}</th>
-                                    <td data-label="{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
+                                    <td class="local-datacurso-heatmap-compare-section" data-label="{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
                                     <td class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}">{{beforeviews}} &rarr; {{afterviews}}</td>
                                     <td class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}"><span class="local-datacurso-heatmap-compare-value">{{beforeseconds}}&nbsp;&rarr;</span> <span class="local-datacurso-heatmap-compare-value">{{afterseconds}}</span></td>
                                     <td class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-change {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}"

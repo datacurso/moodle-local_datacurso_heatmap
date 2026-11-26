@@ -6,6 +6,8 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
+const plugin = path.resolve(__dirname, '..', '..');
 const {createLoader, coreStrStub, flush, langPack} = require('./helpers/amd_module.cjs');
 
 function fixture(islandtext) {
@@ -363,3 +365,18 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.doesNotThrow(() => loadTabForm(fx).init());
     });
 }
+
+test('"Compare with" and "Students" are standard Moodle radios with the same names and values', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/tabfilters.mustache'), 'utf8');
+    for (const [region, name] of [['compare-preset', '{{prefix}}comparepreset'], ['cohort-option', '{{cohortname}}']]) {
+        const pattern = new RegExp(
+            '<div class="form-check form-check-inline">\\s*<input type="radio" id="\\{\\{inputid\\}\\}" class="form-check-input"\\s+'
+            + `data-region="${region}" name="${name.replace(/[{}]/g, '\\$&')}" value="\\{\\{value\\}\\}"`
+        );
+        assert.match(template, pattern, region);
+    }
+    assert.match(template, /<label for="\{\{inputid\}\}" class="form-check-label">\{\{label\}\}<\/label>/);
+    const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
+    assert.doesNotMatch(template, /chip|segmented/, 'no home-made chips or segmented control');
+    assert.doesNotMatch(css, /-chip|-segmented|filterchip/, 'their CSS is gone');
+});

@@ -248,7 +248,7 @@ The report can be analysed with the site's AI assistant, Jedomi (`local_jedomi`)
 
 ![AI analysis tab](__docs/images/settings-ai.png)
 
-Site administrators can always use the AI analysis, even with both switches off. With a switch off, Jedomi does not get the functions of that part of the report; reached through Jedomi's web service tool, they answer "The administrator has not enabled AI analysis.". The **Ask Jedomi** button appears in a course report only when the course switch allows it (or the user is a site administrator), the user can view the report and Jedomi offers its chat on the page (see [Turn it on](#turn-it-on)).
+Site administrators can always use the AI analysis, even with both switches off. With a switch off, Jedomi does not get the functions of that part of the report; reached through Jedomi's web service tool, they answer "The administrator has not enabled AI analysis.". The **Ask Jedomi** button appears in a course report only when the course switch allows it (or the user is a site administrator), the user can view the report and Jedomi offers its chat on the page (see [Turn it on](#turn-it-on)). Non-editing teachers follow the same rule as teachers (both can view the report), so with the course switch off only site administrators see the button.
 
 ### Data health tab
 

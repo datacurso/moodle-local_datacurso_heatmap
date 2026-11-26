@@ -191,10 +191,10 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
     });
 }
 
-test('the Findings tab badge shows whenever any finding group (trend included) is shown', () => {
+test('the Findings tab badge shows only when the period has findings', () => {
     const tabnav = fs.readFileSync(path.join(plugin, 'templates/tabnav.mustache'), 'utf8');
     assert.match(tabnav,
-        /\{\{#hasfindingsgroups\}\}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindingsgroups\}\}/);
+        /\{\{#hasfindings\}\}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindings\}\}/);
 });
 
 test('the Findings tab says there are no findings in its period even when trend cards show', () => {

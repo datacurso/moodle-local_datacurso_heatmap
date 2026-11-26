@@ -135,15 +135,17 @@ test('the course story buttons stay in the map\'s download group, and only there
     assert.equal((header.match(/local_datacurso_heatmap\/storybuttons/g) || []).length, 1);
 });
 
-test('the legends go below the views, the map legend first', () => {
+test('the legends sit above the views, under the filters, so a long map never hides them', () => {
     const report = readTemplate('report.mustache');
-    const tabsclose = report.indexOf('data-region="tabpanel" data-tab-panel="findings"');
+    const filters = report.indexOf('{{#fndfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/fndfilters}}');
+    const tabsopen = report.indexOf('<div data-region="tabs">');
     const maplegend = report.indexOf('data-region="sidebar-legend"');
     const callegend = report.indexOf('data-region="sidebar-calendar-legend"');
     const detail = report.indexOf('{{> local_datacurso_heatmap/detail_panel}}');
-    assert.ok(tabsclose !== -1 && maplegend > tabsclose, 'the map legend comes after the views.');
+    assert.ok(filters !== -1 && maplegend > filters, 'the map legend comes after the filters panels.');
     assert.ok(callegend > maplegend, 'the calendar legend comes after the map legend.');
-    assert.ok(detail > callegend, 'the detail panel stays at the end of the content column.');
+    assert.ok(tabsopen > callegend, 'both legends come before the views.');
+    assert.ok(detail > tabsopen, 'the detail panel stays at the end of the content column.');
 });
 
 test('styles.css: a 12rem side menu, no 25% side columns and no tabs wrapping to two rows', () => {
@@ -175,7 +177,7 @@ test('tabfilters.mustache keeps its filter groups and every control inside the S
     const source = readTemplate('tabfilters.mustache');
     const formOpen = source.indexOf('data-region="tab-filters-form"');
     const formClose = source.lastIndexOf('</form>');
-    for (const region of ['tabfilters-summary-card', 'period-filter-card', 'compare-range-filter-card',
+    for (const region of ['period-filter-card', 'compare-range-filter-card',
         'cohort-filter-card', 'group-filter-card', 'metric-filter-card']) {
         const idx = source.indexOf(`data-region="${region}"`);
         assert.ok(formOpen < idx && idx < formClose, `${region} must be inside the form.`);
@@ -189,4 +191,17 @@ test('the "Comparing X with Y" sentence stays visible below the folded panel of 
     assert.ok(start > panel.indexOf('</details>'), 'outside the <details>, so a closed panel does not hide it.');
     assert.match(panel.slice(start), /data-region="compare-summary">\{\{comparesummarytext\}\}</);
     assert.ok(!readTemplate('tabfilters.mustache').includes('{{comparesummarytext}}'), 'not repeated inside the form.');
+});
+
+test('the active menu item shows a visible keyboard focus over its theme colour', () => {
+    const rule = css.match(/\.local-datacurso-heatmap-tab\.active:focus-visible\s*\{([^}]*)\}/);
+    assert.ok(rule, 'a focus rule for the active item');
+    assert.match(rule[1], /outline:\s*2px solid #fff/);
+    assert.match(rule[1], /outline-offset:\s*-4px/);
+});
+
+test('Ask Jedomi stays level with the downloads when a note appears under them', () => {
+    const rule = css.match(/\.local-datacurso-heatmap-viewheader-actions\s*\{([^}]*)\}/);
+    assert.ok(rule);
+    assert.match(rule[1], /align-items:\s*flex-start/);
 });
