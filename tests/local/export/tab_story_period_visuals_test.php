@@ -55,8 +55,10 @@ final class tab_story_period_visuals_test extends \advanced_testcase {
         $grid = [];
         $rows = [];
         foreach ($days as [$date, $dow, $counts]) {
-            $cells = array_map(fn(int $hour): array => ['hour' => $hour, 'nodata' => false, 'count' => $counts[$hour] ?? 0],
-                range(0, 23));
+            $cells = array_map(
+                fn(int $hour): array => ['hour' => $hour, 'nodata' => false, 'count' => $counts[$hour] ?? 0],
+                range(0, 23)
+            );
             $grid[] = ['date' => $date, 'dow' => $dow, 'cells' => $cells];
             $rows[] = ['dayname' => 'Day ' . $date, 'cells' => []];
         }
@@ -95,8 +97,10 @@ final class tab_story_period_visuals_test extends \advanced_testcase {
         $tail = get_string('tabstory:closing:worry:calendar', self::COMPONENT, (object) ['date' => $from, 'days' => 3]);
         $this->assertSame($tail, $story->closing[1]->caption);
         $this->assertSame(story_figure::WORRY, $story->closing[1]->tone);
-        $this->assertSame(get_string('tabstory:closing:good:calendar', self::COMPONENT, (object) ['from' => '10', 'to' => '11']),
-            $story->closing[0]->caption);
+        $this->assertSame(
+            get_string('tabstory:closing:good:calendar', self::COMPONENT, (object) ['from' => '10', 'to' => '11']),
+            $story->closing[0]->caption
+        );
         $this->assertContains($tail, array_map(fn(story_point $point): string => $point->text, $story->details));
     }
 
@@ -106,8 +110,10 @@ final class tab_story_period_visuals_test extends \advanced_testcase {
         $story = tab_story::calendar($ctx, $grid, null, false);
 
         $this->assertCount(2, $story->figures, 'the hour and the days without activity');
-        $this->assertSame(['0', get_string('tabstory:fig:calendar:idle', self::COMPONENT), story_figure::GOOD],
-            self::figures($story->figures)[1]);
+        $this->assertSame(
+            ['0', get_string('tabstory:fig:calendar:idle', self::COMPONENT), story_figure::GOOD],
+            self::figures($story->figures)[1]
+        );
         $this->assertSame(get_string('tabstory:closing:worry:none:calendar', self::COMPONENT), $story->closing[1]->caption);
         $this->assertSame(story_figure::NEUTRAL, $story->closing[1]->tone);
     }
@@ -159,8 +165,11 @@ final class tab_story_period_visuals_test extends \advanced_testcase {
         $story = tab_story::compare(self::compare_ctx($rows), false);
 
         $pct = fn(float $value): string => \local_datacurso_heatmap\local\percent::format($value);
-        $fromto = fn(string $before, string $after): string => get_string('tabstory:fig:value:fromto', self::COMPONENT,
-            (object) ['before' => $before, 'after' => $after]);
+        $fromto = fn(string $before, string $after): string => get_string(
+            'tabstory:fig:value:fromto',
+            self::COMPONENT,
+            (object) ['before' => $before, 'after' => $after]
+        );
         $this->assertSame([
             [$fromto($pct(40), $pct(50)), get_string('tabstory:fig:compare:reach', self::COMPONENT), story_figure::GOOD],
             [$fromto('2 mins', '3 mins'), get_string('tabstory:fig:compare:time', self::COMPONENT), story_figure::NEUTRAL],
@@ -233,8 +242,11 @@ final class tab_story_period_visuals_test extends \advanced_testcase {
             ['1', 'Heading warn', story_figure::NEUTRAL],
             ['1', 'Heading trend', story_figure::NEUTRAL],
         ], self::figures($story->figures));
-        $this->assertSame(['Forum A', get_string('tabstory:findings:course', self::COMPONENT), 'Page D'],
-            array_column($story->cards, 'name'), 'the first finding of each group');
+        $this->assertSame(
+            ['Forum A', get_string('tabstory:findings:course', self::COMPONENT), 'Page D'],
+            array_column($story->cards, 'name'),
+            'the first finding of each group'
+        );
         $this->assertSame(['forum', '', ''], array_column($story->cards, 'type'), 'the icon of a real activity only');
         $this->assertSame('Few visits.', $story->cards[0]['why']);
         $this->assertSame(get_string('tabstory:findings:cause', self::COMPONENT, 'It is hidden.'), $story->cards[0]['todo']);

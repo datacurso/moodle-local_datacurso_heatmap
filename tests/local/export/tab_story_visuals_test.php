@@ -109,8 +109,10 @@ final class tab_story_visuals_test extends \advanced_testcase {
             ['v90', get_string('tabstory:fig:map:highest', self::COMPONENT, 'Forum A'), story_figure::GOOD],
             ['v10', get_string('tabstory:fig:map:lowest', self::COMPONENT, 'Quiz C'), story_figure::WORRY],
         ], self::figures($story->figures));
-        $this->assertSame(get_string('tabstory:map:barstitle', self::COMPONENT, get_string('metric:alcance', self::COMPONENT)),
-            $story->barstitle);
+        $this->assertSame(
+            get_string('tabstory:map:barstitle', self::COMPONENT, get_string('metric:alcance', self::COMPONENT)),
+            $story->barstitle
+        );
         $this->assertCount(3, $story->bars, 'one bar per section');
         $this->assertSame('Unit 1', $story->bars[0]->label);
         $this->assertEqualsWithDelta(90.0, $story->bars[0]->pct, 0.01, 'a percent metric fills by its own value');
@@ -124,8 +126,10 @@ final class tab_story_visuals_test extends \advanced_testcase {
         $this->assertSame(get_string('tabstory:map:card:best', self::COMPONENT, 'v90'), $story->cards[0]['why']);
         $this->assertSame(get_string('tabstory:map:todo:weak', self::COMPONENT), $story->cards[1]['todo']);
         $this->assertSame(self::closing_headings(), array_map(fn(story_figure $card): string => $card->value, $story->closing));
-        $this->assertSame([story_figure::GOOD, story_figure::WORRY, story_figure::NEUTRAL],
-            array_map(fn(story_figure $card): string => $card->tone, $story->closing));
+        $this->assertSame(
+            [story_figure::GOOD, story_figure::WORRY, story_figure::NEUTRAL],
+            array_map(fn(story_figure $card): string => $card->tone, $story->closing)
+        );
         $this->assertSame(get_string('tabstory:closing:step:map', self::COMPONENT, 'Quiz C'), $story->closing[2]->caption);
     }
 
@@ -150,8 +154,10 @@ final class tab_story_visuals_test extends \advanced_testcase {
             get_string('tabstory:closing:worry:none:map', self::COMPONENT),
             get_string('tabstory:closing:step:none:map', self::COMPONENT),
         ], array_map(fn(story_figure $card): string => $card->caption, $story->closing));
-        $this->assertSame([story_figure::NEUTRAL, story_figure::NEUTRAL, story_figure::NEUTRAL],
-            array_map(fn(story_figure $card): string => $card->tone, $story->closing));
+        $this->assertSame(
+            [story_figure::NEUTRAL, story_figure::NEUTRAL, story_figure::NEUTRAL],
+            array_map(fn(story_figure $card): string => $card->tone, $story->closing)
+        );
     }
 
     public function test_map_single_activity_has_one_card_and_no_lowest_figure(): void {

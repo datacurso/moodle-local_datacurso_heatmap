@@ -157,16 +157,27 @@ final class pdf_story_page_visuals_test extends \advanced_testcase {
 
     public function test_columns_chart_draws_its_labels_and_caption(): void {
         $columns = ['labels' => ['00', '01', '02'], 'values' => [0, 7, 3], 'quiet' => null, 'caption' => 'Students per hour.'];
-        $story = new story('Activity per hour', [new story_point('busiest hour.', '7')], [], false,
-            [new story_figure('01:00–02:00', 'Busiest hour')], [], '', $columns);
+        $story = new story(
+            'Activity per hour',
+            [new story_point('busiest hour.', '7')],
+            [],
+            false,
+            [new story_figure('01:00–02:00', 'Busiest hour')],
+            [],
+            '',
+            $columns
+        );
 
         $bytes = $this->write($story, [$this->table('calendar', 'Calendar table')]);
 
         foreach (['01:00–02:00', 'Busiest hour', '02', '7', 'Students per hour.'] as $text) {
             $this->assertStringContainsString($this->pdf_text($text), $bytes, $text);
         }
-        $this->assertStringNotContainsString($this->pdf_text(get_string('tabstory:closing:title', self::COMPONENT)), $bytes,
-            'no closing title without closing cards');
+        $this->assertStringNotContainsString(
+            $this->pdf_text(get_string('tabstory:closing:title', self::COMPONENT)),
+            $bytes,
+            'no closing title without closing cards'
+        );
         $this->assertStringNotContainsString($this->pdf_text(get_string('tabstory:bridge:cards', self::COMPONENT)), $bytes);
     }
 
