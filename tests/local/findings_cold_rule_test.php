@@ -33,10 +33,10 @@ final class findings_cold_rule_test extends \advanced_testcase {
     }
 
     /**
-     * RULE_VERSION is part of every settings hash: 4 since comparison findings name their ranges.
+     * RULE_VERSION is part of every settings hash: 5 since the text uses the language's decimal separator.
      */
     public function test_rule_version_unchanged(): void {
-        $this->assertSame(4, findings::RULE_VERSION);
+        $this->assertSame(5, findings::RULE_VERSION);
     }
 
     /**
