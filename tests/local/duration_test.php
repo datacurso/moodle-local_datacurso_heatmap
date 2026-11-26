@@ -34,13 +34,13 @@ final class duration_test extends \advanced_testcase {
      */
     public static function english_provider(): array {
         return [
-            'one second' => [1, '1 sec'],
-            'seconds' => [45, '45 secs'],
-            'one minute one second' => [61, '1 min 1 sec'],
-            'minutes and seconds' => [90, '1 min 30 secs'],
-            'whole minutes' => [240, '4 mins'],
+            'one second' => [1, '1 second'],
+            'seconds' => [45, '45 seconds'],
+            'one minute one second' => [61, '1 minute 1 second'],
+            'minutes and seconds' => [90, '1 minute 30 seconds'],
+            'whole minutes' => [240, '4 minutes'],
             'one hour' => [3600, '1 hour'],
-            'hours and minutes, seconds left out' => [7322, '2 hours 2 mins'],
+            'hours and minutes, seconds left out' => [7322, '2 hours 2 minutes'],
             'days and hours' => [2 * 86400 + 16 * 3600 + 20 * 60, '2 days 16 hours'],
             'one day, minutes left out' => [86400 + 60, '1 day'],
             'days' => [3 * 86400, '3 days'],
@@ -48,7 +48,7 @@ final class duration_test extends \advanced_testcase {
     }
 
     /**
-     * English reads like core's own format_time(): the two largest units, the second only when not zero.
+     * English reads in full words, like Spanish: the two largest units, the second only when not zero.
      *
      * @dataProvider english_provider
      * @param int $seconds Seconds.
@@ -57,12 +57,12 @@ final class duration_test extends \advanced_testcase {
     #[\PHPUnit\Framework\Attributes\DataProvider('english_provider')]
     public function test_english_uses_singular_and_plural(int $seconds, string $expected): void {
         $this->assertSame($expected, duration::format($seconds));
-        $this->assertSame(format_time($seconds), duration::format($seconds), 'the same as core in English');
         $this->assertSame($expected, report::format_duration($seconds));
     }
 
     public function test_zero_and_negative_are_zero_minutes(): void {
         $zero = get_string('duration:zero', 'local_datacurso_heatmap');
+        $this->assertSame('0 minutes', $zero, 'the same long form as every other duration');
         $this->assertSame($zero, duration::format(0));
         $this->assertSame($zero, duration::format(-5));
     }

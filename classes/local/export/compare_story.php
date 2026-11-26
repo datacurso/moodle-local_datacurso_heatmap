@@ -46,8 +46,18 @@ final class compare_story {
             return story::empty_state($heading, (string) $ctx['suppressedmessage']);
         }
         $rows = $ctx['rows'] ?? [];
-        if (!$rows) {
+        $emptybefore = self::period_empty($rows, 'before');
+        $emptyafter = self::period_empty($rows, 'after');
+        if (!$rows || ($emptybefore && $emptyafter)) {
             return story::empty_state($heading, $nodata);
+        }
+        // A period without any activity makes every activity "go up from 0 %" (or down to it):
+        // say that period has no data instead.
+        if ($emptybefore) {
+            return story::empty_state($heading, get_string('export:story:compare:emptybefore', tab_story::COMPONENT));
+        }
+        if ($emptyafter) {
+            return story::empty_state($heading, get_string('export:story:compare:emptyafter', tab_story::COMPONENT));
         }
         $details = array_merge(self::moves($rows, -1), self::moves($rows, 1));
         if (!$details) {
@@ -64,7 +74,8 @@ final class compare_story {
      */
     private static function overview(array $kpi): array {
         $change = $kpi['avgreachchange'] ?? [];
-        $time = get_string('export:story:fromto', tab_story::COMPONENT, (object) [
+        $reach = get_string('export:story:compare:reach', tab_story::COMPONENT, (string) ($change['deltadisplay'] ?? ''));
+        $time = get_string('export:story:compare:time', tab_story::COMPONENT, (object) [
             'before' => (string) ($kpi['avgtimebefore'] ?? ''),
             'after' => (string) ($kpi['avgtimeafter'] ?? ''),
         ]);
@@ -74,13 +85,25 @@ final class compare_story {
             $dropkey = 'export:story:compare:bigdropsone';
         }
         return [
-            new story_point(
-                get_string('export:story:compare:reach', tab_story::COMPONENT),
-                (string) ($change['deltadisplay'] ?? '')
-            ),
-            new story_point(get_string('export:story:compare:time', tab_story::COMPONENT), $time),
+            new story_point($reach),
+            new story_point($time),
             new story_point(get_string($dropkey, tab_story::COMPONENT), (string) $drops),
         ];
+    }
+
+    /**
+     * Whether one of the two periods has no activity at all: no activity was viewed or reached.
+     *
+     * @param array $rows compare_context() rows.
+     * @param string $side 'before' or 'after'.
+     * @return bool
+     */
+    private static function period_empty(array $rows, string $side): bool {
+        $active = array_filter(
+            $rows,
+            fn(array $row): bool => (int) ($row[$side . 'views'] ?? 0) > 0 || (int) ($row[$side . 'reachpct'] ?? 0) > 0
+        );
+        return $rows && !$active;
     }
 
     /**

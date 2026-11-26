@@ -527,7 +527,7 @@ final class report_page_test extends \advanced_testcase {
         $this->setAdminUser();
         $oneside = $this->detail_with_grade_groups(180.0, 0.0);
         $this->assertTrue($oneside['hascohorttext']);
-        $this->assertStringContainsString('3 mins', $oneside['cohorttext']);
+        $this->assertStringContainsString('3 minutes', $oneside['cohorttext']);
         $this->assertStringContainsString('no data', $oneside['cohorttext']);
         $this->assertStringNotContainsString('0 min', $oneside['cohorttext']);
 
