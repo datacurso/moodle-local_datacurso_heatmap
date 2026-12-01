@@ -143,9 +143,10 @@ class observer {
      *
      * tool_policy has no separate decline or revoke event: a first-time decline fires
      * acceptance_created with status 0, a revoke fires acceptance_updated with status 0. Only a
-     * status 0 on the configured policy's CURRENT version matters. Registered with
-     * internal => false, so this runs after the caller's transaction commits; it only queues a
-     * deduplicated ad-hoc task carrying the user id, the task decides what to erase.
+     * status on the configured policy's CURRENT version matters: 0 queues the withdrawal task, 1
+     * (an acceptance, possibly after a withdrawal) refreshes the user's courses. Registered with
+     * internal => false, so this runs after the caller's transaction commits; a withdrawal only
+     * queues a deduplicated ad-hoc task carrying the user id, the task decides what to erase.
      *
      * Typed as the base event: the tool_policy classes may be absent on a site without it.
      *
@@ -158,7 +159,7 @@ class observer {
             return;
         }
         $other = (array) $event->other;
-        if (!isset($other['status']) || (int) $other['status'] !== 0) {
+        if (!isset($other['status'])) {
             return;
         }
         $versionid = (int) ($other['policyversionid'] ?? 0);
@@ -166,8 +167,35 @@ class observer {
         if ($versionid <= 0 || $userid <= 0 || $versionid !== \local_datacurso_heatmap\local\consent::current_versionid()) {
             return;
         }
+        if ((int) $other['status'] === 1) {
+            self::refresh_courses_of($userid);
+            return;
+        }
+        if ((int) $other['status'] !== 0) {
+            return;
+        }
         $task = new \local_datacurso_heatmap\task\consent_withdrawn_adhoc();
         $task->set_custom_data(['userid' => $userid]);
         \core\task\manager::queue_adhoc_task($task, true);
+    }
+
+    /**
+     * A user accepted the policy: who the reports count changed, so drop the prepared views.
+     *
+     * A report served from a snapshot never notices an acceptance (it only compares the data
+     * revision and the settings), so a student who withdrew and accepted again stayed out of the
+     * course report until the course data changed. Every course of the user inside the consent
+     * scope is invalidated, whether the user's data had been erased or only hidden.
+     *
+     * @param int $userid The user who accepted.
+     * @return void
+     */
+    private static function refresh_courses_of(int $userid): void {
+        \local_datacurso_heatmap\local\population::reset_cache();
+        foreach (enrol_get_all_users_courses($userid, true, 'id, category') as $course) {
+            if (\local_datacurso_heatmap\local\consent::applies_to((int) $course->id, (int) $course->category)) {
+                \local_datacurso_heatmap\local\snapshot::invalidate_course((int) $course->id);
+            }
+        }
     }
 }

@@ -95,7 +95,7 @@ Used for the high grades and at risk grade levels:
 
 ### (d) Policies tool (`tool_policy`)
 
-Read only when the consent switch is on (`classes/local/consent.php`). The plugin reads `tool_policy.currentversionid`, `tool_policy_acceptances.status` for that version (`consent::status()`, `consent::sql_filter()`) and `tool_policy_versions.optional` for the status panel (`consent::policy_state()`). It observes `\tool_policy\event\acceptance_created` and `acceptance_updated` (`db/events.php`); a status 0 on the current version queues `consent_withdrawn_adhoc` (`observer::consent_acceptance_changed()`).
+Read only when the consent switch is on (`classes/local/consent.php`). The plugin reads `tool_policy.currentversionid`, `tool_policy_acceptances.status` for that version (`consent::status()`, `consent::sql_filter()`) and `tool_policy_versions.optional` for the status panel (`consent::policy_state()`). It observes `\tool_policy\event\acceptance_created` and `acceptance_updated` (`db/events.php`); a status 0 on the current version queues `consent_withdrawn_adhoc`, and a status 1 (an acceptance, also after a withdrawal) invalidates the snapshots of the user's enrolled courses inside the consent scope (`observer::consent_acceptance_changed()`), because a snapshot never notices a change of consent by itself.
 
 ### (e) Quiz, lesson and H5P durations
 

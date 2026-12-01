@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap;
 
 use local_datacurso_heatmap\local\consent;
+use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\task\consent_withdrawn_adhoc;
 
 defined('MOODLE_INTERNAL') || die();
@@ -128,5 +129,49 @@ final class observer_consent_test extends \advanced_testcase {
         observer::consent_acceptance_changed($this->event('updated', (int) $user->id, (int) $version->get('id'), 0));
 
         $this->assertCount(0, $this->queued());
+    }
+
+    /**
+     * Accepting the policy again (after withdrawing) refreshes the prepared views of the student's
+     * courses inside the consent scope; courses outside it and other users' courses stay as they are.
+     *
+     * Case: pilot TestIA, student who withdrew and accepted again (gestor 3282).
+     */
+    public function test_accepting_again_refreshes_the_courses_of_the_student(): void {
+        $this->resetAfterTest();
+        $inside = $this->getDataGenerator()->create_course();
+        $outside = $this->getDataGenerator()->create_course();
+        $elsewhere = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $inside->id, 'student');
+        $this->getDataGenerator()->enrol_user($student->id, $outside->id, 'student');
+        $version = $this->create_consent_policy();
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $inside->id, (int) $elsewhere->id]);
+        $this->decline_policy((int) $version->get('id'), (int) $student->id);
+        course_revision::reset_cache();
+        $before = $this->revisions([$inside, $outside, $elsewhere]);
+
+        $this->accept_policy((int) $version->get('id'), (int) $student->id);
+
+        course_revision::reset_cache();
+        $after = $this->revisions([$inside, $outside, $elsewhere]);
+        $this->assertGreaterThan($before[$inside->id], $after[$inside->id], 'The student\'s course in scope is refreshed');
+        $this->assertSame($before[$outside->id], $after[$outside->id], 'A course outside the consent scope is not touched');
+        $this->assertSame($before[$elsewhere->id], $after[$elsewhere->id], 'A course the student is not in is not touched');
+    }
+
+    /**
+     * Data revision of each course.
+     *
+     * @param \stdClass[] $courses Courses.
+     * @return int[] Revision by course id.
+     */
+    private function revisions(array $courses): array {
+        $revisions = [];
+        foreach ($courses as $course) {
+            $revisions[(int) $course->id] = course_revision::get((int) $course->id)->datarev;
+        }
+        return $revisions;
     }
 }

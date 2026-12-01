@@ -95,7 +95,7 @@ Se usa para los niveles de calificación de notas altas y en riesgo:
 
 ### (d) Herramienta de políticas (`tool_policy`)
 
-Se lee solo con el consentimiento activado (`classes/local/consent.php`). El plugin lee `tool_policy.currentversionid`, `tool_policy_acceptances.status` de esa versión (`consent::status()`, `consent::sql_filter()`) y `tool_policy_versions.optional` para el panel de estado (`consent::policy_state()`). Observa `\tool_policy\event\acceptance_created` y `acceptance_updated` (`db/events.php`); un estado 0 en la versión actual encola `consent_withdrawn_adhoc` (`observer::consent_acceptance_changed()`).
+Se lee solo con el consentimiento activado (`classes/local/consent.php`). El plugin lee `tool_policy.currentversionid`, `tool_policy_acceptances.status` de esa versión (`consent::status()`, `consent::sql_filter()`) y `tool_policy_versions.optional` para el panel de estado (`consent::policy_state()`). Observa `\tool_policy\event\acceptance_created` y `acceptance_updated` (`db/events.php`); un estado 0 en la versión actual encola `consent_withdrawn_adhoc`, y un estado 1 (una aceptación, también después de un retiro) invalida las fotos de los cursos del usuario dentro del alcance del consentimiento (`observer::consent_acceptance_changed()`), porque una foto no se entera sola de un cambio de consentimiento.
 
 ### (e) Duraciones de cuestionarios, lecciones y H5P
 
