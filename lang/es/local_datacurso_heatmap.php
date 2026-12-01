@@ -1015,6 +1015,7 @@ $string['tabstory:summary:map:path:slow'] = 'El interés baja poco a poco de la 
 $string['tabstory:summary:map:path:steady'] = 'El interés se mantiene de la primera sección a la última.';
 $string['tabstory:summary:map:unopened'] = 'Algunas actividades aún no tienen datos: pueden estar ocultas, ser nuevas o no haberse mencionado en clase.';
 $string['task:aggregate_task'] = 'Combinar datos de interacción en agregados diarios';
+$string['task:consentaccepted'] = 'Actualizar los reportes del mapa de calor tras aceptar el consentimiento';
 $string['task:consentlegacypurge'] = 'Borrar datos previos del mapa de calor de estudiantes sin consentimiento';
 $string['task:consentwithdrawn'] = 'Borrar datos del mapa de calor tras retirar el consentimiento';
 $string['task:digestcollect'] = 'Continuar la recolección del resumen semanal del mapa de calor';

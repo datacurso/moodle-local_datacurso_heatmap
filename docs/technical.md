@@ -95,7 +95,7 @@ Used for the high grades and at risk grade levels:
 
 ### (d) Policies tool (`tool_policy`)
 
-Read only when the consent switch is on (`classes/local/consent.php`). The plugin reads `tool_policy.currentversionid`, `tool_policy_acceptances.status` for that version (`consent::status()`, `consent::sql_filter()`) and `tool_policy_versions.optional` for the status panel (`consent::policy_state()`). It observes `\tool_policy\event\acceptance_created` and `acceptance_updated` (`db/events.php`); a status 0 on the current version queues `consent_withdrawn_adhoc` (`observer::consent_acceptance_changed()`).
+Read only when the consent switch is on (`classes/local/consent.php`). The plugin reads `tool_policy.currentversionid`, `tool_policy_acceptances.status` for that version (`consent::status()`, `consent::sql_filter()`) and `tool_policy_versions.optional` for the status panel (`consent::policy_state()`). It observes `\tool_policy\event\acceptance_created` and `acceptance_updated` (`db/events.php`); a status 0 on the current version queues `consent_withdrawn_adhoc`, and a status 1 that changes who is counted (a re-acceptance after a withdrawal, or a first acceptance in required mode; a first acceptance in objection mode changes nothing) queues `consent_accepted_adhoc`, which invalidates the snapshots of the user's enrolled courses inside the consent scope (`observer::consent_acceptance_changed()`), because a snapshot never notices a change of consent by itself. The rebuild never runs in the user's request.
 
 ### (e) Quiz, lesson and H5P durations
 
@@ -184,6 +184,7 @@ Ad hoc (queued, deduplicated with `queue_adhoc_task(..., true)`):
 | `institutional_build_adhoc` | First view of a category, or a build that ran out of time | Continues the institutional build | `institutionaltimelimit`; waits 60 s when slots are busy |
 | `digest_collect_adhoc` | A collection that ran out of time | Continues the weekly collection | `digesttimelimit`; dropped if the week changed |
 | `digest_send_adhoc` | Weekly collection | Sends one teacher's summary | At most one per ISO week per teacher |
+| `consent_accepted_adhoc` | Policy acceptance that changes who is counted (re-acceptance, or first acceptance in required mode) | Invalidates the snapshots of the user's enrolled courses inside the consent scope | One user, deduplicated |
 | `consent_withdrawn_adhoc` | Policy decline or revoke | With "delete": deletes the user's `logs`, `daily` and `intrecip` rows in every course where they were tracked (follow-ups they sent keep `senderid`); with "keep": only invalidates those courses' snapshots | One user |
 | `consent_legacy_purge_adhoc` | Administrator's "delete" decision | Deletes data of non-consenting users, course by course | 60 s per run, continues itself |
 | `course_data_purge_adhoc` | Course deletion (`observer::course_deleted()`) | Deletes the deleted course's `logs`, `daily` and `hourly` rows, one table after another | Batches of 5000 ids; after 60 s of work it queues itself again and continues on the next cron run |
@@ -210,7 +211,7 @@ Ad hoc (queued, deduplicated with `queue_adhoc_task(..., true)`):
 - `\core\event\course_deleted`: deletes the course's follow-ups, snapshots and revision, and queues `course_data_purge_adhoc`.
 - `\core\event\group_member_added` and `\core\event\group_member_removed`: mark that group's prepared views for rebuild.
 - `\core\event\group_deleted`: deletes that group's prepared views.
-- `\tool_policy\event\acceptance_created` and `\tool_policy\event\acceptance_updated`: a status 0 on the current version of the chosen policy queues `consent_withdrawn_adhoc`.
+- `\tool_policy\event\acceptance_created` and `\tool_policy\event\acceptance_updated`: a status 0 on the current version of the chosen policy queues `consent_withdrawn_adhoc`; a status 1 that changes who is counted queues `consent_accepted_adhoc`.
 
 **Message providers** (`db/messages.php`): `intervention` and `weeklydigest` (limited to `viewreport` holders). Both default to popup and email, permitted and enabled.
 

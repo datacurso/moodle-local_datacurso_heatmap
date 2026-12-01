@@ -143,9 +143,10 @@ class observer {
      *
      * tool_policy has no separate decline or revoke event: a first-time decline fires
      * acceptance_created with status 0, a revoke fires acceptance_updated with status 0. Only a
-     * status 0 on the configured policy's CURRENT version matters. Registered with
-     * internal => false, so this runs after the caller's transaction commits; it only queues a
-     * deduplicated ad-hoc task carrying the user id, the task decides what to erase.
+     * status on the configured policy's CURRENT version matters: 0 queues the withdrawal task, 1
+     * (an acceptance, possibly after a withdrawal) refreshes the user's courses. Registered with
+     * internal => false, so this runs after the caller's transaction commits; a withdrawal only
+     * queues a deduplicated ad-hoc task carrying the user id, the task decides what to erase.
      *
      * Typed as the base event: the tool_policy classes may be absent on a site without it.
      *
@@ -158,7 +159,7 @@ class observer {
             return;
         }
         $other = (array) $event->other;
-        if (!isset($other['status']) || (int) $other['status'] !== 0) {
+        if (!isset($other['status'])) {
             return;
         }
         $versionid = (int) ($other['policyversionid'] ?? 0);
@@ -166,7 +167,37 @@ class observer {
         if ($versionid <= 0 || $userid <= 0 || $versionid !== \local_datacurso_heatmap\local\consent::current_versionid()) {
             return;
         }
+        if ((int) $other['status'] === 1) {
+            self::queue_acceptance_refresh($event, $userid);
+            return;
+        }
+        if ((int) $other['status'] !== 0) {
+            return;
+        }
         $task = new \local_datacurso_heatmap\task\consent_withdrawn_adhoc();
+        $task->set_custom_data(['userid' => $userid]);
+        \core\task\manager::queue_adhoc_task($task, true);
+    }
+
+    /**
+     * Queue the refresh of a user's courses when an acceptance changes who the reports count.
+     *
+     * A first acceptance (acceptance_created) only changes the counts in required mode; in
+     * objection mode the user was already counted, so nothing is queued. An acceptance_updated
+     * to status 1 is a re-acceptance after a withdrawal, which always changes the counts. The
+     * rebuild itself runs in a deduplicated ad-hoc task, never inside the user's request, so a
+     * mass acceptance or accept/withdraw toggling cannot force repeated work in requests.
+     *
+     * @param \core\event\base $event The acceptance event, status 1.
+     * @param int $userid The user who accepted.
+     * @return void
+     */
+    private static function queue_acceptance_refresh(\core\event\base $event, int $userid): void {
+        $reaccepted = $event->eventname === '\\tool_policy\\event\\acceptance_updated';
+        if (!$reaccepted && \local_datacurso_heatmap\local\consent::mode() !== 'required') {
+            return;
+        }
+        $task = new \local_datacurso_heatmap\task\consent_accepted_adhoc();
         $task->set_custom_data(['userid' => $userid]);
         \core\task\manager::queue_adhoc_task($task, true);
     }
