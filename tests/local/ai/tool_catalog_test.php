@@ -85,6 +85,16 @@ final class tool_catalog_test extends \advanced_testcase {
         $this->assertStringContainsString('Markdown link', $story['description']);
     }
 
+    public function test_the_story_tool_asks_for_a_new_call_for_every_other_file(): void {
+        $this->resetAfterTest();
+        $description = tool_catalog::tools()['heatmap_get_course_story']['description'];
+
+        // The link is plain, but the model must still call the tool again for another file, never rewrite an old link.
+        $this->assertStringContainsString('call this tool again', $description);
+        $this->assertStringContainsString('another format, period or group', $description);
+        $this->assertStringContainsString('never build, edit or reuse a link', $description);
+    }
+
     public function test_run_executes_the_local_story_tool_as_the_current_user(): void {
         $fixture = $this->ai_course();
         $courseid = (int) $fixture['course']->id;

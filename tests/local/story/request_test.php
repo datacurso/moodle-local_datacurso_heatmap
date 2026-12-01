@@ -141,56 +141,165 @@ final class request_test extends \advanced_testcase {
         $this->assertFalse(snapshot::serveonly(), 'serve-only never leaks into the rest of the request');
     }
 
-    public function test_a_signed_link_downloads_its_own_period_group_and_format(): void {
+    /**
+     * The plain link parameters of the last ten days.
+     *
+     * @return string[] [from, to] as YYYY-MM-DD.
+     */
+    private function dates(): array {
+        return [userdate(time() - 9 * DAYSECS, '%Y-%m-%d', 99, false), userdate(time(), '%Y-%m-%d', 99, false)];
+    }
+
+    public function test_a_plain_link_gives_a_real_pdf_for_the_requested_dates(): void {
         $data = $this->course();
-        [$start, $end] = $this->period();
-        $url = link::create((int) $data['teacher']->id, (int) $data['course']->id, $start, $end, 0, 'xlsx');
+        [$from, $to] = $this->dates();
 
-        $result = request::from_token($data['course'], (string) $url->get_param('token'), (int) $data['teacher']->id);
+        $result = request::from_link($data['course'], $from, $to, 0, 'pdf');
 
+        $this->assertStringStartsWith('%PDF', file_get_contents($result['path']));
+        $this->assertSame('application/pdf', $result['mimetype']);
+        $this->assertStringContainsString('-story-' . $from . '_' . $to . '-', $result['filename']);
+    }
+
+    public function test_a_plain_link_gives_a_real_workbook_for_the_requested_dates(): void {
+        $data = $this->course();
+        [$from, $to] = $this->dates();
+
+        $result = request::from_link($data['course'], $from, $to, 0, 'xlsx');
+
+        $this->assertStringStartsWith('PK', file_get_contents($result['path']));
         $this->assertStringEndsWith('.xlsx', $result['filename']);
-        $this->assertStringContainsString('-story-' . userdate($start, '%Y-%m-%d', 99, false), $result['filename']);
+        $this->assertStringContainsString('-story-' . $from . '_' . $to . '-', $result['filename']);
     }
 
-    public function test_a_signed_link_for_another_course_is_refused(): void {
+    public function test_editing_the_format_of_a_valid_link_gives_the_other_file(): void {
         $data = $this->course();
-        [$start, $end] = $this->period();
+        [$from, $to] = $this->dates();
+        $url = link::create((int) $data['course']->id, $from, $to, 0, 'pdf');
+        $edited = new \moodle_url($url, ['format' => 'xlsx']);
+
+        $pdf = request::from_link($data['course'], $url->get_param('from'), $url->get_param('to'), 0, $url->get_param('format'));
+        $xlsx = request::from_link($data['course'], $edited->get_param('from'), $edited->get_param('to'), 0, $edited->get_param('format'));
+
+        $this->assertStringStartsWith('%PDF', file_get_contents($pdf['path']));
+        $this->assertStringStartsWith('PK', file_get_contents($xlsx['path']));
+    }
+
+    public function test_a_plain_link_without_dates_uses_the_map_default_period(): void {
+        $data = $this->course();
+
+        $result = request::from_link($data['course'], '', '', 0, 'pdf');
+
+        $this->assertArrayHasKey('path', $result);
+        $this->assertStringStartsWith('%PDF', file_get_contents($result['path']));
+    }
+
+    public function test_a_plain_link_with_only_the_first_day_runs_until_today(): void {
+        $data = $this->course();
+        [$from, $to] = $this->dates();
+
+        $result = request::from_link($data['course'], $from, '', 0, 'xlsx');
+
+        $this->assertStringContainsString('-story-' . $from . '_' . $to . '-', $result['filename']);
+    }
+
+    public function test_a_plain_link_is_refused_to_a_student(): void {
+        $data = $this->course();
+        $this->setUser($data['students'][0]);
+        [$from, $to] = $this->dates();
+
+        $this->expectException(\required_capability_exception::class);
+        request::from_link($data['course'], $from, $to, 0, 'pdf');
+    }
+
+    public function test_a_plain_link_is_refused_to_the_teacher_of_another_course(): void {
+        $data = $this->course();
         $other = $this->getDataGenerator()->create_course();
-        $url = link::create((int) $data['teacher']->id, (int) $other->id, $start, $end, 0, 'pdf');
+        $teacher = $this->getDataGenerator()->create_and_enrol($other, 'editingteacher');
+        $this->setUser($teacher);
+        [$from, $to] = $this->dates();
 
-        $result = request::from_token($data['course'], (string) $url->get_param('token'), (int) $data['teacher']->id);
-
-        $this->assertSame(get_string('story:link:invalid', 'local_datacurso_heatmap'), $result['message']);
-        $this->assertSame(\core\output\notification::NOTIFY_ERROR, $result['level']);
-        $this->assertStringContainsString('/local/datacurso_heatmap/view.php', $result['redirect']->out(false));
+        $this->expectException(\required_capability_exception::class);
+        request::from_link($data['course'], $from, $to, 0, 'pdf');
     }
 
-    public function test_an_expired_or_foreign_link_returns_to_the_report_with_its_reason(): void {
+    public function test_a_plain_link_rechecks_the_capability(): void {
         $data = $this->course();
-        [$start, $end] = $this->period();
-        $clock = $this->mock_clock_with_frozen(time());
-        $mine = link::create((int) $data['teacher']->id, (int) $data['course']->id, $start, $end, 0, 'pdf');
-        $foreign = link::create((int) $data['students'][0]->id, (int) $data['course']->id, $start, $end, 0, 'pdf');
-        $clock->bump(DAYSECS);
-
-        $expired = request::from_token($data['course'], (string) $mine->get_param('token'), (int) $data['teacher']->id);
-        $other = request::from_token($data['course'], (string) $foreign->get_param('token'), (int) $data['teacher']->id);
-
-        $this->assertSame(get_string('story:link:expired', 'local_datacurso_heatmap'), $expired['message']);
-        $this->assertSame(get_string('story:link:invalid', 'local_datacurso_heatmap'), $other['message']);
-    }
-
-    public function test_a_signed_link_rechecks_the_capability(): void {
-        $data = $this->course();
-        [$start, $end] = $this->period();
-        $url = link::create((int) $data['teacher']->id, (int) $data['course']->id, $start, $end, 0, 'pdf');
+        [$from, $to] = $this->dates();
         $role = $this->getDataGenerator()->create_role();
         $context = \context_course::instance($data['course']->id);
         assign_capability('local/datacurso_heatmap:viewreport', CAP_PROHIBIT, $role, $context);
         role_assign($role, $data['teacher']->id, $context);
 
         $this->expectException(\required_capability_exception::class);
-        request::from_token($data['course'], (string) $url->get_param('token'), (int) $data['teacher']->id);
+        request::from_link($data['course'], $from, $to, 0, 'pdf');
+    }
+
+    public function test_a_plain_link_to_a_group_outside_the_users_groups_returns_to_the_report(): void {
+        $data = $this->course();
+        $course = $data['course'];
+        $course->groupmode = SEPARATEGROUPS;
+        $course->groupmodeforce = 1;
+        update_course($course);
+        $other = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'teacher');
+        $this->setUser($teacher);
+        [$from, $to] = $this->dates();
+
+        $result = request::from_link(get_course($course->id), $from, $to, (int) $other->id, 'pdf');
+
+        $this->assertSame(get_string('export:nogroupaccess', 'local_datacurso_heatmap'), $result['message']);
+        $this->assertStringContainsString('/local/datacurso_heatmap/view.php', $result['redirect']->out(false));
+    }
+
+    public function test_a_plain_link_to_a_group_of_another_course_returns_to_the_report(): void {
+        $data = $this->course();
+        $foreign = $this->getDataGenerator()->create_group(['courseid' => $this->getDataGenerator()->create_course()->id]);
+        [$from, $to] = $this->dates();
+
+        $result = request::from_link($data['course'], $from, $to, (int) $foreign->id, 'pdf');
+
+        $this->assertSame(get_string('export:nogroupaccess', 'local_datacurso_heatmap'), $result['message']);
+    }
+
+    /**
+     * Links the report would never have produced.
+     *
+     * @return array
+     */
+    public static function invalid_link_provider(): array {
+        return [
+            'reversed dates' => ['2026-11-30', '2026-11-01', 'pdf', 'invaliddates'],
+            'range longer than the map allows' => ['2025-01-01', '2026-11-30', 'pdf', 'invaliddates'],
+            'malformed from' => ['01/11/2026', '2026-11-30', 'pdf', 'invaliddates'],
+            'impossible date' => ['2026-02-31', '2026-03-05', 'pdf', 'invaliddates'],
+            'malformed to' => ['2026-11-01', 'tomorrow', 'xlsx', 'invaliddates'],
+            'unknown format' => ['2026-11-01', '2026-11-30', 'docx', 'invalidrequest'],
+            'empty format' => ['2026-11-01', '2026-11-30', '', 'invalidrequest'],
+        ];
+    }
+
+    /**
+     * @dataProvider invalid_link_provider
+     * @param string $from From.
+     * @param string $to To.
+     * @param string $format Format.
+     * @param string $notice Language string of the notice.
+     */
+    public function test_an_invalid_plain_link_returns_to_the_report_with_a_notice(
+        string $from,
+        string $to,
+        string $format,
+        string $notice
+    ): void {
+        $data = $this->course();
+
+        $result = request::from_link($data['course'], $from, $to, 0, $format);
+
+        $this->assertArrayNotHasKey('path', $result);
+        $this->assertSame(get_string($notice, 'local_datacurso_heatmap'), $result['message']);
+        $this->assertSame(\core\output\notification::NOTIFY_ERROR, $result['level']);
+        $this->assertStringContainsString('/local/datacurso_heatmap/view.php', $result['redirect']->out(false));
     }
 
     public function test_the_form_uses_the_dates_applied_on_the_map(): void {
@@ -237,51 +346,36 @@ final class request_test extends \advanced_testcase {
         $this->assertSame(\core\output\notification::NOTIFY_ERROR, $result['level']);
     }
 
-    public function test_a_signed_link_with_an_inverted_or_huge_period_returns_to_the_report(): void {
+    public function test_story_php_sends_a_student_link_back_with_a_refusal(): void {
         $data = $this->course();
-        [$start, $end] = $this->period();
-        $teacher = (int) $data['teacher']->id;
-        $courseid = (int) $data['course']->id;
-        $inverted = link::create($teacher, $courseid, $end, $start, 0, 'pdf');
-        $huge = link::create($teacher, $courseid, $end - 400 * DAYSECS, $end, 0, 'pdf');
+        $this->setUser($data['students'][0]);
+        [$from, $to] = $this->dates();
 
-        foreach ([$inverted, $huge] as $url) {
-            $result = request::from_token($data['course'], (string) $url->get_param('token'), $teacher);
-            $this->assertSame(get_string('story:link:invalid', 'local_datacurso_heatmap'), $result['message']);
-            $this->assertSame(\core\output\notification::NOTIFY_ERROR, $result['level']);
-        }
+        $this->expectException(\required_capability_exception::class);
+        $this->run_endpoint('story.php', ['courseid' => $data['course']->id, 'from' => $from, 'to' => $to], 'GET', false);
     }
 
-    public function test_story_php_sends_a_foreign_link_back_to_the_report(): void {
+    public function test_story_php_sends_an_invalid_link_back_to_the_report(): void {
         $data = $this->course();
-        [$start, $end] = $this->period();
-        $url = link::create((int) $data['students'][0]->id, (int) $data['course']->id, $start, $end, 0, 'pdf');
 
         $this->expectExceptionMessage(get_string('redirecterrordetected', 'error'));
-        $this->run_endpoint('story.php', ['courseid' => $data['course']->id, 'token' => $url->get_param('token')], 'GET', false);
-    }
-
-    public function test_story_php_sends_an_expired_link_back_to_the_report(): void {
-        $data = $this->course();
-        [$start, $end] = $this->period();
-        $clock = $this->mock_clock_with_frozen(time());
-        $url = link::create((int) $data['teacher']->id, (int) $data['course']->id, $start, $end, 0, 'pdf');
-        $clock->bump(DAYSECS);
-
-        $this->expectExceptionMessage(get_string('redirecterrordetected', 'error'));
-        $this->run_endpoint('story.php', ['courseid' => $data['course']->id, 'token' => $url->get_param('token')], 'GET', false);
+        $this->run_endpoint(
+            'story.php',
+            ['courseid' => $data['course']->id, 'from' => '2026-11-30', 'to' => '2026-11-01', 'format' => 'pdf'],
+            'GET',
+            false
+        );
     }
 
     public function test_story_php_with_a_pending_link_redirects_to_the_report(): void {
         $data = $this->course();
         set_config('snapshotsenabled', 1, 'local_datacurso_heatmap');
-        [$start, $end] = $this->period();
-        $url = link::create((int) $data['teacher']->id, (int) $data['course']->id, $start, $end, 0, 'pdf');
+        [$from, $to] = $this->dates();
 
         try {
             $this->run_endpoint(
                 'story.php',
-                ['courseid' => $data['course']->id, 'token' => $url->get_param('token')],
+                ['courseid' => $data['course']->id, 'from' => $from, 'to' => $to, 'format' => 'pdf'],
                 'GET',
                 false
             );

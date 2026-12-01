@@ -66,10 +66,13 @@ final class tool_catalog {
             'classname' => \local_datacurso_heatmap\external\get_course_story::class,
             'description' => 'Heatmap course story: builds the "story of the course" report (PDF or Excel) of a period '
                 . 'from the fixed templates of the plugin, and returns a short summary and a download link for the current '
-                . 'teacher, valid for 24 hours. Use it when the teacher asks for the course report or the story of the course '
+                . 'teacher. Use it when the teacher asks for the course report or the story of the course '
                 . 'as a file. Always give the teacher the downloadurl exactly as it is, as a Markdown link such as '
                 . '[Download the course story (PDF)](downloadurl); never change the link and never recalculate or reword the '
-                . 'figures of the file. When meta.pending is true the data is still being prepared: call it again in a minute.',
+                . 'figures of the file. Each link is for one format, period and group only: whenever the teacher asks '
+                . 'for another format, period or group, call this tool again with the new values and give the new downloadurl; '
+                . 'never build, edit or reuse a link from an earlier answer. '
+                . 'When meta.pending is true the data is still being prepared: call it again in a minute.',
             'type' => 'read',
             'capabilities' => 'local/datacurso_heatmap:viewreport',
         ],
