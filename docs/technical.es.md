@@ -95,7 +95,7 @@ Se usa para los niveles de calificación de notas altas y en riesgo:
 
 ### (d) Herramienta de políticas (`tool_policy`)
 
-Se lee solo con el consentimiento activado (`classes/local/consent.php`). El plugin lee `tool_policy.currentversionid`, `tool_policy_acceptances.status` de esa versión (`consent::status()`, `consent::sql_filter()`) y `tool_policy_versions.optional` para el panel de estado (`consent::policy_state()`). Observa `\tool_policy\event\acceptance_created` y `acceptance_updated` (`db/events.php`); un estado 0 en la versión actual encola `consent_withdrawn_adhoc`, y un estado 1 (una aceptación, también después de un retiro) invalida las fotos de los cursos del usuario dentro del alcance del consentimiento (`observer::consent_acceptance_changed()`), porque una foto no se entera sola de un cambio de consentimiento.
+Se lee solo con el consentimiento activado (`classes/local/consent.php`). El plugin lee `tool_policy.currentversionid`, `tool_policy_acceptances.status` de esa versión (`consent::status()`, `consent::sql_filter()`) y `tool_policy_versions.optional` para el panel de estado (`consent::policy_state()`). Observa `\tool_policy\event\acceptance_created` y `acceptance_updated` (`db/events.php`); un estado 0 en la versión actual encola `consent_withdrawn_adhoc`, y un estado 1 que cambia a quién cuenta el reporte (una nueva aceptación tras un retiro, o una primera aceptación en modo requerido; una primera aceptación en modo objeción no cambia nada) encola `consent_accepted_adhoc`, que invalida las fotos de los cursos del usuario dentro del alcance del consentimiento (`observer::consent_acceptance_changed()`), porque una foto no se entera sola de un cambio de consentimiento. La reconstrucción nunca corre en la solicitud del usuario.
 
 ### (e) Duraciones de cuestionarios, lecciones y H5P
 
@@ -184,6 +184,7 @@ Ad hoc (encoladas sin duplicados con `queue_adhoc_task(..., true)`):
 | `institutional_build_adhoc` | La primera visita a una categoría, o una construcción que se quedó sin tiempo | Sigue la construcción institucional | `institutionaltimelimit`; espera 60 s si los cupos están ocupados |
 | `digest_collect_adhoc` | Una recolección que se quedó sin tiempo | Sigue la recolección semanal | `digesttimelimit`; se descarta si cambió la semana |
 | `digest_send_adhoc` | La recolección semanal | Envía el resumen de un docente | Como máximo uno por semana ISO por docente |
+| `consent_accepted_adhoc` | Una aceptación de la política que cambia a quién cuenta el reporte (nueva aceptación, o primera en modo requerido) | Invalida las fotos de los cursos del usuario dentro del alcance del consentimiento | Un usuario, sin duplicados |
 | `consent_withdrawn_adhoc` | Un rechazo o revocación de la política | Con "borrar": borra las filas de `logs`, `daily` e `intrecip` del usuario en cada curso donde se le registró (los seguimientos que envió conservan `senderid`); con "conservar": solo invalida las instantáneas de esos cursos | Un usuario |
 | `consent_legacy_purge_adhoc` | La decisión "borrar" del administrador | Borra los datos de usuarios sin consentimiento, curso por curso | 60 s por ejecución, se continúa sola |
 | `course_data_purge_adhoc` | El borrado de un curso (`observer::course_deleted()`) | Borra las filas de `logs`, `daily` y `hourly` del curso borrado, una tabla después de otra | Lotes de 5000 ids; tras 60 s de trabajo se vuelve a encolar y sigue en la siguiente ejecución del cron |
@@ -210,7 +211,7 @@ Ad hoc (encoladas sin duplicados con `queue_adhoc_task(..., true)`):
 - `\core\event\course_deleted`: borra los seguimientos, las instantáneas y la revisión del curso, y encola `course_data_purge_adhoc`.
 - `\core\event\group_member_added` y `\core\event\group_member_removed`: marcan las vistas preparadas de ese grupo para reconstruir.
 - `\core\event\group_deleted`: borra las vistas preparadas de ese grupo.
-- `\tool_policy\event\acceptance_created` y `\tool_policy\event\acceptance_updated`: un estado 0 en la versión actual de la política elegida encola `consent_withdrawn_adhoc`.
+- `\tool_policy\event\acceptance_created` y `\tool_policy\event\acceptance_updated`: un estado 0 en la versión actual de la política elegida encola `consent_withdrawn_adhoc`; un estado 1 que cambia a quién cuenta el reporte encola `consent_accepted_adhoc`.
 
 **Proveedores de mensajes** (`db/messages.php`): `intervention` y `weeklydigest` (limitado a quienes tienen `viewreport`). Los dos vienen con ventana emergente y correo permitidos y activados.
 

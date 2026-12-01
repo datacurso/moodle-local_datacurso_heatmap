@@ -168,7 +168,7 @@ class observer {
             return;
         }
         if ((int) $other['status'] === 1) {
-            self::refresh_courses_of($userid);
+            self::queue_acceptance_refresh($event, $userid);
             return;
         }
         if ((int) $other['status'] !== 0) {
@@ -180,22 +180,25 @@ class observer {
     }
 
     /**
-     * A user accepted the policy: who the reports count changed, so drop the prepared views.
+     * Queue the refresh of a user's courses when an acceptance changes who the reports count.
      *
-     * A report served from a snapshot never notices an acceptance (it only compares the data
-     * revision and the settings), so a student who withdrew and accepted again stayed out of the
-     * course report until the course data changed. Every course of the user inside the consent
-     * scope is invalidated, whether the user's data had been erased or only hidden.
+     * A first acceptance (acceptance_created) only changes the counts in required mode; in
+     * objection mode the user was already counted, so nothing is queued. An acceptance_updated
+     * to status 1 is a re-acceptance after a withdrawal, which always changes the counts. The
+     * rebuild itself runs in a deduplicated ad-hoc task, never inside the user's request, so a
+     * mass acceptance or accept/withdraw toggling cannot force repeated work in requests.
      *
+     * @param \core\event\base $event The acceptance event, status 1.
      * @param int $userid The user who accepted.
      * @return void
      */
-    private static function refresh_courses_of(int $userid): void {
-        \local_datacurso_heatmap\local\population::reset_cache();
-        foreach (enrol_get_all_users_courses($userid, true, 'id, category') as $course) {
-            if (\local_datacurso_heatmap\local\consent::applies_to((int) $course->id, (int) $course->category)) {
-                \local_datacurso_heatmap\local\snapshot::invalidate_course((int) $course->id);
-            }
+    private static function queue_acceptance_refresh(\core\event\base $event, int $userid): void {
+        $reaccepted = $event->eventname === '\\tool_policy\\event\\acceptance_updated';
+        if (!$reaccepted && \local_datacurso_heatmap\local\consent::mode() !== 'required') {
+            return;
         }
+        $task = new \local_datacurso_heatmap\task\consent_accepted_adhoc();
+        $task->set_custom_data(['userid' => $userid]);
+        \core\task\manager::queue_adhoc_task($task, true);
     }
 }

@@ -1015,6 +1015,7 @@ $string['tabstory:summary:map:path:slow'] = 'Interest goes down little by little
 $string['tabstory:summary:map:path:steady'] = 'Interest holds from the first section to the last.';
 $string['tabstory:summary:map:unopened'] = 'Some activities have no data yet: they may be hidden, new or not mentioned in class.';
 $string['task:aggregate_task'] = 'Merge interaction data into daily aggregates';
+$string['task:consentaccepted'] = 'Refresh heatmap reports after a consent acceptance';
 $string['task:consentlegacypurge'] = 'Delete pre-existing heatmap data of students without consent';
 $string['task:consentwithdrawn'] = 'Delete heatmap data after a consent withdrawal';
 $string['task:digestcollect'] = 'Continue collecting the weekly heatmap summary';
