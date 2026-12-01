@@ -23,12 +23,12 @@ use local_datacurso_heatmap\local\story\link;
 
 /**
  * The course story for the AI assistant: the plugin builds the story from its fixed templates and
- * the assistant only hands the teacher a signed download link, so no figure of the file passes
+ * the assistant only hands the teacher a download link, so no figure of the file passes
  * through the model.
  *
  * The answer is the usual meta, a short summary with the same figures as the file (aggregates and
- * activity names only), the link (bound to the current user, the course, the period, the group and
- * the format, valid {@see link::LIFETIME} seconds), its file name and its expiry. While the data is
+ * activity names only), the link (a plain URL with the course, the period, the group and the format, which
+ * story.php checks again for whoever opens it) and its file name. While the data is
  * being prepared `meta.pending` is true and there is no link; under the minimum group size there
  * are no figures and no link either.
  *
@@ -43,13 +43,12 @@ final class story_tool {
      * @param int $courseid Course id.
      * @param array $filters Unprefixed filters (from, to, groupid).
      * @param string $format 'pdf' or 'xlsx'.
-     * @return array{meta: array, summary: array, downloadurl: string, filename: string, expires: int}
+     * @return array{meta: array, summary: array, downloadurl: string, filename: string}
      */
     public static function run(int $courseid, array $filters, string $format): array {
-        global $USER;
         $request = course_request::open($courseid, 'map', $filters);
         $response = $request->response();
-        $answer = ['summary' => self::summary(null), 'downloadurl' => '', 'filename' => '', 'expires' => 0];
+        $answer = ['summary' => self::summary(null), 'downloadurl' => '', 'filename' => ''];
         $story = self::story($request);
         if ($story === null) {
             return ['meta' => $response->export()] + $answer;
@@ -57,11 +56,9 @@ final class story_tool {
         $response->set_population((int) $story['population'], (bool) $story['suppressed']);
         $answer['summary'] = self::summary($story);
         if (!$story['suppressed']) {
-            $url = link::create((int) $USER->id, $courseid, $story['start'], $story['end'], $story['groupid'], $format);
-            $claims = link::verify((string) $url->get_param('token'), (int) $USER->id);
+            $url = link::create($courseid, $story['from'], $story['to'], $story['groupid'], $format);
             $answer['downloadurl'] = $url->out(false);
             $answer['filename'] = self::filename($request->course(), $story, $format);
-            $answer['expires'] = $claims['exp'];
         }
         return ['meta' => $response->export()] + $answer;
     }

@@ -19,7 +19,6 @@ namespace local_datacurso_heatmap\external;
 use core_external\external_api;
 use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\snapshot;
-use local_datacurso_heatmap\local\story\link;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -28,7 +27,7 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
 require_once($CFG->dirroot . '/local/datacurso_heatmap/tests/fixtures/ai_fixtures.php');
 
 /**
- * The AI assistant's course story tool: a short summary and a signed download link for the
+ * The AI assistant's course story tool: a short summary and a plain download link for the
  * current teacher, built from the plugin's fixed templates.
  *
  * @package local_datacurso_heatmap
@@ -84,13 +83,16 @@ final class get_course_story_test extends \externallib_advanced_testcase {
         $this->assertSame(['Unit 1 reading', 'Unit 2 video'], $answer['summary']['stars']);
         $this->assertSame(['Unit 3 extra'], $answer['summary']['nudges']);
         $url = new \moodle_url($answer['downloadurl']);
-        $claims = link::verify((string) $url->get_param('token'), (int) $fixture['teacher']->id);
-        $this->assertSame($courseid, $claims['c']);
-        $this->assertSame('xlsx', $claims['fmt']);
-        $this->assertSame($claims['exp'], $answer['expires']);
+        $this->assertSame((new \moodle_url('/local/datacurso_heatmap/story.php'))->out(false), $url->out_omit_querystring());
+        $this->assertSame(
+            ['courseid' => (string) $courseid, 'from' => $from, 'to' => $to, 'format' => 'xlsx'],
+            $url->params()
+        );
+        $this->assertArrayNotHasKey('expires', $answer);
         $this->assertStringEndsWith('.xlsx', $answer['filename']);
         $this->assertStringContainsString('-story-' . $from . '_' . $to, $answer['filename']);
         $this->assertStringNotContainsString('sesskey', $answer['downloadurl']);
+        $this->assertStringNotContainsString('token', $answer['downloadurl']);
     }
 
     public function test_the_answer_is_small_and_names_no_student(): void {

@@ -24,7 +24,7 @@ use core_external\external_value;
 use local_datacurso_heatmap\local\ai\story_tool;
 
 /**
- * The course story for an AI assistant: a short summary and a signed download link to the story
+ * The course story for an AI assistant: a short summary and a download link to the story
  * report (PDF or Excel) of a period.
  *
  * It follows the external function contract like the other report functions, but it is not
@@ -109,10 +109,10 @@ final class get_course_story extends external_api {
                     'Activities the fewest students opened'
                 ),
             ], 'The key figures of the story, the same as in the file'),
-            'downloadurl' => new external_value(PARAM_URL, 'Signed link that downloads the story file for the current '
-                . 'user only; empty while pending or without figures'),
+            'downloadurl' => new external_value(PARAM_URL, 'Link that downloads the story file of the period, group and '
+                . 'format asked for, for the user who opens it if they may see the report; empty while pending or '
+                . 'without figures'),
             'filename' => new external_value(PARAM_FILE, 'Name of the file; empty without a link'),
-            'expires' => new external_value(PARAM_INT, 'When the link stops working (Unix time); 0 without a link'),
         ]);
     }
 }

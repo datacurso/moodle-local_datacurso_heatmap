@@ -19,9 +19,9 @@
  *
  * Two ways in, both after require_login():
  * - the report's button posts the map's applied filters with the session key;
- * - a signed link (`token`), created for one user by the AI assistant's story tool, opened with a
- *   plain GET. The signature, the user, the course and the expiry stand in for the session key,
- *   which must never reach the AI model.
+ * - a plain link (`from`, `to`, `groupid`, `format`), given by the AI assistant's story tool and
+ *   opened with a GET. It carries no secret (the session key must never reach the AI model) and
+ *   gives only what the logged-in user could already download from the report.
  * {@see \local_datacurso_heatmap\local\story\request} checks the report access again on every
  * download.
  *
@@ -36,21 +36,24 @@ require_once($CFG->libdir . '/filelib.php'); // Needed by send_file() below.
 use local_datacurso_heatmap\local\story\request;
 
 $courseid = required_param('courseid', PARAM_INT);
-$token = optional_param('token', '', PARAM_RAW_TRIMMED);
+$format = optional_param('format', '', PARAM_ALPHA);
 
 $course = get_course($courseid);
 require_login($course);
 $PAGE->set_url(new moodle_url('/local/datacurso_heatmap/story.php', ['courseid' => $courseid]));
 $PAGE->set_context(context_course::instance($courseid));
 
-if ($token !== '') {
-    $result = request::from_token($course, $token, (int) $USER->id);
-} else {
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     // The button builds a file and logs an event: never on a request forged from another site.
     require_sesskey();
     // An unknown or missing format returns to the report with a notice (request::from_form()).
-    $format = optional_param('format', '', PARAM_ALPHA);
     $result = request::from_form($course, $format);
+} else {
+    // A link carries only plain values: request::from_link() validates every one of them.
+    $from = optional_param('from', '', PARAM_RAW_TRIMMED);
+    $to = optional_param('to', '', PARAM_RAW_TRIMMED);
+    $groupid = optional_param('groupid', 0, PARAM_INT);
+    $result = request::from_link($course, $from, $to, $groupid, $format);
 }
 
 if (isset($result['redirect'])) {

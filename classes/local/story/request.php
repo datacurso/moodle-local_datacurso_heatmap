@@ -26,7 +26,7 @@ use local_datacurso_heatmap\local\view_state;
 
 /**
  * One download of the course story, behind `story.php`: from the report's button (the dates and
- * group applied on the map, with the session key checked by the page) or from a signed link
+ * group applied on the map, with the session key checked by the page) or from a plain link
  * ({@see link}). Both end in {@see self::handle()}, which checks the report access again (the
  * capability, the availability of the heatmap and the group), reads only prepared data like the
  * other downloads, builds the file and logs the export.
@@ -66,25 +66,41 @@ final class request {
     }
 
     /**
-     * Download from a signed link of the logged-in user.
+     * Download from a plain link (`story.php?courseid=..&from=..&to=..&groupid=..&format=..`).
+     *
+     * Everything in the link is untrusted: the report access is checked first, then the format,
+     * the dates (strict YYYY-MM-DD, start not after end, no longer than the map allows) and the
+     * group (one of the user's allowed groups). Both dates left out mean the map's default period; one
+     * left out takes the usual default of {@see report::date_filters()}.
      *
      * @param \stdClass $course Course record of the page.
-     * @param string $token Token of the link.
-     * @param int $userid Logged-in user.
-     * @return array {@see self::handle()}; a link that is invalid, expired, or for another user or
-     *      course returns to the course report with an error notice instead.
+     * @param string $from First day, YYYY-MM-DD; '' = 30 days before the last day.
+     * @param string $to Last day, YYYY-MM-DD; '' = today.
+     * @param int $groupid Group id; 0 = the user's default.
+     * @param string $format 'pdf' or 'xlsx'.
+     * @return array {@see self::handle()}; parameters the report would never produce return to the
+     *      course report with a notice instead.
      */
-    public static function from_token(\stdClass $course, string $token, int $userid): array {
+    public static function from_link(\stdClass $course, string $from, string $to, int $groupid, string $format): array {
+        $courseid = (int) $course->id;
+        require_capability('local/datacurso_heatmap:viewreport', \context_course::instance($courseid));
         $error = \core\output\notification::NOTIFY_ERROR;
+        if (!in_array($format, link::FORMATS, true)) {
+            return self::notice($courseid, 'invalidrequest', $error);
+        }
+        $dates = self::link_dates($course, $from, $to);
+        if ($dates === null) {
+            return self::notice($courseid, 'invaliddates', $error);
+        }
         try {
-            $claims = link::verify($token, $userid);
+            $group = report::group_filter($course, $groupid);
         } catch (\moodle_exception $exception) {
-            return self::notice((int) $course->id, $exception->errorcode, $error);
+            return self::notice($courseid, 'export:nogroupaccess', \core\output\notification::NOTIFY_WARNING);
         }
-        if ($claims['c'] !== (int) $course->id || !self::valid_period($claims['f'], $claims['t'])) {
-            return self::notice((int) $course->id, 'story:link:invalid', $error);
+        if ($group['empty']) {
+            return self::notice($courseid, 'export:nogroupaccess', \core\output\notification::NOTIFY_WARNING);
         }
-        return self::handle($course, $claims['f'], $claims['t'], $claims['g'], $claims['fmt']);
+        return self::handle($course, $dates['start'], $dates['end'], (int) $group['groupid'], $format);
     }
 
     /**
@@ -126,17 +142,26 @@ final class request {
     }
 
     /**
-     * Whether a signed period is one the map could have applied: it starts before it ends and is
-     * no longer than the map's longest period.
+     * The period of a link, or null when it is not one the map could have applied.
      *
-     * @param int $start Inclusive Unix timestamp.
-     * @param int $end Exclusive Unix timestamp.
-     * @return bool
+     * @param \stdClass $course Course record.
+     * @param string $from First day, YYYY-MM-DD; '' with an empty $to = the map's default period, '' alone
+     *      = the default of {@see report::date_filters()}.
+     * @param string $to Last day, YYYY-MM-DD.
+     * @return array{start: int, end: int}|null
      */
-    private static function valid_period(int $start, int $end): bool {
-        // One extra day absorbs a daylight saving change inside the longest period the map allows.
-        $longest = (report::MAX_STANDARD_RANGE_DAYS + 1) * DAYSECS;
-        return $start < $end && $end - $start <= $longest;
+    private static function link_dates(\stdClass $course, string $from, string $to): ?array {
+        if ($from === '' && $to === '') {
+            $dates = view_state::from_array($course, [])->tab('map')['dates'];
+            return ['start' => (int) $dates['start'], 'end' => (int) $dates['end']];
+        }
+        try {
+            $dates = report::date_filters($from, $to, report::MAX_STANDARD_RANGE_DAYS);
+        } catch (\moodle_exception $exception) {
+            return null;
+        }
+        // A longer range is clamped for the map, but a link asking for it was not made by the report.
+        return $dates['clamped'] ? null : ['start' => (int) $dates['start'], 'end' => (int) $dates['end']];
     }
 
     /**
