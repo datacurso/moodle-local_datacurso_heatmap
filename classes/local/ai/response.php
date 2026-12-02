@@ -26,7 +26,7 @@ use local_datacurso_heatmap\output\report_page;
  * Never an identity: the population is a count, and it is 0 whenever it is under the minimum
  * group size (`suppressed` is then true and `minsize` says the floor, so the answer reads
  * "fewer than N students"). `notices` are short stable codes, documented in each function:
- * pending, suppressed, noaccess, consentexcluded, invaliddates, invalidgroup, rangeclamped,
+ * pending, suppressed, nodata, noaccess, consentexcluded, invaliddates, invalidgroup, rangeclamped,
  * logstorepartial, truncated, invalidcomparerange, previouspending, allstudentsfindings.
  *
  * @package local_datacurso_heatmap
@@ -48,6 +48,7 @@ final class response {
         'minsize' => 0,
         'pending' => false,
         'truncated' => false,
+        'nodata' => false,
         'freshness' => '',
         'privacynote' => '',
         'message' => '',
@@ -166,6 +167,31 @@ final class response {
      */
     public function pending(): bool {
         return $this->meta['pending'];
+    }
+
+    /**
+     * Mark that the period has no student activity at all: the answer says so instead of listing 0 % for everything.
+     *
+     * @return void
+     */
+    public function mark_nodata(): void {
+        $this->meta['nodata'] = true;
+        $this->add_notice('nodata');
+        $this->set_message(get_string('ai:nodata', 'local_datacurso_heatmap'));
+    }
+
+    /**
+     * Mark that the group asked for is not available, so the figures are not the figures of that group.
+     *
+     * @return void
+     */
+    public function mark_invalid_group(): void {
+        $this->add_notice('invalidgroup');
+        $name = $this->meta['groupname'];
+        if ($name === '') {
+            $name = get_string('ai:wholecourse', 'local_datacurso_heatmap');
+        }
+        $this->set_message(get_string('ai:invalidgroup', 'local_datacurso_heatmap', $name));
     }
 
     /**

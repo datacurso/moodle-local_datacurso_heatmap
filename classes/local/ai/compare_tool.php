@@ -105,6 +105,9 @@ final class compare_tool {
             return ['activities' => [], 'trendfindings' => []];
         }
         self::set_population($request, $raw);
+        if (!$request->response()->suppressed() && !$raw['rows']) {
+            $request->response()->mark_nodata();
+        }
         return [
             'before' => self::period_summary($periods[0], $raw['before']),
             'after' => self::period_summary($periods[1], $raw['after']),

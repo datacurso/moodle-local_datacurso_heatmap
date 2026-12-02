@@ -57,8 +57,9 @@ final class structures {
      * @return external_value
      */
     public static function groupid(): external_value {
-        $description = 'Group id; 0 for the report default (the whole course, or the teacher\'s own group with '
-            . 'separate groups)';
+        $description = 'Id of the group the question is about, taken from the group list of the overview; never the id '
+            . 'of another group. 0 only for the whole course (the report default, or the teacher\'s own group with '
+            . 'separate groups); the answer says in meta.groupname which group its figures are about';
         return new external_value(PARAM_INT, $description, VALUE_DEFAULT, 0);
     }
 
@@ -123,13 +124,17 @@ final class structures {
             'pending' => new external_value(PARAM_BOOL, 'True when the data is still being prepared: ask again in a '
                 . 'minute'),
             'truncated' => new external_value(PARAM_BOOL, 'True when a list was cut to the limit'),
+            'nodata' => new external_value(PARAM_BOOL, 'True when the period has no student activity at all: there is no '
+                . 'data, so say so and never show 0 % or any other figure'),
             'freshness' => new external_value(PARAM_TEXT, 'How old the data is'),
             'privacynote' => new external_value(PARAM_TEXT, 'Students left out by their privacy choice, as the '
                 . 'teacher sees it; empty when none'),
             'message' => new external_value(PARAM_TEXT, 'Why figures are missing; empty when nothing is missing'),
             'notices' => new external_multiple_structure(new external_value(PARAM_ALPHANUMEXT, 'Notice code: pending, '
-                . 'suppressed, noaccess (no group to see), consentexcluded, invaliddates, invalidgroup, rangeclamped '
-                . '(period cut to the longest allowed), logstorepartial, truncated, invalidmetric, invalidcomparerange, '
+                . 'suppressed, nodata (no student activity in the period), noaccess (no group to see), consentexcluded, '
+                . 'invaliddates, invalidgroup (the group asked for is not available: the figures are not its figures), '
+                . 'rangeclamped (period cut to the longest allowed), logstorepartial, truncated, invalidmetric, '
+                . 'invalidcomparerange, '
                 . 'previouspending, allstudentsfindings (a grade level was asked for and some findings were computed '
                 . 'over every student of the group or course, see each finding scope)')),
         ], 'Which course, period, group and grade level the answer is about, and why figures may be missing');

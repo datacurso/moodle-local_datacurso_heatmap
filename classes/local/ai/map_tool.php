@@ -95,6 +95,10 @@ final class map_tool {
         if ($request->response()->suppressed()) {
             return [];
         }
+        if (!activity_metrics::has_activity($matrix['metrics'])) {
+            $request->response()->mark_nodata();
+            return [];
+        }
         $rows = self::rows($course, $matrix);
         usort($rows, fn(array $a, array $b): int => activity_metrics::sort_key($a, $metric)
             <=> activity_metrics::sort_key($b, $metric));

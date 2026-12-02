@@ -114,6 +114,21 @@ final class activity_metrics {
     }
 
     /**
+     * Whether any activity of a matrix was opened by at least one student: without it the period has no data at all.
+     *
+     * @param array $metrics Matrix metrics, cmid => row.
+     * @return bool
+     */
+    public static function has_activity(array $metrics): bool {
+        foreach ($metrics as $row) {
+            if (($row['reach'] ?? 0) > 0 || ($row['views'] ?? 0) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether any activity of a matrix has frustration data (the map then offers that metric).
      *
      * @param array $metrics Matrix metrics, cmid => row.

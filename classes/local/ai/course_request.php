@@ -139,7 +139,7 @@ final class course_request {
             $response->add_notice('rangeclamped');
         }
         if ($resolved['grouperror'] !== '') {
-            $response->add_notice('invalidgroup');
+            $response->mark_invalid_group();
         }
     }
 
