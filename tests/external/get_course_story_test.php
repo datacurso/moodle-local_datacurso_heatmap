@@ -95,6 +95,55 @@ final class get_course_story_test extends \externallib_advanced_testcase {
         $this->assertStringNotContainsString('token', $answer['downloadurl']);
     }
 
+    public function test_the_link_label_comes_in_the_language_of_the_user(): void {
+        $fixture = $this->ai_course();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        $this->setUser($fixture['teacher']);
+        $courseid = (int) $fixture['course']->id;
+        $this->install_plugin_spanish();
+
+        $english = $this->call($courseid, '', '', 'pdf');
+        $this->assertSame(get_string('story:pdflabel', 'local_datacurso_heatmap'), $english['downloadlabel']);
+        $this->assertSame('Download the course story as PDF', $english['downloadlabel']);
+        $excel = $this->call($courseid, '', '', 'xlsx');
+        $this->assertSame('Download the course story as Excel', $excel['downloadlabel']);
+
+        force_current_language('es');
+        try {
+            $pdf = $this->call($courseid, '', '', 'pdf');
+            $xlsx = $this->call($courseid, '', '', 'xlsx');
+        } finally {
+            force_current_language('');
+        }
+        $this->assertSame('Descargar la historia del curso en PDF', $pdf['downloadlabel']);
+        $this->assertSame('Descargar la historia del curso en Excel', $xlsx['downloadlabel']);
+    }
+
+    public function test_the_label_is_empty_without_a_link(): void {
+        $fixture = $this->ai_course(4);
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        $this->setUser($fixture['teacher']);
+
+        $answer = $this->call((int) $fixture['course']->id);
+
+        $this->assertSame('', $answer['downloadurl']);
+        $this->assertSame('', $answer['downloadlabel']);
+    }
+
+    /**
+     * Make the Spanish strings of the plugin available as a language pack would.
+     */
+    private function install_plugin_spanish(): void {
+        global $CFG;
+        $dir = $CFG->langotherroot . '/es';
+        make_writable_directory($dir);
+        file_put_contents($dir . '/langconfig.php', "<?php\n\$string['thislanguage'] = 'Español';\n"
+            . "\$string['thislanguageint'] = 'Spanish';\n\$string['parentlanguage'] = '';\n");
+        copy($CFG->dirroot . '/local/datacurso_heatmap/lang/es/local_datacurso_heatmap.php',
+            $dir . '/local_datacurso_heatmap.php');
+        get_string_manager()->reset_caches(true);
+    }
+
     public function test_the_answer_is_small_and_names_no_student(): void {
         $fixture = $this->ai_course();
         set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');

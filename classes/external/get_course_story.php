@@ -112,6 +112,8 @@ final class get_course_story extends external_api {
             'downloadurl' => new external_value(PARAM_URL, 'Link that downloads the story file of the period, group and '
                 . 'format asked for, for the user who opens it if they may see the report; empty while pending or '
                 . 'without figures'),
+            'downloadlabel' => new external_value(PARAM_TEXT, 'Text of the link, already in the language of the user: give '
+                . 'the link as [downloadlabel](downloadurl) with this text unchanged; empty without a link'),
             'filename' => new external_value(PARAM_FILE, 'Name of the file; empty without a link'),
         ]);
     }

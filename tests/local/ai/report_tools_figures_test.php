@@ -132,6 +132,75 @@ final class report_tools_figures_test extends \advanced_testcase {
         $this->assertSame([], $calendar['weekdays']);
     }
 
+    public function test_a_period_without_activity_says_no_student_was_active(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+        $courseid = (int) $fixture['course']->id;
+        $empty = ['from' => '2020-01-01', 'to' => '2020-01-31'];
+
+        $map = report_tools::course_map($courseid, $empty);
+        $calendar = report_tools::activity_calendar($courseid, $empty);
+        $compare = report_tools::compare_periods($courseid, ['from' => '2020-02-01', 'to' => '2020-02-28',
+            'comparefrom' => '2020-01-01', 'compareto' => '2020-01-31']);
+
+        foreach ([$map, $calendar, $compare] as $answer) {
+            $this->assertTrue($answer['meta']['nodata']);
+            $this->assertSame(0, $answer['meta']['activestudents'], 'Nobody took part: say 0, never the population.');
+            $this->assertSame(6, $answer['meta']['population'], 'The students the report counts stay, named as such.');
+            $this->assertStringContainsString('No student had any activity', $answer['meta']['message']);
+        }
+    }
+
+    public function test_a_period_with_activity_does_not_claim_a_count_of_active_students_in_the_meta(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+
+        $answer = report_tools::course_map((int) $fixture['course']->id, []);
+
+        $this->assertNull($answer['meta']['activestudents']);
+    }
+
+    public function test_the_overview_gives_the_students_who_took_part_in_each_group(): void {
+        $fixture = $this->two_groups();
+        $courseid = (int) $fixture['course']->id;
+
+        $expected = ['a' => [6, 6, 100], 'b' => [6, 5, 83]];
+        foreach ($expected as $key => [$students, $active, $pct]) {
+            $answer = report_tools::overview($courseid, ['groupid' => $fixture[$key]->id]);
+            $this->assertSame($students, $answer['studentscounted']);
+            $this->assertSame($active, $answer['activestudents']);
+            $this->assertSame($pct, $answer['activepercent']);
+            $this->assert_no_student_data($answer, $fixture['students']);
+        }
+        $course = report_tools::overview($courseid, []);
+        $this->assertSame(12, $course['studentscounted']);
+        $this->assertSame(11, $course['activestudents']);
+        $this->assertSame(92, $course['activepercent']);
+    }
+
+    public function test_the_overview_of_a_period_without_activity_gives_zero_percent_active(): void {
+        $fixture = $this->two_groups();
+
+        $answer = report_tools::overview((int) $fixture['course']->id, ['from' => '2020-01-01', 'to' => '2020-01-31',
+            'groupid' => $fixture['a']->id]);
+
+        $this->assertSame(6, $answer['studentscounted']);
+        $this->assertSame(0, $answer['activestudents']);
+        $this->assertSame(0, $answer['activepercent']);
+    }
+
+    public function test_the_overview_never_gives_the_activity_of_a_group_under_the_minimum_size(): void {
+        $fixture = $this->ai_course(4);
+        $this->setUser($fixture['teacher']);
+
+        $answer = report_tools::overview((int) $fixture['course']->id, []);
+
+        $this->assertTrue($answer['meta']['suppressed']);
+        $this->assertSame(0, $answer['studentscounted']);
+        $this->assertNull($answer['activestudents']);
+        $this->assertNull($answer['activepercent']);
+    }
+
     public function test_a_comparison_of_two_empty_periods_says_there_is_no_data(): void {
         $fixture = $this->ai_course();
         $this->setUser($fixture['teacher']);

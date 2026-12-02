@@ -36,9 +36,14 @@ $functions = [
     'local_datacurso_heatmap_get_report_overview' => [
         'classname' => 'local_datacurso_heatmap\external\get_report_overview',
         'description' => 'Heatmap course engagement report overview: the period, the groups the teacher can see, '
-            . 'how many students the report counts, whether the high grades and at risk grade levels can be used and '
-            . 'the longest period of each part. Call it first when a teacher asks about student activity, engagement '
-            . 'or participation in a course.',
+            . 'how many students the report counts (studentscounted, NOT participants), how many of them had any activity '
+            . 'in the period (activestudents) and what percentage that is (activepercent), whether the high grades and '
+            . 'at risk grade levels can be used and the longest period of each part. Call it first when a teacher asks '
+            . 'about student activity, engagement or participation in a course. It is THE answer to "what percentage '
+            . 'of the students (of a group or of the course) participated or took part in a period": call it with the '
+            . 'period and the group id and give activepercent (and activestudents out of studentscounted); the reach of the '
+            . 'activities of the course map is not the participation of the students. Never give students as '
+            . 'participants.',
         'type' => 'read',
         'ajax' => true,
         'capabilities' => 'local/datacurso_heatmap:viewreport',
