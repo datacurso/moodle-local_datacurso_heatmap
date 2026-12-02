@@ -132,7 +132,7 @@ Path: *Site administration > Plugins > Local plugins > DataCurso Heatmap > Gener
 
 **Weekly summary and follow-up messages**
 
-5. **Weekly summary for teachers** (1): sends each teacher one weekly notification with the main findings of the courses they can view the report in, when someone opened that course's report recently. On by default. **Weekly summary time budget (seconds)** limits one run (default 60, from 10 to 300).
+5. **Weekly summary for teachers** (1): sends each teacher one weekly notification with the main findings of the courses they can view the report in. A course is included only when someone opened its report recently and it has findings in the last 7 days; a teacher with no such course gets nothing. On by default. **Weekly summary time budget (seconds)** limits one run (default 60, from 10 to 300).
 6. Follow-up message limits (2), used by the [follow-up messages](#follow-up-messages):
    - **Follow-up messages: recipients per message**: default 200, from 1 to 5000.
    - **Follow-up messages: wait before another message about the same activity**: default 1 day (24 hours), from 5 minutes to 30 days.
@@ -253,8 +253,8 @@ Site administrators can always use the AI analysis, even with both switches off.
 ### Data health tab
 
 1. Click the **Data health** tab (1).
-2. Read the message at the top: it says whether the aggregation task runs on schedule, or warns, for example, "The aggregation task is not running" when cron has stopped.
-3. The table shows row counts, the last aggregation run and its duration, raw data and log store lag, backfill progress, whether the log store is enabled, the last purge and the retention in use.
+2. Read the message at the top (2): it says whether the aggregation task runs on schedule, or warns, for example, "The aggregation task is not running" when cron has stopped.
+3. The table (3) shows row counts, the last aggregation run and its duration, raw data and log store lag, backfill progress, whether the log store is enabled, the last purge and the retention in use.
 
 There is nothing to save on this tab. Use it to check the plugin is working after installation, and whenever the report looks out of date.
 
@@ -273,7 +273,7 @@ Change them in *Site administration > Users > Permissions > Define roles*, or pe
 
 ## Using the plugin
 
-The examples below use a demo course, *Heatmap analysis course*, with 22 demo students in two groups.
+The examples below use a demo course, *Heatmap analysis course*, with 40 demo students in two groups.
 
 ### Open the course report
 
@@ -284,7 +284,7 @@ The examples below use a demo course, *Heatmap analysis course*, with 22 demo st
 
 3. The report opens on the **Course map** view. It has three areas:
    - (1) The side menu with the four views: **Course map**, **Activity per hour**, **Before / after** and **Findings**. On a narrow screen, such as a phone, it is a **View** list above the content.
-   - (2) The title of the view with its **Download** buttons (**Excel** and **PDF**; on the map also the **Course story**) and, when the AI analysis is offered, **Ask Jedomi**. Below it, the data age and **Refresh now**.
+   - (2) The title of the view with one **Download** button, which opens a menu with **PDF** and **Excel** (on the map the menu also has the **Course story**), and, when the AI analysis is offered, **Ask Jedomi**. Below it, the data age and **Refresh now**.
    - (3) The **Filters** panel of the view, closed, with the filters applied written on its line. Click it to open it. Below it, the note on students left out by the privacy policy (when consent is on), the colour legend (Course map and Activity per hour) and the view.
 
    ![Course report overview](__docs/images/report-overview.png)
@@ -295,9 +295,9 @@ When a view is not ready yet, the tab shows "Calculating… this view is being p
 
 Each view keeps its own filters, so changing one view does not change the others. Click **Filters** above the view to open them; the line itself already says what is applied. It opens by itself when it has a notice, for example a period that was shortened. Each choice is a standard Moodle field (dates, radio buttons and lists) and applies at once; **Reset** at the bottom goes back to the defaults.
 
-1. **Period** (1): pick **From** and **To** dates and click **Apply**, or use a shortcut: **Last 7 days**, **Last 30 days** or **Since the start of the course**. Each tab has a maximum period (180 days for the map and findings, 31 for activity per hour, 90 for before/after); a longer period is shortened and the tab says so.
-2. **Grade level** (2): **All participants**, **High grades** or **At risk** (see [Grade levels tab](#grade-levels-tab)). Unavailable when the course has no course total. Not offered in Activity per hour.
-3. **Group** (3): all participants or one group. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
+1. **Period** (1): choose **Last 7 days**, **Last 30 days** or **Since the start of the course** in the list, or **Custom** and then pick the **From** and **To** dates and click **Apply**. Each tab has a maximum period (180 days for the map and findings, 31 for activity per hour, 90 for before/after); a longer period is shortened and the tab says so.
+2. **Group** (2): all participants or one group. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
+3. **Grade level** (3): **All participants**, **High grades** or **At risk** (see [Grade levels tab](#grade-levels-tab)). Unavailable when the course has no course total. Not offered in Activity per hour.
 4. **Metric** (4), course map only: what the colours mean.
 
 ![Report filters](__docs/images/report-filters.png)
@@ -309,7 +309,7 @@ Each view keeps its own filters, so changing one view does not change the others
 The map shows every section and activity, coloured by the metric you pick.
 
 1. Open **Filters** and choose the metric in **Metric** (1): **Reach (views)**, **Time on task (avg. per student)**, **Scroll depth**, or **Frustration** (only when some activity in the period has frustration data).
-2. Each tile (2) shows the activity name and its value, for example `77% (17/22)`: 17 of the 22 students opened it.
+2. Each tile (2) shows the activity name and its value, for example `95% (38/40)`: 38 of the 40 students counted opened it.
 3. The legend (3), above the map, explains the colours. Reach, time and scroll go from dark green (low) to deep orange (high). Frustration has its own red scale, where more intense means worse. Activities with no data are drawn with a hatched pattern.
 4. Click a tile to open its [detail panel](#activity-detail-panel). Each section can be folded by clicking its name.
 
@@ -322,21 +322,21 @@ The map shows every section and activity, coloured by the metric you pick.
 | Time on task | 5, 15, 30, 60 minutes |
 | Frustration | 0.5, 1, 2, 4 events per student |
 
-**Example:** in the demo course, *Final review* and *Extra material* are light green with `23% (5/22)`: only 5 of 22 students opened them, candidates for a reminder.
+**Example:** in the demo course, *Unit 2 slides* is dark green with `10% (4/40)`: only 4 of 40 students opened it, a candidate for a reminder.
 
 ### Activity detail panel
 
 Click any tile of the course map. The panel opens on the right and shows, for the map period:
 
 1. **Summary** (1): reach, average active time per student who opened it, scroll depth and, when there is any, frustration.
-2. How many students have not opened the activity yet and, for users who can send them, the **Send a message to the N students who have not opened this activity yet** button (2). Once messages were sent, the follow-up history appears under the button ("Sent on …: N contacted, M came back to the activity"). See [Follow-up messages](#follow-up-messages).
+2. How many students have not opened the activity yet and, for users who can send them, the **Send a message (N students)** button (2). Once messages were sent, the follow-up history appears under the button ("Sent on …: N contacted, M came back to the activity"). See [Follow-up messages](#follow-up-messages).
 3. **High grades vs. At risk** (3): reach and time of both grade levels, only when both are large enough to show. Otherwise the panel says "Hidden to protect privacy: fewer than the minimum group size in one of the two grade levels."
 4. **Trend** (4): the change in reach against the period of the same length right before.
 5. Related findings.
 
 ![Activity detail panel](__docs/images/report-detail-panel.png)
 
-**Books:** for a book, the panel also lists its **Chapters**: each visible chapter with how many students read it, their average time and the median of their deepest scroll. In the example, students read *Introduction* and *Key concepts* but few reached *Worked examples* (scroll depth 20%).
+**Books:** for a book, the panel also lists its **Chapters**: each visible chapter with how many students read it, their average time and the median of their deepest scroll. In the example, 16 students read *Introduction* (scroll depth 73%), 22 read *Key concepts* (82%) and 21 read *Worked examples* (87%).
 
 ![Book chapters in the detail panel](__docs/images/report-detail-book-chapters.png)
 
@@ -347,7 +347,7 @@ Close the panel with **×** or **Close**.
 Users with `local/datacurso_heatmap:intervene` (editing teachers and managers by default) can message the students who have not opened an activity in the chosen period.
 
 1. Open the [detail panel](#activity-detail-panel) of the activity.
-2. Click **Send a message to the N students who have not opened this activity yet**.
+2. Click **Send a message (N students)**.
 3. In the **Send follow-up message** window:
    - **Recipients** (1): the students, by name, all checked. Uncheck the ones you want to leave out, or use **Select all**.
    - **Subject** (2) and **Message** (3): prefilled; edit them as you like.
@@ -368,7 +368,7 @@ This window is the only place where the plugin shows individual students, and it
 
 1. Click the **Activity per hour** tab (1).
 2. The grid (2) has one row per date and one column per hour, in your own time zone. Each cell is the number of different students active in that hour: warmer colours mean more activity. Hours before the oldest kept data are marked as outside the available period.
-3. Below, **Daily trend** (3) is folded; click it to see the chart of different active students per day.
+3. Below the grid, **Daily trend** (3) shows the chart of different active students per day; click its title to fold it.
 
 ![Activity per hour](__docs/images/report-activity-per-hour.png)
 
@@ -388,7 +388,7 @@ This window is the only place where the plugin shows individual students, and it
 ### Findings
 
 1. Click the **Findings** tab (1). The badge on the tab shows how many findings the chosen period has (the before / after trends are listed apart and not counted).
-2. Choose the period (2). In the example, **Last 7 days**.
+2. Choose the period (2). In the example, **Since the start of the course**.
 3. Each finding card (3) states a measured fact, grouped under **Needs attention**, **Worth a look** and **Informational**, with a **High**, **Warning** or **Info** badge. Click **View detail** to open the activity's detail panel.
 4. Expand **Possible causes** (4) for ideas on what to do.
 
@@ -409,15 +409,15 @@ Every rule is skipped when there are fewer students than the minimum group size.
 ### Downloads (Excel and PDF)
 
 1. Set the filters of the tab you want to download.
-2. Next to the title of the view, under **Download**, click **Excel** or **PDF**.
+2. Next to the title of the view, click **Download**. The menu has a group **What you see in this tab** with **PDF** and **Excel**; on the course map it also has a group **Course story (whole course)** (see [Course story](#course-story-pdf-and-excel)). Click the format you want.
 
 ![Download buttons](__docs/images/report-downloads.png)
 
-The file matches the view on screen and includes the report details (on the before / after tab, both periods A and B): period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. The Excel file is one plain sheet: the table first (its header stays visible while scrolling), any other table below it, and the report details at the end. The PDF starts with the story of the view: the main figures in short sentences (**In short**), then one sentence per section, activity or finding (**Point by point**), and the report details at the foot of that first page; each table follows on its own page. The PDF uses the site theme's colour for its titles and table headers. If you changed a filter but did not click **Apply**, the report warns you first. While the view is still being prepared, the buttons are disabled until it is ready. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
+The **PDF** tells the view as a story and the **Excel** is a flat table with its filters. Both match the view on screen and include the report details (on the before / after tab, both periods A and B): period, group, grade level, data age, minimum group size, the consent note when there is one, who exported it and when. The Excel file is one plain sheet: the table first (its header stays visible while scrolling), any other table below it, and the report details at the end. The PDF starts with the story of the view: the main figures in short sentences (**In short**), then one sentence per section, activity or finding (**Point by point**), and the report details at the foot of that first page; each table follows on its own page. The PDF uses the site theme's colour for its titles and table headers. If you changed a filter but did not click **Apply**, the report warns you first. While the view is still being prepared, the buttons are disabled until it is ready. A download never calculates anything: if the view is still being prepared, you go back to the report with a message to try again shortly. Each download is logged as a `report_exported` event.
 
 ### Course story (PDF and Excel)
 
-Next to the title of the **Course map** view, under **Course story**, click **PDF** or **Excel**. The story covers the dates and the group applied on the map.
+On the **Course map** view, click **Download** and, in the **Course story (whole course)** group of the menu, choose **PDF** or **Excel**. The story covers the dates and the group applied on the map. Jedomi can also build it for you (see [AI analysis with Jedomi](#ai-analysis-with-jedomi)).
 
 - The **PDF** tells what happened in the course, from the general to the detail: who came in, the visits and the active time and how they changed against the previous period of the same length, the busiest day (daily bars, last 31 days at most), the path through the sections, the three star activities (the ones most students opened, then stayed in longest, then read furthest) and the three that need a nudge, with the finding that names them, suggestions that follow from the findings, and how to read the report. Every activity card shows the activity's icon, and every colour is written next to its level word. Titles, rules and big numbers use the site theme's colour.
 - The **Excel** is one plain sheet: the table of every activity first (section, type, students reached, reach with its heat colour and level, views, average time and reading), then the key figures and the report details.
@@ -443,9 +443,9 @@ Managers (`local/datacurso_heatmap:viewinstitutional`) get an aggregated view pe
 
    ![Institutional view in Site administration > Reports](__docs/images/institutional-admin-link.png)
 
-2. Under the title, a line gives the period and the data age, and **How this view is calculated** opens the policy and the meaning of each status. Four cards show participation, mean reach, courses with no activity and cold activities. Each card says its 30-day change; when only some courses have data in both periods, it names them and gives both values, for example "In 2 of 12 courses with data in both periods: from 100% to 7.1% (−92.9 percentage points)".
-3. The subcategories and the courses of the category are Moodle report tables: sorted by name only, with paging and a **Filters** button above each table. In the courses table, filter by name or by status, for example **Active**; each status option shows how many courses have it. **View report** opens the report of a course for whoever can read it. Only reach is coloured, with the scale of the course map.
-4. **Download** (top right) gives the plugin's Excel (one sheet, courses first) and PDF (from the summary to the detail, in the theme colour). The courses table also has Moodle's own download (CSV, Excel and other formats) under it.
+2. Under the title, a line (1) gives the period and the data age, and **How this view is calculated** opens the policy and the meaning of each status. Four cards (2) show participation, mean reach, courses with no activity and cold activities. Each card says its 30-day change; when only some courses have data in both periods, it names them and gives both values, for example "In 2 of 12 courses with data in both periods: from 100% to 7.1% (−92.9 percentage points)".
+3. The subcategories and the courses of the category (3) are Moodle report tables: sorted by name only, with paging and a **Filters** button above each table. In the courses table, filter by name or by status, for example **Active**; each status option shows how many courses have it. **View report** opens the report of a course for whoever can read it. Only reach is coloured, with the scale of the course map.
+4. **Download** (4, top right) gives the plugin's Excel (one sheet, courses first) and PDF (from the summary to the detail, in the theme colour). The courses table also has Moodle's own download (CSV, Excel and other formats) under it.
 
 ![Institutional view of a category](__docs/images/institutional-view.png)
 
@@ -453,7 +453,7 @@ It is built to avoid ranking people: courses are listed by name only, can only b
 
 ### AI analysis with Jedomi
 
-Jedomi (`local_jedomi`), the site's AI assistant, can read the report through seven read-only functions of this plugin and answer questions about it in its web chat, and hand the teacher the course story as a file. Jedomi runs them as the user who is chatting, so it only sees the courses and groups that user sees in the report. The plugin works the same without Jedomi.
+Jedomi (`local_jedomi`), the site's AI assistant, can read the report through seven read-only functions of this plugin and answer questions about it in its web chat, and hand the teacher the course story as a PDF or Excel file. It answers questions about the report with the figures of the report, never about individual students. Jedomi runs them as the user who is chatting, so it only sees the courses and groups that user sees in the report. The plugin works the same without Jedomi.
 
 | Function | Tool name in Jedomi | What it gives the assistant |
 |---|---|---|
@@ -503,7 +503,9 @@ Jedomi adds its own data to each request (the conversation, its system message w
 #### How the functions answer
 
 - **AI analysis off for that part of the report:** Jedomi does not get those functions as tools. Reached through Jedomi's web service tool, they answer "The administrator has not enabled AI analysis.". With the institutional view turned off, the institutional function answers "The institutional view is disabled."
+- **A period with no student activity:** the function says there is no data for the period and returns an empty list, so the assistant reports "no data" instead of showing 0 % for every activity or hour.
 - **Fewer students than the minimum group size:** "Fewer than N students: the report shows no figures for this selection." It applies to the course and to the selected group in every course function, to the grade levels in the course map, the findings, the comparison and the activity detail, and to the courses and subcategories of the institutional view.
+- **A group that is not available:** if the group asked for does not exist or is not available, the answer says that the figures are not that group's but those of the group it used instead (the whole course, or the user's default group), so the assistant does not present them as the group's.
 - **A group the user cannot see** (separate groups): the function answers for the user's default group instead, as the report does, and adds a notice that the user does not have access to the requested group. A user who belongs to no group gets "You are not a member of any group in this course, so there is no data you can view.", with no figures.
 - **Findings for one grade level:** the findings computed over every student of the group are listed too, as in the Findings tab, and each finding says whether it was computed over the grade level or over all the students of the group.
 - **Data not prepared yet:** "The data is being prepared. Ask again in a minute." The first question about a new period or group can get this answer while the report prepares it in the background. Every function marks this answer with `meta.pending`, and a Jedomi version that supports it runs the function again by itself a few times (up to about 30 seconds) before answering; if the data is still not ready, Jedomi says it will be ready in about a minute. With an older Jedomi, repeat the question a minute later.
@@ -518,7 +520,7 @@ Jedomi adds its own data to each request (the conversation, its system message w
 
 ### Weekly summary for teachers
 
-Every Monday between 06:00 and 07:00 (server time) each teacher receives one notification, "Weekly heatmap summary", with the top 3 findings of the last 7 days of each course they can view the report in, when someone opened that course's report recently (within the **Snapshot prebuild window**, 14 days by default). Weeks without findings send nothing.
+Every Monday between 06:00 and 07:00 (server time) each teacher receives one notification, "Weekly heatmap summary", with the top 3 findings of the last 7 days of each course they can view the report in, when someone opened that course's report recently (within the **Snapshot prebuild window**, 14 days by default). A teacher whose courses have no findings in the last 7 days gets nothing.
 
 ![Weekly summary notification](__docs/images/digest-notification.png)
 
@@ -538,6 +540,7 @@ Students see no new pages, buttons or banners. The tracker runs silently on acti
 - **Requires authorization:** Moodle shows the chosen policy at login. A student who accepts is tracked from then on; until they accept, the tracker is not even loaded for them.
 - **Notice + objection:** the student is tracked unless they decline the policy. They can object at any time in *Profile > Policies and agreements*.
 - **Consent in selected courses only:** the rules above apply in the selected courses; in every other course the student is tracked without being asked. Moodle still shows the policy itself as described in [Privacy tab (consent)](#privacy-tab-consent).
+- **Accepting again:** when a student who had declined accepts the policy again, the course reports count them again: the report of each of their courses in the consent scope is refreshed in the background on the next cron run, so the change may take a few minutes to show. In *Notice + objection* mode a first acceptance changes nothing.
 - **Withdrawal:** when a student declines or revokes the policy, a background task deletes the tracking data recorded about them on the next cron run. With **Keep**, the data stays but the student is no longer counted in the reports. In both cases no new activity is recorded. See [Export and deletion](#export-and-deletion).
 
 Teachers see a note under the filters of every tab with how many students are not included and why, for example "6 students are not included because they objected to the tracking". The note is also added to downloads.
