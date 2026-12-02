@@ -132,7 +132,7 @@ Ruta: *Administración del sitio > Extensiones > Extensiones locales > DataCurso
 
 **Resumen semanal y mensajes de seguimiento**
 
-5. **Resumen semanal para docentes** (1): envía a cada docente una notificación semanal con los hallazgos principales de los cursos cuyo reporte puede ver, si alguien abrió el reporte de ese curso hace poco. Activado por defecto. **Tiempo máximo del resumen semanal (segundos)** limita cada ejecución (por defecto 60, de 10 a 300).
+5. **Resumen semanal para docentes** (1): envía a cada docente una notificación semanal con los hallazgos principales de los cursos cuyo reporte puede ver. Un curso se incluye solo si alguien abrió su reporte hace poco y tiene hallazgos en los últimos 7 días; el docente que no tiene ningún curso así no recibe nada. Activado por defecto. **Tiempo máximo del resumen semanal (segundos)** limita cada ejecución (por defecto 60, de 10 a 300).
 6. Límites de los [mensajes de seguimiento](#mensajes-de-seguimiento) (2):
    - **Mensajes de seguimiento: destinatarios por mensaje**: por defecto 200, de 1 a 5000.
    - **Mensajes de seguimiento: espera antes de otro mensaje sobre la misma actividad**: por defecto 1 día (24 horas), de 5 minutos a 30 días.
@@ -253,8 +253,8 @@ Los administradores del sitio siempre pueden usar el análisis con IA, aunque lo
 ### Pestaña Salud de datos
 
 1. Haga clic en la pestaña **Salud de datos** (1).
-2. Lea el mensaje de arriba: dice si la tarea de agregación corre a tiempo o avisa, por ejemplo, que "la tarea de agregación no se está ejecutando" cuando el cron se detuvo.
-3. La tabla muestra cantidades de filas, la última ejecución de la agregación y su duración, el retraso de los datos crudos y del registro, el avance del relleno histórico, si el registro estándar está habilitado, la última purga y la retención en uso.
+2. Lea el mensaje de arriba (2): dice si la tarea de agregación corre a tiempo o avisa, por ejemplo, que "la tarea de agregación no se está ejecutando" cuando el cron se detuvo.
+3. La tabla (3) muestra cantidades de filas, la última ejecución de la agregación y su duración, el retraso de los datos crudos y del registro, el avance del relleno histórico, si el registro estándar está habilitado, la última purga y la retención en uso.
 
 En esta pestaña no hay nada que guardar. Úsela para comprobar que el plugin funciona después de instalarlo, y cada vez que el reporte parezca desactualizado.
 
@@ -273,7 +273,7 @@ Se cambian en *Administración del sitio > Usuarios > Permisos > Definir roles*,
 
 ## Uso del plugin
 
-Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 22 estudiantes de prueba en dos grupos.
+Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 40 estudiantes de prueba en dos grupos.
 
 ### Abrir el reporte del curso
 
@@ -284,7 +284,7 @@ Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 22 e
 
 3. El reporte abre en la vista **Mapa del curso**. Tiene tres zonas:
    - (1) El menú lateral con las cuatro vistas: **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**. En una pantalla angosta, como la de un celular, es una lista **Vista** arriba del contenido.
-   - (2) El título de la vista con sus botones **Descargar** (**Excel** y **PDF**; en el mapa también la **Historia del curso**) y, cuando se ofrece el análisis con IA, **Preguntar a Jedomi**. Debajo, la antigüedad de los datos y **Actualizar ahora**.
+   - (2) El título de la vista con un solo botón **Descargar**, que abre un menú con **PDF** y **Excel** (en el mapa el menú incluye también la **Historia del curso**) y, cuando se ofrece el análisis con IA, **Preguntar a Jedomi**. Debajo, la antigüedad de los datos y **Actualizar ahora**.
    - (3) El panel **Filtros** de la vista, cerrado, con los filtros aplicados escritos en su línea. Haga clic para abrirlo. Debajo van la nota de los estudiantes que deja fuera la política de privacidad (si el consentimiento está activo), la leyenda de colores (Mapa del curso y Actividad por hora) y la vista.
 
    ![Vista general del reporte](__docs/images/report-overview-es.png)
@@ -295,9 +295,9 @@ Cuando una vista todavía no está lista, la pestaña muestra "Calculando… est
 
 Cada vista guarda sus propios filtros, así que cambiar una no cambia las demás. Haga clic en **Filtros**, arriba de la vista, para abrirlos; la línea ya dice qué está aplicado. Se abre solo cuando tiene un aviso, por ejemplo un período que se recortó. Cada opción es un campo estándar de Moodle (fechas, botones de opción y listas) y se aplica de inmediato; **Restablecer**, al final, vuelve a los valores por defecto.
 
-1. **Período** (1): elija las fechas **Desde** y **Hasta** y haga clic en **Aplicar**, o use un atajo: **Últimos 7 días**, **Últimos 30 días** o **Desde el inicio del curso**. Cada pestaña tiene un período máximo (180 días para el mapa y los hallazgos, 31 para la actividad por hora, 90 para antes/después); un período más largo se recorta y la pestaña lo indica.
-2. **Nivel de calificación** (2): **Todos los participantes**, **Notas altas** o **En riesgo** (vea [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)). No está disponible si el curso no tiene total del curso. No aparece en Actividad por hora.
-3. **Grupo** (3): todos los participantes o un grupo. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
+1. **Período** (1): elija **Últimos 7 días**, **Últimos 30 días** o **Desde el inicio del curso** en la lista, o **Personalizado** y luego las fechas **Desde** y **Hasta**, y haga clic en **Aplicar**. Cada pestaña tiene un período máximo (180 días para el mapa y los hallazgos, 31 para la actividad por hora, 90 para antes/después); un período más largo se recorta y la pestaña lo indica.
+2. **Grupo** (2): todos los participantes o un grupo. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
+3. **Nivel de calificación** (3): **Todos los participantes**, **Notas altas** o **En riesgo** (vea [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)). No está disponible si el curso no tiene total del curso. No aparece en Actividad por hora.
 4. **Métrica** (4), solo en el mapa: qué significan los colores.
 
 ![Filtros del reporte](__docs/images/report-filters-es.png)
@@ -309,7 +309,7 @@ Cada vista guarda sus propios filtros, así que cambiar una no cambia las demás
 El mapa muestra todas las secciones y actividades, coloreadas según la métrica elegida.
 
 1. Abra **Filtros** y elija la métrica en **Métrica** (1): **Alcance (vistas)**, **Tiempo en la actividad (promedio por estudiante)**, **Profundidad de scroll**, o **Frustración** (solo si alguna actividad del período tiene datos de frustración).
-2. Cada recuadro (2) muestra el nombre de la actividad y su valor, por ejemplo `77% (17/22)`: la abrieron 17 de los 22 estudiantes.
+2. Cada recuadro (2) muestra el nombre de la actividad y su valor, por ejemplo `95% (38/40)`: la abrieron 38 de los 40 estudiantes contados.
 3. La leyenda (3), arriba del mapa, explica los colores. Alcance, tiempo y scroll van del verde oscuro (bajo) al naranja intenso (alto). Frustración tiene su propia escala roja, donde más intenso es peor. Las actividades sin datos se dibujan con un rayado.
 4. Haga clic en un recuadro para abrir su [panel de detalle](#panel-de-detalle-de-una-actividad). Cada sección se pliega con un clic en su nombre.
 
@@ -322,21 +322,21 @@ El mapa muestra todas las secciones y actividades, coloreadas según la métrica
 | Tiempo en la actividad | 5, 15, 30, 60 minutos |
 | Frustración | 0,5, 1, 2, 4 eventos por estudiante |
 
-**Ejemplo:** en el curso de demostración, *Final review* y *Extra material* aparecen en verde claro con `23% (5/22)`: solo 5 de 22 estudiantes las abrieron, buenas candidatas para un recordatorio.
+**Ejemplo:** en el curso de demostración, *Unit 2 slides* aparece en verde oscuro con `10% (4/40)`: solo 4 de 40 estudiantes la abrieron, una buena candidata para un recordatorio.
 
 ### Panel de detalle de una actividad
 
 Haga clic en cualquier recuadro del mapa. El panel se abre a la derecha y muestra, para el período del mapa:
 
 1. **Resumen** (1): alcance, tiempo activo promedio por estudiante que la abrió, profundidad de scroll y, si la hay, frustración.
-2. Cuántos estudiantes todavía no abrieron la actividad y, para quien puede enviarlos, el botón **Enviar mensaje a los N estudiantes que aún no abren esta actividad** (2). Si ya se enviaron mensajes, el historial de seguimiento aparece debajo del botón ("Enviado el …: N contactados, M volvieron a la actividad"). Vea [Mensajes de seguimiento](#mensajes-de-seguimiento).
+2. Cuántos estudiantes todavía no abrieron la actividad y, para quien puede enviarlos, el botón **Enviar mensaje (N estudiantes)** (2). Si ya se enviaron mensajes, el historial de seguimiento aparece debajo del botón ("Enviado el …: N contactados, M volvieron a la actividad"). Vea [Mensajes de seguimiento](#mensajes-de-seguimiento).
 3. **Notas altas vs. En riesgo** (3): alcance y tiempo de los dos niveles, solo cuando ambos son lo bastante grandes para mostrarse. Si no, el panel dice "Oculto para proteger la privacidad: menos del tamaño mínimo de grupo en uno de los dos niveles de calificación."
 4. **Tendencia** (4): el cambio de alcance frente al período de igual duración inmediatamente anterior.
 5. Los hallazgos relacionados.
 
 ![Panel de detalle de una actividad](__docs/images/report-detail-panel-es.png)
 
-**Libros:** en un libro, el panel también lista sus **Capítulos**: cada capítulo visible con cuántos estudiantes lo leyeron, su tiempo promedio y la mediana del scroll más profundo. En el ejemplo, los estudiantes leyeron *Introduction* y *Key concepts*, pero pocos llegaron a *Worked examples* (profundidad de scroll 20%).
+**Libros:** en un libro, el panel también lista sus **Capítulos**: cada capítulo visible con cuántos estudiantes lo leyeron, su tiempo promedio y la mediana del scroll más profundo. En el ejemplo, 16 estudiantes leyeron *Introduction* (profundidad de scroll 73%), 22 leyeron *Key concepts* (82%) y 21 leyeron *Worked examples* (87%).
 
 ![Capítulos del libro en el panel de detalle](__docs/images/report-detail-book-chapters-es.png)
 
@@ -347,7 +347,7 @@ Cierre el panel con **×** o **Cerrar**.
 Los usuarios con `local/datacurso_heatmap:intervene` (por defecto, docentes con permiso de edición y gestores) pueden escribir a los estudiantes que no abrieron una actividad en el período elegido.
 
 1. Abra el [panel de detalle](#panel-de-detalle-de-una-actividad) de la actividad.
-2. Haga clic en **Enviar mensaje a los N estudiantes que aún no abren esta actividad**.
+2. Haga clic en **Enviar mensaje (N estudiantes)**.
 3. En la ventana **Enviar mensaje de seguimiento**:
    - **Destinatarios** (1): los estudiantes, con nombre, todos marcados. Desmarque los que quiera dejar fuera, o use **Seleccionar todos**.
    - **Asunto** (2) y **Mensaje** (3): vienen precargados; edítelos a su gusto.
@@ -368,7 +368,7 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 
 1. Haga clic en la pestaña **Actividad por hora** (1).
 2. La cuadrícula (2) tiene una fila por fecha y una columna por hora, en su propia zona horaria. Cada celda es la cantidad de estudiantes distintos activos en esa hora: los colores más cálidos indican más actividad. Las horas anteriores a los datos más antiguos conservados se marcan como fuera del período disponible.
-3. Debajo, **Tendencia diaria** (3) está plegada; haga clic para ver el gráfico de estudiantes activos distintos por día.
+3. Debajo de la cuadrícula, **Tendencia diaria** (3) muestra el gráfico de estudiantes activos distintos por día; haga clic en su título para plegarla.
 
 ![Actividad por hora](__docs/images/report-activity-per-hour-es.png)
 
@@ -388,7 +388,7 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 ### Hallazgos
 
 1. Haga clic en la pestaña **Hallazgos** (1). La insignia de la pestaña indica cuántos hallazgos tiene el período elegido (las tendencias antes/después van aparte y no se cuentan).
-2. Elija el período (2). En el ejemplo, **Últimos 7 días**.
+2. Elija el período (2). En el ejemplo, **Desde el inicio del curso**.
 3. Cada tarjeta (3) enuncia un hecho medido, agrupada en **Requieren atención**, **Para revisar** e **Informativos**, con una insignia **Alta**, **Advertencia** o **Info**. Haga clic en **Ver detalle** para abrir el panel de detalle de la actividad.
 4. Despliegue **Posibles causas** (4) para ver ideas de qué hacer.
 
@@ -409,7 +409,7 @@ Cada regla se omite cuando hay menos estudiantes que el tamaño mínimo de grupo
 ### Descargas (Excel y PDF)
 
 1. Ajuste los filtros de la pestaña que quiere descargar.
-2. Junto al título de la vista, en **Descargar**, haga clic en **Excel** o **PDF**.
+2. Junto al título de la vista, haga clic en **Descargar**. El menú tiene un grupo **Lo que ves en esta pestaña** con **PDF** y **Excel**; en el mapa del curso también tiene un grupo **Historia del curso (todo el curso)** (vea [Historia del curso](#historia-del-curso-pdf-y-excel)). Haga clic en el formato que quiera.
 
 ![Botones de descarga](__docs/images/report-downloads-es.png)
 
@@ -417,7 +417,7 @@ El archivo coincide con la vista en pantalla e incluye los datos del reporte: pe
 
 ### Historia del curso (PDF y Excel)
 
-Junto al título de la vista **Mapa del curso**, en **Historia del curso**, haga clic en **PDF** o **Excel**. La historia cubre las fechas y el grupo aplicados en el mapa.
+En la vista **Mapa del curso**, haga clic en **Descargar** y, en el grupo **Historia del curso (todo el curso)** del menú, elija **PDF** o **Excel**. La historia cubre las fechas y el grupo aplicados en el mapa. Jedomi también puede armarla por usted (vea [Análisis con IA con Jedomi](#análisis-con-ia-con-jedomi)).
 
 - El **PDF** cuenta qué pasó en el curso, de lo general al detalle: quiénes entraron, las visitas y el tiempo activo y cómo cambiaron frente al periodo anterior del mismo largo, el día con más movimiento (barras por día, como máximo los últimos 31 días), el recorrido por secciones, las tres actividades estrella (las que más estudiantes abrieron, luego donde más tiempo se quedaron y luego donde más leyeron) y las tres que necesitan un empujón, con el hallazgo que las nombra, sugerencias según los hallazgos y cómo leer el reporte. Cada tarjeta de actividad lleva el ícono de la actividad, y cada color va con la palabra de su nivel. Los títulos, las líneas y los números grandes usan el color del tema del sitio.
 - El **Excel** es una sola hoja simple: primero la tabla de todas las actividades (sección, tipo, estudiantes alcanzados, alcance con su color y nivel, vistas, tiempo promedio y lectura), después las cifras clave y los datos del reporte.
@@ -443,9 +443,9 @@ Los gestores (`local/datacurso_heatmap:viewinstitutional`) tienen una vista agre
 
    ![Vista institucional en Administración del sitio > Informes](__docs/images/institutional-admin-link-es.png)
 
-2. Debajo del título, una línea indica el período y la antigüedad de los datos, y **Cómo se calcula esta vista** abre la política y el significado de cada estado. Cuatro tarjetas muestran la participación, el alcance promedio, los cursos sin actividad y las actividades frías. Cada tarjeta indica su cambio de 30 días; cuando solo algunos cursos tienen datos en los dos períodos, los nombra y da los dos valores, por ejemplo "En 2 de 12 cursos con datos en ambos periodos: de 100 % a 7,1 % (−92,9 puntos porcentuales)".
-3. Las subcategorías y los cursos de la categoría son tablas de informes de Moodle: ordenadas solo por nombre, con paginación y un botón **Filtros** arriba de cada tabla. En la tabla de cursos se filtra por nombre o por estado, por ejemplo **Activo**; cada opción de estado indica cuántos cursos lo tienen. **Ver reporte** abre el reporte de un curso para quien puede leerlo. Solo el alcance lleva color, con la escala del mapa del curso.
-4. **Descargar** (arriba a la derecha) da el Excel del plugin (una hoja, los cursos primero) y el PDF (del resumen al detalle, con el color del tema). La tabla de cursos tiene además la descarga propia de Moodle (CSV, Excel y otros formatos) debajo.
+2. Debajo del título, una línea (1) indica el período y la antigüedad de los datos, y **Cómo se calcula esta vista** abre la política y el significado de cada estado. Cuatro tarjetas (2) muestran la participación, el alcance promedio, los cursos sin actividad y las actividades frías. Cada tarjeta indica su cambio de 30 días; cuando solo algunos cursos tienen datos en los dos períodos, los nombra y da los dos valores, por ejemplo "En 2 de 12 cursos con datos en ambos periodos: de 100 % a 7,1 % (−92,9 puntos porcentuales)".
+3. Las subcategorías y los cursos de la categoría (3) son tablas de informes de Moodle: ordenadas solo por nombre, con paginación y un botón **Filtros** arriba de cada tabla. En la tabla de cursos se filtra por nombre o por estado, por ejemplo **Activo**; cada opción de estado indica cuántos cursos lo tienen. **Ver reporte** abre el reporte de un curso para quien puede leerlo. Solo el alcance lleva color, con la escala del mapa del curso.
+4. **Descargar** (4, arriba a la derecha) da el Excel del plugin (una hoja, los cursos primero) y el PDF (del resumen al detalle, con el color del tema). La tabla de cursos tiene además la descarga propia de Moodle (CSV, Excel y otros formatos) debajo.
 
 ![Vista institucional de una categoría](__docs/images/institutional-view-es.png)
 
@@ -453,7 +453,7 @@ Está pensada para no clasificar personas: los cursos se listan solo por nombre,
 
 ### Análisis con IA con Jedomi
 
-Jedomi (`local_jedomi`), el asistente de IA del sitio, puede leer el reporte con siete funciones de solo lectura de este plugin y responder preguntas sobre él en su chat web, y entregarle al docente la historia del curso como archivo. Jedomi las ejecuta como el usuario que conversa, así que solo ve los cursos y grupos que ese usuario ve en el reporte. Sin Jedomi el plugin funciona igual.
+Jedomi (`local_jedomi`), el asistente de IA del sitio, puede leer el reporte con siete funciones de solo lectura de este plugin y responder preguntas sobre él en su chat web, y entregarle al docente la historia del curso como archivo PDF o Excel. Responde las preguntas sobre el reporte con las cifras del reporte, nunca sobre estudiantes individuales. Jedomi las ejecuta como el usuario que conversa, así que solo ve los cursos y grupos que ese usuario ve en el reporte. Sin Jedomi el plugin funciona igual.
 
 | Función | Nombre de la herramienta en Jedomi | Qué le da al asistente |
 |---|---|---|
@@ -503,7 +503,9 @@ Jedomi agrega sus propios datos a cada solicitud (la conversación, su mensaje d
 #### Cómo responden las funciones
 
 - **Análisis con IA apagado para esa parte del reporte:** Jedomi no recibe esas funciones como herramientas. Si se llega a ellas con la herramienta de servicios web de Jedomi, responden "El administrador no habilitó el análisis con IA.". Con la vista institucional desactivada, la función institucional responde "La vista institucional está deshabilitada."
+- **Un período sin actividad de estudiantes:** la función indica que no hay datos para ese período y devuelve una lista vacía, de modo que el asistente responde "no hay datos" en lugar de mostrar 0 % en cada actividad u hora.
 - **Menos estudiantes que el tamaño mínimo de grupo:** "Menos de N estudiantes: el reporte no muestra cifras para esta selección." Vale para el curso y para el grupo elegido en todas las funciones del curso, para los niveles de calificación en el mapa del curso, los hallazgos, la comparación y el detalle de una actividad, y para los cursos y subcategorías de la vista institucional.
+- **Un grupo que no está disponible:** si el grupo pedido no existe o no está disponible, la respuesta aclara que las cifras no son las de ese grupo sino las del grupo que se usó en su lugar (todo el curso o el grupo por defecto del usuario), para que el asistente no las presente como las del grupo.
 - **Un grupo que el usuario no puede ver** (grupos separados): la función responde por el grupo por defecto del usuario, como el reporte, y agrega un aviso de que el usuario no tiene acceso al grupo pedido. Un usuario que no pertenece a ningún grupo recibe "No pertenece a ningún grupo de este curso, así que no hay datos que pueda ver.", sin cifras.
 - **Hallazgos de un nivel de calificación:** también se listan los hallazgos calculados sobre todos los estudiantes del grupo, como en la pestaña Hallazgos, y cada hallazgo indica si se calculó sobre el nivel o sobre todos los estudiantes del grupo.
 - **Datos todavía no preparados:** "Los datos se están preparando. Vuelva a preguntar en un minuto." La primera pregunta sobre un periodo o un grupo nuevo puede recibir esta respuesta mientras el reporte lo prepara en segundo plano. Todas las funciones marcan esta respuesta con `meta.pending`, y una versión de Jedomi que lo admite vuelve a llamar a la función sola algunas veces (hasta unos 30 segundos) antes de responder; si los datos siguen sin estar listos, Jedomi dice que estarán listos en un minuto. Con un Jedomi anterior, repita la pregunta un minuto después.
@@ -518,7 +520,7 @@ Jedomi agrega sus propios datos a cada solicitud (la conversación, su mensaje d
 
 ### Resumen semanal para docentes
 
-Cada lunes entre las 06:00 y las 07:00 (hora del servidor) cada docente recibe una notificación, "Resumen semanal del mapa de calor", con los 3 hallazgos principales de los últimos 7 días de cada curso cuyo reporte puede ver, si alguien abrió el reporte de ese curso hace poco (dentro de la **Ventana de precálculo de instantáneas**, 14 días por defecto). Las semanas sin hallazgos no se envía nada.
+Cada lunes entre las 06:00 y las 07:00 (hora del servidor) cada docente recibe una notificación, "Resumen semanal del mapa de calor", con los 3 hallazgos principales de los últimos 7 días de cada curso cuyo reporte puede ver, si alguien abrió el reporte de ese curso hace poco (dentro de la **Ventana de precálculo de instantáneas**, 14 días por defecto). El docente cuyos cursos no tienen hallazgos en los últimos 7 días no recibe nada.
 
 ![Notificación del resumen semanal](__docs/images/digest-notification-es.png)
 
@@ -538,6 +540,7 @@ El estudiante no ve páginas, botones ni avisos nuevos. El tracker funciona en s
 - **Requiere autorización:** Moodle muestra la política elegida al iniciar sesión. Quien acepta queda registrado desde ese momento; mientras no acepte, ni siquiera se le carga el tracker.
 - **Aviso + oposición:** se registra al estudiante salvo que rechace la política. Puede oponerse cuando quiera en *Perfil > Políticas y acuerdos*.
 - **Consentimiento solo en cursos seleccionados:** las reglas anteriores se aplican en los cursos seleccionados; en los demás cursos se registra al estudiante sin preguntarle. Moodle igual muestra la política como se describe en [Pestaña Privacidad (consentimiento)](#pestaña-privacidad-consentimiento).
+- **Aceptar de nuevo:** cuando un estudiante que había rechazado vuelve a aceptar la política, los reportes del curso lo cuentan otra vez: el reporte de cada uno de sus cursos dentro del alcance del consentimiento se actualiza en segundo plano en la siguiente ejecución del cron, así que el cambio puede tardar unos minutos en verse. En el modo *Aviso + objeción*, una primera aceptación no cambia nada.
 - **Retiro:** cuando un estudiante rechaza o revoca la política, una tarea en segundo plano borra los datos de seguimiento registrados sobre él en la siguiente ejecución del cron. Con **Conservar**, los datos se quedan, pero el estudiante deja de contarse en los reportes. En ambos casos no se registra actividad nueva. Vea [Exportación y borrado](#exportación-y-borrado).
 
 Los docentes ven una nota debajo de los filtros de cada pestaña con cuántos estudiantes quedan fuera y por qué, por ejemplo "6 estudiantes no se incluyen porque se opusieron al seguimiento". La nota también se agrega a las descargas.
