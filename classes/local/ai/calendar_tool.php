@@ -84,11 +84,36 @@ final class calendar_tool {
             return $empty;
         }
         $hours = $payload['hours'] ?? [];
+        if (!self::has_activity($hours, $trend)) {
+            $request->response()->mark_nodata();
+            return $empty;
+        }
         return [
             'hours' => self::by_hour($hours, $timezone),
             'weekdays' => self::by_weekday($hours, $timezone),
             'days' => self::days($trend),
         ];
+    }
+
+    /**
+     * Whether any student was active in the period, in the hours or in the days.
+     *
+     * @param array $hours [hourstart, activeusers] pairs.
+     * @param array $trend {@see calendar::daily_trend()} result.
+     * @return bool
+     */
+    private static function has_activity(array $hours, array $trend): bool {
+        foreach ($hours as [, $activeusers]) {
+            if ((int) $activeusers > 0) {
+                return true;
+            }
+        }
+        foreach (($trend['days'] ?? []) as $day) {
+            if ((int) $day['count'] > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
