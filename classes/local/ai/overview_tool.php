@@ -20,11 +20,13 @@ use local_datacurso_heatmap\local\cohorts;
 use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\story\active_students;
 
 /**
  * What the AI needs before asking for figures: the resolved period, the groups the user may
- * choose, how many students the report counts (or that they are fewer than the minimum), whether
- * the grade levels can be used and the longest period of each tab.
+ * choose, how many students the report counts (or that they are fewer than the minimum), how many
+ * of them had any activity in the period and what percentage that is (the answer to "what share of
+ * the group took part"), whether the grade levels can be used and the longest period of each tab.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -43,13 +45,18 @@ final class overview_tool {
         $request = course_request::open($courseid, 'map', $filters);
         $response = $request->response();
         $levels = self::no_levels();
+        $participation = self::no_participation();
         if (!$request->noaccess()) {
             $trackable = population::trackable_userids($courseid, $request->groupid());
             $response->set_population(count($trackable), false);
             $levels = self::levels($request);
+            $participation = self::participation($request, count($trackable));
         }
         return [
             'meta' => $response->export(),
+            'studentscounted' => $response->suppressed() ? 0 : $participation['students'],
+            'activestudents' => $participation['active'],
+            'activepercent' => $participation['percent'],
             'groups' => self::groups($request),
             'separategroups' => (bool) $request->tab()['group']['restricted'],
             'levels' => $levels,
@@ -60,6 +67,39 @@ final class overview_tool {
                 'calendar' => report::MAX_CALENDAR_RANGE_DAYS,
             ],
         ];
+    }
+
+    /**
+     * Students the report counts, those with any activity in the period and their percentage.
+     *
+     * The count is the one of the course story ("active students: 11 of 14") and the percentage is
+     * rounded as the report rounds its shares. Nothing is given for a population under the minimum
+     * group size.
+     *
+     * @param course_request $request Request.
+     * @param int $students Students the report counts.
+     * @return array{students: int, active: ?int, percent: ?int}
+     */
+    private static function participation(course_request $request, int $students): array {
+        $dates = $request->tab()['dates'];
+        $active = active_students::count($request->course(), (int) $dates['start'], (int) $dates['end'], $request->groupid());
+        if ($active === null || $students === 0) {
+            return self::no_participation();
+        }
+        return [
+            'students' => $students,
+            'active' => $active,
+            'percent' => (int) round(report::reach_share($active, $students)),
+        ];
+    }
+
+    /**
+     * Participation when nothing may be told: no students, no access or fewer than the minimum group size.
+     *
+     * @return array{students: int, active: ?int, percent: ?int}
+     */
+    private static function no_participation(): array {
+        return ['students' => 0, 'active' => null, 'percent' => null];
     }
 
     /**

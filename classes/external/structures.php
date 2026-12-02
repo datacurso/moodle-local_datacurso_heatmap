@@ -116,16 +116,19 @@ final class structures {
             'groupid' => new external_value(PARAM_INT, 'Group the figures cover; 0 is the whole course'),
             'groupname' => new external_value(PARAM_TEXT, 'Group name; empty for the whole course'),
             'cohort' => new external_value(PARAM_ALPHA, 'Grade level the figures cover: all, high or risk'),
-            'population' => new external_value(PARAM_INT, 'Number of students the figures count; 0 when they are '
-                . 'fewer than the minimum group size'),
+            'population' => new external_value(PARAM_INT, 'Number of students the report counts (enrolled students that '
+                . 'are tracked), NOT the students who took part; 0 when they are fewer than the minimum group size'),
+            'activestudents' => self::nullable_int('Students with any activity in the period when the period has no '
+                . 'activity at all (then 0: nobody took part); null in every other answer, where the activity is in the '
+                . 'activestudents of heatmap_get_report_overview'),
             'suppressed' => new external_value(PARAM_BOOL, 'True when the students are fewer than the minimum group '
                 . 'size, so no figure is given'),
             'minsize' => new external_value(PARAM_INT, 'Minimum group size of the site'),
             'pending' => new external_value(PARAM_BOOL, 'True when the data is still being prepared: ask again in a '
                 . 'minute'),
             'truncated' => new external_value(PARAM_BOOL, 'True when a list was cut to the limit'),
-            'nodata' => new external_value(PARAM_BOOL, 'True when the period has no student activity at all: there is no '
-                . 'data, so say so and never show 0 % or any other figure'),
+            'nodata' => new external_value(PARAM_BOOL, 'True when the period has no student activity at all: nobody took '
+                . 'part, so say so and never show 0 % or any other figure, and never give meta.population as participants'),
             'freshness' => new external_value(PARAM_TEXT, 'How old the data is'),
             'privacynote' => new external_value(PARAM_TEXT, 'Students left out by their privacy choice, as the '
                 . 'teacher sees it; empty when none'),

@@ -28,7 +28,8 @@ use local_datacurso_heatmap\local\story\link;
  *
  * The answer is the usual meta, a short summary with the same figures as the file (aggregates and
  * activity names only), the link (a plain URL with the course, the period, the group and the format, which
- * story.php checks again for whoever opens it) and its file name. While the data is
+ * story.php checks again for whoever opens it), the text of that link in the language of the user and
+ * its file name. While the data is
  * being prepared `meta.pending` is true and there is no link; under the minimum group size there
  * are no figures and no link either.
  *
@@ -43,12 +44,12 @@ final class story_tool {
      * @param int $courseid Course id.
      * @param array $filters Unprefixed filters (from, to, groupid).
      * @param string $format 'pdf' or 'xlsx'.
-     * @return array{meta: array, summary: array, downloadurl: string, filename: string}
+     * @return array{meta: array, summary: array, downloadurl: string, downloadlabel: string, filename: string}
      */
     public static function run(int $courseid, array $filters, string $format): array {
         $request = course_request::open($courseid, 'map', $filters);
         $response = $request->response();
-        $answer = ['summary' => self::summary(null), 'downloadurl' => '', 'filename' => ''];
+        $answer = ['summary' => self::summary(null), 'downloadurl' => '', 'downloadlabel' => '', 'filename' => ''];
         $story = self::story($request);
         if ($story === null) {
             return ['meta' => $response->export()] + $answer;
@@ -58,6 +59,8 @@ final class story_tool {
         if (!$story['suppressed']) {
             $url = link::create($courseid, $story['from'], $story['to'], $story['groupid'], $format);
             $answer['downloadurl'] = $url->out(false);
+            $label = $format === 'xlsx' ? 'story:xlsxlabel' : 'story:pdflabel';
+            $answer['downloadlabel'] = get_string($label, 'local_datacurso_heatmap');
             $answer['filename'] = self::filename($request->course(), $story, $format);
         }
         return ['meta' => $response->export()] + $answer;

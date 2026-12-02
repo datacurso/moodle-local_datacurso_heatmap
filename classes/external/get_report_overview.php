@@ -72,6 +72,15 @@ final class get_report_overview extends external_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'meta' => structures::meta(),
+            'studentscounted' => new external_value(PARAM_INT, 'Students the report counts for the period and group (enrolled '
+                . 'students that are tracked), NOT the students who took part; 0 when they are fewer than the minimum '
+                . 'group size'),
+            'activestudents' => structures::nullable_int('Students of that group (the whole course when no group) with '
+                . 'any activity in the period: the students who took part; 0 when nobody did; null when they are fewer '
+                . 'than the minimum group size'),
+            'activepercent' => structures::nullable_int('Percentage of the students who took part (activestudents out of '
+                . 'students), rounded as the report rounds its percentages; null when they are fewer than the minimum '
+                . 'group size'),
             'groups' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'Group id'),
                 'name' => new external_value(PARAM_TEXT, 'Group name'),

@@ -67,9 +67,10 @@ final class tool_catalog {
             'description' => 'Heatmap course story: builds the "story of the course" report (PDF or Excel) of a period '
                 . 'from the fixed templates of the plugin, and returns a short summary and a download link for the current '
                 . 'teacher. Use it when the teacher asks for the course report or the story of the course '
-                . 'as a file. Always give the teacher the downloadurl exactly as it is, as a Markdown link such as '
-                . '[Download the course story (PDF)](downloadurl); never change the link and never recalculate or reword the '
-                . 'figures of the file. Each link is for one format, period and group only: whenever the teacher asks '
+                . 'as a file. Always give the teacher the downloadurl exactly as it is, as a Markdown link '
+                . 'written [downloadlabel](downloadurl), with the downloadlabel text exactly as it is (it is already in the '
+                . 'language of the user: never translate or reword it); never change the link and never recalculate or '
+                . 'reword the figures of the file. Each link is for one format, period and group only: whenever the teacher asks '
                 . 'for another format, period or group, call this tool again with the new values and give the new downloadurl; '
                 . 'never build, edit or reuse a link from an earlier answer. '
                 . 'When meta.pending is true the data is still being prepared: call it again in a minute.',

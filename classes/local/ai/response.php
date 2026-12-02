@@ -21,7 +21,8 @@ use local_datacurso_heatmap\output\report_page;
 
 /**
  * The `meta` part every course answer for the AI carries: which course, period, group and level
- * the figures are about, how many students they count, and why some figures may be missing.
+ * the figures are about, how many students they count (the population, which is NOT the number of students
+ * who took part), and why some figures may be missing.
  *
  * Never an identity: the population is a count, and it is 0 whenever it is under the minimum
  * group size (`suppressed` is then true and `minsize` says the floor, so the answer reads
@@ -44,6 +45,7 @@ final class response {
         'groupname' => '',
         'cohort' => 'all',
         'population' => 0,
+        'activestudents' => null,
         'suppressed' => false,
         'minsize' => 0,
         'pending' => false,
@@ -172,10 +174,14 @@ final class response {
     /**
      * Mark that the period has no student activity at all: the answer says so instead of listing 0 % for everything.
      *
+     * Besides the flag, the answer states explicitly that no student was active (`activestudents` is 0), so the
+     * population (the students the report counts) is never read as the students who took part.
+     *
      * @return void
      */
     public function mark_nodata(): void {
         $this->meta['nodata'] = true;
+        $this->meta['activestudents'] = 0;
         $this->add_notice('nodata');
         $this->set_message(get_string('ai:nodata', 'local_datacurso_heatmap'));
     }
