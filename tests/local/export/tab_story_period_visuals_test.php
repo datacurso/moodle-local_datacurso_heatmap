@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
+
 /**
  * The visuals of the activity-by-hour, before / after and findings tabs' stories: big figures
  * with their tone, the hours chart or the before / after bars, the findings cards and the three

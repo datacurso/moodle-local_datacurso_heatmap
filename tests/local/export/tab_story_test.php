@@ -516,7 +516,10 @@ final class tab_story_test extends \advanced_testcase {
             get_string('export:story:findings:item', self::COMPONENT, (object) ['name' => 'Forum A', 'text' => 'Few visits.']),
             get_string('export:story:findings:item', self::COMPONENT, (object) ['name' => 'Quiz B', 'text' => 'Few visits.']),
             get_string('export:story:findings:otherone', self::COMPONENT),
-        ], array_map(fn(story_point $point): string => $point->text, $story->details), 'the trends are not findings of this period');
+        ], array_map(
+            fn(story_point $point): string => $point->text,
+            $story->details
+        ), 'the trends are not findings of this period');
     }
 
     public function test_findings_with_one_finding_uses_the_singular(): void {

@@ -179,7 +179,13 @@ final class request_test extends \advanced_testcase {
         $edited = new \moodle_url($url, ['format' => 'xlsx']);
 
         $pdf = request::from_link($data['course'], $url->get_param('from'), $url->get_param('to'), 0, $url->get_param('format'));
-        $xlsx = request::from_link($data['course'], $edited->get_param('from'), $edited->get_param('to'), 0, $edited->get_param('format'));
+        $xlsx = request::from_link(
+            $data['course'],
+            $edited->get_param('from'),
+            $edited->get_param('to'),
+            0,
+            $edited->get_param('format')
+        );
 
         $this->assertStringStartsWith('%PDF', file_get_contents($pdf['path']));
         $this->assertStringStartsWith('PK', file_get_contents($xlsx['path']));
@@ -280,12 +286,15 @@ final class request_test extends \advanced_testcase {
     }
 
     /**
+     * An invalid plain link goes back to the report with a notice and nothing is exported.
+     *
      * @dataProvider invalid_link_provider
      * @param string $from From.
      * @param string $to To.
      * @param string $format Format.
      * @param string $notice Language string of the notice.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalid_link_provider')]
     public function test_an_invalid_plain_link_returns_to_the_report_with_a_notice(
         string $from,
         string $to,

@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace local_datacurso_heatmap\local\export;
+
 /**
  * The visuals of the course map tab's story: big figures with their tone, one bar per section,
  * the best and weakest activities as cards and the three closing cards. A story with nothing to
