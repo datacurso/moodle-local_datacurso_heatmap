@@ -141,6 +141,9 @@ final class observer_consent_test extends \advanced_testcase {
      */
     public function test_accepting_again_refreshes_the_courses_of_the_student(): void {
         $this->resetAfterTest();
+        // The acceptance observers are not internal: they run after commit. PostgreSQL runs each
+        // test inside a delegated transaction, which would defer them to the end of the test.
+        $this->preventResetByRollback();
         $inside = $this->getDataGenerator()->create_course();
         $outside = $this->getDataGenerator()->create_course();
         $elsewhere = $this->getDataGenerator()->create_course();
