@@ -159,7 +159,7 @@ final class report_page_test extends \advanced_testcase {
      * Tech debt fix: a section-drop finding carries `cmid` => 0 (not tied to a single activity,
      * {@see \local_datacurso_heatmap\local\findings::build()}'s own convention) and its own
      * `sectionid`. The export must resolve its target from that `sectionid` directly (never a
-     * regex over `text`), must NOT show "Página del curso" (that cmid-0 name is reserved for a
+     * regex over `text`), must NOT show the course page name (that cmid-0 name is reserved for a
      * real course-page finding), and must NOT expose it as `hascmid` (its cmid is not a real
      * per-activity target, the section is).
      *

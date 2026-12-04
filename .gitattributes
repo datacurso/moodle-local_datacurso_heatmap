@@ -10,3 +10,6 @@ cli/ export-ignore
 tests/js/ export-ignore
 tests/fixtures/*.json export-ignore
 tests/fixtures/*.html export-ignore
+# Spanish language pack: kept in the repository (tests use it) but not shipped; only lang/en is
+# allowed in the Moodle Marketplace package (translations go through AMOS).
+lang/es/ export-ignore

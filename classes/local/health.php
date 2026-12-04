@@ -125,8 +125,8 @@ final class health {
             'aggretentiondays' => $aggretentiondays,
             'retentionrecommendation' => $retentionrecommendation,
             // Only meaningful (non-null) when the task itself is healthy but there is
-            // simply nothing new to report -- health_panel.php turns this into the "Sin eventos
-            // nuevos desde {fecha}" informational notice, never a warning.
+            // simply nothing new to report -- health_panel.php turns this into the "No new interaction
+            // events since {date}" informational notice, never a warning.
             'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && !$rawpending && $now - $wmrawts > self::STALE_LAG_SECONDS)
                 ? $wmrawts : null,
             'warnings' => $warnings,

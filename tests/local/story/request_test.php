@@ -317,6 +317,27 @@ final class request_test extends \advanced_testcase {
         $this->assertStringContainsString('-story-' . $from . '_' . $to . '-', $result['filename']);
     }
 
+    public function test_a_request_with_submitted_form_data_is_a_form_download(): void {
+        $_POST = ['sesskey' => 'abc', 'format' => 'pdf'];
+
+        try {
+            $this->assertTrue(request::is_form_submission());
+        } finally {
+            $_POST = [];
+        }
+    }
+
+    public function test_a_request_without_submitted_form_data_is_a_link_download(): void {
+        $_POST = [];
+        $_GET = ['courseid' => 2, 'format' => 'pdf'];
+
+        try {
+            $this->assertFalse(request::is_form_submission());
+        } finally {
+            $_GET = [];
+        }
+    }
+
     public function test_story_php_refuses_a_post_without_the_session_key(): void {
         $data = $this->course();
 

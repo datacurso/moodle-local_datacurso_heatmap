@@ -44,7 +44,7 @@ final class docs_page implements \renderable, \templatable {
      *
      * @param \renderer_base $output Renderer.
      * @return array{contenthtml: string, downloadurl: string}
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por \templatable::export_for_template().
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- signature imposed by \templatable::export_for_template().
      */
     public function export_for_template(\renderer_base $output): array {
         $download = new \moodle_url('/local/datacurso_heatmap/docs.php', ['doc' => $this->doc, 'download' => 1]);

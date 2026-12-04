@@ -1,4 +1,27 @@
 /*
+ * This file is part of Moodle - http://moodle.org/
+ *
+ * Moodle is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Moodle is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Styles of the local_datacurso_heatmap plugin.
+ *
+ * @package    local_datacurso_heatmap
+ * @copyright  2026 DataCurso
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/*
  * Theme-neutral tokens (DD24), with fallbacks that work on both Bootstrap 4.6 (Moodle 4.5 Boost)
  * and 5.3 (Moodle 5.x) — neither of which is assumed to define --bs-* at all versions, hence the
  * nested var() fallback chain. The heat scale itself (item 3) is a discrete 6-bucket
@@ -14,7 +37,7 @@
     margin-bottom: 4rem;
 
     /*
-     * Unification round ("agrega el mismo esquema de colores para course map"): ONE shared
+     * Unification round (request to share the same colour scheme between the course map and the calendar): ONE shared
      * 6-bucket dark-green -> deep-orange palette, `--dchm-heat-1..6`, used by BOTH the course map
      * (`.local-datacurso-heatmap-cm[data-bucket]`) and the 7x24 calendar
      * (`.local-datacurso-heatmap-calendar-cell[data-bucket]`), replacing the map's own former
@@ -790,12 +813,12 @@ body.local-datacurso-heatmap-detail-noscroll {
 /*
  * Round-5 UX rescope: `.local-datacurso-heatmap-compare-form` (the OLD plain flex row of two date
  * inputs this tab used to render itself, before that markup moved into templates/tabfilters.mustache
- * as the "Comparar con" chip group) is dead -- no template references that class any more. Kept out
+ * as the "Compare with" chip group) is dead -- no template references that class any more. Kept out
  * entirely rather than left as an orphaned rule.
  */
 
 /*
- * The "Período actual" / "Comparar con" pairing (templates/tabfilters.mustache's own
+ * The "Current period" / "Compare with" pairing (templates/tabfilters.mustache's own
  * `compare-pair` wrapper, only ever rendered for the compare tab): a thin left border ties the two
  * fieldsets together as one visual unit, distinct from every other tab's own bare period fieldset.
  */
@@ -854,7 +877,7 @@ body.local-datacurso-heatmap-detail-noscroll {
     max-width: 20rem;
 }
 
-/* Short section names ("Nueva sección") stay on one line. */
+/* Short section names ("New section") stay on one line. */
 .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section {
     min-width: 8rem;
 }
@@ -1340,7 +1363,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
     overflow-y: auto;
 }
 
-/* "Comparando X con Y": a plain line at the bottom of the "Comparar con" card. */
+/* "Comparing X with Y": a plain line at the bottom of the "Compare with" card. */
 .local-datacurso-heatmap-comparesummary {
     margin: .25rem 0 0;
     color: var(--bs-secondary-color, #6c757d);

@@ -139,7 +139,7 @@ final class view_state {
         $legacycohort = $cohort((string) $get('cohort', 'all'));
 
         // Map and findings default to "since the course started" (max MAX_STANDARD_RANGE_DAYS days)
-        // when the teacher has not picked dates; the Mostrando card says so explicitly.
+        // when the teacher has not picked dates; the "Showing" card says so explicitly.
         $coursedefault = self::course_default($course, report::MAX_STANDARD_RANGE_DAYS);
 
         $tabs = [];
@@ -315,7 +315,7 @@ final class view_state {
      * (report::date_filters()'s own "never throw" contract) -- the resolved result's own `clamped`/
      * `requestedfrom`/`maxdays` keys are what
      * {@see \local_datacurso_heatmap\output\filters_context::period_context()} turns into the visible
-     * "Mostrando los últimos N días del rango elegido" notice.
+     * "Showing the last N days of the chosen range" notice.
      *
      * @param string $from Requested "from" date (already defaulted from the legacy param upstream).
      * @param string $to Requested "to" date (already defaulted from the legacy param upstream).

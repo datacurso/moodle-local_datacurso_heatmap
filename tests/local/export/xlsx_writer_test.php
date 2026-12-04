@@ -345,7 +345,7 @@ final class xlsx_writer_test extends \basic_testcase {
 
     public function test_column_wrap_flag_enables_word_wrap_on_data_cells(): void {
         // Every column wraps its data cells and its header (final QA: long headers such as
-        // "Tiempo promedio por estudiante (antes)" in a 14-character column), verified on real
+        // "Average time per student (after)" in a 14-character column), verified on real
         // written cells, never assumed from the column-level style alone.
         $columns = [
             ['label' => 'Actividad', 'width' => 20.0, 'weight' => 1.0],

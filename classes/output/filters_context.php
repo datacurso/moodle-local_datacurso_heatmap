@@ -151,7 +151,7 @@ final class filters_context {
         }
         // A request past this tab's own max span was
         // clamped (never rejected) by {@see report::date_filters()} -- surfaced here as a visible
-        // notice in the "Mostrando" card, naming the actual span shown, rather than silently serving a
+        // notice in the "Showing" card, naming the actual span shown, rather than silently serving a
         // shorter range than the teacher asked for.
         $rangeclamped = !empty($dates['clamped']);
         $clampednotice = $rangeclamped
@@ -258,9 +258,9 @@ final class filters_context {
     }
 
     /**
-     * Build the compare tab's own "Comparar con" preset chip list: "Período
-     * anterior" ({@see report::default_compare_range()}, the same default the page already falls back
-     * to when nothing was submitted) and "Personalizado". A "same period last month" preset was
+     * Build the compare tab's own "Compare with" preset chip list: "Previous
+     * period" ({@see report::default_compare_range()}, the same default the page already falls back
+     * to when nothing was submitted) and "Custom". A "same period last month" preset was
      * deliberately skipped -- month lengths vary (28-31 days),
      * so "the same calendar days last month" is not a trivial date-math shift of the current range the
      * way the previous-equal-length period already computed by {@see report::default_compare_range()}
@@ -368,7 +368,7 @@ final class filters_context {
      *                        the only place either key is ever read.
      * @param ?array $comparectx {from, to, error, presets, iscustomactive, summary} (the last three
      *                           from {@see self::comparerange_context()} plus the
-     *                           "Comparando X con Y" sentence), or null when this
+     *                           "Comparing X with Y" sentence), or null when this
      *                           tab has no second, "compare with" range at all (every tab except
      *                           compare).
      * @param bool $calnote Whether to show the "cohort does not apply" privacy note (calendar only).

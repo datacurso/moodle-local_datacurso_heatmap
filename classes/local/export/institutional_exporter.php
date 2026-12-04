@@ -30,8 +30,8 @@ use local_datacurso_heatmap\output\institutional_cards;
 /**
  * The institutional export (institutional-view spec "export (MODIFIED) / Institutional export"):
  * xlsx/pdf of the SAME subtree rollup {@see rollup::subtree()} already serves to the page (never a
- * separate compute -- serve-only, R9), shaped into the document sections Resumen, Subcategorías,
- * Cursos, Actividades frías, Política and Filtros.
+ * separate compute -- serve-only, R9), shaped into the document sections Summary, Subcategories,
+ * Courses, Cold activities, Policy and Filters.
  *
  * Anti-ranking (R8) holds by construction: every list here is sorted by name only ({@see rollup::subtree()}'s
  * own children are already name-sorted; {@see course_list::page()} orders by fullname in SQL), no
@@ -278,7 +278,7 @@ final class institutional_exporter {
     }
 
     /**
-     * "Subcategorías": the subtree's own direct children (already name-sorted, R8), one row per
+     * "Subcategories": the subtree's own direct children (already name-sorted, R8), one row per
      * child with the SAME KPI set as the summary -- "pocos datos" (R7) per row when that child's
      * own total is under k.
      *
@@ -398,7 +398,7 @@ final class institutional_exporter {
     }
 
     /**
-     * "Actividades frías": the subtree's own per-module cold breakdown ({@see rollup::kpis()}'s
+     * "Cold activities": the subtree's own per-module cold breakdown ({@see rollup::kpis()}'s
      * `bymod`, already sorted by module name), suppressed entirely (R7) when the total is under k.
      *
      * @param array $kpis {@see rollup::kpis()} of the subtree total (not under k).
@@ -441,7 +441,7 @@ final class institutional_exporter {
     }
 
     /**
-     * "Política": the anti-ranking policy note (R8), a single informational block, no columns.
+     * "Policy": the anti-ranking policy note (R8), a single informational block, no columns.
      *
      * @return section
      */

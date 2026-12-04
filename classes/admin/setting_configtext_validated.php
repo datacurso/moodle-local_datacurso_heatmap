@@ -24,7 +24,7 @@ namespace local_datacurso_heatmap\admin;
  * Core's own {@see \admin_setting_configtext} has no `set_validate_function()` (unlike
  * {@see \admin_setting_configselect} or {@see \admin_setting_configduration}), so
  * `config::validate_aggretentiondays()` had no admin_setting to actually call it until this class
- * wired it into the "Retención y rendimiento" tab.
+ * wired it into the "Retention & performance" tab.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

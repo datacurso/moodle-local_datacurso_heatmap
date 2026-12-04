@@ -191,7 +191,7 @@ if ($hassiteconfig) {
         $settings->add_tab($privacy);
     }
 
-    // Tab 3: Retención y rendimiento.
+    // Tab 3: Retention & performance.
     $retention = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_retention', get_string('setting:tab:retention', 'local_datacurso_heatmap'))
         : $settings;

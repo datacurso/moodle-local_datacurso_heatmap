@@ -16,6 +16,8 @@
 }}
 {{!
     @template local_datacurso_heatmap/setting_consent_status
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
     Status panel at the top of the Privacy settings tab. It shows the current consent state, a
     warning when the site policy handler is not tool_policy, a warning for the required mode,
@@ -24,15 +26,15 @@
 
     Example context (json):
     {
-        "statetext": "Listo: la política está configurada correctamente.",
+        "statetext": "Ready: the policy is correctly configured.",
         "stateok": true,
         "handlerwarning": false,
         "requiredwarning": true,
-        "disclaimer": "Esto no es asesoría legal.",
+        "disclaimer": "This is not legal advice.",
         "noticeurl": "https://example.org/local/datacurso_heatmap/docs.php?doc=consent-notice",
-        "noticetitle": "Aviso de tratamiento de datos (modelo)",
+        "noticetitle": "Model consent notice",
         "dpiaurl": "https://example.org/local/datacurso_heatmap/docs.php?doc=dpia-template",
-        "dpiatitle": "Plantilla de DPIA"
+        "dpiatitle": "DPIA template"
     }
 }}
 <div class="local-datacurso-heatmap-consentstatus" data-region="dchm-consentstatus">

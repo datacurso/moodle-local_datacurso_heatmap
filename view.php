@@ -18,7 +18,7 @@
  * Teacher heatmap report: own course map, filters, cohort/group
  * selectors, and the DataCurso IA extension point.
  *
- * Every tab (Mapa, Calendario 7x24, Antes/después, Hallazgos) owns
+ * Every tab (Course map, Activity per hour, Before / after, Findings) owns
  * its OWN period/cohort/group filters under its own GET param prefix (map/cal/cmp/fnd); the old
  * unprefixed from/to/groupid/cohort/metric params still work as the default for every tab.
  *
@@ -103,7 +103,7 @@ $caldata = tab_data::load($state, 'calendar', $pendingsince);
 $findings = $fnddata['raw']['findings'];
 
 // Shared building blocks for every tab's own tabfilters context. Each tab enforces its
-// OWN max span, so presets and the "Todo el curso" label are built per tab's own maxdays.
+// OWN max span, so presets and the "Since the start of the course" label are built per tab's own maxdays.
 $formurl = (new moodle_url('/local/datacurso_heatmap/view.php'))->out(false);
 $cohortlabels = [
     'all' => get_string('cohort:all', 'local_datacurso_heatmap'),
@@ -161,7 +161,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     ], fn($value) => $value !== null && $value !== '')));
     $comparectx = null;
     if ($tabname === 'compare') {
-        // The "Comparar con" chips plus the "Comparando X con Y" sentence, both
+        // The "Compare with" chips plus the "Comparing X with Y" sentence, both
         // read off the SAME resolved compare range.
         $comparerangectx = filters_context::comparerange_context($prefix, $tab['dates'], $compare['from'], $compare['to']);
         $comparectx = [

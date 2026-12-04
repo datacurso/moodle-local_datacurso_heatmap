@@ -51,7 +51,7 @@ final class report_page implements \renderable, \templatable {
      * now (the map used to clamp at 5 buckets, ColorBrewer YlOrRd, with the calendar alone at 6 --
      * see this constant's own git history for that prior split): bucket 1 is ALWAYS a genuine
      * recorded zero for both visualizations (never "no data at all", which each caller renders as
-     * its own separate hatched "sin datos" pattern), buckets 2-6 are non-zero, in ascending order.
+     * its own separate hatched "no data" pattern), buckets 2-6 are non-zero, in ascending order.
      */
     private const LEVEL_BUCKETS = 6;
 
@@ -1375,7 +1375,7 @@ final class report_page implements \renderable, \templatable {
      * FIXED per course (bounds derive only from the course's own trackable population, never from
      * which dates are selected), so the same colour always means the same share of the class
      * regardless of the chosen range. Bucket 1 is a genuine recorded zero (never confused with "no
-     * data at all", which the calendar already renders as its own distinct "sin datos" pattern);
+     * data at all", which the calendar already renders as its own distinct "no data" pattern);
      * buckets 2-6 are the population shares (≤5%/≤10%/≤25%/≤50%/>50%), shown
      * here as the resulting ABSOLUTE headcounts (spec: "the legend shows the resulting absolute
      * numbers").

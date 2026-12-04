@@ -20,7 +20,7 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\institutional\builder;
 
 /**
- * One "Disponibilidad por curso/categoría" setting: a multi-key admin_setting storing a mode
+ * One "Availability by course/category" setting: a multi-key admin_setting storing a mode
  * (`all`|`hide`|`only`) plus a validated, capped id list, under `{kind}mode`/`{kind}ids`
  * (design: Course/category availability -- Classes / signatures, `setting_availability`).
  *
