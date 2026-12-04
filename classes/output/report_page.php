@@ -538,7 +538,7 @@ final class report_page implements \renderable, \templatable {
         // the SAME card markup (templates/findings.mustache now has one loop, not two near-
         // duplicate `<ul>` blocks). A group with zero cards is simply never added here (never
         // rendered-but-empty in the template): findings.mustache's own `hasfindingsgroups` mirrors
-        // `hasfindings` for the whole-tab empty state. tabnav.mustache's badge shows
+        // `hasfindings` for the whole-tab empty state. the report's side menu badge shows
         // `findingscount` only when the period has findings (`hasfindings`).
         $findingsgroups = [];
         $severitygroups = ['high' => 'finding:group:high', 'warn' => 'finding:group:warn', 'info' => 'finding:group:info'];

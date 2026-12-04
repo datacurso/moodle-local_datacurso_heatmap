@@ -14,7 +14,7 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Selectors of the report's view menu (templates/tabnav.mustache) and of the parts it switches.
+ * Selectors of the report's view menu (templates/report.mustache) and of the parts it switches.
  *
  * @module     local_datacurso_heatmap/local/tabs/selectors
  * @copyright  2026 DataCurso
