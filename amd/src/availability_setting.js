@@ -61,6 +61,65 @@ const loadSummaryTemplates = async() => {
 };
 
 /**
+ * Put a value into the one `{$a}` placeholder of a line template.
+ *
+ * @param {string} template Localized line template.
+ * @param {string|number} value Value for the placeholder.
+ * @return {string} The line.
+ */
+const substitute = (template, value) => (template || '').replace('{$a}', String(value));
+
+/**
+ * The suffix of the course line for how many courses are chosen: none, one or several.
+ *
+ * @param {number} count Courses chosen.
+ * @return {string} The suffix.
+ */
+const countSuffix = count => {
+    if (count === 0) {
+        return '_none';
+    }
+    return count === 1 ? '_one' : '';
+};
+
+/**
+ * The summary line of the course card. Nothing chosen yet, one course, or several: each has its
+ * own sentence.
+ *
+ * @param {{mode: string, count: number}} course State of the course card.
+ * @param {Object<string, string>} templates Localized line templates.
+ * @return {string} The line.
+ */
+const courseLine = (course, templates) => {
+    const count = course.count || 0;
+    return substitute(templates[`course_${course.mode}${countSuffix(count)}`], count);
+};
+
+/**
+ * The summary line of the category card.
+ *
+ * @param {{mode: string, labels: string[]}} category State of the category card.
+ * @param {Object<string, string>} templates Localized line templates.
+ * @return {string} The line.
+ */
+const categoryLine = (category, templates) => {
+    const labels = category.labels || [];
+    if (labels.length === 0) {
+        return templates[`category_${category.mode}_none`] || '';
+    }
+    // One category reads in the singular ("in the category: X"), like summary_lines().
+    const key = (category.mode === 'hide' ? 'category_hide' : 'category_only') + (labels.length === 1 ? '_one' : '');
+    const shown = labels.slice(0, 5);
+    const more = labels.length - shown.length;
+    let list = shown.join(', ');
+    if (more > 0) {
+        // Matches summary_lines(): `$list .= ' ' . get_string('...andmore', ..., $more)`.
+        list += ' ' + substitute(templates.andmore, more);
+    }
+    return substitute(templates[key], list);
+};
+
+/**
  * Build the "current effect" summary lines for a given state, from a set of already-localized
  * line templates. Pure and side-effect free: {@see init} is the only caller that touches the DOM.
  *
@@ -93,32 +152,13 @@ export const describe = (state, strings) => {
         return [templates.all || ''];
     }
 
-    const substitute = (template, value) => (template || '').replace('{$a}', String(value));
     const lines = [];
-
     if (courserestricted) {
-        // Nothing chosen yet, one course, or several: each has its own sentence.
-        const count = course.count || 0;
-        const suffix = count === 0 ? '_none' : (count === 1 ? '_one' : '');
-        lines.push(substitute(templates[`course_${course.mode}${suffix}`], count));
+        lines.push(courseLine(course, templates));
     }
-
-    const labels = category.labels || [];
-    if (categoryrestricted && labels.length === 0) {
-        lines.push(templates[`category_${category.mode}_none`] || '');
-    } else if (categoryrestricted) {
-        // One category reads in the singular ("in the category: X"), like summary_lines().
-        const key = (category.mode === 'hide' ? 'category_hide' : 'category_only') + (labels.length === 1 ? '_one' : '');
-        const shown = labels.slice(0, 5);
-        const more = labels.length - shown.length;
-        let list = shown.join(', ');
-        if (more > 0) {
-            // Matches summary_lines(): `$list .= ' ' . get_string('...andmore', ..., $more)`.
-            list += ' ' + substitute(templates.andmore, more);
-        }
-        lines.push(substitute(templates[key], list));
+    if (categoryrestricted) {
+        lines.push(categoryLine(category, templates));
     }
-
     if (courserestricted && categoryrestricted) {
         lines.push(templates.override || '');
     }

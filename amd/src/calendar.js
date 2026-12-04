@@ -125,7 +125,7 @@ export const init = async() => {
     });
     table.addEventListener('mouseout', event => {
         const cell = event.target.closest('td');
-        // relatedTarget is null when the mouse leaves the window/document entirely; contains()
+        // The relatedTarget is null when the mouse leaves the window/document entirely; contains()
         // guards against clearing the status line when the pointer only moved to a child node
         // still inside the same cell (e.g. the no-data cell's own sr-only <span>).
         if (cell && !cell.contains(event.relatedTarget)) {

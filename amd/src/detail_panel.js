@@ -179,14 +179,12 @@ export const init = async() => {
         }
     };
 
-    const open = cm => {
-        if (!cm) {
-            return;
-        }
-        trigger = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
-        currentcm = cm;
-        const detail = cm.detail || {};
-
+    /**
+     * Show an activity's name, icon and place in the course.
+     *
+     * @param {Object} cm The activity.
+     */
+    const renderHeading = cm => {
         if (title) {
             title.textContent = cm.name || '';
         }
@@ -199,22 +197,17 @@ export const init = async() => {
             }
         }
         renderContext(cm.sectionname || null, cm.url || null);
+    };
 
-        if (cards) {
-            renderActivityCards(cards, detail, strings);
-        }
-
-        if (detail.hasnotyettext && callout) {
-            callout.textContent = detail.notyettext;
-            callout.hidden = false;
-        } else {
-            hideSection(callout, null);
-        }
-
-        // Intervention action: "Send a message to the N students who have not
-        // opened this activity yet" -- only ever shown for a real activity the viewer may intervene
-        // on (`detail.showintervene`, resolved server-side, never inferred here from notyetcount
-        // alone, since capability is not something this module can check on its own).
+    /**
+     * Intervention action: "Send a message to the N students who have not opened this activity
+     * yet" -- only ever shown for a real activity the viewer may intervene on
+     * (`detail.showintervene`, resolved server-side, never inferred here from notyetcount
+     * alone, since capability is not something this module can check on its own).
+     *
+     * @param {Object} detail The activity's detail.
+     */
+    const renderIntervention = detail => {
         if (detail.showintervene && intervenesection && intervenebutton) {
             intervenebutton.textContent = detail.intervenetext || '';
             // The short text ("Send a message (3 students)") keeps the full sentence as its name.
@@ -240,7 +233,30 @@ export const init = async() => {
         } else {
             hideSection(intervenehistory, null);
         }
+    };
 
+    const open = cm => {
+        if (!cm) {
+            return;
+        }
+        trigger = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
+        currentcm = cm;
+        const detail = cm.detail || {};
+
+        renderHeading(cm);
+
+        if (cards) {
+            renderActivityCards(cards, detail, strings);
+        }
+
+        if (detail.hasnotyettext && callout) {
+            callout.textContent = detail.notyettext;
+            callout.hidden = false;
+        } else {
+            hideSection(callout, null);
+        }
+
+        renderIntervention(detail);
         renderCohort(cohortsection, cohortbody, detail, strings);
         renderTrend(trendsection, trendbody, detail);
         let findings = [];
