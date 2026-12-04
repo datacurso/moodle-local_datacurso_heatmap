@@ -43,7 +43,7 @@ require_login($course);
 $PAGE->set_url(new moodle_url('/local/datacurso_heatmap/story.php', ['courseid' => $courseid]));
 $PAGE->set_context(context_course::instance($courseid));
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+if (request::is_form_submission()) {
     // The button builds a file and logs an event: never on a request forged from another site.
     require_sesskey();
     // An unknown or missing format returns to the report with a notice (request::from_form()).

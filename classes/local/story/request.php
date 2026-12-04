@@ -46,6 +46,17 @@ final class request {
     ];
 
     /**
+     * Whether the request is the report's button (a submitted form) rather than a plain link.
+     *
+     * The button posts a form, so it carries submitted data; a link carries only query values.
+     *
+     * @return bool True when form data was submitted.
+     */
+    public static function is_form_submission(): bool {
+        return data_submitted() !== false;
+    }
+
+    /**
      * Download from the report's button: the dates and group applied on the map tab.
      *
      * @param \stdClass $course Course record.
