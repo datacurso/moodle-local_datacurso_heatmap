@@ -77,7 +77,7 @@ final class institutional_page implements \renderable, \templatable {
      * @param \renderer_base $output Renderer requesting this export (unused, kept for the
      *      {@see \templatable} contract).
      * @return array Template context.
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por \templatable::export_for_template().
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- signature imposed by \templatable::export_for_template().
      */
     public function export_for_template(\renderer_base $output): array {
         $categoryid = (int) $this->category->id;

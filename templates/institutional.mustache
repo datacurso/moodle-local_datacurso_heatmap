@@ -27,24 +27,24 @@
     Example context (json):
     {
         "categoryid": 5,
-        "categoryname": "Ciencias",
-        "title": "Vista institucional",
-        "policy": "Esta vista no clasifica docentes...",
-        "statuses": [{"status": "active", "icon": "fa-circle-check", "label": "Activo", "help": "Curso con seguimiento y con actividad."}],
+        "categoryname": "Science",
+        "title": "Institutional view",
+        "policy": "This view does not rank teachers or compare people...",
+        "statuses": [{"status": "active", "icon": "fa-circle-check", "label": "Active", "help": "Tracked course with student activity in the last 30 days."}],
         "disabled": false,
         "pending": false,
-        "contextline": "Últimos 30 días (25 de octubre – 24 de noviembre), comparados con los 30 anteriores · Actualizado hace 3 horas.",
+        "contextline": "Last 30 days (25 October – 24 November), compared with the previous 30 · Updated 3 hours ago.",
         "download": {"url": "/local/datacurso_heatmap/institutional_export.php", "sesskey": "example", "categoryid": 5, "disabled": false},
         "fewdata": false,
         "cards": [
-            {"region": "participation", "icon": "fa-users", "title": "Participación", "fewdata": false, "value": "61,9 %",
-             "sub": "26 de 42 matrículas entraron al menos una vez", "change": "−4,8 puntos porcentuales frente a los 30 días anteriores",
+            {"region": "participation", "icon": "fa-users", "title": "Participation", "fewdata": false, "value": "61.9%",
+             "sub": "26 of 42 enrolments entered at least once", "change": "−4.8 percentage points compared with the previous 30 days",
              "direction": "down", "arrow": "fa-arrow-down", "bar": null},
-            {"region": "meanreach", "icon": "fa-bullseye", "title": "Alcance promedio", "fewdata": false, "value": "58,2 %",
-             "sub": "parte promedio de los estudiantes que llegó a cada actividad", "change": "+1,4 puntos porcentuales frente a los 30 días anteriores",
+            {"region": "meanreach", "icon": "fa-bullseye", "title": "Mean reach", "fewdata": false, "value": "58.2%",
+             "sub": "average share of students who reached each activity", "change": "+1.4 percentage points compared with the previous 30 days",
              "direction": "up", "arrow": "fa-arrow-up", "bar": {"pct": 58.2, "bucket": 4} }
         ],
-        "changesline": "2 cursos empezaron a tener datos · 0 dejaron de tener datos",
+        "changesline": "2 courses started having data · 0 stopped having data",
         "haschildren": true,
         "hascourses": true,
         "hastables": true,
@@ -52,7 +52,7 @@
         "perpagecourses": [{"value": 10, "selected": false}, {"value": 50, "selected": true}],
         "subcategoriesreport": "<p>Report Builder table</p>",
         "coursesreport": "<p>Report Builder table</p>",
-        "legend": {"legendunit": "% de estudiantes alcanzados", "legendswatches": [{"bucket": 1, "rangelabel": "0%"}]}
+        "legend": {"legendunit": "% of students reached", "legendswatches": [{"bucket": 1, "rangelabel": "0%"}]}
     }
 }}
 <div class="local-datacurso-heatmap local-datacurso-heatmap-institutional" data-region="institutional">

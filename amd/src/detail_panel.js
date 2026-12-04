@@ -211,8 +211,8 @@ export const init = async() => {
             hideSection(callout, null);
         }
 
-        // Intervention action: "Enviar mensaje a los N estudiantes que aún no
-        // abren esta actividad" -- only ever shown for a real activity the viewer may intervene
+        // Intervention action: "Send a message to the N students who have not
+        // opened this activity yet" -- only ever shown for a real activity the viewer may intervene
         // on (`detail.showintervene`, resolved server-side, never inferred here from notyetcount
         // alone, since capability is not something this module can check on its own).
         if (detail.showintervene && intervenesection && intervenebutton) {

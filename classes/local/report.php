@@ -92,7 +92,7 @@ final class report {
      * A range
      * longer than $maxdays is never rejected -- it is CLAMPED to the last $maxdays days ending at
      * the requested "to" date, and the result says so via `clamped`/`requestedfrom`, so the caller
-     * (view.php) can show a visible "Mostrando los últimos N días del rango elegido" notice instead
+     * (view.php) can show a visible "Showing the last N days of the chosen range" notice instead
      * of a hard error. A genuinely malformed date, or `to` before `from`, is still rejected (those
      * are not "too long", they are not a valid range at all).
      *
@@ -173,8 +173,8 @@ final class report {
     }
 
     /**
-     * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar: "Últimos 7/30/90 días" plus
-     * "Todo el curso" (the course's own start date
+     * Build the 4 fixed date-range presets offered as "Period" chips in the sidebar: "Last 7/30/90 days" plus
+     * "Since the start of the course" (the course's own start date
      * through today), each already run through {@see self::date_filters()} so every preset is
      * guaranteed well-formed and within the tab maximum that method enforces. The caller (view.php)
      * marks a preset "active" by comparing its own `from`/`to` against the CURRENT request's
@@ -182,7 +182,7 @@ final class report {
      * preset's own computed dates are exactly what the request already carries once a chip is
      * selected and the form auto-submits (spec item 1: "the server needs no new API").
      *
-     * "Todo el curso" is capped to the last $maxdays days (the same span
+     * "Since the start of the course" is capped to the last $maxdays days (the same span
      * {@see self::date_filters()} itself allows for this tab) when the course is older than that: the
      * `capped` flag on that one preset lets the template explain the cap to the teacher, rather
      * than silently truncating history.
@@ -208,7 +208,7 @@ final class report {
 
         // A course with no real start date (startdate 0/unset, e.g. an old or badly-seeded course)
         // has no meaningful "since the course began" reference at all -- treating it as "starts
-        // today" would silently collapse "Todo el curso" to a useless single-day range, the exact
+        // today" would silently collapse "Since the start of the course" to a useless single-day range, the exact
         // opposite of what a teacher asking for the whole course's history wants. Falling back to
         // the same $maxdays-day cap a genuinely long-running course gets is the safer, most-useful
         // default (spec: "if the course is longer, cap and say so" -- 0 already IS "longer" than

@@ -14,8 +14,8 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * The report's side menu of views as an accessible vertical WAI-ARIA tablist (Mapa del curso,
- * Actividad por hora, Antes/después, Hallazgos), plus the "Vista" select that replaces it on
+ * The report's side menu of views as an accessible vertical WAI-ARIA tablist (Course map,
+ * Activity per hour, Before / after, Findings), plus the "View" select that replaces it on
  * narrow screens (templates/tabnav.mustache). Every panel is already server-rendered
  * (templates/report.mustache): this module only ever toggles which one is shown, moves the roving
  * tabindex, handles arrow-key/Home/End navigation per the WAI-ARIA Authoring Practices tabs
@@ -211,7 +211,7 @@ export const init = () => {
     }
 
     // Restore the tab named in the URL hash (e.g. after a filter form's plain GET reload), or
-    // fall back to whichever tab the server already marked active (spec item 1: "Mapa del curso"
+    // fall back to whichever tab the server already marked active (spec item 1: "Course map"
     // by default) -- never assume the first tab in the DOM is the one to select.
     select(fromHash() || serverDefault, false, HISTORY_REPLACE);
 
@@ -232,7 +232,7 @@ export const init = () => {
     // (templates/tabfilters.mustache), and each one carries a
     // `data-tab-target` naming WHICH tab it belongs to (map/calendar/compare/findings) -- appending
     // THAT tab's own hash to its action before the plain GET submit fires (only the
-    // metric switch itself avoids a reload) is what makes "vuelve a su propia pestaña" true: a
+    // metric switch itself avoids a reload) is what makes "returns to its own tab" true: a
     // tab's own filters form always reopens on ITS OWN tab, regardless of whichever tab happened
     // to be open when it was submitted (this deliberately does NOT read
     // the CURRENT location.hash -- a teacher submitting the calendar tab's filters while looking at

@@ -14,7 +14,7 @@
     margin-bottom: 4rem;
 
     /*
-     * Unification round ("agrega el mismo esquema de colores para course map"): ONE shared
+     * Unification round (request to share the same colour scheme between the course map and the calendar): ONE shared
      * 6-bucket dark-green -> deep-orange palette, `--dchm-heat-1..6`, used by BOTH the course map
      * (`.local-datacurso-heatmap-cm[data-bucket]`) and the 7x24 calendar
      * (`.local-datacurso-heatmap-calendar-cell[data-bucket]`), replacing the map's own former
@@ -790,12 +790,12 @@ body.local-datacurso-heatmap-detail-noscroll {
 /*
  * Round-5 UX rescope: `.local-datacurso-heatmap-compare-form` (the OLD plain flex row of two date
  * inputs this tab used to render itself, before that markup moved into templates/tabfilters.mustache
- * as the "Comparar con" chip group) is dead -- no template references that class any more. Kept out
+ * as the "Compare with" chip group) is dead -- no template references that class any more. Kept out
  * entirely rather than left as an orphaned rule.
  */
 
 /*
- * The "Período actual" / "Comparar con" pairing (templates/tabfilters.mustache's own
+ * The "Current period" / "Compare with" pairing (templates/tabfilters.mustache's own
  * `compare-pair` wrapper, only ever rendered for the compare tab): a thin left border ties the two
  * fieldsets together as one visual unit, distinct from every other tab's own bare period fieldset.
  */
@@ -854,7 +854,7 @@ body.local-datacurso-heatmap-detail-noscroll {
     max-width: 20rem;
 }
 
-/* Short section names ("Nueva sección") stay on one line. */
+/* Short section names ("New section") stay on one line. */
 .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section {
     min-width: 8rem;
 }
@@ -1340,7 +1340,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
     overflow-y: auto;
 }
 
-/* "Comparando X con Y": a plain line at the bottom of the "Comparar con" card. */
+/* "Comparing X with Y": a plain line at the bottom of the "Compare with" card. */
 .local-datacurso-heatmap-comparesummary {
     margin: .25rem 0 0;
     color: var(--bs-secondary-color, #6c757d);
