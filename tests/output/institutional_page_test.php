@@ -509,7 +509,10 @@ final class institutional_page_test extends \advanced_testcase {
         $this->assertStringContainsString('href="' . $base . 'tsort=c1_name&amp;tdir=3"', $out);
         $this->assertStringContainsString('href="' . $base . 'page=1"', $out);
         $this->assertStringContainsString('href="' . $CFG->wwwroot . '/course/view.php?id=2"', $out);
-        $site = institutional_page::rebase_links('<a href="' . $CFG->wwwroot . '/?page=2">', new \moodle_url('/local/datacurso_heatmap/institutional.php'));
+        $site = institutional_page::rebase_links(
+            '<a href="' . $CFG->wwwroot . '/?page=2">',
+            new \moodle_url('/local/datacurso_heatmap/institutional.php')
+        );
         $this->assertStringContainsString('href="' . $CFG->wwwroot . '/local/datacurso_heatmap/institutional.php?page=2"', $site);
     }
 

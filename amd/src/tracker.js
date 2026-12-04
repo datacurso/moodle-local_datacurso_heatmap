@@ -40,6 +40,24 @@ const MAX_SECONDS = 3600; // A segment's active time is capped at one hour.
 const MOVE_THROTTLE = 1000; // Mouse movement marks activity at most once per second.
 
 /**
+ * A finite number above zero, or the fallback.
+ *
+ * @param {*} value Value sent by the server.
+ * @param {number} fallback Used when the value is not usable.
+ * @return {number} The value or the fallback.
+ */
+const positiveNumber = (value, fallback) => Number.isFinite(value) && value > 0 ? value : fallback;
+
+/**
+ * An integer above zero, or the fallback.
+ *
+ * @param {*} value Value sent by the server.
+ * @param {?number} fallback Used when the value is not usable.
+ * @return {?number} The value or the fallback.
+ */
+const positiveInteger = (value, fallback) => Number.isInteger(value) && value > 0 ? value : fallback;
+
+/**
  * Initialise one tracker in a top-level, authorised course page.
  *
  * @param {Object} config Server-generated course, module and session configuration.
@@ -52,9 +70,9 @@ export const init = config => {
     initialized = true;
     const currentcm = Number(config.cmid) || null;
     // The book chapter on screen, when this page is one; the server checks it belongs to the book.
-    const currentchapter = Number.isInteger(config.chapterid) && config.chapterid > 0 ? config.chapterid : null;
-    const interval = Number.isFinite(config.interval) && config.interval > 0 ? config.interval : INTERVAL;
-    const idle = Number.isFinite(config.idle) && config.idle > 0 ? config.idle : IDLE;
+    const currentchapter = positiveInteger(config.chapterid, null);
+    const interval = positiveNumber(config.interval, INTERVAL);
+    const idle = positiveNumber(config.idle, IDLE);
     const types = new Set(Array.isArray(config.types) ? config.types : ['scroll', 'time']);
     // Sealed summary segments not yet acknowledged by the server, oldest first. A segment that
     // was ever transmitted is frozen (`sent`): its visit and sequence number fix the server-side
@@ -94,7 +112,7 @@ export const init = config => {
         if (stopped || readings.length >= MAX_READINGS || !types.has('frustration')) {
             return;
         }
-        readings.push({event_type: type, value, element_kind: elementkind});
+        readings.push({'event_type': type, value, 'element_kind': elementkind});
     };
 
     // Frustration capture is gated end-to-end by the server: config::track_types()
@@ -242,7 +260,7 @@ export const init = config => {
     // is open, a keepalive request (or beacon) to the same service when the student leaves. On
     // exit a keepalive request still gets its answer while the browser keeps the page alive; when
     // it does not, the segments stay stored for the next visit, where the server stores them once.
-    const transmit = async (batch, leaving) => {
+    const transmit = async(batch, leaving) => {
         const wire = batch.map(summary);
         if (leaving) {
             batch.forEach(segment => leavinginflight.add(segment));
@@ -329,7 +347,7 @@ export const init = config => {
         // A page opened in an unfocused window is only being read from now on.
         measureFit();
     });
-    // pagehide works with the back/forward cache, unlike an unconditional beforeunload listener.
+    // The pagehide event works with the back/forward cache, unlike an unconditional beforeunload listener.
     window.addEventListener('pagehide', () => {
         accrue();
         visible = false;

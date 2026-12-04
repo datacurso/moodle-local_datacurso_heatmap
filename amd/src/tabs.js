@@ -16,7 +16,7 @@
 /**
  * The report's side menu of views as an accessible vertical WAI-ARIA tablist (Course map,
  * Activity per hour, Before / after, Findings), plus the "View" select that replaces it on
- * narrow screens (templates/tabnav.mustache). Every panel is already server-rendered
+ * narrow screens (templates/report.mustache). Every panel is already server-rendered
  * (templates/report.mustache): this module only ever toggles which one is shown, moves the roving
  * tabindex, handles arrow-key/Home/End navigation per the WAI-ARIA Authoring Practices tabs
  * pattern, and keeps the select on the same view. The active view is remembered in the URL hash

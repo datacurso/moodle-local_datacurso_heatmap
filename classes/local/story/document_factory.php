@@ -120,8 +120,12 @@ final class document_factory {
             cell::text((string) $activity['name']),
             cell::text($type),
             cell::number((string) $activity['reachcount'], (float) $activity['reachcount']),
-            cell::heat(percent::format((float) $activity['reachpct']) . ' · ' . $word, $activity['reachpct'] / 100, $level,
-                percent::excel_format()),
+            cell::heat(
+                percent::format((float) $activity['reachpct']) . ' · ' . $word,
+                $activity['reachpct'] / 100,
+                $level,
+                percent::excel_format()
+            ),
             cell::text($word),
             cell::number((string) $activity['views'], (float) $activity['views']),
             self::time_cell($activity['avgtimeseconds']),

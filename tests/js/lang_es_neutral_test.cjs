@@ -28,6 +28,8 @@ const neutral = new Set([
     // Weekday abbreviation and irregular futures ("podrá" is not a voseo imperative).
     'mié', 'podrá', 'podré', 'tendrá', 'habrá', 'sabrá', 'saldrá', 'hará', 'dirá', 'querrá', 'valdrá',
     'pondrá', 'vendrá',
+    // The usted subjunctive of "dar" ("no las dé").
+    'dé',
     // Ending in -aste / -iste.
     'existe', 'consiste', 'insiste', 'persiste', 'asiste', 'resiste', 'desiste', 'triste', 'contraste',
     // Ending in -alo / -elo / -ilo / -ala / -ame.

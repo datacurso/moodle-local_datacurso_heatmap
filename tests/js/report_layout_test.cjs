@@ -55,9 +55,9 @@ function ruleBody(selector) {
 
 test('the report has two columns, the side menu and the content, and no left or right sidebar', () => {
     const report = readTemplate('report.mustache');
-    const navidx = report.indexOf('{{> local_datacurso_heatmap/tabnav}}');
+    const navidx = report.indexOf('<nav class="local-datacurso-heatmap-tabnav"');
     const mainidx = report.indexOf('data-region="main"');
-    assert.ok(navidx !== -1 && mainidx !== -1, 'report must include the tabnav partial and the main column.');
+    assert.ok(navidx !== -1 && mainidx !== -1, 'report must include the side menu and the main column.');
     assert.ok(navidx < mainidx, 'the side menu comes before the content.');
     assert.ok(!report.includes('local_datacurso_heatmap/sidebar'), 'the filters sidebar is gone.');
     assert.ok(!report.includes('local_datacurso_heatmap/infobar'), 'the right-hand column is gone.');
@@ -66,7 +66,7 @@ test('the report has two columns, the side menu and the content, and no left or 
 });
 
 test('the side menu is a vertical Boost list-group tablist with the four views', () => {
-    const nav = readTemplate('tabnav.mustache');
+    const nav = readTemplate('report.mustache');
     assert.match(nav, /<nav\b[^>]*aria-label="\{\{#str\}\}tablist:aria, local_datacurso_heatmap\{\{\/str\}\}"/);
     assert.match(nav, /role="tablist"[^>]*aria-orientation="vertical"/);
     assert.match(nav, /class="list-group list-group-flush local-datacurso-heatmap-tablist"/);
@@ -80,7 +80,7 @@ test('the side menu is a vertical Boost list-group tablist with the four views',
 });
 
 test('narrow screens get a labelled "View" select with the same four views', () => {
-    const nav = readTemplate('tabnav.mustache');
+    const nav = readTemplate('report.mustache');
     assert.match(nav, /<label class="sr-only visually-hidden" for="dchm-tabselect">\{\{#str\}\}tabnav:select, local_datacurso_heatmap\{\{\/str\}\}<\/label>/);
     assert.match(nav, /<select id="dchm-tabselect" class="custom-select form-select local-datacurso-heatmap-tabselect-control"\s+data-region="tabselect">/);
     assert.match(nav, /<div class="local-datacurso-heatmap-tabselect">/, 'the wrapper is what CSS shows or hides.');

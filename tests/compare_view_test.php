@@ -108,6 +108,20 @@ final class compare_view_test extends \advanced_testcase {
     }
 
     /**
+     * The "Compare with" choice that is selected: the option marked selected in that select only,
+     * since the other views have selects of their own.
+     *
+     * @param string $raw Raw page output.
+     * @return string The option value, or an empty string when none is selected.
+     */
+    private function selected_compare_preset(string $raw): string {
+        $found = preg_match('/<select[^>]*name="cmpcomparepreset".*?<\/select>/s', $raw, $select);
+        $this->assertSame(1, $found, 'The compare tab has its "Compare with" select.');
+        preg_match('/<option value="([^"]*)"[^>]*\sselected\b/', $select[0], $option);
+        return $option[1] ?? '';
+    }
+
+    /**
      * After a new period is chosen with "Previous period" selected, the old previous-period dates
      * the form still sends are ignored: no error, the comparison (or "Calculating…") shows, and the
      * choice stays.
@@ -129,8 +143,7 @@ final class compare_view_test extends \advanced_testcase {
         $nodata = get_string('compare:nodata', 'local_datacurso_heatmap');
         $shown = str_contains($panel, $nodata) || str_contains($panel, 'data-region="snapshot-pending"');
         $this->assertTrue($shown, 'The compare panel is not empty.');
-        $this->assertMatchesRegularExpression('/id="dchm-cmp-compare-previous"[^>]*checked/', $raw);
-        $this->assertDoesNotMatchRegularExpression('/id="dchm-cmp-compare-custom"[^>]*checked/', $raw);
+        $this->assertSame('previous', $this->selected_compare_preset($raw));
 
         $expected = report::default_compare_range($this->day(-59), $this->day(0), report::MAX_COMPARE_RANGE_DAYS);
         $this->assertMatchesRegularExpression('/name="comparefrom"\s+value="' . $expected['from'] . '"/', $raw);
@@ -150,7 +163,7 @@ final class compare_view_test extends \advanced_testcase {
             'cmpcomparepreset' => 'custom',
         ]);
         $this->assertStringContainsString($error, $this->compare_panel($custom));
-        $this->assertMatchesRegularExpression('/id="dchm-cmp-compare-custom"[^>]*checked/', $custom);
+        $this->assertSame('custom', $this->selected_compare_preset($custom));
 
         // An old link without the choice is still a custom range, with the same message.
         $legacy = $this->view([

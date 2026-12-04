@@ -235,7 +235,11 @@ final class tab_data_test extends \advanced_testcase {
         $this->assertEquals(100, $finding['value'], 'The value is the later (current) period.');
         $this->assertEquals(50, $finding['baseline'], 'The baseline is the earlier period.');
         $expected = get_string('finding:trendup', 'local_datacurso_heatmap', (object) [
-            'droppp' => 50, 'before' => percent::format(50), 'after' => percent::format(100), 'beforerange' => '@@', 'afterrange' => '@@',
+            'droppp' => 50,
+            'before' => percent::format(50),
+            'after' => percent::format(100),
+            'beforerange' => '@@',
+            'afterrange' => '@@',
         ]);
         $this->assertStringStartsWith(explode('@@', $expected)[0], $finding['text']);
     }

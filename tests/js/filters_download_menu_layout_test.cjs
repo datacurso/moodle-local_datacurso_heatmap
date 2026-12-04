@@ -70,10 +70,11 @@ test('on a phone the filters keep one short column with the buttons on their own
 test('the course "Download" menu is wide enough for its group headers, and fits a phone', () => {
     const menu = ruleBody(css, '.local-datacurso-heatmap-exportcard .dropdown-menu');
     assert.ok(menu, 'a rule for the menu itself');
-    assert.match(menu, /min-width:\s*min\(22rem, calc\(100vw - 2rem\)\)/,
-        'about 350 px, never more than the screen minus its margins');
-    assert.match(menu, /max-width:\s*calc\(100vw - 2rem\)/);
+    assert.match(menu, /min-width:\s*18rem/, 'a phone keeps a readable width');
+    assert.match(menu, /max-width:\s*calc\(100vw - 2rem\)/, 'never more than the screen minus its margins');
     const desktop = mediaBlock('(min-width: 576px)');
+    const wide = ruleBody(desktop.replace(/^@media[^{]*\{/, '}'), '.local-datacurso-heatmap-exportcard .dropdown-menu');
+    assert.match(wide, /min-width:\s*22rem/, 'about 350 px on a desktop');
     const header = ruleBody(desktop.replace(/^@media[^{]*\{/, '}'), '.local-datacurso-heatmap-exportcard .dropdown-header');
     assert.ok(header, 'a desktop rule for the group headers');
     assert.match(header, /white-space:\s*nowrap/, 'one line per group header on a desktop');

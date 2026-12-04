@@ -185,6 +185,8 @@ final class report_tools_periods_test extends \advanced_testcase {
     }
 
     public function test_calendar_range_is_capped_at_31_days(): void {
+        // Daily rows are UTC days: in UTC the last day of the range lines up with today's row at any hour.
+        $this->setTimezone('UTC');
         $fixture = $this->ai_course();
         $this->setUser($fixture['teacher']);
 

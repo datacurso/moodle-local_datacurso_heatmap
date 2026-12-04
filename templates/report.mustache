@@ -61,7 +61,48 @@
 }}
 <div class="local-datacurso-heatmap" data-region="datacurso-heatmap-report" data-active-tab="map">
     <div class="local-datacurso-heatmap-layout" data-region="layout">
-        {{> local_datacurso_heatmap/tabnav}}
+        {{! Side menu of the report: the four views as a vertical WAI-ARIA tablist with the look of
+            Moodle's list groups, the active view in the theme colour. Below 992px the menu is hidden and
+            the "View" select takes its place; styles.css never shows both. Without JavaScript the select
+            stays hidden and the menu is used. amd/src/tabs.js selects the view, moves the roving tabindex
+            and keeps the select in sync. It lives here, not in a partial, so every aria-controls points
+            at a panel of the same document. }}
+        <nav class="local-datacurso-heatmap-tabnav" aria-label="{{#str}}tablist:aria, local_datacurso_heatmap{{/str}}">
+            <div role="tablist" aria-orientation="vertical" data-region="tablist"
+                class="list-group list-group-flush local-datacurso-heatmap-tablist">
+                <button type="button" role="tab" id="dchm-tab-map" aria-controls="dchm-panel-map"
+                    class="list-group-item list-group-item-action active local-datacurso-heatmap-tab" data-tab="map"
+                    aria-selected="true" tabindex="0">
+                    {{#str}}tab:map, local_datacurso_heatmap{{/str}}
+                </button>
+                <button type="button" role="tab" id="dchm-tab-calendar" aria-controls="dchm-panel-calendar"
+                    class="list-group-item list-group-item-action local-datacurso-heatmap-tab" data-tab="calendar"
+                    aria-selected="false" tabindex="-1">
+                    {{#str}}tab:calendar, local_datacurso_heatmap{{/str}}
+                </button>
+                <button type="button" role="tab" id="dchm-tab-compare" aria-controls="dchm-panel-compare"
+                    class="list-group-item list-group-item-action local-datacurso-heatmap-tab" data-tab="compare"
+                    aria-selected="false" tabindex="-1">
+                    {{#str}}tab:compare, local_datacurso_heatmap{{/str}}
+                </button>
+                <button type="button" role="tab" id="dchm-tab-findings" aria-controls="dchm-panel-findings"
+                    class="list-group-item list-group-item-action local-datacurso-heatmap-tab" data-tab="findings"
+                    aria-selected="false" tabindex="-1">
+                    {{#str}}tab:findings, local_datacurso_heatmap{{/str}}
+                    {{#hasfindings}}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">{{findingscount}}</span>{{/hasfindings}}
+                </button>
+            </div>
+            <div class="local-datacurso-heatmap-tabselect">
+                <label class="sr-only visually-hidden" for="dchm-tabselect">{{#str}}tabnav:select, local_datacurso_heatmap{{/str}}</label>
+                <select id="dchm-tabselect" class="custom-select form-select local-datacurso-heatmap-tabselect-control"
+                    data-region="tabselect">
+                    <option value="map" selected>{{#str}}tab:map, local_datacurso_heatmap{{/str}}</option>
+                    <option value="calendar">{{#str}}tab:calendar, local_datacurso_heatmap{{/str}}</option>
+                    <option value="compare">{{#str}}tab:compare, local_datacurso_heatmap{{/str}}</option>
+                    <option value="findings">{{#str}}tab:findings, local_datacurso_heatmap{{/str}}</option>
+                </select>
+            </div>
+        </nav>
 
         <div class="local-datacurso-heatmap-main" data-region="main">
             {{> local_datacurso_heatmap/viewheader}}
@@ -77,13 +118,13 @@
             {{! Legends above the views, so a long course map never pushes them out of sight. The map
                 legend first, so amd/src/filters.js finds its unit first. styles.css shows each one
                 only with its own view. }}
-            <section class="local-datacurso-heatmap-legendbar" data-region="sidebar-legend" data-direction="{{legenddirection}}">
+            <div class="local-datacurso-heatmap-legendbar" data-region="sidebar-legend" data-direction="{{legenddirection}}">
                 {{> local_datacurso_heatmap/legend}}
                 <p class="local-datacurso-heatmap-legend-direction small mb-1" data-region="legend-direction"{{^legendworse}} hidden{{/legendworse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>
                 <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
-            </section>
+            </div>
             {{#calendar}}{{#available}}{{^suppressed}}
-            <section class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
+            <div class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
                 <div class="local-datacurso-heatmap-calendarlegend" data-region="calendar-toolbar">
                     <p class="small mb-1">
                         <span class="local-datacurso-heatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datacurso_heatmap{{/str}}</span>
@@ -92,7 +133,7 @@
                     {{> local_datacurso_heatmap/legend}}
                     <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
                 </div>
-            </section>
+            </div>
             {{/suppressed}}{{/available}}{{/calendar}}
 
             <div data-region="tabs">

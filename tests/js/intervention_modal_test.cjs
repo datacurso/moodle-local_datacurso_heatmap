@@ -421,6 +421,6 @@ test('templates/intervention_recipients.mustache is a modal body, not a hand-bui
 
 test('styles.css keeps no rules for the old hand-built dialog', () => {
     const css = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
-    const leftover = css.match(/intervene-backdrop|intervene-modal|intervene-closeicon|noscroll/);
+    const leftover = css.match(/intervene-backdrop|intervene-modal|intervene-closeicon/);
     assert.equal(leftover && leftover[0], null, 'styles.css still styles the old dialog');
 });

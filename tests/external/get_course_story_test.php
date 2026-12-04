@@ -139,8 +139,10 @@ final class get_course_story_test extends \externallib_advanced_testcase {
         make_writable_directory($dir);
         file_put_contents($dir . '/langconfig.php', "<?php\n\$string['thislanguage'] = 'Español';\n"
             . "\$string['thislanguageint'] = 'Spanish';\n\$string['parentlanguage'] = '';\n");
-        copy($CFG->dirroot . '/local/datacurso_heatmap/lang/es/local_datacurso_heatmap.php',
-            $dir . '/local_datacurso_heatmap.php');
+        copy(
+            $CFG->dirroot . '/local/datacurso_heatmap/lang/es/local_datacurso_heatmap.php',
+            $dir . '/local_datacurso_heatmap.php'
+        );
         get_string_manager()->reset_caches(true);
     }
 
