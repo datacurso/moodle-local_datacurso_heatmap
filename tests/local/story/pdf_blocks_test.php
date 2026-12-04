@@ -135,6 +135,7 @@ final class pdf_blocks_test extends \advanced_testcase {
      * @param float $margin Margin in mm.
      * @param float $width Printable width in mm.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('canvas_provider')]
     public function test_each_canvas_has_its_measures(string $factory, string $orientation, float $margin, float $width): void {
         $canvas = pdf_canvas::$factory();
 
@@ -153,6 +154,7 @@ final class pdf_blocks_test extends \advanced_testcase {
      * @param float $margin Margin in mm.
      * @param float $width Printable width in mm.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('canvas_provider')]
     public function test_every_block_fits_the_width_of_its_canvas(
         string $factory,
         string $orientation,
