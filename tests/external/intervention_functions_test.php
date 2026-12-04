@@ -116,8 +116,9 @@ final class intervention_functions_test extends \advanced_testcase {
             'courseid' => (int) $this->course->id,
             'cmid' => (int) $this->activity->cmid,
             'criterion' => 'notviewed',
-            'from' => userdate(time() - DAYSECS, '%Y-%m-%d'),
-            'to' => userdate(time(), '%Y-%m-%d'),
+            // Zero-padded ISO dates: the fourth argument keeps userdate() from dropping the leading zero of the day.
+            'from' => userdate(time() - DAYSECS, '%Y-%m-%d', 99, false),
+            'to' => userdate(time(), '%Y-%m-%d', 99, false),
         ];
     }
 

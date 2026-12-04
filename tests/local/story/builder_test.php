@@ -92,8 +92,9 @@ final class builder_test extends \advanced_testcase {
         $this->assertSame([100, 17, 0], array_column($story['activities'], 'reachpct'));
         $this->assertSame([6, 2, 1], array_column($story['activities'], 'level'));
         $this->assertSame(10, $story['days']);
-        $this->assertSame(userdate($start, '%Y-%m-%d'), $story['from']);
-        $this->assertSame(userdate($end - 1, '%Y-%m-%d'), $story['to']);
+        // Zero-padded ISO dates: the fourth argument keeps userdate() from dropping the leading zero of the day.
+        $this->assertSame(userdate($start, '%Y-%m-%d', 99, false), $story['from']);
+        $this->assertSame(userdate($end - 1, '%Y-%m-%d', 99, false), $story['to']);
         $this->assertSame('', $story['groupname']);
     }
 
@@ -273,6 +274,8 @@ final class builder_test extends \advanced_testcase {
     }
 
     public function test_trend_lists_each_day_and_the_busiest_one(): void {
+        // Daily rows are UTC days: in UTC the last day of the period lines up with today's row at any hour.
+        $this->setTimezone('UTC');
         $data = $this->course();
         $this->setUser($data['teacher']);
         [$start, $end] = $this->last_days(10);
