@@ -78,6 +78,7 @@ final class get_course_story extends external_api {
         }
         $context = \context_course::instance($params['courseid']);
         self::validate_context($context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         $filters = ['from' => $params['from'], 'to' => $params['to'], 'groupid' => $params['groupid']];
         return story_tool::run($params['courseid'], $filters, $params['format']);
     }

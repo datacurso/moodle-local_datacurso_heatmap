@@ -70,6 +70,7 @@ final class get_findings extends external_api {
         ]);
         $context = \context_course::instance($params['courseid']);
         self::validate_context($context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         $filters = [
             'from' => $params['from'], 'to' => $params['to'], 'groupid' => $params['groupid'],
             'cohort' => $params['cohort'],

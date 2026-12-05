@@ -79,6 +79,7 @@ final class compare_periods extends external_api {
         ]);
         $context = \context_course::instance($params['courseid']);
         self::validate_context($context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         $filters = [
             'from' => $params['from'], 'to' => $params['to'], 'comparefrom' => $params['comparefrom'],
             'compareto' => $params['compareto'], 'groupid' => $params['groupid'], 'cohort' => $params['cohort'],

@@ -65,7 +65,9 @@ final class request_refresh extends external_api {
      */
     private static function queue(int $courseid): array {
         $params = self::validate_parameters(self::execute_parameters(), ['courseid' => $courseid]);
-        self::validate_context(\context_course::instance($params['courseid']));
+        $context = \context_course::instance($params['courseid']);
+        self::validate_context($context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         return refresh::request($params['courseid']);
     }
 

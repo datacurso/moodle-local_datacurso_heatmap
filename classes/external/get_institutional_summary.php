@@ -58,6 +58,7 @@ final class get_institutional_summary extends external_api {
             $context = \context_coursecat::instance($params['categoryid']);
         }
         self::validate_context($context);
+        require_capability(\local_datacurso_heatmap\local\institutional\rollup::CAPABILITY, $context);
         return report_tools::institutional_summary($params['categoryid'], $params['status']);
     }
 
