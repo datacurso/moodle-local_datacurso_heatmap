@@ -281,4 +281,26 @@ final class report_functions_test extends \externallib_advanced_testcase {
             $this->assertContains($expected, $foundnames, $query);
         }
     }
+
+    public function test_institutional_summary_of_a_missing_category_looks_like_a_forbidden_one(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('aiinstitutionalenabled', 1, 'local_datacurso_heatmap');
+        $hidden = $this->getDataGenerator()->create_category(['visible' => 0]);
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course_categories}') + 1000;
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $outcomes = [];
+        foreach ([(int) $hidden->id, $missing] as $categoryid) {
+            try {
+                get_institutional_summary::execute($categoryid);
+                $this->fail("Category $categoryid must be refused");
+            } catch (\moodle_exception $exception) {
+                $outcomes[] = [get_class($exception), $exception->errorcode, $exception->getMessage()];
+            }
+        }
+
+        $this->assertSame($outcomes[0], $outcomes[1]);
+        $this->assertSame('nopermissions', $outcomes[1][1]);
+    }
 }

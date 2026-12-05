@@ -54,11 +54,20 @@ final class get_institutional_summary extends external_api {
     public static function execute(int $categoryid = 0, string $status = ''): array {
         $params = self::validate_parameters(self::execute_parameters(), ['categoryid' => $categoryid, 'status' => $status]);
         $context = \context_system::instance();
+        $rollupcapability = \local_datacurso_heatmap\local\institutional\rollup::CAPABILITY;
         if ($params['categoryid'] > 0) {
-            $context = \context_coursecat::instance($params['categoryid']);
+            // A missing category is refused like a real one without permission, never with a
+            // database error that would reveal which ids exist.
+            $categorycontext = \context_coursecat::instance($params['categoryid'], IGNORE_MISSING);
+            if ($categorycontext === false) {
+                self::validate_context($context);
+                require_capability($rollupcapability, $context);
+            } else {
+                $context = $categorycontext;
+            }
         }
         self::validate_context($context);
-        require_capability(\local_datacurso_heatmap\local\institutional\rollup::CAPABILITY, $context);
+        require_capability($rollupcapability, $context);
         return report_tools::institutional_summary($params['categoryid'], $params['status']);
     }
 

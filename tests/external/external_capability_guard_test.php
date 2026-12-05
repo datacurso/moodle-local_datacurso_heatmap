@@ -48,8 +48,7 @@ final class external_capability_guard_test extends \advanced_testcase {
         $rows['get_intervention_recipients'] = ['get_intervention_recipients', "'local/datacurso_heatmap:intervene'"];
         $rows['send_intervention'] = ['send_intervention', "'local/datacurso_heatmap:intervene'"];
         $rows['save_visits'] = ['save_visits', "'local/datacurso_heatmap:track'"];
-        $rollup = '\\local_datacurso_heatmap\\local\\institutional\\rollup::CAPABILITY';
-        $rows['get_institutional_summary'] = ['get_institutional_summary', $rollup];
+        $rows['get_institutional_summary'] = ['get_institutional_summary', '$rollupcapability'];
         return $rows;
     }
 
