@@ -18,9 +18,11 @@ namespace local_datacurso_heatmap\output;
 
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\cohorts;
+use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\course_map;
 use local_datacurso_heatmap\local\intervention;
 use local_datacurso_heatmap\local\names;
+use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
@@ -49,41 +51,15 @@ final class report_page implements \renderable, \templatable {
      * now (the map used to clamp at 5 buckets, ColorBrewer YlOrRd, with the calendar alone at 6 --
      * see this constant's own git history for that prior split): bucket 1 is ALWAYS a genuine
      * recorded zero for both visualizations (never "no data at all", which each caller renders as
-     * its own separate hatched "sin datos" pattern), buckets 2-6 are non-zero, in ascending order.
+     * its own separate hatched "no data" pattern), buckets 2-6 are non-zero, in ascending order.
      */
     private const LEVEL_BUCKETS = 6;
 
     /**
-     * @var array<string, float[]> Same colour = same
-     * meaning regardless of the dates, with a zero-anchored bucket 1:
-     * FIXED, absolute ascending bounds separating buckets 2-6 (bucket 1 is the singleton "exactly
-     * zero" case, handled directly in {@see self::metric_fixed_bucket()} before this table is ever
-     * consulted -- it holds no bound of its own), one list per metric, in that metric's own natural
-     * unit -- never relative to the current date range's own observed maximum. `alcance`/`scroll`
-     * are already 0-100 percentages; `tiempo`'s bounds are MINUTES ({@see self::metric_value()}'s
-     * own raw value is seconds, converted in {@see self::metric_fixed_bucket()}); `frustracion`'s
-     * are frustration events per CONTRIBUTING student (never a raw class-wide total,
-     * {@see self::metric_value()}'s own `frustracion` branch). These are the single source of
-     * truth for a metric's colour scale: the server-rendered markup, the JSON island's
-     * `metricswatchlabels` (map.js's client-side legend update on a metric switch) and the legend
-     * swatches below all derive from this same table.
-     *
-     * Bucketing convention (half-open intervals, documented once here rather than re-derived per
-     * caller): for domain value v and this metric's own bounds [b1, b2, b3, b4] --
-     *   bucket 1: v == 0 (exact zero, a real recorded value, never "no data")
-     *   bucket 2: 0 < v < b1
-     *   bucket 3: b1 <= v < b2
-     *   bucket 4: b2 <= v < b3
-     *   bucket 5: b3 <= v < b4
-     *   bucket 6: v >= b4
-     * Every non-negative value therefore lands in exactly one bucket, with no gap or overlap.
+     * @var array<string, float[]> Fixed colour-scale bounds per metric, shared with the institutional
+     * view and the downloads ({@see heat_scale::THRESHOLDS}, which documents the bucketing).
      */
-    private const METRIC_THRESHOLDS = [
-        'alcance' => [20.0, 40.0, 60.0, 80.0],
-        'scroll' => [20.0, 40.0, 60.0, 80.0],
-        'tiempo' => [5.0, 15.0, 30.0, 60.0],
-        'frustracion' => [0.5, 1.0, 2.0, 4.0],
-    ];
+    private const METRIC_THRESHOLDS = heat_scale::THRESHOLDS;
 
     /** @var \stdClass Course record. */
     private \stdClass $course;
@@ -97,7 +73,7 @@ final class report_page implements \renderable, \templatable {
     /** @var int Selected group id. */
     private int $groupid;
 
-    /** @var array Extra template values (dates, groups, sesskey, urls, ai analysis, ...). */
+    /** @var array Extra template values (dates, groups, sesskey, urls, ...). */
     private array $extra;
 
     /**
@@ -111,7 +87,7 @@ final class report_page implements \renderable, \templatable {
      */
     public function __construct(\stdClass $course, string $metric, string $cohort, int $groupid, array $extra) {
         $this->course = $course;
-        $this->metric = in_array($metric, self::CORE_METRICS, true) ? $metric : self::CORE_METRICS[0];
+        $this->metric = in_array($metric, [...self::CORE_METRICS, 'frustracion'], true) ? $metric : self::CORE_METRICS[0];
         $this->cohort = in_array($cohort, ['all', 'high', 'risk'], true) ? $cohort : 'all';
         $this->groupid = $groupid;
         $this->extra = $extra;
@@ -190,7 +166,8 @@ final class report_page implements \renderable, \templatable {
      * The course-map tab's own context: the map tree with heat values per metric, the legend,
      * the metric/cohort selectors and the `dchm-data` JSON island, plus the map's own
      * "Calculando…" (`mappending`) and no-access (`mapnoaccess`) states and its filters row with
-     * `exportdisabled` set while either applies.
+     * `exportdisabled` set while either applies, and the `story` entry (map form id and disabled
+     * state) that every tab's download menu uses for the course story.
      *
      * Security (report-export change): with `$extra['mapnoaccess']` set (view_state::group_empty()),
      * NOTHING is fetched -- no matrix, no cohort metadata -- and the map renders empty. Without the
@@ -295,12 +272,28 @@ final class report_page implements \renderable, \templatable {
             && !$cohortbuckets['high']['suppressed']
             && !$cohortbuckets['risk']['suppressed'];
 
-        // Before/after trend per cm (only present when a comparison was actually requested,
-        // {@see \local_datacurso_heatmap\local\report::compare()}'s own `rows` are keyed by cmid).
-        $rawcompare = $this->extra['rawcompare'] ?? null;
-        $comparerows = ($rawcompare !== null && !$rawcompare['before']['suppressed'] && !$rawcompare['after']['suppressed'])
-            ? $rawcompare['rows']
-            : [];
+        // Panel trend per cm: the map period against the period of equal length right before it,
+        // with the map's own group and grade level (never the Before / after tab's periods).
+        // report::compare() counts a period without data as 0 %, so the panel only reads a delta
+        // as a trend when both periods have data ({@see self::detail_trend()}).
+        $comparerows = [];
+        $bothperiods = false;
+        if ($mappending === null && !$mapnoaccess && !$suppressed) {
+            try {
+                $compared = report::compare(
+                    $this->course,
+                    report::previous_period($start, $end),
+                    ['start' => $start, 'end' => $end],
+                    $this->groupid,
+                    $this->cohort
+                );
+                $comparerows = $compared['rows'];
+                $bothperiods = self::period_has_data($compared['before']) && self::period_has_data($compared['after']);
+            } catch (snapshot_pending $exception) {
+                // The trend is optional: without the previous period the panel shows none.
+                $comparerows = [];
+            }
+        }
 
         // Related findings per cm (raw structs, not yet localized-and-shaped by
         // {@see self::export_findings()} below -- `text` is already plain, localized output either
@@ -354,7 +347,9 @@ final class report_page implements \renderable, \templatable {
                     $highmatrix,
                     $riskmatrix,
                     $cohortcompareavailable,
+                    (bool) $cohortbuckets['available'],
                     $comparerows[$cmid] ?? null,
+                    $bothperiods,
                     $findingsbycmid[$cmid] ?? [],
                     // Intervention fields only ever apply to a real activity: never the course page
                     // or a section-level rollup, see export_detail()'s own docblock for why
@@ -363,6 +358,7 @@ final class report_page implements \renderable, \templatable {
                     $interventionhistorybycmid[$cmid] ?? [],
                     $nextallowedbycmid[$cmid] ?? 0
                 );
+                $exported['detail'] += $this->export_chapters($cmid, $matrix['metrics'][$cmid] ?? null);
                 $cms[$cmid] = $exported;
             }
         }
@@ -424,6 +420,8 @@ final class report_page implements \renderable, \templatable {
             'cohortneedsupdate' => $cohortsdata['needsupdate'],
             'suppressedmessage' => get_string('suppressedcohort', 'local_datacurso_heatmap', config::min_cohort_size()),
             'legendunit' => get_string('unitlabel:' . $this->metric, 'local_datacurso_heatmap'),
+            'legenddirection' => self::metric_direction($this->metric),
+            'legendworse' => self::metric_direction($this->metric) === 'worse',
             // This value is rendered straight into an inline <script> block by the mustache
             // template (never HTML-escaped the way a normal Mustache {{ }} variable would be), so
             // it must be safe to sit inside `<script>...</script>` on its own: JSON_HEX_TAG/AMP stop
@@ -439,58 +437,24 @@ final class report_page implements \renderable, \templatable {
                 'metricoptions' => $metricoptions,
                 'population' => $population,
                 'suppressed' => $suppressed,
-                'labels' => ['nodata' => get_string('nodata', 'local_datacurso_heatmap')],
-                'metriclabels' => array_combine($metricoptions, array_map(
-                    fn($name) => get_string('metric:' . $name, 'local_datacurso_heatmap'),
+                // The legend scale of every offered metric and its number of swatches: on a
+                // client-side metric switch, amd/src/map.js loads that scale's swatch labels
+                // (legend:<scale>:<bucket>) through core/str, the same strings
+                // {@see self::legend_swatches()} renders for the first paint.
+                'metriclegendtypes' => array_combine($metricoptions, array_map(
+                    fn($name) => self::legend_type($name),
                     $metricoptions
                 )),
-                'metricunits' => array_combine($metricoptions, array_map(
-                    fn($name) => get_string('unitlabel:' . $name, 'local_datacurso_heatmap'),
+                'legendbuckets' => self::LEVEL_BUCKETS,
+                // The colour scale of each metric, so a client-side switch repaints the map and the
+                // legend with the scale of the new metric.
+                'metricdirections' => array_combine($metricoptions, array_map(
+                    fn($name) => self::metric_direction($name),
                     $metricoptions
                 )),
-                // The fixed swatch labels for EVERY offered metric, keyed by
-                // metric name, so amd/src/map.js can update the sidebar legend's own visible
-                // numeric labels on a client-side metric switch (spec: "same colour = same
-                // meaning" -- switching metric changes what a bucket MEANS, so the legend's own
-                // labels must switch too, not just the unit caption {@see self::legend_swatches()}
-                // is this same table's other consumer, for the server-rendered first paint).
-                'metricswatchlabels' => array_combine($metricoptions, array_map(
-                    fn($name) => array_column(self::legend_swatches($name), 'rangelabel'),
-                    $metricoptions
-                )),
-                // Localized labels amd/src/detail_panel.js needs
-                // to build the metric-card grid and cohort bars client-side, without embedding raw
-                // string ids into the JS module itself. `reachsub` carries literal `{reach}`/
-                // `{population}` placeholders the JS replaces itself (this island already goes
-                // through get_string() server-side; a real Moodle $a object cannot cross into a
-                // pre-built client-side template the same way, so simple placeholders are used
-                // here instead).
-                'detailstrings' => [
-                    'reachlabel' => get_string('detail:reachlabel', 'local_datacurso_heatmap'),
-                    'reachsub' => get_string('detail:reachsub', 'local_datacurso_heatmap', (object) [
-                        'reach' => '{reach}', 'population' => '{population}',
-                    ]),
-                    'avgtimelabel' => get_string('detail:avgtimelabel', 'local_datacurso_heatmap'),
-                    'avgtimesub' => get_string('detail:avgtimesub', 'local_datacurso_heatmap'),
-                    'scrolllabel' => get_string('detail:scrolllabel', 'local_datacurso_heatmap'),
-                    'scrollnodata' => get_string('detail:scrollnodata', 'local_datacurso_heatmap'),
-                    'frustrationlabel' => get_string('detail:frustrationlabel', 'local_datacurso_heatmap'),
-                    'cohortreachlabel' => get_string('detail:cohortreachlabel', 'local_datacurso_heatmap'),
-                    'cohorthigh' => get_string('cohort:high', 'local_datacurso_heatmap'),
-                    'cohortrisk' => get_string('cohort:risk', 'local_datacurso_heatmap'),
-                    // The "N activities not yet visited" callout a SECTION's own detail
-                    // view shows (amd/src/detail_panel.js's `openSection()`), parallel to the
-                    // per-cm `notyettext`/`hasnotyettext` pair above but counted across a whole
-                    // section's activities instead of one activity's own population.
-                    'sectionnotyet' => get_string('detail:sectionnotyet', 'local_datacurso_heatmap', '{count}'),
-                    'sectionactivitiesheading' => get_string('detail:sectionactivitiesheading', 'local_datacurso_heatmap'),
-                    'intervenesent' => get_string('intervention:sentbutton', 'local_datacurso_heatmap'),
-                    'periodnote' => $periodnote,
-                ],
                 // Request context for the intervention modal: the map tab's OWN group/date
                 // selection -- view.php's own `$template['from']`/`['to']` ARE the map
-                // tab's resolved dates (its own comment: "the sidebar's own AI-analysis mini-form
-                // still posts the MAP tab's own from/to/groupid"); `mapfrom`/`mapto` are a
+                // tab's resolved dates; `mapfrom`/`mapto` are a
                 // DIFFERENT, per-tab-filter-form concept nested inside `$mapfilters`, not a
                 // top-level key on $this->extra (confirmed via the required live render_view.php
                 // smoke test -- the first version of this code silently read an undefined key).
@@ -500,40 +464,13 @@ final class report_page implements \renderable, \templatable {
                 'reqcontext' => [
                     'courseid' => $this->course->id,
                     'groupid' => $this->groupid,
+                    'cohort' => $this->cohort,
                     'from' => $this->extra['from'] ?? '',
                     'to' => $this->extra['to'] ?? '',
-                    'sesskey' => sesskey(),
                     'canintervene' => $canintervene,
-                    'getrecipientsurl' => (new \moodle_url('/local/datacurso_heatmap/ajax/get_recipients.php'))->out(false),
-                    'sendinterventionurl' => (new \moodle_url('/local/datacurso_heatmap/ajax/send_intervention.php'))->out(false),
+                    // Recipient limit of one send, for the follow-up dialog's "too many recipients" message.
+                    'maxrecipients' => config::intervention_max_recipients(),
                 ],
-                // Localized strings for amd/src/intervention_modal.js (never computed when the
-                // viewer cannot intervene at all -- same "empty when not applicable" convention as
-                // `detailstrings` above, kept small here since the modal is the only consumer).
-                'interventionstrings' => $canintervene ? [
-                    'modaltitle' => get_string('intervention:modaltitle', 'local_datacurso_heatmap'),
-                    'recipientsheading' => get_string('intervention:recipientsheading', 'local_datacurso_heatmap'),
-                    'selectall' => get_string('intervention:selectall', 'local_datacurso_heatmap'),
-                    'subjectlabel' => get_string('intervention:subjectlabel', 'local_datacurso_heatmap'),
-                    'bodylabel' => get_string('intervention:bodylabel', 'local_datacurso_heatmap'),
-                    'sendaction' => get_string('intervention:sendaction', 'local_datacurso_heatmap'),
-                    'loading' => get_string('intervention:loading', 'local_datacurso_heatmap'),
-                    'loaderror' => get_string('intervention:loaderror', 'local_datacurso_heatmap'),
-                    'norecipients' => get_string('intervention:norecipients', 'local_datacurso_heatmap'),
-                    'sending' => get_string('intervention:sending', 'local_datacurso_heatmap'),
-                    'sentsuccess' => get_string('intervention:sentsuccess', 'local_datacurso_heatmap', '{count}'),
-                    'senderror' => get_string('intervention:senderror', 'local_datacurso_heatmap'),
-                    'interventioncooldown' => get_string('intervention:errorcooldown', 'local_datacurso_heatmap'),
-                    'toomanyinterventionstoday' => get_string('intervention:errortoomanytoday', 'local_datacurso_heatmap'),
-                    'toomanyinterventionrecipients' => get_string(
-                        'intervention:errortoomanyrecipients',
-                        'local_datacurso_heatmap',
-                        config::intervention_max_recipients()
-                    ),
-                    'nointerventionrecipients' => get_string('intervention:errornorecipients', 'local_datacurso_heatmap'),
-                    'invalidinterventionmessage' => get_string('invalidinterventionmessage', 'local_datacurso_heatmap'),
-                    'interventionmessagetoolong' => get_string('intervention:errortoolong', 'local_datacurso_heatmap'),
-                ] : [],
                 // This island is embedded inside a literal <script> tag: JSON_HEX_TAG/JSON_HEX_AMP
                 // stop a teacher-chosen activity/section name containing "</script>" or "&" from
                 // breaking out of the script context, regardless of its `type` attribute.
@@ -558,6 +495,12 @@ final class report_page implements \renderable, \templatable {
             $mapfilters = $this->extra['mapfilters'];
             $mapfilters['exportdisabled'] = !empty($mapfilters['exportdisabled']) || $mappending !== null || $mapnoaccess;
             $context['mapfilters'] = $mapfilters;
+            // Task 3219: every tab's "Download" menu offers the course story, which always submits
+            // the map's own form (story.php reads only the map's dates and group).
+            $context['story'] = [
+                'formid' => $mapfilters['formid'] ?? '',
+                'disabled' => $mapfilters['exportdisabled'],
+            ];
         }
         return $context;
     }
@@ -586,16 +529,17 @@ final class report_page implements \renderable, \templatable {
         $context['findings'] = $this->export_findings($rawfindings, $modinfo);
         $context['hasfindings'] = (bool) $context['findings'];
         $context['trendfindings'] = $this->export_findings($rawtrendfindings, $modinfo);
-        // The tab badge counts every card the tab shows, the before/after trend cards included.
-        $context['findingscount'] = count($context['findings']) + count($context['trendfindings']);
+        // The tab badge counts the findings of the chosen period only: the before / after trends
+        // compare two other periods and are listed apart.
+        $context['findingscount'] = count($context['findings']);
         $context['hastrendfindings'] = (bool) $context['trendfindings'];
         // Cards grouped by severity into three named sections plus a fourth for the before/after
         // trend cards, each rendered with
         // the SAME card markup (templates/findings.mustache now has one loop, not two near-
         // duplicate `<ul>` blocks). A group with zero cards is simply never added here (never
         // rendered-but-empty in the template): findings.mustache's own `hasfindingsgroups` mirrors
-        // `hasfindings` for the whole-tab empty state. report.mustache's tab badge shows
-        // `findingscount` whenever `hasfindingsgroups` is true, so trend-only tabs get one too.
+        // `hasfindings` for the whole-tab empty state. the report's side menu badge shows
+        // `findingscount` only when the period has findings (`hasfindings`).
         $findingsgroups = [];
         $severitygroups = ['high' => 'finding:group:high', 'warn' => 'finding:group:warn', 'info' => 'finding:group:info'];
         foreach ($severitygroups as $severity => $stringkey) {
@@ -608,6 +552,7 @@ final class report_page implements \renderable, \templatable {
                     'key' => $severity,
                     'heading' => get_string($stringkey, 'local_datacurso_heatmap'),
                     'count' => count($groupfindings),
+                    'note' => '',
                     'findings' => $groupfindings,
                 ];
             }
@@ -617,6 +562,8 @@ final class report_page implements \renderable, \templatable {
                 'key' => 'trend',
                 'heading' => get_string('finding:trendheading', 'local_datacurso_heatmap'),
                 'count' => count($context['trendfindings']),
+                // Trend cards follow the Before / after tab's two periods, never this tab's own.
+                'note' => get_string('finding:trendnote', 'local_datacurso_heatmap'),
                 'findings' => $context['trendfindings'],
             ];
         }
@@ -639,6 +586,17 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * Whether the comparison table opens sorted largest gain first: the sort the compare tab's
+     * export form carries ({@see filters_context}, `cmpsort`), so the table and the download
+     * always match.
+     *
+     * @return bool
+     */
+    private function compare_descending(): bool {
+        return ($this->extra['cmpfilters']['cmpsort'] ?? '') === 'desc';
+    }
+
+    /**
      * The compare tab's own before/after context.
      *
      * @param ?array $raw {@see \local_datacurso_heatmap\local\report::compare()} result, or null.
@@ -658,6 +616,31 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * The data age the status card shows: the age of the oldest prepared view served this request,
+     * or, when none was served, the time since the last aggregation ("unknown" before the first).
+     * The page and the downloads both use it, so they always say the same.
+     *
+     * @return string
+     */
+    public static function freshness_text(): string {
+        $fresh = self::snapshot_freshness();
+        return !empty($fresh['freshnesstext']) ? $fresh['freshnesstext'] : self::fallback_freshness_text();
+    }
+
+    /**
+     * The data age from the last aggregation alone, for when no prepared view was served ("unknown"
+     * before the first aggregation).
+     *
+     * @return string
+     */
+    public static function fallback_freshness_text(): string {
+        $lastrun = (int) state::get('lastrun', 0);
+        return $lastrun
+            ? get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $lastrun))
+            : get_string('freshnessunknown', 'local_datacurso_heatmap');
+    }
+
+    /**
      * The teacher-facing consent-exclusion indicator: "N estudiantes no incluidos (privacidad)", or
      * "menos de K" instead of an exact count when the excluded count is small enough that naming
      * it, alongside the visible population, could let a teacher infer who specifically is
@@ -670,14 +653,16 @@ final class report_page implements \renderable, \templatable {
      *
      * @param int $courseid Course id.
      * @param int $groupid Resolved group id for this tab (0 = whole course).
-     * @return ?array{text: string, emptyreport: bool} Null, or the ready-to-render note text, which
-     *      names the cause for the configured mode, and whether the remaining students are fewer
-     *      than the minimum group size (the report shows no figures because of consent).
+     * @return ?array{text: string, emptyreport: bool, emptytext: ?string} Null, or the ready-to-render
+     *      note text, which names the cause for the configured mode, whether the remaining students
+     *      are fewer than the minimum group size (the report shows no figures because of consent)
+     *      and, in that case, the explanation shown under the filters of every tab.
      */
     public static function privacy_note(int $courseid, int $groupid): ?array {
         if (
             !class_exists(\local_datacurso_heatmap\local\consent::class)
                 || !\local_datacurso_heatmap\local\consent::is_active()
+                || !\local_datacurso_heatmap\local\consent::applies_to($courseid)
         ) {
             return null;
         }
@@ -687,11 +672,21 @@ final class report_page implements \renderable, \templatable {
         }
         $mincohort = config::min_cohort_size();
         $mode = \local_datacurso_heatmap\local\consent::mode() === 'objection' ? 'objection' : 'required';
-        $text = $excluded < $mincohort
-            ? get_string('privacy:excluded:' . $mode . ':few', 'local_datacurso_heatmap', $mincohort)
-            : get_string('privacy:excluded:' . $mode, 'local_datacurso_heatmap', $excluded);
+        if ($excluded < $mincohort) {
+            $text = get_string('privacy:excluded:' . $mode . ':few', 'local_datacurso_heatmap', $mincohort);
+        } else if ($excluded === 1) {
+            $text = get_string('privacy:excluded:' . $mode . ':one', 'local_datacurso_heatmap');
+        } else {
+            $text = get_string('privacy:excluded:' . $mode, 'local_datacurso_heatmap', $excluded);
+        }
         $remaining = count(\local_datacurso_heatmap\local\population::trackable_userids($courseid, $groupid));
-        return ['text' => $text, 'emptyreport' => $remaining < $mincohort];
+        $emptyreport = $remaining < $mincohort;
+        return [
+            'text' => $text,
+            'emptyreport' => $emptyreport,
+            // Every tab explains under its filters why it shows no figures, not only the map.
+            'emptytext' => $emptyreport ? get_string('consent:emptyreport', 'local_datacurso_heatmap') : null,
+        ];
     }
 
     /**
@@ -997,7 +992,9 @@ final class report_page implements \renderable, \templatable {
                     'display' => $display,
                 ];
             }, $row['cells']);
-            $rows[] = ['dayname' => $daylabel, 'cells' => $cells];
+            // The Y-m-d date rides along for the Excel download (a real date cell); the template
+            // ignores it.
+            $rows[] = ['dayname' => $daylabel, 'date' => $row['date'], 'cells' => $cells];
         }
         return $rows;
     }
@@ -1077,12 +1074,16 @@ final class report_page implements \renderable, \templatable {
                 $afterseconds = (float) ($row['after']['seconds'] ?? 0);
                 $beforetimereach = (int) ($row['before']['timereach'] ?? 0);
                 $aftertimereach = (int) ($row['after']['timereach'] ?? 0);
+                // Each row shows the same measure as the indicator above it: the average per
+                // student the tracker measured, never the total of the whole period.
+                $beforeavg = $beforetimereach > 0 ? $beforeseconds / $beforetimereach : 0.0;
+                $afteravg = $aftertimereach > 0 ? $afterseconds / $aftertimereach : 0.0;
                 if ($beforetimereach > 0) {
-                    $timebeforesum += $beforeseconds / $beforetimereach;
+                    $timebeforesum += $beforeavg;
                     $timebeforecount++;
                 }
                 if ($aftertimereach > 0) {
-                    $timeaftersum += $afterseconds / $aftertimereach;
+                    $timeaftersum += $afteravg;
                     $timeaftercount++;
                 }
 
@@ -1103,15 +1104,23 @@ final class report_page implements \renderable, \templatable {
                     'hassectionname' => $sectionname !== null && $sectionname !== '',
                     'beforeviews' => (int) ($row['before']['views'] ?? 0),
                     'afterviews' => (int) ($row['after']['views'] ?? 0),
-                    'beforeseconds' => report::format_duration((int) round($row['before']['seconds'] ?? 0)),
-                    'afterseconds' => report::format_duration((int) round($row['after']['seconds'] ?? 0)),
+                    // No student with measured time (a link, a file): "—" like the map, never "0 minutes".
+                    'beforeseconds' => $beforetimereach > 0 ? report::format_duration((int) round($beforeavg)) : '—',
+                    'afterseconds' => $aftertimereach > 0 ? report::format_duration((int) round($afteravg)) : '—',
+                    'beforeavgseconds' => (float) round($beforeavg),
+                    'afteravgseconds' => (float) round($afteravg),
                     'beforereachpct' => $beforereachpct,
                     'afterreachpct' => $afterreachpct,
                     'deltareachpp' => $deltapp,
                 ] + $change;
             }
-            // Largest drop first.
-            usort($rows, fn(array $a, array $b): int => $a['deltareachpp'] <=> $b['deltareachpp'] ?: $a['cmid'] <=> $b['cmid']);
+            // Largest drop first, unless the teacher sorted the table the other way before the page
+            // reloaded: the table opens in the same sort the download uses.
+            $descending = $this->compare_descending();
+            usort($rows, function (array $a, array $b) use ($descending): int {
+                $delta = $a['deltareachpp'] <=> $b['deltareachpp'];
+                return ($descending ? -$delta : $delta) ?: $a['cmid'] <=> $b['cmid'];
+            });
         }
 
         $rowcount = count($rows);
@@ -1127,6 +1136,8 @@ final class report_page implements \renderable, \templatable {
                 : '',
             'rows' => $rows,
             'hasrows' => (bool) $rows,
+            // The direction applied to the rows, for the sortable header's aria-sort.
+            'sortdirection' => $this->compare_descending() ? 'descending' : 'ascending',
             'beforepopulation' => $beforepopulation,
             'afterpopulation' => $afterpopulation,
             'kpi' => [
@@ -1135,6 +1146,9 @@ final class report_page implements \renderable, \templatable {
                 'avgreachchange' => self::reach_change((float) $avgreachbefore, (float) $avgreachafter),
                 'avgtimebefore' => report::format_duration($avgtimebefore),
                 'avgtimeafter' => report::format_duration($avgtimeafter),
+                // The same averages in seconds, for the PDF's compact figure and its reading.
+                'avgtimebeforesecs' => $avgtimebefore,
+                'avgtimeaftersecs' => $avgtimeafter,
                 'bigdropcount' => $bigdropcount,
             ],
         ];
@@ -1151,9 +1165,9 @@ final class report_page implements \renderable, \templatable {
     private static function reach_change(float $before, float $after): array {
         $points = (int) round($after - $before);
         $signed = fn(int $value): string => $value > 0 ? '+' . $value : ($value < 0 ? '−' . abs($value) : '0');
-        $a = (object) ['before' => (int) round($before), 'after' => (int) round($after), 'points' => $signed($points)];
+        $a = (object) ['before' => percent::format($before), 'after' => percent::format($after), 'points' => $signed($points)];
         if ($before > 0) {
-            $a->relative = $signed((int) round(($after - $before) / $before * 100));
+            $a->relative = percent::signed(($after - $before) / $before * 100);
             $display = get_string('compare:change', 'local_datacurso_heatmap', $a);
         } else {
             $display = get_string('compare:changenorelative', 'local_datacurso_heatmap', $a);
@@ -1310,19 +1324,35 @@ final class report_page implements \renderable, \templatable {
      * @return int Bucket, 1 (exact zero) to {@see self::LEVEL_BUCKETS} (darkest/warmest = deep orange).
      */
     private static function metric_fixed_bucket(string $metricname, float $rawvalue): int {
-        $domainvalue = $metricname === 'tiempo' ? $rawvalue / 60 : $rawvalue;
-        if ($domainvalue <= 0.0) {
-            return 1;
+        return heat_scale::bucket($metricname, $rawvalue);
+    }
+
+    /**
+     * The reading direction of a metric's colour scale: on Frustration more colour means a worse
+     * result, so it gets its own scale; on the other metrics more colour means more of a good thing.
+     *
+     * @param string $metricname Metric name.
+     * @return string 'worse' or 'better'.
+     */
+    private static function metric_direction(string $metricname): string {
+        return $metricname === 'frustracion' ? 'worse' : 'better';
+    }
+
+    /**
+     * The legend scale of a metric: the middle part of its swatch label strings
+     * (`legend:<scale>:<bucket>`).
+     *
+     * @param string $metricname Metric name.
+     * @return string 'minutes', 'frustration' or 'percent'.
+     */
+    private static function legend_type(string $metricname): string {
+        if ($metricname === 'tiempo') {
+            return 'minutes';
         }
-        $bounds = self::METRIC_THRESHOLDS[$metricname] ?? self::METRIC_THRESHOLDS['alcance'];
-        $bucket = 2;
-        foreach ($bounds as $bound) {
-            if ($domainvalue < $bound) {
-                break;
-            }
-            $bucket++;
+        if ($metricname === 'frustracion') {
+            return 'frustration';
         }
-        return max(1, min(self::LEVEL_BUCKETS, $bucket));
+        return 'percent';
     }
 
     /**
@@ -1337,19 +1367,7 @@ final class report_page implements \renderable, \templatable {
      * @return array{bucket: int, rangelabel: string}[]
      */
     private static function legend_swatches(string $metricname): array {
-        $type = match ($metricname) {
-            'tiempo' => 'minutes',
-            'frustracion' => 'frustration',
-            default => 'percent',
-        };
-        $swatches = [];
-        for ($bucket = 1; $bucket <= self::LEVEL_BUCKETS; $bucket++) {
-            $swatches[] = [
-                'bucket' => $bucket,
-                'rangelabel' => get_string("legend:{$type}:{$bucket}", 'local_datacurso_heatmap'),
-            ];
-        }
-        return $swatches;
+        return heat_scale::legend_swatches(self::legend_type($metricname));
     }
 
     /**
@@ -1357,7 +1375,7 @@ final class report_page implements \renderable, \templatable {
      * FIXED per course (bounds derive only from the course's own trackable population, never from
      * which dates are selected), so the same colour always means the same share of the class
      * regardless of the chosen range. Bucket 1 is a genuine recorded zero (never confused with "no
-     * data at all", which the calendar already renders as its own distinct "sin datos" pattern);
+     * data at all", which the calendar already renders as its own distinct "no data" pattern);
      * buckets 2-6 are the population shares (≤5%/≤10%/≤25%/≤50%/>50%), shown
      * here as the resulting ABSOLUTE headcounts (spec: "the legend shows the resulting absolute
      * numbers").
@@ -1451,6 +1469,62 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * Whether one period of {@see report::compare()} has data to compare: not hidden for privacy,
+     * with a population and at least one activity with figures.
+     *
+     * @param array $side The `before` or `after` side of a {@see report::compare()} result.
+     * @return bool True when the period has data.
+     */
+    public static function period_has_data(array $side): bool {
+        return empty($side['suppressed']) && (int) ($side['population'] ?? 0) > 0 && !empty($side['metrics']);
+    }
+
+    /**
+     * The detail panel's trend against the previous period. {@see report::compare()} counts a
+     * period without data as 0 %, so a delta only means something when both periods have data:
+     * otherwise the panel says there is nothing to compare with. A delta of 0 says nothing.
+     *
+     * @param ?array $comparerow This activity's {@see report::compare()} `rows[cmid]` entry, or
+     *      null when there is no comparison (still being prepared, hidden for privacy, or no data
+     *      for the activity in either period).
+     * @param bool $bothperiods Whether both periods have data ({@see self::period_has_data()}).
+     * @return array{trendtext: ?string, hastrendtext: bool, trendnodatatext: ?string,
+     *      hastrendnodatatext: bool, trenddeltapp: ?float, trendpositive: ?bool}
+     */
+    public static function detail_trend(?array $comparerow, bool $bothperiods): array {
+        $trend = [
+            'trendtext' => null,
+            'hastrendtext' => false,
+            'trendnodatatext' => null,
+            'hastrendnodatatext' => false,
+            'trenddeltapp' => null,
+            'trendpositive' => null,
+        ];
+        if ($comparerow === null) {
+            return $trend;
+        }
+        if (!$bothperiods) {
+            $trend['trendnodatatext'] = get_string('detail:trendnodata', 'local_datacurso_heatmap');
+            $trend['hastrendnodatatext'] = true;
+            return $trend;
+        }
+        $deltapp = round((float) $comparerow['deltareachpp'], 1);
+        $trend['trenddeltapp'] = $deltapp;
+        $trend['trendpositive'] = $deltapp >= 0;
+        if ($deltapp > 0) {
+            $trend['trendtext'] = get_string('detail:trendup', 'local_datacurso_heatmap', format_float($deltapp, 1, true, true));
+        } else if ($deltapp < 0) {
+            $trend['trendtext'] = get_string(
+                'detail:trenddown',
+                'local_datacurso_heatmap',
+                format_float(abs($deltapp), 1, true, true)
+            );
+        }
+        $trend['hastrendtext'] = $trend['trendtext'] !== null;
+        return $trend;
+    }
+
+    /**
      * Build one cm's detail-panel payload: extended, plain-language, k-anonymity-safe facts
      * already resolved server-side (never baked into the raw matrix/finding structs themselves),
      * so amd/src/detail_panel.js only ever has to render pre-formatted strings from data already
@@ -1468,8 +1542,10 @@ final class report_page implements \renderable, \templatable {
      *                          independent of the currently selected cohort filter.
      * @param array $riskmatrix {@see report::matrix()} result for the 'risk' grade cohort.
      * @param bool $cohortcompareavailable Whether BOTH cohorts above cleared k-anonymity.
-     * @param ?array $comparerow This cm's {@see report::compare()} `rows[cmid]` entry, or null
-     *                           when no before/after comparison was requested (or it is suppressed).
+     * @param bool $cohortavailable Whether the course has a usable course total, so grade levels exist.
+     * @param ?array $comparerow This cm's {@see report::compare()} `rows[cmid]` entry for the map
+     *                           period against the period before it, or null when unavailable.
+     * @param bool $bothperiods Whether both periods of that comparison have data.
      * @param string[] $relatedfindings Already-localized finding texts naming this cm.
      * @param bool $allowintervene Whether the "Enviar mensaje" action may show for this cm at all:
      *      false for the course page/section rollups (never a valid intervention target) or when
@@ -1488,7 +1564,9 @@ final class report_page implements \renderable, \templatable {
         array $highmatrix,
         array $riskmatrix,
         bool $cohortcompareavailable,
+        bool $cohortavailable,
         ?array $comparerow,
+        bool $bothperiods,
         array $relatedfindings,
         bool $allowintervene = false,
         array $history = [],
@@ -1497,7 +1575,7 @@ final class report_page implements \renderable, \templatable {
         $reach = (int) ($row['reach'] ?? 0);
         $pct = (int) round(report::reach_share($reach, $population));
         $reachtext = get_string('detail:reach', 'local_datacurso_heatmap', (object) [
-            'pct' => $pct, 'reach' => $reach, 'population' => $population,
+            'pct' => percent::format($pct), 'reach' => $reach, 'population' => $population,
         ]);
 
         // The metric-card grid's headline
@@ -1510,7 +1588,7 @@ final class report_page implements \renderable, \templatable {
         $avgtimetext = null;
         $avgtimeduration = null;
         $timereach = (int) ($row['timereach'] ?? 0);
-        if ($timereach > 0) {
+        if ($timereach > 0 && !self::metric_unmeasured('tiempo', $row)) {
             $avgseconds = (int) round((float) ($row['seconds'] ?? 0) / $timereach);
             $avgtimeduration = report::format_duration($avgseconds);
             $avgtimetext = get_string('detail:avgtime', 'local_datacurso_heatmap', $avgtimeduration);
@@ -1524,12 +1602,21 @@ final class report_page implements \renderable, \templatable {
         $showintervene = $allowintervene && $notyet > 0;
         // The wait between sends is announced on the button itself, before writing a message.
         $intervenedisabled = $showintervene && $nextallowed > time();
+        // The button is short ("Send a message (3 students)"); the full sentence travels as its
+        // accessible name, so a screen reader still hears who receives it.
         $intervenetext = null;
+        $intervenelabel = null;
         if ($intervenedisabled) {
             $intervenetext = get_string('intervention:waitbutton', 'local_datacurso_heatmap', self::short_datetime($nextallowed));
         } else if ($showintervene) {
+            $one = $notyet === 1;
             $intervenetext = get_string(
-                $notyet === 1 ? 'intervention:sendbuttonone' : 'intervention:sendbutton',
+                $one ? 'intervention:sendbuttonone' : 'intervention:sendbutton',
+                'local_datacurso_heatmap',
+                $notyet
+            );
+            $intervenelabel = get_string(
+                $one ? 'intervention:sendbuttonlabelone' : 'intervention:sendbuttonlabel',
                 'local_datacurso_heatmap',
                 $notyet
             );
@@ -1600,25 +1687,14 @@ final class report_page implements \renderable, \templatable {
                     'risk' => $riskmeasured ? $risktimetext : $nodata,
                 ]);
             }
+        } else if (!$cohortavailable) {
+            // No course total: there are no levels to compare, which has nothing to do with privacy.
+            $cohorthiddentext = get_string('detail:cohortnototal', 'local_datacurso_heatmap');
         } else {
             $cohorthiddentext = get_string('detail:cohorthidden', 'local_datacurso_heatmap');
         }
 
-        $trenddeltapp = null;
-        $trendtext = null;
-        if ($comparerow !== null) {
-            $deltapp = round($comparerow['deltareachpp'], 1);
-            $trenddeltapp = $deltapp;
-            if ($deltapp > 0) {
-                $trendtext = get_string('detail:trendup', 'local_datacurso_heatmap', format_float($deltapp, 1, true, true));
-            } else if ($deltapp < 0) {
-                $trendtext = get_string(
-                    'detail:trenddown',
-                    'local_datacurso_heatmap',
-                    format_float(abs($deltapp), 1, true, true)
-                );
-            }
-        }
+        $trend = self::detail_trend($comparerow, $bothperiods);
 
         // Note: "reach > 0" is NOT a valid "has scroll data" signal -- an activity can be opened by
         // everyone and still carry zero real scroll samples (a quiz page, or any view too short to
@@ -1626,7 +1702,7 @@ final class report_page implements \renderable, \templatable {
         // {@see \local_datacurso_heatmap\local\findings::shallow_read()}:
         // amd/src/tracker.js's sample() only ever enqueues a 'scroll' event once peakdepth > 0, so
         // the tracker can NEVER report a genuine depth of exactly 0 -- a stored aggregate of exactly
-        // 0.0 here is always merge_daily()'s SQL default for "no scroll event at all", never a real
+        // 0.0 here is always daily_merge::apply()'s SQL default for "no scroll event at all", never a real
         // reading. "Has data" therefore means "a real, positive scroll sample exists", not merely
         // "someone opened it".
         $hasscrolldata = $row !== null && (int) ($row['scrollreach'] ?? 0) > 0;
@@ -1647,8 +1723,10 @@ final class report_page implements \renderable, \templatable {
             'hascohorttext' => $cohorttext !== null,
             'cohorthiddentext' => $cohorthiddentext,
             'hascohorthiddentext' => $cohorthiddentext !== null,
-            'trendtext' => $trendtext,
-            'hastrendtext' => $trendtext !== null,
+            'trendtext' => $trend['trendtext'],
+            'hastrendtext' => $trend['hastrendtext'],
+            'trendnodatatext' => $trend['trendnodatatext'],
+            'hastrendnodatatext' => $trend['hastrendnodatatext'],
             'findings' => array_values($relatedfindings),
             'hasfindings' => (bool) $relatedfindings,
 
@@ -1668,17 +1746,73 @@ final class report_page implements \renderable, \templatable {
             'riskreachpct' => $riskreachpct,
             'hightimetext' => $hightimetext,
             'risktimetext' => $risktimetext,
-            'trenddeltapp' => $trenddeltapp,
-            'trendpositive' => $trenddeltapp !== null ? $trenddeltapp >= 0 : null,
+            'trenddeltapp' => $trend['trenddeltapp'],
+            'trendpositive' => $trend['trendpositive'],
 
             // Intervention action + history.
             'showintervene' => $showintervene,
             'intervenedisabled' => $intervenedisabled,
             'intervenetext' => $intervenetext,
+            'intervenelabel' => $intervenelabel,
             'intervenecriterion' => intervention::CRITERION_NOTVIEWED,
             'interventionhistory' => $interventionhistory,
             'hasinterventionhistory' => (bool) $interventionhistory,
         ];
+    }
+
+    /**
+     * A book's chapter list for its detail panel: every visible chapter in book order (and a
+     * hidden one only when it has data), each with one pre-formatted line of its own figures.
+     *
+     * @param int $cmid Course module id.
+     * @param ?array $row This cm's {@see report::matrix()} row, or null when it has no data.
+     * @return array{chapters: array, haschapters: bool} Chapters as `title` and `text`; empty for
+     *      anything that is not a book.
+     */
+    private function export_chapters(int $cmid, ?array $row): array {
+        global $DB;
+        $cm = get_fast_modinfo($this->course)->cms[$cmid] ?? null;
+        if (!$cm || $cm->modname !== 'book') {
+            return ['chapters' => [], 'haschapters' => false];
+        }
+        $figures = $row['chapters'] ?? [];
+        $context = \context_module::instance($cmid);
+        $chapters = [];
+        $records = $DB->get_records('book_chapters', ['bookid' => $cm->instance], 'pagenum ASC, id ASC', 'id, title, hidden');
+        foreach ($records as $chapter) {
+            $chapterfigures = $figures[(int) $chapter->id] ?? null;
+            if ($chapter->hidden && !$chapterfigures) {
+                continue;
+            }
+            $chapters[] = [
+                'title' => format_string($chapter->title, true, ['context' => $context]),
+                'text' => self::chapter_text($chapterfigures),
+            ];
+        }
+        return ['chapters' => $chapters, 'haschapters' => (bool) $chapters];
+    }
+
+    /**
+     * One chapter's figures as a short line: readers, average time and typical scroll depth.
+     *
+     * @param ?array $figures The chapter's figures from {@see report::matrix()}, null when nobody read it.
+     * @return string
+     */
+    private static function chapter_text(?array $figures): string {
+        $readers = (int) ($figures['readers'] ?? 0);
+        if (!$readers) {
+            return get_string('detail:chapternotread', 'local_datacurso_heatmap');
+        }
+        $parts = [self::counted('detail:chapterreaders', $readers)];
+        if ((float) $figures['seconds'] > 0) {
+            $average = report::format_duration((int) round((float) $figures['seconds'] / $readers));
+            $parts[] = get_string('detail:chaptertime', 'local_datacurso_heatmap', $average);
+        }
+        if ((int) ($figures['scrollreach'] ?? 0) > 0) {
+            $scroll = (int) max(0, min(100, round((float) $figures['scroll'])));
+            $parts[] = get_string('detail:chapterscroll', 'local_datacurso_heatmap', percent::format($scroll));
+        }
+        return implode(' · ', $parts);
     }
 
     /**
@@ -1702,8 +1836,11 @@ final class report_page implements \renderable, \templatable {
     private static function metric_unmeasured(string $metricname, array $row): bool {
         switch ($metricname) {
             case 'tiempo':
+                // Views or a scroll reading without any active time (time capture off, or a page
+                // opened without the tracker) is no data, never a measured "0 min".
+                return (int) ($row['timereach'] ?? 0) === 0 || (float) ($row['seconds'] ?? 0) <= 0;
             case 'frustracion':
-                // Both only come from the browser tracker: nobody measured means no data.
+                // Only comes from the browser tracker: nobody measured means no data.
                 return (int) ($row['timereach'] ?? 0) === 0;
             case 'scroll':
                 return (int) ($row['scrollreach'] ?? 0) === 0;
@@ -1760,7 +1897,7 @@ final class report_page implements \renderable, \templatable {
                 return [$value, report::format_duration((int) round($value))];
             case 'scroll':
                 $value = (float) $row['scroll'];
-                return [$value, format_float($value, 0) . '%'];
+                return [$value, percent::format($value)];
             case 'frustracion':
                 // Fixed thresholds need a fixed UNIT: `row['frustration']`
                 // is a raw SUM of rage/dead-clicks across every student who touched this cm
@@ -1780,7 +1917,7 @@ final class report_page implements \renderable, \templatable {
                 $reach = (int) ($row['reach'] ?? 0);
                 $pct = round(report::reach_share($reach, $population));
                 $display = get_string('alcancedisplay', 'local_datacurso_heatmap', (object) [
-                    'pct' => $pct,
+                    'pct' => percent::format($pct),
                     'reach' => $reach,
                     'population' => $population,
                 ]);

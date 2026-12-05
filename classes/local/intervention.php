@@ -61,6 +61,9 @@ final class intervention {
     /** @var int Maximum user ids bound in one IN clause (MSSQL/Oracle parameter limits). */
     private const CHUNK = 1000;
 
+    /** @var int Seconds a send waits for another send of the same course to finish. */
+    private const LOCK_TIMEOUT = 2;
+
     /**
      * Fetch user records for a (possibly large) list of ids, chunking the IN clause so the
      * parameter count never approaches MSSQL's ~2100-parameter limit or Oracle's 1000-item IN
@@ -119,6 +122,8 @@ final class intervention {
      * @param int $start Inclusive Unix timestamp for the criterion's own lookback window.
      * @param int $end Exclusive Unix timestamp.
      * @param int $groupid Requested group id; 0 = every group the teacher can access.
+     * @param string $cohort Grade level of the map ('all', 'high' or 'risk'): only its students
+     *      are listed, the same ones the button counts.
      * @return array{id:int,fullname:string}[] Candidates, sorted by full name.
      */
     public static function candidates(
@@ -127,7 +132,8 @@ final class intervention {
         string $criterion,
         int $start,
         int $end,
-        int $groupid = 0
+        int $groupid = 0,
+        string $cohort = 'all'
     ): array {
         self::require_intervene($course->id);
         self::validate_criterion($criterion);
@@ -153,6 +159,9 @@ final class intervention {
         }
 
         $userids = self::match_criterion($course, $cmid, $criterion, $start, $end, $filter['groupid']);
+        if ($userids && $cohort !== 'all') {
+            $userids = self::in_cohort($course->id, $filter['groupid'], $cohort, $userids);
+        }
         if (!$userids) {
             return [];
         }
@@ -165,6 +174,27 @@ final class intervention {
         }
         usort($out, fn(array $left, array $right): int => strcoll($left['fullname'], $right['fullname']));
         return $out;
+    }
+
+    /**
+     * Keep only the students of one grade level, exactly as the map computes it: nobody when the
+     * levels are unavailable or the level is hidden under the minimum group size.
+     *
+     * @param int $courseid Course id.
+     * @param int $groupid Resolved group id.
+     * @param string $cohort 'high' or 'risk'.
+     * @param int[] $userids Students matching the criterion.
+     * @return int[]
+     */
+    private static function in_cohort(int $courseid, int $groupid, string $cohort, array $userids): array {
+        if (!in_array($cohort, ['high', 'risk'], true)) {
+            throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
+        }
+        $buckets = cohorts::compute($courseid, $groupid);
+        if (!$buckets['available'] || $buckets[$cohort]['suppressed']) {
+            return [];
+        }
+        return array_values(array_intersect($userids, $buckets[$cohort]['userids']));
     }
 
     /**
@@ -326,42 +356,55 @@ final class intervention {
             );
         }
 
-        self::check_rate_limits($course->id, $cmid, $criterion);
-
-        $recipientusers = self::get_users_chunked($recipientids);
-        // A recipient can vanish between candidates() above and here in a genuine race (extremely
-        // unlikely inside one request, but cheap to guard): only send to full user records that
-        // still actually exist.
-        $recipientids = array_values(array_intersect($recipientids, array_keys($recipientusers)));
-        if (!$recipientids) {
-            throw new \moodle_exception('nointerventionrecipients', 'local_datacurso_heatmap');
+        // The rate limits are checked and the send recorded under one lock per course, so two
+        // concurrent sends can never both pass the checks. Per course, not per activity: the
+        // daily cap counts the sender's sends across every activity of the course.
+        $lock = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap')
+            ->get_lock('intervention-' . $course->id, self::LOCK_TIMEOUT);
+        if (!$lock) {
+            // Another send of this course is in progress: the same retryable answer as a cooldown.
+            throw new \moodle_exception('interventioncooldown', 'local_datacurso_heatmap');
         }
-
-        $interventionid = null;
-        $sentat = time();
-        $transaction = $DB->start_delegated_transaction();
         try {
-            $interventionid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
-                'courseid' => $course->id,
-                'cmid' => $cmid,
-                'criterion' => $criterion,
-                'criteriondata' => json_encode(['start' => $start, 'end' => $end, 'groupid' => $groupid]),
-                'senderid' => $USER->id,
-                'recipientcount' => count($recipientids),
-                'returnedcount' => null,
-                'timecreated' => $sentat,
-                'closedat' => null,
-            ]);
-            foreach ($recipientids as $userid) {
-                $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
-                    'interventionid' => $interventionid,
-                    'userid' => $userid,
-                    'returnedat' => null,
-                ], false);
+            self::check_rate_limits($course->id, $cmid, $criterion);
+
+            $recipientusers = self::get_users_chunked($recipientids);
+            // A recipient can vanish between candidates() above and here in a genuine race (extremely
+            // unlikely inside one request, but cheap to guard): only send to full user records that
+            // still actually exist.
+            $recipientids = array_values(array_intersect($recipientids, array_keys($recipientusers)));
+            if (!$recipientids) {
+                throw new \moodle_exception('nointerventionrecipients', 'local_datacurso_heatmap');
             }
-            $transaction->allow_commit();
-        } catch (\Throwable $exception) {
-            $transaction->rollback($exception);
+
+            $interventionid = null;
+            $sentat = time();
+            $transaction = $DB->start_delegated_transaction();
+            try {
+                $interventionid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+                    'courseid' => $course->id,
+                    'cmid' => $cmid,
+                    'criterion' => $criterion,
+                    'criteriondata' => json_encode(['start' => $start, 'end' => $end, 'groupid' => $groupid]),
+                    'senderid' => $USER->id,
+                    'recipientcount' => count($recipientids),
+                    'returnedcount' => null,
+                    'timecreated' => $sentat,
+                    'closedat' => null,
+                ]);
+                foreach ($recipientids as $userid) {
+                    $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
+                        'interventionid' => $interventionid,
+                        'userid' => $userid,
+                        'returnedat' => null,
+                    ], false);
+                }
+                $transaction->allow_commit();
+            } catch (\Throwable $exception) {
+                $transaction->rollback($exception);
+            }
+        } finally {
+            $lock->release();
         }
 
         // Outside the transaction: a message gateway failure must never undo the intervention

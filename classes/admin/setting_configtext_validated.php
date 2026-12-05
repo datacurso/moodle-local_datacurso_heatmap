@@ -24,7 +24,7 @@ namespace local_datacurso_heatmap\admin;
  * Core's own {@see \admin_setting_configtext} has no `set_validate_function()` (unlike
  * {@see \admin_setting_configselect} or {@see \admin_setting_configduration}), so
  * `config::validate_aggretentiondays()` had no admin_setting to actually call it until this class
- * wired it into the "Retención y rendimiento" tab.
+ * wired it into the "Retention & performance" tab.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -47,6 +47,23 @@ final class setting_configtext_validated extends \admin_setting_configtext {
     public function __construct($name, $visiblename, $description, $defaultsetting, $paramtype, callable $validator) {
         parent::__construct($name, $visiblename, $description, $defaultsetting, $paramtype);
         $this->validator = $validator;
+    }
+
+    /**
+     * A whole-number text setting limited to the bounds in
+     * {@see \local_datacurso_heatmap\local\config::int_setting_bounds()}.
+     *
+     * @param string $name Setting name, 'local_datacurso_heatmap/<key of int_setting_bounds()>'.
+     * @param string $visiblename Localized label.
+     * @param string $description Localized help text.
+     * @param int $defaultsetting Default value.
+     * @return self The setting.
+     */
+    public static function bounded_int(string $name, string $visiblename, string $description, int $defaultsetting): self {
+        $key = substr($name, strpos($name, '/') + 1);
+        $validator = static fn(string $data): string =>
+            \local_datacurso_heatmap\local\config::validate_int_setting($key, $data);
+        return new self($name, $visiblename, $description, $defaultsetting, PARAM_INT, $validator);
     }
 
     /**

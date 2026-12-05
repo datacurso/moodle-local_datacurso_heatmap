@@ -85,4 +85,26 @@ final class setting_consent_policy extends \admin_setting_configselect {
 
         return true;
     }
+
+    /**
+     * The picker with a "Manage policies" link to Moodle's policy administration under it, so a
+     * missing policy can be created without leaving the plugin settings by hand.
+     *
+     * @param mixed $data Current value.
+     * @param string $query Admin search query.
+     * @return string HTML.
+     */
+    public function output_html($data, $query = '') {
+        $description = $this->description;
+        if (\core_component::get_component_directory('tool_policy') !== null) {
+            $link = \html_writer::link(
+                new \moodle_url('/admin/tool/policy/managedocs.php'),
+                get_string('setting:consent:policy:manage', 'local_datacurso_heatmap')
+            );
+            $this->description = trim($description . ' ' . \html_writer::div($link, 'mt-1 mb-3'));
+        }
+        $html = parent::output_html($data, $query);
+        $this->description = $description;
+        return $html;
+    }
 }

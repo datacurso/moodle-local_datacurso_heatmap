@@ -17,9 +17,10 @@
 namespace local_datacurso_heatmap\admin;
 
 use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\institutional\builder;
 
 /**
- * One "Disponibilidad por curso/categoría" card: a multi-key admin_setting storing a mode
+ * One "Availability by course/category" setting: a multi-key admin_setting storing a mode
  * (`all`|`hide`|`only`) plus a validated, capped id list, under `{kind}mode`/`{kind}ids`
  * (design: Course/category availability -- Classes / signatures, `setting_availability`).
  *
@@ -50,8 +51,8 @@ final class setting_availability extends \admin_setting {
      * Constructor.
      *
      * @param string $name Full setting name, e.g. 'local_datacurso_heatmap/courseavailability'.
-     * @param string $visiblename Localized card title (rendered as the card header's bold title).
-     * @param string $description Localized card subtitle (rendered as the card header's grey text).
+     * @param string $visiblename Localized setting name.
+     * @param string $description Localized description.
      * @param string $kind Either 'course' or 'category'.
      */
     public function __construct(string $name, string $visiblename, string $description, string $kind) {
@@ -198,94 +199,135 @@ final class setting_availability extends \admin_setting {
      * @return string '' on success, otherwise a localized error message.
      */
     private function persist(string $mode, array $ids): string {
+        $formatted = config::format_ids($ids);
+        $changed = (string) $this->config_read("{$this->kind}mode") !== $mode
+            || (string) $this->config_read("{$this->kind}ids") !== $formatted;
         $modeok = $this->config_write("{$this->kind}mode", $mode);
-        $idsok = $this->config_write("{$this->kind}ids", config::format_ids($ids));
-
-        return ($modeok && $idsok) ? '' : get_string('errorsetting', 'admin');
+        $idsok = $this->config_write("{$this->kind}ids", $formatted);
+        if (!$modeok || !$idsok) {
+            return get_string('errorsetting', 'admin');
+        }
+        // The institutional view reflects the change on the next cron run, not the nightly build.
+        if ($changed && builder::available()) {
+            builder::queue(null);
+        }
+        return '';
     }
 
     /**
-     * Render the card: header, the 3-option radio group (fieldset/legend), and the picker.
+     * Render the standard admin row: the mode select (core template) and the picker below it.
      *
      * $data is EITHER the posted array (redisplay after a failed {@see self::write_setting()}) or
      * whatever {@see self::get_setting()} / {@see self::get_defaultsetting()} returned (normal
      * page load) -- both normalized to the same {mode, ids} shape here before building context.
+     * A failed save's error is shown by {@see format_admin_setting()} itself.
      *
      * @param mixed $data Current value, in either shape above.
-     * @param string $query Ignored (this setting's own search matching is {@see self::is_related()}).
-     * @return string The rendered `<div class="form-item">`.
+     * @param string $query Admin search query, highlighted by core.
+     * @return string HTML.
      */
     public function output_html($data, $query = '') {
-        global $DB, $OUTPUT;
+        global $OUTPUT;
 
         [$mode, $ids] = $this->normalize($data);
-
-        $error = '';
-        $errors = admin_get_root()->errors ?? [];
-        if (isset($errors[$this->get_full_name()])) {
-            $error = $errors[$this->get_full_name()]->error ?? (string) $errors[$this->get_full_name()];
-        }
-
-        $options = [];
-        foreach (
-            [
-            'all' => 'ok',
-            'hide' => 'hide',
-            'only' => 'only',
-            ] as $optionmode => $tone
-        ) {
-            $options[] = [
-                'mode' => $optionmode,
-                'tone' => $tone,
-                'icon' => ['ok' => 'fa-earth-americas', 'hide' => 'fa-circle-minus', 'only' => 'fa-circle-check'][$tone],
-                'checked' => $mode === $optionmode,
-                'title' => get_string("setting:availability:{$this->kind}:{$optionmode}", 'local_datacurso_heatmap'),
-                'desc' => get_string("setting:availability:{$this->kind}:{$optionmode}_desc", 'local_datacurso_heatmap'),
-            ];
-        }
-
         $fullname = $this->get_full_name();
         $iscourse = $this->kind === 'course';
-
+        $pickeroptions = $this->category_options($ids);
         if ($iscourse) {
-            $pickeroptions = [];
-            if ($ids) {
-                $courses = $DB->get_records_list('course', 'id', $ids, 'fullname', 'id,fullname');
-                foreach ($ids as $id) {
-                    if (isset($courses[$id])) {
-                        $pickeroptions[] = ['value' => $id, 'label' => $courses[$id]->fullname, 'selected' => true];
-                    }
-                }
-            }
-            $this->queue_autocomplete($fullname . '_ids', true);
-        } else {
-            $categories = \core_course_category::make_categories_list('', 0, ' / ');
-            $pickeroptions = [];
-            foreach ($categories as $id => $label) {
-                $pickeroptions[] = ['value' => $id, 'label' => $label, 'selected' => in_array((int) $id, $ids, true)];
-            }
-            $this->queue_autocomplete($fullname . '_ids', false);
+            $pickeroptions = $this->course_options($ids);
         }
+        $this->queue_autocomplete($fullname . '_ids', $iscourse);
 
+        $choices = $this->mode_choices();
         $context = [
             'kind' => $this->kind,
-            'fullname' => $fullname,
-            'title' => $this->visiblename,
-            'subtitle' => $this->description,
-            'headericon' => $iscourse ? 'fa-graduation-cap' : 'fa-folder-tree',
-            'error' => $error,
-            'options' => $options,
+            'select' => [
+                'id' => $this->get_id(),
+                'name' => $fullname . '[mode]',
+                'options' => option_help::select_options($choices, $mode),
+                'readonly' => $this->is_readonly(),
+            ],
+            'pickerid' => $fullname . '_ids',
+            'pickername' => $fullname . '[ids][]',
             'pickerhidden' => $mode === 'all',
             'pickerlabel' => get_string("setting:availability:{$this->kind}:picker", 'local_datacurso_heatmap'),
             'pickerhelp' => get_string('setting:availability:pickerhelp', 'local_datacurso_heatmap'),
             'pickeroptions' => $pickeroptions,
             'iscourse' => $iscourse,
         ];
+        $element = $OUTPUT->render_from_template('local_datacurso_heatmap/setting_availability', $context);
 
-        return \html_writer::div(
-            $OUTPUT->render_from_template('local_datacurso_heatmap/setting_availability', $context),
-            'form-item local-datacurso-heatmap-availability-setting'
-        );
+        $description = option_help::description((string) $this->description, $choices, $this->mode_help());
+        return format_admin_setting($this, $this->visiblename, $element, $description, true, '', $choices['all'], $query);
+    }
+
+    /**
+     * Mode => one-line localized help.
+     *
+     * @return array<string, string>
+     */
+    private function mode_help(): array {
+        $help = [];
+        foreach (self::MODES as $mode) {
+            $help[$mode] = get_string("setting:availability:{$this->kind}:{$mode}_desc", 'local_datacurso_heatmap');
+        }
+        return $help;
+    }
+
+    /**
+     * Mode => localized label, in display order.
+     *
+     * @return array<string, string>
+     */
+    private function mode_choices(): array {
+        $choices = [];
+        foreach (self::MODES as $mode) {
+            $choices[$mode] = get_string("setting:availability:{$this->kind}:{$mode}", 'local_datacurso_heatmap');
+        }
+        return $choices;
+    }
+
+    /**
+     * The stored courses as picker options (the rest are searched on the server).
+     *
+     * @param int[] $ids Selected course ids.
+     * @return array<int, array{value: int, label: string, selected: bool}>
+     */
+    private function course_options(array $ids): array {
+        global $DB;
+
+        if (!$ids) {
+            return [];
+        }
+        $courses = $DB->get_records_list('course', 'id', $ids, 'fullname', 'id,fullname');
+        $options = [];
+        foreach ($ids as $id) {
+            if (!isset($courses[$id])) {
+                continue;
+            }
+            // Unescaped here: the template escapes the label itself.
+            $label = format_string($courses[$id]->fullname, true, ['escape' => false]);
+            $options[] = ['value' => $id, 'label' => $label, 'selected' => true];
+        }
+        return $options;
+    }
+
+    /**
+     * Every category as a picker option, the stored ones selected.
+     *
+     * @param int[] $ids Selected category ids.
+     * @return array<int, array{value: int, label: string, selected: bool}>
+     */
+    private function category_options(array $ids): array {
+        if ($this->kind === 'course') {
+            return [];
+        }
+        $categories = \core_course_category::make_categories_list('', 0, ' / ');
+        $options = [];
+        foreach ($categories as $id => $label) {
+            $options[] = ['value' => $id, 'label' => $label, 'selected' => in_array((int) $id, $ids, true)];
+        }
+        return $options;
     }
 
     /**
@@ -293,7 +335,7 @@ final class setting_availability extends \admin_setting {
      * stored id list (design: "never the id CSV") -- keeps this DB-free like {@see setting_health}.
      *
      * @param string $query Lower-cased search term.
-     * @return bool True if the query matches this card's own name/label/description.
+     * @return bool True if the query matches this setting's own name/label/description.
      */
     public function is_related($query) {
         if (strpos(strtolower($this->name), $query) !== false) {

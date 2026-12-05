@@ -151,7 +151,7 @@ final class availability {
         }
 
         $inc = in_array($courseid, $rules['cids'], true);
-        $ink = $rules['kids'] ? (bool) array_intersect(self::category_path_ids($categoryid), $rules['kids']) : false;
+        $ink = course_selector::in_categories($categoryid, $rules['kids']);
         $result = self::evaluate($inc, $ink, $rules);
         self::$decisioncache[$cachekey] = $result;
         return $result;
@@ -194,7 +194,7 @@ final class availability {
         if ($kmode === 'all') {
             $g = $dflag ? '1=1' : '1=0';
         } else {
-            [$inksql, $inkparams] = self::category_in_sql($field, $rules['kids'], $prefix);
+            [$inksql, $inkparams] = course_selector::category_in_sql($field, $rules['kids'], $prefix);
             $params += $inkparams;
             $g = $kmode === 'only' ? $inksql : ($dflag ? "NOT ($inksql)" : '1=0');
         }
@@ -264,17 +264,24 @@ final class availability {
         }
 
         if ($rules['cmode'] !== 'all') {
-            $lines[] = ['key' => 'course_' . $rules['cmode'], 'a' => [count($rules['cids'])]];
+            // Nothing chosen yet, one course, or several: each has its own sentence.
+            $count = count($rules['cids']);
+            $suffix = $count === 0 ? '_none' : ($count === 1 ? '_one' : '');
+            $lines[] = ['key' => 'course_' . $rules['cmode'] . $suffix, 'a' => $suffix === '' ? [$count] : null];
         }
 
-        if ($rules['kmode'] !== 'all') {
+        if ($rules['kmode'] !== 'all' && !$labels) {
+            $lines[] = ['key' => 'category_' . $rules['kmode'] . '_none', 'a' => null];
+        } else if ($rules['kmode'] !== 'all') {
             $shown = array_slice($labels, 0, 5);
             $more = max(0, count($labels) - count($shown));
             $list = implode(', ', $shown);
             if ($more > 0) {
                 $list .= ' ' . get_string('setting:availability:summary:andmore', 'local_datacurso_heatmap', $more);
             }
-            $lines[] = ['key' => 'category_' . $rules['kmode'], 'a' => [$list]];
+            // One category reads in the singular ("in the category: X").
+            $suffix = count($labels) === 1 ? '_one' : '';
+            $lines[] = ['key' => 'category_' . $rules['kmode'] . $suffix, 'a' => [$list]];
         }
 
         if ($rules['cmode'] !== 'all' && $rules['kmode'] !== 'all') {
@@ -304,48 +311,23 @@ final class availability {
     }
 
     /**
-     * Recursive category ids on a course's category path, including the category itself.
+     * Labels of the given categories as the category picker shows them ("Parent / Child"), in the
+     * picker's order, so the server summary matches the one the page redraws from the picker.
      *
-     * @param int $categoryid Course's own category id.
-     * @return int[] Every ancestor (and self) category id on the path, as ints.
+     * @param int[] $ids Category ids.
+     * @return string[] Labels of the categories that still exist.
      */
-    private static function category_path_ids(int $categoryid): array {
-        if ($categoryid <= 0) {
+    public static function category_labels(array $ids): array {
+        if (!$ids) {
             return [];
         }
-        try {
-            $category = \core_course_category::get($categoryid, IGNORE_MISSING, true);
-        } catch (\Throwable $exception) {
-            return [];
+        $wanted = array_flip(array_map('intval', $ids));
+        $labels = [];
+        foreach (\core_course_category::make_categories_list('', 0, ' / ') as $id => $label) {
+            if (isset($wanted[(int) $id])) {
+                $labels[] = $label;
+            }
         }
-        if (!$category) {
-            return [];
-        }
-        $ids = array_filter(explode('/', $category->path), fn($segment) => $segment !== '');
-        return array_map('intval', $ids);
-    }
-
-    /**
-     * Build the "course is under one of these categories, recursively" SQL fragment: one LIKE per
-     * selected category id against `cc.path`, so the parameter count stays bounded by the number of
-     * SELECTED categories, never by subtree size.
-     *
-     * @param string $field Fully-qualified courseid column.
-     * @param int[] $kids Selected category ids.
-     * @param string $prefix Named-parameter prefix.
-     * @return array{0:string,1:array} [SQL fragment, params].
-     */
-    private static function category_in_sql(string $field, array $kids, string $prefix): array {
-        global $DB;
-        $params = [];
-        $likes = [];
-        foreach (array_values($kids) as $index => $kid) {
-            $pname = $prefix . 'k' . $index;
-            $likes[] = $DB->sql_like($DB->sql_concat('cc.path', "'/'"), ":$pname");
-            $params[$pname] = '%/' . $kid . '/%';
-        }
-        $sql = "$field IN (SELECT c.id FROM {course} c JOIN {course_categories} cc ON cc.id = c.category "
-            . 'WHERE (' . implode(' OR ', $likes) . '))';
-        return [$sql, $params];
+        return $labels;
     }
 }

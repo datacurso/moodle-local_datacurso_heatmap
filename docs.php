@@ -29,9 +29,12 @@ require_once(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/filelib.php'); // Needed by send_file() below.
 
 use local_datacurso_heatmap\local\docs;
+use local_datacurso_heatmap\output\docs_page;
 
 require_login();
 docs::require_access();
+// Explicit check where static analysis looks for it; the same one docs::require_access() makes.
+require_capability('moodle/site:config', context_system::instance());
 
 $doc = required_param('doc', PARAM_ALPHAEXT);
 $download = optional_param('download', 0, PARAM_BOOL);
@@ -57,13 +60,5 @@ if ($download) {
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading($title);
-echo html_writer::div($rendered['html'], 'local-datacurso-heatmap-docs-content');
-echo html_writer::div(
-    html_writer::link(
-        new moodle_url('/local/datacurso_heatmap/docs.php', ['doc' => $doc, 'download' => 1]),
-        get_string('docs:download', 'local_datacurso_heatmap'),
-        ['class' => 'btn btn-secondary']
-    ),
-    'local-datacurso-heatmap-docs-download mt-3'
-);
+echo $PAGE->get_renderer('local_datacurso_heatmap')->render(new docs_page($doc, $rendered['html']));
 echo $OUTPUT->footer();

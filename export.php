@@ -52,6 +52,7 @@ require_login($course);
 // A download builds report data and logs an event: never on a request forged from another site.
 require_sesskey();
 $context = context_course::instance($courseid);
+require_capability('local/datacurso_heatmap:viewreport', $context);
 
 $PAGE->set_url(new moodle_url(
     '/local/datacurso_heatmap/export.php',

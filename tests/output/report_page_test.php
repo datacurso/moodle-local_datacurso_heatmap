@@ -95,6 +95,8 @@ final class report_page_test extends \advanced_testcase {
      * two findings of the same type with similar values were visually
      * indistinguishable cards -- nothing in the exported context named which activity either one
      * was about. Every finding/trend card with a `cmid` must now carry its own resolved name.
+     *
+     * Case: MDL-UNIT-031.
      */
     public function test_findings_and_trend_findings_carry_a_resolved_activity_name(): void {
         $this->resetAfterTest();
@@ -157,9 +159,11 @@ final class report_page_test extends \advanced_testcase {
      * Tech debt fix: a section-drop finding carries `cmid` => 0 (not tied to a single activity,
      * {@see \local_datacurso_heatmap\local\findings::build()}'s own convention) and its own
      * `sectionid`. The export must resolve its target from that `sectionid` directly (never a
-     * regex over `text`), must NOT show "Página del curso" (that cmid-0 name is reserved for a
+     * regex over `text`), must NOT show the course page name (that cmid-0 name is reserved for a
      * real course-page finding), and must NOT expose it as `hascmid` (its cmid is not a real
      * per-activity target, the section is).
+     *
+     * Case: MDL-UNIT-031.
      */
     public function test_section_drop_finding_resolves_its_target_from_sectionid_not_cmid(): void {
         $this->resetAfterTest();
@@ -188,6 +192,8 @@ final class report_page_test extends \advanced_testcase {
      * the causes DATA contract the template renders from. `hascauses` must be true and
      * `causes` must be a non-empty list of resolved, localized strings (never empty, never the raw
      * cause ids) whenever the underlying finding carries `suggestedcauses`.
+     *
+     * Case: MDL-UNIT-031.
      */
     public function test_finding_causes_are_resolved_and_non_empty(): void {
         $this->resetAfterTest();
@@ -216,6 +222,8 @@ final class report_page_test extends \advanced_testcase {
      * class size and is not meaningful on its own), instead of the average per contributing
      * student. 6 students, 2 of them touching the same activity for 40s
      * and 60s: the total is 100s, but the average per student (reach=2) is 50s.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_tiempo_metric_shows_average_seconds_per_student_not_the_total(): void {
         global $DB;
@@ -263,6 +271,8 @@ final class report_page_test extends \advanced_testcase {
      * an empty section (or one holding only non-trackable cms, e.g. a label with no
      * view page) rendered as a visually empty block with no signal for the teacher. It must be
      * hidden entirely; a section with a real trackable activity must still appear.
+     *
+     * Case: MDL-INT-055.
      */
     public function test_untrackable_empty_sections_are_hidden_from_the_map(): void {
         $this->resetAfterTest();
@@ -282,6 +292,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * A section holding only a non-trackable cm (a label has no view page) is hidden too.
+     *
+     * Case: MDL-INT-055.
      */
     public function test_section_with_only_a_label_is_hidden(): void {
         $this->resetAfterTest();
@@ -306,6 +318,8 @@ final class report_page_test extends \advanced_testcase {
      * `levelbucket` (1-6, the SAME shared 6-step palette the calendar uses, bucket 1 an exact
      * zero) alongside the existing continuous `level`, and the legend must expose exactly 6
      * swatches with no gap or overlap.
+     *
+     * Case: MDL-UNIT-025.
      */
     public function test_metrics_carry_a_discrete_level_bucket_and_legend_has_six_swatches(): void {
         global $DB;
@@ -363,6 +377,9 @@ final class report_page_test extends \advanced_testcase {
      * A cm with no data at all still gets a coherent detail payload (0%
      * reach, everyone counted as "not yet opened", no average time/frustration text), and no grade
      * item means the cohort comparison is explicitly marked hidden rather than silently absent.
+     *
+     * Case: MDL-UNIT-028.
+     * Case: MDL-INT-017.
      */
     public function test_detail_payload_for_a_cm_with_no_data_and_no_grade_item(): void {
         $this->resetAfterTest();
@@ -394,37 +411,51 @@ final class report_page_test extends \advanced_testcase {
         $this->assertFalse($detail['hascohorttext']);
         $this->assertTrue(
             $detail['hascohorthiddentext'],
-            'With no course grade item, the cohort comparison must say it is hidden, not just be absent.'
+            'With no course grade item, the cohort comparison must say why it is missing, not just be absent.'
         );
-        $this->assertFalse($detail['hastrendtext'], 'No compare data was requested, so there must be no trend text.');
+        // Without a course total there are no levels to compare: never blame privacy.
+        $this->assertSame(get_string('detail:cohortnototal', 'local_datacurso_heatmap'), $detail['cohorthiddentext']);
+        $this->assertStringNotContainsString('privacy', $detail['cohorthiddentext']);
+        $this->assertFalse($detail['hastrendtext'], 'No data in either period, so there must be no trend text.');
         $this->assertSame([], $detail['findings']);
         $this->assertFalse($detail['hasfindings']);
     }
 
     /**
-     * The detail panel's trend must use the locale's decimal separator ("9,5"), like every other
-     * number on the page, never a hard-coded dot ("9.5").
+     * The detail panel's trend must use the locale's decimal separator ("33,3"), like every other
+     * number on the page, never a hard-coded dot ("33.3").
+     *
+     * Case: MDL-UNIT-028.
      */
     public function test_detail_trend_uses_the_locale_decimal_separator(): void {
         global $CFG;
         $this->resetAfterTest();
         $this->setAdminUser();
         $this->get_mocked_string_manager()->mock_string('decsep', 'langconfig', ',');
+        global $DB;
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
-        $student = $this->getDataGenerator()->create_user();
-        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
         $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
         set_config('mincohortsize', 1, 'local_datacurso_heatmap');
-
-        $side = ['suppressed' => false, 'population' => 20, 'metrics' => []];
-        $extra = $this->base_extra(time() - 60, time() + 60);
-        $extra['rawcompare'] = ['before' => $side, 'after' => $side, 'rows' => [
-            $cmid => [
-                'before' => ['reach' => 10, 'views' => 10, 'seconds' => 0, 'timereach' => 0],
-                'after' => ['reach' => 8, 'views' => 8, 'seconds' => 0, 'timereach' => 0],
-                'deltareachpp' => -9.5,
-            ],
-        ]];
+        $students = [];
+        for ($i = 0; $i < 3; $i++) {
+            $students[] = $this->getDataGenerator()->create_user();
+            $this->getDataGenerator()->enrol_user(end($students)->id, $course->id, 'student');
+        }
+        // One student of three opened the page in the map period, nobody before (the period before
+        // has data on another page, so there is something to compare with): +33.3 points.
+        $other = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $utcday = (int) (floor(time() / DAYSECS) * DAYSECS);
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $students[0]->id, 'day' => $utcday - 3 * DAYSECS,
+            'seconds' => 0, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+        ]);
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $other, 'userid' => $students[1]->id, 'day' => $utcday - 13 * DAYSECS,
+            'seconds' => 0, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => time(),
+        ]);
+        $today = new \DateTimeImmutable('today', \core_date::get_user_timezone_object());
+        $extra = $this->base_extra($today->modify('-9 days')->getTimestamp(), $today->modify('+1 day')->getTimestamp());
         $page = new report_page($course, 'alcance', 'all', 0, $extra);
         try {
             $context = $page->export_for_template($this->get_renderer());
@@ -437,54 +468,76 @@ final class report_page_test extends \advanced_testcase {
 
         $detail = $context['sections'][0]['children'][0]['detail'];
         $this->assertTrue($detail['hastrendtext']);
-        $this->assertStringContainsString('9,5', $detail['trendtext']);
-        $this->assertStringNotContainsString('9.5', $detail['trendtext']);
+        $this->assertStringContainsString('33,3', $detail['trendtext']);
+        $this->assertStringNotContainsString('33.3', $detail['trendtext']);
     }
 
     /**
-     * Call the private detail builder with a grade-level comparison where each side may or may
-     * not have measured time.
+     * Build a course with one page, three high-grade and two at-risk students who all opened it,
+     * each group with the given active seconds, and return that page's detail panel as the
+     * report exports it.
      *
-     * @param array $highrow The high-grade group's row for the cm.
-     * @param array $riskrow The at-risk group's row for the cm.
+     * @param float $highseconds Active seconds of each high-grade student.
+     * @param float $riskseconds Active seconds of each at-risk student.
+     * @param int $mincohortsize Minimum group size.
      * @return array The detail payload.
      */
-    private function detail_with_grade_rows(array $highrow, array $riskrow): array {
+    private function detail_with_grade_groups(float $highseconds, float $riskseconds, int $mincohortsize = 1): array {
+        global $DB;
+        set_config('mincohortsize', $mincohortsize, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $courseitem = \grade_item::fetch_course_item($course->id);
+        $day = (int) (floor(time() / DAYSECS) * DAYSECS);
+        foreach ([[3, 90.0, $highseconds], [2, 30.0, $riskseconds]] as [$count, $grade, $seconds]) {
+            for ($i = 0; $i < $count; $i++) {
+                $student = $this->getDataGenerator()->create_user();
+                $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+                $courseitem->update_final_grade($student->id, $grade, 'test');
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                    'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id, 'day' => $day,
+                    'seconds' => $seconds, 'maxscroll' => 0, 'views' => 1, 'rageclicks' => 0, 'deadclicks' => 0,
+                    'timemodified' => time(),
+                ]);
+            }
+        }
+        population::reset_cache();
+        report::reset_request_cache();
         $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
-        $method = new \ReflectionMethod(report_page::class, 'export_detail');
-        $method->setAccessible(true);
-        return $method->invoke(
-            $page,
-            $cmid,
-            null,
-            10,
-            false,
-            ['population' => 5, 'metrics' => [$cmid => $highrow]],
-            ['population' => 5, 'metrics' => [$cmid => $riskrow]],
-            true,
-            null,
-            []
-        );
+        $context = $page->export_for_template($this->get_renderer());
+        $cms = $context['sections'][0]['children'];
+        return current(array_filter($cms, fn(array $cm): bool => $cm['cmid'] === $cmid))['detail'];
+    }
+
+    /**
+     * With a course total and a grade level under the minimum group size, the comparison is still
+     * hidden to protect privacy.
+     *
+     * Case: MDL-UNIT-028.
+     */
+    public function test_grade_comparison_is_hidden_for_privacy_when_a_level_is_small(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $detail = $this->detail_with_grade_groups(60.0, 60.0, 3);
+        $this->assertFalse($detail['hascohorttext']);
+        $this->assertSame(get_string('detail:cohorthidden', 'local_datacurso_heatmap'), $detail['cohorthiddentext']);
     }
 
     /**
      * A grade group with no measured time must read "no data", never "0 mins", in the comparison.
+     *
+     * Case: MDL-UNIT-028.
      */
     public function test_grade_comparison_says_no_data_for_a_group_without_measured_time(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
-        $notime = ['reach' => 2, 'timereach' => 0, 'seconds' => 0.0];
-        $measured = ['reach' => 3, 'timereach' => 3, 'seconds' => 540.0];
-
-        $oneside = $this->detail_with_grade_rows($measured, $notime);
+        $oneside = $this->detail_with_grade_groups(180.0, 0.0);
         $this->assertTrue($oneside['hascohorttext']);
-        $this->assertStringContainsString('3 mins', $oneside['cohorttext']);
+        $this->assertStringContainsString('3 minutes', $oneside['cohorttext']);
         $this->assertStringContainsString('no data', $oneside['cohorttext']);
         $this->assertStringNotContainsString('0 min', $oneside['cohorttext']);
 
-        $bothsides = $this->detail_with_grade_rows($notime, $notime);
+        $bothsides = $this->detail_with_grade_groups(0.0, 0.0);
         $this->assertTrue($bothsides['hascohorttext']);
         $this->assertStringContainsString('No data', $bothsides['cohorttext']);
         $this->assertStringNotContainsString('0 min', $bothsides['cohorttext']);
@@ -493,27 +546,52 @@ final class report_page_test extends \advanced_testcase {
     /**
      * One contacted student, one who came back and one still pending must read in the singular,
      * in English and in Spanish ("1 contactado", never "1 contactados").
+     *
+     * Case: MDL-UNIT-034.
+     * Case: MDL-INT-030.
      */
     public function test_intervention_texts_use_the_singular_for_one_student(): void {
         global $CFG;
         $this->resetAfterTest();
         $this->setAdminUser();
+        global $DB;
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
         $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
-        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
-        $method = new \ReflectionMethod(report_page::class, 'export_detail');
-        $method->setAccessible(true);
-        $history = [
-            ['open' => false, 'recipientcount' => 1, 'returnedcount' => 1, 'timecreated' => time() - DAYSECS],
-            ['open' => true, 'recipientcount' => 3, 'returnedcount' => 2, 'timecreated' => time() - HOURSECS],
-        ];
-        $empty = ['population' => 0, 'metrics' => []];
-        $detail = fn(): array => $method->invoke($page, $cmid, null, 1, false, $empty, $empty, false, null, [], true, $history);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $teacher = (int) get_admin()->id;
+        $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'criterion' => 'notviewed', 'criteriondata' => '{}',
+            'senderid' => $teacher, 'recipientcount' => 1, 'returnedcount' => 1,
+            'timecreated' => time() - 9 * DAYSECS, 'closedat' => time() - 2 * DAYSECS,
+        ]);
+        $openid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+            'courseid' => $course->id, 'cmid' => $cmid, 'criterion' => 'notviewed', 'criteriondata' => '{}',
+            'senderid' => $teacher, 'recipientcount' => 3, 'returnedcount' => null,
+            // Still inside its 7-day follow-up but past the wait before the next send.
+            'timecreated' => time() - 2 * DAYSECS, 'closedat' => null,
+        ]);
+        foreach ([time(), time(), null] as $returnedat) {
+            $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
+                'interventionid' => $openid, 'userid' => $this->getDataGenerator()->create_user()->id,
+                'returnedat' => $returnedat,
+            ]);
+        }
+        $detail = function () use ($course, $cmid): array {
+            population::reset_cache();
+            report::reset_request_cache();
+            $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+            $context = $page->export_for_template($this->get_renderer());
+            $cms = $context['sections'][0]['children'];
+            return current(array_filter($cms, fn(array $cm): bool => $cm['cmid'] === $cmid))['detail'];
+        };
 
         $en = $detail();
-        $this->assertStringContainsString('the 1 student who has not', $en['intervenetext']);
-        $this->assertStringContainsString('1 contacted, 1 came back', $en['interventionhistory'][0]);
-        $this->assertStringContainsString('3 contacted, 2 came back', $en['interventionhistory'][1]);
+        $this->assertSame('Send a message (1 student)', $en['intervenetext']);
+        $this->assertStringContainsString('the 1 student who has not', $en['intervenelabel']);
+        $this->assertStringContainsString('1 contacted, 1 came back', implode("\n", $en['interventionhistory']));
+        $this->assertStringContainsString('3 contacted, 2 came back', implode("\n", $en['interventionhistory']));
 
         $dir = $CFG->langotherroot . '/es';
         make_writable_directory($dir);
@@ -526,15 +604,18 @@ final class report_page_test extends \advanced_testcase {
         } finally {
             force_current_language('');
         }
-        $this->assertStringContainsString('al estudiante que aún no abre', $es['intervenetext']);
-        $this->assertStringContainsString('1 contactado, 1 volvió a la actividad', $es['interventionhistory'][0]);
-        $this->assertStringContainsString('3 contactados, 2 volvieron a la actividad', $es['interventionhistory'][1]);
+        $this->assertSame('Enviar mensaje (1 estudiante)', $es['intervenetext']);
+        $this->assertStringContainsString('al estudiante que aún no abre', $es['intervenelabel']);
+        $this->assertStringContainsString('1 contactado, 1 volvió a la actividad', implode("\n", $es['interventionhistory']));
+        $this->assertStringContainsString('3 contactados, 2 volvieron a la actividad', implode("\n", $es['interventionhistory']));
     }
 
     /**
      * A finding naming this cm's activity must show up in that cm's own `detail.findings`
      * list (plain text, already localized -- the same string {@see self::export_findings()} shows
      * on the Hallazgos tab), so the detail panel and the findings tab never disagree.
+     *
+     * Case: MDL-INT-023.
      */
     public function test_detail_payload_includes_related_findings_for_its_own_cmid(): void {
         $this->resetAfterTest();
@@ -567,6 +648,8 @@ final class report_page_test extends \advanced_testcase {
      * panel must say "no scroll data", never a fake "0%" (same reasoning already applied in
      * {@see \local_datacurso_heatmap\local\findings::shallow_read()}: the tracker can never report a
      * genuine depth of exactly 0, so a stored 0.0 here is always "no event", not a real reading).
+     *
+     * Case: MDL-UNIT-028.
      */
     public function test_detail_payload_has_no_scroll_data_when_reach_is_real_but_scroll_is_not(): void {
         global $DB;
@@ -610,12 +693,100 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * A book's detail panel lists its visible chapters in book order, each with how many students
+     * read it, their average time and the typical scroll depth; a chapter nobody read says so.
+     * Other activities have no chapter list.
+     *
+     * Case: MDL-INT-041.
+     * Case: MDL-INT-060.
+     */
+    public function test_book_detail_lists_its_chapters_with_their_own_figures(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $book = $generator->create_module('book', ['course' => $course->id]);
+        $page = $generator->create_module('page', ['course' => $course->id]);
+        $bookgenerator = $generator->get_plugin_generator('mod_book');
+        $intro = $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Intro', 'pagenum' => 1]);
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Unread', 'pagenum' => 2]);
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Hidden', 'pagenum' => 3, 'hidden' => 1]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $now = time();
+        foreach ([[$book->cmid, (int) $intro->id, 90, 80], [$page->cmid, 0, 30, 50]] as [$cmid, $chapterid, $seconds, $scroll]) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $cmid, 'chapterid' => $chapterid, 'userid' => $student->id,
+                'day' => $now - ($now % DAYSECS), 'seconds' => $seconds, 'maxscroll' => $scroll, 'views' => 1,
+            ]);
+        }
+
+        $reportpage = new report_page($course, 'alcance', 'all', 0, $this->base_extra($now - 60, $now + 60));
+        $context = $reportpage->export_for_template($this->get_renderer());
+
+        $details = [];
+        foreach ($context['sections'][0]['children'] as $cm) {
+            $details[$cm['name']] = $cm['detail'];
+        }
+        $bookdetail = $details[$book->name];
+        $this->assertTrue($bookdetail['haschapters']);
+        $this->assertSame(['Intro', 'Unread'], array_column($bookdetail['chapters'], 'title'));
+        $duration = report::format_duration(90);
+        $this->assertSame(implode(' · ', [
+            get_string('detail:chapterreadersone', 'local_datacurso_heatmap'),
+            get_string('detail:chaptertime', 'local_datacurso_heatmap', $duration),
+            get_string('detail:chapterscroll', 'local_datacurso_heatmap', \local_datacurso_heatmap\local\percent::format(80)),
+        ]), $bookdetail['chapters'][0]['text']);
+        $this->assertSame(get_string('detail:chapternotread', 'local_datacurso_heatmap'), $bookdetail['chapters'][1]['text']);
+        $this->assertFalse($details[$page->name]['haschapters']);
+        $this->assertSame([], $details[$page->name]['chapters']);
+    }
+
+    /**
+     * A hidden chapter is listed in the book's detail panel once it has data, in book order.
+     *
+     * Case: MDL-INT-060.
+     */
+    public function test_book_detail_lists_a_hidden_chapter_that_has_data(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $book = $generator->create_module('book', ['course' => $course->id]);
+        $bookgenerator = $generator->get_plugin_generator('mod_book');
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Intro', 'pagenum' => 1]);
+        $hidden = $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Hidden', 'pagenum' => 2, 'hidden' => 1]);
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'title' => 'Closing', 'pagenum' => 3]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $now = time();
+        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+            'courseid' => $course->id, 'cmid' => $book->cmid, 'chapterid' => (int) $hidden->id, 'userid' => $student->id,
+            'day' => $now - ($now % DAYSECS), 'seconds' => 90, 'maxscroll' => 70, 'views' => 1,
+        ]);
+
+        $reportpage = new report_page($course, 'alcance', 'all', 0, $this->base_extra($now - 60, $now + 60));
+        $context = $reportpage->export_for_template($this->get_renderer());
+
+        $detail = $context['sections'][0]['children'][0]['detail'];
+        $this->assertSame(['Intro', 'Hidden', 'Closing'], array_column($detail['chapters'], 'title'));
+        $this->assertStringStartsWith(
+            get_string('detail:chapterreadersone', 'local_datacurso_heatmap'),
+            $detail['chapters'][1]['text']
+        );
+    }
+
+    /**
      * "Same colour = same meaning regardless of the dates": the "tiempo" metric's colour bucket must depend ONLY on
      * its own fixed, absolute
      * minute thresholds -- never on the current range's own observed maximum. Two cms with the SAME
      * real average time must land in the SAME bucket, even though one of them shares the page with
      * a much busier cm that would previously have pulled the range's own maximum (and therefore
      * every OTHER cm's bucket) up.
+     *
+     * Case: MDL-UNIT-025.
      */
     public function test_tiempo_bucket_is_fixed_never_relative_to_the_range_maximum(): void {
         global $DB;
@@ -667,6 +838,8 @@ final class report_page_test extends \advanced_testcase {
      * "frustracion" must be a per-CONTRIBUTING-student average (matching
      * `unitlabel:frustracion`, "frustration events per active student"), never a raw class-wide
      * total that grows with class size.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_frustracion_metric_value_is_a_per_student_average(): void {
         global $DB;
@@ -704,6 +877,9 @@ final class report_page_test extends \advanced_testcase {
      * The map legend's own swatch labels are metric-specific fixed ranges
      * (e.g. "20–40%" for a percentage metric, "5–15 min" for tiempo), not a generic 0-100 range
      * shared by every metric.
+     *
+     * Case: MDL-UNIT-025.
+     * Case: MDL-UNIT-026.
      */
     public function test_legend_swatches_are_metric_specific_fixed_labels(): void {
         $this->resetAfterTest();
@@ -725,15 +901,41 @@ final class report_page_test extends \advanced_testcase {
         $this->assertSame('< 5 min', $timecontext['legendswatches'][1]['rangelabel']);
         $this->assertSame('5–15 min', $timecontext['legendswatches'][2]['rangelabel']);
 
+        // The map loads the swatch labels of a newly selected metric through core/str: the island
+        // only says which legend scale each metric uses and how many swatches it has.
         $data = json_decode($timecontext['datajson'], true);
-        $this->assertArrayHasKey('metricswatchlabels', $data);
-        $this->assertArrayHasKey('tiempo', $data['metricswatchlabels']);
-        $this->assertSame('5–15 min', $data['metricswatchlabels']['tiempo'][2]);
+        $this->assertSame('minutes', $data['metriclegendtypes']['tiempo']);
+        $this->assertSame('percent', $data['metriclegendtypes']['alcance']);
+        $this->assertSame(count($timecontext['legendswatches']), $data['legendbuckets']);
+    }
+
+    /**
+     * The page's JSON island carries data only: the texts the course map and the detail panel
+     * show are loaded by their AMD modules through core/str.
+     */
+    public function test_data_island_carries_no_texts_for_the_javascript(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->export_for_template($this->get_renderer());
+        $data = json_decode($context['datajson'], true);
+
+        foreach (['labels', 'metriclabels', 'metricunits', 'metricswatchlabels', 'detailstrings'] as $key) {
+            $this->assertArrayNotHasKey($key, $data, $key);
+        }
+        // Frustration is offered only once there is frustration data, so only the core metrics here.
+        $this->assertSame(['alcance', 'tiempo', 'scroll'], array_keys($data['metriclegendtypes']));
+        $this->assertSame('percent', $data['metriclegendtypes']['scroll']);
     }
 
     /**
      * The "fewer than N" suppression notices must name the REAL, configurable minimum cohort size,
      * not a hardcoded 5: with mincohortsize=7 both the calendar and compare notices must say 7.
+     *
+     * Case: MDL-INT-021.
+     * Case: MDL-E2E-006.
      */
     public function test_suppression_notices_name_the_configured_minimum_cohort_size(): void {
         $this->resetAfterTest();
@@ -759,6 +961,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * Both suppression lang strings take the minimum as {$a}, in every shipped language.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_suppression_lang_strings_take_the_minimum_as_a_parameter(): void {
         $manager = get_string_manager();
@@ -774,6 +978,10 @@ final class report_page_test extends \advanced_testcase {
     /**
      * H18: during the wait after a send, the detail panel's button is disabled and says when the
      * next send is possible, and the history shows the open intervention with its returns so far.
+     *
+     * Case: MDL-UNIT-034.
+     * Case: MDL-INT-023.
+     * Case: MDL-E2E-007.
      */
     public function test_intervene_button_announces_the_wait_and_history_shows_open_sends(): void {
         global $DB;
@@ -881,6 +1089,9 @@ final class report_page_test extends \advanced_testcase {
      * feeds `export_for_template()` a hand-built `rawcalendar`/`rawcalendartrend` pair (bypassing
      * {@see \local_datacurso_heatmap\local\calendar}'s own DB queries, which are covered by
      * calendar_build_test.php instead) to check the calendar sub-context's own shape in isolation.
+     *
+     * Case: MDL-UNIT-030.
+     * Case: MDL-INT-024.
      */
     public function test_calendar_legend_has_six_swatches_and_renders_a_trend_chart_when_available(): void {
         $this->resetAfterTest();
@@ -926,6 +1137,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * A suppressed (below k-anonymity) trend never renders a chart, even with days available.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_calendar_trend_is_hidden_when_suppressed(): void {
         $this->resetAfterTest();
@@ -1010,6 +1223,9 @@ final class report_page_test extends \advanced_testcase {
     /**
      * Average time divides only by students whose time was measured, not by view-only students
      * (a file or link opens without ever running the tracker).
+     *
+     * Case: MDL-INT-020.
+     * Case: MDL-INT-009.
      */
     public function test_average_time_ignores_students_without_measured_time(): void {
         $this->resetAfterTest();
@@ -1032,6 +1248,9 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * An activity opened only through views (no measured time) shows "no data", never a zero average.
+     *
+     * Case: MDL-INT-020.
+     * Case: MDL-UNIT-048.
      */
     public function test_average_time_without_any_measured_student_is_no_data(): void {
         $this->resetAfterTest();
@@ -1063,6 +1282,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * The map shows the typical (median) scroll depth, not the deepest single student.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_scroll_is_the_median_not_the_maximum(): void {
         $this->resetAfterTest();
@@ -1085,6 +1306,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * An activity without any scroll reading shows "no data" on the map, never "0%".
+     *
+     * Case: MDL-UNIT-025.
      */
     public function test_scroll_without_readings_is_no_data(): void {
         $this->resetAfterTest();
@@ -1101,6 +1324,8 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * Frustration reads "no data" where the tracker never measured anyone, never "0,0".
+     *
+     * Case: MDL-UNIT-025.
      */
     public function test_frustration_unmeasured_is_no_data(): void {
         $this->resetAfterTest();
@@ -1127,6 +1352,9 @@ final class report_page_test extends \advanced_testcase {
 
     /**
      * The frustration card counts the students who showed frustration and averages over them only.
+     *
+     * Case: MDL-UNIT-028.
+     * Case: MDL-INT-020.
      */
     public function test_frustration_card_counts_frustrated_students(): void {
         $this->resetAfterTest();

@@ -128,6 +128,40 @@ final class seed_demo_test extends \advanced_testcase {
     }
 
     /**
+     * A book's demo visits are spread over its visible chapters, as the tracker reports them;
+     * visits to any other activity carry no chapter.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_default_seed_spreads_book_visits_over_its_chapters(): void {
+        global $DB;
+        $course = $this->demo_course();
+        $book = $this->getDataGenerator()->create_module('book', ['course' => $course->id, 'name' => 'Libro']);
+        $bookgenerator = $this->getDataGenerator()->get_plugin_generator('mod_book');
+        $chapterids = [];
+        foreach ([1, 2] as $pagenum) {
+            $chapterids[] = (int) $bookgenerator->create_chapter(['bookid' => $book->id, 'pagenum' => $pagenum])->id;
+        }
+        $bookgenerator->create_chapter(['bookid' => $book->id, 'pagenum' => 3, 'hidden' => 1]);
+
+        $this->seed_default($course, 8);
+
+        $bookchapters = $DB->get_fieldset_select(
+            'local_datacurso_heatmap_logs',
+            'chapterid',
+            'courseid = :courseid AND cmid = :cmid',
+            ['courseid' => $course->id, 'cmid' => $book->cmid]
+        );
+        $this->assertNotEmpty($bookchapters);
+        $this->assertEqualsCanonicalizing($chapterids, array_values(array_unique(array_map('intval', $bookchapters))));
+        $this->assertSame(0, $DB->count_records_select(
+            'local_datacurso_heatmap_logs',
+            'courseid = :courseid AND cmid <> :cmid AND chapterid <> 0',
+            ['courseid' => $course->id, 'cmid' => $book->cmid]
+        ));
+    }
+
+    /**
      * The bulk generator accepts a load smaller than the reference one.
      */
     public function test_scale_accepts_a_small_load(): void {

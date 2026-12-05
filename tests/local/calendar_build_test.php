@@ -104,6 +104,9 @@ final class calendar_build_test extends \advanced_testcase {
 
     /**
      * A range of at most 31 days returns one row per REAL date, with exact (never averaged) counts.
+     *
+     * Case: MDL-UNIT-030.
+     * Case: MDL-INT-024.
      */
     public function test_short_range_uses_date_mode_with_one_row_per_real_date(): void {
         $this->resetAfterTest();
@@ -139,6 +142,8 @@ final class calendar_build_test extends \advanced_testcase {
 
     /**
      * An hour the aggregator already processed without any activity is a real 0, not "no data".
+     *
+     * Case: MDL-UNIT-030.
      */
     public function test_processed_hour_without_activity_is_zero_not_nodata(): void {
         $this->resetAfterTest();
@@ -167,6 +172,8 @@ final class calendar_build_test extends \advanced_testcase {
     /**
      * H19: an hour after the aggregation watermark has no data yet, but it is not outside the
      * available period; with no hourly row at all nothing is flagged either.
+     *
+     * Case: MDL-UNIT-030.
      */
     public function test_pending_hours_are_nodata_not_outofperiod(): void {
         $this->resetAfterTest();
@@ -189,6 +196,10 @@ final class calendar_build_test extends \advanced_testcase {
      * A range longer than {@see calendar::MAX_RANGE_DAYS} is CLAMPED to that many days, ending at
      * $end -- never thrown, and never falls back to an averaged view (the weekly mode
      * no longer exists at all).
+     *
+     * Case: MDL-UNIT-012.
+     * Case: MDL-UNIT-030.
+     * Case: MDL-E2E-005.
      */
     public function test_range_over_the_cap_is_clamped_to_max_range_days(): void {
         $this->resetAfterTest();
@@ -208,6 +219,9 @@ final class calendar_build_test extends \advanced_testcase {
 
     /**
      * A range of exactly 31 days is untouched; a longer one is clamped to exactly 31 rows.
+     *
+     * Case: MDL-UNIT-012.
+     * Case: MDL-UNIT-030.
      */
     public function test_31_days_is_the_boundary_before_clamping_kicks_in(): void {
         $this->resetAfterTest();
@@ -236,6 +250,8 @@ final class calendar_build_test extends \advanced_testcase {
 
     /**
      * The daily trend counts DISTINCT active students per day, with an explicit 0 on a quiet day.
+     *
+     * Case: MDL-INT-024.
      */
     public function test_daily_trend_counts_distinct_users_per_day_including_zero_days(): void {
         $this->resetAfterTest();
@@ -271,6 +287,8 @@ final class calendar_build_test extends \advanced_testcase {
 
     /**
      * The daily trend is suppressed (k-anonymity) exactly like the grid, below the cohort floor.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_daily_trend_is_suppressed_below_the_cohort_floor(): void {
         $this->resetAfterTest();
@@ -284,5 +302,56 @@ final class calendar_build_test extends \advanced_testcase {
         $this->assertTrue($result['available']);
         $this->assertTrue($result['suppressed']);
         $this->assertSame([], $result['days']);
+    }
+
+    /**
+     * The grid uses the viewer's time zone, names it, and places an hour of activity in the
+     * viewer's local hour.
+     *
+     * Case: MDL-UNIT-030.
+     * Case: MDL-INT-052.
+     */
+    public function test_grid_uses_and_names_the_viewer_time_zone(): void {
+        $this->resetAfterTest();
+        $this->setTimezone('America/Bogota');
+        [$course] = $this->course_with_one_student();
+        $timezone = \core_date::get_user_timezone_object();
+        $this->assertSame('America/Bogota', $timezone->getName());
+        $today = new \DateTimeImmutable('today', $timezone);
+        $start = $today->modify('-2 days');
+        $end = $today->modify('+1 day');
+        // 15:00 UTC is 10:00 in Bogota (UTC-5, no daylight saving time).
+        $utc = new \DateTimeImmutable($start->modify('+1 day')->format('Y-m-d') . ' 15:00', new \DateTimeZone('UTC'));
+        $this->insert_hourly($course->id, 0, $utc->getTimestamp(), 4);
+
+        $result = calendar::build($course, $start->getTimestamp(), $end->getTimestamp(), 0);
+
+        $this->assertStringContainsString('Bogota', $result['timezone']);
+        $this->assertSame(4, $result['grid'][1]['cells'][10]['count']);
+        $this->assertTrue($result['grid'][1]['cells'][15]['nodata'] || $result['grid'][1]['cells'][15]['count'] === 0);
+    }
+
+    /**
+     * Hours before the oldest retained data are marked out of the available period, unlike hours
+     * without data inside it, and each cell counts distinct active students.
+     *
+     * Case: MDL-UNIT-030.
+     * Case: MDL-INT-024.
+     */
+    public function test_hours_before_retained_data_are_out_of_period(): void {
+        $this->resetAfterTest();
+        [$course] = $this->course_with_one_student();
+        $timezone = \core_date::get_user_timezone_object();
+        $today = new \DateTimeImmutable('today', $timezone);
+        $start = $today->modify('-3 days');
+        $end = $today->modify('+1 day');
+        $this->insert_hourly($course->id, 0, $start->modify('+2 days')->modify('09:00')->getTimestamp(), 2);
+        \local_datacurso_heatmap\local\state::set('wm_hour', $today->getTimestamp());
+
+        $result = calendar::build($course, $start->getTimestamp(), $end->getTimestamp(), 0);
+
+        $this->assertTrue($result['grid'][0]['cells'][9]['outofperiod']);
+        $this->assertFalse($result['grid'][2]['cells'][9]['outofperiod']);
+        $this->assertSame(2, $result['grid'][2]['cells'][9]['count']);
     }
 }

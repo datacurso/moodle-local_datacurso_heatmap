@@ -18,7 +18,7 @@
  * Teacher heatmap report: own course map, filters, cohort/group
  * selectors, and the DataCurso IA extension point.
  *
- * Every tab (Mapa, Calendario 7x24, Antes/después, Hallazgos) owns
+ * Every tab (Course map, Activity per hour, Before / after, Findings) owns
  * its OWN period/cohort/group filters under its own GET param prefix (map/cal/cmp/fnd); the old
  * unprefixed from/to/groupid/cohort/metric params still work as the default for every tab.
  *
@@ -35,13 +35,12 @@
 
 require_once(__DIR__ . '/../../config.php');
 
-use local_datacurso_heatmap\ai\datacurso_provider;
+use local_datacurso_heatmap\local\ai\jedomi_button;
 use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\logstore;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
-use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\local\tab_data;
 use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\filters_context;
@@ -103,23 +102,8 @@ $fnddata = tab_data::load($state, 'findings', $pendingsince);
 $caldata = tab_data::load($state, 'calendar', $pendingsince);
 $findings = $fnddata['raw']['findings'];
 
-$analysis = '';
-$analysissubmitted = optional_param('analysis', false, PARAM_BOOL);
-if ($analysissubmitted) {
-    if (!data_submitted()) {
-        throw new moodle_exception('invalidrequest', 'local_datacurso_heatmap');
-    }
-    require_sesskey();
-    $legacydata = report::get_data($course, $dates['start'], $dates['end'], $groups['groupid']);
-    $provider = new datacurso_provider();
-    $analysis = $provider->get_course_analysis($courseid, $legacydata, $findings);
-    if ($analysis === null || $analysis === '') {
-        $analysis = get_string('ainotconfigured', 'local_datacurso_heatmap');
-    }
-}
-
 // Shared building blocks for every tab's own tabfilters context. Each tab enforces its
-// OWN max span, so presets and the "Todo el curso" label are built per tab's own maxdays.
+// OWN max span, so presets and the "Since the start of the course" label are built per tab's own maxdays.
 $formurl = (new moodle_url('/local/datacurso_heatmap/view.php'))->out(false);
 $cohortlabels = [
     'all' => get_string('cohort:all', 'local_datacurso_heatmap'),
@@ -139,6 +123,9 @@ if ($compare['dates'] !== null) {
 $pendingbytab = ['map' => null, 'calendar' => $caldata['pending'], 'compare' => $cmpdata['pending'],
     'findings' => $fnddata['pending']];
 
+// The "Ask Jedomi" button: only with Jedomi available to this user here and the AI analysis allowed.
+$askjedomi = jedomi_button::is_offered((int) $USER->id, $context);
+
 $filters = [];
 foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     $prefix = $tab['prefix'];
@@ -149,7 +136,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
         '7' => get_string('period:7', 'local_datacurso_heatmap'),
         '30' => get_string('period:30', 'local_datacurso_heatmap'),
         '90' => get_string('period:90', 'local_datacurso_heatmap'),
-        'all' => get_string('period:all', 'local_datacurso_heatmap', $tab['maxdays']),
+        'all' => get_string('period:all', 'local_datacurso_heatmap'),
     ];
     $periodctx = filters_context::period_context($prefix, $tabname, $presets, $periodlabels, $tab['dates'], $allparams, $courseid);
     $groupctx = filters_context::group_options($tab['group'], $context);
@@ -174,7 +161,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     ], fn($value) => $value !== null && $value !== '')));
     $comparectx = null;
     if ($tabname === 'compare') {
-        // The "Comparar con" chips plus the "Comparando X con Y" sentence, both
+        // The "Compare with" chips plus the "Comparing X with Y" sentence, both
         // read off the SAME resolved compare range.
         $comparerangectx = filters_context::comparerange_context($prefix, $tab['dates'], $compare['from'], $compare['to']);
         $comparectx = [
@@ -212,28 +199,26 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
         $tabname === 'compare' ? $state->cmpsort() : ''
     );
     $filters[$tabname]['noaccess'] = $noaccess;
+    if ($askjedomi && !$noaccess) {
+        // The suggestion Jedomi opens with: the administrator's prompt, then this tab and its filters.
+        $filters[$tabname]['askjedomi'] = ['prompt' => jedomi_button::prompt($tabname, $summary)];
+    }
 }
 
 // Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
 // report_page replaces it with "Datos de hace X" from the oldest snapshot actually served.
-$lastrun = state::get('lastrun', 0);
 $logstoreenabled = logstore::is_enabled();
-$freshnesstext = $lastrun
-    ? get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $lastrun))
-    : get_string('freshnessunknown', 'local_datacurso_heatmap');
+$freshnesstext = report_page::fallback_freshness_text();
 
 $template = [
     'courseid' => $courseid,
     'formurl' => $formurl,
-    // The sidebar's own AI-analysis mini-form still posts the MAP tab's own from/to/groupid.
+    // The MAP tab's own resolved dates and group (the detail panel's intervention requests use them).
     'from' => $dates['from'],
     'to' => $dates['to'],
     'groupid' => $groups['groupid'],
     'sesskey' => sesskey(),
-    'analysis' => $analysis,
-    'analysissubmitted' => $analysissubmitted,
     'freshnesstext' => $freshnesstext,
-    'refreshurl' => (new moodle_url('/local/datacurso_heatmap/ajax/refresh.php'))->out(false),
     'logstorepartial' => !$logstoreenabled,
     'start' => $dates['start'],
     'end' => $dates['end'],
@@ -252,6 +237,8 @@ $template = [
     'pendingsince' => $pendingsince,
     'calpending' => $caldata['pending'],
     'cmppending' => $cmpdata['pending'],
+    // The compare tab says why there is no comparison (invalid or overlapping custom range).
+    'cmperror' => $cmpdata['raw']['error'],
     'fndpending' => $fnddata['pending'],
     // Report-export security fix: per-tab "not in any group" states (nothing was fetched).
     'mapnoaccess' => $state->group_empty('map'),
@@ -262,6 +249,12 @@ $template = [
 
 $page = new report_page($course, $state->metric(), $map['cohort'], $groups['groupid'], $template);
 
+// The groups the tabs show: their views are rebuilt on their own, so the data token follows them.
+$tokengroupids = array_values(array_filter(array_unique(array_map(
+    fn(array $tab): int => (int) $tab['group']['groupid'],
+    [$map, $cal, $cmp, $fnd]
+))));
+
 // Each module is a small, independent AMD unit wired through DOM custom events rather than
 // RequireJS dependencies between them, so every module stays self-contained and testable.
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
@@ -271,14 +264,18 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'init', [[
         'refresherror' => get_string('refresherror', 'local_datacurso_heatmap'),
         'nodata' => get_string('nodata', 'local_datacurso_heatmap'),
     ],
+    // After "Refresh now", or while the data is updated in the background, the view reloads itself
+    // once the data token changes.
+    'token' => \local_datacurso_heatmap\local\refresh::data_token($courseid, $tokengroupids),
+    'groupids' => $tokengroupids,
+    'interval' => 15000,
+    'maxtries' => 40,
 ]]);
 if ($snapshotsavailable) {
     // Report snapshots: polls every per-tab "Calculando…" block and reloads once its build is
     // ready; a no-op when the page has no such block.
     $PAGE->requires->js_call_amd('local_datacurso_heatmap/report', 'initPending', [[
-        'endpoint' => (new moodle_url('/local/datacurso_heatmap/ajax/snapshot_status.php'))->out(false),
         'courseid' => $courseid,
-        'sesskey' => sesskey(),
         'interval' => 5000,
         'maxtries' => 36,
         'labels' => [
@@ -294,6 +291,9 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/findings', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/compare', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/calendar', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/tabs', 'init');
+if ($askjedomi) {
+    $PAGE->requires->js_call_amd('local_datacurso_heatmap/ask_jedomi', 'init');
+}
 
 /** @var \local_datacurso_heatmap\output\renderer $renderer */
 $renderer = $PAGE->get_renderer('local_datacurso_heatmap');

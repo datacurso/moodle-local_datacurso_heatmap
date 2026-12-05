@@ -1,0 +1,31 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/inst_course_name_cell
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Course cell of the institutional course table: the name and, for whoever may read it, a link
+    to the course report.
+
+    Example context (json):
+    {
+        "name": "Algebra I",
+        "reporturl": "/local/datacurso_heatmap/view.php?courseid=3"
+    }
+}}
+<span data-region="inst-course">{{name}}{{#reporturl}} · <a href="{{reporturl}}">{{#str}}inst:viewreport, local_datacurso_heatmap{{/str}}</a>{{/reporturl}}</span>

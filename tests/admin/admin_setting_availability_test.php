@@ -116,6 +116,9 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
     /**
      * "only" mode with an empty id list is rejected (spec: "Empty only-list rejected").
+     *
+     * Case: MDL-INT-048.
+     * Case: MDL-E2E-003.
      */
     public function test_write_setting_rejects_only_mode_with_no_ids(): void {
         $this->resetAfterTest();
@@ -130,6 +133,8 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
     /**
      * More than MAX_IDS ids is rejected.
+     *
+     * Case: MDL-INT-048.
      */
     public function test_write_setting_rejects_too_many_ids(): void {
         $this->generate_courses(2);
@@ -147,6 +152,8 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
     /**
      * SITEID and a deleted/nonexistent course id are both silently dropped on save.
+     *
+     * Case: MDL-INT-048.
      */
     public function test_write_setting_drops_siteid_and_nonexistent_ids(): void {
         $this->resetAfterTest();
@@ -163,6 +170,8 @@ final class admin_setting_availability_test extends \advanced_testcase {
 
     /**
      * A valid save writes both keys and each write leaves its own config_log row.
+     *
+     * Case: MDL-INT-048.
      */
     public function test_write_setting_persists_mode_and_ids_with_config_log_rows(): void {
         global $DB;
@@ -201,33 +210,33 @@ final class admin_setting_availability_test extends \advanced_testcase {
     }
 
     /**
-     * output_html() renders 3 radios, marks the selected one, and hides the picker under 'all'.
+     * output_html() renders the mode select with the stored mode selected and hides the picker under 'all'.
      */
-    public function test_output_html_renders_three_radios_with_selected_class_and_hidden_picker(): void {
+    public function test_output_html_renders_the_mode_select_and_hidden_picker(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
 
         $html = $setting->output_html(['mode' => 'all', 'ids' => []]);
 
         $this->assertStringContainsString('data-region="dchm-availability-card"', $html);
-        $this->assertSame(3, substr_count($html, 'type="radio"'));
-        $this->assertStringContainsString('is-selected', $html);
-        $this->assertStringContainsString('hidden', $html);
+        $this->assertSame(3, preg_match_all('/<option value="(all|hide|only)"/', $html));
+        $this->assertMatchesRegularExpression('/value="all"\s+selected/', $html);
+        $this->assertMatchesRegularExpression('/data-region="dchm-availability-picker"[^>]*hidden/', $html);
     }
 
     /**
-     * output_html() shows the error alert when admin_get_root() has an error for this setting.
+     * output_html() shows the error in the row when admin_get_root() has an error for this setting.
      */
-    public function test_output_html_shows_the_error_alert(): void {
+    public function test_output_html_shows_the_error(): void {
         $this->resetAfterTest();
         $setting = $this->make_setting('course');
-        admin_get_root(true)->errors[$setting->get_full_name()] = (object) [
-            'error' => get_string('setting:availability:error:mode', 'local_datacurso_heatmap'),
-        ];
+        $message = get_string('setting:availability:error:mode', 'local_datacurso_heatmap');
+        admin_get_root(true)->errors[$setting->get_full_name()] = (object) ['error' => $message];
 
         $html = $setting->output_html(['mode' => 'bogus', 'ids' => []]);
 
-        $this->assertStringContainsString('alert-danger', $html);
+        $this->assertStringContainsString('<span class="error">' . s($message), $html);
+        admin_get_root(true);
     }
 
     /**
@@ -288,5 +297,45 @@ final class admin_setting_availability_test extends \advanced_testcase {
         $xmldbfile = new \xmldb_file(\core_component::get_component_directory('local_datacurso_heatmap') . '/db/install.xml');
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
+    }
+
+    /**
+     * Each card accepts up to 500 elements; one more is refused with the documented message.
+     *
+     * Case: MDL-INT-048.
+     */
+    public function test_write_setting_accepts_exactly_five_hundred_ids_and_names_the_cap(): void {
+        $this->resetAfterTest();
+        $setting = $this->make_setting('course');
+
+        $this->assertSame('', $setting->write_setting(['mode' => 'hide', 'ids' => range(1000, 1499)]));
+        $this->assertSame(
+            get_string('setting:availability:error:toomany', 'local_datacurso_heatmap', 500),
+            $setting->write_setting(['mode' => 'hide', 'ids' => range(1000, 1500)])
+        );
+    }
+
+    /**
+     * "Show only in selected" with an empty list shows the documented message, also when the only
+     * listed elements no longer exist; "Hide in selected" with an empty list is saved and behaves
+     * like "All".
+     *
+     * Case: MDL-INT-048.
+     * Case: MDL-E2E-003.
+     */
+    public function test_empty_lists_follow_the_documented_rules(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $setting = $this->make_setting('course');
+        $emptyonly = get_string('setting:availability:error:emptyonly', 'local_datacurso_heatmap');
+
+        $this->assertSame($emptyonly, $setting->write_setting(['mode' => 'only', 'ids' => []]));
+        $this->assertSame($emptyonly, $setting->write_setting(['mode' => 'only', 'ids' => [999998, 999999]]));
+
+        $this->assertSame('', $setting->write_setting(['mode' => 'hide', 'ids' => []]));
+        $this->assertSame('hide', get_config('local_datacurso_heatmap', 'coursemode'));
+        \local_datacurso_heatmap\local\availability::reset_cache();
+        $this->assertTrue(\local_datacurso_heatmap\local\availability::is_enabled((int) $course->id, (int) $course->category));
+        $this->assertFalse(\local_datacurso_heatmap\local\availability::is_restricted());
     }
 }

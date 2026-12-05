@@ -18,7 +18,7 @@ namespace local_datacurso_heatmap\local\export;
 
 /**
  * A tiny {@see \pdf} (Moodle's TCPDF wrapper) subclass whose ONLY job is a custom {@see self::Footer()}
- * ("Página X de Y", the document's own identifying label
+ * ("Page X of Y", the document's own identifying label
  * and the
  * generated-at date), replacing TCPDF's own default "Powered by TCPDF (www.tcpdf.org)" footer --
  * TCPDF has no setter for that text, overriding Footer() is the documented way to replace it.
@@ -49,7 +49,7 @@ final class heatmap_pdf extends \pdf {
     }
 
     /**
-     * Custom footer: "Página X de Y · {label} · {generated}", centered, replacing TCPDF's default.
+     * Custom footer: "Page X of Y · {label} · {generated}", centered, replacing TCPDF's default.
      *
      * @return void
      */

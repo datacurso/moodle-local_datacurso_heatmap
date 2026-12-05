@@ -16,7 +16,7 @@ const served = (name, development) => {
     return fs.readFileSync(file, 'utf8');
 };
 
-for (const name of ['report', 'tracker', 'map', 'filters', 'detail_panel', 'tabs', 'availability_setting']) {
+for (const name of ['report', 'tracker', 'map', 'filters', 'detail_panel', 'tabs', 'availability_setting', 'calendar']) {
     for (const development of [true, false]) {
         test(`${name}: Moodle ${development ? 'development' : 'production'} selection defines AMD without ES export`, () => {
             let exported;
@@ -26,10 +26,17 @@ for (const name of ['report', 'tracker', 'map', 'filters', 'detail_panel', 'tabs
                 // rather than nothing.
                 define(component, dependencies, factory) {
                     assert.equal(component, `local_datacurso_heatmap/${name}`);
-                    assert.equal(dependencies.length, 1);
                     assert.equal(dependencies[0], 'exports');
+                    // Besides `exports`, a module may only depend on core/str and the plugin's own
+                    // submodules (by full or relative name), each handed in as an empty stand-in here.
+                    dependencies.slice(1).forEach(dependency => {
+                        assert.ok(dependency === 'core/str' || dependency.startsWith('local_datacurso_heatmap/local/') ||
+                            dependency.startsWith('./local/'),
+                            `unexpected dependency ${dependency}`);
+                    });
                     const exportsobj = {};
-                    exported = factory(exportsobj) || exportsobj;
+                    const standins = dependencies.slice(1).map(() => ({}));
+                    exported = factory(exportsobj, ...standins) || exportsobj;
                 },
             });
             assert.equal(typeof exported.init, 'function');

@@ -18,22 +18,23 @@ namespace local_datacurso_heatmap\local\export;
 
 use local_datacurso_heatmap\event\institutional_exported;
 use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\institutional\builder;
-use local_datacurso_heatmap\local\institutional\course_stats;
+use local_datacurso_heatmap\local\institutional\course_list;
 use local_datacurso_heatmap\local\institutional\rollup;
-use local_datacurso_heatmap\local\names;
+use local_datacurso_heatmap\local\institutional\story as institutional_story;
+use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\snapshot_pending;
-use local_datacurso_heatmap\local\viewkey;
-use local_datacurso_heatmap\output\institutional_page;
+use local_datacurso_heatmap\output\institutional_cards;
 
 /**
  * The institutional export (institutional-view spec "export (MODIFIED) / Institutional export"):
  * xlsx/pdf of the SAME subtree rollup {@see rollup::subtree()} already serves to the page (never a
- * separate compute -- serve-only, R9), shaped into the document sections Resumen, Subcategorías,
- * Cursos, Actividades frías, Política and Filtros.
+ * separate compute -- serve-only, R9), shaped into the document sections Summary, Subcategories,
+ * Courses, Cold activities, Policy and Filters.
  *
  * Anti-ranking (R8) holds by construction: every list here is sorted by name only ({@see rollup::subtree()}'s
- * own children are already name-sorted; {@see self::own_courses()} orders by fullname in SQL), no
+ * own children are already name-sorted; {@see course_list::page()} orders by fullname in SQL), no
  * column here is a rank/score, and no teacher/role data is ever read. Suppressed rows (any status
  * but noactivity/active) show their status alone -- {@see cell::suppressed()} -- never a raw
  * number (R2/R3).
@@ -118,16 +119,29 @@ final class institutional_exporter {
         $categoryname = self::category_name($categoryid);
         $headerlines = self::header_lines($categoryname, $tree);
 
-        $sections = [
-            self::summary_section($tree, $k),
-            self::subcategories_section($tree, $k),
-            self::courses_section($categoryid, $k),
-            self::cold_activities_section($tree, $k),
+        // From the general to the detail; a section with nothing to show is left out (QA 3197:
+        // no empty "Courses" table on the site, no "No data" pages next to "Too little data").
+        $kpis = rollup::kpis($tree['total'], $k);
+        $courses = course_list::page($categoryid, $k)['rows'];
+        $sections = array_values(array_filter([
+            self::summary_section($tree, $kpis),
+            $tree['children'] ? self::subcategories_section($tree, $k, !$courses) : null,
+            $courses ? self::courses_section($courses) : null,
+            !$kpis['fewdata'] && $kpis['bymod'] ? self::cold_activities_section($kpis) : null,
             self::policy_section(),
             self::filtros_section($headerlines),
-        ];
+        ]));
+        $keys = array_map(fn(section $section): string => $section->key, $sections);
+        $mainkey = array_values(array_intersect(['courses', 'subcategories', 'summary'], $keys))[0];
 
-        return new document(get_string('export:title', 'local_datacurso_heatmap'), $headerlines, $sections, $categoryname);
+        // The main table leads the single Excel sheet; the PDF tells the story first and its tables
+        // follow, without the summary and the policy (the story tells them).
+        $title = get_string('export:title', 'local_datacurso_heatmap');
+        // The story picks its highlighted courses and those that need attention from the whole
+        // permitted subtree (the site holds no course of its own), never from a hidden category.
+        $storycourses = course_list::subtree_rows($tree['categoryids'] ?? [], $k, $userid);
+        $story = institutional_story::build($tree, $kpis, $storycourses, $k);
+        return new document($title, $headerlines, $sections, $categoryname, $mainkey, true, $story, ['summary', 'policy']);
     }
 
     /**
@@ -167,10 +181,11 @@ final class institutional_exporter {
      *
      * @param int $categoryid Category id.
      * @param string $format 'xlsx' or 'pdf'.
+     * @param int|null $time Timestamp of the name; null = now (a parameter so tests can fix the date).
      * @return string
      */
-    private static function filename(int $categoryid, string $format): string {
-        $slug = 'heatmap-institucional-' . $categoryid . '-' . userdate(time(), '%Y%m%d-%H%M');
+    private static function filename(int $categoryid, string $format, ?int $time = null): string {
+        $slug = 'heatmap-institucional-' . $categoryid . '-' . userdate($time ?? time(), '%Y%m%d-%H%M', 99, false);
         return clean_filename($slug) . '.' . $format;
     }
 
@@ -223,18 +238,18 @@ final class institutional_exporter {
     }
 
     /**
-     * "Resumen": the subtree's own totals (design's own KPI set, R4/R7/R10) as a label/value list,
-     * "pocos datos" (R7) replacing every number when the total itself is under k.
+     * "Resumen": the subtree's own totals as a label/value list, with the 30-day changes written
+     * like the page's cards (with their base); "too little data" (R7) replaces every number when
+     * the total itself is under k.
      *
      * @param array $tree {@see rollup::subtree()}'s own result.
-     * @param int $k k-anonymity floor.
+     * @param array $kpis {@see rollup::kpis()} of the subtree total.
      * @return section
      */
-    private static function summary_section(array $tree, int $k): section {
-        $kpis = rollup::kpis($tree['total'], $k);
+    private static function summary_section(array $tree, array $kpis): section {
         $columns = [
-            ['label' => '', 'width' => 30.0, 'weight' => 1.0],
-            ['label' => '', 'width' => 30.0, 'weight' => 1.0],
+            ['label' => '', 'width' => 34.0, 'weight' => 1.0],
+            ['label' => '', 'width' => 60.0, 'weight' => 2.0],
         ];
         if ($kpis['fewdata']) {
             $rows = [[cell::text(get_string('inst:fewdata', 'local_datacurso_heatmap'), true), cell::text('')]];
@@ -242,56 +257,38 @@ final class institutional_exporter {
         }
 
         $last = $tree['total']['last'];
+        $label = fn(string $key): cell => cell::text(get_string($key, 'local_datacurso_heatmap'), true);
         $rows = [
-            [
-                cell::text(get_string('export:inst:col:enrolments', 'local_datacurso_heatmap'), true),
-                cell::text($last['active'] . ' / ' . $last['pop']),
-            ],
-            [
-                cell::text(get_string('inst:kpi:meanreach', 'local_datacurso_heatmap'), true),
-                cell::number($kpis['meanreach'] . '%', $kpis['meanreach'] / 100.0, '0%'),
-            ],
-            [
-                cell::text(get_string('inst:kpi:noactivity', 'local_datacurso_heatmap'), true),
-                cell::number((string) $kpis['noactivity'], (float) $kpis['noactivity']),
-            ],
-            [
-                cell::text(get_string('inst:kpi:cold', 'local_datacurso_heatmap'), true),
-                cell::text($kpis['cold'] . ' / ' . $kpis['cms']),
-            ],
+            [$label('inst:kpi:participation'), cell::text(institutional_cards::percent((float) $kpis['participation'])
+                . ' · ' . $last['active'] . ' / ' . $last['pop'])],
+            [$label('inst:kpi:meanreach'), cell::number(
+                institutional_cards::percent((float) $kpis['meanreach']),
+                $kpis['meanreach'] / 100.0,
+                percent::excel_format(1)
+            )],
+            [$label('inst:kpi:noactivity'), cell::number((string) $kpis['noactivity'], (float) $kpis['noactivity'])],
+            [$label('inst:kpi:cold'), cell::text($kpis['cold'] . ' / ' . $kpis['cms'])],
+            [$label('export:inst:trend:participation'), cell::text(institutional_cards::change('participation', $kpis)['text'])],
+            [$label('export:inst:trend:meanreach'), cell::text(institutional_cards::change('meanreach', $kpis)['text'])],
         ];
-        if ($kpis['trend'] !== null) {
-            $rows[] = [
-                cell::text(get_string('inst:kpi:trend', 'local_datacurso_heatmap'), true),
-                cell::delta(
-                    institutional_page::trend_points((float) $kpis['trend']['participation']),
-                    (float) $kpis['trend']['participation'],
-                    $kpis['trend']['participation'] > 0 ? true : ($kpis['trend']['participation'] < 0 ? false : null)
-                ),
-            ];
-            $rows[] = [
-                cell::text(get_string('inst:entering', 'local_datacurso_heatmap'), true),
-                cell::number((string) $kpis['entering'], (float) $kpis['entering']),
-            ];
-            $rows[] = [
-                cell::text(get_string('inst:leaving', 'local_datacurso_heatmap'), true),
-                cell::number((string) $kpis['leaving'], (float) $kpis['leaving']),
-            ];
+        if ($kpis['entering'] || $kpis['leaving']) {
+            $rows[] = [$label('inst:entering'), cell::number((string) $kpis['entering'], (float) $kpis['entering'])];
+            $rows[] = [$label('inst:leaving'), cell::number((string) $kpis['leaving'], (float) $kpis['leaving'])];
         }
-
         return new section('summary', get_string('export:inst:sheet:summary', 'local_datacurso_heatmap'), $columns, $rows, 0);
     }
 
     /**
-     * "Subcategorías": the subtree's own direct children (already name-sorted, R8), one row per
+     * "Subcategories": the subtree's own direct children (already name-sorted, R8), one row per
      * child with the SAME KPI set as the summary -- "pocos datos" (R7) per row when that child's
      * own total is under k.
      *
      * @param array $tree {@see rollup::subtree()}'s own result.
      * @param int $k k-anonymity floor.
+     * @param bool $legend Whether the heat scale legend goes under it (it is the main table).
      * @return section
      */
-    private static function subcategories_section(array $tree, int $k): section {
+    private static function subcategories_section(array $tree, int $k, bool $legend): section {
         $columns = [
             ['label' => get_string('export:inst:col:category', 'local_datacurso_heatmap'), 'width' => 30.0, 'weight' => 2.0],
             ['label' => get_string('export:inst:col:enrolments', 'local_datacurso_heatmap'), 'width' => 16.0, 'weight' => 1.0],
@@ -314,11 +311,10 @@ final class institutional_exporter {
             $rows[] = [
                 cell::text((string) $child['name']),
                 cell::text($last['active'] . ' / ' . $last['pop']),
-                cell::number($kpis['meanreach'] . '%', $kpis['meanreach'] / 100.0, '0%'),
+                self::reach_cell((float) $kpis['meanreach']),
                 cell::text($kpis['cold'] . ' / ' . $kpis['cms']),
             ];
         }
-        $emptytext = $rows ? null : get_string('nodata', 'local_datacurso_heatmap');
         return new section(
             'subcategories',
             get_string('export:inst:sheet:subcategories', 'local_datacurso_heatmap'),
@@ -326,26 +322,22 @@ final class institutional_exporter {
             $rows,
             1,
             null,
-            $emptytext
+            null,
+            false,
+            $legend ? self::reach_legend() : [],
         );
     }
 
     /**
      * "Cursos": every course of THIS category only (never the subtree), sorted by fullname (R8),
-     * with a status-only row -- no numbers at all -- for every suppressed course (R2/R3, spec
-     * scenario "suppression in cells").
+     * read through {@see course_list::row()} like the page: a status-only row -- no numbers at
+     * all -- for every course without figures (R2/R3), including one whose population is now
+     * under the CURRENT k although it was built as aggregable.
      *
-     * Defence in depth: a course's own population is re-checked against the CURRENT $k here, not
-     * just trusted from the status {@see \local_datacurso_heatmap\local\institutional\course_stats::status()}
-     * stamped on it at the last nightly build. Without this, raising `mincohortsize` would keep
-     * showing numbers for an already-built course whose population now falls under the new floor,
-     * until the next nightly rebuild recomputes its status.
-     *
-     * @param int $categoryid Category id.
-     * @param int $k k-anonymity floor.
+     * @param array[] $courses {@see course_list::page()} rows.
      * @return section
      */
-    private static function courses_section(int $categoryid, int $k): section {
+    private static function courses_section(array $courses): section {
         $columns = [
             ['label' => get_string('export:inst:col:course', 'local_datacurso_heatmap'), 'width' => 35.0, 'weight' => 2.5],
             ['label' => get_string('export:inst:col:status', 'local_datacurso_heatmap'), 'width' => 16.0, 'weight' => 1.2],
@@ -354,32 +346,18 @@ final class institutional_exporter {
             ['label' => get_string('export:inst:col:cold', 'local_datacurso_heatmap'), 'width' => 16.0, 'weight' => 1.2],
         ];
         $rows = [];
-        foreach (self::own_courses($categoryid) as $course) {
-            $status = in_array($course['payload']['status'] ?? '', course_stats::STATUSES, true)
-                ? $course['payload']['status'] : 'notracked';
-            $statuslabel = get_string('inst:status:' . $status, 'local_datacurso_heatmap');
-            $aggregable = in_array($status, course_stats::AGGREGABLE, true)
-                && (int) ($course['payload']['population'] ?? 0) >= $k;
-            if (!$aggregable) {
-                $rows[] = [
-                    cell::text($course['fullname']),
-                    cell::text($statuslabel),
-                    cell::suppressed(self::SUPPRESSED_SYMBOL),
-                    cell::suppressed(self::SUPPRESSED_SYMBOL),
-                    cell::suppressed(self::SUPPRESSED_SYMBOL),
-                ];
+        foreach ($courses as $course) {
+            $row = [cell::text($course['fullname']), cell::text($course['statuslabel'])];
+            if (!$course['aggregable']) {
+                $rows[] = array_merge($row, array_fill(0, 3, cell::suppressed(self::SUPPRESSED_SYMBOL)));
                 continue;
             }
-            $payload = $course['payload'];
-            $rows[] = [
-                cell::text($course['fullname']),
-                cell::text($statuslabel),
-                cell::number((string) $payload['population'], (float) $payload['population']),
-                cell::number($payload['reachpct'] . '%', $payload['reachpct'] / 100.0, '0%'),
-                cell::text($payload['coldcount'] . ' / ' . $payload['trackablecms']),
-            ];
+            $rows[] = array_merge($row, [
+                cell::number((string) $course['population'], (float) $course['population']),
+                self::reach_cell((float) $course['reachpct']),
+                cell::text($course['coldcount'] . ' / ' . $course['trackablecms']),
+            ]);
         }
-        $emptytext = $rows ? null : get_string('nodata', 'local_datacurso_heatmap');
         return new section(
             'courses',
             get_string('export:inst:sheet:courses', 'local_datacurso_heatmap'),
@@ -387,52 +365,84 @@ final class institutional_exporter {
             $rows,
             1,
             null,
-            $emptytext,
+            null,
+            false,
+            self::reach_legend(),
         );
     }
 
     /**
-     * "Actividades frías": the subtree's own per-module cold breakdown ({@see rollup::kpis()}'s
+     * A reach cell on the heat scale of the course map: the only coloured figure.
+     *
+     * @param float $reach Reach percentage.
+     * @return cell
+     */
+    private static function reach_cell(float $reach): cell {
+        return cell::heat(
+            institutional_cards::percent($reach),
+            $reach / 100.0,
+            heat_scale::bucket('alcance', $reach),
+            percent::excel_format(1)
+        );
+    }
+
+    /**
+     * The heat scale legend under the reach table.
+     *
+     * @return array<int, array{level: int, text: string}>
+     */
+    private static function reach_legend(): array {
+        return array_map(
+            fn(array $swatch): array => ['level' => $swatch['bucket'], 'text' => $swatch['rangelabel']],
+            heat_scale::legend_swatches('percent')
+        );
+    }
+
+    /**
+     * "Cold activities": the subtree's own per-module cold breakdown ({@see rollup::kpis()}'s
      * `bymod`, already sorted by module name), suppressed entirely (R7) when the total is under k.
      *
-     * @param array $tree {@see rollup::subtree()}'s own result.
-     * @param int $k k-anonymity floor.
+     * @param array $kpis {@see rollup::kpis()} of the subtree total (not under k).
      * @return section
      */
-    private static function cold_activities_section(array $tree, int $k): section {
+    private static function cold_activities_section(array $kpis): section {
         $columns = [
             ['label' => get_string('export:inst:col:module', 'local_datacurso_heatmap'), 'width' => 24.0, 'weight' => 1.5],
             ['label' => get_string('export:inst:col:trackable', 'local_datacurso_heatmap'), 'width' => 16.0, 'weight' => 1.0],
             ['label' => get_string('export:inst:col:cold', 'local_datacurso_heatmap'), 'width' => 16.0, 'weight' => 1.0],
         ];
-        $kpis = rollup::kpis($tree['total'], $k);
         $rows = [];
-        if (!$kpis['fewdata']) {
-            foreach ($kpis['bymod'] as $mod) {
-                $rows[] = [
-                    cell::text((string) $mod['modname']),
-                    cell::number((string) $mod['cms'], (float) $mod['cms']),
-                    cell::number((string) $mod['cold'], (float) $mod['cold']),
-                ];
-            }
+        foreach ($kpis['bymod'] as $mod) {
+            $rows[] = [
+                cell::text(self::type_name((string) $mod['modname'])),
+                cell::number((string) $mod['cms'], (float) $mod['cms']),
+                cell::number((string) $mod['cold'], (float) $mod['cold']),
+            ];
         }
-        $emptytext = $rows ? null : get_string(
-            $kpis['fewdata'] ? 'inst:fewdata' : 'nodata',
-            'local_datacurso_heatmap'
-        );
         return new section(
             'coldactivities',
             get_string('export:inst:sheet:coldactivities', 'local_datacurso_heatmap'),
             $columns,
-            $rows,
-            1,
-            null,
-            $emptytext
+            $rows
         );
     }
 
     /**
-     * "Política": the anti-ranking policy note (R8), a single informational block, no columns.
+     * Localised name of an activity type ("Assignment"), or its plugin name ("assign") when the
+     * type has none, like the course story does.
+     *
+     * @param string $modname Module name.
+     * @return string
+     */
+    private static function type_name(string $modname): string {
+        if (get_string_manager()->string_exists('modulename', 'mod_' . $modname)) {
+            return get_string('modulename', 'mod_' . $modname);
+        }
+        return $modname;
+    }
+
+    /**
+     * "Policy": the anti-ranking policy note (R8), a single informational block, no columns.
      *
      * @return section
      */
@@ -460,40 +470,5 @@ final class institutional_exporter {
             $headerlines
         );
         return new section('filtros', get_string('export:sheet:filters', 'local_datacurso_heatmap'), $columns, $rows, 0);
-    }
-
-    /**
-     * Every course of exactly this category (never a descendant), left-joined with its own
-     * inst:last30 row, sorted by fullname ASC (R8: name sort, no numeric sort/rank).
-     *
-     * @param int $categoryid Category id.
-     * @return array<int, array{fullname: string, payload: array}>
-     */
-    private static function own_courses(int $categoryid): array {
-        global $DB;
-        $sql = "SELECT c.id, c.fullname, c.category, c.visible, c.startdate, c.enddate, s.payload
-                  FROM {course} c
-             LEFT JOIN {local_datacurso_heatmap_snap} s
-                    ON s.courseid = c.id AND s.groupid = 0 AND s.variant = :variant AND s.viewkey = :viewkey
-                 WHERE c.category = :categoryid
-              ORDER BY c.fullname ASC, c.id ASC";
-        $params = [
-            'categoryid' => $categoryid,
-            'variant' => builder::timezone()->getName(),
-            'viewkey' => builder::KIND . ':last30',
-        ];
-        $courses = [];
-        $window = viewkey::window((object) ['startdate' => 0], 'last30', builder::timezone());
-        $recordset = $DB->get_recordset_sql($sql, $params);
-        foreach ($recordset as $row) {
-            $courses[] = [
-                'fullname' => names::course($row),
-                'payload' => $row->payload !== null
-                    ? (json_decode($row->payload, true)['data'] ?? [])
-                    : course_stats::quick_payload($row, $window),
-            ];
-        }
-        $recordset->close();
-        return $courses;
     }
 }

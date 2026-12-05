@@ -16,21 +16,23 @@
 }}
 {{!
     @template local_datacurso_heatmap/unavailable_notice
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
     Shown by view.php instead of the report when the course is disabled by the availability
     settings. settingsurl is only set for users with moodle/site:config.
 
     Example context (json):
     {
-        "title": "Heatmap no disponible",
-        "body": "El heatmap no está disponible en este curso.",
+        "title": "Heatmap unavailable",
+        "body": "The heatmap is not available for this course.",
         "settingsurl": "https://example.org/admin/settings.php?section=local_datacurso_heatmap"
     }
 }}
 <div class="alert alert-info local-datacurso-heatmap-unavailable" data-region="dchm-unavailable-notice">
-    <h3>{{title}}</h3>
-    <p>{{body}}</p>
+    <h4 class="alert-heading h5">{{title}}</h4>
+    <p class="mb-0">{{body}}</p>
     {{#settingsurl}}
-    <p><a href="{{settingsurl}}">{{#str}}notavailable:adminlink, local_datacurso_heatmap{{/str}}</a></p>
+    <p class="mt-2 mb-0"><a href="{{settingsurl}}">{{#str}}notavailable:adminlink, local_datacurso_heatmap{{/str}}</a></p>
     {{/settingsurl}}
 </div>

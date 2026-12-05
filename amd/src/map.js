@@ -18,10 +18,17 @@
  * or acts on the course: a cell only ever dispatches a
  * `dchm:select` event with its own cmid.
  *
+ * The texts a metric switch shows (the no-data label, the legend's swatch labels) come from
+ * core/str in the page language; the JSON island only says which legend scale each metric uses.
+ *
  * @module     local_datacurso_heatmap/map
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import {getStrings} from 'core/str';
+
+const COMPONENT = 'local_datacurso_heatmap';
 
 /**
  * Read and parse the `dchm-data` JSON island, if present and valid.
@@ -46,6 +53,33 @@ const readIsland = root => {
 };
 
 /**
+ * The string requests of a legend scale's swatch labels, bucket 1 first.
+ *
+ * @param {?string} type Legend scale ('percent', 'minutes', 'frustration'), or null for none.
+ * @param {number} buckets Number of swatches.
+ * @return {Object[]} core/str requests, empty without a scale.
+ */
+const legendRequests = (type, buckets) => {
+    if (!type) {
+        return [];
+    }
+    return Array.from({length: buckets}, (unused, index) => ({key: `legend:${type}:${index + 1}`, component: COMPONENT}));
+};
+
+/**
+ * Load the texts a switch to one metric shows: the no-data label and its legend swatch labels.
+ *
+ * @param {?string} type Legend scale of the metric, or null when it has none.
+ * @param {number} buckets Number of legend swatches.
+ * @return {Promise<{nodata: string, swatches: string[]}>}
+ */
+const loadMetricTexts = async(type, buckets) => {
+    const swatchrequests = legendRequests(type, buckets);
+    const [nodata, ...swatches] = await getStrings([{key: 'nodata', component: COMPONENT}, ...swatchrequests]);
+    return {nodata, swatches};
+};
+
+/**
  * Initialise the course map: roving-tabindex keyboard navigation, aria-pressed selection state,
  * and metric recolor on a `dchm:metric` custom event.
  */
@@ -61,10 +95,11 @@ export const init = () => {
     root.dataset.mapInitialised = '1';
 
     const data = readIsland(root) || {};
-    const nodatalabel = (data.labels && data.labels.nodata) || '—';
     const cms = new Map();
     (Array.isArray(data.cms) ? data.cms : []).forEach(cm => cms.set(String(cm.cmid), cm));
-    const metricswatchlabels = data.metricswatchlabels || {};
+    const metriclegendtypes = data.metriclegendtypes || {};
+    const legendbuckets = Number(data.legendbuckets) || 0;
+    const metricdirections = data.metricdirections || {};
 
     let activeindex = cells.findIndex(cell => cell.getAttribute('aria-pressed') === 'true');
     if (activeindex < 0) {
@@ -126,7 +161,7 @@ export const init = () => {
         });
     });
 
-    const recolor = metric => {
+    const recolor = (metric, nodatalabel) => {
         cells.forEach(cell => {
             const cm = cms.get(cell.dataset.cmid);
             const metricdata = cm && Array.isArray(cm.metrics) ? cm.metrics.find(entry => entry.name === metric) : null;
@@ -162,11 +197,10 @@ export const init = () => {
      * (`[data-region="sidebar-calendar-legend"]`) reuses the same partial but is population-based,
      * never metric-based, and must stay untouched by a map-only metric switch.
      *
-     * @param {string} metric Newly selected metric name.
+     * @param {string[]} labels The new metric's swatch labels, bucket 1 first (empty: no change).
      */
-    const updateLegendLabels = metric => {
-        const labels = metricswatchlabels[metric];
-        if (!Array.isArray(labels)) {
+    const updateLegendLabels = labels => {
+        if (!labels.length) {
             return;
         }
         const legendroot = root.querySelector('[data-region="sidebar-legend"]');
@@ -182,8 +216,45 @@ export const init = () => {
         });
     };
 
+    /**
+     * Frustration has its own colour scale, where more colour means a worse result: switching to
+     * or from it repaints the map and its legend with the scale of the new metric, and shows the
+     * legend note only for that scale.
+     *
+     * @param {string} metric Newly selected metric name.
+     */
+    const updateDirection = metric => {
+        const direction = metricdirections[metric] || 'better';
+        const targets = [
+            root.querySelector('[data-region="course-map"]'),
+            root.querySelector('[data-region="sidebar-legend"]'),
+        ];
+        targets.forEach(node => {
+            if (node) {
+                node.setAttribute('data-direction', direction);
+            }
+        });
+        const note = root.querySelector('[data-region="legend-direction"]');
+        if (note) {
+            note.hidden = direction !== 'worse';
+        }
+    };
+
+    /**
+     * Repaint the map and its legend for a newly selected metric, once its texts are loaded.
+     *
+     * @param {string} metric Newly selected metric name.
+     * @return {Promise<void>}
+     */
+    const applyMetric = async metric => {
+        const type = metriclegendtypes[metric] || null;
+        const texts = await loadMetricTexts(type, legendbuckets);
+        recolor(metric, texts.nodata);
+        updateLegendLabels(texts.swatches);
+        updateDirection(metric);
+    };
+
     root.addEventListener('dchm:metric', event => {
-        recolor(event.detail.metric);
-        updateLegendLabels(event.detail.metric);
+        applyMetric(event.detail.metric);
     });
 };

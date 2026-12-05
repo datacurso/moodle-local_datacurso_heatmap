@@ -1,12 +1,12 @@
-/* Structural tests for the "Descargar" export card (the download options live in the right-hand column below the refresh control).
-   The card's own markup now lives in templates/exportcard.mustache, ONE partial reused once per tab
-   (map/calendar/compare/findings) from templates/infobar.mustache, in the right column, directly
-   below the status card ("Actualizar ahora") and above the legend. templates/tabfilters.mustache
-   (left column) keeps only the two hidden fields (`tab`, `cmpsort`) a button's own `form="..."`
+/* Structural tests for the "Descargar" export buttons. Their markup lives in
+   templates/exportcard.mustache, ONE partial reused once per tab (map/calendar/compare/findings)
+   from templates/viewheader.mustache, next to the title of the view (task 3198: there is no
+   right-hand column any more). templates/tabfilters.mustache keeps only the two hidden fields (`tab`, `cmpsort`) a button's own `form="..."`
    attribute cannot carry along. This plugin's Node toolchain has no Mustache engine or PHP
    interpreter available (see lang_parity_test.cjs's own docblock), so these are plain source-text
    assertions, the same way tests/js/mustache_comments_test.cjs inspects raw template text. */
 'use strict';
+// Cases: MDL-UNIT-035.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,16 +18,15 @@ const readTemplate = name => fs.readFileSync(path.join(plugin, 'templates', name
 
 const tabfilters = readTemplate('tabfilters.mustache');
 const exportcard = readTemplate('exportcard.mustache');
-const infobar = readTemplate('infobar.mustache');
-const stylescss = fs.readFileSync(path.join(plugin, 'styles.css'), 'utf8');
+const viewheader = readTemplate('viewheader.mustache');
 
 const TABS = ['map', 'calendar', 'compare', 'findings'];
 
-test('tabfilters.mustache no longer defines the export card -- it moved to the infobar', () => {
+test('tabfilters.mustache does not define the export card -- it lives in the view header', () => {
     assert.equal(tabfilters.indexOf('data-region="export-card"'), -1,
         'templates/tabfilters.mustache must not define [data-region="export-card"] any more.');
     assert.ok(!tabfilters.includes('local_datacurso_heatmap/exportcard'),
-        'tabfilters.mustache must not include the exportcard partial -- only infobar.mustache does.');
+        'tabfilters.mustache must not include the exportcard partial -- only viewheader.mustache does.');
 });
 
 test('tabfilters.mustache still carries the hidden tab input inside the shared <form>', () => {
@@ -51,15 +50,14 @@ test('the hidden cmpsort input only renders on the compare tab (hascomparerange)
     assert.ok(guardend < formClose, 'the cmpsort hidden input must stay inside the form.');
 });
 
-test('a no-group-access notice still renders inside the tabfilters form, using groupnoaccess', () => {
-    const noaccessblockstart = tabfilters.indexOf('{{#noaccess}}');
-    const noaccessend = tabfilters.indexOf('{{/noaccess}}');
-    const formClose = tabfilters.lastIndexOf('</form>');
-    assert.notEqual(noaccessblockstart, -1);
-    assert.notEqual(noaccessend, -1);
-    assert.ok(noaccessblockstart < formClose, 'the noaccess notice must stay inside the shared <form>.');
-    const guarded = tabfilters.slice(noaccessblockstart, noaccessend);
-    assert.match(guarded, /\{\{#str\}\}groupnoaccess, local_datacurso_heatmap\{\{\/str\}\}/);
+test('a no-group-access notice shows below the folded filters panel, always visible, using groupnoaccess', () => {
+    const panel = readTemplate('filterspanel.mustache');
+    const start = panel.indexOf('{{#noaccess}}');
+    const end = panel.indexOf('{{/noaccess}}');
+    assert.notEqual(start, -1);
+    assert.ok(start > panel.indexOf('</details>'), 'outside the <details>, so a closed panel does not hide it.');
+    assert.match(panel.slice(start, end), /\{\{#str\}\}groupnoaccess, local_datacurso_heatmap\{\{\/str\}\}/);
+    assert.ok(!tabfilters.includes('groupnoaccess'), 'not repeated inside the form.');
 });
 
 test('the docblock example context still documents exporturl/exportdisabled/cmpsort/noaccess', () => {
@@ -75,25 +73,26 @@ test('templates/exportcard.mustache defines the export card', () => {
     assert.notEqual(exportcard.indexOf('data-region="export-card"'), -1);
 });
 
-test('both export buttons carry form="{{formid}}" plus formaction/formmethod=post, never the form\'s own action', () => {
+test('the tab items carry form="{{formid}}" plus formaction/formmethod=post, never the form\'s own action', () => {
     // POST keeps the export URL's own query (courseid, tab, sesskey); a GET submission would drop it.
     // The form attribute is guarded so a standalone example without a form stays valid HTML.
-    const buttonpattern = new RegExp('<button type="submit" name="format" value="(xlsx|pdf)" ' +
+    const itempattern = new RegExp('<button type="submit" name="format" value="(xlsx|pdf)" ' +
         '\\{\\{#formid\\}\\}form="\\{\\{formid\\}\\}"\\{\\{/formid\\}\\} formaction="\\{\\{exporturl\\}\\}" formmethod="post"', 'g');
-    const matches = [...exportcard.matchAll(buttonpattern)].map(match => match[1]);
-    assert.deepEqual(matches.sort(), ['pdf', 'xlsx']);
+    const matches = [...exportcard.matchAll(itempattern)].map(match => match[1]);
+    assert.deepEqual(matches, ['pdf', 'xlsx'], 'PDF first, then Excel.');
 });
 
-test('both export buttons are disabled server-side while exportdisabled', () => {
+test('both tab items are disabled server-side while exportdisabled', () => {
     const disabledcount = (exportcard.match(/\{\{#exportdisabled\}\}disabled\{\{\/exportdisabled\}\}/g) || []).length;
-    assert.equal(disabledcount, 2, 'each export button needs its own {{#exportdisabled}}disabled{{/exportdisabled}}.');
+    assert.equal(disabledcount, 2, 'each tab item needs its own {{#exportdisabled}}disabled{{/exportdisabled}}.');
 });
 
-test('the export buttons use Font Awesome file icons, aria-hidden, with an accessible aria-label on the button', () => {
-    assert.match(exportcard, /<i class="fa fa-file-excel" aria-hidden="true"><\/i>/);
-    assert.match(exportcard, /<i class="fa fa-file-pdf" aria-hidden="true"><\/i>/);
-    assert.match(exportcard, /aria-label="\{\{#str\}\}export:xlsxlabel, local_datacurso_heatmap\{\{\/str\}\}"/);
-    assert.match(exportcard, /aria-label="\{\{#str\}\}export:pdflabel, local_datacurso_heatmap\{\{\/str\}\}"/);
+test('the tab items use Font Awesome file icons, aria-hidden, with an aria-label naming the tab', () => {
+    assert.match(exportcard, /<i class="fa fa-file-excel fa-fw" aria-hidden="true"><\/i>/);
+    assert.match(exportcard, /<i class="fa fa-file-pdf fa-fw" aria-hidden="true"><\/i>/);
+    assert.match(exportcard, /aria-label="\{\{#str\}\}export:tabxlsxlabel, local_datacurso_heatmap, \{\{tablabel\}\}\{\{\/str\}\}"/);
+    assert.match(exportcard, /aria-label="\{\{#str\}\}export:tabpdflabel, local_datacurso_heatmap, \{\{tablabel\}\}\{\{\/str\}\}"/);
+    assert.doesNotMatch(exportcard, /export:(pdf|xlsx)label/, 'the generic labels are gone.');
 });
 
 test('the export card heading and button labels use export:* language strings, never hardcoded text', () => {
@@ -119,40 +118,64 @@ test('the pending note only renders while exportdisabled, using export:pendingno
     assert.match(guarded, /\{\{#str\}\}export:pendingnote, local_datacurso_heatmap\{\{\/str\}\}/);
 });
 
-test('infobar.mustache includes the exportcard partial once per tab, each in its own scoped wrapper', () => {
+test('one "Download" dropdown toggle per card, valid on Bootstrap 4 and 5', () => {
+    const toggles = exportcard.match(/<button[^>]*dropdown-toggle[^>]*>/g) || [];
+    assert.equal(toggles.length, 1);
+    const toggle = toggles[0];
+    assert.match(toggle, /type="button"/);
+    assert.match(toggle, /class="btn btn-outline-secondary btn-sm dropdown-toggle"/);
+    assert.match(toggle, /id="dchm-download-\{\{tabname\}\}"/);
+    assert.match(toggle, /data-toggle="dropdown"/);
+    assert.match(toggle, /data-bs-toggle="dropdown"/);
+    assert.match(toggle, /aria-haspopup="true"/);
+    assert.match(toggle, /aria-expanded="false"/);
+    assert.doesNotMatch(toggle, /disabled/, 'the menu always opens; its items carry the disabled state.');
+    assert.match(exportcard, /<i class="fa fa-download" aria-hidden="true"><\/i> \{\{#str\}\}export:heading, local_datacurso_heatmap\{\{\/str\}\}/);
+    assert.match(exportcard,
+        /<div class="dropdown-menu dropdown-menu-right dropdown-menu-end[^"]*" aria-labelledby="dchm-download-\{\{tabname\}\}">/);
+    assert.match(exportcard, /<div class="dropdown local-datacurso-heatmap-exportcard" data-region="export-card">/);
+});
+
+test('the menu has two groups: the tab, by name, and the course story', () => {
+    assert.match(exportcard,
+        /<h6 class="dropdown-header[^"]*" id="dchm-download-\{\{tabname\}\}-tab">\{\{#str\}\}export:group:tab, local_datacurso_heatmap, \{\{tablabel\}\}\{\{\/str\}\}<\/h6>/);
+    assert.match(exportcard, /role="group" aria-labelledby="dchm-download-\{\{tabname\}\}-tab"/);
+    assert.match(exportcard, /\{\{> local_datacurso_heatmap\/storybuttons\}\}/);
+    assert.ok(exportcard.indexOf('{{> local_datacurso_heatmap/storybuttons}}') > exportcard.indexOf('export:group:tab'),
+        'the story group comes after the tab group.');
+    assert.ok(exportcard.indexOf('{{> local_datacurso_heatmap/storybuttons}}') < exportcard.indexOf('export-unapplied-warning'),
+        'inside the menu, above the warning line.');
+});
+
+test('every menu item is a submit dropdown-item that keeps the unapplied-dates guard hook', () => {
+    const items = exportcard.match(/<button type="submit"[\s\S]*?<\/button>/g) || [];
+    assert.equal(items.length, 2);
+    items.forEach(item => {
+        assert.match(item, /class="dropdown-item"/);
+        assert.match(item, /data-region="export-button"/);
+    });
+    assert.doesNotMatch(exportcard, /btn-group|\$storybuttons/, 'no button groups and no story block any more.');
+    const markup = exportcard.slice(exportcard.indexOf('}}\n<div'));
+    const card = markup.indexOf('data-region="export-card"');
+    assert.ok(card !== -1 && card < markup.indexOf('data-region="export-button"') &&
+        card < markup.indexOf('data-region="export-unapplied-warning"'),
+        'the items and the warning share the card that amd/src/filters.js finds with closest().');
+});
+
+test('viewheader.mustache includes the exportcard partial once per tab, each in its own view header', () => {
     for (const tab of TABS) {
         assert.match(
-            infobar,
-            new RegExp(`data-region="infobar-download-${tab}"[\\s\\S]{0,200}local_datacurso_heatmap/exportcard`),
-            `infobar.mustache must include templates/exportcard.mustache inside a ` +
-            `[data-region="infobar-download-${tab}"] wrapper.`
+            viewheader,
+            new RegExp(`data-region="view-header-${tab}"[\\s\\S]{0,600}local_datacurso_heatmap/exportcard`),
+            `viewheader.mustache must include templates/exportcard.mustache inside [data-region="view-header-${tab}"].`
         );
     }
 });
 
-test('infobar.mustache reads the calendar tab\'s export card from the nested calendar.filters context', () => {
+test('viewheader.mustache reads the calendar tab\'s export card from the nested calendar.filters context', () => {
     assert.match(
-        infobar,
-        /\{\{#calendar\}\}\{\{#filters\}\}\{\{> local_datacurso_heatmap\/exportcard\}\}\{\{\/filters\}\}\{\{\/calendar\}\}/
+        viewheader,
+        new RegExp('\\{\\{#calendar\\}\\}\\{\\{#filters\\}\\}[\\s\\S]{0,400}\\{\\{> local_datacurso_heatmap/exportcard\\}\\}' +
+            '[\\s\\S]{0,400}\\{\\{/filters\\}\\}\\{\\{/calendar\\}\\}')
     );
-});
-
-test('the download card sits below the status card and above the legend in infobar.mustache', () => {
-    const statusidx = infobar.indexOf('data-region="status-section"');
-    const downloadidx = infobar.indexOf('data-region="infobar-download-map"');
-    const legendidx = infobar.indexOf('data-region="sidebar-legend"');
-    assert.ok(statusidx !== -1 && downloadidx !== -1 && legendidx !== -1);
-    assert.ok(statusidx < downloadidx && downloadidx < legendidx,
-        'infobar order must be status, then download, then legend.');
-});
-
-test('styles.css scopes each of the four infobar download cards to its own tab via data-active-tab', () => {
-    for (const tab of TABS) {
-        const rule = `.local-datacurso-heatmap:not([data-active-tab="${tab}"]) [data-region="infobar-download-${tab}"]`;
-        assert.ok(
-            stylescss.includes(rule),
-            `styles.css must hide [data-region="infobar-download-${tab}"] whenever data-active-tab ` +
-            `is not "${tab}" (rule expected: ${rule}).`
-        );
-    }
 });

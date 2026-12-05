@@ -41,6 +41,12 @@ final class population {
      */
     private static array $cache = [];
 
+    /** @var ?int[] Memoized ids of the roles that allow tracking, null until first read. */
+    private static ?array $trackroleids = null;
+
+    /** @var int Largest course id list per IN clause of {@see self::courses_with_students()}. */
+    private const CHUNK = 500;
+
     /**
      * Trackable user ids for a course, optionally restricted to one group.
      *
@@ -72,8 +78,10 @@ final class population {
      * @return array{ids:int[],excluded:int}
      */
     private static function memo(int $courseid, int $groupid): array {
-        // Config-only key (no DB read): a consent switch/mode/policy change never serves a stale set.
-        $consentkey = consent::is_active() ? consent::mode() . '|' . consent::policyid() : '';
+        // Config-only key (no DB read): a consent switch/mode/policy/scope change never serves a stale set.
+        $consentkey = consent::is_active()
+            ? consent::mode() . '|' . consent::policyid() . '|' . consent::scope_key()
+            : '';
         $key = $courseid . ':' . $groupid . ':' . $consentkey;
         if (!array_key_exists($key, self::$cache)) {
             self::$cache[$key] = self::compute($courseid, $groupid);
@@ -88,6 +96,84 @@ final class population {
      */
     public static function reset_cache(): void {
         self::$cache = [];
+        self::$trackroleids = null;
+    }
+
+    /**
+     * SQL true when a course has at least one student: an active enrolment of a user who holds,
+     * in the course, a role that allows tracking. Cheap enough for every course of a list, at the
+     * price of ignoring permission overrides (the computed status, from the real population, has
+     * the final word once the course has data). Kept here, next to the rest of the population
+     * rules, so the institutional view never reads role assignments itself.
+     *
+     * @param string $alias Course table alias.
+     * @return array{0:string,1:array} [SQL fragment, named params].
+     */
+    public static function has_students_sql(string $alias): array {
+        global $DB;
+        $roleids = self::track_roleids();
+        if (!$roleids) {
+            return ['1 = 0', []];
+        }
+        [$rolesql, $params] = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED, 'instquickrole');
+        $now = time();
+        $sql = "EXISTS (SELECT 1
+                          FROM {enrol} qe
+                          JOIN {user_enrolments} que ON que.enrolid = qe.id
+                          JOIN {context} qctx ON qctx.instanceid = qe.courseid AND qctx.contextlevel = :instquickctxlevel
+                          JOIN {role_assignments} qra ON qra.contextid = qctx.id AND qra.userid = que.userid
+                         WHERE qe.courseid = $alias.id AND qe.status = :instquickenrol AND que.status = :instquickactive
+                               AND que.timestart <= :instquicknow1 AND (que.timeend = 0 OR que.timeend > :instquicknow2)
+                               AND qra.roleid $rolesql)";
+        return [$sql, $params + [
+            'instquickctxlevel' => CONTEXT_COURSE,
+            'instquickenrol' => ENROL_INSTANCE_ENABLED,
+            'instquickactive' => ENROL_USER_ACTIVE,
+            'instquicknow1' => $now,
+            'instquicknow2' => $now,
+        ]];
+    }
+
+    /**
+     * The courses of a list that have at least one student ({@see self::has_students_sql()}), in
+     * one query per {@see self::CHUNK} ids rather than one per course.
+     *
+     * @param int[] $courseids Course ids.
+     * @return array<int,true> The ids of the courses with students, as keys.
+     */
+    public static function courses_with_students(array $courseids): array {
+        global $DB;
+        $courseids = array_values(array_unique(array_map('intval', $courseids)));
+        if (!$courseids) {
+            return [];
+        }
+        [$studentssql, $params] = self::has_students_sql('c');
+        $found = [];
+        foreach (array_chunk($courseids, self::CHUNK) as $chunk) {
+            [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'popstudentcourse');
+            $ids = $DB->get_fieldset_sql(
+                "SELECT c.id FROM {course} c WHERE c.id $insql AND $studentssql",
+                $params + $inparams
+            );
+            foreach ($ids as $id) {
+                $found[(int) $id] = true;
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * Ids of the roles that allow tracking, read once per request ({@see self::reset_cache()}).
+     *
+     * @return int[]
+     */
+    private static function track_roleids(): array {
+        if (self::$trackroleids === null) {
+            self::$trackroleids = array_keys(
+                get_roles_with_capability('local/datacurso_heatmap:track', CAP_ALLOW, \context_system::instance())
+            );
+        }
+        return self::$trackroleids;
     }
 
     /**
@@ -124,8 +210,9 @@ final class population {
         }
 
         [$trackedsql, $trackedparams] = get_enrolled_sql($context, 'local/datacurso_heatmap:track', $groupid, true);
-        if (consent::is_active()) {
-            [$csql, $cparams] = consent::sql_filter('t.id', 'dchmcsp');
+        // A course outside the consent scope is computed as with the gate off.
+        if (consent::is_active() && consent::applies_to($courseid)) {
+            [$csql, $cparams] = consent::sql_filter('t.id', (string) $courseid, 'dchmcsp');
             $flags = $DB->get_records_sql_menu(
                 "SELECT t.id, CASE WHEN $csql THEN 1 ELSE 0 END AS ok FROM ($trackedsql) t",
                 $trackedparams + $cparams

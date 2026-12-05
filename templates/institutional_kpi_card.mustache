@@ -1,0 +1,62 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/institutional_kpi_card
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    One summary card of the institutional view: icon, title, the big figure, what it counts and
+    its 30-day change written with its base. Only the mean reach card has a bar, in the heat
+    colour of its value, with the value written next to it. With too little data the card says
+    so and shows no figure. The change arrow is decorative: the text carries the sign.
+
+    Example context (json):
+    {
+        "region": "meanreach",
+        "icon": "fa-bullseye",
+        "title": "Mean reach",
+        "fewdata": false,
+        "value": "58.2%",
+        "sub": "average share of students who reached each activity",
+        "change": "+1.4 percentage points compared with the previous 30 days",
+        "direction": "up",
+        "arrow": "fa-arrow-up",
+        "bar": {"pct": 58.2, "bucket": 4}
+    }
+}}
+<div class="card h-100 local-datacurso-heatmap-institutional-card" data-region="kpi-{{region}}">
+    <div class="card-body">
+        <p class="card-title text-muted small mb-1">
+            <i class="fa {{icon}} fa-fw" aria-hidden="true"></i> {{title}}
+        </p>
+        {{#fewdata}}
+        <p class="h5 text-muted mt-2 mb-2" data-region="kpi-value">{{#str}}inst:fewdata, local_datacurso_heatmap{{/str}}</p>
+        {{/fewdata}}
+        {{^fewdata}}
+        <p class="local-datacurso-heatmap-institutional-card-value mb-0" data-region="kpi-value">{{value}}</p>
+        {{#bar}}
+        <div class="local-datacurso-heatmap-institutional-bar" aria-hidden="true">
+            <span data-bucket="{{bucket}}" style="width: {{pct}}%;"></span>
+        </div>
+        {{/bar}}
+        <p class="small text-muted mb-0">{{sub}}</p>
+        {{/fewdata}}
+        <p class="local-datacurso-heatmap-institutional-card-change small mb-0" data-region="kpi-change" data-direction="{{direction}}">
+            {{#arrow}}<i class="fa {{arrow}} fa-fw" aria-hidden="true"></i>{{/arrow}} {{change}}
+        </p>
+    </div>
+</div>

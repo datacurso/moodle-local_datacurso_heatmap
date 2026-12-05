@@ -218,4 +218,31 @@ final class course_map_test extends \advanced_testcase {
         $this->assertSame('I+D & Calidad', $map['cms'][$page->cmid]['name']);
         $this->assertSame('Q&A', $map['sections'][1]['name']);
     }
+
+    /**
+     * Each activity carries the name of its section and the link to its own page, for the detail
+     * panel's line under the title.
+     */
+    public function test_activity_carries_its_section_name_and_url(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['format' => 'topics', 'numsections' => 2]);
+        $DB->set_field('course_sections', 'name', 'Unit A & B', ['course' => $course->id, 'section' => 2]);
+        rebuild_course_cache($course->id, true);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 2]);
+        $first = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1]);
+
+        $map = course_map::build($course);
+        $modinfo = get_fast_modinfo($course);
+
+        $this->assertSame('Unit A & B', $map['cms'][$page->cmid]['sectionname']);
+        $this->assertSame(
+            names::section($course, $modinfo->get_section_info(1)),
+            $map['cms'][$first->cmid]['sectionname']
+        );
+        $this->assertSame(
+            (new \moodle_url('/mod/page/view.php', ['id' => $page->cmid]))->out(false),
+            $map['cms'][$page->cmid]['url']
+        );
+    }
 }

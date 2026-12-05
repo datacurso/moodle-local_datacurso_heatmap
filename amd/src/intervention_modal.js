@@ -14,370 +14,317 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Intervention "send a follow-up message" dialog:
- * opens on a `dchm:intervene` event dispatched by local_datacurso_heatmap/detail_panel, fetches the
- * CURRENT recipient list from ajax/get_recipients.php (identities are resolved server-side ONLY in
- * that request), lets the teacher deselect students and edit the prefilled plain-text
- * subject/body, then posts to ajax/send_intervention.php, which fully revalidates before sending.
+ * Follow-up message dialog of the course report.
  *
- * A hand-built dialog with its own focus trap, the same pattern
- * local_datacurso_heatmap/detail_panel already uses -- this module does not depend on
- * core/modal_save_cancel; it is intentionally self-contained instead.
+ * Opens on the `dchm:intervene` event of local_datacurso_heatmap/detail_panel as a
+ * core/modal_save_cancel dialog (focus trap, Escape, backdrop and focus return come from core).
+ * It loads the current recipients from the server, lets the teacher deselect students and edit
+ * the prefilled subject and message, and sends. On success it fires `dchm:intervened`, so the
+ * detail panel shows the wait on its button. `dchm:modalopen` and `dchm:modalclose` tell the
+ * detail panel to leave the keyboard to this dialog while it is open.
  *
  * @module     local_datacurso_heatmap/intervention_modal
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import ModalSaveCancel from 'core/modal_save_cancel';
+import ModalEvents from 'core/modal_events';
+import Notification from 'core/notification';
+import Templates from 'core/templates';
+import Selectors from './local/intervention_modal/selectors';
+import {
+    readIsland, loadTexts, recipientsContext, answered, refused, succeeded, errorText,
+} from './local/intervention_modal/content';
+import {fetchRecipients, sendIntervention} from './local/intervention_modal/requests';
+
+const TEMPLATE = 'local_datacurso_heatmap/intervention_recipients';
+const CLOSE_DELAY = 1500;
+
 /**
- * Read and parse the `dchm-data` JSON island, if present and valid.
- *
- * @param {Element} root Report root element.
- * @return {?Object} Parsed data, or null.
+ * @param {Element} checkbox Recipient checkbox.
+ * @return {boolean} Whether it is selected.
  */
-const readIsland = root => {
-    const island = root.querySelector('[data-region="dchm-data"]');
-    if (!island) {
-        return null;
+const isChecked = checkbox => checkbox.checked;
+
+/**
+ * @param {Element} checkbox Recipient checkbox.
+ * @return {string} Its user id.
+ */
+const valueOf = checkbox => checkbox.value;
+
+/** One follow-up dialog at a time for the report page. */
+class FollowUpDialog {
+    /**
+     * @param {Element} root Report root element.
+     * @param {Object} reqcontext Report filters, permission and limits.
+     */
+    constructor(root, reqcontext) {
+        this.root = root;
+        this.reqcontext = reqcontext;
+        this.texts = null;
+        this.modal = null;
+        this.body = null;
+        this.current = null;
+        this.opening = false;
+        this.sending = false;
+        this.handleIntervene = this.handleIntervene.bind(this);
+        this.handleSave = this.handleSave.bind(this);
+        this.handleHidden = this.handleHidden.bind(this);
+        this.handleOutsideClick = this.handleOutsideClick.bind(this);
+        this.handleSelectAll = this.handleSelectAll.bind(this);
     }
-    if (island.dchmParsed === undefined) {
-        // Parsed once per page: every module reading the island shares this one result.
+
+    /**
+     * @param {CustomEvent} event `dchm:intervene` with {cmid, criterion}.
+     */
+    handleIntervene(event) {
+        const detail = (event && event.detail) || {};
+        const opening = this.open(detail);
+        opening.catch(Notification.exception);
+    }
+
+    /**
+     * Open the dialog for one activity, unless one is already open.
+     *
+     * @param {Object} detail {cmid, criterion}.
+     * @return {Promise<void>}
+     */
+    async open(detail) {
+        if (!this.reqcontext.canintervene || !detail.cmid || this.modal || this.opening) {
+            return;
+        }
+        this.opening = true;
         try {
-            island.dchmParsed = JSON.parse(island.textContent);
+            await this.create(detail);
+        } finally {
+            this.opening = false;
+        }
+        await this.loadRecipients(this.modal);
+    }
+
+    /**
+     * Create and show the dialog with its loading text.
+     *
+     * @param {Object} detail {cmid, criterion}.
+     * @return {Promise<void>}
+     */
+    async create(detail) {
+        const opener = document.activeElement;
+        this.current = {cmid: detail.cmid, criterion: detail.criterion || ''};
+        if (!this.texts) {
+            this.texts = await loadTexts();
+        }
+        const html = await this.render({loading: true});
+        const modal = await ModalSaveCancel.create({
+            title: this.texts.modaltitle,
+            body: html,
+            buttons: {save: this.texts.sendaction},
+            removeOnClose: true,
+            returnElement: opener,
+        });
+        this.modal = modal;
+        this.body = null;
+        this.sending = false;
+        const modalroot = modal.getRoot();
+        modalroot.on(ModalEvents.save, this.handleSave);
+        modalroot.on(ModalEvents.hidden, this.handleHidden);
+        modalroot.on(ModalEvents.outsideClick, this.handleOutsideClick);
+        modal.setButtonDisabled('save', true);
+        modal.show();
+        this.root.dispatchEvent(new CustomEvent('dchm:modalopen'));
+    }
+
+    /**
+     * Load the recipients and show them, unless the dialog was closed meanwhile.
+     *
+     * @param {Object} modal The dialog the recipients are for.
+     * @return {Promise<void>}
+     */
+    async loadRecipients(modal) {
+        const result = await this.request(fetchRecipients);
+        if (this.modal !== modal) {
+            return;
+        }
+        const context = recipientsContext(result, this.texts);
+        const html = await this.render(context);
+        if (this.modal !== modal) {
+            return;
+        }
+        modal.setBody(html);
+        this.bindBody(modal);
+        modal.setButtonDisabled('save', !context.hasrecipients);
+    }
+
+    /**
+     * Run one web service call; a refusal or a network failure becomes a failed result.
+     *
+     * @param {Function} requester fetchRecipients or sendIntervention.
+     * @param {Object} message Message to send, for sendIntervention.
+     * @return {Promise<Object>} {ok, data, errorcode}.
+     */
+    async request(requester, message) {
+        try {
+            const data = await requester(this.reqcontext, this.current, message);
+            return answered(data);
         } catch (exception) {
-            island.dchmParsed = null;
+            return refused(exception);
         }
     }
-    return island.dchmParsed;
-};
 
-/**
- * Run `callback` after the current synchronous handler returns, deferred at least past the
- * browser's own next rendering update (a `requestAnimationFrame` callback always runs after style/
- * layout has processed whatever `hidden`/display change just happened) -- falling back to a plain
- * microtask when `requestAnimationFrame` is unavailable (a bare Node test stub has no `window`/rAF
- * at all, but always has `Promise`).
- *
- * @param {Function} callback Callback to run.
- * @return {void}
- */
-const nextFrame = callback => {
-    if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(callback);
-    } else {
-        Promise.resolve().then(callback);
+    /**
+     * @param {Object} context Template context.
+     * @return {Promise<string>} Rendered dialog body.
+     */
+    async render(context) {
+        const {html} = await Templates.renderForPromise(TEMPLATE, context);
+        return html;
     }
-};
 
-/**
- * Elements a focus trap should cycle through, in DOM order.
- *
- * @param {Element} panel Modal element.
- * @return {Element[]} Focusable descendants, in document order.
- */
-const focusableIn = panel => {
-    if (typeof panel.querySelectorAll !== 'function') {
-        return [];
+    /**
+     * Wire the rendered body: Enter in the form sends, "select all" toggles every recipient.
+     *
+     * @param {Object} modal The dialog.
+     */
+    bindBody(modal) {
+        this.body = modal.getBody()[0];
+        const form = this.body.querySelector(Selectors.regions.form);
+        if (form) {
+            form.addEventListener('submit', this.handleSave);
+        }
+        const selectall = this.body.querySelector(Selectors.regions.selectAll);
+        if (selectall) {
+            selectall.addEventListener('change', this.handleSelectAll);
+        }
     }
-    const selector = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), ' +
-        'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    return Array.from(panel.querySelectorAll(selector));
-};
+
+    /**
+     * Send instead of closing the dialog (Send button) or reloading the page (Enter in the form).
+     *
+     * @param {Event} event Save or submit event.
+     */
+    handleSave(event) {
+        event.preventDefault();
+        const sending = this.send();
+        sending.catch(Notification.exception);
+    }
+
+    handleHidden() {
+        this.modal = null;
+        this.body = null;
+        this.current = null;
+        this.root.dispatchEvent(new CustomEvent('dchm:modalclose'));
+    }
+
+    handleOutsideClick() {
+        this.closeIfCurrent(this.modal);
+    }
+
+    handleSelectAll() {
+        const selectall = this.body.querySelector(Selectors.regions.selectAll);
+        for (const checkbox of this.recipientBoxes()) {
+            checkbox.checked = selectall.checked;
+        }
+    }
+
+    /**
+     * @param {Object} modal Dialog to close if it is still the open one.
+     */
+    closeIfCurrent(modal) {
+        if (modal && this.modal === modal) {
+            modal.destroy();
+        }
+    }
+
+    /** @return {Element[]} Recipient checkboxes. */
+    recipientBoxes() {
+        const boxes = this.body.querySelectorAll(Selectors.regions.recipient);
+        return Array.from(boxes);
+    }
+
+    /**
+     * @param {string} selector Field selector.
+     * @return {string} Field value, empty when the field is missing.
+     */
+    fieldValue(selector) {
+        const field = this.body.querySelector(selector);
+        if (!field) {
+            return '';
+        }
+        return field.value;
+    }
+
+    /**
+     * @param {string} text Status text, announced by the live region.
+     */
+    setStatus(text) {
+        const status = this.body && this.body.querySelector(Selectors.regions.status);
+        if (status) {
+            status.textContent = text;
+        }
+    }
+
+    /**
+     * Send the message to the selected recipients. The server checks everything again.
+     *
+     * @return {Promise<void>}
+     */
+    async send() {
+        const modal = this.modal;
+        if (!modal || !this.body || this.sending) {
+            return;
+        }
+        const boxes = this.recipientBoxes();
+        const checked = boxes.filter(isChecked);
+        if (!checked.length) {
+            this.setStatus(this.texts.norecipients);
+            return;
+        }
+        this.sending = true;
+        modal.setButtonDisabled('save', true);
+        this.setStatus(this.texts.sending);
+        const message = {
+            subject: this.fieldValue(Selectors.regions.subject),
+            body: this.fieldValue(Selectors.regions.message),
+            userids: checked.map(valueOf),
+        };
+        const result = await this.request(sendIntervention, message);
+        if (succeeded(result)) {
+            this.confirm(modal, result.data);
+            return;
+        }
+        const text = await errorText(result, this.reqcontext);
+        this.setStatus(text);
+        this.sending = false;
+        modal.setButtonDisabled('save', false);
+    }
+
+    /**
+     * Confirm the send, tell the report and close the dialog shortly after.
+     *
+     * @param {Object} modal The dialog.
+     * @param {Object} payload Answer of the send function: {sent, nextallowedtext}.
+     */
+    confirm(modal, payload) {
+        const sent = payload.sent || 0;
+        this.setStatus(this.texts.sentsuccess.replace('{count}', `${sent}`));
+        this.root.dispatchEvent(new CustomEvent('dchm:intervened', {
+            detail: {cmid: this.current.cmid, sent, nextallowedtext: payload.nextallowedtext || ''},
+        }));
+        setTimeout(this.closeIfCurrent.bind(this, modal), CLOSE_DELAY);
+    }
+}
 
 /**
- * Initialise the intervention modal.
+ * Initialise the follow-up message dialog of the report page.
  */
 export const init = () => {
-    const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
+    const root = document.querySelector(Selectors.regions.report);
     if (!root || root.dataset.interveneInitialised) {
         return;
     }
-    const modal = root.querySelector('[data-region="intervene-modal"]');
-    if (!modal) {
-        return;
-    }
     root.dataset.interveneInitialised = '1';
-
-    const backdrop = root.querySelector('[data-region="intervene-backdrop"]');
     const island = readIsland(root) || {};
-    const reqcontext = island.reqcontext || {};
-    const strings = island.interventionstrings || {};
-
-    const title = modal.querySelector('[data-region="intervene-title"]');
-    const status = modal.querySelector('[data-region="intervene-status"]');
-    const loading = modal.querySelector('[data-region="intervene-loading"]');
-    const form = modal.querySelector('[data-region="intervene-form"]');
-    const recipientslist = modal.querySelector('[data-region="intervene-recipients"]');
-    const selectall = modal.querySelector('[data-region="intervene-selectall"]');
-    const subjectinput = modal.querySelector('[data-region="intervene-subject"]');
-    const bodyinput = modal.querySelector('[data-region="intervene-body"]');
-    const sendbutton = modal.querySelector('[data-region="intervene-send"]');
-    const cancelbutton = modal.querySelector('[data-region="intervene-cancel"]');
-    const closeiconbutton = modal.querySelector('[data-region="intervene-close-icon"]');
-
-    let trigger = null;
-    let current = null;
-    let checkboxes = [];
-
-    const setStatus = text => {
-        if (status) {
-            status.textContent = text || '';
-        }
-    };
-
-    /**
-     * Toggle the background-scroll lock (item 1: "bloqueo del scroll de fondo") while this real
-     * modal dialog is open. `document.body.classList` may be absent on a bare test stub; guard
-     * rather than throw, same convention as {@see focusableIn}.
-     *
-     * @param {boolean} locked Whether the background should be scroll-locked.
-     */
-    const setBackgroundScrollLocked = locked => {
-        if (document.body && document.body.classList) {
-            document.body.classList.toggle('local-datacurso-heatmap-noscroll', locked);
-        }
-    };
-
-    const close = () => {
-        modal.hidden = true;
-        if (backdrop) {
-            backdrop.hidden = true;
-        }
-        setBackgroundScrollLocked(false);
-        current = null;
-
-        // Tell the detail drawer behind this dialog
-        // (amd/src/detail_panel.js, listening for this on the same shared root, same decoupled
-        // convention as `dchm:intervene`/`dchm:select`) that it can resume its OWN Escape/Tab
-        // handling now -- synchronously, BEFORE the focus restore below. The drawer's own trap
-        // was suspended for as long as this dialog was open (see the matching `dchm:modalopen`
-        // dispatch in openModal()) so it could never react to a keystroke meant for this dialog.
-        root.dispatchEvent(new CustomEvent('dchm:modalclose'));
-
-        const opener = trigger;
-        trigger = null;
-        if (opener && typeof opener.focus === 'function') {
-            // Deferred to the next rendering update: hiding this dialog's subtree removes focus
-            // from whatever control inside it was focused, and the browser's own focus-fixup for
-            // that (moving focus to <body> or elsewhere) runs asynchronously, not within this
-            // handler -- restoring focus to the opener synchronously here could still lose that
-            // race once the drawer's trap resumed, which is exactly the bug a visual
-            // check caught (focus landing back on the drawer's own close icon
-            // instead of on the "Send a message" button that opened this dialog). Running the
-            // restore after guarantees it always wins.
-            nextFrame(() => opener.focus());
-        }
-    };
-
-    /**
-     * Build one recipient's checkbox row (visible by name, individually deselectable,
-     * checked by default).
-     *
-     * @param {Object} recipient {id, fullname}.
-     * @return {Element} The list item.
-     */
-    const buildRecipientRow = recipient => {
-        const li = document.createElement('li');
-        const label = document.createElement('label');
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = true;
-        checkbox.value = String(recipient.id);
-        label.appendChild(checkbox);
-        const span = document.createElement('span');
-        span.textContent = ' ' + (recipient.fullname || '');
-        label.appendChild(span);
-        li.appendChild(label);
-        checkboxes.push(checkbox);
-        return li;
-    };
-
-    const openModal = async detail => {
-        if (!reqcontext.canintervene || !detail || !detail.cmid) {
-            return;
-        }
-        current = {cmid: detail.cmid, criterion: detail.criterion};
-        trigger = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
-
-        // Suspend the detail drawer's own Escape/Tab handling for as long as this dialog is open
-        // (see the matching `dchm:modalclose` dispatch + listener pair above/in detail_panel.js):
-        // the drawer must never react to a keystroke meant for this nested dialog.
-        root.dispatchEvent(new CustomEvent('dchm:modalopen'));
-
-        if (title) {
-            title.textContent = strings.modaltitle || '';
-        }
-        setStatus('');
-        checkboxes = [];
-        if (recipientslist) {
-            recipientslist.innerHTML = '';
-        }
-        if (form) {
-            form.hidden = true;
-        }
-        if (loading) {
-            loading.hidden = false;
-        }
-        modal.hidden = false;
-        if (backdrop) {
-            backdrop.hidden = false;
-        }
-        setBackgroundScrollLocked(true);
-
-        try {
-            const body = new URLSearchParams({
-                courseid: String(reqcontext.courseid || 0),
-                cmid: String(detail.cmid),
-                criterion: detail.criterion || '',
-                groupid: String(reqcontext.groupid || 0),
-                from: reqcontext.from || '',
-                to: reqcontext.to || '',
-                sesskey: reqcontext.sesskey || '',
-            });
-            const response = await fetch(reqcontext.getrecipientsurl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body,
-            });
-            const payload = await response.json();
-            if (loading) {
-                loading.hidden = true;
-            }
-            if (!response.ok || !payload.success) {
-                setStatus(strings.loaderror || '');
-                return;
-            }
-            if (!payload.recipients || !payload.recipients.length) {
-                setStatus(strings.norecipients || '');
-                return;
-            }
-            payload.recipients.forEach(recipient => {
-                if (recipientslist) {
-                    recipientslist.appendChild(buildRecipientRow(recipient));
-                }
-            });
-            if (selectall) {
-                selectall.checked = true;
-            }
-            if (subjectinput) {
-                subjectinput.value = payload.defaultsubject || '';
-            }
-            if (bodyinput) {
-                bodyinput.value = payload.defaultbody || '';
-            }
-            if (form) {
-                form.hidden = false;
-            }
-            const focusable = focusableIn(modal);
-            const first = focusable[0] || closeiconbutton;
-            if (first && typeof first.focus === 'function') {
-                first.focus();
-            }
-        } catch (exception) {
-            if (loading) {
-                loading.hidden = true;
-            }
-            setStatus(strings.loaderror || '');
-        }
-    };
-
-    const submit = async event => {
-        if (event && typeof event.preventDefault === 'function') {
-            event.preventDefault();
-        }
-        if (!current) {
-            return;
-        }
-        const selectedids = checkboxes.filter(checkbox => checkbox.checked).map(checkbox => checkbox.value);
-        if (!selectedids.length) {
-            setStatus(strings.norecipients || '');
-            return;
-        }
-        if (sendbutton) {
-            sendbutton.disabled = true;
-        }
-        setStatus(strings.sending || '');
-        try {
-            const body = new URLSearchParams({
-                courseid: String(reqcontext.courseid || 0),
-                cmid: String(current.cmid),
-                criterion: current.criterion || '',
-                groupid: String(reqcontext.groupid || 0),
-                from: reqcontext.from || '',
-                to: reqcontext.to || '',
-                subject: (subjectinput && subjectinput.value) || '',
-                body: (bodyinput && bodyinput.value) || '',
-                sesskey: reqcontext.sesskey || '',
-            });
-            selectedids.forEach(id => body.append('userids[]', id));
-            const response = await fetch(reqcontext.sendinterventionurl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body,
-            });
-            const payload = await response.json();
-            if (response.ok && payload.success) {
-                setStatus((strings.sentsuccess || '').replace('{count}', String(payload.sent || 0)));
-                // The detail panel confirms the send on its own button and announces the wait.
-                root.dispatchEvent(new CustomEvent('dchm:intervened', {
-                    detail: {cmid: current.cmid, sent: payload.sent || 0, nextallowedtext: payload.nextallowedtext || ''},
-                }));
-                setTimeout(close, 1500);
-            } else {
-                setStatus((payload && strings[payload.errorcode]) || strings.senderror || '');
-            }
-        } catch (exception) {
-            setStatus(strings.senderror || '');
-        } finally {
-            if (sendbutton) {
-                sendbutton.disabled = false;
-            }
-        }
-    };
-
-    root.addEventListener('dchm:intervene', event => {
-        openModal((event && event.detail) || {});
-    });
-    if (form) {
-        form.addEventListener('submit', submit);
-    }
-    if (selectall) {
-        selectall.addEventListener('change', () => {
-            checkboxes.forEach(checkbox => {
-                checkbox.checked = selectall.checked;
-            });
-        });
-    }
-    if (cancelbutton) {
-        cancelbutton.addEventListener('click', close);
-    }
-    if (closeiconbutton) {
-        closeiconbutton.addEventListener('click', close);
-    }
-    if (backdrop) {
-        backdrop.addEventListener('click', close);
-    }
-    modal.addEventListener('keydown', event => {
-        if (event.key === 'Escape') {
-            close();
-            return;
-        }
-        if (event.key !== 'Tab') {
-            return;
-        }
-        const focusable = focusableIn(modal);
-        if (!focusable.length) {
-            return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
-        if (event.shiftKey && active === first) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && active === last) {
-            event.preventDefault();
-            first.focus();
-        }
-    });
+    const dialog = new FollowUpDialog(root, island.reqcontext || {});
+    root.addEventListener('dchm:intervene', dialog.handleIntervene);
 };

@@ -16,44 +16,59 @@
 }}
 {{!
     @template local_datacurso_heatmap/exportcard
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Download card for one tab, with Excel and PDF buttons. The file matches the view on screen.
-    The card is shown in the right-hand column, one per tab, and CSS shows only the card of the
-    active tab.
+    One "Download" dropdown per tab, next to the title of the view (templates/viewheader.mustache).
+    One menu is rendered per tab and CSS shows only the active tab's header, so each menu names its
+    own tab. The menu has two groups, PDF first and then Excel in both: what the tab shows, and the
+    course story (templates/storybuttons.mustache, whole course, always from the map's filters).
+    The toggle carries data-toggle and data-bs-toggle, so it opens on Bootstrap 4 and 5, which
+    also handle the keyboard (Enter, arrows, Escape back to the toggle).
 
-    The buttons are not inside the tab's filter form. Each one names that form through the HTML
+    The items are not inside the tab's filter form. Each one names that form through the HTML
     form attribute, so a download always uses the filters already applied, never unapplied
-    edits. The form is rendered by the sidebar, so a standalone card has no formid and the
-    attribute is left out. The buttons are disabled while the view is still being calculated or when the user
-    has no group data for it, with a short note that says why.
+    edits. The form is rendered by the filters panel, so a standalone card has no formid and the
+    attribute is left out. The tab items are disabled while the view is still being calculated or
+    when the user has no group data for it, with a short note that says why. Every item keeps
+    data-region="export-button" inside data-region="export-card", which amd/src/filters.js uses
+    to show the unapplied-dates warning.
 
     Example context (json):
     {
         "tabname": "map",
+        "tablabel": "Course map",
         "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map&sesskey=example",
         "exportdisabled": false
     }
 }}
-<div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="export-card">
-    <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}export:heading, local_datacurso_heatmap{{/str}}</p>
-    <div class="local-datacurso-heatmap-exportbuttons" data-region="export-buttons">
-        <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
-            class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
-            data-format="xlsx" aria-label="{{#str}}export:xlsxlabel, local_datacurso_heatmap{{/str}}"
-            {{#exportdisabled}}disabled{{/exportdisabled}}>
-            <i class="fa fa-file-excel" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
-        </button>
-        <button type="submit" name="format" value="pdf" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
-            class="btn btn-outline-secondary btn-sm local-datacurso-heatmap-exportbtn" data-region="export-button"
-            data-format="pdf" aria-label="{{#str}}export:pdflabel, local_datacurso_heatmap{{/str}}"
-            {{#exportdisabled}}disabled{{/exportdisabled}}>
-            <i class="fa fa-file-pdf" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
-        </button>
+<div class="dropdown local-datacurso-heatmap-exportcard" data-region="export-card">
+    <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" id="dchm-download-{{tabname}}"
+        data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        <i class="fa fa-download" aria-hidden="true"></i> {{#str}}export:heading, local_datacurso_heatmap{{/str}}
+    </button>
+    <div class="dropdown-menu dropdown-menu-right dropdown-menu-end" aria-labelledby="dchm-download-{{tabname}}">
+        <h6 class="dropdown-header" id="dchm-download-{{tabname}}-tab">{{#str}}export:group:tab, local_datacurso_heatmap, {{tablabel}}{{/str}}</h6>
+        <div role="group" aria-labelledby="dchm-download-{{tabname}}-tab">
+            <button type="submit" name="format" value="pdf" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
+                class="dropdown-item" data-region="export-button" data-format="pdf"
+                aria-label="{{#str}}export:tabpdflabel, local_datacurso_heatmap, {{tablabel}}{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-pdf fa-fw" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
+            </button>
+            <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}} formaction="{{exporturl}}" formmethod="post"
+                class="dropdown-item" data-region="export-button" data-format="xlsx"
+                aria-label="{{#str}}export:tabxlsxlabel, local_datacurso_heatmap, {{tablabel}}{{/str}}"
+                {{#exportdisabled}}disabled{{/exportdisabled}}>
+                <i class="fa fa-file-excel fa-fw" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
+            </button>
+        </div>
+        {{> local_datacurso_heatmap/storybuttons}}
     </div>
     {{#exportdisabled}}
         <p class="small text-muted mb-0" role="status" data-region="export-pending-note">{{#str}}export:pendingnote, local_datacurso_heatmap{{/str}}</p>
     {{/exportdisabled}}
-    {{! Hidden until amd/src/filters.js finds a date typed in the filter form but not applied.
+    {{! Revealed by amd/src/filters.js when a date was changed and not applied yet.
         Without JavaScript it never shows, and export.php uses the last applied filters. }}
     <p class="alert alert-warning mb-0 mt-2" role="alert" data-region="export-unapplied-warning" hidden>{{#str}}export:unapplied, local_datacurso_heatmap{{/str}}</p>
 </div>

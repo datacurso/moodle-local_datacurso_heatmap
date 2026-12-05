@@ -20,18 +20,22 @@ Feature: The activity tracker loads for students only
       | activity | name      | intro         | course | idnumber |
       | page     | Lectura 1 | First reading | C1     | page1    |
 
+  @MDL-INT-006 @MDL-INT-007
   Scenario: A student opening an activity loads the tracker
     When I am on the "Lectura 1" "page activity" page logged in as "student1"
     Then the heatmap tracker should be active
 
+  @MDL-INT-007 @MDL-E2E-001
   Scenario: A teacher opening an activity is not tracked
     When I am on the "Lectura 1" "page activity" page logged in as "teacher1"
     Then the heatmap tracker should not be active
 
+  @MDL-INT-006
   Scenario: The course page itself is not tracked
     When I am on the "Course 1" course page logged in as "student1"
     Then the heatmap tracker should not be active
 
+  @MDL-INT-003 @MDL-E2E-002
   Scenario: Nothing is tracked while an administrator has turned tracking off
     Given the following config values are set as admin:
       | enabled | 0 | local_datacurso_heatmap |

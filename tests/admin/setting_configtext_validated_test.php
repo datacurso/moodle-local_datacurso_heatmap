@@ -50,6 +50,8 @@ final class setting_configtext_validated_test extends \advanced_testcase {
      * The test stores the default itself (365, {@see config::DEFAULT_AGGREGATE_RETENTION_DAYS})
      * first: whether install already wrote it depends on how the test site was built, and a fresh
      * CI site has nothing stored. A rejected write must leave that stored value unchanged.
+     *
+     * Case: MDL-INT-046.
      */
     public function test_rejected_value_is_not_saved(): void {
         $this->resetAfterTest();
@@ -68,6 +70,8 @@ final class setting_configtext_validated_test extends \advanced_testcase {
 
     /**
      * A value the validator accepts is written through to config normally.
+     *
+     * Case: MDL-INT-046.
      */
     public function test_accepted_value_is_saved(): void {
         $this->resetAfterTest();

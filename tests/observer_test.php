@@ -93,6 +93,8 @@ final class observer_test extends \advanced_testcase {
     /**
      * Course deletion cascades to daily and hourly aggregates, scoped to that course only, once the
      * background purge has run.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_course_deleted_cascades_to_daily_and_hourly(): void {
         global $DB;
@@ -125,6 +127,8 @@ final class observer_test extends \advanced_testcase {
 
     /**
      * Real course deletion dispatches the registered observer and preserves other courses.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_delete_course_removes_only_its_interactions(): void {
         global $DB;
@@ -183,6 +187,8 @@ final class observer_test extends \advanced_testcase {
      * Deleting a course never deletes its visits and daily rows inside the deletion itself: the
      * observer only queues the background purge, so the deletion page does not wait for it and no
      * single statement holds the tables locked.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_course_deleted_defers_the_bulk_purge(): void {
         global $DB;
@@ -206,6 +212,8 @@ final class observer_test extends \advanced_testcase {
     /**
      * The purge deletes by bounded batches and stops at its deadline; the task queues itself
      * again until nothing of the course is left.
+     *
+     * Case: MDL-INT-037.
      */
     public function test_purge_runs_in_batches_until_done(): void {
         global $DB;
@@ -277,6 +285,103 @@ final class observer_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $course->id]));
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $othercourse->id]));
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_crev', ['courseid' => $othercourse->id]));
+    }
+
+    /**
+     * A course with two groups, a student in neither yet, and one current snapshot row for each
+     * group and for the whole course.
+     *
+     * @return array{0: \stdClass, 1: \stdClass, 2: \stdClass, 3: \stdClass} Course, group A, group B, student.
+     */
+    private function course_with_group_snapshots(): array {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['groupmode' => SEPARATEGROUPS]);
+        $groupa = $generator->create_group(['courseid' => $course->id]);
+        $groupb = $generator->create_group(['courseid' => $course->id]);
+        $student = $generator->create_and_enrol($course, 'student');
+        \local_datacurso_heatmap\local\course_revision::bump([$course->id]);
+        $datarev = (int) \local_datacurso_heatmap\local\course_revision::get($course->id)->datarev;
+        foreach ([0, $groupa->id, $groupb->id] as $groupid) {
+            $DB->insert_record('local_datacurso_heatmap_snap', (object) [
+                'courseid' => $course->id, 'groupid' => $groupid, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
+                'windowstart' => 0, 'windowend' => 1, 'datarev' => $datarev, 'cacherev' => 0, 'settingshash' => 'x',
+                'payload' => '{"v":1,"data":[]}', 'builtat' => time(),
+            ]);
+        }
+        return [$course, $groupa, $groupb, $student];
+    }
+
+    /**
+     * Snapshot rows of a course that still match its data revision, as group id => true.
+     *
+     * @param int $courseid Course id.
+     * @return array<int,bool> Group id => whether its row is current.
+     */
+    private function current_group_rows(int $courseid): array {
+        global $DB;
+        \local_datacurso_heatmap\local\course_revision::reset_cache();
+        $datarev = (int) \local_datacurso_heatmap\local\course_revision::get($courseid)->datarev;
+        $rows = [];
+        foreach ($DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $courseid]) as $row) {
+            $rows[(int) $row->groupid] = (int) $row->datarev === $datarev;
+        }
+        ksort($rows);
+        return $rows;
+    }
+
+    /**
+     * Adding a student to a group marks only that group's prepared views for rebuild; the
+     * whole-course and other group views stay current.
+     *
+     * Case: MDL-INT-059.
+     */
+    public function test_group_member_added_marks_that_group_views_for_rebuild(): void {
+        $this->resetAfterTest();
+        [$course, $groupa, $groupb, $student] = $this->course_with_group_snapshots();
+
+        $this->assertTrue(groups_add_member($groupa, $student));
+
+        $this->assertSame(
+            [0 => true, (int) $groupa->id => false, (int) $groupb->id => true],
+            $this->current_group_rows($course->id)
+        );
+    }
+
+    /**
+     * Removing a student from a group marks only that group's prepared views for rebuild.
+     *
+     * Case: MDL-INT-059.
+     */
+    public function test_group_member_removed_marks_that_group_views_for_rebuild(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, $groupa, $groupb, $student] = $this->course_with_group_snapshots();
+        groups_add_member($groupb, $student);
+        // The group's views were rebuilt after the student joined.
+        $datarev = (int) \local_datacurso_heatmap\local\course_revision::get($course->id)->datarev;
+        $DB->set_field('local_datacurso_heatmap_snap', 'datarev', $datarev, ['courseid' => $course->id]);
+
+        groups_remove_member($groupb, $student);
+
+        $this->assertSame(
+            [0 => true, (int) $groupa->id => true, (int) $groupb->id => false],
+            $this->current_group_rows($course->id)
+        );
+    }
+
+    /**
+     * A deleted group's prepared views are dropped: nobody can open them any more.
+     *
+     * Case: MDL-INT-059.
+     */
+    public function test_group_deleted_drops_its_views(): void {
+        $this->resetAfterTest();
+        [$course, $groupa, $groupb] = $this->course_with_group_snapshots();
+
+        groups_delete_group($groupa);
+
+        $this->assertSame([0 => true, (int) $groupb->id => true], $this->current_group_rows($course->id));
     }
 
     /**

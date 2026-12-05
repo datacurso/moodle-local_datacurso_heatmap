@@ -514,7 +514,14 @@ function heatmap_seed_default_demo(
         if (preg_match('/autoevaluaci|reflexi|presentaci/i', $cm->name)) {
             $weight = 0.0; // Cold on purpose: never visited.
         }
-        $cms[$cm->id] = ['weight' => $weight, 'section' => (int) $cm->sectionnum];
+        // A book's visits are spread over its visible chapters, as the tracker reports them.
+        $chapters = $cm->modname === 'book' ? array_map('intval', array_keys($DB->get_records(
+            'book_chapters',
+            ['bookid' => $cm->instance, 'hidden' => 0],
+            'pagenum ASC',
+            'id'
+        ))) : [];
+        $cms[$cm->id] = ['weight' => $weight, 'section' => (int) $cm->sectionnum, 'chapters' => $chapters];
     }
 
     $rand = fn(array $range): int => mt_rand($range[0], $range[1]);
@@ -533,7 +540,8 @@ function heatmap_seed_default_demo(
         int $cmid,
         int $seconds,
         int $scroll,
-        int $start
+        int $start,
+        int $chapterid = 0
     ) use (
         $courseid,
         &$records,
@@ -546,6 +554,7 @@ function heatmap_seed_default_demo(
         'courseid' => $courseid,
         'userid' => $userid,
         'cmid' => $cmid,
+        'chapterid' => $chapterid,
         'visitid' => \core\uuid::generate(),
         'lastseq' => 1,
         'element_selector' => '#module-' . $cmid,
@@ -570,7 +579,8 @@ function heatmap_seed_default_demo(
             for ($v = 0; $v < $visits; $v++) {
                 // One visit: its active seconds and its deepest scroll.
                 $time = $now - $pickage($p['ages']) * DAYSECS - mt_rand(0, DAYSECS - 1);
-                $addvisit($user['id'], $cmid, min(3600, $rand($p['secs'])), $rand($p['scroll']), $time);
+                $chapterid = $cm['chapters'] ? $cm['chapters'][array_rand($cm['chapters'])] : 0;
+                $addvisit($user['id'], $cmid, min(3600, $rand($p['secs'])), $rand($p['scroll']), $time, $chapterid);
             }
         }
     }

@@ -46,10 +46,10 @@ final class docs {
     }
 
     /**
-     * Resolve a doc key to an on-disk path, trying `$lang` (default `current_language()`) first and
-     * falling back to `en`. Rejects anything not in {@see self::ALLOWED} -- this is the actual
-     * security boundary, not `PARAM_ALPHAEXT` alone, since that param type would just as happily
-     * clean an unrelated filename.
+     * Resolve a doc key to an on-disk path, trying `$lang` (default `current_language()`) first,
+     * then its parent and base languages, and falling back to `en`. Rejects anything not in
+     * {@see self::ALLOWED} -- this is the actual security boundary, not `PARAM_ALPHAEXT` alone,
+     * since that param type would just as happily clean an unrelated filename.
      *
      * @param string $doc One of {@see self::ALLOWED}.
      * @param string|null $lang Language to try first; null means `current_language()`. Exposed as a
@@ -62,17 +62,32 @@ final class docs {
             throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
         }
 
-        $lang = $lang ?? current_language();
-        $path = self::path($doc, $lang);
-        if (!is_readable($path)) {
-            $lang = 'en';
-            $path = self::path($doc, $lang);
+        foreach (self::candidate_languages($lang ?? current_language()) as $candidate) {
+            $path = self::path($doc, $candidate);
+            if (is_readable($path)) {
+                return ['path' => $path, 'lang' => $candidate];
+            }
         }
-        if (!is_readable($path)) {
-            throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
-        }
+        throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
+    }
 
-        return ['path' => $path, 'lang' => $lang];
+    /**
+     * Languages to try, in order: the language itself, its installed parent languages, its base
+     * language (`es` for `es_mx`, even when that variant pack is not installed) and English last.
+     *
+     * @param string $lang Requested language code.
+     * @return string[] Unique, filesystem-safe language codes.
+     */
+    private static function candidate_languages(string $lang): array {
+        $lang = clean_param($lang, PARAM_SAFEDIR);
+        $candidates = [$lang];
+        if ($lang !== '') {
+            $dependencies = get_string_manager()->get_language_dependencies($lang);
+            $candidates = array_merge($candidates, array_reverse($dependencies));
+            $candidates[] = explode('_', $lang)[0];
+        }
+        $candidates[] = 'en';
+        return array_values(array_unique(array_filter($candidates, fn($code) => $code !== '')));
     }
 
     /**

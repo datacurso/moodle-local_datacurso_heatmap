@@ -54,6 +54,9 @@ final class health_test extends \advanced_testcase {
 
     /**
      * A recently-run task with logstore enabled produces no warnings.
+     *
+     * Case: MDL-INT-053.
+     * Case: MDL-INT-036.
      */
     public function test_healthy_state_has_no_warnings(): void {
         $this->resetAfterTest();
@@ -72,6 +75,10 @@ final class health_test extends \advanced_testcase {
 
     /**
      * A stale task and a disabled logstore are both flagged with actionable identifiers.
+     *
+     * Case: MDL-INT-053.
+     * Case: MDL-INT-036.
+     * Case: MDL-E2E-011.
      */
     public function test_degraded_state_flags_stale_lag_and_missing_logstore(): void {
         $this->resetAfterTest();
@@ -92,6 +99,8 @@ final class health_test extends \advanced_testcase {
      * in a long while (a quiet course, not a broken cron). This must NOT produce the severe
      * `stalelag` warning -- only the milder `rawtsnonewevents` signal health_panel.php turns into
      * an informational notice.
+     *
+     * Case: MDL-INT-053.
      */
     public function test_task_running_but_no_new_events_is_not_a_warning(): void {
         $this->resetAfterTest();
@@ -107,6 +116,8 @@ final class health_test extends \advanced_testcase {
 
     /**
      * The task never having run at all (while enabled) IS the severe, actionable `stalelag`.
+     *
+     * Case: MDL-INT-053.
      */
     public function test_task_never_run_while_enabled_is_stalelag(): void {
         $this->resetAfterTest();
@@ -118,19 +129,29 @@ final class health_test extends \advanced_testcase {
     }
 
     /**
-     * An admin-disabled task is an explicit choice, not a broken cron: no `stalelag` warning.
+     * A combination task disabled in the scheduled tasks is reported as not running, since the
+     * warning itself asks to check that the task is not disabled.
+     *
+     * Case: MDL-INT-053.
      */
-    public function test_disabled_task_is_not_flagged_as_stale(): void {
+    public function test_disabled_task_is_flagged_as_not_running(): void {
         $this->resetAfterTest();
         $this->mark_aggregate_task(0, true);
 
         $summary = health::summary();
 
-        $this->assertNotContains('stalelag', $summary['warnings']);
+        $this->assertContains('stalelag', $summary['warnings']);
+
+        // Disabled right after a run: it will not run again, so the warning shows already.
+        $this->mark_aggregate_task(time(), true);
+        $this->assertContains('stalelag', health::summary()['warnings']);
     }
 
     /**
      * Backfill in progress is reported as a percentage strictly between 0 and 100.
+     *
+     * Case: MDL-INT-053.
+     * Case: MDL-INT-036.
      */
     public function test_backfill_in_progress_reports_percentage(): void {
         global $DB;
@@ -159,6 +180,8 @@ final class health_test extends \advanced_testcase {
     /**
      * Row counts come from the id range (one indexed MIN/MAX read), never a full COUNT(*) of the
      * events table (R21): a gap left by a deleted row still counts.
+     *
+     * Case: MDL-INT-036.
      */
     public function test_row_counts_are_estimated_from_the_id_range(): void {
         global $DB;
@@ -175,6 +198,8 @@ final class health_test extends \advanced_testcase {
     /**
      * The merge lag is only a lag while visits wait to be merged: an old watermark with nothing
      * pending reads as zero, one pending visit brings the real lag back.
+     *
+     * Case: MDL-INT-053.
      */
     public function test_raw_lag_only_counts_while_events_are_pending(): void {
         $this->resetAfterTest();
@@ -214,6 +239,8 @@ final class health_test extends \advanced_testcase {
 
     /**
      * A site still on the old 90-day default is told to lower it to the new default.
+     *
+     * Case: MDL-INT-053.
      */
     public function test_retention_recommendation_shown_when_above_new_default(): void {
         $this->resetAfterTest();
@@ -227,6 +254,8 @@ final class health_test extends \advanced_testcase {
 
     /**
      * A site already at (or below) the new default gets no recommendation.
+     *
+     * Case: MDL-INT-053.
      */
     public function test_no_retention_recommendation_at_new_default(): void {
         $this->resetAfterTest();

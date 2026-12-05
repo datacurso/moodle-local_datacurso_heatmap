@@ -34,7 +34,8 @@ if ($hassiteconfig) {
     $hastabs = class_exists('theme_boost_admin_settingspage_tabs');
 
     if ($hastabs) {
-        $settings = new theme_boost_admin_settingspage_tabs(
+        // Same page, but it opens the tab holding a validation error (see settingspage_tabs).
+        $settings = new \local_datacurso_heatmap\admin\settingspage_tabs(
             'local_datacurso_heatmap',
             get_string('pluginname', 'local_datacurso_heatmap')
         );
@@ -74,28 +75,25 @@ if ($hassiteconfig) {
         ]
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/flushinterval',
         get_string('setting:flushinterval', 'local_datacurso_heatmap'),
         get_string('setting:flushinterval_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_FLUSH_INTERVAL,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_FLUSH_INTERVAL
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/idletimeout',
         get_string('setting:idletimeout', 'local_datacurso_heatmap'),
         get_string('setting:idletimeout_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_IDLE_TIMEOUT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_IDLE_TIMEOUT
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/ratelimit',
         get_string('setting:ratelimit', 'local_datacurso_heatmap'),
         get_string('setting:ratelimit_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_RATE_LIMIT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_RATE_LIMIT
     ));
 
     // Weekly teacher digest. On by default: see config::digest_enabled().
@@ -106,12 +104,40 @@ if ($hassiteconfig) {
         1
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/digesttimelimit',
         get_string('setting:digesttimelimit', 'local_datacurso_heatmap'),
         get_string('setting:digesttimelimit_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_DIGEST_TIMELIMIT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_DIGEST_TIMELIMIT
+    ));
+
+    // Follow-up message limits: plain settings, clamped by config::intervention_max_recipients(),
+    // intervention_cooldown_seconds() and intervention_max_per_day().
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
+        'local_datacurso_heatmap/interventionmaxrecipients',
+        get_string('setting:interventionmaxrecipients', 'local_datacurso_heatmap'),
+        get_string('setting:interventionmaxrecipients_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_MAX_RECIPIENTS
+    ));
+
+    $interventioncooldown = new admin_setting_configduration(
+        'local_datacurso_heatmap/interventioncooldown',
+        get_string('setting:interventioncooldown', 'local_datacurso_heatmap'),
+        get_string('setting:interventioncooldown_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_COOLDOWN_SECONDS,
+        HOURSECS
+    );
+    $interventioncooldown->set_validate_function(
+        static fn(int $seconds): string =>
+            \local_datacurso_heatmap\local\config::validate_duration_setting('interventioncooldown', $seconds)
+    );
+    $general->add($interventioncooldown);
+
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
+        'local_datacurso_heatmap/interventionmaxperday',
+        get_string('setting:interventionmaxperday', 'local_datacurso_heatmap'),
+        get_string('setting:interventionmaxperday_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_INTERVENTION_MAX_PER_DAY
     ));
 
     // Institutional view: the kill switch plus its build budget. On by default; see
@@ -126,163 +152,60 @@ if ($hassiteconfig) {
         1
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/institutionalbatch',
         get_string('setting:institutionalbatch', 'local_datacurso_heatmap'),
         get_string('setting:institutionalbatch_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_BATCH,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_BATCH
     ));
 
-    $general->add(new admin_setting_configtext(
+    $general->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/institutionaltimelimit',
         get_string('setting:institutionaltimelimit', 'local_datacurso_heatmap'),
         get_string('setting:institutionaltimelimit_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_TIMELIMIT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_INSTITUTIONAL_TIMELIMIT
     ));
 
     if ($hastabs) {
         $settings->add_tab($general);
     }
 
-    // Tab 2: Disponibilidad.
-    // Course/category availability (course-availability change): two multi-key admin_setting
-    // cards plus a nosave "current effect" summary. No DB read at parse time -- setting_availability
-    // and setting_availability_summary both defer all storage/DB work into their own
-    // get_setting()/output_html() (design: "settings.php ... There is no DB at parse time").
+    // Tab 2: Disponibilidad. No DB read at parse time (see availability_settings).
     $availability = $hastabs
         ? new admin_settingpage(
             'local_datacurso_heatmap_availability',
             get_string('setting:tab:availability', 'local_datacurso_heatmap'),
         )
         : $settings;
-
-    if (!$hastabs) {
-        $availability->add(new admin_setting_heading(
-            'local_datacurso_heatmap/availabilityheading',
-            get_string('setting:tab:availability', 'local_datacurso_heatmap'),
-            ''
-        ));
-    }
-
-    $availability->add(new \local_datacurso_heatmap\admin\setting_availability(
-        'local_datacurso_heatmap/courseavailability',
-        get_string('setting:courseavailability', 'local_datacurso_heatmap'),
-        get_string('setting:courseavailability_desc', 'local_datacurso_heatmap'),
-        'course'
-    ));
-
-    $availability->add(new \local_datacurso_heatmap\admin\setting_availability(
-        'local_datacurso_heatmap/categoryavailability',
-        get_string('setting:categoryavailability', 'local_datacurso_heatmap'),
-        get_string('setting:categoryavailability_desc', 'local_datacurso_heatmap'),
-        'category'
-    ));
-
-    $availability->add(new \local_datacurso_heatmap\admin\setting_availability_summary(
-        'local_datacurso_heatmap/availabilitysummary',
-        get_string('setting:availabilitysummary', 'local_datacurso_heatmap')
-    ));
-
+    \local_datacurso_heatmap\admin\availability_settings::add_to($availability, !$hastabs);
     if ($hastabs) {
         $settings->add_tab($availability);
     }
 
-    // Tab: Privacidad (student-consent change).
-    // Master switch OFF by default, then the legal-basis mode, the optional policy picker, the
-    // withdrawal-deletion default, and the one-time legacy-data disposition, in that order (design:
-    // "Settings (tab 'Privacidad' ... In order")). Every card here defers ALL storage/DB work into
-    // its own get_setting()/write_setting()/output_html() (classes/admin/setting_cards.php family
-    // and setting_consent_status.php) -- there is no DB read at parse time, same guarantee as
-    // every other tab on this page.
+    // Tab: Privacidad (student consent). No DB read at parse time (see privacy_settings).
     $privacy = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_privacy', get_string('setting:tab:privacy', 'local_datacurso_heatmap'))
         : $settings;
-
-    if (!$hastabs) {
-        $privacy->add(new admin_setting_heading(
-            'local_datacurso_heatmap/privacyheading',
-            get_string('setting:tab:privacy', 'local_datacurso_heatmap'),
-            ''
-        ));
-    }
-
-    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_status(
-        'local_datacurso_heatmap/consentstatus',
-        get_string('setting:consent:status', 'local_datacurso_heatmap')
-    ));
-
-    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_switch(
-        'local_datacurso_heatmap/consentenabled',
-        get_string('setting:consent:enabled', 'local_datacurso_heatmap'),
-        get_string('setting:consent:enabled_desc', 'local_datacurso_heatmap')
-    ));
-
-    $privacy->add(new \local_datacurso_heatmap\admin\setting_cards(
-        'local_datacurso_heatmap/consentmode',
-        get_string('setting:consent:mode', 'local_datacurso_heatmap'),
-        get_string('setting:consent:mode_desc', 'local_datacurso_heatmap'),
-        'required',
-        [
-            'required' => get_string('setting:consent:required', 'local_datacurso_heatmap'),
-            'objection' => get_string('setting:consent:objection', 'local_datacurso_heatmap'),
-        ],
-        [
-            'required' => ['tone' => 'ok', 'icon' => 'fa-circle-check',
-                'desc' => get_string('setting:consent:required_desc', 'local_datacurso_heatmap')],
-            'objection' => ['tone' => 'only', 'icon' => 'fa-eye',
-                'desc' => get_string('setting:consent:objection_desc', 'local_datacurso_heatmap')],
-        ],
-        'fa-scale-balanced'
-    ));
-
-    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_policy(
-        'local_datacurso_heatmap/consentpolicyid',
-        get_string('setting:consent:policy', 'local_datacurso_heatmap'),
-        get_string('setting:consent:policy_desc', 'local_datacurso_heatmap')
-    ));
-
-    $privacy->add(new \local_datacurso_heatmap\admin\setting_cards(
-        'local_datacurso_heatmap/consentdeleteonwithdrawal',
-        get_string('setting:consent:deleteonwithdrawal', 'local_datacurso_heatmap'),
-        get_string('setting:consent:deleteonwithdrawal_desc', 'local_datacurso_heatmap'),
-        '1',
-        [
-            '1' => get_string('setting:consent:dow:delete', 'local_datacurso_heatmap'),
-            '0' => get_string('setting:consent:dow:keep', 'local_datacurso_heatmap'),
-        ],
-        [
-            '1' => ['tone' => 'ok', 'icon' => 'fa-trash-can',
-                'desc' => get_string('setting:consent:dow:delete_desc', 'local_datacurso_heatmap')],
-            '0' => ['tone' => 'hide', 'icon' => 'fa-box-archive',
-                'desc' => get_string('setting:consent:dow:keep_desc', 'local_datacurso_heatmap')],
-        ],
-        'fa-user-shield'
-    ));
-
-    $privacy->add(new \local_datacurso_heatmap\admin\setting_consent_legacy(
-        'local_datacurso_heatmap/consentlegacy',
-        get_string('setting:consent:legacy', 'local_datacurso_heatmap'),
-        get_string('setting:consent:legacy_desc', 'local_datacurso_heatmap')
-    ));
-
+    \local_datacurso_heatmap\admin\privacy_settings::add_to($privacy, !$hastabs);
     if ($hastabs) {
         $settings->add_tab($privacy);
     }
 
-    // Tab 3: Retención y rendimiento.
+    // Tab 3: Retention & performance.
     $retention = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_retention', get_string('setting:tab:retention', 'local_datacurso_heatmap'))
         : $settings;
 
-    $retention->add(new admin_setting_configtext(
+    $retentiondays = \local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/retentiondays',
         get_string('setting:retentiondays', 'local_datacurso_heatmap'),
         get_string('setting:retentiondays_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_RETENTION_DAYS,
-        PARAM_INT
-    ));
+        \local_datacurso_heatmap\local\config::DEFAULT_RETENTION_DAYS
+    );
+    // Raising the retention period above the aggregate retention raises that one too, so the
+    // stored pair is never one the plugin would not apply.
+    $retentiondays->set_updatedcallback('\local_datacurso_heatmap\local\config::align_aggregate_retention');
+    $retention->add($retentiondays);
 
     // Aggregate retention has a save-time floor (must be >= retentiondays, DD-level validator
     // already documented on config::validate_aggretentiondays()): wired here via
@@ -297,20 +220,31 @@ if ($hassiteconfig) {
         [\local_datacurso_heatmap\local\config::class, 'validate_aggretentiondays']
     ));
 
-    $retention->add(new admin_setting_configtext(
+    $purgetimelimit = new admin_setting_configduration(
+        'local_datacurso_heatmap/purgetimelimit',
+        get_string('setting:purgetimelimit', 'local_datacurso_heatmap'),
+        get_string('setting:purgetimelimit_desc', 'local_datacurso_heatmap'),
+        \local_datacurso_heatmap\local\config::DEFAULT_PURGE_TIMELIMIT,
+        MINSECS
+    );
+    $purgetimelimit->set_validate_function(
+        static fn(int $seconds): string =>
+            \local_datacurso_heatmap\local\config::validate_duration_setting('purgetimelimit', $seconds)
+    );
+    $retention->add($purgetimelimit);
+
+    $retention->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/aggregatebatch',
         get_string('setting:aggregatebatch', 'local_datacurso_heatmap'),
         get_string('setting:aggregatebatch_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_AGGREGATE_BATCH,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_AGGREGATE_BATCH
     ));
 
-    $retention->add(new admin_setting_configtext(
+    $retention->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/aggregatetimelimit',
         get_string('setting:aggregatetimelimit', 'local_datacurso_heatmap'),
         get_string('setting:aggregatetimelimit_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_AGGREGATE_TIMELIMIT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_AGGREGATE_TIMELIMIT
     ));
 
     // Report snapshots: plain settings, no upgrade step. The kill switch
@@ -323,20 +257,18 @@ if ($hassiteconfig) {
         1
     ));
 
-    $retention->add(new admin_setting_configtext(
+    $retention->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/computeslots',
         get_string('setting:computeslots', 'local_datacurso_heatmap'),
         get_string('setting:computeslots_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_COMPUTE_SLOTS,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_COMPUTE_SLOTS
     ));
 
-    $retention->add(new admin_setting_configtext(
+    $retention->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/snapshotkeepdays',
         get_string('setting:snapshotkeepdays', 'local_datacurso_heatmap'),
         get_string('setting:snapshotkeepdays_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_SNAPSHOT_KEEPDAYS,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_SNAPSHOT_KEEPDAYS
     ));
 
     if ($hastabs) {
@@ -349,32 +281,39 @@ if ($hassiteconfig) {
         ? new admin_settingpage('local_datacurso_heatmap_cohorts', get_string('setting:tab:cohorts', 'local_datacurso_heatmap'))
         : $settings;
 
-    $cohorts->add(new admin_setting_configtext(
+    $cohorts->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/cohorthighpct',
         get_string('setting:cohorthighpct', 'local_datacurso_heatmap'),
         get_string('setting:cohorthighpct_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_COHORT_HIGH_PCT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_COHORT_HIGH_PCT
     ));
 
-    $cohorts->add(new admin_setting_configtext(
+    $cohorts->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/cohortriskpct',
         get_string('setting:cohortriskpct', 'local_datacurso_heatmap'),
         get_string('setting:cohortriskpct_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_COHORT_RISK_PCT,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_COHORT_RISK_PCT
     ));
 
-    $cohorts->add(new admin_setting_configtext(
+    $cohorts->add(\local_datacurso_heatmap\admin\setting_configtext_validated::bounded_int(
         'local_datacurso_heatmap/mincohortsize',
         get_string('setting:mincohortsize', 'local_datacurso_heatmap'),
         get_string('setting:mincohortsize_desc', 'local_datacurso_heatmap'),
-        \local_datacurso_heatmap\local\config::DEFAULT_MIN_COHORT_SIZE,
-        PARAM_INT
+        \local_datacurso_heatmap\local\config::DEFAULT_MIN_COHORT_SIZE
     ));
 
     if ($hastabs) {
         $settings->add_tab($cohorts);
+    }
+
+    // Tab: AI analysis. Who may use it (both switches off by default, the site administrator
+    // always) and the prompt the report suggests in the AI assistant.
+    $ai = $hastabs
+        ? new admin_settingpage('local_datacurso_heatmap_ai', get_string('setting:tab:ai', 'local_datacurso_heatmap'))
+        : $settings;
+    \local_datacurso_heatmap\admin\ai_settings::add_to($ai, !$hastabs);
+    if ($hastabs) {
+        $settings->add_tab($ai);
     }
 
     // Tab 5: Salud de datos.

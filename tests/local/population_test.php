@@ -44,6 +44,8 @@ final class population_test extends \advanced_testcase {
 
     /**
      * An enrolled student (holder of the default `track` capability) is trackable.
+     *
+     * Case: MDL-INT-008.
      */
     public function test_trackable_userids_includes_enrolled_student(): void {
         $this->resetAfterTest();
@@ -59,6 +61,9 @@ final class population_test extends \advanced_testcase {
     /**
      * A teacher/manager is excluded even if a misconfigured role grants them `track` directly:
      * holding `viewreport` always disqualifies someone from the trackable population.
+     *
+     * Case: MDL-INT-008.
+     * Case: MDL-INT-007.
      */
     public function test_trackable_userids_excludes_viewreport_holder_even_if_track_granted(): void {
         global $DB;
@@ -80,6 +85,8 @@ final class population_test extends \advanced_testcase {
 
     /**
      * A student with no override never appears, matching the capability's own archetypes.
+     *
+     * Case: MDL-INT-008.
      */
     public function test_trackable_userids_excludes_teacher_by_default_archetype(): void {
         $this->resetAfterTest();

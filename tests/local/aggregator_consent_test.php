@@ -93,6 +93,8 @@ final class aggregator_consent_test extends \advanced_testcase {
 
     /**
      * stage_raw and stage_log skip a declined user; the watermarks still advance.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_declined_user_excluded_watermarks_advance(): void {
         global $DB;
@@ -126,7 +128,48 @@ final class aggregator_consent_test extends \advanced_testcase {
     }
 
     /**
+     * Consent limited to one course: a student who never answered is merged in the other course
+     * only, from both the visits and the standard log.
+     *
+     * @return void
+     */
+    public function test_selected_scope_filters_per_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        $inside = $this->getDataGenerator()->create_course();
+        $outside = $this->getDataGenerator()->create_course();
+        $insidepage = $this->getDataGenerator()->create_module('page', ['course' => $inside->id]);
+        $outsidepage = $this->getDataGenerator()->create_module('page', ['course' => $outside->id]);
+        $user = $this->getDataGenerator()->create_user();
+        $version = $this->create_consent_policy();
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $inside->id]);
+
+        $this->raw((int) $inside->id, (int) $user->id);
+        $this->raw((int) $outside->id, (int) $user->id);
+        $this->view((int) $inside->id, (int) $user->id, (int) $insidepage->cmid);
+        $this->view((int) $outside->id, (int) $user->id, (int) $outsidepage->cmid);
+
+        $this->assertTrue(aggregator::run(time() + 5));
+
+        $this->assertFalse($DB->record_exists('local_datacurso_heatmap_daily', ['courseid' => $inside->id]));
+        $this->assertSame(1, (int) $DB->get_field(
+            'local_datacurso_heatmap_daily',
+            'views',
+            ['courseid' => $outside->id, 'userid' => $user->id, 'cmid' => $outsidepage->cmid]
+        ));
+        $this->assertSame(1, (int) $DB->get_field(
+            'local_datacurso_heatmap_daily',
+            'seconds',
+            ['courseid' => $outside->id, 'userid' => $user->id, 'cmid' => 0]
+        ));
+    }
+
+    /**
      * The frustration counts of a declined user are never merged either.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_frustration_excludes_declined_user(): void {
         global $DB;
@@ -146,6 +189,8 @@ final class aggregator_consent_test extends \advanced_testcase {
 
     /**
      * A re-accept resumes tracking from new events only (the skipped window is never backfilled).
+     *
+     * Case: MDL-INT-013.
      */
     public function test_reaccept_resumes_without_backfill(): void {
         global $DB;

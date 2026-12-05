@@ -56,8 +56,11 @@ final class aggregator {
     /** @var int Rows read or written per statement by the batch merge. */
     private const CHUNK = 500;
 
-    /** @var string[] Daily columns a merge adds to. */
-    private const DAILY_SUMS = ['clicks', 'seconds', 'views', 'rageclicks', 'deadclicks'];
+    /** @var string[] Activities whose active time comes from Moodle's own durations, not the browser. */
+    public const DURATION_MODULES = ['quiz', 'lesson', 'h5pactivity'];
+
+    /** @var int Longest active time one quiz attempt, lesson or H5P attempt contributes. */
+    private const MAX_DURATION_SECONDS = DAYSECS;
 
     /**
      * Run one aggregation cycle: merge raw-log and logstore deltas until there is nothing left to
@@ -101,6 +104,8 @@ final class aggregator {
             // to merge before the safety margin: that is precisely "caught up", i.e. backfill (or
             // steady-state catch-up) reached the present as far as the safety margin allows.
             $caughtup = !$progress;
+
+            $merged = self::stage_durations($safe) || $merged;
 
             $hourlyprogress = self::stage_hourly($safe, $mergedeadline);
             $merged = $merged || $hourlyprogress;
@@ -394,8 +399,8 @@ final class aggregator {
      * Mark `returnedat` for every still-open recipient who has an interaction (this plugin's own
      * raw log, or, when enabled, a genuine `course_module_viewed` logstore row) on the
      * intervention's own activity (anywhere in the course when the intervention is not tied to
-     * one activity), after the intervention's own `timecreated`, up to the same safety margin the
-     * rest of this run uses.
+     * one activity), after the intervention's own `timecreated` and within its 7-day follow-up
+     * window, up to the same safety margin the rest of this run uses.
      *
      * Deliberately not folded into {@see self::stage_raw()}/{@see self::stage_log()}'s own
      * id-watermark batches: the set of "still open" recipients only ever spans a rolling 7-day
@@ -424,8 +429,10 @@ final class aggregator {
             // An intervention about one activity counts a return only on that activity; one not
             // tied to a single activity (cmid 0) keeps counting any activity in the course.
             $cmid = (int) $row->cmid;
+            // Only returns within the 7 days after the message count, however late this run is.
+            $until = min($safe, (int) $row->timecreated + self::INTERVENTION_FOLLOWUP_SECONDS);
             $rawwhere = 'courseid = :courseid AND userid = :userid AND timemodified > :sent AND timemodified <= :safe';
-            $rawparams = ['courseid' => $row->courseid, 'userid' => $row->userid, 'sent' => $row->timecreated, 'safe' => $safe];
+            $rawparams = ['courseid' => $row->courseid, 'userid' => $row->userid, 'sent' => $row->timecreated, 'safe' => $until];
             if ($cmid > 0) {
                 $rawwhere .= ' AND cmid = :cmid';
                 $rawparams['cmid'] = $cmid;
@@ -438,7 +445,7 @@ final class aggregator {
                      AND anonymous = 0 AND realuserid IS NULL';
                 $viewparams = [
                     'courseid' => $row->courseid, 'userid' => $row->userid,
-                    'sent' => $row->timecreated, 'safe' => $safe,
+                    'sent' => $row->timecreated, 'safe' => $until,
                     'contextlevel' => CONTEXT_MODULE, 'crud' => 'r',
                     'target' => 'course_module', 'action' => 'viewed',
                 ];
@@ -449,7 +456,7 @@ final class aggregator {
                 $hasview = $DB->record_exists_select('logstore_standard_log', $viewwhere, $viewparams);
             }
             if ($hasraw || $hasview) {
-                $DB->set_field('local_datacurso_heatmap_intrecip', 'returnedat', $safe, ['id' => $row->id]);
+                $DB->set_field('local_datacurso_heatmap_intrecip', 'returnedat', $until, ['id' => $row->id]);
             }
         }
     }
@@ -531,9 +538,9 @@ final class aggregator {
         global $DB;
 
         ['wm_rawts' => $wmts, 'wm_rawid' => $wmid] = state::get_many(['wm_rawts', 'wm_rawid']);
-        [$csql, $cparams] = consent::sql_filter('userid', 'dchmcsr');
+        [$csql, $cparams] = consent::sql_filter('userid', 'courseid', 'dchmcsr');
         $rows = $DB->get_records_sql(
-            "SELECT id, courseid, COALESCE(cmid, 0) AS cmid, userid, seconds, maxscroll, rageclicks, deadclicks,
+            "SELECT id, courseid, COALESCE(cmid, 0) AS cmid, chapterid, userid, seconds, maxscroll, rageclicks, deadclicks,
                     mergedseconds, mergedrage, mergeddead, timemodified,
                     CASE WHEN $csql THEN 1 ELSE 0 END AS allowed
                FROM {local_datacurso_heatmap_logs}
@@ -550,6 +557,8 @@ final class aggregator {
             return false;
         }
         $last = end($rows);
+        // Quizzes, lessons and H5P take their time from Moodle's durations (stage_durations()).
+        $durationcmids = self::duration_cmids(array_map(fn(\stdClass $row): int => (int) $row->cmid, $rows));
 
         $deltas = [];
         $merged = [];
@@ -568,19 +577,21 @@ final class aggregator {
                 continue;
             }
             $day = (int) $row->timemodified - ((int) $row->timemodified % DAYSECS);
-            self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $day, [
-                'seconds' => max(0.0, (float) $row->seconds - (float) $row->mergedseconds),
+            // A book chapter visit goes to that chapter's own row (see daily_merge).
+            daily_merge::add($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $day, [
+                'seconds' => isset($durationcmids[(int) $row->cmid])
+                    ? 0.0 : max(0.0, (float) $row->seconds - (float) $row->mergedseconds),
                 'maxscroll' => (int) $row->maxscroll,
                 'rageclicks' => max(0, (int) $row->rageclicks - (int) $row->mergedrage),
                 'deadclicks' => max(0, (int) $row->deadclicks - (int) $row->mergeddead),
-            ]);
+            ], (int) $row->chapterid);
         }
 
         $transaction = $DB->start_delegated_transaction();
         try {
-            self::merge_daily($deltas);
+            daily_merge::apply($deltas);
             foreach (array_chunk($merged, self::CHUNK, true) as $chunk) {
-                self::update_by_id('local_datacurso_heatmap_logs', $chunk);
+                batch_update::by_id('local_datacurso_heatmap_logs', $chunk);
             }
             course_revision::bump(self::courseids_of($deltas));
             state::set_many(['wm_rawts' => (int) $last->timemodified, 'wm_rawid' => (int) $last->id]);
@@ -589,6 +600,109 @@ final class aggregator {
             $transaction->rollback($exception);
         }
         return true;
+    }
+
+    /**
+     * The given course modules that are quizzes, lessons or H5P activities.
+     *
+     * @param int[] $cmids Course module ids (0 for the course page is ignored).
+     * @return array<int,true> Course module id => true.
+     */
+    private static function duration_cmids(array $cmids): array {
+        global $DB;
+        $cmids = array_values(array_unique(array_filter($cmids)));
+        if (!$cmids) {
+            return [];
+        }
+        [$modsql, $modparams] = $DB->get_in_or_equal(self::DURATION_MODULES, SQL_PARAMS_NAMED, 'durmod');
+        $found = [];
+        foreach (array_chunk($cmids, self::CHUNK) as $chunk) {
+            [$cmsql, $cmparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'durcm');
+            $ids = $DB->get_fieldset_sql(
+                "SELECT cm.id FROM {course_modules} cm JOIN {modules} m ON m.id = cm.module
+                  WHERE cm.id $cmsql AND m.name $modsql",
+                $cmparams + $modparams
+            );
+            foreach ($ids as $id) {
+                $found[(int) $id] = true;
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * Add Moodle's own durations to the daily active time: finished quiz attempts, completed
+     * lesson timers and H5P attempts that ended since the last run, on the UTC day they ended. The
+     * browser estimate of those activities is left out by {@see self::stage_raw()}.
+     *
+     * Going forward only: the first run starts at the browser-log watermark, so time already
+     * merged from the browser is never counted twice. Consent and availability apply as in the
+     * other stages.
+     *
+     * @param int $safe Durations ending after this are left for a future run.
+     * @return bool True when at least one duration was merged.
+     */
+    private static function stage_durations(int $safe): bool {
+        global $DB;
+
+        $since = state::get('wm_durts');
+        if ($since <= 0) {
+            $since = state::get('wm_rawts') ?: $safe;
+        }
+        if ($since >= $safe) {
+            state::set('wm_durts', $since);
+            return false;
+        }
+        $moduleids = $DB->get_records_list('modules', 'name', self::DURATION_MODULES, '', 'name, id');
+        [$avsql, $avparams] = availability::sql_filter('cm.course', 'dchmavd');
+        [$csql, $cparams] = consent::sql_filter('a.userid', 'cm.course', 'dchmcsd');
+        $filters = "AND cm.course > 1 AND $avsql AND $csql";
+        $sources = [
+            'quiz' => "SELECT a.id, cm.course AS courseid, cm.id AS cmid, a.userid, a.timefinish AS ended,
+                              a.timefinish - a.timestart AS seconds
+                         FROM {quiz_attempts} a
+                         JOIN {course_modules} cm ON cm.instance = a.quiz AND cm.module = :module
+                        WHERE a.state = :finished AND a.preview = 0 AND a.timefinish > :since AND a.timefinish <= :safe
+                              $filters",
+            'lesson' => "SELECT a.id, cm.course AS courseid, cm.id AS cmid, a.userid, a.lessontime AS ended,
+                                a.lessontime - a.starttime AS seconds
+                           FROM {lesson_timer} a
+                           JOIN {course_modules} cm ON cm.instance = a.lessonid AND cm.module = :module
+                          WHERE a.completed = 1 AND a.lessontime > :since AND a.lessontime <= :safe $filters",
+            'h5pactivity' => "SELECT a.id, cm.course AS courseid, cm.id AS cmid, a.userid, a.timemodified AS ended,
+                                     a.duration AS seconds
+                                FROM {h5pactivity_attempts} a
+                                JOIN {course_modules} cm ON cm.instance = a.h5pactivityid AND cm.module = :module
+                               WHERE a.duration > 0 AND a.timemodified > :since AND a.timemodified <= :safe $filters",
+        ];
+
+        $deltas = [];
+        foreach ($sources as $modname => $sql) {
+            if (!isset($moduleids[$modname])) {
+                continue;
+            }
+            $params = ['module' => (int) $moduleids[$modname]->id, 'since' => $since, 'safe' => $safe,
+                'finished' => 'finished'] + $avparams + $cparams;
+            $recordset = $DB->get_recordset_sql($sql, $params);
+            foreach ($recordset as $row) {
+                $ended = (int) $row->ended;
+                daily_merge::add($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, $ended - ($ended % DAYSECS), [
+                    'seconds' => (float) min(self::MAX_DURATION_SECONDS, max(0, (int) $row->seconds)),
+                ]);
+            }
+            $recordset->close();
+        }
+
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            daily_merge::apply($deltas);
+            course_revision::bump(self::courseids_of($deltas));
+            state::set('wm_durts', $safe);
+            $transaction->allow_commit();
+        } catch (\Throwable $exception) {
+            $transaction->rollback($exception);
+        }
+        return (bool) $deltas;
     }
 
     /**
@@ -639,7 +753,7 @@ final class aggregator {
         // delta rows actually merged below are. Excluded events are therefore
         // permanently skipped past the watermark, not merely deferred.
         [$avsql, $avparams] = availability::sql_filter('l.courseid', 'dchmavl');
-        [$csql, $cparams] = consent::sql_filter('l.userid', 'dchmcsl');
+        [$csql, $cparams] = consent::sql_filter('l.userid', 'l.courseid', 'dchmcsl');
 
         $dayexpr = '(l.timecreated - ' . $DB->sql_modulo('l.timecreated', DAYSECS) . ')';
         $sql = "SELECT l.courseid, l.contextinstanceid AS cmid, l.userid, $dayexpr AS day,
@@ -669,7 +783,7 @@ final class aggregator {
         $deltas = [];
         $recordset = $DB->get_recordset_sql($sql, $params);
         foreach ($recordset as $row) {
-            self::add_delta($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, (int) $row->day, [
+            daily_merge::add($deltas, (int) $row->courseid, (int) $row->cmid, (int) $row->userid, (int) $row->day, [
                 'views' => (int) $row->views,
             ]);
         }
@@ -680,7 +794,7 @@ final class aggregator {
         // watermark's progress must not depend on content filters matching anything.
         $transaction = $DB->start_delegated_transaction();
         try {
-            self::merge_daily($deltas);
+            daily_merge::apply($deltas);
             course_revision::bump(self::courseids_of($deltas));
             state::set_many(['wm_logid' => $upper, 'wm_logts' => max($watermarkts, $uppertimecreated)]);
             $transaction->allow_commit();
@@ -688,132 +802,5 @@ final class aggregator {
             $transaction->rollback($exception);
         }
         return true;
-    }
-
-    /**
-     * Add one contribution to the per-(course, cm, user, day) delta it belongs to.
-     *
-     * @param array $deltas Deltas keyed by course, cm, user and day; updated in place.
-     *      Shape: array<string,\stdClass>.
-     * @param int $courseid Course id.
-     * @param int $cmid Course module id, 0 for the course page.
-     * @param int $userid User id.
-     * @param int $day Midnight UTC of the day.
-     * @param array $values Sum columns to add, and maxscroll to keep the maximum of.
-     *      Shape: array<string,int|float>.
-     * @return void
-     */
-    private static function add_delta(array &$deltas, int $courseid, int $cmid, int $userid, int $day, array $values): void {
-        $key = $courseid . '|' . $cmid . '|' . $userid . '|' . $day;
-        if (!isset($deltas[$key])) {
-            $deltas[$key] = (object) ['courseid' => $courseid, 'cmid' => $cmid, 'userid' => $userid, 'day' => $day,
-                'clicks' => 0, 'seconds' => 0.0, 'maxscroll' => 0, 'views' => 0, 'rageclicks' => 0, 'deadclicks' => 0];
-        }
-        $delta = $deltas[$key];
-        foreach (self::DAILY_SUMS as $column) {
-            $delta->$column += $values[$column] ?? 0;
-        }
-        $delta->maxscroll = max($delta->maxscroll, (int) ($values['maxscroll'] ?? 0));
-    }
-
-    /**
-     * Apply per-(course, cm, user, day) deltas to the daily aggregates by batch: sum columns add
-     * up, scroll depth keeps the maximum, and a key seen for the first time gets a new row.
-     *
-     * The existing rows are read with one query per chunk of users, the new keys are inserted in
-     * bulk and the existing rows are updated with one statement per chunk. Runs inside the
-     * caller's transaction; only the aggregation writes this table, under its own lock, so the new
-     * values can be computed from the rows just read.
-     *
-     * @param array $deltas Deltas built by {@see self::add_delta()}.
-     *      Shape: array<string,\stdClass>.
-     * @return void
-     */
-    private static function merge_daily(array $deltas): void {
-        global $DB;
-        if (!$deltas) {
-            return;
-        }
-        $courseids = [];
-        $userids = [];
-        $minday = PHP_INT_MAX;
-        $maxday = 0;
-        foreach ($deltas as $delta) {
-            $courseids[$delta->courseid] = $delta->courseid;
-            $userids[$delta->userid] = $delta->userid;
-            $minday = min($minday, $delta->day);
-            $maxday = max($maxday, $delta->day);
-        }
-
-        $existing = [];
-        [$coursesql, $courseparams] = $DB->get_in_or_equal(array_values($courseids), SQL_PARAMS_NAMED, 'mcourse');
-        foreach (array_chunk(array_values($userids), self::CHUNK) as $chunk) {
-            [$usersql, $userparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'muser');
-            $recordset = $DB->get_recordset_select(
-                'local_datacurso_heatmap_daily',
-                "courseid $coursesql AND userid $usersql AND day >= :minday AND day <= :maxday",
-                $courseparams + $userparams + ['minday' => $minday, 'maxday' => $maxday],
-                '',
-                'id, courseid, cmid, userid, day, ' . implode(', ', self::DAILY_SUMS) . ', maxscroll'
-            );
-            foreach ($recordset as $row) {
-                $key = $row->courseid . '|' . $row->cmid . '|' . $row->userid . '|' . $row->day;
-                if (isset($deltas[$key])) {
-                    $existing[$key] = $row;
-                }
-            }
-            $recordset->close();
-        }
-
-        $inserts = [];
-        $updates = [];
-        foreach ($deltas as $key => $delta) {
-            $row = $existing[$key] ?? null;
-            $values = ['maxscroll' => max($row ? (int) $row->maxscroll : 0, $delta->maxscroll)];
-            foreach (self::DAILY_SUMS as $column) {
-                $values[$column] = ($row ? (int) $row->$column : 0) + (int) round((float) $delta->$column);
-            }
-            if ($row) {
-                $updates[(int) $row->id] = $values;
-            } else {
-                $inserts[] = (object) (['courseid' => $delta->courseid, 'cmid' => $delta->cmid,
-                    'userid' => $delta->userid, 'day' => $delta->day] + $values);
-            }
-        }
-        foreach (array_chunk($inserts, self::CHUNK) as $chunk) {
-            $DB->insert_records('local_datacurso_heatmap_daily', $chunk);
-        }
-        foreach (array_chunk($updates, self::CHUNK, true) as $chunk) {
-            self::update_by_id('local_datacurso_heatmap_daily', $chunk);
-        }
-    }
-
-    /**
-     * Update several rows of one table with a single statement: each column is set from a CASE
-     * on the row id. Every value is numeric and written as a literal, never user input.
-     *
-     * @param string $table Table name, without prefix.
-     * @param array $rows Row id => column => new value; every row
-     *      carries the same columns.
-     *      Shape: array<int,array<string,int|float>>.
-     * @return void
-     */
-    private static function update_by_id(string $table, array $rows): void {
-        global $DB;
-        if (!$rows) {
-            return;
-        }
-        $sets = [];
-        foreach (array_keys(reset($rows)) as $column) {
-            $cases = '';
-            foreach ($rows as $id => $values) {
-                $value = $values[$column];
-                $literal = is_int($value) ? (string) $value : sprintf('%.2F', $value);
-                $cases .= ' WHEN ' . (int) $id . ' THEN ' . $literal;
-            }
-            $sets[] = "$column = CASE id$cases END";
-        }
-        [$insql, $params] = $DB->get_in_or_equal(array_keys($rows), SQL_PARAMS_NAMED, 'updid');
-        $DB->execute('UPDATE {' . $table . '} SET ' . implode(', ', $sets) . " WHERE id $insql", $params);
     }
 }

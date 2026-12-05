@@ -55,13 +55,22 @@ final class config {
     /** @var int Maximum aggregate retention window in days. */
     private const MAX_AGGREGATE_RETENTION_DAYS = 3650;
 
+    /** @var int Default time budget of one purge task run, in seconds. */
+    public const DEFAULT_PURGE_TIMELIMIT = 300;
+
+    /** @var int Shortest purge time budget an admin may set, in seconds. */
+    private const MIN_PURGE_TIMELIMIT = 60;
+
+    /** @var int Longest purge time budget an admin may set, in seconds. */
+    private const MAX_PURGE_TIMELIMIT = 3600;
+
     /**
      * @var int Default number of raw/logstore ids the aggregation task merges per batch.
      *
      * Was 20000. Raised alongside {@see self::DEFAULT_AGGREGATE_TIMELIMIT} so a large amount of
      * unmerged work (e.g. a first-time backfill on a site with weeks of unmerged raw logs, or a
      * multi-million-row seed) clears in far fewer scheduled-task/cron runs. This alone does
-     * not change the per-row cost of {@see \local_datacurso_heatmap\local\aggregator::merge_daily()}'s
+     * not change the per-row cost of {@see \local_datacurso_heatmap\local\daily_merge::apply()}'s
      * select-then-update-or-insert loop (still one to two round trips per distinct
      * (courseid, cmid, userid, day) key in the batch, since Moodle's DML layer has no portable
      * cross-DB upsert primitive) -- it only changes how many keys one run is willing to attempt
@@ -134,7 +143,7 @@ final class config {
      * @var string[] Event types the ingestor and tracker are allowed to record.
      *
      * 'frustration' is a category, not a single event_type value: it covers both
-     * 'rageclick' and 'deadclick' raw events (see {@see \local_datacurso_heatmap\local\ingestor}).
+     * 'rageclick' and 'deadclick' readings (see {@see \local_datacurso_heatmap\local\ingest\reading_validator}).
      */
     public const VALID_TRACK_TYPES = ['scroll', 'time', 'frustration'];
 
@@ -174,10 +183,8 @@ final class config {
     private const MAX_COHORT_SIZE = 1000;
 
     /**
-     * @var int Default maximum number of recipients a single intervention send may target. Kept
-     * as a plain get_config()-backed getter (no settings.php UI wired yet -- adding one later is a
-     * pure additive settings.php change, never a schema one) so a site can still override it via
-     * CLI/DB without a version bump.
+     * @var int Default maximum number of recipients a single intervention send may target
+     * (General settings tab, clamped by {@see self::intervention_max_recipients()}).
      */
     public const DEFAULT_INTERVENTION_MAX_RECIPIENTS = 200;
 
@@ -230,6 +237,18 @@ final class config {
 
     /** @var int Maximum allowed snapshot keepdays. */
     private const MAX_SNAPSHOT_KEEPDAYS = 365;
+
+    /**
+     * @var int Default largest number of daily rows a period of a two-period read may have for both
+     *      periods to be computed in the request when neither is prepared yet (about 0.3 s each).
+     */
+    public const DEFAULT_PAIR_INLINE_MAX_ROWS = 100000;
+
+    /** @var int Minimum allowed pair inline row limit. */
+    private const MIN_PAIR_INLINE_MAX_ROWS = 0;
+
+    /** @var int Maximum allowed pair inline row limit. */
+    private const MAX_PAIR_INLINE_MAX_ROWS = 10000000;
 
     /** @var int Default time budget, in seconds, of one weekly digest collection slice. */
     public const DEFAULT_DIGEST_TIMELIMIT = 60;
@@ -289,6 +308,24 @@ final class config {
             self::MIN_RETENTION_DAYS,
             self::MAX_RETENTION_DAYS
         );
+    }
+
+    /**
+     * Time budget of one purge task run: once spent, the run stops between batches and the next
+     * run continues. A value never saved, or outside 1 minute to 1 hour, gives the default.
+     *
+     * @return int Seconds.
+     */
+    public static function purge_timelimit(): int {
+        $stored = get_config(self::COMPONENT, 'purgetimelimit');
+        if ($stored === false || $stored === '' || !is_numeric($stored)) {
+            return self::DEFAULT_PURGE_TIMELIMIT;
+        }
+        $value = (int) $stored;
+        if ($value < self::MIN_PURGE_TIMELIMIT || $value > self::MAX_PURGE_TIMELIMIT) {
+            return self::DEFAULT_PURGE_TIMELIMIT;
+        }
+        return $value;
     }
 
     /**
@@ -534,6 +571,23 @@ final class config {
     }
 
     /**
+     * Largest number of daily rows a period of a two-period read (the before/after comparison and
+     * its trend findings) may have for both periods to be computed in the request when neither is
+     * prepared yet. Over it, both are prepared in the background and the read answers "pending".
+     * Not on the settings page: an administrator can force it with `$CFG->forced_plugin_settings`.
+     *
+     * @return int Clamped row limit.
+     */
+    public static function pair_inline_max_rows(): int {
+        return self::clamped_int(
+            'pairinlinemaxrows',
+            self::DEFAULT_PAIR_INLINE_MAX_ROWS,
+            self::MIN_PAIR_INLINE_MAX_ROWS,
+            self::MAX_PAIR_INLINE_MAX_ROWS
+        );
+    }
+
+    /**
      * Whether the weekly teacher digest runs at all. On by default: it only reaches
      * teachers of courses whose report was opened recently, at most once a week, never on an
      * empty week, and each teacher can still opt out through core notification preferences.
@@ -669,6 +723,37 @@ final class config {
     }
 
     /**
+     * Where the consent gate applies, as stored.
+     *
+     * @return string 'selected' when the admin limited it to some courses and categories,
+     *      otherwise 'site'. See {@see \local_datacurso_heatmap\local\consent::scope()} for the
+     *      effective value.
+     */
+    public static function consent_scope(): string {
+        return get_config(self::COMPONENT, 'consentscope') === 'selected' ? 'selected' : 'site';
+    }
+
+    /**
+     * Course ids selected for the consent scope.
+     *
+     * @return int[] Positive, unique, sorted ids.
+     */
+    public static function consent_course_ids(): array {
+        $stored = get_config(self::COMPONENT, 'consentcourseids');
+        return is_string($stored) && $stored !== '' ? self::parse_ids($stored) : [];
+    }
+
+    /**
+     * Category ids selected for the consent scope (their subcategories are included).
+     *
+     * @return int[] Positive, unique, sorted ids.
+     */
+    public static function consent_category_ids(): array {
+        $stored = get_config(self::COMPONENT, 'consentcategoryids');
+        return is_string($stored) && $stored !== '' ? self::parse_ids($stored) : [];
+    }
+
+    /**
      * Effective availability mode for a course or category card.
      *
      * @param string $kind 'course' or 'category'.
@@ -741,6 +826,20 @@ final class config {
     }
 
     /**
+     * Settings callback of `retentiondays`: a stored aggregate retention lower than the new
+     * retention period is raised to it, so the page never keeps a pair the plugin would not apply.
+     *
+     * @param string $fullname Full name of the setting that changed (unused).
+     * @return void
+     */
+    public static function align_aggregate_retention(string $fullname = ''): void {
+        $stored = get_config(self::COMPONENT, 'aggretentiondays');
+        if ($stored !== false && $stored !== '' && (int) $stored < self::retention_days()) {
+            set_config('aggretentiondays', self::retention_days(), self::COMPONENT);
+        }
+    }
+
+    /**
      * Admin settings validator: reject an `aggretentiondays` value lower than `retentiondays`.
      *
      * Matches the {@see \admin_setting::set_validate_function()} contract: an empty string means
@@ -750,8 +849,77 @@ final class config {
      * @return string Empty string if valid, otherwise a localized error message.
      */
     public static function validate_aggretentiondays(string $data): string {
+        $error = self::validate_int_setting('aggretentiondays', $data);
+        if ($error !== '') {
+            return $error;
+        }
         if ((int) $data < self::retention_days()) {
             return get_string('error:aggretentiondaystoolow', self::COMPONENT, self::retention_days());
+        }
+        return '';
+    }
+
+    /**
+     * Bounds of the numeric settings, the same ones their getters clamp to: the settings page
+     * rejects a value outside them on save, so the stored value is the one the plugin applies.
+     * Durations are in seconds.
+     *
+     * @return array<string,int[]> Setting name => [min, max], both inclusive.
+     */
+    public static function int_setting_bounds(): array {
+        return [
+            'flushinterval' => [self::MIN_FLUSH_INTERVAL, self::MAX_FLUSH_INTERVAL],
+            'idletimeout' => [self::MIN_IDLE_TIMEOUT, self::MAX_IDLE_TIMEOUT],
+            'ratelimit' => [self::MIN_RATE_LIMIT, self::MAX_RATE_LIMIT],
+            'digesttimelimit' => [self::MIN_DIGEST_TIMELIMIT, self::MAX_DIGEST_TIMELIMIT],
+            'interventionmaxrecipients' => [self::MIN_INTERVENTION_MAX_RECIPIENTS, self::MAX_INTERVENTION_MAX_RECIPIENTS],
+            'interventioncooldown' => [self::MIN_INTERVENTION_COOLDOWN_SECONDS, self::MAX_INTERVENTION_COOLDOWN_SECONDS],
+            'interventionmaxperday' => [self::MIN_INTERVENTION_MAX_PER_DAY, self::MAX_INTERVENTION_MAX_PER_DAY],
+            'institutionalbatch' => [self::MIN_INSTITUTIONAL_BATCH, self::MAX_INSTITUTIONAL_BATCH],
+            'institutionaltimelimit' => [self::MIN_INSTITUTIONAL_TIMELIMIT, self::MAX_INSTITUTIONAL_TIMELIMIT],
+            'retentiondays' => [self::MIN_RETENTION_DAYS, self::MAX_RETENTION_DAYS],
+            'aggretentiondays' => [self::MIN_AGGREGATE_RETENTION_DAYS, self::MAX_AGGREGATE_RETENTION_DAYS],
+            'purgetimelimit' => [self::MIN_PURGE_TIMELIMIT, self::MAX_PURGE_TIMELIMIT],
+            'aggregatebatch' => [self::MIN_AGGREGATE_BATCH, self::MAX_AGGREGATE_BATCH],
+            'aggregatetimelimit' => [self::MIN_AGGREGATE_TIMELIMIT, self::MAX_AGGREGATE_TIMELIMIT],
+            'computeslots' => [self::MIN_COMPUTE_SLOTS, self::MAX_COMPUTE_SLOTS],
+            'snapshotkeepdays' => [self::MIN_SNAPSHOT_KEEPDAYS, self::MAX_SNAPSHOT_KEEPDAYS],
+            'cohorthighpct' => [self::MIN_COHORT_PCT, self::MAX_COHORT_PCT],
+            'cohortriskpct' => [self::MIN_COHORT_PCT, self::MAX_COHORT_PCT],
+            'mincohortsize' => [self::MIN_COHORT_SIZE, self::MAX_COHORT_SIZE],
+        ];
+    }
+
+    /**
+     * Admin settings validator: a whole number within {@see self::int_setting_bounds()}.
+     *
+     * @param string $name Setting name, a key of {@see self::int_setting_bounds()}.
+     * @param string $data The raw value the admin is trying to save.
+     * @return string Empty string if valid, otherwise a localized error message.
+     */
+    public static function validate_int_setting(string $name, string $data): string {
+        [$min, $max] = self::int_setting_bounds()[$name];
+        $value = trim($data);
+        if (!preg_match('/^-?\d+$/', $value) || (int) $value < $min || (int) $value > $max) {
+            return get_string('error:outofrange', self::COMPONENT, (object) ['min' => $min, 'max' => $max]);
+        }
+        return '';
+    }
+
+    /**
+     * Admin settings validator for a duration setting, in seconds, within {@see self::int_setting_bounds()}.
+     *
+     * @param string $name Setting name, a key of {@see self::int_setting_bounds()}.
+     * @param int $seconds The duration the admin is trying to save.
+     * @return string Empty string if valid, otherwise a localized error message.
+     */
+    public static function validate_duration_setting(string $name, int $seconds): string {
+        [$min, $max] = self::int_setting_bounds()[$name];
+        if ($seconds < $min || $seconds > $max) {
+            return get_string('error:durationoutofrange', self::COMPONENT, (object) [
+                'min' => duration::format($min),
+                'max' => duration::format($max),
+            ]);
         }
         return '';
     }

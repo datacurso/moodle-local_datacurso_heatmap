@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap;
 /**
  * Structural contract for the thin view.php: every filter param is
  * parsed by {@see \local_datacurso_heatmap\local\view_state} (shared with export.php), so view.php
- * itself may only read `courseid` and `analysis`, and none of its old global helper functions
+ * itself may only read `courseid`, and none of its old global helper functions
  * may survive (they moved verbatim to view_state / output\filters_context).
  *
  * @package local_datacurso_heatmap
@@ -46,10 +46,23 @@ final class view_php_contract_test extends \basic_testcase {
         return file_get_contents(__DIR__ . '/../view.php');
     }
 
-    public function test_view_php_reads_only_courseid_and_analysis(): void {
+    public function test_view_php_reads_only_courseid(): void {
         preg_match_all('/\b(?:optional|required)_param(?:_array)?\(\s*\'([a-z0-9_]+)\'/', $this->source(), $matches);
-        $this->assertEqualsCanonicalizing(['courseid', 'analysis'], array_values(array_unique($matches[1])));
+        $this->assertEqualsCanonicalizing(['courseid'], array_values(array_unique($matches[1])));
         $this->assertStringContainsString('view_state::from_request(', $this->source());
+    }
+
+    /**
+     * The old AI route is gone: the unsuppressed report::get_data() aggregates it read no longer
+     * exist, and neither does the empty provider class it handed them to.
+     */
+    public function test_view_php_has_no_legacy_ai_route(): void {
+        $source = $this->source();
+        $this->assertStringNotContainsString('report::get_data(', $source);
+        $this->assertFalse(method_exists(\local_datacurso_heatmap\local\report::class, 'get_data'));
+        $this->assertStringNotContainsString('datacurso_provider', $source);
+        $this->assertFalse(class_exists('\\local_datacurso_heatmap\\ai\\datacurso_provider'));
+        $this->assertFileDoesNotExist(__DIR__ . '/../classes/ai/datacurso_provider.php');
     }
 
     public function test_view_php_declares_no_global_helpers(): void {
@@ -70,7 +83,8 @@ final class view_php_contract_test extends \basic_testcase {
                 'comparerange_context', 'hidden_fields', 'reset_url', 'tabfilters', 'pending', 'cohort_meta'] as $method
         ) {
             $this->assertTrue(method_exists(output\filters_context::class, $method), $method);
-            $this->assertTrue((new \ReflectionMethod(output\filters_context::class, $method))->isStatic(), $method);
+            // A class-string callable is only callable when the method is static.
+            $this->assertTrue(is_callable([output\filters_context::class, $method]), $method);
         }
     }
 }

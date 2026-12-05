@@ -30,6 +30,8 @@ namespace local_datacurso_heatmap\local;
 final class report_format_duration_test extends \advanced_testcase {
     /**
      * A zero-second duration must never render as core's "now"/"ahora".
+     *
+     * Case: MDL-UNIT-048.
      */
     public function test_zero_seconds_never_reads_as_now(): void {
         $this->resetAfterTest();
@@ -42,6 +44,8 @@ final class report_format_duration_test extends \advanced_testcase {
 
     /**
      * A negative duration (defensive clamp) is treated the same as zero.
+     *
+     * Case: MDL-UNIT-048.
      */
     public function test_negative_seconds_is_clamped_to_zero(): void {
         $this->resetAfterTest();
@@ -50,11 +54,28 @@ final class report_format_duration_test extends \advanced_testcase {
     }
 
     /**
-     * A real, positive duration still delegates to core format_time() as before.
+     * A real, positive duration reads in English in full words, like every other duration.
+     *
+     * Case: MDL-UNIT-048.
      */
-    public function test_positive_duration_delegates_to_format_time(): void {
+    public function test_positive_duration_reads_in_full_words(): void {
         $this->resetAfterTest();
 
-        $this->assertSame(format_time(90), report::format_duration(90));
+        $this->assertSame('1 minute 30 seconds', report::format_duration(90));
+    }
+
+    /**
+     * Times read as seconds, minutes or hours depending on their size, and zero reads "0 min",
+     * never "no data".
+     *
+     * Case: MDL-UNIT-048.
+     */
+    public function test_durations_read_in_a_readable_unit_and_zero_is_zero_minutes(): void {
+        $this->resetAfterTest();
+
+        $this->assertStringContainsString('0 min', report::format_duration(0));
+        $this->assertStringContainsString('seconds', report::format_duration(45));
+        $this->assertStringContainsString('minutes', report::format_duration(5 * MINSECS));
+        $this->assertStringContainsString('hour', report::format_duration(2 * HOURSECS));
     }
 }

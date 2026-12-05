@@ -597,33 +597,38 @@ final class findings_material_test extends \advanced_testcase {
     }
 
     /**
-     * More than 200 material cmids are read in chunks of at most 200.
+     * The views of more than 200 material activities are read in chunks of at most 200 cmids,
+     * every material activity exactly once, without any userid list.
      */
     public function test_view_reads_are_chunked(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
-        $method = new \ReflectionMethod(findings::class, 'first_view_days');
+        $this->setAdminUser();
+        $course = $this->course();
+        for ($i = 0; $i < 201; $i++) {
+            $this->module('page', $course, 1);
+        }
+        $assign = $this->module('assign', $course, 1);
+        $this->backdate($course);
+        foreach ($this->students($course, 5) as $uid) {
+            $this->submit($assign, $uid, $this->subts());
+        }
 
-        $reads = $DB->perf_get_reads();
         $DB->set_debug(true);
         ob_start();
         try {
-            $result = $method->invoke(null, (int) $course->id, range(1, 401), $this->today + DAYSECS);
+            $found = $this->material($course);
         } finally {
             $sql = ob_get_clean();
             $DB->set_debug(false);
         }
 
-        $this->assertSame([], $result);
-        // The number of chunk queries is counted from the SELECTs actually issued below. The
-        // driver's own read counter is only checked as a whole multiple of the chunk count: a
-        // MySQL/MariaDB recordset is one read, a PostgreSQL one is three (DECLARE, FETCH, CLOSE).
-        $delta = $DB->perf_get_reads() - $reads;
-        $this->assertGreaterThanOrEqual(3, $delta, '401 cmids = 3 chunks of at most 200');
-        $this->assertSame(0, $delta % 3, 'every chunk costs the same number of driver reads');
-        $blocks = array_filter(explode('--------------------------------', $sql), fn($b) => str_contains($b, 'SELECT'));
-        $this->assertCount(3, $blocks);
+        $this->assertArrayHasKey((int) $assign->cmid, $found);
+        $blocks = array_filter(
+            explode('--------------------------------', $sql),
+            fn($block) => str_contains($block, 'firstday')
+        );
+        $this->assertCount(2, $blocks, '201 material cmids = 2 chunks of at most 200');
         $total = 0;
         foreach ($blocks as $block) {
             // Driver-agnostic: named params may be printed as positional ones; 2 are not cmids.
@@ -632,145 +637,113 @@ final class findings_material_test extends \advanced_testcase {
             $this->assertDoesNotMatchRegularExpression('/userid\s+(NOT\s+)?IN\s*\(/i', $block);
             $total += $count;
         }
-        $this->assertSame(401, $total, 'every cmid is read exactly once');
+        $this->assertSame(201, $total, 'every material cmid is read exactly once');
     }
 
     /**
-     * Invoke a private static helper of the rule.
-     *
-     * @param string $name Method name.
-     * @param mixed ...$args Arguments.
-     * @return mixed
+     * The rule needs enough trackable students, recorded coverage and a target with material
+     * before it; without any of them no finding is built.
      */
-    private function helper(string $name, ...$args) {
-        return (new \ReflectionMethod(findings::class, $name))->invoke(null, ...$args);
-    }
-
-    /**
-     * The preconditions return the targets, the trackable set, the coverage floor and k, or null.
-     */
-    public function test_material_context(): void {
+    public function test_material_rule_preconditions(): void {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
-        [$course, $page, $assign, $ids] = $this->standard(5, 0);
-
-        [$targets, $trackable, $coverage, $k] = $this->helper('material_context', $course, 0);
-
-        $this->assertSame([(int) $assign->cmid], array_keys($targets));
-        $this->assertSame([(int) $page->cmid], array_keys($targets[(int) $assign->cmid]['material']));
-        $this->assertSame('assign', $targets[(int) $assign->cmid]['modname']);
-        $this->assertEqualsCanonicalizing($ids, array_keys($trackable));
-        $this->assertSame($this->today - 8 * DAYSECS, $coverage);
-        $this->assertSame(5, $k);
+        // Compute on every call: a prepared view would keep serving the earlier result.
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        [$course, , $assign] = $this->standard(5, 0);
+        $this->assertArrayHasKey((int) $assign->cmid, $this->material($course), 'every precondition met');
 
         set_config('mincohortsize', 6, 'local_datacurso_heatmap');
-        $this->assertNull($this->helper('material_context', $course, 0), 'trackable below k');
+        population::reset_cache();
+        report::reset_request_cache();
+        snapshot::reset_request_state();
+        $this->assertSame([], $this->material($course), 'trackable below k');
+
         set_config('mincohortsize', 5, 'local_datacurso_heatmap');
         $DB->delete_records('local_datacurso_heatmap_daily', ['courseid' => $course->id]);
-        $this->assertNull($this->helper('material_context', $course, 0), 'no coverage yet');
+        population::reset_cache();
+        report::reset_request_cache();
+        snapshot::reset_request_state();
+        $this->assertSame([], $this->material($course), 'no coverage yet');
+
         $empty = $this->course();
         $this->students($empty, 5);
-        $this->assertNull($this->helper('material_context', $empty, 0), 'no targets');
+        $this->assertSame([], $this->material($empty), 'no targets');
     }
 
     /**
-     * Only trackable submitters count, and a target below k is dropped with its material.
+     * Only trackable submitters count: a submission from a user outside the course is ignored, and
+     * a target left below k is dropped.
      */
-    public function test_qualifying_submissions(): void {
-        $targets = [
-            10 => ['modname' => 'assign', 'material' => [1 => 100]],
-            20 => ['modname' => 'quiz', 'material' => [2 => 100]],
-        ];
-        $submissions = [
-            10 => [101 => 500, 102 => 600, 103 => 700, 999 => 800],
-            20 => [101 => 500, 999 => 800],
-        ];
-        $trackable = [101 => 0, 102 => 1, 103 => 2];
-
-        [$kept, $submitters, $material] = $this->helper('qualifying_submissions', $submissions, $trackable, $targets, 3);
-
-        $this->assertSame([10 => [101 => 500, 102 => 600, 103 => 700]], $kept);
-        $this->assertSame([101 => 500, 102 => 600, 103 => 700], $submitters);
-        $this->assertSame([1 => 100], $material);
-        $this->assertSame([[], [], []], $this->helper('qualifying_submissions', $submissions, $trackable, $targets, 4));
-    }
-
-    /**
-     * Seen on or before the UTC submission day; material added later is ineligible for that student.
-     */
-    public function test_skipped_ratio(): void {
-        $day = 20 * DAYSECS;
-        $material = [1 => $day - DAYSECS, 2 => $day + 2 * HOURSECS];
-        $users = [
-            101 => $day + 10 * HOURSECS,
-            102 => $day + 10 * HOURSECS,
-            103 => $day + 10 * HOURSECS,
-            104 => $day + HOURSECS,
-        ];
-        $views = [
-            101 => [1 => $day],
-            102 => [1 => $day + DAYSECS],
-            103 => [2 => $day - 3 * DAYSECS],
-        ];
-
-        // 101 saw material 1 the same day, 102 only the day after, 103 saw material 2 before
-        // submitting, and 104 submitted before material 2 was added and never saw material 1.
-        $this->assertSame([4, 2], $this->helper('skipped_ratio', $users, $material, $views));
-        $this->assertSame(
-            [0, 0],
-            $this->helper('skipped_ratio', [105 => $day - 2 * DAYSECS], $material, $views),
-            'a submitter with no eligible material is not counted'
-        );
-    }
-
-    /**
-     * The k floor and the 30% threshold (inclusive) decide whether a finding is built.
-     */
-    public function test_material_finding(): void {
+    public function test_only_trackable_submitters_count(): void {
         $this->resetAfterTest();
-        $this->assertNull($this->helper('material_finding', 7, 4, 4, 5), 'below k');
-        $this->assertNull($this->helper('material_finding', 7, 10, 2, 5), '20% is below the threshold');
+        $this->setAdminUser();
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
+        $course = $this->course();
+        $this->module('page', $course, 1);
+        $assign = $this->module('assign', $course, 1);
+        $quiz = $this->module('quiz', $course, 1);
+        $this->backdate($course);
+        $ids = $this->students($course, 3);
+        $outsider = (int) $this->getDataGenerator()->create_user()->id;
+        foreach (array_merge($ids, [$outsider]) as $uid) {
+            $this->submit($assign, $uid, $this->subts());
+        }
+        $this->attempt($quiz, $ids[0], $this->subts());
+        $this->attempt($quiz, $outsider, $this->subts());
 
-        $finding = $this->helper('material_finding', 7, 10, 3, 5);
+        $found = $this->material($course);
 
+        $this->assertSame(3.0, $found[(int) $assign->cmid]['baseline']);
+        $this->assertArrayNotHasKey((int) $quiz->cmid, $found, 'one trackable submitter is below k');
+    }
+
+    /**
+     * The 30% threshold is inclusive and the severity follows the shared rule.
+     */
+    public function test_material_finding_threshold_and_severity(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$course, , $assign] = $this->standard(10, 7);
+        $finding = $this->material($course)[(int) $assign->cmid];
         $this->assertSame(findings::TYPE_MATERIAL_SKIPPED, $finding['type']);
-        $this->assertSame(7, $finding['cmid']);
         $this->assertSame(30.0, $finding['value']);
         $this->assertSame(10.0, $finding['baseline']);
         $this->assertSame('info', $finding['severity']);
-        $this->assertSame('high', $this->helper('material_finding', 7, 10, 6, 5)['severity']);
+
+        [$course, , $assign] = $this->standard(10, 4);
+        $this->assertSame('high', $this->material($course)[(int) $assign->cmid]['severity']);
     }
 
     /**
-     * A cm takes part only when it exists, is visible and is not being deleted; material also
-     * needs a material modname and no availability conditions.
+     * Material that is hidden or being deleted takes no part; a view of a material activity
+     * restricted by availability does not make it eligible.
      */
-    public function test_usable_cm_and_material_added(): void {
+    public function test_hidden_deleting_and_restricted_material_take_no_part(): void {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course();
         $page = $this->module('page', $course, 1);
         $hidden = $this->module('url', $course, 1, ['visible' => 0]);
         $restricted = $this->module('book', $course, 1);
         $deleting = $this->module('folder', $course, 1);
         $assign = $this->module('assign', $course, 1);
+        $this->backdate($course);
         $DB->set_field('course_modules', 'availability', '{"op":"&","c":[],"showc":[]}', ['id' => $restricted->cmid]);
         $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $deleting->cmid]);
-        $DB->set_field('course_modules', 'added', 12345, ['id' => $page->cmid]);
         rebuild_course_cache($course->id, true);
-        $cms = get_fast_modinfo($course->id)->get_cms();
-
-        $this->assertFalse($this->helper('usable_cm', null));
-        $this->assertTrue($this->helper('usable_cm', $cms[$page->cmid]));
-        $this->assertFalse($this->helper('usable_cm', $cms[$hidden->cmid]));
-        $this->assertTrue($this->helper('usable_cm', $cms[$restricted->cmid]), 'restriction is material_added()\'s call');
-        if (isset($cms[$deleting->cmid])) {
-            $this->assertFalse($this->helper('usable_cm', $cms[$deleting->cmid]));
+        foreach ($this->students($course, 5) as $i => $uid) {
+            $this->submit($assign, $uid, $this->subts());
+            // Three saw the only eligible material; the others only saw ineligible items.
+            $seen = $i < 3 ? $page : $hidden;
+            $this->view($course->id, $seen->cmid, $uid, $this->subday());
+            $this->view($course->id, $restricted->cmid, $uid, $this->subday());
+            $this->view($course->id, $deleting->cmid, $uid, $this->subday());
         }
-        $this->assertSame(12345, $this->helper('material_added', $cms[$page->cmid]));
-        $this->assertNull($this->helper('material_added', $cms[$restricted->cmid]));
-        $this->assertNull($this->helper('material_added', $cms[$assign->cmid]));
+
+        $found = $this->material($course);
+
+        $this->assertSame(40.0, $found[(int) $assign->cmid]['value']);
     }
 }

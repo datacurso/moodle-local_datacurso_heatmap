@@ -30,6 +30,11 @@ namespace local_datacurso_heatmap\local;
  *
  * While the admin master switch is off, every entry point returns before any database read.
  *
+ * Scope: the gate applies to the whole site (default) or only to selected courses and categories
+ * ({@see self::scope()}, matched through {@see course_selector}). Outside the scope everyone is
+ * tracked without asking: {@see self::is_consented()} answers true and {@see self::sql_filter()}
+ * lets those courses through. A selection left empty behaves as the whole site.
+ *
  * The tool_policy tables are read directly (read-only, through the indexed
  * policyversionid/userid key) because its API cannot be used inside SQL and its own
  * current-version lookup is uncached and spans every policy.
@@ -41,6 +46,9 @@ namespace local_datacurso_heatmap\local;
 final class consent {
     /** @var string[] Supported legal-basis modes. */
     public const MODES = ['required', 'objection'];
+
+    /** @var string[] Supported scopes: the whole site, or selected courses and categories. */
+    public const SCOPES = ['site', 'selected'];
 
     /**
      * @var int Plugin version that registers the acceptance observers. The admin switch refuses to
@@ -63,6 +71,15 @@ final class consent {
     /** @var ?bool Memoized tool_policy presence. */
     private static ?bool $sourceready = null;
 
+    /** @var ?string Scope key the scope memos below were built for. */
+    private static ?string $scopekey = null;
+
+    /** @var array<string,bool> Memoized applies_to() answers, keyed by "courseid:categoryid". */
+    private static array $applies = [];
+
+    /** @var array<int,int> Memoized category id per course id, for callers that do not pass it. */
+    private static array $categories = [];
+
     /**
      * Clear every per-request memo (cron runs many tasks in one process).
      *
@@ -74,6 +91,9 @@ final class consent {
         self::$currentloaded = false;
         self::$currentvid = null;
         self::$sourceready = null;
+        self::$scopekey = null;
+        self::$applies = [];
+        self::$categories = [];
     }
 
     /**
@@ -101,6 +121,98 @@ final class consent {
      */
     public static function policyid(): int {
         return config::consent_policyid();
+    }
+
+    /**
+     * The effective scope: 'selected' only while at least one course or category is selected,
+     * otherwise the whole site (the protective side). Config only, never a DB query of its own.
+     *
+     * @return string One of {@see self::SCOPES}.
+     */
+    public static function scope(): string {
+        if (config::consent_scope() !== 'selected') {
+            return 'site';
+        }
+        return (config::consent_course_ids() || config::consent_category_ids()) ? 'selected' : 'site';
+    }
+
+    /**
+     * A short key of the effective scope and its selection, for memo keys and the fingerprint.
+     *
+     * @return string 'site', or 'selected|' followed by a hash of the selected ids.
+     */
+    public static function scope_key(): string {
+        if (self::scope() === 'site') {
+            return 'site';
+        }
+        $ids = implode(',', config::consent_course_ids()) . '|' . implode(',', config::consent_category_ids());
+        return 'selected|' . sha1($ids);
+    }
+
+    /**
+     * Whether the gate applies to a course: always with the whole-site scope (no read), otherwise
+     * when the course is selected or sits in a selected category (memoized per request).
+     *
+     * @param int $courseid Course id.
+     * @param ?int $categoryid The course's category id; looked up when omitted.
+     * @return bool
+     */
+    public static function applies_to(int $courseid, ?int $categoryid = null): bool {
+        if (self::scope() === 'site') {
+            return true;
+        }
+        $scopekey = self::scope_key();
+        if ($scopekey !== self::$scopekey) {
+            self::$scopekey = $scopekey;
+            self::$applies = [];
+        }
+        if ($categoryid === null) {
+            $categoryid = self::course_category($courseid);
+        }
+        $key = $courseid . ':' . $categoryid;
+        if (!array_key_exists($key, self::$applies)) {
+            self::$applies[$key] = course_selector::matches(
+                $courseid,
+                $categoryid,
+                config::consent_course_ids(),
+                config::consent_category_ids()
+            );
+        }
+        return self::$applies[$key];
+    }
+
+    /**
+     * A course's category id: from $COURSE when it is that course, otherwise one memoized read.
+     *
+     * @param int $courseid Course id.
+     * @return int Category id, 0 when the course does not exist.
+     */
+    private static function course_category(int $courseid): int {
+        global $COURSE, $DB;
+        if (!empty($COURSE->id) && (int) $COURSE->id === $courseid && isset($COURSE->category)) {
+            return (int) $COURSE->category;
+        }
+        if (!array_key_exists($courseid, self::$categories)) {
+            self::$categories[$courseid] = (int) $DB->get_field('course', 'category', ['id' => $courseid]);
+        }
+        return self::$categories[$courseid];
+    }
+
+    /**
+     * Ask the administrator again what to do with the data collected before consent applied, when
+     * more courses come under the gate (it is turned on, or its scope widens). Courses that leave
+     * the scope keep their data, so narrowing never calls this.
+     *
+     * @return void
+     */
+    public static function reopen_legacy_decision(): void {
+        if (config::consent_legacy() === 'pending' && !config::consent_legacy_done()) {
+            return;
+        }
+        // Stored as the card's own default rather than unset, so the admin page does not list it
+        // as a new setting.
+        set_config('consentlegacy', 'pending', 'local_datacurso_heatmap');
+        unset_config('consentlegacydone', 'local_datacurso_heatmap');
     }
 
     /**
@@ -201,44 +313,82 @@ final class consent {
     }
 
     /**
-     * Whether a user may be tracked. Always true, with zero reads, while the switch is off.
+     * Whether a user may be tracked in a course. Always true, with zero reads, while the switch is
+     * off, and true without asking in a course outside the scope.
      *
      * @param int $userid User id.
+     * @param int $courseid Course id.
+     * @param ?int $categoryid The course's category id, see {@see self::applies_to()}.
      * @return bool
      */
-    public static function is_consented(int $userid): bool {
-        if (!self::is_active()) {
+    public static function is_consented(int $userid, int $courseid, ?int $categoryid = null): bool {
+        if (!self::is_active() || !self::applies_to($courseid, $categoryid)) {
             return true;
         }
         return self::evaluate(self::mode(), self::status($userid));
     }
 
     /**
-     * Throw when a user may not be tracked.
+     * Throw when a user may not be tracked in a course.
      *
      * @param int $userid User id.
+     * @param int $courseid Course id.
+     * @param ?int $categoryid The course's category id, see {@see self::applies_to()}.
      * @return void
      * @throws \moodle_exception errornoconsent.
      */
-    public static function require_consented(int $userid): void {
-        if (!self::is_consented($userid)) {
+    public static function require_consented(int $userid, int $courseid, ?int $categoryid = null): void {
+        if (!self::is_consented($userid, $courseid, $categoryid)) {
             throw new \moodle_exception('errornoconsent', 'local_datacurso_heatmap');
         }
     }
 
     /**
-     * SQL fragment matching {@see self::is_consented()} for a userid column.
+     * SQL fragment matching {@see self::is_consented()} for a userid and a course id column: the
+     * course is outside the scope, or the user passes the gate. With the whole-site scope it is
+     * the user filter alone and the course column is not used.
      *
-     * @param string $field Fully-qualified userid column, e.g. 'l.userid'.
+     * @param string $userfield Fully-qualified userid column, e.g. 'l.userid'.
+     * @param string $coursefield Fully-qualified course id column, e.g. 'l.courseid', or an integer course id cast
+     *      to string. Inserted into the SQL as is: never pass user input.
      * @param string $prefix Alias and named-parameter prefix, unique per call site in one query.
-     * @param bool $preview Build the filter of the configured mode and policy even while the gate
-     *      is off (what saving the gate would do), for counts shown before saving.
+     * @param bool $preview Build the filter of the configured mode, policy and scope even while
+     *      the gate is off (what saving the gate would do), for counts shown before saving.
      * @return array{0:string,1:array} [SQL fragment, params].
      */
-    public static function sql_filter(string $field, string $prefix = 'dchmcs', bool $preview = false): array {
+    public static function sql_filter(
+        string $userfield,
+        string $coursefield,
+        string $prefix = 'dchmcs',
+        bool $preview = false
+    ): array {
         if (!$preview && !self::is_active()) {
             return ['1=1', []];
         }
+        [$usersql, $userparams] = self::user_filter($userfield, $prefix);
+        if ($usersql === '1=1' || self::scope() === 'site') {
+            return [$usersql, $userparams];
+        }
+        [$insql, $inparams] = course_selector::sql_match(
+            $coursefield,
+            config::consent_course_ids(),
+            config::consent_category_ids(),
+            $prefix . 's'
+        );
+        if ($usersql === '1=0') {
+            return ["NOT $insql", $inparams];
+        }
+        return ["(NOT $insql OR $usersql)", $inparams + $userparams];
+    }
+
+    /**
+     * The user part of {@see self::sql_filter()}: the configured mode and policy, for every course.
+     *
+     * @param string $field Fully-qualified userid column.
+     * @param string $prefix Alias and named-parameter prefix.
+     * @return array{0:string,1:array} [SQL fragment, params].
+     */
+    private static function user_filter(string $field, string $prefix): array {
         $mode = self::mode();
         if (!self::source_ready() || self::policyid() <= 0) {
             return [self::evaluate($mode, null) ? '1=1' : '1=0', []];
@@ -257,7 +407,9 @@ final class consent {
     }
 
     /**
-     * Snapshot fingerprint: empty while off, so the settings hash stays byte-identical.
+     * Snapshot fingerprint: empty while off, so the settings hash stays byte-identical. The
+     * whole-site scope keeps the fingerprint it had before scopes existed; a selection adds its
+     * key, so any change of scope or selection rebuilds the prepared views.
      *
      * @return string
      */
@@ -265,7 +417,9 @@ final class consent {
         if (!self::is_active()) {
             return '';
         }
-        return 'c|' . self::mode() . '|' . self::policyid() . '|' . (self::current_versionid() ?? 0);
+        $fingerprint = 'c|' . self::mode() . '|' . self::policyid() . '|' . (self::current_versionid() ?? 0);
+        $scopekey = self::scope_key();
+        return $scopekey === 'site' ? $fingerprint : $fingerprint . '|' . $scopekey;
     }
 
     /**

@@ -17,11 +17,9 @@
 namespace local_datacurso_heatmap\local;
 
 /**
- * {@see snapshot::status()}: the logic backing ajax/snapshot_status.php (design: "The logic lives
- * in snapshot::status() for testability" -- the ajax script itself is a thin
- * param-validate/capability-check/dispatch wrapper, exercised by
- * {@see \local_datacurso_heatmap\local\report_test} conventions for `group_filter()` denial and by
- * `plugin-qa` review of the endpoint's sesskey/capability/PARAM_* checks (A25).
+ * {@see snapshot::status()}: the logic behind the local_datacurso_heatmap_get_snapshot_status web
+ * service function. The function's own parameter, login and permission checks are covered by
+ * {@see \local_datacurso_heatmap\external\get_snapshot_status_test}.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -37,6 +35,9 @@ final class snapshot_status_test extends \advanced_testcase {
 
     /**
      * ready=true only once every requested key has a matching, fresh, just-built row.
+     *
+     * Case: MDL-UNIT-021.
+     * Case: MDL-CTR-002.
      */
     public function test_ready_true_only_when_every_key_is_fresh_and_recent(): void {
         $this->resetAfterTest();
@@ -53,6 +54,8 @@ final class snapshot_status_test extends \advanced_testcase {
 
     /**
      * A row built BEFORE the poll's own `since` is not "ready" yet, even though it is fresh.
+     *
+     * Case: MDL-UNIT-021.
      */
     public function test_ready_false_when_row_predates_since(): void {
         $this->resetAfterTest();
@@ -68,6 +71,8 @@ final class snapshot_status_test extends \advanced_testcase {
 
     /**
      * A missing row (never built) is not ready.
+     *
+     * Case: MDL-UNIT-021.
      */
     public function test_ready_false_when_row_missing(): void {
         $this->resetAfterTest();
@@ -80,6 +85,8 @@ final class snapshot_status_test extends \advanced_testcase {
 
     /**
      * Several keys: ready only when ALL of them are; one missing key keeps the poll going.
+     *
+     * Case: MDL-UNIT-021.
      */
     public function test_ready_requires_every_key(): void {
         $this->resetAfterTest();
@@ -121,6 +128,8 @@ final class snapshot_status_test extends \advanced_testcase {
 
     /**
      * A datarev bump after the build makes the row not-ready again (it is stale now).
+     *
+     * Case: MDL-UNIT-021.
      */
     public function test_ready_false_after_datarev_bump(): void {
         $this->resetAfterTest();
@@ -153,6 +162,8 @@ final class snapshot_status_test extends \advanced_testcase {
     /**
      * A MISSING row within the inline window (<=31 days), with a free compute slot: status() builds
      * it right here and answers ready=true -- no cron round-trip needed.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_missing_row_is_built_inline_and_reported_ready(): void {
         global $DB;
@@ -208,6 +219,8 @@ final class snapshot_status_test extends \advanced_testcase {
 
     /**
      * With every compute slot busy, a MISSING row is left alone: ready=false, retryafter=5 as today.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_missing_row_stays_pending_when_no_slot_is_free(): void {
         global $DB, $CFG;
@@ -234,6 +247,8 @@ final class snapshot_status_test extends \advanced_testcase {
     /**
      * A STALE row (exists, wrong datarev) is served as-is by fetch() and is left alone by status(): no inline rebuild
      * is attempted for it here, only for a genuinely MISSING row.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_stale_row_is_not_rebuilt_inline_by_a_poll(): void {
         global $DB;

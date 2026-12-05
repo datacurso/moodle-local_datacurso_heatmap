@@ -16,10 +16,21 @@
 }}
 {{!
     @template local_datacurso_heatmap/tabfilters
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Filter form of one report tab, rendered in the sidebar. The same partial is used by all four
-    tabs. The caller's flags (hascohort, hasgroups, hasmetric, hascomparerange and hascalnote)
-    decide which cards appear.
+    Filter form of one report tab, rendered inside its folding filters panel
+    (templates/filterspanel.mustache). The same partial is used by all four tabs, so the order is
+    always the same: Period, Group, Grade level, then the tab's own control (Metric on the map,
+    Compare with on the before / after view), then Apply and Reset. The caller's flags (hascohort,
+    hasgroups, hasmetric, hascomparerange and hascalnote) decide which controls appear.
+
+    Every control is a select or an input in one flexible row, so they share one height. Everything
+    applies with Apply, except Metric, which recolours the map at once (amd/src/filters.js).
+
+    The period select has no name: it only fills the From and To inputs, which are what the URL
+    carries, so saved links keep working. From and To show only for Custom; without JavaScript the
+    select is hidden and the dates are always visible (styles.css).
 
     Every id is built from prefix, so the four copies on the page never share an id. Hidden
     fields carry the current filters of the other tabs, so applying one tab does not reset the
@@ -34,17 +45,16 @@
         "courseid": 2,
         "hiddenfields": [{"name": "calfrom", "value": "2026-08-27"}],
         "periodpresets": [{"value": "30", "label": "Last 30 days", "from": "2026-08-27",
-            "to": "2026-09-25", "capped": false, "href": "/local/datacurso_heatmap/view.php?...", "last": false}],
-        "allcapped": false,
+            "to": "2026-09-25", "selected": true}],
+        "iscustomperiod": false,
         "rangelabel": "27 Aug – 25 Sep",
         "maxnote": "This tab shows at most 31 days.",
         "fromval": "2026-08-27",
         "toval": "2026-09-25",
-        "periodname": "mapperiodpick",
         "summarytext": "27 Aug – 25 Sep · All participants",
         "reseturl": "/local/datacurso_heatmap/view.php?courseid=2#dchm-tab=map",
         "hascohort": true,
-        "cohortoptions": [{"value": "all", "label": "All", "selected": true, "inputid": "dchm-map-cohort-all"}],
+        "cohortoptions": [{"value": "all", "label": "All", "selected": true, "disabled": false}],
         "cohortname": "mapcohort",
         "cohortunavailable": false,
         "cohortneedsupdate": false,
@@ -56,7 +66,7 @@
         "currentmetric": "alcance",
         "hascomparerange": false,
         "comparepresets": [{"value": "previous", "label": "Previous period", "from": "2026-07-29",
-            "to": "2026-08-27", "active": true, "inputid": "dchm-cmp-compare-previous"}],
+            "to": "2026-08-27", "active": true}],
         "iscomparecustomactive": false,
         "comparesummarytext": "Comparing 28 Aug - 26 Sep with 29 Jul - 27 Aug.",
         "hascalnote": false,
@@ -64,7 +74,7 @@
         "exportdisabled": false,
         "cmpsort": "",
         "noaccess": false,
-        "privacynote": {"text": "3 estudiantes no incluidos (privacidad)."}
+        "privacynote": null
     }
 }}
 <form action="{{formurl}}" method="get" class="local-datacurso-heatmap-tabfilters" id="{{formid}}"
@@ -74,180 +84,132 @@
         <input type="hidden" name="{{name}}" value="{{value}}">
     {{/hiddenfields}}
 
-    {{! Showing card: a summary of the active filters and the reset link. Always the first card. }}
-    <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="tabfilters-summary-card">
-        <p class="local-datacurso-heatmap-filtercard-heading">{{#str}}filtercard:showing, local_datacurso_heatmap{{/str}}</p>
-        <div class="local-datacurso-heatmap-filterssummary" data-region="tabfilters-summary">
-            <span data-region="tabfilters-summary-text">{{summarytext}}</span>
-            <a href="{{reseturl}}" class="local-datacurso-heatmap-filtersreset" data-region="reset-filters"
-                data-tab-target="{{tabname}}">
-                {{#str}}resetfilters, local_datacurso_heatmap{{/str}}
-            </a>
+    <div class="local-datacurso-heatmap-filterrow" data-region="filter-row">
+        {{! Period: the shortcuts carry their dates; Custom shows From and To. On the before / after
+            view it is titled "current period". }}
+        <div class="local-datacurso-heatmap-filterctl local-datacurso-heatmap-periodselect" data-region="period-filter-card">
+            <label for="{{prefix}}-period">{{#hascomparerange}}{{#str}}compare:currentlegend, local_datacurso_heatmap{{/str}}{{/hascomparerange}}{{^hascomparerange}}{{#str}}periodfilter, local_datacurso_heatmap{{/str}}{{/hascomparerange}}</label>
+            <select class="form-control" id="{{prefix}}-period" data-region="period-select">
+                {{#periodpresets}}
+                    <option value="{{value}}" data-from="{{from}}" data-to="{{to}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                {{/periodpresets}}
+                <option value="custom" {{#iscustomperiod}}selected{{/iscustomperiod}}>{{#str}}period:custom, local_datacurso_heatmap{{/str}}</option>
+            </select>
         </div>
-        {{! Note for teachers on how many students are excluded because of consent, for the group of
-            this tab. Empty when consent is off, nobody is excluded or the tab has no access. }}
-        {{#privacynote}}
-            <p class="local-datacurso-heatmap-privacynote" role="note" data-region="tabfilters-privacynote">
-                <i class="fa fa-user-shield" aria-hidden="true"></i> {{text}}
-            </p>
-        {{/privacynote}}
-    </div>
-
-    {{! Period card. The From and To inputs are always visible and define the period. The preset
-        links below fill both inputs and submit through amd/src/filters.js. Without JavaScript they
-        are plain links with the same dates. On the compare tab this card also shows the current
-        period caption. On the calendar tab the note that cohorts do not apply goes at the bottom of
-        this card. }}
-    <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="period-filter-card">
-        {{#hascomparerange}}
-            <p class="local-datacurso-heatmap-comparepairlabel small text-muted mb-1">{{#str}}compare:currentlegend, local_datacurso_heatmap{{/str}}</p>
-        {{/hascomparerange}}
-        <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="period-filter">
-            <legend class="local-datacurso-heatmap-filtercard-heading">{{#str}}periodfilter, local_datacurso_heatmap{{/str}}</legend>
-            <p class="small text-muted local-datacurso-heatmap-periodintro">{{#str}}period:between, local_datacurso_heatmap{{/str}}</p>
-            <div class="local-datacurso-heatmap-customrange" data-region="custom-range">
-                <div class="local-datacurso-heatmap-filter">
-                    <label for="{{prefix}}-from">{{#str}}datefrom, local_datacurso_heatmap{{/str}}</label>
-                    <input type="date" class="form-control" id="{{prefix}}-from" name="{{prefix}}from"
-                        value="{{fromval}}" data-region="range-from" required
-                        {{#frommin}}min="{{frommin}}"{{/frommin}} {{#frommax}}max="{{frommax}}"{{/frommax}}>
-                </div>
-                <div class="local-datacurso-heatmap-filter">
-                    <label for="{{prefix}}-to">{{#str}}dateto, local_datacurso_heatmap{{/str}}</label>
-                    <input type="date" class="form-control" id="{{prefix}}-to" name="{{prefix}}to"
-                        value="{{toval}}" data-region="range-to" required {{#tomax}}max="{{tomax}}"{{/tomax}}>
-                </div>
-                <button type="submit" class="btn btn-primary btn-sm local-datacurso-heatmap-applyrange-btn">{{#str}}period:applyrange, local_datacurso_heatmap{{/str}}</button>
+        <div class="local-datacurso-heatmap-customrange" data-region="custom-range" {{^iscustomperiod}}hidden{{/iscustomperiod}}>
+            <div class="local-datacurso-heatmap-filterctl">
+                <label for="{{prefix}}-from">{{#str}}datefrom, local_datacurso_heatmap{{/str}}</label>
+                <input type="date" class="form-control" id="{{prefix}}-from" name="{{prefix}}from"
+                    value="{{fromval}}" data-region="range-from" required
+                    {{#frommin}}min="{{frommin}}"{{/frommin}} {{#frommax}}max="{{frommax}}"{{/frommax}}>
             </div>
-            {{#rangeclamped}}<p class="alert alert-info py-1 px-2 mb-0" role="status" data-region="range-clamped-notice">{{clampednotice}}</p>{{/rangeclamped}}
-            {{#maxnote}}<p class="small text-muted mb-1" data-region="period-max-note">{{maxnote}}</p>{{/maxnote}}
-            <p class="local-datacurso-heatmap-periodpresetlinks small" data-region="period-preset-links">
-                {{#periodpresets}}<a href="{{href}}" class="local-datacurso-heatmap-periodpresetlink"
-                    data-region="period-preset-link" data-from="{{from}}" data-to="{{to}}">{{label}}</a>{{^last}} · {{/last}}{{/periodpresets}}
-            </p>
-        </fieldset>
-        {{#hascalnote}}
-            <p class="small text-muted local-datacurso-heatmap-calnote" data-region="cal-cohort-note">
-                {{#str}}calendar:cohortnotapplicable, local_datacurso_heatmap{{/str}}
-            </p>
-        {{/hascalnote}}
-    </div>
-
-    {{! Compare with card, compare tab only: the previous period and custom options and the
-        comparison summary. }}
-    {{#hascomparerange}}
-        <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="compare-range-filter-card">
-            <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="compare-range-filter">
-                <legend class="local-datacurso-heatmap-filtercard-heading">{{#str}}compare:rangelegend, local_datacurso_heatmap{{/str}}</legend>
-                <div class="local-datacurso-heatmap-chipgroup" role="radiogroup" aria-label="{{#str}}compare:rangelegend, local_datacurso_heatmap{{/str}}">
-                    {{#comparepresets}}
-                        <span class="local-datacurso-heatmap-chip">
-                            <input type="radio" id="{{inputid}}" class="local-datacurso-heatmap-chip-input"
-                                data-region="compare-preset" name="{{prefix}}comparepreset" value="{{value}}"
-                                data-from="{{from}}" data-to="{{to}}" {{#active}}checked{{/active}}>
-                            <label for="{{inputid}}" class="local-datacurso-heatmap-chip-label">{{label}}</label>
-                        </span>
-                    {{/comparepresets}}
-                </div>
-                <div class="local-datacurso-heatmap-customrange" data-region="compare-custom-range" {{^iscomparecustomactive}}hidden{{/iscomparecustomactive}}>
-                    <div class="local-datacurso-heatmap-filter">
-                        <label for="{{prefix}}-comparefrom">{{#str}}datefrom, local_datacurso_heatmap{{/str}}</label>
-                        <input type="date" class="form-control" id="{{prefix}}-comparefrom" name="comparefrom"
-                            value="{{comparefrom}}" data-region="compare-range-from"
-                            {{#comparefrommin}}min="{{comparefrommin}}"{{/comparefrommin}}
-                            {{#comparefrommax}}max="{{comparefrommax}}"{{/comparefrommax}}
-                            {{#compareerror}}aria-invalid="true" aria-describedby="{{prefix}}-compare-error"{{/compareerror}}>
-                    </div>
-                    <div class="local-datacurso-heatmap-filter">
-                        <label for="{{prefix}}-compareto">{{#str}}dateto, local_datacurso_heatmap{{/str}}</label>
-                        <input type="date" class="form-control" id="{{prefix}}-compareto" name="compareto"
-                            value="{{compareto}}" data-region="compare-range-to"
-                            {{#comparetomax}}max="{{comparetomax}}"{{/comparetomax}}
-                            {{#compareerror}}aria-invalid="true" aria-describedby="{{prefix}}-compare-error"{{/compareerror}}>
-                    </div>
-                    <button type="submit" class="btn btn-outline-primary btn-sm local-datacurso-heatmap-applyrange-btn">{{#str}}compare:submit, local_datacurso_heatmap{{/str}}</button>
-                </div>
-                {{#compareerror}}
-                    <p class="alert alert-danger" role="alert" id="{{prefix}}-compare-error" data-region="compare-error">{{compareerror}}</p>
-                {{/compareerror}}
-            </fieldset>
-            {{#comparesummarytext}}
-                <p class="local-datacurso-heatmap-comparesummary small" data-region="compare-summary">{{comparesummarytext}}</p>
-            {{/comparesummarytext}}
+            <div class="local-datacurso-heatmap-filterctl">
+                <label for="{{prefix}}-to">{{#str}}dateto, local_datacurso_heatmap{{/str}}</label>
+                <input type="date" class="form-control" id="{{prefix}}-to" name="{{prefix}}to"
+                    value="{{toval}}" data-region="range-to" required {{#tomax}}max="{{tomax}}"{{/tomax}}>
+            </div>
         </div>
-    {{/hascomparerange}}
 
-    {{! Students card. The segmented control stacks at full width in the sidebar so the three
-        options stay readable. }}
-    {{#hascohort}}
-        <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="cohort-filter-card">
-            <fieldset class="local-datacurso-heatmap-filterfieldset" data-region="cohort-filter">
-                <legend class="local-datacurso-heatmap-filtercard-heading">{{#str}}cohortfilter, local_datacurso_heatmap{{/str}}</legend>
-                <div class="local-datacurso-heatmap-segmented local-datacurso-heatmap-segmented-stacked" role="radiogroup" aria-label="{{#str}}cohortfilter, local_datacurso_heatmap{{/str}}">
-                    {{#cohortoptions}}
-                        <span class="local-datacurso-heatmap-segmented-item">
-                            <input type="radio" id="{{inputid}}" class="local-datacurso-heatmap-segmented-input"
-                                data-region="cohort-option" name="{{cohortname}}" value="{{value}}"
-                                {{#selected}}checked{{/selected}} {{#disabled}}disabled{{/disabled}}>
-                            <label for="{{inputid}}" class="local-datacurso-heatmap-segmented-label">{{label}}</label>
-                        </span>
-                    {{/cohortoptions}}
-                </div>
-                {{#cohortunavailable}}<p class="small text-muted mb-0">{{#str}}cohortunavailable, local_datacurso_heatmap{{/str}}</p>{{/cohortunavailable}}
-                {{#cohortneedsupdate}}<p class="small text-muted mb-0">{{#str}}cohortneedsupdate, local_datacurso_heatmap{{/str}}</p>{{/cohortneedsupdate}}
-            </fieldset>
-        </div>
-    {{/hascohort}}
-
-    {{! Group card, only when the course has groups. Otherwise nogroups prints a short note. }}
-    {{#hasgroups}}
-        <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="group-filter-card">
-            <div class="local-datacurso-heatmap-filter" data-region="group-filter">
-                <label for="{{prefix}}-group" class="local-datacurso-heatmap-filtercard-heading">{{#str}}groupfilter, local_datacurso_heatmap{{/str}}</label>
+        {{! Group, only when the course has groups. Otherwise nogroups prints a note below the row. }}
+        {{#hasgroups}}
+            <div class="local-datacurso-heatmap-filterctl" data-region="group-filter-card">
+                <label for="{{prefix}}-group">{{#str}}groupfilter, local_datacurso_heatmap{{/str}}</label>
                 <select class="form-control" id="{{prefix}}-group" name="{{prefix}}groupid" data-region="group-select">
                     {{#groups}}
                         <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
                     {{/groups}}
                 </select>
             </div>
-        </div>
-    {{/hasgroups}}
-    {{#nogroups}}<p class="small text-muted local-datacurso-heatmap-nogroupsnote" data-region="nogroups-note">{{#str}}nogroups, local_datacurso_heatmap{{/str}}</p>{{/nogroups}}
+        {{/hasgroups}}
 
-    {{! Metric card, map tab only. }}
-    {{#hasmetric}}
-        <div class="local-datacurso-heatmap-sidebar-section local-datacurso-heatmap-filtercard" data-region="metric-filter-card">
-            <div class="local-datacurso-heatmap-filter" data-region="metric-filter">
-                <label for="{{prefix}}-metric" class="local-datacurso-heatmap-filtercard-heading">{{#str}}metricfilter, local_datacurso_heatmap{{/str}}</label>
+        {{! Grade level: same name and values as before (all, high, risk). }}
+        {{#hascohort}}
+            <div class="local-datacurso-heatmap-filterctl" data-region="cohort-filter-card">
+                <label for="{{prefix}}-cohort">{{#str}}cohortfilter, local_datacurso_heatmap{{/str}}</label>
+                <select class="form-control" id="{{prefix}}-cohort" name="{{cohortname}}" data-region="cohort-select">
+                    {{#cohortoptions}}
+                        <option value="{{value}}" {{#selected}}selected{{/selected}} {{#disabled}}disabled{{/disabled}}>{{label}}</option>
+                    {{/cohortoptions}}
+                </select>
+            </div>
+        {{/hascohort}}
+
+        {{! Metric, map only. Changing it recolours the map without reloading; the hidden input
+            carries it when the form is applied, and amd/src/filters.js keeps it in sync. }}
+        {{#hasmetric}}
+            <div class="local-datacurso-heatmap-filterctl" data-region="metric-filter-card">
+                <label for="{{prefix}}-metric">{{#str}}metricfilter, local_datacurso_heatmap{{/str}}</label>
                 <select class="form-control" id="{{prefix}}-metric" data-region="metric-select">
                     {{#metricoptions}}
                         <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
                     {{/metricoptions}}
                 </select>
-                {{! Changing the metric does not reload the page. This hidden input carries the
-                    selected metric when another control submits the form, so the reloaded page
-                    keeps it. amd/src/filters.js keeps it in sync with the select. }}
                 <input type="hidden" name="metric" value="{{currentmetric}}" data-region="metric-hidden">
             </div>
+        {{/hasmetric}}
+
+        {{! Compare with, before / after view only. Its own From and To show only for Custom. The
+            comparison sentence is shown by filterspanel.mustache, outside the folded panel. }}
+        {{#hascomparerange}}
+            <div class="local-datacurso-heatmap-filterctl" data-region="compare-range-filter-card">
+                <label for="{{prefix}}-comparepreset">{{#str}}compare:rangelegend, local_datacurso_heatmap{{/str}}</label>
+                <select class="form-control" id="{{prefix}}-comparepreset" name="{{prefix}}comparepreset"
+                    data-region="compare-preset-select">
+                    {{#comparepresets}}
+                        <option value="{{value}}" data-from="{{from}}" data-to="{{to}}" {{#active}}selected{{/active}}>{{label}}</option>
+                    {{/comparepresets}}
+                </select>
+            </div>
+            <div class="local-datacurso-heatmap-customrange" data-region="compare-custom-range" {{^iscomparecustomactive}}hidden{{/iscomparecustomactive}}>
+                <div class="local-datacurso-heatmap-filterctl">
+                    <label for="{{prefix}}-comparefrom">{{#str}}datefrom, local_datacurso_heatmap{{/str}}</label>
+                    <input type="date" class="form-control" id="{{prefix}}-comparefrom" name="comparefrom"
+                        value="{{comparefrom}}" data-region="compare-range-from"
+                        {{#comparefrommin}}min="{{comparefrommin}}"{{/comparefrommin}}
+                        {{#comparefrommax}}max="{{comparefrommax}}"{{/comparefrommax}}
+                        {{#compareerror}}aria-invalid="true" aria-describedby="{{prefix}}-compare-error"{{/compareerror}}>
+                </div>
+                <div class="local-datacurso-heatmap-filterctl">
+                    <label for="{{prefix}}-compareto">{{#str}}dateto, local_datacurso_heatmap{{/str}}</label>
+                    <input type="date" class="form-control" id="{{prefix}}-compareto" name="compareto"
+                        value="{{compareto}}" data-region="compare-range-to"
+                        {{#comparetomax}}max="{{comparetomax}}"{{/comparetomax}}
+                        {{#compareerror}}aria-invalid="true" aria-describedby="{{prefix}}-compare-error"{{/compareerror}}>
+                </div>
+            </div>
+        {{/hascomparerange}}
+
+        {{! One Apply for every control, with and without JavaScript; Reset goes back to this tab's
+            defaults and keeps the other tabs' filters. }}
+        <div class="local-datacurso-heatmap-filteractions" data-region="filter-actions">
+            <button type="submit" class="btn btn-primary" data-region="apply-filters">{{#str}}applyfilters, local_datacurso_heatmap{{/str}}</button>
+            <a href="{{reseturl}}" class="btn btn-secondary local-datacurso-heatmap-filtersreset" data-region="reset-filters"
+                data-tab-target="{{tabname}}">{{#str}}resetfilters, local_datacurso_heatmap{{/str}}</a>
         </div>
-    {{/hasmetric}}
+    </div>
 
-    <noscript>
-        <button type="submit" class="btn btn-primary mt-2">{{#str}}applyfilters, local_datacurso_heatmap{{/str}}</button>
-    </noscript>
+    {{! Notes and notices go under the row, never inside a control, so the row keeps one height. }}
+    {{#rangeclamped}}<p class="alert alert-info py-1 px-2 mb-0" role="status" data-region="range-clamped-notice">{{clampednotice}}</p>{{/rangeclamped}}
+    {{#compareerror}}
+        <p class="alert alert-danger mb-0" role="alert" id="{{prefix}}-compare-error" data-region="compare-error">{{compareerror}}</p>
+    {{/compareerror}}
+    <div class="local-datacurso-heatmap-filternotes small text-muted" data-region="filter-notes">
+        {{#maxnote}}<p class="mb-0" data-region="period-max-note">{{maxnote}}</p>{{/maxnote}}
+        {{#hascalnote}}<p class="mb-0" data-region="cal-cohort-note">{{#str}}calendar:cohortnotapplicable, local_datacurso_heatmap{{/str}}</p>{{/hascalnote}}
+        {{#nogroups}}<p class="mb-0" data-region="nogroups-note">{{#str}}nogroups, local_datacurso_heatmap{{/str}}</p>{{/nogroups}}
+        {{#hascohort}}
+            {{#cohortunavailable}}<p class="mb-0">{{#str}}cohortunavailable, local_datacurso_heatmap{{/str}}</p>{{/cohortunavailable}}
+            {{#cohortneedsupdate}}<p class="mb-0">{{#str}}cohortneedsupdate, local_datacurso_heatmap{{/str}}</p>{{/cohortneedsupdate}}
+        {{/hascohort}}
+    </div>
 
-    {{! The download buttons are in infobar.mustache, through exportcard.mustache, and submit this
+    {{! The download menu is in viewheader.mustache, through exportcard.mustache, and submits this
         form through the HTML form attribute. Two hidden fields must stay inside this form because
-        the buttons cannot carry them: tab tells export.php which tab to render, and on the compare
-        tab cmpsort carries the current table sort, which amd/src/compare.js keeps in sync and which
-        is not in the URL. }}
+        the menu items cannot carry them: tab tells export.php which tab to render, and on the
+        compare tab cmpsort carries the current table sort, which amd/src/compare.js keeps in sync
+        and which is not in the URL. }}
     <input type="hidden" name="tab" value="{{tabname}}">
     {{#hascomparerange}}
         <input type="hidden" name="cmpsort" value="{{cmpsort}}" data-region="cmpsort-hidden">
     {{/hascomparerange}}
-    {{! Shown when a user in a separate groups course belongs to no group, instead of whole-course
-        figures. See report::require_group_scope() and view_state::group_empty(). }}
-    {{#noaccess}}
-        <p class="alert alert-warning" role="status" data-region="tabfilters-noaccess-notice">{{#str}}groupnoaccess, local_datacurso_heatmap{{/str}}</p>
-    {{/noaccess}}
 </form>

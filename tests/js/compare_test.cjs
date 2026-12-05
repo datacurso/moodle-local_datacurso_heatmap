@@ -1,6 +1,7 @@
 /* Unit tests for the before/after compare table's interactivity:
    click-to-sort by "Cambio de alcance" and row click-through to the activity detail drawer. */
 'use strict';
+// Cases: MDL-UNIT-029.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/storybuttons
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    The course story group of every tab's "Download" menu (templates/exportcard.mustache): PDF and
+    Excel of the whole course, after a divider. It renders only with the root story context
+    (report_page::map_context()), and always submits the map's filter form (story.formid) through
+    the HTML form attribute, because story.php reads the map's applied dates and group, whatever
+    tab is open. The items post to story.php with the session key, share the menu's guard against
+    unapplied dates (data-region="export-button") and are disabled while the map is being
+    calculated or has no group data (story.disabled).
+
+    Example context (json):
+    {
+        "tabname": "map",
+        "courseid": 2,
+        "story": {"disabled": false},
+        "config": {"wwwroot": "https://moodle.example", "sesskey": "example"}
+    }
+}}
+{{#story}}
+<div class="dropdown-divider"></div>
+<h6 class="dropdown-header" id="dchm-download-{{tabname}}-story">{{#str}}export:group:story, local_datacurso_heatmap{{/str}}</h6>
+<div role="group" aria-labelledby="dchm-download-{{tabname}}-story" data-region="story-buttons">
+    <button type="submit" name="format" value="pdf" {{#formid}}form="{{formid}}"{{/formid}}
+        formaction="{{config.wwwroot}}/local/datacurso_heatmap/story.php?courseid={{courseid}}&amp;sesskey={{config.sesskey}}"
+        formmethod="post" class="dropdown-item"
+        data-region="export-button" data-story="1" data-format="pdf"
+        aria-label="{{#str}}story:pdflabel, local_datacurso_heatmap{{/str}}"
+        {{#disabled}}disabled{{/disabled}}>
+        <i class="fa fa-file-pdf fa-fw" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
+    </button>
+    <button type="submit" name="format" value="xlsx" {{#formid}}form="{{formid}}"{{/formid}}
+        formaction="{{config.wwwroot}}/local/datacurso_heatmap/story.php?courseid={{courseid}}&amp;sesskey={{config.sesskey}}"
+        formmethod="post" class="dropdown-item"
+        data-region="export-button" data-story="1" data-format="xlsx"
+        aria-label="{{#str}}story:xlsxlabel, local_datacurso_heatmap{{/str}}"
+        {{#disabled}}disabled{{/disabled}}>
+        <i class="fa fa-file-excel fa-fw" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
+    </button>
+</div>
+{{/story}}

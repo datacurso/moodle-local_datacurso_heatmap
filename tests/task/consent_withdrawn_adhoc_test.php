@@ -96,6 +96,9 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
 
     /**
      * A declined user's data goes in every course; other users stay; datarev is bumped.
+     *
+     * Case: MDL-INT-015.
+     * Case: MDL-E2E-004.
      */
     public function test_deletes_in_every_course(): void {
         global $DB;
@@ -124,28 +127,75 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
     }
 
     /**
-     * A user who only SENT an intervention in a course is anonymised there on withdrawal.
+     * Consent limited to one course: a withdrawal erases the user's data there only.
+     *
+     * @return void
      */
-    public function test_withdrawal_anonymises_a_sender_only_course(): void {
+    public function test_withdrawal_deletes_only_in_scope_courses(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $inside = $this->getDataGenerator()->create_course();
+        $outside = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->seed((int) $inside->id, (int) $user->id);
+        $this->seed((int) $outside->id, (int) $user->id);
+        $version = $this->create_consent_policy();
+        $this->decline_policy($version->get('id'), (int) $user->id);
+        $this->enable_consent('objection', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $inside->id]);
+
+        $this->run_task((int) $user->id);
+
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_logs', ['courseid' => $inside->id]));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_daily', ['courseid' => $inside->id]));
+        $this->assertSame(2, $this->rows((int) $user->id), 'The course outside the selection keeps its data.');
+    }
+
+    /**
+     * A teacher who declines the policy keeps their name on the follow-up messages they sent, in
+     * a course where they only sent messages and in one where they also have tracking data: only
+     * their own tracking data as a student is erased. A student's recipient rows are erased.
+     *
+     * Case: MDL-INT-015.
+     * Case: MDL-INT-039.
+     */
+    public function test_withdrawal_keeps_the_teacher_sent_interventions(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $senderonly = $this->getDataGenerator()->create_course();
+        $tracked = $this->getDataGenerator()->create_course();
         $teacher = $this->getDataGenerator()->create_user();
-        $ivid = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
-            'courseid' => $course->id, 'cmid' => 0, 'criterion' => 'x', 'criteriondata' => '{}',
-            'senderid' => $teacher->id, 'recipientcount' => 1, 'timecreated' => 1,
+        $student = $this->getDataGenerator()->create_user();
+        $this->seed((int) $tracked->id, (int) $teacher->id);
+        $ivids = [];
+        foreach ([$senderonly, $tracked] as $course) {
+            $ivids[] = $DB->insert_record('local_datacurso_heatmap_interventions', (object) [
+                'courseid' => $course->id, 'cmid' => 0, 'criterion' => 'x', 'criteriondata' => '{}',
+                'senderid' => $teacher->id, 'recipientcount' => 1, 'timecreated' => 1,
+            ]);
+        }
+        $DB->insert_record('local_datacurso_heatmap_intrecip', (object) [
+            'interventionid' => $ivids[1], 'userid' => $student->id, 'returnedat' => null,
         ]);
         $version = $this->create_consent_policy();
         $this->decline_policy($version->get('id'), (int) $teacher->id);
-        $this->enable_consent('objection', (int) $version->get('policyid'));
+        $this->decline_policy($version->get('id'), (int) $student->id);
+        $this->enable_consent('required', (int) $version->get('policyid'));
 
         $this->run_task((int) $teacher->id);
+        $this->run_task((int) $student->id);
 
-        $this->assertSame('0', (string) $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $ivid]));
+        foreach ($ivids as $ivid) {
+            $this->assertEquals($teacher->id, $DB->get_field('local_datacurso_heatmap_interventions', 'senderid', ['id' => $ivid]));
+        }
+        $this->assertSame(0, $this->rows((int) $teacher->id));
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_intrecip', ['userid' => $student->id]));
     }
 
     /**
      * deleteonwithdrawal = 0: data is kept, snapshots are only invalidated.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_keep_only_invalidates(): void {
         global $DB;
@@ -168,6 +218,8 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
 
     /**
      * Re-accepted before cron ran: nothing is deleted.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_reaccept_race_is_noop(): void {
         $this->resetAfterTest();
@@ -186,6 +238,8 @@ final class consent_withdrawn_adhoc_test extends \advanced_testcase {
 
     /**
      * Switched off after queueing: nothing is deleted.
+     *
+     * Case: MDL-INT-015.
      */
     public function test_switch_off_is_noop(): void {
         $this->resetAfterTest();

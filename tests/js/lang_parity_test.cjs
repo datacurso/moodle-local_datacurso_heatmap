@@ -4,6 +4,7 @@
    `$string['key'] = ...;` assignment key -- good enough since neither file uses any other way of
    populating $string, and this is exactly the shape plugin-lang-check already expects. */
 'use strict';
+// Cases: MDL-UNIT-040.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -68,7 +69,6 @@ test('every new course/category availability string key exists in both languages
         'setting:tab:availability',
         'setting:courseavailability', 'setting:courseavailability_desc',
         'setting:categoryavailability', 'setting:categoryavailability_desc',
-        'setting:availability:mode',
         'setting:availability:course:all', 'setting:availability:course:all_desc',
         'setting:availability:course:hide', 'setting:availability:course:hide_desc',
         'setting:availability:course:only', 'setting:availability:course:only_desc',
@@ -112,7 +112,7 @@ test('every new student-consent string key exists in both languages', () => {
         'setting:consent:dow:delete', 'setting:consent:dow:delete_desc',
         'setting:consent:dow:keep', 'setting:consent:dow:keep_desc',
         'setting:consent:legacy', 'setting:consent:legacy_desc',
-        'setting:consent:legacy:keep', 'setting:consent:legacy:keep_desc',
+        'setting:consent:legacy:keep', 'setting:consent:legacy:keep_desc', 'setting:consent:legacy:pending',
         'setting:consent:legacy:delete', 'setting:consent:legacy:delete_desc',
         'setting:consent:legacy:affected', 'setting:consent:legacy:confirm',
         'setting:consent:legacy:acceptancerate', 'setting:consent:legacy:done',

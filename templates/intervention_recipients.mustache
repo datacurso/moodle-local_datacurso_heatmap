@@ -16,56 +16,80 @@
 }}
 {{!
     @template local_datacurso_heatmap/intervention_recipients
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Empty shell for the follow-up message dialog. amd/src/intervention_modal.js opens it from
-    the activity detail panel and loads the current recipient list from the server. The teacher
-    can deselect students and edit the subject and message before sending. Focus is handled the
-    same way as in the detail panel.
+    Body of the follow-up message dialog. amd/src/intervention_modal.js renders it inside a
+    core save/cancel modal: first with the loading text, then with the current recipients (each
+    one can be deselected) and the prefilled subject and message, or with a status message when
+    there is nobody to contact or the list could not be loaded.
 
-    Example context (json): {}
+    Data attributes required for JS:
+    * data-region="intervene-status" live region for the status messages
+    * data-region="intervene-form" form; Enter sends
+    * data-region="intervene-selectall" checkbox that toggles every recipient
+    * data-region="intervene-recipient" one checkbox per recipient, value = user id
+    * data-region="intervene-subject" and data-region="intervene-message" editable fields
+
+    Context variables required for this template:
+    * loading bool - Show the loading text
+    * status string - Status message, empty when there is none
+    * hasrecipients bool - Show the recipients and the message fields
+    * recipients array - Each with: id int, fullname string
+    * subject string - Prefilled subject
+    * message string - Prefilled message
+
+    Example context (json):
+    {
+        "loading": false,
+        "status": "",
+        "hasrecipients": true,
+        "recipients": [
+            {"id": 5, "fullname": "Ann Smith"},
+            {"id": 6, "fullname": "Bob Jones"}
+        ],
+        "subject": "Following up on Reading 1",
+        "message": "Hi,\n\nWe noticed you have not opened Reading 1 yet."
+    }
 }}
-<div class="local-datacurso-heatmap-intervene-backdrop" data-region="intervene-backdrop" hidden></div>
-<div class="local-datacurso-heatmap-intervene-modal" data-region="intervene-modal" role="dialog" aria-modal="true"
-    aria-labelledby="datacurso-heatmap-intervene-title" hidden>
-    <div class="local-datacurso-heatmap-intervene-header">
-        <h3 class="h5" id="datacurso-heatmap-intervene-title" data-region="intervene-title"></h3>
-        <button type="button" class="local-datacurso-heatmap-intervene-closeicon" data-region="intervene-close-icon"
-            aria-label="{{#str}}closepanel, local_datacurso_heatmap{{/str}}">
-            <span aria-hidden="true">&times;</span>
-        </button>
-    </div>
-
-    <p class="local-datacurso-heatmap-intervene-status" data-region="intervene-status" aria-live="polite"></p>
-    <p data-region="intervene-loading">{{#str}}intervention:loading, local_datacurso_heatmap{{/str}}</p>
-
-    <form data-region="intervene-form" hidden>
-        <fieldset>
+<div class="local-datacurso-heatmap-intervene">
+    <p class="mb-2" data-region="intervene-status" aria-live="polite">{{status}}</p>
+    {{#loading}}
+        <p>{{#str}}intervention:loading, local_datacurso_heatmap{{/str}}</p>
+    {{/loading}}
+    {{#hasrecipients}}
+    <form data-region="intervene-form">
+        <fieldset class="mb-3">
             <legend class="h6">{{#str}}intervention:recipientsheading, local_datacurso_heatmap{{/str}}</legend>
-            <label class="local-datacurso-heatmap-intervene-selectall">
-                <input type="checkbox" data-region="intervene-selectall" checked>
-                {{#str}}intervention:selectall, local_datacurso_heatmap{{/str}}
-            </label>
-            <ul class="local-datacurso-heatmap-intervene-recipients" data-region="intervene-recipients"></ul>
+            <div class="form-check mb-2">
+                <input type="checkbox" class="form-check-input" id="{{uniqid}}-selectall"
+                    data-region="intervene-selectall" checked>
+                <label class="form-check-label" for="{{uniqid}}-selectall">
+                    {{#str}}intervention:selectall, local_datacurso_heatmap{{/str}}
+                </label>
+            </div>
+            <ul class="list-group local-datacurso-heatmap-intervene-recipients">
+                {{#recipients}}
+                <li class="list-group-item py-1">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="{{uniqid}}-recipient-{{id}}"
+                            data-region="intervene-recipient" value="{{id}}" checked>
+                        <label class="form-check-label" for="{{uniqid}}-recipient-{{id}}">{{fullname}}</label>
+                    </div>
+                </li>
+                {{/recipients}}
+            </ul>
         </fieldset>
-
-        <div class="form-group">
-            <label for="dchm-intervene-subject">{{#str}}intervention:subjectlabel, local_datacurso_heatmap{{/str}}</label>
-            <input type="text" id="dchm-intervene-subject" class="form-control" data-region="intervene-subject"
-                maxlength="255">
+        <div class="mb-3">
+            <label for="{{uniqid}}-subject">{{#str}}intervention:subjectlabel, local_datacurso_heatmap{{/str}}</label>
+            <input type="text" id="{{uniqid}}-subject" class="form-control" data-region="intervene-subject"
+                value="{{subject}}" maxlength="255">
         </div>
-        <div class="form-group">
-            <label for="dchm-intervene-body">{{#str}}intervention:bodylabel, local_datacurso_heatmap{{/str}}</label>
-            <textarea id="dchm-intervene-body" class="form-control" rows="5" data-region="intervene-body"
-                maxlength="4000"></textarea>
-        </div>
-
-        <div class="local-datacurso-heatmap-intervene-actions">
-            <button type="submit" class="btn btn-primary" data-region="intervene-send">
-                {{#str}}intervention:sendaction, local_datacurso_heatmap{{/str}}
-            </button>
-            <button type="button" class="btn btn-outline-secondary" data-region="intervene-cancel">
-                {{#str}}cancel, core{{/str}}
-            </button>
+        <div class="mb-3">
+            <label for="{{uniqid}}-message">{{#str}}intervention:bodylabel, local_datacurso_heatmap{{/str}}</label>
+            <textarea id="{{uniqid}}-message" class="form-control" rows="5" data-region="intervene-message"
+                maxlength="4000">{{message}}</textarea>
         </div>
     </form>
+    {{/hasrecipients}}
 </div>

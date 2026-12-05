@@ -17,16 +17,16 @@
 namespace local_datacurso_heatmap;
 
 /**
- * Runs a real plugin entry point (ajax/*.php, export.php, ...) inside the test process.
+ * Runs a real plugin entry point (view.php, export.php, ...) inside the test process.
  *
  * The script file itself is executed: request parameters go through $_POST/$_GET exactly as a
  * browser would send them, and the HTTP status and printed body are captured. Config.php is
  * already loaded by the PHPUnit bootstrap, so the script's own require_once is a no-op; the only
- * side effect to neutralise is the script redefining AJAX_SCRIPT/READ_ONLY_SESSION, which the
- * bootstrap has already defined.
+ * side effect to neutralise is a script redefining a request constant the bootstrap has already
+ * defined.
  *
- * Paths that call exit() (the POST-only 405 guard) or die() (send_file) cannot run in-process;
- * those stay covered by the source-order guards.
+ * Paths that call exit() or die() (send_file) cannot run in-process; those stay covered by the
+ * source-order guards.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -36,7 +36,7 @@ trait endpoint_runner {
     /**
      * Execute one entry point and capture its response.
      *
-     * @param string $script Path relative to the plugin root, e.g. 'ajax/refresh.php'.
+     * @param string $script Path relative to the plugin root, e.g. 'export.php'.
      * @param array $params Request parameters.
      * @param string $method HTTP method; POST parameters go to $_POST, GET ones to $_GET.
      * @param bool $withsesskey Whether to add the current user's valid sesskey.

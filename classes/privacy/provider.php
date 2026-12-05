@@ -84,6 +84,7 @@ class provider implements
             'courseid' => 'privacy:metadata:logs:courseid',
             'userid' => 'privacy:metadata:logs:userid',
             'cmid' => 'privacy:metadata:logs:cmid',
+            'chapterid' => 'privacy:metadata:logs:chapterid',
             'visitid' => 'privacy:metadata:logs:visitid',
             'seconds' => 'privacy:metadata:logs:seconds',
             'maxscroll' => 'privacy:metadata:logs:maxscroll',
@@ -96,9 +97,9 @@ class provider implements
         $collection->add_database_table(self::DAILY_TABLE, [
             'courseid' => 'privacy:metadata:daily:courseid',
             'cmid' => 'privacy:metadata:daily:cmid',
+            'chapterid' => 'privacy:metadata:daily:chapterid',
             'userid' => 'privacy:metadata:daily:userid',
             'day' => 'privacy:metadata:daily:day',
-            'clicks' => 'privacy:metadata:daily:clicks',
             'seconds' => 'privacy:metadata:daily:seconds',
             'maxscroll' => 'privacy:metadata:daily:maxscroll',
             'views' => 'privacy:metadata:daily:views',
@@ -284,7 +285,8 @@ class provider implements
             $rows = [];
             foreach ($records as $record) {
                 $lastid = (int) $record->id;
-                unset($record->id, $record->userid);
+                // The clicks column is no longer filled (always 0) nor declared in get_metadata().
+                unset($record->id, $record->userid, $record->clicks);
                 $record->day = transform::date($record->day);
                 $rows[] = $record;
             }

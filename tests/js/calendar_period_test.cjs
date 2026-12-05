@@ -1,6 +1,7 @@
 /* H19: the calendar is named for what it shows (activity per hour, one row per date), and hours
    before the kept data read "outside the available period" instead of "no data". */
 'use strict';
+// Cases: MDL-UNIT-030.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,7 +20,8 @@ test('no visible string calls the calendar "7x24"', () => {
 test('the template marks out-of-period cells and says so', () => {
     const template = read('templates/calendar.mustache');
     assert.match(template, /data-outofperiod/);
-    assert.match(template, /data-outofperiod-text=/);
+    // The hover status text of such a cell comes from core/str (calendar:statusoutofperiod).
+    assert.match(read('amd/src/calendar.js'), /calendar:statusoutofperiod/);
     assert.match(template, /\{\{#hasoutofperiod\}\}/);
 });
 

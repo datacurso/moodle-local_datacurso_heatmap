@@ -28,9 +28,11 @@ use local_datacurso_heatmap\local\userdata;
  *
  * Custom data: `{userid}`. Every condition is re-checked here, when cron runs, not when the event
  * fired: the gate may have been switched off meanwhile, or the user may have accepted again. With
- * deleteonwithdrawal on, the user's data is erased in every course through the same helper as the
- * Privacy API; with it off, the data is kept and only the courses' snapshots are invalidated, so
- * the reports stop counting the user right away.
+ * deleteonwithdrawal on, the user's own tracking data is erased in every course where it was
+ * recorded (the interventions the user sent as a teacher are kept); with it off, the data is
+ * kept and only the courses' snapshots are invalidated, so the reports stop counting the user
+ * right away. Only courses inside the consent scope are touched: elsewhere the user is tracked
+ * without consent, so a withdrawal does not concern them.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -59,14 +61,19 @@ class consent_withdrawn_adhoc extends \core\task\adhoc_task {
         }
         $data = (object) $this->get_custom_data();
         $userid = (int) ($data->userid ?? 0);
-        if ($userid <= 0 || consent::is_consented($userid)) {
-            // Re-accepted before cron ran (or bad data): nothing to do.
+        if ($userid <= 0) {
             return;
         }
         $delete = config::consent_deleteonwithdrawal();
-        foreach (userdata::courses_for_user($userid) as $courseid) {
+        // Only the tracking data recorded about the user as a student: the follow-up messages a
+        // teacher sent keep naming them (the consent policy is about being tracked).
+        foreach (userdata::tracked_courses_for_user($userid) as $courseid) {
+            if (consent::is_consented($userid, $courseid)) {
+                // Re-accepted before cron ran, or a course outside the consent scope.
+                continue;
+            }
             if ($delete) {
-                userdata::delete_users_in_course([$userid], $courseid);
+                userdata::delete_tracking_in_course([$userid], $courseid);
             } else {
                 snapshot::invalidate_course($courseid);
             }

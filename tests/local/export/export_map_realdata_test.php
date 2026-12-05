@@ -55,7 +55,7 @@ final class export_map_realdata_test extends \advanced_testcase {
 
     /**
      * Find the {@see cell}[] row for the activity named $name inside $rows (map section rows are
-     * [section, activity, metric1, metric2, ...] and may include bold section-title rows).
+     * [section, activity, metric1, metric2, ...], one row per activity, never a section-title row).
      *
      * @param cell[][] $rows Map section rows.
      * @param string $name Activity name to find.
@@ -70,6 +70,12 @@ final class export_map_realdata_test extends \advanced_testcase {
         $this->fail('No row found for activity "' . $name . '" among ' . count($rows) . ' rows.');
     }
 
+    /**
+     * Populated and empty activities export correctly through the real pipeline.
+     *
+     * Case: MDL-INT-031.
+     * Case: MDL-UNIT-035.
+     */
     public function test_populated_and_empty_activities_export_correctly_through_the_real_pipeline(): void {
         global $DB;
         $this->resetAfterTest();
@@ -90,7 +96,7 @@ final class export_map_realdata_test extends \advanced_testcase {
             $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
             $DB->insert_record('local_datacurso_heatmap_daily', (object) [
                 'courseid' => $course->id, 'cmid' => $populated->cmid, 'userid' => $student->id,
-                'day' => $day, 'clicks' => 3, 'seconds' => 600, 'maxscroll' => 90,
+                'day' => $day, 'clicks' => 3, 'seconds' => 600 + $i, 'maxscroll' => 90,
                 'views' => 4, 'rageclicks' => 0, 'deadclicks' => 0, 'timemodified' => $now,
             ]);
         }
@@ -161,5 +167,18 @@ final class export_map_realdata_test extends \advanced_testcase {
         $this->assertSame('[h]:mm:ss', $tiempocell->numformat);
         $this->assertEqualsWithDelta(600.0 / 86400.0, $tiempocell->number, 0.0001);
         $this->assertSame('0%', $scrollcell->numformat);
+
+        // 3225: the average time (3615 s / 6 = 602.5 s) is rounded to the second before it
+        // becomes an Excel duration, so the cell never carries a fraction of a second.
+        $this->assertSame(603.0, round($tiempocell->number * 86400, 6));
+
+        // 3225: a flat table, one row per activity: no bold section-title row, and every
+        // activity carries its section in column A, without an indent.
+        foreach ($mapsection->rows as $row) {
+            $this->assertNotSame('', $row[1]->text, 'no section-title row with an empty activity column');
+            $this->assertFalse($row[0]->bold, 'no bold section-title row');
+            $this->assertNotSame('', $row[0]->text, 'every activity names its section');
+            $this->assertSame(0, $row[1]->indent);
+        }
     }
 }

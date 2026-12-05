@@ -50,6 +50,8 @@ final class institutional_builder_test extends \advanced_testcase {
 
     /**
      * The two inst rows land on groupid 0 under the SERVER timezone, whatever the user's is.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_build_course_persists_both_windows_in_server_tz(): void {
         global $DB, $USER;
@@ -77,6 +79,8 @@ final class institutional_builder_test extends \advanced_testcase {
 
     /**
      * Fresh rows are never recomputed; a datarev bump makes them stale again.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_fresh_rows_are_skipped_until_the_data_changes(): void {
         $this->resetAfterTest();
@@ -96,6 +100,8 @@ final class institutional_builder_test extends \advanced_testcase {
 
     /**
      * With every compute slot busy the build yields (null) and writes nothing.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_build_course_yields_when_no_slot_is_free(): void {
         global $DB, $CFG;
@@ -148,6 +154,8 @@ final class institutional_builder_test extends \advanced_testcase {
 
     /**
      * Scenario "kill switch": disabled means unavailable, and neither task computes anything.
+     *
+     * Case: MDL-INT-033.
      */
     public function test_kill_switch_makes_both_tasks_inert(): void {
         global $DB;
@@ -183,6 +191,8 @@ final class institutional_builder_test extends \advanced_testcase {
 
     /**
      * Scenario "gate": a never-viewed category gets nothing; a viewed one gets its whole subtree.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_nightly_builds_only_viewed_subtrees(): void {
         global $DB;
@@ -208,6 +218,8 @@ final class institutional_builder_test extends \advanced_testcase {
 
     /**
      * Scenario "deadline continuation": a passed deadline still builds one course, then continues.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_deadline_returns_the_cursor_and_queues_one_continuation(): void {
         global $DB;
@@ -243,6 +255,9 @@ final class institutional_builder_test extends \advanced_testcase {
 
     /**
      * A first-view adhoc builds its category, folds it and records the view for the nightly gate.
+     *
+     * Case: MDL-INT-034.
+     * Case: MDL-E2E-010.
      */
     public function test_first_view_adhoc_builds_and_marks_the_category_viewed(): void {
         global $DB;
@@ -264,6 +279,8 @@ final class institutional_builder_test extends \advanced_testcase {
     /**
      * Only tracked courses with data in the 60-day range are computed: a course without data, or
      * with tracking off, gets no inst snapshot at all (R03).
+     *
+     * Case: MDL-INT-034.
      */
     public function test_only_tracked_courses_with_data_are_computed(): void {
         $this->resetAfterTest();
@@ -287,6 +304,8 @@ final class institutional_builder_test extends \advanced_testcase {
 
     /**
      * Data older than the two windows does not make a course a candidate.
+     *
+     * Case: MDL-INT-034.
      */
     public function test_data_outside_the_windows_does_not_count(): void {
         global $DB;
@@ -367,7 +386,7 @@ final class institutional_builder_test extends \advanced_testcase {
         $DB->insert_record(rollup::TABLE, (object) [
             'categoryid' => $categoryid, 'viewkey' => rollup::VIEWKEY, 'variant' => builder::timezone()->getName(),
             'windowstart' => 0, 'windowend' => 1, 'settingshash' => 'x',
-            'payload' => json_encode(['v' => 1, 'data' => rollup::zero()]), 'builtat' => time(),
+            'payload' => snapshot::encode(rollup::zero()), 'builtat' => time(),
             'lastviewed' => $lastviewed,
         ]);
     }

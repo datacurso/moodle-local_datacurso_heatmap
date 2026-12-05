@@ -77,6 +77,10 @@ final class ui5_compare_export_test extends \advanced_testcase {
     /**
      * Compare change display: largest drop first, both points and percent, and no arrow for a
      * change that rounds to zero. Alert thresholds stay in points.
+     *
+     * Case: MDL-UNIT-029.
+     * Case: MDL-INT-025.
+     * Case: MDL-E2E-008.
      */
     public function test_compare_rows_show_points_and_percent_ordered_by_largest_drop(): void {
         $this->resetAfterTest();
@@ -109,9 +113,60 @@ final class ui5_compare_export_test extends \advanced_testcase {
     }
 
     /**
+     * The table opens in the sort the teacher chose before the page reloaded (the same sort the
+     * download uses), and the sortable header says which direction is applied.
+     *
+     * Case: MDL-E2E-009.
+     */
+    public function test_compare_rows_follow_the_saved_sort(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $gain = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $drop = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $flat = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $side = ['suppressed' => false, 'population' => 20, 'metrics' => []];
+        $row = fn(int $before, int $after): array => [
+            'before' => ['reach' => $before, 'views' => $before, 'seconds' => 0, 'timereach' => 0],
+            'after' => ['reach' => $after, 'views' => $after, 'seconds' => 0, 'timereach' => 0],
+            'deltareachpp' => ($after - $before) / 20 * 100,
+        ];
+        $raw = ['before' => $side, 'after' => $side, 'rows' => [
+            $gain => $row(10, 12), $drop => $row(15, 7), $flat => $row(10, 10),
+        ]];
+        $extra = $this->base_extra(time() - 60, time() + 60);
+
+        $sorted = fn(string $cmpsort): ?array => (new report_page(
+            $course,
+            'alcance',
+            'all',
+            0,
+            ['cmpfilters' => ['cmpsort' => $cmpsort]] + $extra
+        ))->compare_context($raw);
+        $descending = $sorted('desc');
+        $this->assertSame([$gain, $flat, $drop], array_column($descending['rows'], 'cmid'));
+        $this->assertSame('descending', $descending['sortdirection']);
+
+        foreach (['asc', ''] as $cmpsort) {
+            $ascending = $sorted($cmpsort);
+            $this->assertSame([$drop, $flat, $gain], array_column($ascending['rows'], 'cmid'), $cmpsort);
+            $this->assertSame('ascending', $ascending['sortdirection'], $cmpsort);
+        }
+
+        $html = $PAGE->get_renderer('core')->render_from_template('local_datacurso_heatmap/compare', [
+            'hascompare' => true,
+            'compare' => $descending,
+        ]);
+        $this->assertMatchesRegularExpression('/aria-sort="descending"\s+data-region="compare-sort-header"/', $html);
+    }
+
+    /**
      * A real cm's section name must appear on its own compare row (a plain COLUMN, per
      * {@see report_page::export_compare()}'s own documented "column vs group headers" choice), and
      * the course page (no cm at all) must carry no section name.
+     *
+     * Case: MDL-UNIT-029.
      */
     public function test_compare_rows_carry_their_own_section_name(): void {
         global $DB;
@@ -166,6 +221,8 @@ final class ui5_compare_export_test extends \advanced_testcase {
     /**
      * The KPI strip's "activities with a reach drop of 20pp or more" count is computed
      * server-side, over every row actually returned, from each row's own rounded `deltareachpp`.
+     *
+     * Case: MDL-INT-025.
      */
     public function test_compare_kpi_bigdropcount_counts_rows_at_or_past_the_20pp_threshold(): void {
         global $DB;
@@ -221,6 +278,9 @@ final class ui5_compare_export_test extends \advanced_testcase {
      * Findings are grouped by severity into named sections, a group with
      * zero cards is never present at all (never a heading over an empty list), and the trend
      * findings become their own fourth group.
+     *
+     * Case: MDL-UNIT-031.
+     * Case: MDL-E2E-008.
      */
     public function test_findings_are_grouped_by_severity_and_empty_groups_are_omitted(): void {
         $this->resetAfterTest();

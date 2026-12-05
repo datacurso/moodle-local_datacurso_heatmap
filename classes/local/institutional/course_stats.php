@@ -122,19 +122,44 @@ final class course_stats {
 
     /**
      * The status of a course that was never computed (no inst rows): tracking off, out of the
-     * window's period, or else no activity. No population is read, so the payload carries the
-     * status alone and never enters a numeric total (R03).
+     * window's period, no enrolled students, or else no activity. No population is computed, so
+     * the payload carries the status alone and never enters a numeric total (R03).
      *
      * @param \stdClass $course Course record (id, category, visible, startdate, enddate).
      * @param array $window Half-open window.
      *      Shape: array{start:int,end:int}.
+     * @param ?array $withstudents Courses known to have students ({@see self::with_students()}),
+     *      resolved once for a whole list; null asks the database for this course alone.
+     *      Shape: array<int,true>.
      * @return array{status:string}
      */
-    public static function quick_payload(\stdClass $course, array $window): array {
+    public static function quick_payload(\stdClass $course, array $window, ?array $withstudents = null): array {
         if (!availability::is_enabled((int) $course->id, (int) $course->category)) {
             return ['status' => 'notracked'];
         }
-        return ['status' => self::in_period($course, $window) ? 'noactivity' : 'outofperiod'];
+        if (!self::in_period($course, $window)) {
+            return ['status' => 'outofperiod'];
+        }
+        $withstudents ??= population::courses_with_students([(int) $course->id]);
+        return ['status' => isset($withstudents[(int) $course->id]) ? 'noactivity' : 'nostudents'];
+    }
+
+    /**
+     * Which courses of a list have students, resolved in one query for the whole list, to pass to
+     * {@see self::quick_payload()} for each of them (any window). Courses with tracking off never
+     * reach that check, so they are left out of the query.
+     *
+     * @param \stdClass[] $courses Course records (id, category).
+     * @return array<int,true> The ids of the courses with students, as keys.
+     */
+    public static function with_students(array $courses): array {
+        $ids = [];
+        foreach ($courses as $course) {
+            if (availability::is_enabled((int) $course->id, (int) $course->category)) {
+                $ids[] = (int) $course->id;
+            }
+        }
+        return population::courses_with_students($ids);
     }
 
     /**
@@ -157,10 +182,42 @@ final class course_stats {
             case 'outofperiod':
                 return ["($avsql) AND NOT $inperiod", $params + $periodparams];
             case 'noactivity':
-                return ["($avsql) AND $inperiod", $params + $periodparams];
+            case 'nostudents':
+                [$studentssql, $studentsparams] = population::has_students_sql($alias);
+                $students = $status === 'noactivity' ? $studentssql : "NOT ($studentssql)";
+                return ["($avsql) AND $inperiod AND $students", $params + $periodparams + $studentsparams];
             default:
                 return ['1 = 0', []];
         }
+    }
+
+    /**
+     * One SQL CASE expression giving the {@see self::quick_payload()} status of every course, for a
+     * query that lists many courses at once (the Report Builder course table): tracking off,
+     * out of the window's period, with students (no activity) or without. Every parameter is
+     * renamed with $paramname, so two copies in one query never clash.
+     *
+     * @param array $window Half-open window.
+     *      Shape: array{start:int,end:int}.
+     * @param string $alias Course table alias.
+     * @param callable $paramname Returns a new unique parameter name (Report Builder's
+     *      {@see \core_reportbuilder\local\helpers\database::generate_param_name()}).
+     * @return array{0:string,1:array} [CASE expression, named params].
+     */
+    public static function status_case_sql(array $window, string $alias, callable $paramname): array {
+        [$avsql, $params] = availability::sql_filter("$alias.id", 'instquick');
+        [$studentssql, $studentsparams] = population::has_students_sql($alias);
+        $sql = "CASE WHEN NOT ($avsql) THEN 'notracked'"
+            . " WHEN NOT ($alias.visible = 1 AND $alias.startdate < :instquickend"
+            . " AND ($alias.enddate = 0 OR $alias.enddate >= :instquickstart)) THEN 'outofperiod'"
+            . " WHEN $studentssql THEN 'noactivity'"
+            . " ELSE 'nostudents' END";
+        $params += ['instquickend' => $window['end'], 'instquickstart' => $window['start']] + $studentsparams;
+        $names = [];
+        $rename = function (string $name) use (&$names, $paramname): string {
+            return $names[$name] ??= $paramname();
+        };
+        return \core_reportbuilder\local\helpers\database::sql_replace_parameters($sql, $params, $rename);
     }
 
     /**

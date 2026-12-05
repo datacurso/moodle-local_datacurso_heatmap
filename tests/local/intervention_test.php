@@ -70,6 +70,9 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * A course whose trackable population is under the minimum group size yields no names.
+     *
+     * Case: MDL-INT-021.
+     * Case: MDL-INT-027.
      */
     public function test_candidates_empty_below_minimum_group_size(): void {
         set_config('mincohortsize', 5, 'local_datacurso_heatmap');
@@ -89,6 +92,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * A small group inside a large course yields no names, even though the course clears the floor.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_candidates_empty_for_group_below_minimum_size(): void {
         set_config('mincohortsize', 5, 'local_datacurso_heatmap');
@@ -119,6 +124,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * Sending to a group under the minimum size is refused: no message, no intervention record.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_send_refused_below_minimum_group_size(): void {
         global $DB;
@@ -192,6 +199,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * A student without `intervene` (default student archetype) cannot list candidates.
+     *
+     * Case: MDL-INT-027.
      */
     public function test_candidates_requires_capability(): void {
         $this->resetAfterTest();
@@ -207,6 +216,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * A disabled course rejects candidates() with errornotavailable, even for a capable teacher.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_candidates_rejects_disabled_course(): void {
         $this->resetAfterTest();
@@ -225,6 +236,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * A disabled course rejects send() with errornotavailable, before any recipient is resolved.
+     *
+     * Case: MDL-INT-012.
      */
     public function test_send_rejects_disabled_course(): void {
         $this->resetAfterTest();
@@ -267,6 +280,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * An unrecognised criterion id is rejected before any query runs.
+     *
+     * Case: MDL-INT-027.
      */
     public function test_candidates_rejects_unknown_criterion(): void {
         $this->resetAfterTest();
@@ -282,6 +297,9 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * "notviewed" returns exactly the trackable students with zero reach on that cm, by name.
+     *
+     * Case: MDL-INT-027.
+     * Case: MDL-UNIT-033.
      */
     public function test_candidates_returns_only_students_with_zero_reach(): void {
         $this->resetAfterTest();
@@ -320,6 +338,10 @@ final class intervention_test extends \advanced_testcase {
      * Server-side revalidation: a client payload that both drops a still-valid
      * candidate and adds a userid who does NOT match the criterion only ever sends to the
      * intersection of "currently valid" and "still selected".
+     *
+     * Case: MDL-INT-027.
+     * Case: MDL-UNIT-033.
+     * Case: MDL-E2E-007.
      */
     public function test_send_revalidates_selection_against_current_state(): void {
         $this->resetAfterTest();
@@ -402,6 +424,9 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * Separate groups: a teacher scoped to one group can never send to a student in another.
+     *
+     * Case: MDL-INT-022.
+     * Case: MDL-INT-027.
      */
     public function test_send_enforces_group_access(): void {
         $this->resetAfterTest();
@@ -454,6 +479,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * An empty subject or body is rejected before any candidate/rate-limit check runs.
+     *
+     * Case: MDL-UNIT-033.
      */
     public function test_send_rejects_empty_message(): void {
         $this->resetAfterTest();
@@ -478,6 +505,9 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * No selected id still matches the current criterion state: rejected, nothing sent.
+     *
+     * Case: MDL-UNIT-033.
+     * Case: MDL-INT-027.
      */
     public function test_send_with_no_matching_recipients_throws(): void {
         $this->resetAfterTest();
@@ -515,6 +545,9 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * Anti-spam: an immediate repeat send for the same (course, cmid, criterion) is blocked.
+     *
+     * Case: MDL-INT-027.
+     * Case: MDL-UNIT-034.
      */
     public function test_send_cooldown_blocks_immediate_repeat(): void {
         $this->resetAfterTest();
@@ -557,7 +590,46 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
+     * Anti-spam under concurrency: while another send of the same course holds the course lock,
+     * a send is refused with the retryable cooldown error, writes nothing and messages nobody.
+     */
+    public function test_send_refused_while_another_send_of_the_course_holds_the_lock(): void {
+        global $CFG, $DB;
+        [$course, $activity, $teacher, $students] = $this->course_with_students(2);
+        $this->setUser($teacher);
+        $sink = $this->redirectMessages();
+        // GET_LOCK() is reentrant for the same MySQL connection: use the row-based factory so the
+        // lock held here is a real mutex for the send below.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
+        $held = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap')
+            ->get_lock('intervention-' . $course->id, 0);
+        $this->assertNotFalse($held);
+
+        try {
+            $this->assert_throws_errorcode('interventioncooldown', fn() => intervention::send(
+                $course,
+                $activity->cmid,
+                intervention::CRITERION_NOTVIEWED,
+                time() - 2 * DAYSECS,
+                time() + DAYSECS,
+                0,
+                [$students[0]->id],
+                'Subject',
+                'Body'
+            ));
+        } finally {
+            $held->release();
+        }
+
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_interventions'));
+        $this->assertSame(0, $sink->count());
+    }
+
+    /**
      * Anti-spam: a single send cannot exceed the configured recipient cap.
+     *
+     * Case: MDL-INT-027.
+     * Case: MDL-UNIT-034.
      */
     public function test_send_rejects_too_many_recipients(): void {
         $this->resetAfterTest();
@@ -591,6 +663,9 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * Anti-spam: the per-course daily send cap applies across different cms/criteria too.
+     *
+     * Case: MDL-INT-027.
+     * Case: MDL-UNIT-034.
      */
     public function test_send_rejects_beyond_daily_cap_across_different_activities(): void {
         $this->resetAfterTest();
@@ -637,6 +712,8 @@ final class intervention_test extends \advanced_testcase {
     /**
      * H18: history_for_course() shows open interventions too, with the students who came back so
      * far, so the teacher sees the outcome before the 7-day window closes. Aggregate counts only.
+     *
+     * Case: MDL-INT-030.
      */
     public function test_history_for_course_shows_open_and_closed_aggregate_counts(): void {
         global $DB;
@@ -676,6 +753,9 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * H18: the send result and the per-activity wait both say when the next send is possible.
+     *
+     * Case: MDL-UNIT-034.
+     * Case: MDL-E2E-007.
      */
     public function test_send_announces_when_the_next_send_is_possible(): void {
         $this->resetAfterTest();
@@ -706,31 +786,38 @@ final class intervention_test extends \advanced_testcase {
     }
 
     /**
-     * Scale bug: {@see intervention::get_users_chunked()} used to bind every requested id in one
-     * `IN (...)` clause, which breaks MSSQL's ~2100-parameter limit and Oracle's 1000-item IN
-     * limit ({@see config::intervention_max_recipients()} alone allows up to 5000 ids). Calling the
-     * chunking helper directly with more than 1000 ids proves it chunks internally rather than
-     * relying on a real MSSQL/Oracle site to fail loudly.
+     * A selection padded with more than a thousand ids that are not candidates (ids no user has)
+     * still sends exactly to the real candidates it contains: the selection is intersected with
+     * the current candidates and the recipients are read without one huge IN list.
+     *
+     * Case: MDL-INT-027.
      */
-    public function test_get_users_chunked_handles_more_than_a_thousand_ids(): void {
+    public function test_send_handles_a_selection_of_more_than_a_thousand_ids(): void {
         $this->resetAfterTest();
-        $real = [];
-        for ($i = 0; $i < 3; $i++) {
-            $real[] = (int) $this->getDataGenerator()->create_user()->id;
-        }
-        // Pad with 1500 ids that do not exist, so the request spans at least two 1000-id chunks
-        // without needing to actually create thousands of users.
-        $padding = range(900000, 901499);
-        $requested = array_merge($real, $padding);
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
+        [$course, $activity, $teacher, $students] = $this->course_with_students(3);
+        $this->setUser($teacher);
+        $sink = $this->redirectMessages();
+        $real = array_map(fn(\stdClass $user): int => (int) $user->id, $students);
+        $requested = array_merge($real, range(900000, 901499));
 
-        $method = new \ReflectionMethod(intervention::class, 'get_users_chunked');
-        $method->setAccessible(true);
-        $users = $method->invoke(null, $requested);
+        $result = intervention::send(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - 2 * DAYSECS,
+            time() + DAYSECS,
+            0,
+            $requested,
+            'Subject',
+            'Body text'
+        );
 
-        $this->assertCount(3, $users);
-        foreach ($real as $userid) {
-            $this->assertArrayHasKey($userid, $users);
-        }
+        $this->assertSame(3, $result['sent']);
+        $this->assertEqualsCanonicalizing($real, array_map(
+            fn($message): int => (int) $message->useridto,
+            $sink->get_messages_by_component('local_datacurso_heatmap')
+        ));
     }
 
     /**
@@ -738,6 +825,8 @@ final class intervention_test extends \advanced_testcase {
      * population in one `userid IN (...)` clause (the same MSSQL/Oracle limit as above). The fix
      * intersects with the trackable set in PHP instead; this proves that intersection is still
      * correct once more than one page worth of unrelated daily rows exist for the same cm.
+     *
+     * Case: MDL-INT-027.
      */
     public function test_candidates_notviewed_correct_with_many_daily_rows(): void {
         global $DB;
@@ -776,6 +865,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * The default subject and body are plain text: the message is sent as FORMAT_PLAIN.
+     *
+     * Case: MDL-UNIT-033.
      */
     public function test_default_texts_are_plain_text(): void {
         $course = $this->getDataGenerator()->create_course(['fullname' => 'I+D & Calidad']);
@@ -791,6 +882,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * Subject and body have a length limit, checked before anything is sent.
+     *
+     * Case: MDL-UNIT-033.
      *
      * @dataProvider long_message_provider
      * @param int $subjectlength Subject length in characters.
@@ -837,6 +930,8 @@ final class intervention_test extends \advanced_testcase {
 
     /**
      * A message exactly at the limits, in multibyte characters, is accepted.
+     *
+     * Case: MDL-UNIT-033.
      */
     public function test_send_accepts_message_at_the_limits(): void {
         [$course, $activity, $teacher, $students] = $this->course_with_students(1);
@@ -856,5 +951,149 @@ final class intervention_test extends \advanced_testcase {
         );
 
         $this->assertSame(1, $result['sent']);
+    }
+
+    /**
+     * The message goes through Moodle messaging as the teacher follow-up provider, by notification
+     * and email by default; the send is logged as an event with the recipient count and no names,
+     * and the plugin keeps neither the subject nor the text.
+     *
+     * Case: MDL-INT-029.
+     * Case: MDL-E2E-007.
+     */
+    public function test_send_uses_moodle_messaging_and_keeps_no_identities_or_content(): void {
+        global $DB, $CFG;
+        $this->resetAfterTest();
+        set_config('mincohortsize', 3, 'local_datacurso_heatmap');
+        [$course, $activity, $teacher, $students] = $this->course_with_students(3);
+        $this->setUser($teacher);
+        $messages = $this->redirectMessages();
+        $events = $this->redirectEvents();
+
+        intervention::send(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - 2 * DAYSECS,
+            time() + DAYSECS,
+            0,
+            array_map(fn(\stdClass $user): int => (int) $user->id, $students),
+            'Secret subject',
+            'Secret message body'
+        );
+
+        $sent = $messages->get_messages_by_component('local_datacurso_heatmap');
+        $this->assertCount(3, $sent);
+        $this->assertSame('intervention', $sent[0]->eventtype);
+
+        $logged = array_values(array_filter(
+            $events->get_events(),
+            fn($event): bool => $event instanceof \local_datacurso_heatmap\event\intervention_sent
+        ));
+        $this->assertCount(1, $logged);
+        $this->assertSame(3, (int) $logged[0]->other['recipientcount']);
+        $encoded = json_encode($logged[0]->get_data());
+        foreach ($students as $student) {
+            $this->assertStringNotContainsString(fullname($student), $encoded);
+            $this->assertStringNotContainsString('"' . $student->id . '"', $encoded);
+        }
+
+        $stored = json_encode(array_merge(
+            $DB->get_records('local_datacurso_heatmap_interventions'),
+            $DB->get_records('local_datacurso_heatmap_intrecip')
+        ));
+        $this->assertStringNotContainsString('Secret', $stored);
+
+        $messageproviders = [];
+        require($CFG->dirroot . '/local/datacurso_heatmap/db/messages.php');
+        $this->assertSame(MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED, $messageproviders['intervention']['defaults']['popup']);
+        $this->assertSame(MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED, $messageproviders['intervention']['defaults']['email']);
+    }
+
+    /**
+     * The default subject is "Follow-up on [activity]" and the default message names the activity
+     * and the course.
+     *
+     * Case: MDL-UNIT-033.
+     */
+    public function test_default_texts_name_the_activity_and_the_course(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'Biology 101']);
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Cell anatomy']);
+
+        $texts = intervention::default_texts($course, (int) $activity->cmid);
+
+        $this->assertSame(get_string('intervention:defaultsubject', 'local_datacurso_heatmap', 'Cell anatomy'), $texts['subject']);
+        $this->assertStringContainsString('Cell anatomy', $texts['body']);
+        $this->assertStringContainsString('Biology 101', $texts['body']);
+    }
+
+    /**
+     * A non-editing teacher, who can read the report, cannot send follow-up messages.
+     *
+     * Case: MDL-INT-027.
+     */
+    public function test_non_editing_teacher_cannot_send(): void {
+        $this->resetAfterTest();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        [$course, $activity, , $students] = $this->course_with_students(1);
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'teacher');
+        $this->setUser($teacher);
+
+        $this->expectException(\required_capability_exception::class);
+        intervention::send(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - 2 * DAYSECS,
+            time() + DAYSECS,
+            0,
+            [(int) $students[0]->id],
+            'Subject',
+            'Body'
+        );
+    }
+
+    /**
+     * With the map filtered by a grade level, the window lists the same students the button
+     * announces.
+     *
+     * Case: MDL-INT-027.
+     */
+    public function test_recipient_list_follows_the_grade_level_of_the_map(): void {
+        [$course, $activity, $teacher] = $this->course_with_students(0);
+        $courseitem = \grade_item::fetch_course_item($course->id);
+        $graded = [];
+        foreach (['high' => 90, 'risk' => 20] as $level => $grade) {
+            for ($i = 0; $i < 2; $i++) {
+                $student = $this->getDataGenerator()->create_user();
+                $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+                $courseitem->update_final_grade($student->id, $grade, 'test');
+                $graded[$level][] = (int) $student->id;
+            }
+        }
+        $this->setUser($teacher);
+        $list = fn(string $cohort): array => array_column(intervention::candidates(
+            $course,
+            $activity->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - (2 * DAYSECS),
+            time() + DAYSECS,
+            0,
+            $cohort
+        ), 'id');
+
+        $high = $list('high');
+        sort($high);
+        $this->assertSame($graded['high'], $high);
+        $risk = $list('risk');
+        sort($risk);
+        $this->assertSame($graded['risk'], $risk);
+        $this->assertCount(4, $list('all'), 'Without a level, everyone of the group who did not open it.');
+
+        // The button counts the same students: the population of that level minus its reach.
+        $matrix = report::matrix($course, time() - (2 * DAYSECS), time() + DAYSECS, 0, 'high');
+        $this->assertSame(count($high), $matrix['population'] - (int) ($matrix['metrics'][$activity->cmid]['reach'] ?? 0));
     }
 }

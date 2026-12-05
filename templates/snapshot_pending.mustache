@@ -16,10 +16,12 @@
 }}
 {{!
     @template local_datacurso_heatmap/snapshot_pending
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
     Calculating block shown in place of a tab when its data is not ready and could not be built
     during the request. A background build is already queued. amd/src/report.js polls
-    ajax/snapshot_status.php with the group, page time and view keys below, and reloads the page
+    the get_snapshot_status web service with the group, page time and view keys below, and reloads the page
     when the data is ready.
 
     If polling gives up, the block shows the timeout message and a Retry button that starts

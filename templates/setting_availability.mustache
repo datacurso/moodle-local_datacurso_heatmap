@@ -16,79 +16,62 @@
 }}
 {{!
     @template local_datacurso_heatmap/setting_availability
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Availability card for courses or categories, used by classes/admin/setting_availability.php.
-    A radio group with three modes (all, hide in selected, show only in selected) and a picker
-    that appears for the last two. The picker keeps its value while hidden, so a selection
-    survives a change of mode. Icons are decorative Font Awesome glyphs with the fa fa-name
-    classes, and the option text carries the meaning.
+    Field of the "Availability by course/category" settings (classes/admin/setting_availability.php),
+    rendered inside the standard admin row: the core select for the mode, then the course or
+    category picker, shown only for "hide" and "only". The picker keeps its value while hidden, so
+    a selection survives a change of mode. amd/src/availability_setting.js shows or hides it.
+
+    Data attributes required for JS:
+    * data-region="dchm-availability-card" with data-kind on the wrapper.
+    * data-region="dchm-availability-mode" around the select.
+    * data-region="dchm-availability-picker" on the picker.
+
+    Context variables required for this template:
+    * kind string - 'course' or 'category'.
+    * select object - Context of core_admin/setting_configselect (id, name, options, readonly).
+    * pickerid, pickername, pickerlabel, pickerhelp string - The picker select.
+    * pickerhidden bool - Whether the picker starts hidden.
+    * pickeroptions array - Each with value, label and selected.
+    * iscourse bool - Whether the picker searches courses on the server.
 
     Example context (json):
     {
         "kind": "course",
-        "fullname": "s_local_datacurso_heatmap_courseavailability",
-        "title": "Disponibilidad por curso",
-        "subtitle": "Controlá en qué cursos aparece el heatmap.",
-        "headericon": "fa-graduation-cap",
-        "error": "",
-        "iscourse": true,
-        "options": [
-            {"mode": "all", "tone": "ok", "icon": "fa-earth-americas", "checked": true,
-             "title": "Todos los cursos (por defecto)", "desc": "El heatmap está disponible en todos los cursos."},
-            {"mode": "hide", "tone": "hide", "icon": "fa-circle-minus", "checked": false,
-             "title": "Ocultar en cursos seleccionados", "desc": "El heatmap se oculta solo en los cursos que elijas."},
-            {"mode": "only", "tone": "only", "icon": "fa-circle-check", "checked": false,
-             "title": "Mostrar solo en cursos seleccionados", "desc": "El heatmap está disponible solo en los cursos que elijas."}
-        ],
+        "select": {
+            "id": "id_s_local_datacurso_heatmap_courseavailability",
+            "name": "s_local_datacurso_heatmap_courseavailability[mode]",
+            "readonly": false,
+            "options": [
+                {"value": "all", "name": "All courses", "selected": true},
+                {"value": "hide", "name": "Hide in selected courses", "selected": false},
+                {"value": "only", "name": "Show only in selected courses", "selected": false}
+            ]
+        },
+        "pickerid": "s_local_datacurso_heatmap_courseavailability_ids",
+        "pickername": "s_local_datacurso_heatmap_courseavailability[ids][]",
         "pickerhidden": true,
-        "pickerlabel": "Cursos seleccionados",
-        "pickerhelp": "Escribí para buscar.",
-        "pickeroptions": [{"value": 5, "label": "Curso 5", "selected": true}]
+        "pickerlabel": "Selected courses",
+        "pickerhelp": "Type to search.",
+        "pickeroptions": [{"value": 5, "label": "Course 5", "selected": true}],
+        "iscourse": true
     }
 }}
-<div class="local-datacurso-heatmap-availability" data-region="dchm-availability-card" data-kind="{{kind}}">
-    {{#error}}
-        <div class="alert alert-danger" role="alert">{{error}}</div>
-    {{/error}}
-    <div class="local-datacurso-heatmap-availability-header">
-        <span class="local-datacurso-heatmap-availability-headericon">
-            <i class="fa {{headericon}}" aria-hidden="true"></i>
-        </span>
-        <div class="local-datacurso-heatmap-availability-headertext">
-            <p class="local-datacurso-heatmap-availability-title">{{title}}</p>
-            <p class="local-datacurso-heatmap-availability-subtitle">{{subtitle}}</p>
-        </div>
+<div class="local_datacurso_heatmap-setting_availability" data-region="dchm-availability-card" data-kind="{{kind}}">
+    <div data-region="dchm-availability-mode">
+        {{#select}}{{> core_admin/setting_configselect}}{{/select}}
     </div>
-    <fieldset class="local-datacurso-heatmap-availability-fieldset">
-        <legend class="local-datacurso-heatmap-availability-legend">
-            {{#str}}setting:availability:mode, local_datacurso_heatmap{{/str}}
-        </legend>
-        {{#options}}
-        <label class="local-datacurso-heatmap-availability-option{{#checked}} is-selected{{/checked}}"
-            data-region="dchm-availability-optioncard">
-            <input type="radio" class="local-datacurso-heatmap-availability-radio"
-                name="{{fullname}}[mode]" value="{{mode}}" {{#checked}}checked{{/checked}}>
-            <span class="local-datacurso-heatmap-availability-optionicon" data-tone="{{tone}}">
-                <i class="fa {{icon}}" aria-hidden="true"></i>
-            </span>
-            <span class="local-datacurso-heatmap-availability-optiontext">
-                <span class="local-datacurso-heatmap-availability-optiontitle">{{title}}</span>
-                <span class="local-datacurso-heatmap-availability-optiondesc">{{desc}}</span>
-            </span>
-        </label>
-        {{/options}}
-    </fieldset>
-    <div class="local-datacurso-heatmap-availability-picker" data-region="dchm-availability-picker"
-        {{#pickerhidden}}hidden{{/pickerhidden}}>
-        <label class="local-datacurso-heatmap-availability-pickerlabel" for="{{fullname}}_ids">{{pickerlabel}}</label>
-        <select id="{{fullname}}_ids" class="local-datacurso-heatmap-availability-pickerselect"
-            name="{{fullname}}[ids][]" multiple="multiple"
+    <div class="mt-3" data-region="dchm-availability-picker" {{#pickerhidden}}hidden{{/pickerhidden}}>
+        <label class="d-block" for="{{pickerid}}">{{pickerlabel}}</label>
+        <select id="{{pickerid}}" name="{{pickername}}" multiple="multiple"
             {{#iscourse}}data-requiredcapabilities="" data-exclude="1" data-limittoenrolled="0"
             data-includefrontpage="0" data-onlywithcompletion="0"{{/iscourse}}>
             {{#pickeroptions}}
             <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
             {{/pickeroptions}}
         </select>
-        <p class="local-datacurso-heatmap-availability-pickerhelp">{{pickerhelp}}</p>
+        <p class="form-text text-muted mb-0">{{pickerhelp}}</p>
     </div>
 </div>

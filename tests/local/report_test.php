@@ -27,7 +27,7 @@ namespace local_datacurso_heatmap\local;
 final class report_test extends \advanced_testcase {
     /**
      * {@see population::$cache} is a process-lifetime static cache with no per-test invalidation
-     * (see the matching note in population_test::setUp()); report::get_data() calls
+     * (see the matching note in population_test::setUp()); report::matrix() calls
      * population::trackable_userids() directly, outside any aggregator::run() cycle that would
      * otherwise clear it, so a stale entry from an earlier test can leak in here whenever Moodle's
      * PHPUnit id-reset makes two tests' courses share the same numeric id.
@@ -68,6 +68,8 @@ final class report_test extends \advanced_testcase {
     /**
      * H16: the browser tracker only runs on activity pages, so the course page (cmid 0) is never a
      * map row, a compare row or a finding target, even if old rows for it exist.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_matrix_has_no_course_page_row(): void {
         global $DB;
@@ -92,6 +94,9 @@ final class report_test extends \advanced_testcase {
 
     /**
      * H16/R14: one reach share formula, clamped to 0-100 and 0 without a population.
+     *
+     * Case: MDL-INT-020.
+     * Case: MDL-INT-008.
      */
     public function test_reach_share_is_one_clamped_formula(): void {
         $this->assertSame(75.0, report::reach_share(3, 4));
@@ -101,6 +106,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Date filters use an exclusive end and reject invalid input.
+     *
+     * Case: MDL-UNIT-012.
      */
     public function test_date_filters(): void {
         $this->resetAfterTest();
@@ -115,6 +122,8 @@ final class report_test extends \advanced_testcase {
      * A range longer than $maxdays is CLAMPED to end
      * at the requested "to" date, never rejected with an exception -- the old "reject windows over
      * 365 days" behaviour this replaces.
+     *
+     * Case: MDL-UNIT-012.
      */
     public function test_date_range_over_the_cap_is_clamped_not_rejected(): void {
         $this->resetAfterTest();
@@ -128,6 +137,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * A range within the cap is never clamped.
+     *
+     * Case: MDL-UNIT-012.
      */
     public function test_date_range_within_the_cap_is_not_clamped(): void {
         $this->resetAfterTest();
@@ -139,6 +150,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * An end before the beginning is invalid.
+     *
+     * Case: MDL-UNIT-012.
      */
     public function test_reversed_date_filters(): void {
         $this->resetAfterTest();
@@ -148,164 +161,10 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * Groups from another course can never be used as a filter.
-     */
-    public function test_foreign_course_group_is_rejected(): void {
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $course = $this->getDataGenerator()->create_course();
-        $other = $this->getDataGenerator()->create_course();
-        $group = $this->getDataGenerator()->create_group(['courseid' => $other->id]);
-        $this->expectException(\moodle_exception::class);
-        report::get_data($course, time() - 60, time() + 60, $group->id);
-    }
-
-    /**
-     * Reports isolate courses and keep page metrics separate from modules.
-     */
-    public function test_aggregates_and_course_isolation(): void {
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $course = $this->getDataGenerator()->create_course();
-        $other = $this->getDataGenerator()->create_course();
-        $user = $this->getDataGenerator()->create_user();
-        $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
-        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
-        // Course-page row already carries the max of the two raw scroll samples
-        // (80 and 50) an aggregator merge would have produced; the daily table stores one row per
-        // (course, cm, user, day), not one per raw event.
-        $this->insert_daily($course->id, $user->id, $activity->cmid, 1, 12, 0);
-        $this->insert_daily($course->id, $user->id, 0, 0, 0, 80);
-        $this->insert_daily($other->id, $user->id, 0, 0, 0, 100);
-        $data = report::get_data($course, time() - 60, time() + 60);
-        $this->assertCount(1, $data['modules']);
-        $this->assertSame(1, $data['modules'][0]['clicks']);
-        $this->assertSame(12.0, $data['modules'][0]['seconds']);
-        $this->assertSame(80.0, $data['page']['scroll']);
-        $this->assertArrayNotHasKey('userid', $data['modules'][0]);
-    }
-
-    /**
-     * A course with no daily rows at all (before the first aggregator run) returns zeros.
-     */
-    public function test_no_aggregates_returns_zeroed_data(): void {
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $course = $this->getDataGenerator()->create_course();
-        $data = report::get_data($course, time() - 60, time() + 60);
-        $this->assertSame([], $data['modules']);
-        $this->assertSame(0.0, $data['page']['seconds']);
-    }
-
-    /**
-     * A viewreport holder's own activity is never counted, even if daily rows exist for them.
-     */
-    public function test_viewreport_holder_own_activity_excluded(): void {
-        $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
-        $teacher = $this->getDataGenerator()->create_user();
-        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
-        // A teacher's own course_module_viewed events do land in daily via stage_log (which does
-        // not know about roles); population.php is what excludes them at report-read time.
-        $this->insert_daily($course->id, $teacher->id, 0, 0, 45, 0);
-        $this->setUser($teacher);
-        $data = report::get_data($course, time() - 60, time() + 60);
-        $this->assertSame(0.0, $data['page']['seconds']);
-    }
-
-    /**
-     * A cache hit is reused until the aggregation revision changes.
-     */
-    public function test_cache_invalidates_only_on_aggregation_revision(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $course = $this->getDataGenerator()->create_course();
-        $user = $this->getDataGenerator()->create_user();
-        $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
-        $this->insert_daily($course->id, $user->id, 0, 0, 10, 0);
-        // The cache key includes the range, so the range is frozen once: re-reading time() for
-        // each call made this test fail whenever the clock ticked between two calls.
-        $now = time();
-
-        $first = report::get_data($course, $now - 60, $now + 60);
-        $this->assertSame(10.0, $first['page']['seconds']);
-
-        // Write more data directly (bypassing the aggregator) without bumping aggrevision: the
-        // cached result must still be served unchanged.
-        $DB->set_field(
-            'local_datacurso_heatmap_daily',
-            'seconds',
-            999,
-            ['courseid' => $course->id, 'userid' => $user->id, 'cmid' => 0]
-        );
-        $stale = report::get_data($course, $now - 60, $now + 60);
-        $this->assertSame(10.0, $stale['page']['seconds'], 'unrelated writes must not bust the cache');
-
-        \local_datacurso_heatmap\local\state::increment('aggrevision', 1);
-        $fresh = report::get_data($course, $now - 60, $now + 60);
-        $this->assertSame(999.0, $fresh['page']['seconds'], 'a bumped aggrevision must bust the cache');
-    }
-
-    /**
-     * Separate groups never expose all users to a restricted teacher.
-     */
-    public function test_separate_groups_restrict_teacher(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course(['groupmode' => SEPARATEGROUPS]);
-        $teacher = $this->getDataGenerator()->create_user();
-        $student = $this->getDataGenerator()->create_user();
-        $otherstudent = $this->getDataGenerator()->create_user();
-        $roleid = $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
-        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, $roleid);
-        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
-        $this->getDataGenerator()->enrol_user($otherstudent->id, $course->id, 'student');
-        $context = \context_course::instance($course->id);
-        assign_capability('local/datacurso_heatmap:viewreport', CAP_ALLOW, $roleid, $context->id);
-        assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, $context->id);
-        $first = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
-        $second = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
-        $this->assertTrue($this->getDataGenerator()->create_group_member([
-            'groupid' => $first->id, 'userid' => $teacher->id,
-        ]));
-        $this->assertTrue($this->getDataGenerator()->create_group_member([
-            'groupid' => $first->id, 'userid' => $student->id,
-        ]));
-        $this->assertTrue($this->getDataGenerator()->create_group_member([
-            'groupid' => $second->id, 'userid' => $otherstudent->id,
-        ]));
-        $this->insert_daily($course->id, $student->id, 0, 0, 10, 0);
-        $this->insert_daily($course->id, $otherstudent->id, 0, 0, 50, 0);
-        $this->setUser($teacher);
-        $data = report::get_data($course, time() - 60, time() + 60);
-        $this->assertSame(10.0, $data['page']['seconds']);
-        $this->expectException(\moodle_exception::class);
-        report::get_data($course, time() - 60, time() + 60, $second->id);
-    }
-
-    /**
-     * A restricted teacher without groups gets no rows.
-     */
-    public function test_separate_groups_without_membership_returns_empty(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course(['groupmode' => SEPARATEGROUPS]);
-        $teacher = $this->getDataGenerator()->create_user();
-        $roleid = $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
-        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, $roleid);
-        $context = \context_course::instance($course->id);
-        assign_capability('local/datacurso_heatmap:viewreport', CAP_ALLOW, $roleid, $context->id);
-        assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, $context->id);
-        $this->insert_daily($course->id, $teacher->id, 0, 0, 30, 0);
-        $this->setUser($teacher);
-        $data = report::get_data($course, time() - 60, time() + 60);
-        $this->assertSame(0.0, $data['page']['seconds']);
-        $this->assertSame([], $data['modules']);
-    }
-
-    /**
      * Matrix: separate groups and a cohort filter compose.
+     *
+     * Case: MDL-INT-017.
+     * Case: MDL-INT-008.
      */
     public function test_matrix_group_and_cohort_combined(): void {
         global $DB;
@@ -342,6 +201,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * Matrix never filters by the viewing teacher's own uservisible.
+     *
+     * Case: MDL-INT-020.
      */
     public function test_matrix_includes_hidden_activity_data(): void {
         $this->resetAfterTest();
@@ -359,6 +220,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * A population below the k-anonymity floor is suppressed with a true count, no metrics.
+     *
+     * Case: MDL-INT-021.
      */
     public function test_matrix_suppressed_under_k_anonymity(): void {
         $this->resetAfterTest();
@@ -396,6 +259,8 @@ final class report_test extends \advanced_testcase {
 
     /**
      * An invalid cohort argument is rejected before any query runs.
+     *
+     * Case: MDL-INT-017.
      */
     public function test_matrix_rejects_invalid_cohort(): void {
         $this->resetAfterTest();
@@ -447,41 +312,105 @@ final class report_test extends \advanced_testcase {
     }
 
     /**
-     * Insert a pre-aggregated daily row, as {@see \local_datacurso_heatmap\local\aggregator} would
-     * have merged it, for the report tests.
+     * A book's matrix row carries its figures per chapter (total time, students measured, median
+     * deepest scroll), and the book's own totals still add every chapter up.
      *
-     * @param int $courseid Course ID.
-     * @param int $userid User ID.
-     * @param int $cmid Module ID, or 0 for the course page.
-     * @param int $clicks Click count.
-     * @param int $seconds Summed seconds.
-     * @param int $maxscroll Maximum scroll depth percentage.
-     * @param int $day Day boundary; defaults to today (UTC).
+     * Case: MDL-INT-041.
+     * Case: MDL-INT-060.
      */
-    private function insert_daily(
-        int $courseid,
-        int $userid,
-        int $cmid,
-        int $clicks,
-        int $seconds,
-        int $maxscroll,
-        int $day = 0
-    ): void {
+    public function test_matrix_keeps_book_figures_per_chapter(): void {
         global $DB;
-        $now = time();
-        $DB->insert_record('local_datacurso_heatmap_daily', (object) [
-            'courseid' => $courseid,
-            'cmid' => $cmid,
-            'userid' => $userid,
-            'day' => $day ?: ($now - ($now % DAYSECS)),
-            'clicks' => $clicks,
-            'seconds' => $seconds,
-            'maxscroll' => $maxscroll,
-            'views' => 0,
-            'rageclicks' => 0,
-            'deadclicks' => 0,
-            'timemodified' => $now,
-        ]);
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $book = $this->getDataGenerator()->create_module('book', ['course' => $course->id]);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $first = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $second = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $day = intdiv(time(), DAYSECS) * DAYSECS;
+        $rows = [
+            [$first, $book->cmid, 0, 0, 0, 2],
+            [$first, $book->cmid, 11, 120, 80, 0],
+            [$first, $book->cmid, 12, 60, 40, 0],
+            [$second, $book->cmid, 11, 60, 100, 0],
+            [$second, $page->cmid, 0, 30, 50, 1],
+        ];
+        foreach ($rows as [$student, $cmid, $chapterid, $seconds, $scroll, $views]) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $cmid, 'chapterid' => $chapterid, 'userid' => $student->id,
+                'day' => $day, 'seconds' => $seconds, 'maxscroll' => $scroll, 'views' => $views,
+            ]);
+        }
+
+        $metrics = report::matrix($course, time() - 7 * DAYSECS, time() + DAYSECS)['metrics'];
+
+        $this->assertEquals(240, $metrics[$book->cmid]['seconds']);
+        $this->assertSame(2, $metrics[$book->cmid]['timereach']);
+        $this->assertEquals([
+            11 => ['seconds' => 180.0, 'readers' => 2, 'scroll' => 90.0, 'scrollreach' => 2],
+            12 => ['seconds' => 60.0, 'readers' => 1, 'scroll' => 40.0, 'scrollreach' => 1],
+        ], $metrics[$book->cmid]['chapters']);
+        $this->assertArrayNotHasKey('chapters', $metrics[$page->cmid]);
+    }
+
+    /**
+     * A book's chapter figures follow the map filters: only the period's days, only the selected
+     * group's members and only the selected grade level are counted per chapter.
+     *
+     * Case: MDL-INT-060.
+     */
+    public function test_book_chapter_figures_follow_period_group_and_grade_level(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $book = $generator->create_module('book', ['course' => $course->id]);
+        $high = $generator->create_and_enrol($course, 'student');
+        $risk = $generator->create_and_enrol($course, 'student');
+        $outsider = $generator->create_and_enrol($course, 'student');
+        $group = $generator->create_group(['courseid' => $course->id]);
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $high->id]);
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $risk->id]);
+        $gradeitem = $this->create_course_grade_item($course->id);
+        $this->set_final_grade($gradeitem, $high->id, 90);
+        $this->set_final_grade($gradeitem, $risk->id, 10);
+        $this->set_final_grade($gradeitem, $outsider->id, 10);
+        $today = intdiv(time(), DAYSECS) * DAYSECS;
+        $rows = [
+            [$high, 11, 120, 80, $today],
+            [$risk, 11, 60, 40, $today],
+            [$outsider, 11, 600, 100, $today],
+            // Read twenty days ago: outside a one-week period, inside a thirty-day one.
+            [$high, 12, 30, 50, $today - 20 * DAYSECS],
+        ];
+        foreach ($rows as [$student, $chapterid, $seconds, $scroll, $day]) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $book->cmid, 'chapterid' => $chapterid, 'userid' => $student->id,
+                'day' => $day, 'seconds' => $seconds, 'maxscroll' => $scroll, 'views' => 1,
+            ]);
+        }
+        $end = $today + DAYSECS;
+        $chapters = fn(int $start, int $groupid, string $cohort): array =>
+            report::matrix($course, $start, $end, $groupid, $cohort)['metrics'][$book->cmid]['chapters'];
+
+        $week = $chapters($end - 7 * DAYSECS, 0, 'all');
+        $this->assertSame([11], array_keys($week));
+        $this->assertSame(3, $week[11]['readers']);
+        $month = $chapters($end - 30 * DAYSECS, 0, 'all');
+        $this->assertSame([11, 12], array_keys($month));
+        $this->assertSame(1, $month[12]['readers']);
+
+        $ingroup = $chapters($end - 7 * DAYSECS, (int) $group->id, 'all');
+        $this->assertSame(2, $ingroup[11]['readers']);
+        $this->assertEquals(180.0, $ingroup[11]['seconds']);
+
+        $groupatrisk = $chapters($end - 7 * DAYSECS, (int) $group->id, 'risk');
+        $this->assertEquals(['seconds' => 60.0, 'readers' => 1, 'scroll' => 40.0, 'scrollreach' => 1], $groupatrisk[11]);
+        $coursehigh = $chapters($end - 7 * DAYSECS, 0, 'high');
+        $this->assertEquals(['seconds' => 120.0, 'readers' => 1, 'scroll' => 80.0, 'scrollreach' => 1], $coursehigh[11]);
     }
 
     /**

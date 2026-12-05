@@ -6,10 +6,9 @@ This is a general template, not legal advice. Your institution's legal team or d
 
 When this tracking is active in a course, the system records how you use the course activities. It only runs on an activity's own page, such as a page, a quiz or a forum, and it records:
 
-- how many times you click on the page;
 - how far down the page you scroll, as a percentage;
-- how long the page is open, visible and in use (time stops counting after 30 seconds without activity);
-- if the institution enables it, clicks on things that do not respond, such as plain text or a disabled button. For these, only a general element category is kept, for example "text", "image" or "button".
+- how long the page is open, visible and in use (time stops counting after a period without activity set by the institution, 30 seconds by default);
+- if the institution enables it, clicks on things that look clickable but do not respond, such as a link without a destination or a disabled button, and quick repeated clicks on the same element. For these, only a general element category is kept, for example "link", "image" or "button".
 
 The system also uses the activity views that Moodle already records in its standard log.
 
@@ -19,7 +18,7 @@ What is never recorded:
 - keystrokes, or anything you type;
 - the content of the page.
 
-Nothing is stored on your device. The tracking uses no cookies and no browser storage. The data goes straight to the institution's Moodle server.
+The tracking uses no cookies. If a summary of your visit cannot be sent, for example because the connection dropped, your browser keeps it for up to 7 days and sends it on your next visit; it is removed from your device as soon as the institution's Moodle server stores it.
 
 ## Why it is collected
 
@@ -37,6 +36,7 @@ The system takes no automatic decisions about you. It does not grade you and it 
 - No figure is shown for a group smaller than 5 students (or the minimum your institution configured). In that case the screen shows "fewer than 5 students" instead of a number.
 - Teachers who can see the report may receive a weekly summary with the same kind of group figures, never with student names.
 - The system does not rank or compare students, or teachers, against each other.
+- If your institution turned it on, teachers can ask the site's AI assistant to analyse these course figures. Through this tracking system the assistant receives only figures about the whole class or a group, never your name or any data that identifies you. It is run by an external AI service on behalf of the institution, and it suggests: it takes no decision about you.
 
 ## How long it is kept
 

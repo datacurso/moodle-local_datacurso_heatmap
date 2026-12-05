@@ -1,0 +1,85 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/setting_consent_scope
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Field of the "Where consent is required" setting (classes/admin/setting_consent_scope.php),
+    rendered inside the standard admin row: the core select (whole site or selected courses and
+    categories), then the course and category pickers, shown only for "selected"
+    (data-closedmode names the value that hides them; amd/src/availability_setting.js toggles them).
+    The pickers keep their values while hidden.
+
+    Data attributes required for JS:
+    * data-region="dchm-availability-card", data-kind and data-closedmode on the wrapper.
+    * data-region="dchm-availability-mode" around the select.
+    * data-region="dchm-availability-picker" on the pickers block.
+
+    Context variables required for this template:
+    * fullname string - Setting form name.
+    * select object - Context of core_admin/setting_configselect (id, name, options, readonly).
+    * pickerhidden bool - Whether the pickers start hidden.
+    * courseoptions, categoryoptions array - Each with value, label and selected.
+
+    Example context (json):
+    {
+        "fullname": "s_local_datacurso_heatmap_consentscope",
+        "select": {
+            "id": "id_s_local_datacurso_heatmap_consentscope",
+            "name": "s_local_datacurso_heatmap_consentscope[scope]",
+            "readonly": false,
+            "options": [
+                {"value": "site", "name": "Whole site", "selected": true},
+                {"value": "selected", "name": "Selected courses and categories", "selected": false}
+            ]
+        },
+        "pickerhidden": true,
+        "courseoptions": [{"value": 5, "label": "Course 5", "selected": true}],
+        "categoryoptions": [{"value": 2, "label": "Category 2", "selected": false}]
+    }
+}}
+<div class="local_datacurso_heatmap-setting_consent_scope" data-region="dchm-availability-card" data-kind="consentscope" data-closedmode="site">
+    <div data-region="dchm-availability-mode">
+        {{#select}}{{> core_admin/setting_configselect}}{{/select}}
+    </div>
+    <div class="mt-3" data-region="dchm-availability-picker" {{#pickerhidden}}hidden{{/pickerhidden}}>
+        <div class="mb-3">
+            <label class="d-block" for="{{fullname}}_courseids">
+                {{#str}}setting:consent:scope:courses, local_datacurso_heatmap{{/str}}
+            </label>
+            <select id="{{fullname}}_courseids" name="{{fullname}}[courseids][]" multiple="multiple"
+                data-requiredcapabilities="" data-exclude="1" data-limittoenrolled="0"
+                data-includefrontpage="0" data-onlywithcompletion="0">
+                {{#courseoptions}}
+                <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                {{/courseoptions}}
+            </select>
+        </div>
+        <div>
+            <label class="d-block" for="{{fullname}}_categoryids">
+                {{#str}}setting:consent:scope:categories, local_datacurso_heatmap{{/str}}
+            </label>
+            <select id="{{fullname}}_categoryids" name="{{fullname}}[categoryids][]" multiple="multiple">
+                {{#categoryoptions}}
+                <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                {{/categoryoptions}}
+            </select>
+        </div>
+        <p class="form-text text-muted mb-0">{{#str}}setting:consent:scope:pickerhelp, local_datacurso_heatmap{{/str}}</p>
+    </div>
+</div>

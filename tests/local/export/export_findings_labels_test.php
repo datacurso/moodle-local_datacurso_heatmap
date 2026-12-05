@@ -41,6 +41,11 @@ final class export_findings_labels_test extends \advanced_testcase {
         report::reset_request_cache();
     }
 
+    /**
+     * Findings export uses localized labels and capitalized causes.
+     *
+     * Case: MDL-INT-031.
+     */
     public function test_findings_export_uses_localized_labels_and_capitalized_causes(): void {
         global $DB, $PAGE;
         $this->resetAfterTest();
@@ -90,16 +95,26 @@ final class export_findings_labels_test extends \advanced_testcase {
         $findingssection = $document->sections[0];
         $this->assertSame('findings', $findingssection->key);
 
+        // 3225: six columns, the group title in a new first column "Priority".
+        $this->assertCount(6, $findingssection->columns);
+        $this->assertSame(get_string('export:col:priority', 'local_datacurso_heatmap'), $findingssection->columns[0]['label']);
+        foreach ($findingssection->rows as $row) {
+            $this->assertNotSame('', $row[1]->text, 'no group-title row: every row is a finding');
+            $this->assertFalse($row[0]->bold, 'no bold group-title row');
+        }
+
         $datarow = null;
         foreach ($findingssection->rows as $row) {
-            if ($row[2]->text === 'Actividad fría') {
+            if ($row[3]->text === 'Actividad fría') {
                 $datarow = $row;
                 break;
             }
         }
         $this->assertNotNull($datarow, 'the seeded cold-activity finding must actually appear (sanity check the seed itself)');
 
-        [$severitycell, $typecell, , $textcell, $causescell] = $datarow;
+        [$prioritycell, $severitycell, $typecell, , $textcell, $causescell] = $datarow;
+
+        $this->assertSame(get_string('finding:group:info', 'local_datacurso_heatmap'), $prioritycell->text);
 
         $this->assertNotSame('info', $severitycell->text, 'BUG: the raw severity code leaked into the export');
         $this->assertSame(get_string('finding:severity:info', 'local_datacurso_heatmap'), $severitycell->text);

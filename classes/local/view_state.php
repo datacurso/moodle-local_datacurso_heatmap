@@ -40,7 +40,7 @@ final class view_state {
     public const OWNKEYS = [
         'map' => ['mapfrom', 'mapto', 'mapgroupid', 'mapcohort', 'metric'],
         'cal' => ['calfrom', 'calto', 'calgroupid'],
-        'cmp' => ['cmpfrom', 'cmpto', 'cmpgroupid', 'cmpcohort', 'comparefrom', 'compareto'],
+        'cmp' => ['cmpfrom', 'cmpto', 'cmpgroupid', 'cmpcohort', 'comparefrom', 'compareto', 'cmpcomparepreset'],
         'fnd' => ['fndfrom', 'fndto', 'fndgroupid', 'fndcohort'],
     ];
 
@@ -52,6 +52,7 @@ final class view_state {
         'calfrom' => PARAM_RAW_TRIMMED, 'calto' => PARAM_RAW_TRIMMED, 'calgroupid' => PARAM_INT,
         'cmpfrom' => PARAM_RAW_TRIMMED, 'cmpto' => PARAM_RAW_TRIMMED, 'cmpgroupid' => PARAM_INT,
         'cmpcohort' => PARAM_ALPHA, 'comparefrom' => PARAM_RAW_TRIMMED, 'compareto' => PARAM_RAW_TRIMMED,
+        'cmpcomparepreset' => PARAM_ALPHA,
         'fndfrom' => PARAM_RAW_TRIMMED, 'fndto' => PARAM_RAW_TRIMMED, 'fndgroupid' => PARAM_INT,
         'fndcohort' => PARAM_ALPHA, 'cmpsort' => PARAM_ALPHA,
     ];
@@ -138,7 +139,7 @@ final class view_state {
         $legacycohort = $cohort((string) $get('cohort', 'all'));
 
         // Map and findings default to "since the course started" (max MAX_STANDARD_RANGE_DAYS days)
-        // when the teacher has not picked dates; the Mostrando card says so explicitly.
+        // when the teacher has not picked dates; the "Showing" card says so explicitly.
         $coursedefault = self::course_default($course, report::MAX_STANDARD_RANGE_DAYS);
 
         $tabs = [];
@@ -178,7 +179,8 @@ final class view_state {
             ];
         }
 
-        $compare = self::compare_range(
+        $compare = compare_range::resolve(
+            (string) $get('cmpcomparepreset', ''),
             (string) $get('comparefrom', ''),
             (string) $get('compareto', ''),
             $tabs['compare']['dates']
@@ -211,6 +213,7 @@ final class view_state {
             'cmpfrom' => $cmp['dates']['from'], 'cmpto' => $cmp['dates']['to'],
             'cmpgroupid' => $cmp['group']['groupid'], 'cmpcohort' => $cmp['cohort'],
             'comparefrom' => $this->compare['from'], 'compareto' => $this->compare['to'],
+            'cmpcomparepreset' => $this->compare['preset'],
             'fndfrom' => $fnd['dates']['from'], 'fndto' => $fnd['dates']['to'],
             'fndgroupid' => $fnd['group']['groupid'], 'fndcohort' => $fnd['cohort'],
         ];
@@ -253,7 +256,8 @@ final class view_state {
     /**
      * The compare tab's second ("compare with") range.
      *
-     * @return array{dates: ?array, from: string, to: string, error: string, submitted: bool}
+     * @return array{dates: ?array, from: string, to: string, error: string, submitted: bool, preset: string}
+     *      {@see compare_range::resolve()}.
      */
     public function compare(): array {
         return $this->compare;
@@ -299,44 +303,6 @@ final class view_state {
     }
 
     /**
-     * Resolve the compare-with range (moved verbatim from view.php). A
-     * teacher who never touched the compare inputs gets the previous period of equal length,
-     * never the "choose two ranges" error, which is reserved for a range they actually SUBMITTED.
-     * Overlap with the current period is NOT detected here: {@see report::compare()} validates it
-     * (see {@see tab_data::load()}).
-     *
-     * @param string $comparefrom Submitted "from" ('' when not sent).
-     * @param string $compareto Submitted "to" ('' when not sent).
-     * @param array $cmpdates The compare tab's own resolved current period.
-     * @return array{dates: ?array, from: string, to: string, error: string, submitted: bool}
-     */
-    private static function compare_range(string $comparefrom, string $compareto, array $cmpdates): array {
-        $comparesubmitted = $comparefrom !== '' || $compareto !== '';
-        $comparedates = null;
-        $compareerror = '';
-        if ($comparesubmitted) {
-            try {
-                $comparedates = report::date_filters($comparefrom, $compareto, report::MAX_COMPARE_RANGE_DAYS);
-                $compareto = $comparedates['to'];
-                $comparefrom = $comparedates['from'];
-            } catch (\moodle_exception $exception) {
-                $compareerror = get_string('invalidcomparerange', 'local_datacurso_heatmap');
-            }
-        } else {
-            $comparedates = report::default_compare_range($cmpdates['from'], $cmpdates['to'], report::MAX_COMPARE_RANGE_DAYS);
-            $comparefrom = $comparedates['from'];
-            $compareto = $comparedates['to'];
-        }
-        return [
-            'dates' => $comparedates,
-            'from' => $comparefrom,
-            'to' => $compareto,
-            'error' => $compareerror,
-            'submitted' => $comparesubmitted,
-        ];
-    }
-
-    /**
      * Resolve one tab's own date range from its own GET params, never letting an invalid/expired range
      * fatal the whole page: a secondary tab's malformed or out-of-range from/to
      * degrades to that tab's own default 30-day range, same as {@see report::date_filters('', '')}
@@ -349,12 +315,13 @@ final class view_state {
      * (report::date_filters()'s own "never throw" contract) -- the resolved result's own `clamped`/
      * `requestedfrom`/`maxdays` keys are what
      * {@see \local_datacurso_heatmap\output\filters_context::period_context()} turns into the visible
-     * "Mostrando los últimos N días del rango elegido" notice.
+     * "Showing the last N days of the chosen range" notice.
      *
      * @param string $from Requested "from" date (already defaulted from the legacy param upstream).
      * @param string $to Requested "to" date (already defaulted from the legacy param upstream).
      * @param int $maxdays Longest span (inclusive days) this tab allows.
-     * @return array{dates: array, error: string} {@see report::date_filters()} result plus an error
+     * @return array{dates: array, error: string} {@see report::date_filters()} result (with
+     *              `invalid` set when the request was replaced by the default) plus an error
      *              string (empty when the range was valid).
      */
     private static function dates(string $from, string $to, int $maxdays): array {
@@ -362,7 +329,7 @@ final class view_state {
             return ['dates' => report::date_filters($from, $to, $maxdays), 'error' => ''];
         } catch (\moodle_exception $exception) {
             return [
-                'dates' => report::date_filters('', '', $maxdays),
+                'dates' => report::date_filters('', '', $maxdays) + ['invalid' => true],
                 'error' => get_string('invaliddates', 'local_datacurso_heatmap'),
             ];
         }

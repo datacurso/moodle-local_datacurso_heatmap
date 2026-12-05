@@ -18,10 +18,8 @@ namespace local_datacurso_heatmap\local;
 
 /**
  * Unit tests for {@see snapshot_status_endpoint}:
- * `validate()`'s own input rules, and every documented exception-to-HTTP-status mapping in
- * `error_response()`. ajax/snapshot_status.php itself cannot be bootstrapped inside PHPUnit
- * (AJAX_SCRIPT, same constraint as {@see snapshot_status_guard_test}), which is exactly why this
- * logic lives in its own plain, directly-testable class.
+ * `validate()`'s own input rules, and every documented exception-to-error mapping in
+ * `error_response()` that the get_snapshot_status web service answers with.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -36,16 +34,31 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
 
     // Tests for validate().
 
+    /**
+     * Validate accepts a well formed request.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_validate_accepts_a_well_formed_request(): void {
         $this->expectNotToPerformAssertions();
         snapshot_status_endpoint::validate(['map:7', 'calendar:30'], 0, 0);
     }
 
+    /**
+     * Validate rejects zero keys.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_validate_rejects_zero_keys(): void {
         $this->expectException(\moodle_exception::class);
         snapshot_status_endpoint::validate([], 0, 0);
     }
 
+    /**
+     * Validate rejects more than ten keys.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_validate_rejects_more_than_ten_keys(): void {
         $keys = [];
         for ($i = 0; $i < 11; $i++) {
@@ -67,6 +80,8 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
 
     /**
      * Validation rejects a key outside the established pattern.
+     *
+     * Case: MDL-CTR-002.
      *
      * @dataProvider bad_key_provider
      */
@@ -122,6 +137,11 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->assertSame('sessiontimeout', $body['errorcode']);
     }
 
+    /**
+     * Require login maps to 401.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_require_login_maps_to_401(): void {
         [$status, $body] = snapshot_status_endpoint::error_response(new \require_login_exception('not logged in'));
         $this->assertSame(401, $status);
@@ -131,6 +151,11 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
 
     // Tests for error_response(): 403.
 
+    /**
+     * Required capability maps to 403.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_required_capability_maps_to_403(): void {
         $context = \context_system::instance();
         $exception = new \required_capability_exception($context, 'local/datacurso_heatmap:viewreport', 'nopermissions', 'error');
@@ -140,6 +165,12 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->assertSame('accessdenied', $body['errorcode']);
     }
 
+    /**
+     * Unavailable report maps to 403.
+     *
+     * Case: MDL-CTR-002.
+     * Case: MDL-INT-012.
+     */
     public function test_unavailable_report_maps_to_403(): void {
         $exception = new \moodle_exception('errornotavailable', 'local_datacurso_heatmap');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
@@ -147,6 +178,11 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->assertSame('unavailable', $body['errorcode']);
     }
 
+    /**
+     * Invalid group maps to 403.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_invalid_group_maps_to_403(): void {
         $exception = new \moodle_exception('invalidgroup', 'local_datacurso_heatmap');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
@@ -154,6 +190,11 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->assertSame('invalidgroup', $body['errorcode']);
     }
 
+    /**
+     * Invalid sesskey maps to 403.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_invalid_sesskey_maps_to_403(): void {
         $exception = new \moodle_exception('invalidsesskey', 'error');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
@@ -163,6 +204,11 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
 
     // Tests for error_response(): 400.
 
+    /**
+     * Invalid parameter exception maps to 400.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_invalid_parameter_exception_maps_to_400(): void {
         $exception = new \invalid_parameter_exception('bad param');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
@@ -177,6 +223,11 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
         $this->assertSame('invalidrequest', $body['errorcode']);
     }
 
+    /**
+     * Invalidrequest maps to 400.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_invalidrequest_maps_to_400(): void {
         $exception = new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);
@@ -193,6 +244,11 @@ final class snapshot_status_endpoint_test extends \advanced_testcase {
 
     // Tests for error_response(): 500.
 
+    /**
+     * An unmapped moodle exception falls back to 500.
+     *
+     * Case: MDL-CTR-002.
+     */
     public function test_an_unmapped_moodle_exception_falls_back_to_500(): void {
         $exception = new \moodle_exception('generalexceptionmessage', 'error', '', 'boom');
         [$status, $body] = snapshot_status_endpoint::error_response($exception);

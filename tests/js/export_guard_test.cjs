@@ -15,16 +15,12 @@
    DOM-containment `querySelector`. Mirrors filters_test.cjs's own fixture conventions (plain
    objects, no real DOM). */
 'use strict';
+// Cases: MDL-UNIT-035.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const {createLoader, coreStrStub, langPack} = require('./helpers/amd_module.cjs');
 
-const plugin = path.resolve(__dirname, '..', '..');
-const source = fs.readFileSync(path.join(plugin, 'amd/src/filters.js'), 'utf8');
-const runtime = fs.readFileSync(path.join(plugin, 'amd/build/filters.min.js'), 'utf8');
 
 /**
  * A minimal `<input>` stand-in: `value`/`defaultValue` for the dirty-date check, `tagName` so the
@@ -36,6 +32,19 @@ const runtime = fs.readFileSync(path.join(plugin, 'amd/build/filters.min.js'), '
  */
 function makeDateInput(value, defaultValue) {
     return {tagName: 'INPUT', type: 'date', value, defaultValue};
+}
+
+/**
+ * A minimal named `<select>` stand-in (Group, Grade level, Compare with): its options remember
+ * which one the page was rendered with (`defaultSelected`).
+ *
+ * @param {number} selectedIndex Option chosen now.
+ * @param {number} renderedIndex Option the page was rendered with (server-applied state).
+ * @return {Object} Fake select element.
+ */
+function makeSelect(selectedIndex, renderedIndex) {
+    const options = [0, 1, 2].map(index => ({defaultSelected: index === renderedIndex}));
+    return {tagName: 'SELECT', name: 'mapgroupid', selectedIndex, options};
 }
 
 /**
@@ -82,7 +91,7 @@ function cardFixture(warning) {
  * @param {Object} [options] `{dateInputs, containsActive, id}`.
  * @return {Object} `{form, fire, requestSubmitCalls, submitCalls, warning}`.
  */
-function formFixture({dateInputs = [], containsActive = () => false, id = 'dchm-map-filters-form'} = {}) {
+function formFixture({dateInputs = [], selects = [], containsActive = () => false, id = 'dchm-map-filters-form'} = {}) {
     const listeners = {};
     const requestSubmitCalls = [];
     const submitCalls = [];
@@ -99,6 +108,9 @@ function formFixture({dateInputs = [], containsActive = () => false, id = 'dchm-
         querySelectorAll(selector) {
             if (selector.includes('input[type="date"]')) {
                 return dateInputs;
+            }
+            if (selector.includes('select[name]')) {
+                return selects;
             }
             return [];
         },
@@ -135,41 +147,28 @@ function documentFixture(form, activeElement) {
     };
 }
 
-const loadAmd = document => {
-    let exports;
-    vm.runInNewContext(runtime, {
-        document,
-        CustomEvent: class {
-            constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-        },
-        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
-        // and mutates it, rather than returning it.
-        define(name, dependencies, factory) {
-            assert.equal(name, 'local_datacurso_heatmap/filters');
-            assert.equal(dependencies.length, 1);
-            assert.equal(dependencies[0], 'exports');
-            const exportsobj = {};
-            exports = factory(exportsobj) || exportsobj;
-        },
-    }, {filename: 'filters.min.js'});
-    return exports;
-};
+/** Minimal CustomEvent stand-in: the vm sandbox does not inherit Node's own global one. */
+class CustomEventStub {
+    constructor(type, init) {
+        this.type = type;
+        this.detail = init && init.detail;
+    }
+}
 
-const loadSource = document => {
-    const context = {
-        document,
-        CustomEvent: class {
-            constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-        },
-        console,
-    };
-    vm.createContext(context);
-    vm.runInContext(source.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-    return context.module;
+/**
+ * Load the filters module from its source or its build, with a core/str double.
+ *
+ * @param {Object} document Fake document.
+ * @param {boolean} amd True for the Grunt build, false for the ES source.
+ * @return {Object} The module's exports.
+ */
+const loadModule = (document, amd) => {
+    const stubs = {'core/str': coreStrStub(langPack('en'))};
+    return createLoader({document, CustomEvent: CustomEventStub}, stubs, amd)('local_datacurso_heatmap/filters');
 };
 
 for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
-    const load = document => (amd ? loadAmd(document) : loadSource(document));
+    const load = document => loadModule(document, amd);
 
     test(`${implementation}: a clean click on an export button is never prevented`, () => {
         const {form, fire} = formFixture({dateInputs: [makeDateInput('2026-09-01', '2026-09-01')]});
@@ -277,5 +276,30 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         fire({submitter: fallbackButton, preventDefault() { prevented = true; }});
         assert.equal(prevented, true);
         assert.equal(warning.hidden, false);
+    });
+    test(`${implementation}: an export click with a group or level changed and not applied is blocked (task 3220)`, () => {
+        const {form, fire, warning} = formFixture({
+            dateInputs: [makeDateInput('2026-09-01', '2026-09-01')],
+            selects: [makeSelect(0, 0), makeSelect(2, 1)],
+        });
+        load(documentFixture(form, null)).init();
+
+        let prevented = false;
+        fire({submitter: makeExportButton('xlsx'), preventDefault() { prevented = true; }});
+        assert.equal(prevented, true);
+        assert.equal(warning.hidden, false);
+    });
+
+    test(`${implementation}: selects still on their applied option let the download through`, () => {
+        const {form, fire, warning} = formFixture({
+            dateInputs: [makeDateInput('2026-09-01', '2026-09-01')],
+            selects: [makeSelect(1, 1), makeSelect(0, -1)],
+        });
+        load(documentFixture(form, null)).init();
+
+        let prevented = false;
+        fire({submitter: makeExportButton('pdf'), preventDefault() { prevented = true; }});
+        assert.equal(prevented, false, 'a select rendered without a selected option starts on its first one.');
+        assert.equal(warning.hidden, true);
     });
 }

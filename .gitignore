@@ -3,3 +3,5 @@ node_modules/
 *.swp
 .idea/
 .vscode/
+# PHPUnit configs generated locally by admin/tool/phpunit/cli/util.php --buildcomponentconfigs.
+phpunit.xml

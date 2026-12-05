@@ -44,18 +44,28 @@ final class no_teacher_ranking_test extends \advanced_testcase {
         $root = __DIR__ . '/..';
         return array_merge(
             glob($root . '/classes/local/institutional/*.php'),
-            [$root . '/classes/output/institutional_page.php', $root . '/institutional.php'],
-            glob($root . '/templates/institutional*.mustache')
+            glob($root . '/classes/reportbuilder/local/*/*.php'),
+            [
+                $root . '/classes/output/institutional_page.php',
+                $root . '/classes/output/institutional_cards.php',
+                $root . '/institutional.php',
+            ],
+            glob($root . '/templates/inst*.mustache')
         );
     }
 
     /**
      * Scenario: an rg-equivalent scan over every institutional source and
      * template must find none of the forbidden teacher-identity patterns.
+     *
+     * Case: MDL-INT-057.
      */
     public function test_no_forbidden_pattern_in_institutional_sources(): void {
         $files = $this->institutional_files();
-        $this->assertNotEmpty($files);
+        $this->assertContains(__DIR__ . '/../classes/reportbuilder/local/entities/inst_course.php', $files);
+        $this->assertContains(__DIR__ . '/../templates/inst_status_cell.mustache', $files);
+        // The institutional PDF story names courses: it lives here so this guard covers it.
+        $this->assertContains(__DIR__ . '/../classes/local/institutional/story.php', $files);
         foreach ($files as $file) {
             $source = file_get_contents($file);
             foreach (self::FORBIDDEN as $pattern) {
@@ -86,6 +96,9 @@ final class no_teacher_ranking_test extends \advanced_testcase {
     /**
      * A rendered institutional page never contains a teacher's fullname, even when a distinctively
      * named editingteacher is enrolled in one of the listed courses.
+     *
+     * Case: MDL-INT-057.
+     * Case: MDL-E2E-010.
      */
     public function test_rendered_page_contains_no_teacher_fullname(): void {
         global $PAGE;
@@ -106,8 +119,9 @@ final class no_teacher_ranking_test extends \advanced_testcase {
         rollup::fold_category((int) $category->id, $tz);
         $this->setAdminUser();
 
+        $PAGE->set_url(new \moodle_url('/local/datacurso_heatmap/institutional.php'));
         $data = (new institutional_page(\core_course_category::get((int) $category->id), 2))
-            ->export_for_template($PAGE->get_renderer('core'));
+            ->export_page($PAGE->get_renderer('core'));
         $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
             'local_datacurso_heatmap/institutional',
             $data,

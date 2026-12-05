@@ -26,10 +26,89 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {getRefreshStatus, getSnapshotStatus, requestRefresh} from './local/report/repository';
+
+/**
+ * The groups the page shows, as numbers.
+ *
+ * @param {Object} config Init config.
+ * @return {Array<number>}
+ */
+const pageGroupIds = config => {
+    if (!Array.isArray(config.groupids)) {
+        return [];
+    }
+    return config.groupids.map(groupid => Number(groupid));
+};
+
+/**
+ * Build the "new data" watcher of the refresh control: every `interval` ms it asks the
+ * local_datacurso_heatmap_get_refresh_status web service for the course's data token (the last
+ * aggregation run, the course's last prepared view and the last rebuilt view of the groups the
+ * page shows) and reloads the page as soon as the token differs from the one the page was
+ * rendered with, so the teacher never has to reload by hand. Stops after `maxtries` checks; a
+ * failed check just waits for the next one. A no-op without a page token.
+ *
+ * @param {Object} config Init config: token, groupids, interval, maxtries.
+ * @param {number} courseid Course of the report.
+ * @return {Function} Starts watching; calling it again while watching does nothing.
+ */
+const watchForNewData = (config, courseid) => {
+    let watching = false;
+    return () => {
+        if (watching || !config.token) {
+            return;
+        }
+        watching = true;
+        const interval = config.interval || 15000;
+        const maxtries = config.maxtries || 40;
+        // The groups the page shows: their views are rebuilt on their own, outside the course build.
+        const groupids = pageGroupIds(config);
+        let tries = 0;
+        const check = async() => {
+            tries++;
+            try {
+                const result = await getRefreshStatus(courseid, groupids);
+                if (result && result.token && result.token !== config.token) {
+                    window.location.reload();
+                    return;
+                }
+            } catch (exception) {
+                // A failed check waits for the next one.
+            }
+            if (tries < maxtries) {
+                setTimeout(check, interval);
+            } else {
+                watching = false;
+            }
+        };
+        setTimeout(check, interval);
+    };
+};
+
+/**
+ * The status text of a "Refresh now" answer: queued, wait N seconds, or an error.
+ *
+ * @param {Object} result Answer of the refresh web service.
+ * @param {Object} labels Localized labels.
+ * @return {string}
+ */
+const refreshText = (result, labels) => {
+    if (result && result.queued) {
+        return labels.refreshqueued || '';
+    }
+    if (result && typeof result.retryafter === 'number' && result.retryafter > 0) {
+        const template = labels.refreshthrottled || '%d';
+        return template.replace('%d', String(result.retryafter));
+    }
+    return labels.refresherror || '';
+};
+
 /**
  * Initialise the refresh control.
  *
- * @param {Object} config Localized labels for the refresh control's status text.
+ * @param {Object} config Localized labels for the refresh control's status text, plus the data
+ *      token, groups, interval and maxtries of the "new data" watcher.
  */
 export const init = config => {
     const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
@@ -44,7 +123,19 @@ export const init = config => {
     }
     const status = root.querySelector('[data-region="refresh-status"]');
     const labels = (config && config.labels) || {};
+    const courseid = Number(button.dataset.courseid);
     let busy = false;
+    const watch = watchForNewData(config || {}, courseid);
+    // A view served while its data is updated in the background refreshes itself when it ends.
+    if (root.querySelector('[data-region="freshness-stale"]')) {
+        watch();
+    }
+
+    const showStatus = text => {
+        if (status) {
+            status.textContent = text;
+        }
+    };
 
     button.addEventListener('click', async() => {
         if (busy) {
@@ -53,31 +144,13 @@ export const init = config => {
         busy = true;
         button.disabled = true;
         try {
-            const body = new URLSearchParams({
-                courseid: button.dataset.courseid,
-                sesskey: button.dataset.sesskey,
-            });
-            const response = await fetch(button.dataset.endpoint, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body,
-            });
-            const payload = await response.json();
-            if (response.ok && payload.success && payload.queued) {
-                if (status) {
-                    status.textContent = labels.refreshqueued || '';
-                }
-            } else if (response.status === 429 && typeof payload.retryafter === 'number') {
-                if (status) {
-                    status.textContent = (labels.refreshthrottled || '%d').replace('%d', String(payload.retryafter));
-                }
-            } else if (status) {
-                status.textContent = labels.refresherror || '';
+            const result = await requestRefresh(courseid);
+            showStatus(refreshText(result, labels));
+            if (result && result.queued) {
+                watch();
             }
         } catch (exception) {
-            if (status) {
-                status.textContent = labels.refresherror || '';
-            }
+            showStatus(labels.refresherror || '');
         } finally {
             busy = false;
             button.disabled = false;
@@ -94,16 +167,25 @@ const MAX_BACKOFF_MULTIPLIER = 4;
 /** @var {number} Default cap on CONSECUTIVE transient failures before giving up, independent of maxtries. */
 const DEFAULT_MAX_FAILURES = 6;
 
+/** @var {Array<string>} Error codes of a server-side failure worth retrying (not a refusal). */
+const TRANSIENT_ERRORCODES = ['statusfailed'];
+
 /**
- * Whether an HTTP status looks like a transient server-side problem (a php-fpm restart, a gateway
- * hiccup) rather than a permanent client-side rejection (bad request, denied, not found).
+ * Whether a failed poll is worth retrying: a network error, a response that is not the web
+ * service's own answer (an HTML 502 page from a restarting php-fpm) or an unexpected server error.
+ * A refusal with its own error code (denied, invalid request, unavailable) is permanent.
  *
- * @param {number|undefined} status HTTP status code, when known.
+ * @param {Object|undefined} error What core/ajax rejected with.
  * @return {boolean}
  */
-const isTransientStatus = status => typeof status === 'number' && status >= 500;
+const isTransientFailure = error => {
+    if (!error || typeof error.errorcode !== 'string') {
+        return true;
+    }
+    return TRANSIENT_ERRORCODES.includes(error.errorcode);
+};
 
-/** @var {number} Most keys the status endpoint accepts in one poll (snapshot_status_endpoint::MAX_KEYS). */
+/** @var {number} Most keys the status web service accepts in one poll (snapshot_status_endpoint::MAX_KEYS). */
 const MAX_KEYS_PER_POLL = 10;
 
 /**
@@ -139,31 +221,59 @@ const groupPendingBlocks = blocks => {
 };
 
 /**
+ * Ask once whether a group of pending blocks is ready.
+ *
+ * @param {number} courseid Course of the report.
+ * @param {Object} group Pending group from {@link groupPendingBlocks}.
+ * @return {Promise<{outcome: string, retryafter: number}>} Outcome: ready, wait, permanent or transient.
+ */
+const pollOnce = async(courseid, group) => {
+    try {
+        const result = await getSnapshotStatus(courseid, Number(group.groupid), Number(group.since), group.keys);
+        if (result && result.ready === true) {
+            return {outcome: 'ready', retryafter: 0};
+        }
+        let retryafter = 0;
+        if (result && typeof result.retryafter === 'number' && result.retryafter > 0) {
+            retryafter = result.retryafter;
+        }
+        return {outcome: 'wait', retryafter};
+    } catch (error) {
+        if (isTransientFailure(error)) {
+            return {outcome: 'transient', retryafter: 0};
+        }
+        return {outcome: 'permanent', retryafter: 0};
+    }
+};
+
+/**
  * Poll every "Calculando…" tab block until its
  * snapshot is ready, then reload the page so the tab renders the freshly built data. Each block
  * (`[data-region="snapshot-pending"]`, templates/snapshot_pending.mustache) carries its own
  * group, the page-render timestamp and the full viewkeys it waits for, since every tab has its own
  * filters. Blocks that share a group and render time are polled together, once, with the union of
  * their keys, so a page with several pending tabs makes one request per poll instead of one per
- * tab. The endpoint (ajax/snapshot_status.php) answers exactly {success, ready, retryafter}.
+ * tab. The web service (local_datacurso_heatmap_get_snapshot_status) answers {ready, retryafter}.
  *
  * Three distinct outcomes per poll, never conflated:
- * - A well-formed `{success:true}` answer (ready or not) is the server's own word: honoured as-is,
- *   `retryafter` sets the next delay, and a transient-failure streak is reset.
- * - A PERMANENT failure (4xx / a parseable-but-unsuccessful body) stops polling immediately, same as
- *   before this fix -- retrying an access-denied response would never help.
- * - A TRANSIENT failure (network error, a non-JSON body -- e.g. a php-fpm restart returning an HTML
- *   502 page -- or a 5xx status) backs off (5s -> 10s -> 20s, capped) instead of either hammering the
- *   endpoint or silently spinning forever; too many in a row gives up early, same as maxtries.
+ * - An answer (ready or not) is the server's own word: honoured as-is, `retryafter` sets the next
+ *   delay, and a transient-failure streak is reset.
+ * - A PERMANENT failure (a refusal with its own error code: denied, invalid, unavailable) stops
+ *   polling immediately -- retrying an access-denied response would never help.
+ * - A TRANSIENT failure (network error, a response that is not the web service's answer -- e.g. a
+ *   php-fpm restart returning an HTML 502 page -- or an unexpected server error) backs off
+ *   (5s -> 10s -> 20s, capped) instead of either hammering the server or silently spinning
+ *   forever; too many in a row gives up early, same as maxtries.
  * Either giveUp() path shows the timeout text AND a "Reintentar" button (templates/
  * snapshot_pending.mustache) on every block of the group; any of them restarts polling from scratch.
  *
- * @param {Object} config {endpoint, courseid, sesskey, interval (ms), maxtries, maxfailures, labels: {timeout}}.
+ * @param {Object} config {courseid, interval (ms), maxtries, maxfailures, labels: {timeout}}.
  */
 export const initPending = config => {
-    if (!config || !config.endpoint) {
+    if (!config || !config.courseid) {
         return;
     }
+    const courseid = Number(config.courseid);
     const blocks = Array.from(document.querySelectorAll('[data-region="snapshot-pending"]'))
         .filter(block => !block.dataset.pendingInitialised);
     const interval = config.interval || 5000;
@@ -202,46 +312,10 @@ export const initPending = config => {
 
         const poll = async() => {
             tries++;
+            const {outcome, retryafter} = await pollOnce(courseid, group);
             let delay = interval;
-            let outcome = 'wait';
-            try {
-                const body = new URLSearchParams({
-                    courseid: String(config.courseid),
-                    groupid: group.groupid,
-                    since: group.since,
-                    sesskey: config.sesskey,
-                });
-                group.keys.forEach(key => body.append('keys[]', key));
-                const response = await fetch(config.endpoint, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    body,
-                });
-                let payload;
-                try {
-                    payload = await response.json();
-                } catch (parseerror) {
-                    // A body that is not JSON at all (an HTML error page from a restarting php-fpm,
-                    // or a proxy's own error page): never treat this as a permanent denial.
-                    outcome = 'transient';
-                }
-                if (outcome !== 'transient') {
-                    if (!response.ok) {
-                        outcome = isTransientStatus(response.status) ? 'transient' : 'permanent';
-                    } else if (!payload || payload.success !== true) {
-                        outcome = 'permanent';
-                    } else if (payload.ready === true) {
-                        outcome = 'ready';
-                    } else {
-                        outcome = 'wait';
-                        if (typeof payload.retryafter === 'number' && payload.retryafter > 0) {
-                            delay = payload.retryafter * 1000;
-                        }
-                    }
-                }
-            } catch (exception) {
-                // Network-level failure (offline, DNS, connection reset): also transient.
-                outcome = 'transient';
+            if (retryafter > 0) {
+                delay = retryafter * 1000;
             }
 
             if (outcome === 'ready') {

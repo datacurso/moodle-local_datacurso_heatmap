@@ -93,6 +93,8 @@ final class admin_setting_health_test extends \advanced_testcase {
 
     /**
      * output_html() is the one place that lazily calls health::summary() and renders its result.
+     *
+     * Case: MDL-INT-036.
      */
     public function test_output_html_renders_the_panel(): void {
         $this->resetAfterTest();

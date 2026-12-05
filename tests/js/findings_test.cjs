@@ -1,6 +1,7 @@
 /* Unit tests for finding-card interactivity (every card opens
    a consistent detail drawer, not just the ones naming a real activity). */
 'use strict';
+// Cases: MDL-UNIT-031.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -190,8 +191,21 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
     });
 }
 
-test('the Findings tab badge shows whenever any finding group (trend included) is shown', () => {
-    const report = fs.readFileSync(path.join(plugin, 'templates/report.mustache'), 'utf8');
-    assert.match(report,
-        /\{\{#hasfindingsgroups\}\}<span class="badge badge-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindingsgroups\}\}/);
+test('the Findings tab badge shows only when the period has findings', () => {
+    const tabnav = fs.readFileSync(path.join(plugin, 'templates/report.mustache'), 'utf8');
+    assert.match(tabnav,
+        /\{\{#hasfindings\}\}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindings\}\}/);
+});
+
+test('the Findings tab says there are no findings in its period even when trend cards show', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/findings.mustache'), 'utf8');
+    assert.match(template,
+        /\{\{\^hasfindings\}\}\s*<p class="local-datacurso-heatmap-findings-empty">\{\{#str\}\}finding:empty, local_datacurso_heatmap\{\{\/str\}\}<\/p>\s*\{\{\/hasfindings\}\}/);
+    assert.doesNotMatch(template, /\{\{\^hasfindingsgroups\}\}/);
+});
+
+test('a findings group can say which periods it compares', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/findings.mustache'), 'utf8');
+    assert.match(template,
+        /\{\{#note\}\}<p class="small text-muted" data-region="findings-group-note">\{\{note\}\}<\/p>\{\{\/note\}\}/);
 });

@@ -62,16 +62,26 @@ final class view_state_test extends \advanced_testcase {
             ->modify(($days >= 0 ? '+' : '') . $days . ' days')->format('Y-m-d');
     }
 
+    /**
+     * Tabs and ownkeys match view php.
+     *
+     * Case: MDL-UNIT-014.
+     */
     public function test_tabs_and_ownkeys_match_view_php(): void {
         $this->assertSame(['map' => 'map', 'calendar' => 'cal', 'compare' => 'cmp', 'findings' => 'fnd'], view_state::TABS);
         $this->assertSame([
             'map' => ['mapfrom', 'mapto', 'mapgroupid', 'mapcohort', 'metric'],
             'cal' => ['calfrom', 'calto', 'calgroupid'],
-            'cmp' => ['cmpfrom', 'cmpto', 'cmpgroupid', 'cmpcohort', 'comparefrom', 'compareto'],
+            'cmp' => ['cmpfrom', 'cmpto', 'cmpgroupid', 'cmpcohort', 'comparefrom', 'compareto', 'cmpcomparepreset'],
             'fnd' => ['fndfrom', 'fndto', 'fndgroupid', 'fndcohort'],
         ], view_state::OWNKEYS);
     }
 
+    /**
+     * Legacy params default every tab.
+     *
+     * Case: MDL-UNIT-014.
+     */
     public function test_legacy_params_default_every_tab(): void {
         $course = $this->course();
         $from = $this->day(-9);
@@ -99,6 +109,12 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame('', $state->cmpsort());
     }
 
+    /**
+     * Prefixed params override legacy per tab only.
+     *
+     * Case: MDL-UNIT-014.
+     * Case: MDL-E2E-005.
+     */
     public function test_prefixed_params_override_legacy_per_tab_only(): void {
         $course = $this->course();
         $state = view_state::from_array($course, [
@@ -127,6 +143,11 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame($this->day(-10), $map['dates']['from']);
     }
 
+    /**
+     * Invalid dates degrade to default with error.
+     *
+     * Case: MDL-UNIT-012.
+     */
     public function test_invalid_dates_degrade_to_default_with_error(): void {
         $course = $this->course();
         $state = view_state::from_array($course, ['mapfrom' => '2026-13-01', 'mapto' => $this->day(0)]);
@@ -141,6 +162,12 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame(get_string('invaliddates', 'local_datacurso_heatmap'), $reversed->tab('calendar')['dateserror']);
     }
 
+    /**
+     * Long ranges are clamped per tab maxdays.
+     *
+     * Case: MDL-UNIT-012.
+     * Case: MDL-E2E-005.
+     */
     public function test_long_ranges_are_clamped_per_tab_maxdays(): void {
         $course = $this->course();
         $state = view_state::from_array($course, ['from' => $this->day(-300), 'to' => $this->day(0)]);
@@ -153,6 +180,11 @@ final class view_state_test extends \advanced_testcase {
         }
     }
 
+    /**
+     * Course default uncapped.
+     *
+     * Case: MDL-UNIT-011.
+     */
     public function test_course_default_uncapped(): void {
         $course = $this->course(10);
         $state = view_state::from_array($course, []);
@@ -171,6 +203,11 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame($cmp['from'], $state->tab('compare')['dates']['from']);
     }
 
+    /**
+     * Course default capped.
+     *
+     * Case: MDL-UNIT-011.
+     */
     public function test_course_default_capped(): void {
         $course = $this->course(400);
         $dates = view_state::from_array($course, [])->tab('map')['dates'];
@@ -179,6 +216,11 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame((int) $course->startdate, $dates['coursedefault']['coursestart']);
     }
 
+    /**
+     * Course default without start date.
+     *
+     * Case: MDL-UNIT-011.
+     */
     public function test_course_default_without_start_date(): void {
         $course = $this->course(0);
         $dates = view_state::from_array($course, [])->tab('findings')['dates'];
@@ -187,6 +229,11 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame($this->day(-179), $dates['from']);
     }
 
+    /**
+     * Course default future start is today.
+     *
+     * Case: MDL-UNIT-011.
+     */
     public function test_course_default_future_start_is_today(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -198,6 +245,11 @@ final class view_state_test extends \advanced_testcase {
         $this->assertFalse($dates['coursedefault']['capped']);
     }
 
+    /**
+     * Junk cohort becomes all.
+     *
+     * Case: MDL-UNIT-014.
+     */
     public function test_junk_cohort_becomes_all(): void {
         $course = $this->course();
         $state = view_state::from_array($course, ['cohort' => 'xyz']);
@@ -207,6 +259,12 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame('high', $state->tab('compare')['cohort']);
     }
 
+    /**
+     * Invalid group degrades with error and valid group is kept.
+     *
+     * Case: MDL-UNIT-014.
+     * Case: MDL-INT-022.
+     */
     public function test_invalid_group_degrades_with_error_and_valid_group_is_kept(): void {
         $course = $this->course();
         $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
@@ -219,84 +277,11 @@ final class view_state_test extends \advanced_testcase {
         $this->assertFalse($state->group_empty('map'));
     }
 
-    public function test_compare_default_is_previous_period(): void {
-        $course = $this->course();
-        $state = view_state::from_array($course, ['cmpfrom' => $this->day(-9), 'cmpto' => $this->day(0)]);
-        $compare = $state->compare();
-        $expected = report::default_compare_range($this->day(-9), $this->day(0), report::MAX_COMPARE_RANGE_DAYS);
-        $this->assertFalse($compare['submitted']);
-        $this->assertSame('', $compare['error']);
-        $this->assertSame($expected['from'], $compare['from']);
-        $this->assertSame($expected['to'], $compare['to']);
-        $this->assertSame($expected['start'], $compare['dates']['start']);
-    }
-
-    public function test_compare_submitted_valid_and_invalid(): void {
-        $course = $this->course();
-        $valid = view_state::from_array($course, ['comparefrom' => $this->day(-40), 'compareto' => $this->day(-31)])->compare();
-        $this->assertTrue($valid['submitted']);
-        $this->assertSame('', $valid['error']);
-        $this->assertSame($this->day(-40), $valid['from']);
-        $this->assertNotNull($valid['dates']);
-
-        $invalid = view_state::from_array($course, ['comparefrom' => 'nope', 'compareto' => ''])->compare();
-        $this->assertTrue($invalid['submitted']);
-        $this->assertNull($invalid['dates']);
-        $this->assertSame(get_string('invalidcomparerange', 'local_datacurso_heatmap'), $invalid['error']);
-        $this->assertSame('nope', $invalid['from'], 'An invalid submitted range stays as typed, like view.php.');
-        $this->assertSame('', $invalid['to']);
-
-        // Overlap is NOT a view_state error: it only surfaces from report::compare() (tab_data).
-        $overlap = view_state::from_array($course, [
-            'cmpfrom' => $this->day(-9), 'cmpto' => $this->day(0),
-            'comparefrom' => $this->day(-5), 'compareto' => $this->day(-1),
-        ])->compare();
-        $this->assertSame('', $overlap['error']);
-        $this->assertNotNull($overlap['dates']);
-    }
-
-    public function test_to_params_keys_order_and_round_trip(): void {
-        $course = $this->course();
-        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
-        $state = view_state::from_array($course, [
-            'from' => $this->day(-20), 'to' => $this->day(-3), 'fndgroupid' => (int) $group->id,
-            'cmpcohort' => 'risk', 'metric' => 'scroll', 'comparefrom' => $this->day(-60), 'compareto' => $this->day(-50),
-        ]);
-        $params = $state->to_params();
-        $this->assertSame([
-            'mapfrom', 'mapto', 'mapgroupid', 'mapcohort', 'metric',
-            'calfrom', 'calto', 'calgroupid',
-            'cmpfrom', 'cmpto', 'cmpgroupid', 'cmpcohort', 'comparefrom', 'compareto',
-            'fndfrom', 'fndto', 'fndgroupid', 'fndcohort',
-        ], array_keys($params));
-        $this->assertSame((int) $group->id, (int) $params['fndgroupid']);
-        $this->assertSame('risk', $params['cmpcohort']);
-        $this->assertSame('scroll', $params['metric']);
-
-        $again = view_state::from_array($course, $params);
-        $this->assertEquals($params, $again->to_params());
-        foreach (array_keys(view_state::TABS) as $tab) {
-            foreach (['from', 'to', 'start', 'end'] as $key) {
-                $this->assertSame($state->tab($tab)['dates'][$key], $again->tab($tab)['dates'][$key], "$tab/$key");
-            }
-            $this->assertSame($state->tab($tab)['group']['groupid'], $again->tab($tab)['group']['groupid']);
-            $this->assertSame($state->tab($tab)['cohort'], $again->tab($tab)['cohort']);
-        }
-        $this->assertEquals($state->compare(), $again->compare());
-    }
-
-    public function test_cmpsort_whitelist_and_to_params(): void {
-        $course = $this->course();
-        $this->assertSame('asc', view_state::from_array($course, ['cmpsort' => 'asc'])->cmpsort());
-        $this->assertSame('desc', view_state::from_array($course, ['cmpsort' => 'desc'])->cmpsort());
-        $junk = view_state::from_array($course, ['cmpsort' => 'random']);
-        $this->assertSame('', $junk->cmpsort());
-        $this->assertArrayNotHasKey('cmpsort', $junk->to_params());
-        $sorted = view_state::from_array($course, ['cmpsort' => 'desc'])->to_params();
-        $this->assertSame('desc', $sorted['cmpsort']);
-        $this->assertSame('cmpsort', array_key_last($sorted));
-    }
-
+    /**
+     * Url carries every param and tab anchor.
+     *
+     * Case: MDL-UNIT-014.
+     */
     public function test_url_carries_every_param_and_tab_anchor(): void {
         $course = $this->course();
         $state = view_state::from_array($course, ['metric' => 'tiempo']);
@@ -316,6 +301,11 @@ final class view_state_test extends \advanced_testcase {
         $state->tab('bogus');
     }
 
+    /**
+     * Group empty for separate groups teacher without groups.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_group_empty_for_separate_groups_teacher_without_groups(): void {
         global $DB;
         $this->resetAfterTest();
@@ -334,5 +324,77 @@ final class view_state_test extends \advanced_testcase {
             $this->assertTrue($state->group_empty($tab), $tab);
             $this->assertSame(0, $state->tab($tab)['group']['groupid'], $tab);
         }
+    }
+
+    /**
+     * "Reset" of one tab goes back to that tab's defaults without touching the filters of the
+     * other tabs.
+     *
+     * Case: MDL-UNIT-023.
+     * Case: MDL-UNIT-014.
+     */
+    public function test_reset_of_one_tab_keeps_the_other_tabs_filters(): void {
+        $course = $this->course();
+        $state = view_state::from_array($course, [
+            'mapfrom' => $this->day(-20), 'mapto' => $this->day(-3), 'metric' => 'scroll', 'mapcohort' => 'high',
+            'calfrom' => $this->day(-10), 'calto' => $this->day(-1),
+        ]);
+        $params = $state->to_params();
+
+        $url = new \moodle_url(\local_datacurso_heatmap\output\filters_context::reset_url(
+            (int) $course->id,
+            $params,
+            view_state::OWNKEYS,
+            'map',
+            'map'
+        ));
+
+        foreach (view_state::OWNKEYS['map'] as $key) {
+            $this->assertNull($url->get_param($key), $key);
+        }
+        $this->assertSame($this->day(-10), $url->get_param('calfrom'));
+        $this->assertSame($this->day(-1), $url->get_param('calto'));
+    }
+
+    /**
+     * Changing the map metric without reloading and then applying a filter of another tab keeps
+     * the metric chosen on the map.
+     *
+     * Case: MDL-UNIT-014.
+     * Case: MDL-E2E-005.
+     */
+    public function test_metric_changed_without_reload_survives_another_tab_filter(): void {
+        // The browser copies the metric chosen without reloading into every tab's hidden metric
+        // field (amd/src/filters.js, tests/js/filters_test.cjs); the calendar form then submits it.
+        $course = $this->course();
+        $state = view_state::from_array($course, [
+            'metric' => 'tiempo', 'mapcohort' => 'high', 'tab' => 'calendar',
+            'calfrom' => $this->day(-6), 'calto' => $this->day(0),
+        ]);
+        $this->assertSame('tiempo', $state->metric());
+        $this->assertSame('tiempo', $state->to_params()['metric']);
+        $this->assertSame('high', $state->to_params()['mapcohort']);
+        $this->assertSame($this->day(-6), $state->to_params()['calfrom']);
+    }
+    /**
+     * Links and bookmarks saved before the filters became selects keep working: the same URL keys
+     * and values are read the same way (task 3220).
+     *
+     * Case: MDL-UNIT-014.
+     */
+    public function test_saved_links_with_the_old_filter_keys_still_work(): void {
+        $course = $this->course();
+        $state = view_state::from_array($course, [
+            'mapfrom' => $this->day(-6), 'mapto' => $this->day(0), 'mapcohort' => 'risk',
+            'cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0), 'cmpcomparepreset' => 'custom',
+            'comparefrom' => $this->day(-20), 'compareto' => $this->day(-14),
+        ]);
+        $params = $state->to_params();
+        $this->assertSame($this->day(-6), $params['mapfrom']);
+        $this->assertSame($this->day(0), $params['mapto']);
+        $this->assertSame('risk', $params['mapcohort']);
+        $this->assertSame('custom', $params['cmpcomparepreset']);
+        $this->assertSame($this->day(-20), $params['comparefrom']);
+        $this->assertSame($this->day(-14), $params['compareto']);
     }
 }

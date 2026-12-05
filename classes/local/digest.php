@@ -40,6 +40,13 @@ final class digest {
     /** @var string Plugin component. */
     public const COMPONENT = 'local_datacurso_heatmap';
 
+    /** @var string[] Finding types whose value is a percentage. */
+    private const PERCENT_VALUE_TYPES = [findings::TYPE_COLD_ACTIVITY, findings::TYPE_MATERIAL_SKIPPED,
+        findings::TYPE_SECTION_DROP, findings::TYPE_SHALLOW_READ, findings::TYPE_TREND];
+
+    /** @var string[] Finding types whose baseline is a percentage. */
+    private const PERCENT_BASELINE_TYPES = [findings::TYPE_SECTION_DROP, findings::TYPE_TREND];
+
     /** @var string Message provider name (db/messages.php). */
     public const PROVIDER = 'weeklydigest';
 
@@ -297,9 +304,11 @@ final class digest {
         if (!$user || $user->deleted || $user->suspended || get_user_preferences(self::PREF, null, $user) === $week) {
             return false;
         }
-        $courses = self::courses_for($user);
-        $more = max(0, count($courses) - self::MAX_COURSES);
-        $withfindings = self::courses_with_findings(array_slice($courses, 0, self::MAX_COURSES));
+        // Up to MAX_COURSES of the most recently opened courses that DO have findings, so findings
+        // in older courses are never dropped behind recent courses without any.
+        $withfindings = self::courses_with_findings(self::courses_for($user));
+        $more = max(0, count($withfindings) - self::MAX_COURSES);
+        $withfindings = array_slice($withfindings, 0, self::MAX_COURSES, true);
         if (!$withfindings) {
             return false;
         }
@@ -387,7 +396,7 @@ final class digest {
      *
      * @param \stdClass $user Recipient.
      * @param array $withfindings {@see self::courses_with_findings()} result.
-     * @param int $more Qualifying courses left out by {@see self::MAX_COURSES}.
+     * @param int $more Courses with findings left out by {@see self::MAX_COURSES}.
      * @return \core\message\message
      */
     private static function compose(\stdClass $user, array $withfindings, int $more): \core\message\message {
@@ -452,11 +461,15 @@ final class digest {
      */
     private static function line_args(array $finding, \course_modinfo $modinfo): \stdClass {
         $duration = $finding['type'] === findings::TYPE_COHORT_GAP;
-        return (object) [
-            'name' => self::target_name($finding, $modinfo),
-            'value' => self::format_number((float) $finding['value'], $duration),
-            'baseline' => self::format_number((float) $finding['baseline'], $duration),
-        ];
+        $value = self::format_number((float) $finding['value'], $duration);
+        $baseline = self::format_number((float) $finding['baseline'], $duration);
+        if (in_array($finding['type'], self::PERCENT_VALUE_TYPES, true)) {
+            $value = percent::format((float) $finding['value']);
+        }
+        if (in_array($finding['type'], self::PERCENT_BASELINE_TYPES, true)) {
+            $baseline = percent::format((float) $finding['baseline']);
+        }
+        return (object) ['name' => self::target_name($finding, $modinfo), 'value' => $value, 'baseline' => $baseline];
     }
 
     /**

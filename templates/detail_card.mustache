@@ -1,0 +1,47 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/detail_card
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    One figure of the activity detail panel (templates/detail_panel.mustache): a Boost card with
+    its label, the value, an optional Moodle progress bar and an optional line under it. Rendered
+    by amd/src/local/detail_panel/elements.js through core/templates; every text is escaped.
+
+    Example context (json):
+    {
+        "label": "Reach",
+        "value": "62%",
+        "sub": "13 of 21 students",
+        "hasbar": true,
+        "barpct": 62
+    }
+}}
+<div class="card local-datacurso-heatmap-detail-card" data-region="detail-card">
+    <div class="card-body p-2">
+        <p class="small text-muted mb-1">{{label}}</p>
+        <p class="h5 mb-1">{{value}}</p>
+        {{#hasbar}}
+        <div class="progress local-datacurso-heatmap-detail-progress">
+            <div class="progress-bar" role="progressbar" style="width: {{barpct}}%;" aria-valuenow="{{barpct}}"
+                aria-valuemin="0" aria-valuemax="100" aria-label="{{label}}"></div>
+        </div>
+        {{/hasbar}}
+        {{#sub}}<p class="small text-muted mb-0 mt-1">{{sub}}</p>{{/sub}}
+    </div>
+</div>

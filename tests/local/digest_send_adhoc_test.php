@@ -70,6 +70,9 @@ final class digest_send_adhoc_test extends \advanced_testcase {
 
     /**
      * One teacher in 3 active courses gets exactly 1 message with 3 course blocks and links.
+     *
+     * Case: MDL-INT-035.
+     * Case: MDL-E2E-011.
      */
     public function test_one_message_for_three_courses(): void {
         $this->require_provider();
@@ -105,6 +108,9 @@ final class digest_send_adhoc_test extends \advanced_testcase {
 
     /**
      * A second run in the same week sends nothing: the week marker preference dedupes.
+     *
+     * Case: MDL-INT-035.
+     * Case: MDL-UNIT-038.
      */
     public function test_rerun_same_week_sends_nothing(): void {
         $this->require_provider();
@@ -121,6 +127,9 @@ final class digest_send_adhoc_test extends \advanced_testcase {
 
     /**
      * No findings in any course: no message and no marker.
+     *
+     * Case: MDL-INT-035.
+     * Case: MDL-E2E-011.
      */
     public function test_empty_week_sends_nothing(): void {
         $this->require_provider();
@@ -157,6 +166,9 @@ final class digest_send_adhoc_test extends \advanced_testcase {
 
     /**
      * es and en recipients each get their own language from the same snapshot; cron lang is restored.
+     *
+     * Case: MDL-INT-035.
+     * Case: MDL-E2E-011.
      */
     public function test_each_recipient_gets_own_language(): void {
         $this->require_provider();
@@ -184,10 +196,17 @@ final class digest_send_adhoc_test extends \advanced_testcase {
         $this->assertStringContainsString($esstr, $byuser[(int) $es->id]->fullmessage);
         $this->assertStringNotContainsString($enstr, $byuser[(int) $es->id]->fullmessage);
         $this->assertSame($before, current_language());
+
+        // The period reads as part of the intro sentence in both languages (no "de del ...").
+        $this->assertStringContainsString('hallazgos más relevantes del ', $byuser[(int) $es->id]->fullmessage);
+        $this->assertStringNotContainsString(' de del ', $byuser[(int) $es->id]->fullmessage);
+        $this->assertStringContainsString('most relevant findings from ', $byuser[(int) $en->id]->fullmessage);
     }
 
     /**
      * Dates are rendered in each recipient's own timezone.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_dates_use_recipient_timezone(): void {
         $this->require_provider();
@@ -216,6 +235,8 @@ final class digest_send_adhoc_test extends \advanced_testcase {
 
     /**
      * The adhoc task delegates to send_for() with its custom data, and no-ops when disabled.
+     *
+     * Case: MDL-INT-035.
      */
     public function test_adhoc_task_delegates_and_respects_setting(): void {
         $this->require_provider();

@@ -38,7 +38,13 @@ final class snapshot {
      * @var int Payload format version; part of {@see self::settings_hash()}. Bump it together with
      * {@see report::MATRIX_FORMAT} whenever a persisted payload changes shape.
      */
-    private const FORMAT = 4;
+    private const FORMAT = 5;
+
+    /**
+     * @var int Data revision of a row marked for rebuild: never a real course data revision (they
+     * start at 0 and only grow), so the row is never fresh again until it is rebuilt.
+     */
+    private const STALE_DATAREV = -1;
 
     /** @var int Longest custom-range span (inclusive days) computed inline; longer goes adhoc. */
     public const MAX_INLINE_CUSTOM_DAYS = 31;
@@ -207,15 +213,8 @@ final class snapshot {
         }
 
         global $DB;
-        $timezone = \core_date::get_user_timezone_object();
-        $id = $kind === 'cohortmeta' ? self::NOWINDOW_ID : viewkey::classify($course, $kind, $start, $end, $timezone);
-        $variant = self::variant($kind, $timezone);
-        $fullkey = $kind . ':' . $id;
-        // A full course-wide rebuild only makes sense for the groupid=0 bundle: any other group (or
-        // cohort-filtered variant, never persisted by cron) always queues a single-key rebuild
-        // instead, regardless of whether its id is one of the standard relative ones or a custom
-        // range.
-        $usebundle = $groupid === 0 && !str_starts_with($id, 'c:');
+        ['timezone' => $timezone, 'fullkey' => $fullkey, 'variant' => $variant] = self::key($kind, $course, $start, $end);
+        $usebundle = self::use_bundle($groupid, $fullkey);
 
         $crev = course_revision::get($course->id);
         $settingshash = self::settings_hash();
@@ -235,10 +234,15 @@ final class snapshot {
                 return self::$memo[$memokey] = self::decode($row->payload);
             }
 
-            // STALE: still serve it, labelled with its age, and queue a rebuild.
-            self::$served[$fullkey] = ['builtat' => (int) $row->builtat, 'stale' => true];
-            self::queue_adhoc($course->id, $groupid, $timezone, $usebundle, $fullkey);
-            return self::$memo[$memokey] = self::decode($row->payload);
+            // STALE: still serve it, labelled with its age, and queue a rebuild -- unless it was
+            // built under another minimum group size or other consent settings: its suppression or
+            // its students no longer match the current privacy rules, so it is treated as missing
+            // and never shown.
+            if ($row->settingshash === $settingshash || self::same_privacy_floor($row->payload)) {
+                self::$served[$fullkey] = ['builtat' => (int) $row->builtat, 'stale' => true];
+                self::queue_adhoc($course->id, $groupid, $timezone, $usebundle, $fullkey);
+                return self::$memo[$memokey] = self::decode($row->payload);
+            }
         }
 
         // MISSING.
@@ -277,7 +281,86 @@ final class snapshot {
     }
 
     /**
-     * Poll status for one or more full viewkeys (ajax/snapshot_status.php).
+     * Whether a view has nothing to serve yet: no request memo, no fresh row and no stale row built
+     * under the current privacy rules, so {@see self::fetch()} would have to compute it. Always
+     * false with the layer off, mid-build or inside an inline compute, where fetch() computes
+     * directly anyway. Reads no payload unless the row was built under other settings.
+     *
+     * @param string $kind View kind.
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Group ID; 0 = whole course.
+     * @return bool
+     */
+    public static function missing(string $kind, \stdClass $course, int $start, int $end, int $groupid): bool {
+        if (self::$building || self::$nesting > 0 || !self::available()) {
+            return false;
+        }
+        if (array_key_exists(self::memo_key($kind, (int) $course->id, $start, $end, $groupid), self::$memo)) {
+            return false;
+        }
+        global $DB;
+        ['fullkey' => $fullkey, 'variant' => $variant] = self::key($kind, $course, $start, $end);
+        $conditions = ['courseid' => $course->id, 'groupid' => $groupid, 'viewkey' => $fullkey, 'variant' => $variant];
+        $row = $DB->get_record(self::TABLE, $conditions, 'id, settingshash');
+        if (!$row) {
+            return true;
+        }
+        if ($row->settingshash === self::settings_hash()) {
+            return false;
+        }
+        return !self::same_privacy_floor((string) $DB->get_field(self::TABLE, 'payload', ['id' => $row->id]));
+    }
+
+    /**
+     * Queue the background build of one view without computing anything (dedupe-safe), the same
+     * build {@see self::fetch()} queues for it.
+     *
+     * @param string $kind View kind.
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @param int $groupid Group ID; 0 = whole course.
+     * @return string The view's full viewkey, for the caller's {@see snapshot_pending}.
+     */
+    public static function queue(string $kind, \stdClass $course, int $start, int $end, int $groupid): string {
+        ['timezone' => $timezone, 'fullkey' => $fullkey] = self::key($kind, $course, $start, $end);
+        self::queue_adhoc((int) $course->id, $groupid, $timezone, self::use_bundle($groupid, $fullkey), $fullkey);
+        return $fullkey;
+    }
+
+    /**
+     * The identity of one view in the viewer's timezone: its full viewkey and variant.
+     *
+     * @param string $kind View kind.
+     * @param \stdClass $course Course record.
+     * @param int $start Inclusive Unix timestamp.
+     * @param int $end Exclusive Unix timestamp.
+     * @return array{timezone: \DateTimeZone, fullkey: string, variant: string}
+     */
+    private static function key(string $kind, \stdClass $course, int $start, int $end): array {
+        $timezone = \core_date::get_user_timezone_object();
+        $id = $kind === 'cohortmeta' ? self::NOWINDOW_ID : viewkey::classify($course, $kind, $start, $end, $timezone);
+        return ['timezone' => $timezone, 'fullkey' => $kind . ':' . $id, 'variant' => self::variant($kind, $timezone)];
+    }
+
+    /**
+     * Whether a view is rebuilt with the whole-course bundle. Only a groupid=0 key the bundle actually
+     * builds is: any other group (or cohort-filtered variant, never persisted by cron), a custom range
+     * and a relative id outside the bundle (last90, prev90, ...) always queue a single-key rebuild,
+     * or the requested view would never be built.
+     *
+     * @param int $groupid Group ID.
+     * @param string $fullkey Full viewkey.
+     * @return bool
+     */
+    private static function use_bundle(int $groupid, string $fullkey): bool {
+        return $groupid === 0 && snapshot_builder::bundle_builds($fullkey);
+    }
+
+    /**
+     * Poll status for one or more full viewkeys (the get_snapshot_status web service).
      *
      * fix/pending-inline: a MISSING key (never built at all) gets ONE inline build attempt, right
      * here, before answering not-ready -- reusing the exact same compute_guard-bounded single-key
@@ -491,7 +574,7 @@ final class snapshot {
         array $data
     ): void {
         global $DB;
-        $payload = json_encode(['v' => 1, 'data' => $data], JSON_PRESERVE_ZERO_FRACTION);
+        $payload = self::encode($data);
         if (strlen($payload) > 1024 * 1024) {
             debugging(
                 'local_datacurso_heatmap: refusing to persist an oversized snapshot payload for ' . $fullkey,
@@ -569,6 +652,51 @@ final class snapshot {
     }
 
     /**
+     * Encode data as a persisted payload envelope, recording the privacy rules it was built under
+     * (the minimum group size and the consent fingerprint), so a stale row built under other ones
+     * is never served ({@see self::same_privacy_floor()}). Public: the institutional rollup stores
+     * its category rows with the same envelope.
+     *
+     * @param array $data Data to persist.
+     * @return string
+     */
+    public static function encode(array $data): string {
+        return json_encode(
+            ['v' => 1, 'k' => config::min_cohort_size(), 'c' => consent::fingerprint(), 'data' => $data],
+            JSON_PRESERVE_ZERO_FRACTION
+        );
+    }
+
+    /**
+     * Whether a persisted payload was built under the current privacy rules: the same minimum
+     * group size and the same consent mode, policy and policy version. A payload written before
+     * those rules were recorded in it counts as built under other ones.
+     *
+     * @param string $payload JSON envelope written by {@see self::encode()}.
+     * @return bool
+     */
+    public static function same_privacy_floor(string $payload): bool {
+        $decoded = json_decode($payload, true);
+        return isset($decoded['k']) && (int) $decoded['k'] === config::min_cohort_size()
+            && self::same_consent($payload);
+    }
+
+    /**
+     * Whether a persisted payload was built under the current consent settings (mode, policy and
+     * policy version), so it counts only students the gate still lets in. A payload written before
+     * those settings were recorded in it counts as built under other ones. Public: the
+     * institutional view, which applies the minimum group size again when it renders, checks only
+     * this part.
+     *
+     * @param string $payload JSON envelope written by {@see self::encode()}.
+     * @return bool
+     */
+    public static function same_consent(string $payload): bool {
+        $decoded = json_decode($payload, true);
+        return isset($decoded['c']) && $decoded['c'] === consent::fingerprint();
+    }
+
+    /**
      * Decode a persisted payload back into its data array.
      *
      * @param string $payload JSON envelope written by {@see self::persist()}.
@@ -606,6 +734,34 @@ final class snapshot {
         global $DB;
         $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         course_revision::delete($courseid);
+        self::$memo = [];
+    }
+
+    /**
+     * Mark the prepared views of one group for rebuild, leaving the course's other views alone
+     * (a group membership change). The rows stay servable as stale, exactly like rows whose data
+     * changed: the next view serves them labelled with their age and queues their rebuild.
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID.
+     * @return void
+     */
+    public static function invalidate_group(int $courseid, int $groupid): void {
+        global $DB;
+        $DB->set_field(self::TABLE, 'datarev', self::STALE_DATAREV, ['courseid' => $courseid, 'groupid' => $groupid]);
+        self::$memo = [];
+    }
+
+    /**
+     * Drop the prepared views of a deleted group.
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID.
+     * @return void
+     */
+    public static function purge_group(int $courseid, int $groupid): void {
+        global $DB;
+        $DB->delete_records(self::TABLE, ['courseid' => $courseid, 'groupid' => $groupid]);
         self::$memo = [];
     }
 

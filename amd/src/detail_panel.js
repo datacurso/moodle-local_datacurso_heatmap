@@ -20,127 +20,52 @@
  * "N students have not opened this yet" callout, an optional "Notas altas vs. En riesgo" cohort
  * comparison (two bars), an optional trend section (vs. the previous period) and related findings
  * -- all already resolved server-side into the cm's own `detail` object in the page's JSON island
- * (no extra request), and never links to or acts on the course.
+ * (no extra request). Under the title it shows the activity's section and an "Open activity" link;
+ * only a URL of this site ever becomes that link's href.
+ *
+ * The backdrop is Moodle's own `modal-backdrop fade` (shown with `show`), and the page does not
+ * scroll while the panel is open (a class of this plugin on the body: `modal-open` is not used,
+ * because the follow-up message dialog removes it when it closes).
  *
  * Every value rendered here is set via `textContent` (never `innerHTML` on anything derived from
  * the JSON island's own strings), so an activity/section name or an AI-adjacent string can never
- * inject markup into the page.
+ * inject markup into the page. The panel's own labels come from core/str in the page language
+ * ({@see module:local_datacurso_heatmap/local/detail_panel/strings}); a selection made while they
+ * load is shown as soon as they arrive.
  *
  * @module     local_datacurso_heatmap/detail_panel
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-/**
- * Read and parse the `dchm-data` JSON island, if present and valid.
- *
- * @param {Element} root Report root element.
- * @return {?Object} Parsed data, or null.
- */
-const readIsland = root => {
-    const island = root.querySelector('[data-region="dchm-data"]');
-    if (!island) {
-        return null;
-    }
-    if (island.dchmParsed === undefined) {
-        // Parsed once per page: every module reading the island shares this one result.
-        try {
-            island.dchmParsed = JSON.parse(island.textContent);
-        } catch (exception) {
-            island.dchmParsed = null;
-        }
-    }
-    return island.dchmParsed;
-};
+import {focusableIn, hideSection, readIsland, siteUrl} from 'local_datacurso_heatmap/local/detail_panel/elements';
+import {
+    findSectionById, renderActivityCards, renderChapters, renderCohort, renderFindings, renderSectionCards, renderTrend,
+} from 'local_datacurso_heatmap/local/detail_panel/sections';
+import {fill, loadDetailStrings} from 'local_datacurso_heatmap/local/detail_panel/strings';
 
 /**
- * Elements a focus trap should cycle through, in DOM order. `querySelectorAll` may be absent on a
- * bare test stub, in which case there is nothing to trap focus within and an empty list is
- * returned rather than throwing.
+ * Give a button with a short text its full sentence as accessible name and tooltip, or remove it.
  *
- * @param {Element} panel Detail panel element.
- * @return {Element[]} Focusable descendants, in document order.
+ * @param {Element} button The button.
+ * @param {?string} label The full sentence, or null when the visible text says it all.
  */
-const focusableIn = panel => {
-    if (typeof panel.querySelectorAll !== 'function') {
-        return [];
+const setFullLabel = (button, label) => {
+    if (label) {
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
+    } else {
+        button.removeAttribute('aria-label');
+        button.removeAttribute('title');
     }
-    const selector = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), ' +
-        'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    return Array.from(panel.querySelectorAll(selector));
-};
-
-/**
- * Build one metric-card element (item 3: "Resumen" grid, 2 columns desktop / 1 mobile via CSS).
- *
- * @param {string} label Card label (already localized).
- * @param {string} value Big headline value (already formatted).
- * @param {?string} sub Secondary, smaller line under the value, or null/undefined to skip.
- * @param {?number} barpct A 0-100 bar percentage, or null/undefined for no bar.
- * @return {Element} The card element.
- */
-const buildCard = (label, value, sub, barpct) => {
-    const card = document.createElement('div');
-    card.className = 'local-datacurso-heatmap-detail-card';
-    const labelEl = document.createElement('span');
-    labelEl.className = 'local-datacurso-heatmap-detail-card-label';
-    labelEl.textContent = label;
-    const valueEl = document.createElement('span');
-    valueEl.className = 'local-datacurso-heatmap-detail-card-value';
-    valueEl.textContent = value;
-    card.appendChild(labelEl);
-    card.appendChild(valueEl);
-    if (typeof barpct === 'number') {
-        const bar = document.createElement('span');
-        bar.className = 'local-datacurso-heatmap-detail-bar';
-        const fill = document.createElement('span');
-        fill.className = 'local-datacurso-heatmap-detail-bar-fill';
-        fill.style.width = Math.max(0, Math.min(100, barpct)) + '%';
-        bar.appendChild(fill);
-        card.appendChild(bar);
-    }
-    if (sub) {
-        const subEl = document.createElement('span');
-        subEl.className = 'local-datacurso-heatmap-detail-card-sub';
-        subEl.textContent = sub;
-        card.appendChild(subEl);
-    }
-    return card;
-};
-
-/**
- * Build one labelled cohort bar row (item 3: "Notas altas vs. En riesgo").
- *
- * @param {string} label Row label (already localized).
- * @param {string} value Displayed value text alongside the bar.
- * @param {number} barpct A 0-100 bar percentage.
- * @return {Element} The row element.
- */
-const buildCohortRow = (label, value, barpct) => {
-    const row = document.createElement('div');
-    row.className = 'local-datacurso-heatmap-detail-cohort-row';
-    const labelEl = document.createElement('span');
-    labelEl.className = 'local-datacurso-heatmap-detail-cohort-label';
-    labelEl.textContent = label;
-    const bar = document.createElement('span');
-    bar.className = 'local-datacurso-heatmap-detail-bar';
-    const fill = document.createElement('span');
-    fill.className = 'local-datacurso-heatmap-detail-bar-fill';
-    fill.style.width = Math.max(0, Math.min(100, barpct)) + '%';
-    bar.appendChild(fill);
-    const valueEl = document.createElement('span');
-    valueEl.className = 'local-datacurso-heatmap-detail-cohort-value';
-    valueEl.textContent = value;
-    row.appendChild(labelEl);
-    row.appendChild(bar);
-    row.appendChild(valueEl);
-    return row;
 };
 
 /**
  * Initialise the detail panel.
+ *
+ * @return {Promise<void>} Resolves once the panel's texts are loaded.
  */
-export const init = () => {
+export const init = async() => {
     const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.detailInitialised) {
         return;
@@ -154,8 +79,8 @@ export const init = () => {
     const backdrop = root.querySelector('[data-region="detail-backdrop"]');
     const data = readIsland(root) || {};
     const cmsbyid = new Map((Array.isArray(data.cms) ? data.cms : []).map(cm => [String(cm.cmid), cm]));
-    const nodatalabel = (data.labels && data.labels.nodata) || '—';
-    const strings = data.detailstrings || {};
+    const stringsready = loadDetailStrings();
+    let strings = null;
 
     const icon = panel.querySelector('[data-region="detail-icon"]');
     const title = panel.querySelector('[data-region="detail-title"]');
@@ -167,7 +92,11 @@ export const init = () => {
     const trendbody = panel.querySelector('[data-region="detail-trend-body"]');
     const findingssection = panel.querySelector('[data-region="detail-findings"]');
     const findingslist = panel.querySelector('[data-region="detail-findings-list"]');
-    const closebutton = panel.querySelector('[data-region="detail-close"]');
+    const chapterssection = panel.querySelector('[data-region="detail-chapters"]');
+    const chapterslist = panel.querySelector('[data-region="detail-chapters-list"]');
+    const contextline = panel.querySelector('[data-region="detail-context"]');
+    const sectionlabel = panel.querySelector('[data-region="detail-section"]');
+    const activitylink = panel.querySelector('[data-region="detail-link"]');
     const closeiconbutton = panel.querySelector('[data-region="detail-close-icon"]');
     const intervenesection = panel.querySelector('[data-region="detail-intervene"]');
     const intervenebutton = panel.querySelector('[data-region="detail-intervene-button"]');
@@ -188,33 +117,51 @@ export const init = () => {
         if (panel.classList) {
             panel.classList.toggle('local-datacurso-heatmap-detail-open', open);
         }
+        if (backdrop) {
+            backdrop.hidden = !open;
+            if (backdrop.classList) {
+                backdrop.classList.toggle('show', open);
+            }
+        }
+        const body = document.body;
+        if (body && body.classList) {
+            body.classList.toggle('local-datacurso-heatmap-detail-noscroll', open);
+        }
+    };
+
+    /**
+     * Show the line under the title: the section's name and the "Open activity" link. Only a URL
+     * of this site becomes the link; without a section or a link the line is hidden.
+     *
+     * @param {?string} sectionname The activity's section name, or null in a section's own view.
+     * @param {?string} url The activity's page, or null.
+     */
+    const renderContext = (sectionname, url) => {
+        if (!contextline) {
+            return;
+        }
+        const href = siteUrl(url);
+        if (sectionlabel) {
+            sectionlabel.textContent = sectionname ? fill(strings.insection, sectionname) : '';
+        }
+        if (activitylink) {
+            if (href) {
+                activitylink.setAttribute('href', href);
+            } else {
+                activitylink.removeAttribute('href');
+            }
+            activitylink.hidden = !href;
+        }
+        contextline.hidden = !sectionname && !href;
     };
 
     const close = () => {
         panel.hidden = true;
         setOpenVisual(false);
-        if (backdrop) {
-            backdrop.hidden = true;
-        }
         if (trigger && typeof trigger.focus === 'function') {
             trigger.focus();
         }
         trigger = null;
-    };
-
-    /**
-     * Hide a section and clear its body, the shared shape for every optional section below.
-     *
-     * @param {?Element} section The section element, or null on a bare test stub.
-     * @param {?Element} body The body element to clear, or null.
-     */
-    const hideSection = (section, body) => {
-        if (section) {
-            section.hidden = true;
-        }
-        if (body) {
-            body.innerHTML = '';
-        }
     };
 
     /**
@@ -223,26 +170,21 @@ export const init = () => {
      */
     const finishOpen = () => {
         panel.hidden = false;
-        if (backdrop) {
-            backdrop.hidden = false;
-        }
         setOpenVisual(true);
 
         const focusable = focusableIn(panel);
-        const first = focusable[0] || closeiconbutton || closebutton;
+        const first = focusable[0] || closeiconbutton;
         if (first && typeof first.focus === 'function') {
             first.focus();
         }
     };
 
-    const open = cm => {
-        if (!cm) {
-            return;
-        }
-        trigger = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
-        currentcm = cm;
-        const detail = cm.detail || {};
-
+    /**
+     * Show an activity's name, icon and place in the course.
+     *
+     * @param {Object} cm The activity.
+     */
+    const renderHeading = cm => {
         if (title) {
             title.textContent = cm.name || '';
         }
@@ -254,57 +196,22 @@ export const init = () => {
                 icon.hidden = true;
             }
         }
+        renderContext(cm.sectionname || null, cm.url || null);
+    };
 
-        if (cards) {
-            cards.innerHTML = '';
-            const hasreachdata = typeof detail.reachpct === 'number';
-            cards.appendChild(buildCard(
-                strings.reachlabel || 'Reach',
-                hasreachdata ? detail.reachpct + '%' : nodatalabel,
-                hasreachdata
-                    ? (strings.reachsub || '').replace('{reach}', detail.reachcount)
-                        .replace('{population}', detail.reachpopulation)
-                    : null,
-                hasreachdata ? detail.reachpct : null
-            ));
-            cards.appendChild(buildCard(
-                strings.avgtimelabel || 'Average time',
-                // The card's headline value is the formatted DURATION
-                // only ("23 mins 2 secs"), never the full sentence -- `avgtimetext` (the sentence)
-                // is a different, separate field, not used here.
-                detail.hasavgtimetext ? detail.avgtimeduration : nodatalabel,
-                strings.avgtimesub || null,
-                null
-            ));
-            cards.appendChild(buildCard(
-                strings.scrolllabel || 'Scroll depth',
-                detail.hasscrolldata ? detail.scrollpct + '%' : (strings.scrollnodata || nodatalabel),
-                null,
-                detail.hasscrolldata ? detail.scrollpct : null
-            ));
-            if (detail.hasfrustrationtext) {
-                cards.appendChild(buildCard(
-                    strings.frustrationlabel || 'Frustration',
-                    String(detail.frustrationcount || 0),
-                    detail.frustrationtext,
-                    null
-                ));
-            }
-        }
-
-        if (detail.hasnotyettext && callout) {
-            callout.textContent = detail.notyettext;
-            callout.hidden = false;
-        } else {
-            hideSection(callout, null);
-        }
-
-        // Intervention action: "Enviar mensaje a los N estudiantes que aún no
-        // abren esta actividad" -- only ever shown for a real activity the viewer may intervene
-        // on (`detail.showintervene`, resolved server-side, never inferred here from notyetcount
-        // alone, since capability is not something this module can check on its own).
+    /**
+     * Intervention action: "Send a message to the N students who have not opened this activity
+     * yet" -- only ever shown for a real activity the viewer may intervene on
+     * (`detail.showintervene`, resolved server-side, never inferred here from notyetcount
+     * alone, since capability is not something this module can check on its own).
+     *
+     * @param {Object} detail The activity's detail.
+     */
+    const renderIntervention = detail => {
         if (detail.showintervene && intervenesection && intervenebutton) {
             intervenebutton.textContent = detail.intervenetext || '';
+            // The short text ("Send a message (3 students)") keeps the full sentence as its name.
+            setFullLabel(intervenebutton, detail.intervenelabel);
             // The wait between sends is announced on the button itself.
             intervenebutton.disabled = Boolean(detail.intervenedisabled);
             intervenebutton.hidden = false;
@@ -326,99 +233,45 @@ export const init = () => {
         } else {
             hideSection(intervenehistory, null);
         }
+    };
 
-        if (detail.cohortcompareavailable) {
-            cohortbody.innerHTML = '';
-            cohortbody.appendChild(buildCohortRow(
-                (strings.cohortreachlabel || 'Reach') + ' – ' + (strings.cohorthigh || 'High grades'),
-                detail.highreachpct + '%', detail.highreachpct
-            ));
-            cohortbody.appendChild(buildCohortRow(
-                (strings.cohortreachlabel || 'Reach') + ' – ' + (strings.cohortrisk || 'At risk'),
-                detail.riskreachpct + '%', detail.riskreachpct
-            ));
-            const timeline = document.createElement('p');
-            timeline.className = 'local-datacurso-heatmap-detail-cohort-time';
-            timeline.textContent = detail.cohorttext || '';
-            cohortbody.appendChild(timeline);
-            if (cohortsection) {
-                cohortsection.hidden = false;
-            }
-        } else if (detail.hascohorthiddentext) {
-            cohortbody.innerHTML = '';
-            const note = document.createElement('p');
-            note.className = 'local-datacurso-heatmap-detail-cohort-hidden';
-            note.textContent = detail.cohorthiddentext;
-            cohortbody.appendChild(note);
-            if (cohortsection) {
-                cohortsection.hidden = false;
-            }
+    const open = cm => {
+        if (!cm) {
+            return;
+        }
+        trigger = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
+        currentcm = cm;
+        const detail = cm.detail || {};
+
+        renderHeading(cm);
+
+        if (cards) {
+            renderActivityCards(cards, detail, strings);
+        }
+
+        if (detail.hasnotyettext && callout) {
+            callout.textContent = detail.notyettext;
+            callout.hidden = false;
         } else {
-            hideSection(cohortsection, cohortbody);
+            hideSection(callout, null);
         }
 
-        if (detail.hastrendtext && trendbody) {
-            trendbody.innerHTML = '';
-            const arrow = document.createElement('span');
-            arrow.className = detail.trendpositive
-                ? 'local-datacurso-heatmap-detail-trend-up'
-                : 'local-datacurso-heatmap-detail-trend-down';
-            arrow.setAttribute('aria-hidden', 'true');
-            arrow.textContent = detail.trendpositive ? '↑' : '↓';
-            const text = document.createElement('span');
-            text.textContent = detail.trendtext;
-            trendbody.appendChild(arrow);
-            trendbody.appendChild(text);
-            if (trendsection) {
-                trendsection.hidden = false;
-            }
-        } else {
-            hideSection(trendsection, trendbody);
+        renderIntervention(detail);
+        renderCohort(cohortsection, cohortbody, detail, strings);
+        renderTrend(trendsection, trendbody, detail);
+        let findings = [];
+        if (Array.isArray(detail.findings)) {
+            findings = detail.findings;
         }
-
-        if (findingssection && findingslist) {
-            findingslist.innerHTML = '';
-            const findings = (detail && Array.isArray(detail.findings)) ? detail.findings : [];
-            findings.forEach(text => {
-                const li = document.createElement('li');
-                li.textContent = text;
-                findingslist.appendChild(li);
-            });
-            findingssection.hidden = findings.length === 0;
-        }
+        renderFindings(findingssection, findingslist, findings);
+        renderChapters(chapterssection, chapterslist, detail);
 
         finishOpen();
     };
 
     /**
-     * Find one section (or nested subsection) by id in the JSON island's own `sections` tree
-     * (the exact same server-rendered tree the course map itself is built from, item 3: "from the
-     * page JSON island data already present").
-     *
-     * @param {Array} sections Sections to search (top-level `data.sections`, or a section's own
-     *                         `children` filtered to `issection` entries, when recursing).
-     * @param {string|number} id Section id to find.
-     * @return {?Object} The matching section, or null.
-     */
-    const findSectionById = (sections, id) => {
-        for (const section of (Array.isArray(sections) ? sections : [])) {
-            if (section && String(section.id) === String(id)) {
-                return section;
-            }
-            const nested = (section && Array.isArray(section.children))
-                ? section.children.filter(child => child && child.issection)
-                : [];
-            const found = findSectionById(nested, id);
-            if (found) {
-                return found;
-            }
-        }
-        return null;
-    };
-
-    /**
      * Open a SECTION's own detail view (item 3): section name, one metric card per activity in
-     * the section (reach %, average time -- reusing {@see buildCard()}, same as a single
+     * the section (reach %, average time -- the same card as a single
      * activity's own "Resumen" grid), an "N activities not yet visited" callout, and the ONE
      * finding that was actually clicked (a section can carry more than one finding card, so this
      * never guesses which one the teacher meant). The cohort/trend sections never apply here (a
@@ -441,29 +294,19 @@ export const init = () => {
         if (icon) {
             icon.hidden = true;
         }
+        renderContext(null, null);
 
         const activities = (Array.isArray(section.children) ? section.children : [])
             .filter(child => child && child.iscm)
             .map(child => cmsbyid.get(String(child.cmid)))
             .filter(activity => activity);
         if (cards) {
-            cards.innerHTML = '';
-            activities.forEach(activity => {
-                const activitydetail = activity.detail || {};
-                const hasreachdata = typeof activitydetail.reachpct === 'number';
-                cards.appendChild(buildCard(
-                    activity.name || '',
-                    hasreachdata ? activitydetail.reachpct + '%' : nodatalabel,
-                    activitydetail.hasavgtimetext ? activitydetail.avgtimeduration : null,
-                    hasreachdata ? activitydetail.reachpct : null
-                ));
-            });
+            renderSectionCards(cards, activities, strings);
         }
 
         const notyetcount = activities.filter(activity => (activity.detail || {}).reachcount === 0).length;
         if (notyetcount > 0 && callout) {
-            callout.textContent = (strings.sectionnotyet || '{count} activities have not had any visits yet.')
-                .replace('{count}', String(notyetcount));
+            callout.textContent = fill(strings.sectionnotyet, notyetcount);
             callout.hidden = false;
         } else {
             hideSection(callout, null);
@@ -478,28 +321,38 @@ export const init = () => {
         }
         hideSection(intervenesection, null);
         hideSection(intervenehistory, null);
+        hideSection(chapterssection, chapterslist);
 
-        if (findingssection && findingslist) {
-            findingslist.innerHTML = '';
-            if (findingtext) {
-                const li = document.createElement('li');
-                li.textContent = findingtext;
-                findingslist.appendChild(li);
-            }
-            findingssection.hidden = !findingtext;
+        const findings = [];
+        if (findingtext) {
+            findings.push(findingtext);
         }
+        renderFindings(findingssection, findingslist, findings);
 
         finishOpen();
+    };
+
+    /**
+     * Run an action that shows texts, once the texts are loaded (at once when they already are).
+     *
+     * @param {Function} action The action.
+     * @return {Promise<void>}
+     */
+    const whenReady = async action => {
+        if (!strings) {
+            strings = await stringsready;
+        }
+        action();
     };
 
     root.addEventListener('dchm:select', event => {
         const detail = (event && event.detail) || {};
         const type = detail.type || 'cm';
         if (type === 'section') {
-            openSection(detail.id, detail.text || '');
+            whenReady(() => openSection(detail.id, detail.text || ''));
             return;
         }
-        open(detail.cm);
+        whenReady(() => open(detail.cm));
     });
     if (intervenebutton) {
         intervenebutton.addEventListener('click', () => {
@@ -528,17 +381,16 @@ export const init = () => {
         if (!currentcm || String(currentcm.cmid) !== String(sent.cmid) || !intervenebutton) {
             return;
         }
-        const detail = currentcm.detail || {};
-        detail.intervenedisabled = true;
-        detail.intervenetext = (strings.intervenesent || '')
-            .replace('{count}', String(sent.sent || 0))
-            .replace('{date}', sent.nextallowedtext || '');
-        intervenebutton.textContent = detail.intervenetext;
-        intervenebutton.disabled = true;
+        whenReady(() => {
+            const detail = currentcm.detail || {};
+            detail.intervenedisabled = true;
+            detail.intervenetext = fill(strings.intervenesent, {count: sent.sent || 0, date: sent.nextallowedtext || ''});
+            intervenebutton.textContent = detail.intervenetext;
+            detail.intervenelabel = null;
+            setFullLabel(intervenebutton, null);
+            intervenebutton.disabled = true;
+        });
     });
-    if (closebutton) {
-        closebutton.addEventListener('click', close);
-    }
     if (closeiconbutton) {
         closeiconbutton.addEventListener('click', close);
     }
@@ -580,4 +432,6 @@ export const init = () => {
             first.focus();
         }
     });
+
+    strings = await stringsready;
 };

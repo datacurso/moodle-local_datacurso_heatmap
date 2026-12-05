@@ -98,6 +98,11 @@ final class report_page_builders_test extends \advanced_testcase {
         return [$course, $extra];
     }
 
+    /**
+     * Export for template is the composition of the public builders.
+     *
+     * Case: MDL-INT-054.
+     */
     public function test_export_for_template_is_the_composition_of_the_public_builders(): void {
         [$course, $extra] = $this->fixture();
         $output = $this->renderer();
@@ -149,6 +154,12 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertEqualsCanonicalizing($expectedkeys, array_keys($full));
     }
 
+    /**
+     * Map context carries population and export flags.
+     *
+     * Case: MDL-INT-008.
+     * Case: MDL-INT-054.
+     */
     public function test_map_context_carries_population_and_export_flags(): void {
         [$course, $extra] = $this->fixture();
         $map = (new report_page($course, 'alcance', 'all', 0, $extra))->map_context($this->renderer());
@@ -159,6 +170,12 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertSame('map', $map['mapfilters']['prefix']);
     }
 
+    /**
+     * Map export disabled when pending or noaccess.
+     *
+     * Case: MDL-UNIT-035.
+     * Case: MDL-INT-031.
+     */
     public function test_map_export_disabled_when_pending_or_noaccess(): void {
         [$course, $extra] = $this->fixture();
         $map = (new report_page($course, 'alcance', 'all', 0, ['mapnoaccess' => true] + $extra))->map_context($this->renderer());
@@ -167,6 +184,11 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertSame(0, $map['population']);
     }
 
+    /**
+     * Calendar noaccess is scoped into the calendar object.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_calendar_noaccess_is_scoped_into_the_calendar_object(): void {
         [$course, $extra] = $this->fixture();
         $extra['rawcalendar'] = null;
@@ -177,31 +199,92 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('calnoaccess', $full);
     }
 
-    public function test_findings_badge_counts_trend_only_findings(): void {
+    /**
+     * The findings badge counts only the findings of the chosen period: the before / after trends
+     * compare two other periods, so a period without findings shows no number.
+     *
+     * Case: MDL-UNIT-031.
+     */
+    public function test_findings_badge_counts_only_period_findings(): void {
         [$course, $extra] = $this->fixture();
         $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
             ->findings_context([], $extra['rawtrendfindings'], get_fast_modinfo($course));
-        $this->assertSame(1, $findings['findingscount']);
-        $this->assertSame(
-            $findings['findingscount'],
-            array_sum(array_column($findings['findingsgroups'], 'count'))
-        );
+        $this->assertSame(0, $findings['findingscount']);
+        $this->assertFalse($findings['hasfindings']);
+        $this->assertTrue($findings['hasfindingsgroups'], 'the trend cards are still shown');
     }
 
+    /**
+     * Findings context groups by severity.
+     *
+     * Case: MDL-UNIT-031.
+     */
     public function test_findings_context_groups_by_severity(): void {
         [$course, $extra] = $this->fixture();
         $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
             ->findings_context($extra['rawfindings'], $extra['rawtrendfindings'], get_fast_modinfo($course));
-        // The tab badge counts every finding the tab shows: one severity card plus one trend card.
-        $this->assertSame(2, $findings['findingscount']);
+        // The tab badge counts the period's findings only, never the before / after trend card.
+        $this->assertSame(1, $findings['findingscount']);
         $this->assertTrue($findings['hasfindings']);
         $this->assertTrue($findings['hastrendfindings']);
         $this->assertSame(['warn', 'trend'], array_column($findings['findingsgroups'], 'key'));
         $this->assertTrue($findings['hasfindingsgroups']);
     }
 
+    /**
+     * The before / after trend group says it compares the Before / after tab's periods, not the
+     * findings period; the severity groups carry no note.
+     *
+     * Case: MDL-UNIT-031.
+     */
+    public function test_trend_group_notes_it_follows_the_compare_periods(): void {
+        [$course, $extra] = $this->fixture();
+        $findings = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->findings_context($extra['rawfindings'], $extra['rawtrendfindings'], get_fast_modinfo($course));
+        $notes = array_column($findings['findingsgroups'], 'note', 'key');
+        $this->assertSame(get_string('finding:trendnote', 'local_datacurso_heatmap'), $notes['trend']);
+        $this->assertSame('', $notes['warn']);
+    }
+
+    /**
+     * Compare context null when not requested.
+     *
+     * Case: MDL-UNIT-013.
+     */
     public function test_compare_context_null_when_not_requested(): void {
         [$course, $extra] = $this->fixture();
         $this->assertNull((new report_page($course, 'alcance', 'all', 0, $extra))->compare_context(null));
+    }
+
+    /**
+     * The course story of every tab's download menu posts the map's filter form and follows the
+     * map's disabled state (task 3219).
+     *
+     * Case: MDL-UNIT-035.
+     */
+    public function test_story_context_uses_the_map_form_and_state(): void {
+        [$course, $extra] = $this->fixture();
+        $extra['mapfilters']['formid'] = 'dchm-map-filters-form';
+
+        $map = (new report_page($course, 'alcance', 'all', 0, $extra))->map_context($this->renderer());
+        $this->assertSame(['formid' => 'dchm-map-filters-form', 'disabled' => false], $map['story']);
+
+        $map = (new report_page($course, 'alcance', 'all', 0, ['mapnoaccess' => true] + $extra))->map_context($this->renderer());
+        $this->assertSame(['formid' => 'dchm-map-filters-form', 'disabled' => true], $map['story']);
+
+        $full = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->renderer());
+        $this->assertSame($full['mapfilters']['formid'], $full['story']['formid']);
+    }
+
+    /**
+     * Without the map's filters (no map form on the page) there is no course story entry.
+     *
+     * Case: MDL-UNIT-035.
+     */
+    public function test_story_context_absent_without_map_filters(): void {
+        [$course, $extra] = $this->fixture();
+        unset($extra['mapfilters']);
+        $map = (new report_page($course, 'alcance', 'all', 0, $extra))->map_context($this->renderer());
+        $this->assertArrayNotHasKey('story', $map);
     }
 }

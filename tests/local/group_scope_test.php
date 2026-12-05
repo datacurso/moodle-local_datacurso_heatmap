@@ -21,7 +21,7 @@ use local_datacurso_heatmap\output\report_page;
 /**
  * Security regression (report-export change, spec "Separate-groups teacher with no groups gets no
  * data, never whole-course"): {@see report::group_filter()} resolves such a teacher to groupid 0
- * with `empty` set, and only {@see report::get_data()} honoured that flag -- every other data path
+ * with `empty` set, and only the former `report::get_data()` honoured that flag -- every other data path
  * (matrix, calendar, compare, findings, cohorts) read groupid 0 as "whole course" and leaked
  * course-wide aggregates. Primary guard: {@see view_state::group_empty()} (nothing is fetched).
  * Defensive guard: {@see report::require_group_scope()} inside every primitive.
@@ -117,6 +117,11 @@ final class group_scope_test extends \advanced_testcase {
         $this->fail($label . ' returned data instead of throwing errornogroupaccess: ' . json_encode($result));
     }
 
+    /**
+     * Restricted teacher without groups never gets whole course matrix.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_restricted_teacher_without_groups_never_gets_whole_course_matrix(): void {
         $this->setUser($this->teacher);
         [$start, $end] = $this->window();
@@ -134,6 +139,11 @@ final class group_scope_test extends \advanced_testcase {
         );
     }
 
+    /**
+     * Restricted teacher without groups never gets calendar findings or cohorts.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_restricted_teacher_without_groups_never_gets_calendar_findings_or_cohorts(): void {
         $this->setUser($this->teacher);
         [$start, $end] = $this->window();
@@ -154,6 +164,11 @@ final class group_scope_test extends \advanced_testcase {
         $this->assert_no_group_access(fn() => cohorts::compute((int) $this->course->id, 0), 'cohorts::compute');
     }
 
+    /**
+     * Restricted teacher cannot read a group they do not belong to.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_restricted_teacher_cannot_read_a_group_they_do_not_belong_to(): void {
         $this->setUser($this->teacher);
         [$start, $end] = $this->window();
@@ -174,6 +189,11 @@ final class group_scope_test extends \advanced_testcase {
         $this->assert_no_group_access(fn() => findings::compute($this->course, $start, $end, 0), 'legacy findings');
     }
 
+    /**
+     * View state and tab data fetch nothing.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_view_state_and_tab_data_fetch_nothing(): void {
         $this->setUser($this->teacher);
         $state = view_state::from_array($this->course, []);
@@ -194,6 +214,11 @@ final class group_scope_test extends \advanced_testcase {
         $this->assertSame([], $findings['trend']);
     }
 
+    /**
+     * Map context shows noaccess with zero population.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_map_context_shows_noaccess_with_zero_population(): void {
         global $PAGE;
         $this->setUser($this->teacher);
@@ -224,6 +249,11 @@ final class group_scope_test extends \advanced_testcase {
         );
     }
 
+    /**
+     * Editing teacher control sees all six.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_editing_teacher_control_sees_all_six(): void {
         $this->setUser($this->editor);
         [$start, $end] = $this->window();
@@ -236,6 +266,11 @@ final class group_scope_test extends \advanced_testcase {
         $this->assertSame(3, $groupmatrix['population']);
     }
 
+    /**
+     * Group member teacher sees only their group.
+     *
+     * Case: MDL-INT-022.
+     */
     public function test_group_member_teacher_sees_only_their_group(): void {
         $this->getDataGenerator()->create_group_member(['groupid' => $this->group->id, 'userid' => $this->teacher->id]);
         report::reset_request_cache();
@@ -265,5 +300,40 @@ final class group_scope_test extends \advanced_testcase {
         $this->assertSame(6, $bundle['all']['population']);
         $this->assertArrayHasKey('available', $grid);
         $this->assertArrayHasKey('available', $meta);
+    }
+
+    /**
+     * In visible groups a teacher who belongs to no group still chooses any group and the whole
+     * course, and the group selector only has groups in a course that has them.
+     *
+     * Case: MDL-INT-022.
+     */
+    public function test_visible_groups_offer_every_group_and_no_groups_offer_none(): void {
+        $generator = $this->getDataGenerator();
+        $visible = $generator->create_course(['groupmode' => VISIBLEGROUPS, 'groupmodeforce' => 1]);
+        $groupa = $generator->create_group(['courseid' => $visible->id]);
+        $groupb = $generator->create_group(['courseid' => $visible->id]);
+        $nogroups = $generator->create_course();
+        $teacher = $generator->create_user();
+        $generator->enrol_user($teacher->id, $visible->id, 'teacher');
+        $generator->enrol_user($teacher->id, $nogroups->id, 'teacher');
+        $this->setUser($teacher);
+
+        $filter = report::group_filter($visible, 0);
+        $this->assertFalse($filter['restricted']);
+        $this->assertEqualsCanonicalizing(
+            [(int) $groupa->id, (int) $groupb->id],
+            array_map('intval', array_keys($filter['groups']))
+        );
+        $options = \local_datacurso_heatmap\output\filters_context::group_options($filter, \context_course::instance($visible->id));
+        $this->assertTrue($options['hasgroups']);
+        $this->assertSame(0, $options['options'][0]['value'], 'the whole course is offered');
+        $this->assertSame((int) $groupb->id, (int) report::group_filter($visible, (int) $groupb->id)['groupid']);
+
+        $options = \local_datacurso_heatmap\output\filters_context::group_options(
+            report::group_filter($nogroups, 0),
+            \context_course::instance($nogroups->id)
+        );
+        $this->assertFalse($options['hasgroups']);
     }
 }

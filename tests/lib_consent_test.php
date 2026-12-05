@@ -40,15 +40,13 @@ final class lib_consent_test extends \advanced_testcase {
     }
 
     /**
-     * Queued AMD module names (see lib_test::queued_amd_modules()).
+     * Queued AMD module names, read from the page footer JavaScript the public API renders.
      *
      * @param \page_requirements_manager $requires Requirements manager.
      * @return string[]
      */
     private function queued(\page_requirements_manager $requires): array {
-        $property = new \ReflectionProperty(\page_requirements_manager::class, 'amdjscode');
-        $property->setAccessible(true);
-        preg_match_all('/require\(\[\'([^\']+)\'\]/', implode("\n", (array) $property->getValue($requires)), $matches);
+        preg_match_all('/require\(\[\'([^\']+)\'\]/', $requires->get_end_code(), $matches);
         return $matches[1];
     }
 
@@ -91,6 +89,9 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Required mode, declined: not injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
      */
     public function test_required_declined_not_injected(): void {
         $this->assertFalse($this->injected('required', false));
@@ -98,6 +99,9 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Required mode, never answered: not injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
      */
     public function test_required_unanswered_not_injected(): void {
         $this->assertFalse($this->injected('required', null));
@@ -105,6 +109,9 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Required mode, accepted: injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
      */
     public function test_required_accepted_injected(): void {
         $this->assertTrue($this->injected('required', true));
@@ -112,6 +119,9 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Objection mode, never answered: injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
      */
     public function test_objection_unanswered_injected(): void {
         $this->assertTrue($this->injected('objection', null));
@@ -119,8 +129,48 @@ final class lib_consent_test extends \advanced_testcase {
 
     /**
      * Objection mode, declined: not injected.
+     *
+     * Case: MDL-UNIT-010.
+     * Case: MDL-INT-013.
+     * Case: MDL-INT-007.
      */
     public function test_objection_declined_not_injected(): void {
         $this->assertFalse($this->injected('objection', false));
+    }
+
+    /**
+     * Consent limited to one course: a student who never answered gets no tracker there and gets
+     * it in another course.
+     *
+     * @return void
+     */
+    public function test_selected_scope_injects_only_outside_the_selection(): void {
+        global $PAGE, $COURSE;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $inside = $generator->create_course();
+        $outside = $generator->create_course();
+        $student = $generator->create_user();
+        $version = $this->create_consent_policy();
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $inside->id]);
+
+        $results = [];
+        foreach (['inside' => $inside, 'outside' => $outside] as $label => $course) {
+            $pagemod = $generator->create_module('page', ['course' => $course->id]);
+            $generator->enrol_user($student->id, $course->id, 'student');
+            $this->setUser($student);
+            $cm = get_fast_modinfo($course)->get_cm($pagemod->cmid);
+            $PAGE = new \moodle_page();
+            $PAGE->set_context(\context_module::instance($cm->id));
+            $PAGE->set_pagelayout('incourse');
+            $PAGE->set_pagetype('mod-page-view');
+            $PAGE->set_cm($cm, $course);
+            $COURSE = $course;
+            local_datacurso_heatmap_inject_tracker();
+            $results[$label] = in_array('local_datacurso_heatmap/tracker', $this->queued($PAGE->requires), true);
+        }
+
+        $this->assertSame(['inside' => false, 'outside' => true], $results);
     }
 }

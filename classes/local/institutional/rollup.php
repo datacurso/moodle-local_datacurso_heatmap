@@ -177,6 +177,11 @@ final class rollup {
         $bycourse = [];
         $recordset = $DB->get_recordset_sql($sql, $params);
         foreach ($recordset as $row) {
+            // A row built under other consent settings is left out: the course is then counted by its
+            // cheap status only, never by numbers that may include students the gate leaves out.
+            if (!snapshot::same_consent($row->payload)) {
+                continue;
+            }
             $bycourse[(int) $row->courseid][substr($row->viewkey, 5)] = json_decode($row->payload, true)['data'] ?? [];
         }
         $recordset->close();
@@ -197,10 +202,13 @@ final class rollup {
             '',
             'id, category, visible, startdate, enddate'
         );
-        foreach (array_diff_key($courses, $bycourse) as $course) {
+        $uncomputed = array_diff_key($courses, $bycourse);
+        // Whether a course has students does not depend on the window: one query for all of them.
+        $withstudents = course_stats::with_students($uncomputed);
+        foreach ($uncomputed as $course) {
             $sums = self::add($sums, self::course_sums(
-                course_stats::quick_payload($course, viewkey::window($course, 'last30', $tz)),
-                course_stats::quick_payload($course, viewkey::window($course, 'prev30', $tz))
+                course_stats::quick_payload($course, viewkey::window($course, 'last30', $tz), $withstudents),
+                course_stats::quick_payload($course, viewkey::window($course, 'prev30', $tz), $withstudents)
             ));
         }
         $window = viewkey::window((object) ['startdate' => 0], self::VIEWKEY, $tz);
@@ -213,13 +221,23 @@ final class rollup {
      * @param \core_course_category $category Category (the top-level one, id 0, for the site).
      * @param int $userid Viewer.
      * @return ?array Null when the category has no rollup yet (the page shows pending), otherwise
-     *      {total, own, children: [{id, name, sums}], builtat}.
+     *      {total, own, children: [{id, name, sums}], builtat, categoryids}; `categoryids` are the
+     *      permitted categories of the subtree (0 for the site row), the only ones whose courses
+     *      the viewer may see.
      */
     public static function subtree(\core_course_category $category, int $userid): ?array {
         $rows = self::subtree_rows((int) $category->id);
         $rootid = (int) $category->id;
         if (!$rows || ($rootid && !isset($rows[$rootid]))) {
             return null;
+        }
+        // Rows built under other consent settings are never shown, not even while they are rebuilt:
+        // the whole subtree is treated as missing (the minimum group size is applied again at
+        // render time).
+        foreach ($rows as $row) {
+            if (!snapshot::same_consent($row->payload)) {
+                return null;
+            }
         }
         // Categoryid 0 (the front page course's pseudo-category) has no course_categories row, so
         // context_coursecat::instance(0) would throw; the site-wide row is checked at the system
@@ -240,6 +258,7 @@ final class rollup {
             'own' => isset($permitted[$rootid]) ? $permitted[$rootid]->data : null,
             'children' => self::children($rootid, $permitted),
             'builtat' => $builtat,
+            'categoryids' => array_map('intval', array_keys($permitted)),
         ];
     }
 
@@ -323,7 +342,8 @@ final class rollup {
     }
 
     /**
-     * The matched-set trend (last minus prev), or null when either side is under k.
+     * The matched-set trend (last minus prev) with both values of the matched set, or null when
+     * either side is under k.
      *
      * @param array $matched {last, prev} matched sides.
      * @param int $k k floor.
@@ -335,12 +355,24 @@ final class rollup {
         if ($last['n'] < 1 || $last['pop'] < $k || $prev['pop'] < $k) {
             return null;
         }
+        $participationlast = self::pct($last['active'], $last['pop']);
+        $participationprev = self::pct($prev['active'], $prev['pop']);
+        $meanreachlast = round($last['reachsum'] / $last['n'], 1);
+        $meanreachprev = round($prev['reachsum'] / $prev['n'], 1);
         return [
-            'participation' => round(self::pct($last['active'], $last['pop']) - self::pct($prev['active'], $prev['pop']), 1),
+            'participation' => round($participationlast - $participationprev, 1),
             'meanreach' => round($last['reachsum'] / $last['n'] - $prev['reachsum'] / $prev['n'], 1),
             'noactivity' => (int) ($last['noactivity'] - $prev['noactivity']),
             'cold' => (int) ($last['cold'] - $prev['cold']),
             'courses' => (int) $last['n'],
+            'participationlast' => $participationlast,
+            'participationprev' => $participationprev,
+            'meanreachlast' => $meanreachlast,
+            'meanreachprev' => $meanreachprev,
+            'noactivitylast' => (int) $last['noactivity'],
+            'noactivityprev' => (int) $prev['noactivity'],
+            'coldlast' => (int) $last['cold'],
+            'coldprev' => (int) $prev['cold'],
         ];
     }
 
@@ -460,7 +492,7 @@ final class rollup {
         $record = (object) ($conditions + [
             'windowstart' => $window['start'], 'windowend' => $window['end'],
             'settingshash' => snapshot::settings_hash(),
-            'payload' => json_encode(['v' => 1, 'data' => $sums], JSON_PRESERVE_ZERO_FRACTION),
+            'payload' => snapshot::encode($sums),
             'builtat' => time(),
         ]);
         $existing = $DB->get_record(self::TABLE, $conditions, 'id');

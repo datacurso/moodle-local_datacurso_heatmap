@@ -63,6 +63,9 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * Switch off: same population as before, zero excluded.
+     *
+     * Case: MDL-INT-008.
+     * Case: MDL-INT-013.
      */
     public function test_off_unchanged(): void {
         $this->resetAfterTest();
@@ -77,6 +80,9 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * Required mode: only acceptors count, the rest are reported as excluded.
+     *
+     * Case: MDL-INT-008.
+     * Case: MDL-INT-013.
      */
     public function test_required_mode_excludes_and_counts(): void {
         $this->resetAfterTest();
@@ -92,7 +98,32 @@ final class population_consent_test extends \advanced_testcase {
     }
 
     /**
+     * Consent limited to another course: nobody is left out here and every student counts.
+     *
+     * @return void
+     */
+    public function test_out_of_scope_course_excludes_nobody(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $selected = $this->getDataGenerator()->create_course();
+        $ids = $this->students($course, 3);
+        $this->students($selected, 2);
+        $version = $this->create_consent_policy();
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $this->set_consent_scope('selected', [(int) $selected->id]);
+
+        $trackable = population::trackable_userids((int) $course->id);
+        sort($trackable);
+        $this->assertSame($ids, $trackable);
+        $this->assertSame(0, population::excluded_count((int) $course->id));
+        $this->assertSame([], population::trackable_userids((int) $selected->id));
+        $this->assertSame(2, population::excluded_count((int) $selected->id));
+    }
+
+    /**
      * Objection mode: only decliners are excluded.
+     *
+     * Case: MDL-INT-013.
      */
     public function test_objection_mode(): void {
         $this->resetAfterTest();
@@ -110,6 +141,8 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * A viewreport holder is never counted as "excluded for privacy" (they were never tracked).
+     *
+     * Case: MDL-INT-008.
      */
     public function test_viewreport_holder_not_counted(): void {
         global $DB;
@@ -131,6 +164,8 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * Group scope: excluded count is per group.
+     *
+     * Case: MDL-INT-008.
      */
     public function test_group_scope(): void {
         $this->resetAfterTest();
@@ -150,6 +185,8 @@ final class population_consent_test extends \advanced_testcase {
 
     /**
      * k-anonymity: consent exclusion pushes a cohort under the floor and it is suppressed.
+     *
+     * Case: MDL-INT-050.
      */
     public function test_consent_exclusion_triggers_k_anonymity(): void {
         global $CFG;

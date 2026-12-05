@@ -16,30 +16,41 @@
 }}
 {{!
     @template local_datacurso_heatmap/detail_panel
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
     Empty shell for the activity detail panel. amd/src/detail_panel.js fills it from the data
-    already on the page, without another request: summary cards, the number of students who have
-    not opened the activity, the high grades vs. at risk comparison, the trend and related
-    findings. Nothing in the panel links to the course.
+    already on the page, without another request: summary cards (templates/detail_card.mustache),
+    the number of students who have
+    not opened the activity, the high grades vs. at risk comparison, the trend, a book's chapters
+    and related findings. Under the title, the activity's section and an "Open activity" link to
+    the activity's own page (only a URL of this site becomes the link; hidden in a section's view).
 
-    The panel and its backdrop start hidden. While the panel is open, focus stays inside it.
-    Esc, the close buttons or a click on the backdrop close it and return focus to the control
-    that opened it.
+    The panel and its backdrop (Moodle's modal-backdrop) start hidden. While the panel is open,
+    focus stays inside it and the page does not scroll. Esc, the close button or a click on the
+    backdrop close it and return focus to the control that opened it.
 
     Example context (json): {}
 }}
-<div class="local-datacurso-heatmap-detail-backdrop" data-region="detail-backdrop" hidden></div>
+<div class="modal-backdrop fade local-datacurso-heatmap-detail-backdrop" data-region="detail-backdrop" hidden></div>
 <div class="local-datacurso-heatmap-detail" data-region="detail-panel" aria-live="polite"
     role="dialog" aria-modal="true" aria-labelledby="datacurso-heatmap-detail-title" hidden>
     <div class="local-datacurso-heatmap-detail-header">
         <img class="local-datacurso-heatmap-detail-icon" data-region="detail-icon"
             src="{{config.wwwroot}}/pix/spacer.gif" alt="" hidden>
         <h3 class="h5 local-datacurso-heatmap-detail-title" id="datacurso-heatmap-detail-title" data-region="detail-title"></h3>
-        <button type="button" class="local-datacurso-heatmap-detail-closeicon" data-region="detail-close-icon"
+        <button type="button" class="btn btn-icon" data-region="detail-close-icon"
             aria-label="{{#str}}closepanel, local_datacurso_heatmap{{/str}}">
-            <span aria-hidden="true">&times;</span>
+            {{#pix}} e/cancel, core {{/pix}}
         </button>
     </div>
+    <p class="small text-muted local-datacurso-heatmap-detail-context" data-region="detail-context" hidden>
+        <span data-region="detail-section"></span>
+        <a class="local-datacurso-heatmap-detail-link" data-region="detail-link" hidden>
+            <i class="fa fa-external-link" aria-hidden="true"></i>
+            {{#str}}detail:openactivity, local_datacurso_heatmap{{/str}}
+        </a>
+    </p>
 
     {{#detailperiodnote}}
     <p class="small text-muted local-datacurso-heatmap-detail-period" data-region="detail-period">{{detailperiodnote}}</p>
@@ -49,12 +60,12 @@
         <div class="local-datacurso-heatmap-detail-cards" data-region="detail-cards"></div>
     </section>
 
-    <p class="local-datacurso-heatmap-detail-callout" data-region="detail-callout" hidden></p>
+    <p class="alert alert-info local-datacurso-heatmap-detail-callout" data-region="detail-callout" hidden></p>
 
-    <section class="local-datacurso-heatmap-detail-intervene" data-region="detail-intervene" hidden>
+    <div class="local-datacurso-heatmap-detail-intervene" data-region="detail-intervene" hidden>
         <button type="button" class="btn btn-sm btn-primary" data-region="detail-intervene-button"></button>
         <div class="local-datacurso-heatmap-detail-intervene-history" data-region="detail-intervene-history" hidden></div>
-    </section>
+    </div>
 
     <section class="local-datacurso-heatmap-detail-cohort" data-region="detail-cohort" hidden
         aria-labelledby="datacurso-heatmap-detail-cohort-heading">
@@ -68,14 +79,14 @@
         <p data-region="detail-trend-body"></p>
     </section>
 
+    <section class="local-datacurso-heatmap-detail-chapters" data-region="detail-chapters" hidden
+        aria-labelledby="datacurso-heatmap-detail-chapters-heading">
+        <h4 class="h6" id="datacurso-heatmap-detail-chapters-heading">{{#str}}detail:chaptersheading, local_datacurso_heatmap{{/str}}</h4>
+        <ul data-region="detail-chapters-list"></ul>
+    </section>
+
     <section class="local-datacurso-heatmap-detail-findings" data-region="detail-findings" hidden>
         <h4 class="h6">{{#str}}detail:findingsheading, local_datacurso_heatmap{{/str}}</h4>
         <ul data-region="detail-findings-list"></ul>
     </section>
-
-    <div class="local-datacurso-heatmap-detail-footer">
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-region="detail-close">
-            {{#str}}closepanel, local_datacurso_heatmap{{/str}}
-        </button>
-    </div>
 </div>

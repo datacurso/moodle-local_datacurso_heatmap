@@ -1,18 +1,14 @@
 /* Unit tests for the 7x24 calendar's hover status line. */
 'use strict';
+// Cases: MDL-UNIT-030.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const {createLoader, coreStrStub, langPack} = require('./helpers/amd_module.cjs');
 
 const plugin = path.resolve(__dirname, '..', '..');
-const source = fs.readFileSync(path.join(plugin, 'amd/src/calendar.js'), 'utf8');
-const runtime = fs.readFileSync(path.join(plugin, 'amd/build/calendar.min.js'), 'utf8');
-
-const STATUSFORMAT = '{day} {hour}:00 — {value} active students';
-const NODATAFORMAT = '{day} {hour}:00 — no data';
 
 /**
  * Build a minimal fake table: one <thead> row (corner + hour headers) and one <tbody> row (a day
@@ -64,7 +60,7 @@ function makeTable(cellspecs) {
 
     const listeners = {};
     const table = {
-        dataset: {statusFormat: STATUSFORMAT, nodataText: NODATAFORMAT, outofperiodText: '{day} {hour}:00 — outside the available period'},
+        dataset: {},
         querySelector(selector) {
             assert.equal(selector, 'thead tr');
             return headerrow;
@@ -101,109 +97,99 @@ function fixture(cellspecs, hasStatus = true, hasTable = true) {
 
 const fire = (target, name, event = {}) => target.listeners[name].forEach(fn => fn(event));
 
-const loadAmd = document => {
-    let exports;
-    vm.runInNewContext(runtime, {
-        document,
-        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
-        // and mutates it, rather than returning it.
-        define(name, dependencies, factory) {
-            assert.equal(name, 'local_datacurso_heatmap/calendar');
-            assert.equal(dependencies.length, 1);
-            assert.equal(dependencies[0], 'exports');
-            const exportsobj = {};
-            exports = factory(exportsobj) || exportsobj;
-        },
-    }, {filename: 'calendar.min.js'});
-    return exports;
-};
-
-const loadSource = document => {
-    const context = {document, console};
-    vm.createContext(context);
-    vm.runInContext(source.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-    return context.module;
+/**
+ * Load the calendar module with a core/str double answering from one of the plugin's languages.
+ *
+ * @param {Object} document Fake document.
+ * @param {boolean} build True for the Grunt build, false for the ES source.
+ * @param {string} lang Language of the core/str double.
+ * @return {{module: Object, str: Object}} The module's exports and the core/str double.
+ */
+const loadModule = (document, build, lang = 'en') => {
+    const str = coreStrStub(langPack(lang));
+    const load = createLoader({document}, {'core/str': str}, build);
+    return {module: load('local_datacurso_heatmap/calendar'), str};
 };
 
 for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
-    const load = document => amd ? loadAmd(document) : loadSource(document);
+    const load = (document, lang) => loadModule(document, amd, lang).module;
 
     test(`${implementation}: hovering a data cell builds its status text from the row/column ` +
-        'headers and the cell\'s own text', () => {
+        'headers and the cell\'s own text', async() => {
         const {document, table, cells, status} = fixture([{bucket: 2, text: '3'}]);
-        load(document).init();
+        await load(document).init();
         fire(table, 'mouseover', {target: cells[0]});
-        assert.equal(status.textContent, 'Monday 00:00 — 3 active students');
+        assert.equal(status.textContent, 'Monday 00:00, 3 active students');
     });
 
-    test(`${implementation}: hovering a no-data cell uses the no-data format instead`, () => {
+    test(`${implementation}: hovering a no-data cell uses the no-data format instead`, async() => {
         const {document, table, cells, status} = fixture([{bucket: null, text: '—'}]);
-        load(document).init();
+        await load(document).init();
         fire(table, 'mouseover', {target: cells[0]});
-        assert.equal(status.textContent, 'Monday 00:00 — no data');
+        assert.equal(status.textContent, 'Monday 00:00, no data');
     });
 
-    test(`${implementation}: hovering an out-of-period cell says it is outside the available period`, () => {
+    test(`${implementation}: hovering an out-of-period cell says it is outside the available period`, async() => {
         const {document, table, cells, status} = fixture([{bucket: null, text: '', outofperiod: true}]);
-        load(document).init();
+        await load(document).init();
         fire(table, 'mouseover', {target: cells[0]});
-        assert.equal(status.textContent, 'Monday 00:00 — outside the available period');
+        assert.equal(status.textContent, 'Monday 00:00, outside the available period');
     });
 
-    test(`${implementation}: moving the mouse to a different cell's column is reflected in the text`, () => {
+    test(`${implementation}: moving the mouse to a different cell's column is reflected in the text`, async() => {
         const {document, table, cells, status} = fixture([{bucket: 2, text: '3'}, {bucket: 4, text: '9'}]);
-        load(document).init();
+        await load(document).init();
         fire(table, 'mouseover', {target: cells[0]});
-        assert.equal(status.textContent, 'Monday 00:00 — 3 active students');
+        assert.equal(status.textContent, 'Monday 00:00, 3 active students');
         fire(table, 'mouseover', {target: cells[1]});
-        assert.equal(status.textContent, 'Monday 01:00 — 9 active students');
+        assert.equal(status.textContent, 'Monday 01:00, 9 active students');
     });
 
-    test(`${implementation}: moving the mouse off the table clears the status line`, () => {
+    test(`${implementation}: moving the mouse off the table clears the status line`, async() => {
         const {document, table, cells, status} = fixture([{bucket: 2, text: '3'}]);
-        load(document).init();
+        await load(document).init();
         fire(table, 'mouseover', {target: cells[0]});
         fire(table, 'mouseout', {target: cells[0], relatedTarget: null});
         assert.equal(status.textContent, '');
     });
 
     test(`${implementation}: moving the mouse to a child node still inside the same cell does not ` +
-        'clear the status line (e.g. the no-data cell\'s own sr-only span)', () => {
+        'clear the status line (e.g. the no-data cell\'s own sr-only span)', async() => {
         const {document, table, cells, status} = fixture([{bucket: null, text: '—'}]);
-        load(document).init();
+        await load(document).init();
         fire(table, 'mouseover', {target: cells[0]});
         fire(table, 'mouseout', {target: cells[0], relatedTarget: cells[0].nodataspan});
-        assert.equal(status.textContent, 'Monday 00:00 — no data');
+        assert.equal(status.textContent, 'Monday 00:00, no data');
     });
 
-    test(`${implementation}: no-ops when there is no status region`, () => {
+    test(`${implementation}: no-ops when there is no status region`, async() => {
         const {document} = fixture([{bucket: 2, text: '3'}], false);
-        assert.doesNotThrow(() => load(document).init());
+        await assert.doesNotReject(async() => load(document).init());
     });
 
-    test(`${implementation}: no-ops when there is no calendar table`, () => {
+    test(`${implementation}: no-ops when there is no calendar table`, async() => {
         const {document} = fixture([{bucket: 2, text: '3'}], true, false);
-        assert.doesNotThrow(() => load(document).init());
+        await assert.doesNotReject(async() => load(document).init());
     });
 
-    test(`${implementation}: does not wire a second pair of listeners on the same root`, () => {
+    test(`${implementation}: does not wire a second pair of listeners on the same root`, async() => {
         const {document, table, cells, status} = fixture([{bucket: 2, text: '3'}]);
         const exportsobj = load(document);
-        exportsobj.init();
-        exportsobj.init();
+        await exportsobj.init();
+        await exportsobj.init();
         assert.equal(table.listeners.mouseover.length, 1);
         fire(table, 'mouseover', {target: cells[0]});
-        assert.equal(status.textContent, 'Monday 00:00 — 3 active students');
+        assert.equal(status.textContent, 'Monday 00:00, 3 active students');
     });
 
     test(`${implementation}: hover only ever sets textContent, never inserts or removes DOM nodes ` +
-        '(the actual mechanism behind the reported "hovering shifts the layout" bug)', () => {
+        '(the actual mechanism behind the reported "hovering shifts the layout" bug)', async() => {
         const {document, table, cells, status} = fixture([{bucket: 2, text: '3'}]);
         // A minimal status double with no appendChild/insertBefore/removeChild at all: if the
         // module ever tried to insert or remove an element instead of just setting textContent,
         // this would throw (TypeError: status.appendChild is not a function) rather than silently
         // pass.
-        load(document).init();
+        await load(document).init();
         assert.doesNotThrow(() => fire(table, 'mouseover', {target: cells[0]}));
         assert.doesNotThrow(() => fire(table, 'mouseout', {target: cells[0], relatedTarget: null}));
         assert.equal(typeof status.appendChild, 'undefined');
@@ -211,12 +197,27 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
     });
 
     test(`${implementation}: never wires a focus/blur handler (keyboard users rely on native ` +
-        'table navigation instead)', () => {
+        'table navigation instead)', async() => {
         const {document, table, cells} = fixture([{bucket: 2, text: '3'}]);
-        load(document).init();
+        await load(document).init();
         fire(table, 'mouseover', {target: cells[0]}); // Ensure the module ran at all.
         assert.equal(table.listeners.focus, undefined);
         assert.equal(table.listeners.blur, undefined);
+    });
+
+    test(`${implementation}: the status texts come from core/str in the page language, not from the table`, async() => {
+        const {document, table, cells, status} = fixture([{bucket: 2, text: '3'}, {bucket: null, text: '—'},
+            {bucket: null, text: '', outofperiod: true}]);
+        const {module, str} = loadModule(document, amd, 'es');
+        await module.init();
+        fire(table, 'mouseover', {target: cells[0]});
+        assert.equal(status.textContent, 'Monday 00:00, 3 estudiantes activos');
+        fire(table, 'mouseover', {target: cells[1]});
+        assert.equal(status.textContent, 'Monday 01:00, sin datos');
+        fire(table, 'mouseover', {target: cells[2]});
+        assert.equal(status.textContent, 'Monday 02:00, fuera del período disponible');
+        assert.deepEqual(str.requests.map(request => request.key),
+            ['calendar:statusformat', 'calendar:statusnodata', 'calendar:statusoutofperiod']);
     });
 }
 
@@ -232,4 +233,9 @@ test('styles.css reserves a fixed min-height for .local-datacurso-heatmap-calend
     const rule = css.match(/\.local-datacurso-heatmap-calendar-status\s*\{([^}]*)\}/);
     assert.ok(rule, 'styles.css must define a rule for .local-datacurso-heatmap-calendar-status');
     assert.match(rule[1], /min-height\s*:/, 'the rule must set a min-height (fixed, non-zero space)');
+});
+
+test('calendar.mustache no longer carries the hover status texts for the JavaScript', () => {
+    const template = fs.readFileSync(path.join(plugin, 'templates/calendar.mustache'), 'utf8');
+    assert.doesNotMatch(template, /data-(status-format|nodata-text|outofperiod-text)=/);
 });

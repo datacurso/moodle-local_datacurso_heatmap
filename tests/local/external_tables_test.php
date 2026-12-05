@@ -191,7 +191,7 @@ final class external_tables_test extends \advanced_testcase {
         $this->decline_policy($version->get('id'), (int) $declined->id);
         $this->enable_consent('required', (int) $version->get('policyid'));
 
-        [$sql, $params] = consent::sql_filter('u.id');
+        [$sql, $params] = consent::sql_filter('u.id', 'u.id');
         [$insql, $inparams] = $DB->get_in_or_equal([$accepted->id, $declined->id], SQL_PARAMS_NAMED);
         $ids = $DB->get_fieldset_sql("SELECT u.id FROM {user} u WHERE u.id $insql AND $sql", $inparams + $params);
 

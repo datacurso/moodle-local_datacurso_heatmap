@@ -19,7 +19,7 @@ namespace local_datacurso_heatmap\admin;
 use local_datacurso_heatmap\local\consent;
 
 /**
- * The consent master switch: a two-card {@see setting_cards} (off/on) whose
+ * The consent master switch: an off/on {@see setting_choice} whose
  * write_setting() refuses to turn the switch ON while the running plugin version predates
  * {@see consent::REQUIRED_VERSION} -- the version at which the withdrawal observer and both adhoc
  * task classes are guaranteed registered. Without this guard, an admin could enable consent
@@ -30,13 +30,13 @@ use local_datacurso_heatmap\local\consent;
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-final class setting_consent_switch extends setting_cards {
+final class setting_consent_switch extends setting_choice {
     /**
-     * Build the two-card (off/on) setting, defaulting to off.
+     * Build the off/on setting, defaulting to off.
      *
      * @param string $name Full setting name (expects 'local_datacurso_heatmap/consentenabled').
-     * @param string $visiblename Localized card title.
-     * @param string $description Localized card subtitle.
+     * @param string $visiblename Localized setting name.
+     * @param string $description Localized description.
      */
     public function __construct(string $name, string $visiblename, string $description) {
         parent::__construct(
@@ -49,23 +49,15 @@ final class setting_consent_switch extends setting_cards {
                 '1' => get_string('setting:consent:on', 'local_datacurso_heatmap'),
             ],
             [
-                '0' => [
-                    'tone' => 'hide',
-                    'icon' => 'fa-toggle-off',
-                    'desc' => get_string('setting:consent:off_desc', 'local_datacurso_heatmap'),
-                ],
-                '1' => [
-                    'tone' => 'ok',
-                    'icon' => 'fa-toggle-on',
-                    'desc' => get_string('setting:consent:on_desc', 'local_datacurso_heatmap'),
-                ],
-            ],
-            'fa-user-shield'
+                '0' => get_string('setting:consent:off_desc', 'local_datacurso_heatmap'),
+                '1' => get_string('setting:consent:on_desc', 'local_datacurso_heatmap'),
+            ]
         );
     }
 
     /**
-     * Validate then persist, refusing to enable below {@see consent::REQUIRED_VERSION}.
+     * Validate then persist, refusing to enable below {@see consent::REQUIRED_VERSION}. Turning the
+     * gate on brings every in-scope course under it, so the existing-data decision is asked again.
      *
      * @param mixed $data Posted value ('0' or '1').
      * @return string '' on success, otherwise a localized error message.
@@ -74,6 +66,11 @@ final class setting_consent_switch extends setting_cards {
         if ((string) $data === '1' && (int) get_config('local_datacurso_heatmap', 'version') < consent::REQUIRED_VERSION) {
             return get_string('setting:consent:error:needsupgrade', 'local_datacurso_heatmap');
         }
-        return parent::write_setting($data);
+        $wason = consent::is_active();
+        $result = parent::write_setting($data);
+        if ($result === '' && (string) $data === '1' && !$wason) {
+            consent::reopen_legacy_decision();
+        }
+        return $result;
     }
 }

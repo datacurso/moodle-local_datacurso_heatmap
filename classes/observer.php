@@ -17,7 +17,9 @@
 namespace local_datacurso_heatmap;
 
 /**
- * Maintain interaction-data lifecycle when core removes its owning course.
+ * Maintain interaction-data lifecycle when core removes its owning course, keep prepared
+ * group views in step with group membership, and keep the consent scope in step with courses and
+ * categories that move or disappear.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -58,6 +60,82 @@ class observer {
         $DB->delete_records('local_datacurso_heatmap_interventions', ['courseid' => $courseid]);
         // Report-snapshots (spec/Privacy: "Course deletion cascades"): snapshot + revision rows.
         \local_datacurso_heatmap\local\snapshot::purge_course($courseid);
+        // A deleted course leaves the consent selection.
+        \local_datacurso_heatmap\local\consent_scope_sync::course_deleted($courseid);
+    }
+
+    /**
+     * A course moved to another category may enter or leave the consent selection.
+     *
+     * Core lists the changed fields, with the new category only, in other['updatedfields'] (both
+     * update_course() and move_courses()); any other edit is ignored.
+     *
+     * @param \core\event\course_updated $event The updated course event.
+     * @return void
+     */
+    public static function course_updated(\core\event\course_updated $event): void {
+        $updated = (array) ($event->other['updatedfields'] ?? []);
+        if (!array_key_exists('category', $updated)) {
+            return;
+        }
+        \local_datacurso_heatmap\local\consent_scope_sync::course_moved((int) $event->objectid);
+    }
+
+    /**
+     * A deleted category leaves the consent selection.
+     *
+     * @param \core\event\course_category_deleted $event The deleted category event.
+     * @return void
+     */
+    public static function course_category_deleted(\core\event\course_category_deleted $event): void {
+        \local_datacurso_heatmap\local\consent_scope_sync::category_deleted((int) $event->objectid);
+    }
+
+    /**
+     * A category moved to another parent may bring its courses into the consent selection or take
+     * them out. The event carries no changed fields (a rename fires it too), so the scope sync
+     * compares against its record of covered categories.
+     *
+     * @param \core\event\course_category_updated $event The updated category event.
+     * @return void
+     */
+    public static function course_category_updated(\core\event\course_category_updated $event): void {
+        \local_datacurso_heatmap\local\consent_scope_sync::category_updated((int) $event->objectid);
+    }
+
+    /**
+     * A category created inside the consent selection is added to the record of covered ones.
+     *
+     * @param \core\event\course_category_created $event The created category event.
+     * @return void
+     */
+    public static function course_category_created(\core\event\course_category_created $event): void {
+        \local_datacurso_heatmap\local\consent_scope_sync::sync_coverage();
+    }
+
+    /**
+     * A student joined or left a group: that group's prepared views count the wrong members now,
+     * so they are marked for rebuild. The whole-course and other groups' views are unaffected.
+     *
+     * Typed as the base event: one callback serves group_member_added and group_member_removed.
+     *
+     * @param \core\event\base $event group_member_added or group_member_removed.
+     * @return void
+     */
+    public static function group_membership_changed(\core\event\base $event): void {
+        \local_datacurso_heatmap\local\population::reset_cache();
+        \local_datacurso_heatmap\local\snapshot::invalidate_group((int) $event->courseid, (int) $event->objectid);
+    }
+
+    /**
+     * A deleted group's prepared views can never be opened again: drop them.
+     *
+     * @param \core\event\group_deleted $event The deleted group event.
+     * @return void
+     */
+    public static function group_deleted(\core\event\group_deleted $event): void {
+        \local_datacurso_heatmap\local\population::reset_cache();
+        \local_datacurso_heatmap\local\snapshot::purge_group((int) $event->courseid, (int) $event->objectid);
     }
 
     /**
@@ -65,9 +143,10 @@ class observer {
      *
      * tool_policy has no separate decline or revoke event: a first-time decline fires
      * acceptance_created with status 0, a revoke fires acceptance_updated with status 0. Only a
-     * status 0 on the configured policy's CURRENT version matters. Registered with
-     * internal => false, so this runs after the caller's transaction commits; it only queues a
-     * deduplicated ad-hoc task carrying the user id, the task decides what to erase.
+     * status on the configured policy's CURRENT version matters: 0 queues the withdrawal task, 1
+     * (an acceptance, possibly after a withdrawal) refreshes the user's courses. Registered with
+     * internal => false, so this runs after the caller's transaction commits; a withdrawal only
+     * queues a deduplicated ad-hoc task carrying the user id, the task decides what to erase.
      *
      * Typed as the base event: the tool_policy classes may be absent on a site without it.
      *
@@ -80,7 +159,7 @@ class observer {
             return;
         }
         $other = (array) $event->other;
-        if (!isset($other['status']) || (int) $other['status'] !== 0) {
+        if (!isset($other['status'])) {
             return;
         }
         $versionid = (int) ($other['policyversionid'] ?? 0);
@@ -88,7 +167,37 @@ class observer {
         if ($versionid <= 0 || $userid <= 0 || $versionid !== \local_datacurso_heatmap\local\consent::current_versionid()) {
             return;
         }
+        if ((int) $other['status'] === 1) {
+            self::queue_acceptance_refresh($event, $userid);
+            return;
+        }
+        if ((int) $other['status'] !== 0) {
+            return;
+        }
         $task = new \local_datacurso_heatmap\task\consent_withdrawn_adhoc();
+        $task->set_custom_data(['userid' => $userid]);
+        \core\task\manager::queue_adhoc_task($task, true);
+    }
+
+    /**
+     * Queue the refresh of a user's courses when an acceptance changes who the reports count.
+     *
+     * A first acceptance (acceptance_created) only changes the counts in required mode; in
+     * objection mode the user was already counted, so nothing is queued. An acceptance_updated
+     * to status 1 is a re-acceptance after a withdrawal, which always changes the counts. The
+     * rebuild itself runs in a deduplicated ad-hoc task, never inside the user's request, so a
+     * mass acceptance or accept/withdraw toggling cannot force repeated work in requests.
+     *
+     * @param \core\event\base $event The acceptance event, status 1.
+     * @param int $userid The user who accepted.
+     * @return void
+     */
+    private static function queue_acceptance_refresh(\core\event\base $event, int $userid): void {
+        $reaccepted = $event->eventname === '\\tool_policy\\event\\acceptance_updated';
+        if (!$reaccepted && \local_datacurso_heatmap\local\consent::mode() !== 'required') {
+            return;
+        }
+        $task = new \local_datacurso_heatmap\task\consent_accepted_adhoc();
         $task->set_custom_data(['userid' => $userid]);
         \core\task\manager::queue_adhoc_task($task, true);
     }

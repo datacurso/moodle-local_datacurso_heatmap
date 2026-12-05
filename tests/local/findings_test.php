@@ -50,6 +50,8 @@ final class findings_test extends \advanced_testcase {
      * `{$a}` (a scalar), and the call site must pass `round($median)` directly, not an object with
      * a `->pct` property — passing an object there would literally print "{$a->pct}%" instead of
      * a number, since Moodle's get_string() does not resolve object property access inside `{$a}`.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_low_scroll_uses_every_students_maxscroll_for_the_median(): void {
         $this->resetAfterTest();
@@ -89,6 +91,9 @@ final class findings_test extends \advanced_testcase {
      * H31/R38: every rule maps "how far past its own threshold" to the same tiers (info just past,
      * warn at 1.5x, high at 2x). A trend that just reaches 20pp is info, not high.
      *
+     * Case: MDL-UNIT-032.
+     * Case: MDL-INT-026.
+     *
      * @dataProvider trend_severity_provider
      * @param int $reachedafter Students (of 10) who reached the activity in the second range.
      * @param string $expected Expected severity.
@@ -126,6 +131,9 @@ final class findings_test extends \advanced_testcase {
     /**
      * H08: a trend finding names the two ranges it compares, so it never contradicts a detail panel
      * that shows another period.
+     *
+     * Case: MDL-UNIT-031.
+     * Case: MDL-INT-026.
      */
     public function test_trend_text_names_both_ranges(): void {
         global $DB;
@@ -169,9 +177,63 @@ final class findings_test extends \advanced_testcase {
     }
 
     /**
+     * The before/after tab counts an activity missing from one period as zero reach, but the trend
+     * finding needs at least the minimum group size of students reaching the activity in EACH
+     * period: a rise from 1 (or 0) reached students to 7 shows a large delta in the tab and still
+     * raises no trend finding, while a rise from 5 to 10 does.
+     *
+     * Case: MDL-INT-026.
+     */
+    public function test_trend_needs_the_minimum_group_reached_in_both_periods(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $fewbefore = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $nonebefore = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $enoughboth = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $today = intdiv(time(), DAYSECS) * DAYSECS;
+        $earlier = $today - 10 * DAYSECS;
+        for ($i = 0; $i < 10; $i++) {
+            $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+            $visits = [];
+            if ($i < 1) {
+                $visits[] = [$fewbefore->cmid, $earlier];
+            }
+            if ($i < 7) {
+                $visits[] = [$fewbefore->cmid, $today];
+                $visits[] = [$nonebefore->cmid, $today];
+            }
+            if ($i < 5) {
+                $visits[] = [$enoughboth->cmid, $earlier];
+            }
+            $visits[] = [$enoughboth->cmid, $today];
+            foreach ($visits as [$cmid, $day]) {
+                $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                    'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id,
+                    'day' => $day, 'views' => 1, 'timemodified' => time(),
+                ]);
+            }
+        }
+        $before = ['start' => $today - 11 * DAYSECS, 'end' => $today - 9 * DAYSECS];
+        $after = ['start' => $today, 'end' => $today + DAYSECS];
+
+        $compare = report::compare($course, $before, $after);
+        $trend = findings::trend($course, $before, $after);
+
+        $this->assertEqualsWithDelta(60.0, $compare['rows'][$fewbefore->cmid]['deltareachpp'], 0.01);
+        $this->assertEqualsWithDelta(70.0, $compare['rows'][$nonebefore->cmid]['deltareachpp'], 0.01);
+        $this->assertEqualsWithDelta(50.0, $compare['rows'][$enoughboth->cmid]['deltareachpp'], 0.01);
+        $this->assertSame([(int) $enoughboth->cmid], array_map(fn(array $finding): int => (int) $finding['cmid'], $trend));
+    }
+
+    /**
      * A high per-student median scroll depth never fires the finding, whether or not the query
      * correctly keeps every student's row -- this is the companion "should stay quiet" case for
      * the collapse-bug regression above.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_low_scroll_silent_when_median_meets_threshold(): void {
         $this->resetAfterTest();
@@ -194,7 +256,7 @@ final class findings_test extends \advanced_testcase {
     /**
      * amd/src/tracker.js's sample() only ever enqueues a 'scroll' event when
      * `peakdepth > sentdepth` (which starts at 0), so a stored `maxscroll` of exactly 0 can NEVER
-     * be a genuine recorded scroll depth -- it is always merge_daily()'s own "no scroll event this
+     * be a genuine recorded scroll depth -- it is always daily_merge::apply()'s own "no scroll event this
      * day" SQL default. Before the fix, {@see findings::low_scroll()} treated that default as a
      * real 0% reading, so any activity with daily rows from clicks/views but NO actual scroll
      * tracking (the common case for most activity types, or a page browsed too briefly to ever
@@ -229,6 +291,8 @@ final class findings_test extends \advanced_testcase {
      * Companion to {@see self::test_low_scroll_skips_activity_with_zero_recorded_scroll_rows()}:
      * students with no real scroll sample must not count toward the k-anonymity floor either, and
      * must never be folded into the median once enough OTHER students do have real data.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_low_scroll_ignores_no_data_students_for_both_k_anonymity_and_median(): void {
         $this->resetAfterTest();
@@ -312,6 +376,8 @@ final class findings_test extends \advanced_testcase {
      * reach, per the same reach/frustrationreach distinction fixed elsewhere) and
      * asserts the rendered message uses `local_datacurso_heatmap\local\report::format_duration()`'s
      * explicit zero-duration string, never the word "now".
+     *
+     * Case: MDL-INT-026.
      */
     public function test_cohort_gap_zero_second_average_never_reads_as_now(): void {
         global $DB;
@@ -359,6 +425,9 @@ final class findings_test extends \advanced_testcase {
      *
      * One activity in section 1: the student reached it in the prior (yesterday) window but not
      * at all in the current (today) window, a 100pp drop, well past SECTION_DROP_PP (40).
+     *
+     * Case: MDL-INT-026.
+     * Case: MDL-UNIT-031.
      */
     public function test_section_drop_carries_sectionid_and_cmid_zero(): void {
         global $DB;
@@ -495,10 +564,12 @@ final class findings_test extends \advanced_testcase {
      * The High Frustration rule has existed, dormant -- it reads
      * `metrics[cmid]['frustration']`, which folds `daily.rageclicks + daily.deadclicks`
      * ({@see report::fold_matrix_rows()}), but those two columns were always merged as a hardcoded
-     * 0 by {@see aggregator::merge_daily()}, so the rule could never fire on
+     * 0 by {@see daily_merge::apply()}, so the rule could never fire on
      * real data. This end-to-end test seeds RAW rageclick events (not the daily table directly,
      * unlike {@see self::insert_daily_scroll()}) and runs the real aggregator, proving the whole
      * chain now works: raw log -> aggregator::stage_raw() -> daily.rageclicks -> this finding.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_high_frustration_fires_once_aggregated_from_raw_events(): void {
         global $DB;
@@ -545,6 +616,8 @@ final class findings_test extends \advanced_testcase {
      * students), giving 18/5 = 3.6 instead — both cross HIGH_FRUSTRATION_AVG's threshold, so this
      * assertion is on the exact averaged value, not merely whether the finding fires, to catch the
      * regression precisely.
+     *
+     * Case: MDL-INT-026.
      */
     public function test_high_frustration_denominator_counts_frustration_only_students(): void {
         global $DB;

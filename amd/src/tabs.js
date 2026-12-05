@@ -14,42 +14,115 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * The report's main area as an accessible WAI-ARIA tablist (Mapa del curso, Calendario
- * 7x24, Antes/después, Hallazgos). Every panel is already server-rendered (templates/report.
- * mustache): this module only ever toggles which one is shown, moves the roving tabindex, and
- * handles arrow-key/Home/End navigation, exactly per the WAI-ARIA Authoring Practices tabs
- * pattern. The active tab is remembered in the URL hash so a reload (including a filter form's
- * plain GET submit) keeps the same tab selected.
+ * The report's side menu of views as an accessible vertical WAI-ARIA tablist (Course map,
+ * Activity per hour, Before / after, Findings), plus the "View" select that replaces it on
+ * narrow screens (templates/report.mustache). Every panel is already server-rendered
+ * (templates/report.mustache): this module only ever toggles which one is shown, moves the roving
+ * tabindex, handles arrow-key/Home/End navigation per the WAI-ARIA Authoring Practices tabs
+ * pattern, and keeps the select on the same view. The active view is remembered in the URL hash
+ * so a reload (including a filter form's plain GET submit) keeps the same view selected. Opening a
+ * view adds a history entry, so Back and Forward move between views, and a hash changed by hand
+ * switches the view too.
  *
  * @module     local_datacurso_heatmap/tabs
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import Selectors from 'local_datacurso_heatmap/local/tabs/selectors';
+
 /** @type {string} URL hash prefix identifying a tab, e.g. "#dchm-tab=calendar". */
 const HASH_PREFIX = '#dchm-tab=';
+
+/** @type {string} History mode: add an entry (a view the teacher opened). */
+const HISTORY_PUSH = 'push';
+
+/** @type {string} History mode: rewrite the current entry (the view shown on page load). */
+const HISTORY_REPLACE = 'replace';
+
+/** @type {string} History mode: leave the URL alone (it already names the view). */
+const HISTORY_NONE = 'none';
+
+/**
+ * Write a view's hash into the address bar.
+ *
+ * @param {string} tabname View name.
+ * @param {string} mode One of the HISTORY_* modes.
+ */
+const writeHash = (tabname, mode) => {
+    if (mode === HISTORY_NONE || typeof location === 'undefined') {
+        return;
+    }
+    const hash = HASH_PREFIX + tabname;
+    if (location.hash === hash && mode === HISTORY_PUSH) {
+        return;
+    }
+    if (typeof history === 'undefined' || !history.replaceState) {
+        location.hash = hash.slice(1);
+        return;
+    }
+    if (mode === HISTORY_PUSH && history.pushState) {
+        history.pushState(null, '', hash);
+    } else {
+        history.replaceState(null, '', hash);
+    }
+};
+
+/** @type {string} Session storage key naming the view whose filters were just applied. */
+const REOPEN_KEY = 'local_datacurso_heatmap/filters-reopen';
+
+/**
+ * Remember, for the next page load only, the view whose filters form is being submitted. Storage
+ * is a convenience: when the browser blocks it the panel simply starts closed.
+ *
+ * @param {string} tabname View name.
+ */
+const rememberOpenFilters = tabname => {
+    try {
+        sessionStorage.setItem(REOPEN_KEY, tabname);
+    } catch (e) {
+        // Storage blocked or unavailable: nothing to remember.
+    }
+};
+
+/**
+ * Read and forget the view whose filters were applied just before this page load.
+ *
+ * @return {string|null} View name, or null.
+ */
+const takeOpenFilters = () => {
+    try {
+        const tabname = sessionStorage.getItem(REOPEN_KEY);
+        sessionStorage.removeItem(REOPEN_KEY);
+        return tabname;
+    } catch (e) {
+        return null;
+    }
+};
 
 /**
  * Initialise the tablist.
  */
 export const init = () => {
-    const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
+    const root = document.querySelector(Selectors.regions.root);
     if (!root || root.dataset.tabsInitialised) {
         return;
     }
-    const tablist = root.querySelector('[data-region="tablist"]');
+    const tablist = root.querySelector(Selectors.regions.tablist);
     if (!tablist) {
         return;
     }
-    const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
+    const tabs = Array.from(root.querySelectorAll(Selectors.tab));
     if (!tabs.length) {
         return;
     }
     root.dataset.tabsInitialised = '1';
+    // The narrow-screen "Vista" select: optional, the menu works without it.
+    const tabselect = root.querySelector(Selectors.regions.tabselect);
 
-    const panelFor = tab => root.querySelector(`[data-tab-panel="${tab.dataset.tab}"]`);
+    const panelFor = tab => root.querySelector(Selectors.panel(tab.dataset.tab));
 
-    const select = (tab, focus) => {
+    const select = (tab, focus, mode = HISTORY_PUSH) => {
         tabs.forEach(candidate => {
             const active = candidate === tab;
             candidate.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -60,8 +133,11 @@ export const init = () => {
                 panel.hidden = !active;
             }
         });
-        // Lets CSS show tab-specific sidebar content (the map legend) only for the active tab.
+        // Lets CSS show the active view's own header, filters panel and legend only.
         root.dataset.activeTab = tab.dataset.tab;
+        if (tabselect) {
+            tabselect.value = tab.dataset.tab;
+        }
         // The calendar tab's own daily-trend chart is Moodle core's own Chart.js
         // (core/chart_output_chartjs), built server-side while its panel may still be `hidden`
         // (this tab was not the active one on first paint) -- Chart.js sizes its canvas off the
@@ -82,14 +158,21 @@ export const init = () => {
         if (focus && typeof tab.focus === 'function') {
             tab.focus();
         }
-        if (typeof history !== 'undefined' && history.replaceState) {
-            history.replaceState(null, '', HASH_PREFIX + tab.dataset.tab);
-        } else if (typeof location !== 'undefined') {
-            location.hash = HASH_PREFIX.slice(1) + tab.dataset.tab;
-        }
+        writeHash(tab.dataset.tab, mode);
     };
 
     const byName = name => tabs.find(tab => tab.dataset.tab === name);
+    const serverDefault = tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0];
+
+    /**
+     * The view named in the URL hash, or null.
+     *
+     * @return {HTMLElement|null}
+     */
+    const fromHash = () => {
+        const hash = (typeof location !== 'undefined' && location.hash) || '';
+        return hash.startsWith(HASH_PREFIX) ? byName(hash.slice(HASH_PREFIX.length)) || null : null;
+    };
 
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => select(tab, false));
@@ -118,24 +201,43 @@ export const init = () => {
         });
     });
 
+    if (tabselect) {
+        tabselect.addEventListener('change', () => {
+            const tab = byName(tabselect.value);
+            if (tab) {
+                select(tab, false);
+            }
+        });
+    }
+
     // Restore the tab named in the URL hash (e.g. after a filter form's plain GET reload), or
-    // fall back to whichever tab the server already marked active (spec item 1: "Mapa del curso"
+    // fall back to whichever tab the server already marked active (spec item 1: "Course map"
     // by default) -- never assume the first tab in the DOM is the one to select.
-    const hash = (typeof location !== 'undefined' && location.hash) || '';
-    const requested = hash.startsWith(HASH_PREFIX) ? hash.slice(HASH_PREFIX.length) : null;
-    const initial = (requested && byName(requested)) || tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0];
-    select(initial, false);
+    select(fromHash() || serverDefault, false, HISTORY_REPLACE);
+
+    // Back/Forward and a hash typed by hand: show the view the URL now names without adding another
+    // history entry. Other hashes (Moodle's "skip to main content" link) leave the view alone.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        const followUrl = () => {
+            const tab = fromHash();
+            if (tab) {
+                select(tab, false, HISTORY_NONE);
+            }
+        };
+        window.addEventListener('hashchange', followUrl);
+        window.addEventListener('popstate', followUrl);
+    }
 
     // Each tab now owns its own filters form
-    // (`[data-region="tab-filters-form"]`, templates/tabfilters.mustache), and each one carries a
+    // (templates/tabfilters.mustache), and each one carries a
     // `data-tab-target` naming WHICH tab it belongs to (map/calendar/compare/findings) -- appending
     // THAT tab's own hash to its action before the plain GET submit fires (only the
-    // metric switch itself avoids a reload) is what makes "vuelve a su propia pestaña" true: a
+    // metric switch itself avoids a reload) is what makes "returns to its own tab" true: a
     // tab's own filters form always reopens on ITS OWN tab, regardless of whichever tab happened
     // to be open when it was submitted (this deliberately does NOT read
     // the CURRENT location.hash -- a teacher submitting the calendar tab's filters while looking at
     // the findings tab still expects to land back on the calendar).
-    root.querySelectorAll('form[data-region="tab-filters-form"]').forEach(form => {
+    root.querySelectorAll(Selectors.regions.filtersform).forEach(form => {
         form.addEventListener('submit', () => {
             const target = form.dataset.tabTarget;
             if (!target) {
@@ -143,14 +245,25 @@ export const init = () => {
             }
             const base = form.action.split('#')[0];
             form.action = base + HASH_PREFIX + target;
+            // The page reloads with the filters applied: keep this view's filters panel open, so a
+            // teacher changing several filters in a row does not have to reopen it every time.
+            rememberOpenFilters(target);
         });
     });
 
+    const reopen = takeOpenFilters();
+    if (reopen && byName(reopen)) {
+        const panel = root.querySelector(Selectors.filterspanel(reopen));
+        if (panel) {
+            panel.open = true;
+        }
+    }
+
     // Same idea for every tab's own "Restablecer" link
-    // (templates/tabfilters.mustache, `[data-region="reset-filters"]`): a plain anchor, not a form
+    // (templates/tabfilters.mustache): a plain anchor, not a form
     // submit, each carrying its own `data-tab-target` so resetting one tab's filters always
     // reopens that SAME tab.
-    root.querySelectorAll('[data-region="reset-filters"]').forEach(resetlink => {
+    root.querySelectorAll(Selectors.regions.resetlink).forEach(resetlink => {
         resetlink.addEventListener('click', () => {
             const target = resetlink.dataset.tabTarget;
             if (!target) {

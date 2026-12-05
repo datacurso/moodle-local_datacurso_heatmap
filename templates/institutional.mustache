@@ -16,130 +16,160 @@
 }}
 {{!
     @template local_datacurso_heatmap/institutional
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Institutional view of a category or of the whole site. The left column shows the summary
-    figures, the trend, the subcategories and the courses of the category. The right column
-    shows data freshness, the download card and the status legend. It is rendered in every
-    state, so the layout does not move. The policy note is always shown at the top.
+    Institutional view of a category or of the whole site, in one column: a context line (period
+    and data age), the policy in a collapsible block, a Download button, four summary cards, and
+    the colour legend in one line above the first table, and the subcategories and courses as Report
+    Builder tables (rendered by PHP and passed as HTML in subcategoriesreport and coursesreport), each
+    with a "Rows per page" select handled by amd/src/institutional_perpage.js. Colour appears only on
+    reach (the heat scale).
 
     Example context (json):
     {
         "categoryid": 5,
-        "categoryname": "Ciencias",
-        "title": "Vista institucional",
-        "policy": "Esta vista no clasifica docentes...",
-        "statusfilter": "",
-        "page": 0,
+        "categoryname": "Science",
+        "title": "Institutional view",
+        "policy": "This view does not rank teachers or compare people...",
+        "statuses": [{"status": "active", "icon": "fa-circle-check", "label": "Active", "help": "Tracked course with student activity in the last 30 days."}],
         "disabled": false,
         "pending": false,
+        "contextline": "Last 30 days (25 October – 24 November), compared with the previous 30 · Updated 3 hours ago.",
+        "download": {"url": "/local/datacurso_heatmap/institutional_export.php", "sesskey": "example", "categoryid": 5, "disabled": false},
         "fewdata": false,
-        "freshnesstext": "Updated 3 minutes ago.",
-        "exportformid": "institutional-exportform",
-        "exporturl": "/local/datacurso_heatmap/institutional_export.php?sesskey=example",
-        "exportdisabled": false,
-        "exportcategoryid": 5,
-        "kpis": {
-            "participation": 62.5, "meanreach": 58.2, "noactivity": 3, "cold": 4, "coldpct": 10.0,
-            "aggregable": 12, "cms": 40, "fewdata": false, "entering": 1, "leaving": 0,
-            "trend": {"participation": 2.1, "meanreach": 1.4, "noactivity": -1, "cold": 1, "courses": 10, "participationtext": "+2.1 points", "meanreachtext": "+1.4 points"}
-        },
-        "legend": [{"status": "active", "label": "Activo", "help": "Curso con seguimiento y con actividad."}],
+        "cards": [
+            {"region": "participation", "icon": "fa-users", "title": "Participation", "fewdata": false, "value": "61.9%",
+             "sub": "26 of 42 enrolments entered at least once", "change": "−4.8 percentage points compared with the previous 30 days",
+             "direction": "down", "arrow": "fa-arrow-down", "bar": null},
+            {"region": "meanreach", "icon": "fa-bullseye", "title": "Mean reach", "fewdata": false, "value": "58.2%",
+             "sub": "average share of students who reached each activity", "change": "+1.4 percentage points compared with the previous 30 days",
+             "direction": "up", "arrow": "fa-arrow-up", "bar": {"pct": 58.2, "bucket": 4} }
+        ],
+        "changesline": "2 courses started having data · 0 stopped having data",
         "haschildren": true,
-        "children": [{"id": 7, "name": "Matemática", "url": "#", "kpis": {"participation": 40.0, "noactivity": 1, "fewdata": false} }],
-        "coursescount": 1,
-        "courses": [{"id": 3, "fullname": "Álgebra I", "status": "active", "statuslabel": "Activo",
-            "aggregable": true, "population": 30, "activeusers": 18, "reachpct": 60.0, "coldcount": 1}],
-        "pagination": {"page": 1, "totalpages": 1, "total": 1, "hasprev": false, "hasnext": false},
-        "filters": {"label": "Filtrar por estado", "options": [{"value": "", "label": "Todos los estados", "active": true, "url": "#"}]}
+        "hascourses": true,
+        "hastables": true,
+        "perpagesubcategories": [{"value": 10, "selected": false}, {"value": 20, "selected": true}],
+        "perpagecourses": [{"value": 10, "selected": false}, {"value": 50, "selected": true}],
+        "subcategoriesreport": "<p>Report Builder table</p>",
+        "coursesreport": "<p>Report Builder table</p>",
+        "legend": {"legendunit": "% of students reached", "legendswatches": [{"bucket": 1, "rangelabel": "0%"}]}
     }
 }}
-<div class="local-datacurso-heatmap-institutional" data-region="institutional">
-    <p class="local-datacurso-heatmap-institutional-policy alert alert-secondary" data-region="institutional-policy">
-        <span class="fa fa-scale-balanced" aria-hidden="true"></span>
-        {{policy}}
-    </p>
-
-    {{! Carries categoryid, status and page for the download buttons in the right column, which are
-        linked to this form through the HTML form and formaction attributes. }}
-    <form id="{{exportformid}}" method="get" data-region="institutional-exportform">
-        <input type="hidden" name="categoryid" value="{{exportcategoryid}}">
-        <input type="hidden" name="status" value="{{statusfilter}}">
-        <input type="hidden" name="page" value="{{page}}">
-    </form>
-
-    <div class="local-datacurso-heatmap-layout" data-region="institutional-layout">
-        <div class="local-datacurso-heatmap-main" data-region="institutional-main">
-            {{#disabled}}
-            <div class="alert alert-info" data-region="institutional-disabled">{{#str}}inst:disabled, local_datacurso_heatmap{{/str}}</div>
-            {{/disabled}}
-
-            {{^disabled}}
-                {{#pending}}
-                    {{> local_datacurso_heatmap/institutional_pending }}
-                {{/pending}}
-
-                {{^pending}}
-                    {{#fewdata}}
-                    <div class="alert alert-warning" data-region="institutional-fewdata">{{fewdatatext}}</div>
-                    {{/fewdata}}
-
-                    {{^fewdata}}
-                    <div class="local-datacurso-heatmap-institutional-kpis" data-region="institutional-kpis">
-                        <div class="local-datacurso-heatmap-institutional-kpi" data-region="kpi-participation">
-                            <span class="local-datacurso-heatmap-institutional-kpi-value">{{kpis.participation}}%</span>
-                            <span class="local-datacurso-heatmap-institutional-kpi-label">{{#str}}inst:kpi:participation, local_datacurso_heatmap{{/str}}</span>
-                        </div>
-                        <div class="local-datacurso-heatmap-institutional-kpi" data-region="kpi-meanreach">
-                            <span class="local-datacurso-heatmap-institutional-kpi-value">{{kpis.meanreach}}%</span>
-                            <span class="local-datacurso-heatmap-institutional-kpi-label">{{#str}}inst:kpi:meanreach, local_datacurso_heatmap{{/str}}</span>
-                        </div>
-                        <div class="local-datacurso-heatmap-institutional-kpi" data-region="kpi-noactivity">
-                            <span class="local-datacurso-heatmap-institutional-kpi-value">{{kpis.noactivity}}</span>
-                            <span class="local-datacurso-heatmap-institutional-kpi-label">{{#str}}inst:kpi:noactivity, local_datacurso_heatmap{{/str}}</span>
-                        </div>
-                        <div class="local-datacurso-heatmap-institutional-kpi" data-region="kpi-cold">
-                            <span class="local-datacurso-heatmap-institutional-kpi-value">{{kpis.cold}}</span>
-                            <span class="local-datacurso-heatmap-institutional-kpi-label">{{#str}}inst:kpi:cold, local_datacurso_heatmap{{/str}}
-                                {{#str}}inst:kpi:coldof, local_datacurso_heatmap, {{kpis.cms}}{{/str}}</span>
-                        </div>
-                    </div>
-
-                    {{#kpis.trend}}
-                    <div class="local-datacurso-heatmap-institutional-trend" data-region="institutional-trend">
-                        <h4>{{#str}}inst:kpi:trend, local_datacurso_heatmap{{/str}}</h4>
-                        <ul>
-                            <li data-region="trend-participation">{{#str}}inst:kpi:participation, local_datacurso_heatmap{{/str}}: {{participationtext}}</li>
-                            <li data-region="trend-meanreach">{{#str}}inst:kpi:meanreach, local_datacurso_heatmap{{/str}}: {{meanreachtext}}</li>
-                            <li data-region="trend-entering">{{#str}}inst:entering, local_datacurso_heatmap{{/str}}: {{kpis.entering}}</li>
-                            <li data-region="trend-leaving">{{#str}}inst:leaving, local_datacurso_heatmap{{/str}}: {{kpis.leaving}}</li>
-                        </ul>
-                    </div>
-                    {{/kpis.trend}}
-                    {{/fewdata}}
-
-                    {{#haschildren}}
-                    <div class="local-datacurso-heatmap-institutional-children" data-region="institutional-children">
-                        <h4>{{categoryname}}</h4>
-                        <ul>
-                            {{#children}}
-                            <li data-region="institutional-child" data-categoryid="{{id}}">
-                                <a href="{{url}}">{{name}}</a>
-                                {{#kpis.fewdata}}<span class="text-muted">· {{#str}}inst:fewdata, local_datacurso_heatmap{{/str}}</span>{{/kpis.fewdata}}
-                                {{^kpis.fewdata}}
-                                <span class="text-muted">· {{#str}}inst:kpi:participation, local_datacurso_heatmap{{/str}}: {{kpis.participation}}%
-                                    · {{#str}}inst:kpi:noactivity, local_datacurso_heatmap{{/str}}: {{kpis.noactivity}}</span>
-                                {{/kpis.fewdata}}
-                            </li>
-                            {{/children}}
-                        </ul>
-                    </div>
-                    {{/haschildren}}
-
-                    {{> local_datacurso_heatmap/institutional_courses }}
-                {{/pending}}
-            {{/disabled}}
+<div class="local-datacurso-heatmap local-datacurso-heatmap-institutional" data-region="institutional">
+    <div class="d-flex flex-wrap align-items-start justify-content-between mb-3">
+        <div class="local-datacurso-heatmap-institutional-header">
+            {{#contextline}}
+            <p class="text-muted small mb-1" data-region="institutional-contextline">{{contextline}}</p>
+            {{/contextline}}
+            <details class="local-datacurso-heatmap-institutional-policy small" data-region="institutional-policy">
+                <summary>{{#str}}inst:howcalculated, local_datacurso_heatmap{{/str}}</summary>
+                <div class="local-datacurso-heatmap-institutional-policy-body">
+                    <p>{{policy}}</p>
+                    <p class="mb-1"><strong>{{#str}}inst:statuses, local_datacurso_heatmap{{/str}}</strong></p>
+                    <ul class="list-unstyled mb-0" data-region="institutional-statuses">
+                        {{#statuses}}
+                        <li data-status="{{status}}"><i class="fa {{icon}} fa-fw" aria-hidden="true"></i> <strong>{{label}}</strong>: {{help}}</li>
+                        {{/statuses}}
+                    </ul>
+                </div>
+            </details>
         </div>
-
-        {{> local_datacurso_heatmap/institutional_sidebar }}
+        <div class="dropdown" data-region="institutional-download">
+            <button class="btn btn-secondary dropdown-toggle" type="button" id="institutional-download-{{download.categoryid}}"
+                data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                {{#download.disabled}}disabled{{/download.disabled}}>
+                <i class="fa fa-download" aria-hidden="true"></i> {{#str}}export:heading, local_datacurso_heatmap{{/str}}
+            </button>
+            <form class="dropdown-menu dropdown-menu-right dropdown-menu-end" method="post" action="{{download.url}}"
+                aria-labelledby="institutional-download-{{download.categoryid}}">
+                <input type="hidden" name="sesskey" value="{{download.sesskey}}">
+                <input type="hidden" name="categoryid" value="{{download.categoryid}}">
+                <button type="submit" name="format" value="pdf" class="dropdown-item" data-region="export-button" data-format="pdf">
+                    <i class="fa fa-file-pdf fa-fw" aria-hidden="true"></i> {{#str}}export:pdf, local_datacurso_heatmap{{/str}}
+                </button>
+                <button type="submit" name="format" value="xlsx" class="dropdown-item" data-region="export-button" data-format="xlsx">
+                    <i class="fa fa-file-excel fa-fw" aria-hidden="true"></i> {{#str}}export:xlsx, local_datacurso_heatmap{{/str}}
+                </button>
+            </form>
+        </div>
     </div>
+
+    {{#disabled}}
+    <div class="alert alert-info" data-region="institutional-disabled">{{#str}}inst:disabled, local_datacurso_heatmap{{/str}}</div>
+    {{/disabled}}
+
+    {{^disabled}}
+        {{#pending}}
+            {{> local_datacurso_heatmap/institutional_pending }}
+        {{/pending}}
+
+        {{^pending}}
+        {{#fewdata}}
+        <div class="alert alert-info" role="status" data-region="institutional-fewdata">{{#str}}inst:fewdatanotice, local_datacurso_heatmap{{/str}}</div>
+        {{/fewdata}}
+        {{^fewdata}}
+        <div class="local-datacurso-heatmap-institutional-kpis mb-3" data-region="institutional-kpis">
+            {{#cards}}
+                {{> local_datacurso_heatmap/institutional_kpi_card }}
+            {{/cards}}
+        </div>
+        {{/fewdata}}
+        {{#changesline}}
+        <p class="text-muted small" data-region="institutional-changes">{{changesline}}</p>
+        {{/changesline}}
+
+        {{^fewdata}}
+            {{#hastables}}
+            {{#legend}}
+            <div class="local-datacurso-heatmap-institutional-legend mt-3" data-region="institutional-legend">
+                {{> local_datacurso_heatmap/legend }}
+            </div>
+            {{/legend}}
+            {{/hastables}}
+        {{/fewdata}}
+
+        {{#haschildren}}
+        <section class="mt-4" data-region="institutional-subcategories">
+            <div class="local-datacurso-heatmap-institutional-tablehead d-flex flex-wrap align-items-center justify-content-between mb-2">
+                <h3 class="h4 mb-0">{{#str}}inst:subcategories, local_datacurso_heatmap{{/str}}</h3>
+                <div class="local-datacurso-heatmap-institutional-perpage d-flex align-items-center small">
+                    <label for="institutional-perpage-subcategories" class="mb-0">{{#str}}inst:perpage, local_datacurso_heatmap{{/str}}</label>
+                    <select id="institutional-perpage-subcategories" class="custom-select custom-select-sm form-select form-select-sm w-auto"
+                        data-action="local_datacurso_heatmap-perpage">
+                        {{#perpagesubcategories}}
+                        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{value}}</option>
+                        {{/perpagesubcategories}}
+                    </select>
+                </div>
+            </div>
+            <div class="table-responsive">
+                {{{subcategoriesreport}}}
+            </div>
+        </section>
+        {{/haschildren}}
+
+        {{#hascourses}}
+        <section class="mt-4" data-region="institutional-courses">
+            <div class="local-datacurso-heatmap-institutional-tablehead d-flex flex-wrap align-items-center justify-content-between mb-2">
+                <h3 class="h4 mb-0">{{#str}}inst:courses, local_datacurso_heatmap{{/str}}</h3>
+                <div class="local-datacurso-heatmap-institutional-perpage d-flex align-items-center small">
+                    <label for="institutional-perpage-courses" class="mb-0">{{#str}}inst:perpage, local_datacurso_heatmap{{/str}}</label>
+                    <select id="institutional-perpage-courses" class="custom-select custom-select-sm form-select form-select-sm w-auto"
+                        data-action="local_datacurso_heatmap-perpage">
+                        {{#perpagecourses}}
+                        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{value}}</option>
+                        {{/perpagecourses}}
+                    </select>
+                </div>
+            </div>
+            <div class="table-responsive">
+                {{{coursesreport}}}
+            </div>
+        </section>
+        {{/hascourses}}
+
+        {{/pending}}
+    {{/disabled}}
 </div>

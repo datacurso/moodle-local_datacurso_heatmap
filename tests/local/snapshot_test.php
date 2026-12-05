@@ -43,6 +43,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * A fresh persisted row is served without ever invoking $compute again.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_fresh_hit_never_recomputes(): void {
         $this->resetAfterTest();
@@ -85,6 +87,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * A datarev mismatch is treated as stale: served immediately, plus exactly one adhoc queued.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_datarev_mismatch_is_stale_and_queues_one_adhoc(): void {
         global $DB;
@@ -199,6 +203,8 @@ final class snapshot_test extends \advanced_testcase {
     /**
      * RULE_VERSION 2 (materialskipped rule): a findings row persisted under the v1 rule catalogue
      * is served stale, with exactly one rebuild queued, never recomputed inline or purged.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_rule_version_1_findings_row_is_stale(): void {
         global $DB;
@@ -208,10 +214,8 @@ final class snapshot_test extends \advanced_testcase {
         $window = $this->last30_window($course);
         snapshot::fetch('findings', $course, $window['start'], $window['end'], 0, fn() => [['type' => 'v1']]);
 
-        $format = (new \ReflectionClassConstant(snapshot::class, 'FORMAT'))->getValue();
-        $v1hash = sha1(implode('|', [
-            config::min_cohort_size(), config::cohort_high_pct(), config::cohort_risk_pct(), 1, $format,
-        ]));
+        // A row written under the v1 rule catalogue carries a settings hash other than today's.
+        $v1hash = sha1('findings-rule-catalogue-v1');
         $this->assertNotSame($v1hash, snapshot::settings_hash());
         $DB->set_field('local_datacurso_heatmap_snap', 'settingshash', $v1hash, ['courseid' => $course->id]);
         snapshot::reset_request_state();
@@ -233,6 +237,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * A settingshash mismatch (e.g. a threshold changed) is treated as stale.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_settingshash_mismatch_is_stale(): void {
         global $DB;
@@ -260,7 +266,36 @@ final class snapshot_test extends \advanced_testcase {
     }
 
     /**
+     * A row built under another minimum group size is never served stale: its suppression no
+     * longer matches the current privacy floor, so it is computed again like a missing row.
+     *
+     * Case: MDL-INT-011.
+     * Case: MDL-INT-017.
+     */
+    public function test_row_built_under_another_minimum_group_size_is_not_served(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $window = $this->last30_window($course);
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 4]);
+
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        snapshot::reset_request_state();
+        $calls = 0;
+        $result = snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, function () use (&$calls) {
+            $calls++;
+            return ['population' => 0];
+        });
+
+        $this->assertSame(1, $calls);
+        $this->assertSame(['population' => 0], $result);
+        $this->assertFalse(snapshot::served()['matrix:last30']['stale']);
+    }
+
+    /**
      * A missing row with a free slot computes inline and persists a row.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_missing_with_free_slot_computes_and_persists(): void {
         global $DB;
@@ -283,6 +318,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * With every compute slot busy, a missing row queues an adhoc build and throws pending.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_missing_with_slots_busy_queues_adhoc_and_throws_pending(): void {
         global $DB, $CFG;
@@ -350,6 +387,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * With the kill switch off, snapshot::fetch() is a pure passthrough: zero rows ever written.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_kill_switch_disabled_is_pure_passthrough(): void {
         global $DB;
@@ -465,6 +504,8 @@ final class snapshot_test extends \advanced_testcase {
 
     /**
      * Kill switch: report::matrix() takes the legacy path and writes no snapshot row.
+     *
+     * Case: MDL-INT-011.
      */
     public function test_kill_switch_report_matrix_writes_no_rows(): void {
         global $DB;
@@ -578,5 +619,66 @@ final class snapshot_test extends \advanced_testcase {
         );
 
         $this->assertSame(1, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /**
+     * Whole-course views the standard bundle does not build.
+     *
+     * @return array<string, array{0: string, 1: string, 2: bool}>
+     */
+    public static function unbundled_view_provider(): array {
+        return [
+            'matrix, last 90 days' => ['matrix', 'last90', false],
+            'matrix, previous 90 days' => ['matrix', 'prev90', false],
+            'findings, last 90 days' => ['findings', 'last90', false],
+            'course default of a course that started exactly 90 days ago' => ['matrix', 'start180', true],
+        ];
+    }
+
+    /**
+     * A whole-course view the standard bundle never builds is queued on its own, so the background
+     * build that follows actually prepares it instead of leaving it pending forever.
+     *
+     * @dataProvider unbundled_view_provider
+     * @param string $kind View kind.
+     * @param string $id Relative viewkey id whose window is requested.
+     * @param bool $startedninetydaysago Whether the course started exactly 90 days ago.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unbundled_view_provider')]
+    public function test_whole_course_view_outside_the_bundle_is_built_in_the_background(
+        string $kind,
+        string $id,
+        bool $startedninetydaysago
+    ): void {
+        $this->resetAfterTest();
+        $timezone = \core_date::get_user_timezone_object();
+        $record = [];
+        if ($startedninetydaysago) {
+            $record['startdate'] = (new \DateTimeImmutable('today', $timezone))->modify('-89 days')->getTimestamp();
+        }
+        $course = $this->getDataGenerator()->create_course($record);
+        $window = viewkey::window($course, $id, $timezone);
+        $calls = 0;
+        $compute = function () use (&$calls) {
+            $calls++;
+            return [];
+        };
+
+        try {
+            snapshot::fetch($kind, $course, $window['start'], $window['end'], 0, $compute);
+            $this->fail('A view over 31 days is never computed inline.');
+        } catch (snapshot_pending $pending) {
+            $this->assertNotEmpty($pending->keys);
+        }
+        $this->runAdhocTasks(\local_datacurso_heatmap\task\snapshot_build_adhoc::class);
+        snapshot::reset_request_state();
+        course_revision::reset_cache();
+
+        try {
+            snapshot::fetch($kind, $course, $window['start'], $window['end'], 0, $compute);
+        } catch (snapshot_pending $pending) {
+            $this->fail('Still pending after the background build: ' . implode(', ', $pending->keys));
+        }
+        $this->assertSame(0, $calls, 'The view is served from the row the background build persisted.');
     }
 }

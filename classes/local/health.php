@@ -125,8 +125,8 @@ final class health {
             'aggretentiondays' => $aggretentiondays,
             'retentionrecommendation' => $retentionrecommendation,
             // Only meaningful (non-null) when the task itself is healthy but there is
-            // simply nothing new to report -- health_panel.php turns this into the "Sin eventos
-            // nuevos desde {fecha}" informational notice, never a warning.
+            // simply nothing new to report -- health_panel.php turns this into the "No new interaction
+            // events since {date}" informational notice, never a warning.
             'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && !$rawpending && $now - $wmrawts > self::STALE_LAG_SECONDS)
                 ? $wmrawts : null,
             'warnings' => $warnings,
@@ -149,17 +149,20 @@ final class health {
 
     /**
      * Whether the aggregation task is failing to execute on its own configured schedule (item d):
-     * true when it has never run while enabled, or its last run is more than
-     * {@see self::AGGREGATE_TASK_STALE_MULTIPLIER} times its own configured interval in the past.
-     * An admin-disabled task is deliberately never flagged here -- that is an explicit choice, not
-     * a broken cron.
+     * true when it is disabled in the scheduled tasks, has never run while enabled, or its last run
+     * is more than {@see self::AGGREGATE_TASK_STALE_MULTIPLIER} times its own configured interval in
+     * the past.
      *
      * @return bool True when the task appears to not be running on schedule.
      */
     private static function aggregate_task_not_running(): bool {
         $task = \core\task\manager::get_scheduled_task(\local_datacurso_heatmap\task\aggregate_task::class);
-        if ($task === false || $task->get_disabled()) {
+        if ($task === false) {
             return false;
+        }
+        // A task disabled in the scheduled tasks never runs: exactly what the warning asks to check.
+        if ($task->get_disabled()) {
+            return true;
         }
         $lastrun = $task->get_last_run_time();
         if ($lastrun <= 0) {

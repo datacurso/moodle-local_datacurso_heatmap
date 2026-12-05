@@ -2,16 +2,16 @@
    an accessible overlay drawer -- focus trap, return-focus-on-close, backdrop click closes;
    metric-card grid, notyet callout, cohort bars, trend arrow). */
 'use strict';
+// Cases: MDL-UNIT-028.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const {createLoader, coreStrStub, flush, langPack} = require('./helpers/amd_module.cjs');
 
 const plugin = path.resolve(__dirname, '..', '..');
-const source = fs.readFileSync(path.join(plugin, 'amd/src/detail_panel.js'), 'utf8');
-const runtime = fs.readFileSync(path.join(plugin, 'amd/build/detail_panel.min.js'), 'utf8');
+
 
 /** A minimal classList stub: enough for a single boolean toggle(class, force). */
 function classListStub() {
@@ -71,16 +71,6 @@ function fixture() {
     let document;
     const island = {
         textContent: JSON.stringify({
-            labels: {nodata: 'Sin datos'},
-            detailstrings: {
-                reachlabel: 'Alcance', reachsub: '{reach} de {population} estudiantes',
-                avgtimelabel: 'Tiempo activo promedio', avgtimesub: 'por estudiante que la abrió',
-                scrolllabel: 'Profundidad de scroll', scrollnodata: 'Sin datos de scroll',
-                frustrationlabel: 'Frustración', cohortreachlabel: 'Alcance',
-                cohorthigh: 'Notas altas', cohortrisk: 'En riesgo',
-                sectionnotyet: '{count} actividades sin visitas todavía.',
-                intervenesent: 'Sent to {count} student(s). You can send again from {date}',
-            },
             // The exact same tree
             // {@see \local_datacurso_heatmap\output\report_page::island_sections()} builds, read by
             // amd/src/detail_panel.js's `openSection()`.
@@ -115,6 +105,8 @@ function fixture() {
     const trendbody = listContainer();
     const findingslist = listContainer();
     const findingssection = {hidden: true};
+    const chapterslist = listContainer();
+    const chapterssection = {hidden: true};
     const intervenesection = {hidden: true};
     const intervenehistory = listContainer();
     intervenehistory.hidden = true;
@@ -122,13 +114,26 @@ function fixture() {
     const intervenebutton = {
         hidden: true,
         textContent: '',
+        attrs: {},
+        setAttribute(name, value) { this.attrs[name] = String(value); },
+        removeAttribute(name) { delete this.attrs[name]; },
         addEventListener(name, fn) { interveneListeners[name] = [...(interveneListeners[name] || []), fn]; },
         fire(name, event) { (interveneListeners[name] || []).forEach(fn => fn(event)); },
     };
-    const closebutton = {
+    // The last focusable element of the panel (the "Open activity" link in the real template).
+    const lastfocusable = {
         focused: false,
         addEventListener(name, fn) { closeListeners[name] = [...(closeListeners[name] || []), fn]; },
         focus() { this.focused = true; document.activeElement = this; },
+    };
+    // The line under the title: the activity's section and its "Open activity" link.
+    const contextline = {hidden: true};
+    const sectionlabel = {textContent: ''};
+    const activitylink = {
+        hidden: true,
+        attrs: {},
+        setAttribute(name, value) { this.attrs[name] = String(value); },
+        removeAttribute(name) { delete this.attrs[name]; },
     };
     const closeiconbutton = {
         focused: false,
@@ -137,6 +142,7 @@ function fixture() {
     };
     const backdrop = {
         hidden: true,
+        classList: classListStub(),
         addEventListener(name, fn) { backdropListeners[name] = [...(backdropListeners[name] || []), fn]; },
     };
     const panel = {
@@ -177,6 +183,12 @@ function fixture() {
             if (selector.includes('detail-trend')) {
                 return trendsection;
             }
+            if (selector.includes('detail-chapters-list')) {
+                return chapterslist;
+            }
+            if (selector.includes('detail-chapters')) {
+                return chapterssection;
+            }
             if (selector.includes('detail-findings-list')) {
                 return findingslist;
             }
@@ -186,18 +198,28 @@ function fixture() {
             if (selector.includes('detail-close-icon')) {
                 return closeiconbutton;
             }
-            if (selector.includes('detail-close')) {
-                return closebutton;
+            if (selector.includes('detail-context')) {
+                return contextline;
+            }
+            if (selector.includes('detail-section')) {
+                return sectionlabel;
+            }
+            if (selector.includes('detail-link')) {
+                return activitylink;
             }
             return null;
         },
-        querySelectorAll() { return [closeiconbutton, closebutton]; },
+        querySelectorAll() { return [closeiconbutton, lastfocusable]; },
     };
     const triggerbutton = {focused: false, focus() { this.focused = true; document.activeElement = this; }};
     const root = {
         dataset: {},
         addEventListener(name, fn) { rootListeners[name] = [...(rootListeners[name] || []), fn]; },
-        fire(name, event) { (rootListeners[name] || []).forEach(fn => fn(event)); },
+        // Awaitable: the summary cards are rendered through core/templates, asynchronously.
+        async fire(name, event) {
+            (rootListeners[name] || []).forEach(fn => fn(event));
+            await flush();
+        },
         querySelector(selector) {
             if (selector.includes('dchm-data')) {
                 return island;
@@ -213,12 +235,14 @@ function fixture() {
     };
     document = {
         activeElement: triggerbutton,
+        body: {classList: classListStub()},
         querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; },
         createElement(tag) { return styledElement(tag); },
     };
     return {
         root, panel, title, icon, cards, callout, cohortsection, cohortbody, trendsection, trendbody,
-        findingssection, findingslist, closebutton, closeiconbutton, backdrop,
+        findingssection, findingslist, chapterssection, chapterslist, lastfocusable, closeiconbutton, backdrop,
+        contextline, sectionlabel, activitylink,
         closeListeners, closeIconListeners, panelListeners, backdropListeners, document, triggerbutton,
         intervenesection, intervenebutton, intervenehistory, interveneListeners,
     };
@@ -232,49 +256,83 @@ class CustomEventStub {
     }
 }
 
-const loadAmd = document => {
-    let exports;
-    vm.runInNewContext(runtime, {
-        document,
-        CustomEvent: CustomEventStub,
-        // Grunt's real AMD build calls the factory with an `exports` object as its first argument
-        // and mutates it, rather than returning it.
-        define(name, dependencies, factory) {
-            assert.equal(name, 'local_datacurso_heatmap/detail_panel');
-            assert.equal(dependencies.length, 1);
-            assert.equal(dependencies[0], 'exports');
-            const exportsobj = {};
-            exports = factory(exportsobj) || exportsobj;
-        },
-    }, {filename: 'detail_panel.min.js'});
-    return exports;
+/**
+ * Load the detail panel from its source or its build, with a core/str double.
+ *
+ * @param {Object} document Fake document.
+ * @param {boolean} amd True for the Grunt build, false for the ES source.
+ * @param {Object} [str] The core/str double; Spanish by default.
+ * @return {Object} The module's exports.
+ */
+const loadModule = (document, amd, str = coreStrStub(langPack('es')), templates = templatesStub()) => {
+    const M = {cfg: {wwwroot: 'https://moodle.test'}};
+    const load = createLoader({document, CustomEvent: CustomEventStub, M}, {'core/str': str, 'core/templates': templates}, amd);
+    return load('local_datacurso_heatmap/detail_panel');
 };
 
-for (const [implementation, code, amd] of [['source', source, false], ['distribution', runtime, true]]) {
-    const run = () => {
+/**
+ * A core/templates double: each card "renders" to its own context, and appending it adds a child
+ * whose text is the card's label, value and sub line, the order a reader meets them.
+ *
+ * @return {Object} The double, with the names of the rendered templates.
+ */
+function templatesStub() {
+    const rendered = [];
+    const stub = {
+        rendered,
+        renderForPromise: async(name, context) => {
+            rendered.push(name);
+            return {html: context, js: ''};
+        },
+        appendNodeContents(container, html) {
+            container.appendChild({context: html, textContent: html.label + html.value + (html.sub || '')});
+        },
+    };
+    // The ES source reads the default export; the build wraps a plain object as its default.
+    stub.default = stub;
+    return stub;
+}
+
+for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
+    const run = async(lang = 'es') => {
         const fx = fixture();
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(fx.document);
-        } else {
-            const context = {document: fx.document, console, CustomEvent: CustomEventStub};
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
-        exportsobj.init();
+        fx.templates = templatesStub();
+        await loadModule(fx.document, amd, coreStrStub(langPack(lang)), fx.templates).init();
         return fx;
     };
 
-    test(`${implementation}: panel and backdrop stay hidden until a dchm:select event arrives`, () => {
-        const {panel, backdrop} = run();
+    test(`${implementation}: the summary cards come from the detail_card template, with a Moodle progress bar`, async() => {
+        const {root, cards, templates} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+            reachpct: 62, reachcount: 13, reachpopulation: 21, hasscrolldata: true, scrollpct: 40,
+        }}}});
+        assert.deepEqual(templates.rendered, Array(3).fill('local_datacurso_heatmap/detail_card'));
+        assert.equal(cards._children[0].context.hasbar, true);
+        assert.equal(cards._children[0].context.barpct, 62);
+        assert.equal(cards._children[1].context.hasbar, false);
+    });
+
+    test(`${implementation}: the trend arrow uses Moodle's success and danger text colours`, async() => {
+        const {root, trendbody} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+            hastrendtext: true, trendpositive: true, trendtext: 'Up.',
+        }}}});
+        assert.equal(trendbody._children[0].className, 'text-success font-weight-bold fw-bold mr-1 me-1');
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {
+            hastrendtext: true, trendpositive: false, trendtext: 'Down.',
+        }}}});
+        assert.equal(trendbody._children[0].className, 'text-danger font-weight-bold fw-bold mr-1 me-1');
+    });
+
+    test(`${implementation}: panel and backdrop stay hidden until a dchm:select event arrives`, async() => {
+        const {panel, backdrop} = await run();
         assert.equal(panel.hidden, true);
         assert.equal(backdrop.hidden, true);
     });
 
-    test(`${implementation}: a dchm:select event opens the panel with the cm's name and a metric-card grid`, () => {
-        const {root, panel, title, icon, cards} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {
+    test(`${implementation}: a dchm:select event opens the panel with the cm's name and a metric-card grid`, async() => {
+        const {root, panel, title, icon, cards} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1',
             iconurl: 'https://example.test/icon.png',
             detail: {
@@ -290,14 +348,14 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(icon.src, 'https://example.test/icon.png');
         // Reach, average time, scroll depth: three cards (no frustration data supplied).
         assert.equal(cards._children.length, 3);
-        assert.equal(cards._children[0].textContent, 'Alcance62%13 de 21 estudiantes');
+        assert.equal(cards._children[0].textContent, 'Alcance62 %13 de 21 estudiantes');
         assert.equal(cards._children[1].textContent, 'Tiempo activo promedio3 minspor estudiante que la abrió');
-        assert.equal(cards._children[2].textContent, 'Profundidad de scroll40%');
+        assert.equal(cards._children[2].textContent, 'Profundidad de scroll40 %');
     });
 
-    test(`${implementation}: the average-time card value is the formatted duration only, never the full sentence`, () => {
-        const {root, cards} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {
+    test(`${implementation}: the average-time card value is the formatted duration only, never the full sentence`, async() => {
+        const {root, cards} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1',
             detail: {
                 hasavgtimetext: true,
@@ -312,36 +370,36 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.ok(cards._children[1].textContent.includes('23 mins 2 secs'));
     });
 
-    test(`${implementation}: a cm with no scroll data shows the "no data" card, never a fake 0%`, () => {
-        const {root, cards} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {
+    test(`${implementation}: a cm with no scroll data shows the "no data" card, never a fake 0%`, async() => {
+        const {root, cards} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1', detail: {hasscrolldata: false, scrollpct: 0},
         }}});
-        assert.equal(cards._children[2].textContent, 'Profundidad de scrollSin datos de scroll');
+        assert.equal(cards._children[2].textContent, 'Profundidad de scrollSin datos de scroll para esta actividad.');
     });
 
-    test(`${implementation}: opening also shows the backdrop and the open visual class`, () => {
-        const {root, panel, backdrop} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+    test(`${implementation}: opening also shows the backdrop and the open visual class`, async() => {
+        const {root, panel, backdrop} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(backdrop.hidden, false);
         assert.equal(panel.classList.contains('local-datacurso-heatmap-detail-open'), true);
     });
 
-    test(`${implementation}: the "not yet opened" callout renders only when there is a notyet count`, () => {
-        const {root, callout} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {
+    test(`${implementation}: the "not yet opened" callout renders only when there is a notyet count`, async() => {
+        const {root, callout} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1', detail: {hasnotyettext: true, notyettext: '8 students have not opened this yet.'},
         }}});
         assert.equal(callout.hidden, false);
         assert.equal(callout.textContent, '8 students have not opened this yet.');
 
-        root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {hasnotyettext: false}}}});
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {hasnotyettext: false}}}});
         assert.equal(callout.hidden, true);
     });
 
-    test(`${implementation}: the intervene button renders only when the server allows it`, () => {
-        const {root, intervenesection, intervenebutton} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+    test(`${implementation}: the intervene button renders only when the server allows it`, async() => {
+        const {root, intervenesection, intervenebutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
             showintervene: true, intervenetext: 'Send a message to the 8 students who have not opened this activity yet',
             intervenecriterion: 'notviewed', notyetcount: 8,
         }}}});
@@ -349,14 +407,14 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(intervenebutton.hidden, false);
         assert.equal(intervenebutton.textContent, 'Send a message to the 8 students who have not opened this activity yet');
 
-        root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {showintervene: false}}}});
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {showintervene: false}}}});
         assert.equal(intervenesection.hidden, true);
         assert.equal(intervenebutton.hidden, true);
     });
 
-    test(`${implementation}: a waiting intervene button is disabled with the wait on its own text`, () => {
-        const {root, intervenebutton} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
+    test(`${implementation}: a waiting intervene button is disabled with the wait on its own text`, async() => {
+        const {root, intervenebutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
             showintervene: true, intervenedisabled: true, intervenetext: 'Message already sent: you can send again from 18/10',
         }}}});
         assert.equal(intervenebutton.hidden, false);
@@ -364,17 +422,17 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(intervenebutton.textContent, 'Message already sent: you can send again from 18/10');
     });
 
-    test(`${implementation}: after a send (dchm:intervened) the button confirms it and waits`, () => {
-        const {root, intervenebutton} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
+    test(`${implementation}: after a send (dchm:intervened) the button confirms it and waits`, async() => {
+        const {root, intervenebutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
             showintervene: true, intervenetext: 'Send a message', intervenecriterion: 'notviewed', notyetcount: 8,
         }}}});
         assert.equal(intervenebutton.disabled, false);
 
-        root.fire('dchm:intervened', {detail: {cmid: '7', sent: 8, nextallowedtext: '18/10, 09:00'}});
+        await root.fire('dchm:intervened', {detail: {cmid: '7', sent: 8, nextallowedtext: '18/10, 09:00'}});
 
         assert.equal(intervenebutton.disabled, true);
-        assert.equal(intervenebutton.textContent, 'Sent to 8 student(s). You can send again from 18/10, 09:00');
+        assert.equal(intervenebutton.textContent, 'Enviado a 8 estudiante(s). Podrá enviar de nuevo a partir del 18/10, 09:00');
         let dispatched = null;
         root.dispatchEvent = event => {
             dispatched = event;
@@ -383,9 +441,9 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(dispatched, null, 'a waiting button never opens the dialog again');
     });
 
-    test(`${implementation}: clicking the intervene button dispatches dchm:intervene with the cm's own cmid/criterion`, () => {
-        const {root, intervenebutton} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
+    test(`${implementation}: clicking the intervene button dispatches dchm:intervene with the cm's own cmid/criterion`, async() => {
+        const {root, intervenebutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
             showintervene: true, intervenetext: 'Send a message', intervenecriterion: 'notviewed', notyetcount: 8,
         }}}});
 
@@ -401,9 +459,9 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(dispatched.detail.notyetcount, 8);
     });
 
-    test(`${implementation}: clicking the intervene button is a no-op when the current cm no longer allows it`, () => {
-        const {root, intervenebutton} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {showintervene: false}}}});
+    test(`${implementation}: clicking the intervene button is a no-op when the current cm no longer allows it`, async() => {
+        const {root, intervenebutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {showintervene: false}}}});
 
         let dispatched = false;
         root.dispatchEvent = () => {
@@ -413,9 +471,9 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(dispatched, false);
     });
 
-    test(`${implementation}: past-intervention history renders as separate lines and hides when empty`, () => {
-        const {root, intervenehistory} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+    test(`${implementation}: past-intervention history renders as separate lines and hides when empty`, async() => {
+        const {root, intervenehistory} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
             hasinterventionhistory: true,
             interventionhistory: ['12 contacted → 7 came back', '5 contacted → 1 came back'],
         }}}});
@@ -423,23 +481,23 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(intervenehistory._children.length, 2);
         assert.equal(intervenehistory._children[0].textContent, '12 contacted → 7 came back');
 
-        root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {hasinterventionhistory: false}}}});
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {hasinterventionhistory: false}}}});
         assert.equal(intervenehistory.hidden, true);
     });
 
-    test(`${implementation}: opening a SECTION always hides the intervene section (not a valid target)`, () => {
-        const {root, intervenesection, intervenebutton} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {showintervene: true, intervenetext: 'x'}}}});
+    test(`${implementation}: opening a SECTION always hides the intervene section (not a valid target)`, async() => {
+        const {root, intervenesection, intervenebutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {showintervene: true, intervenetext: 'x'}}}});
         assert.equal(intervenesection.hidden, false);
 
-        root.fire('dchm:select', {detail: {type: 'section', id: 31, text: ''}});
+        await root.fire('dchm:select', {detail: {type: 'section', id: 31, text: ''}});
         assert.equal(intervenesection.hidden, true);
         assert.equal(intervenebutton.hidden, true);
     });
 
-    test(`${implementation}: the cohort section renders two bars when the comparison is available`, () => {
-        const {root, cohortsection, cohortbody} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {
+    test(`${implementation}: the cohort section renders two bars when the comparison is available`, async() => {
+        const {root, cohortsection, cohortbody} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1',
             detail: {
                 cohortcompareavailable: true, highreachpct: 80, riskreachpct: 20,
@@ -450,9 +508,9 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(cohortbody._children.length, 3, 'two bar rows plus the time comparison line');
     });
 
-    test(`${implementation}: the cohort section shows the hidden note (never disappears silently) when unavailable`, () => {
-        const {root, cohortsection, cohortbody} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {
+    test(`${implementation}: the cohort section shows the hidden note (never disappears silently) when unavailable`, async() => {
+        const {root, cohortsection, cohortbody} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1',
             detail: {cohortcompareavailable: false, hascohorthiddentext: true, cohorthiddentext: 'Oculto por privacidad.'},
         }}});
@@ -460,70 +518,86 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         assert.equal(cohortbody._children[0].textContent, 'Oculto por privacidad.');
     });
 
-    test(`${implementation}: the cohort section is hidden entirely when neither available nor hidden-text is present`, () => {
-        const {root, cohortsection} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+    test(`${implementation}: the cohort section is hidden entirely when neither available nor hidden-text is present`, async() => {
+        const {root, cohortsection} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(cohortsection.hidden, true);
     });
 
-    test(`${implementation}: the trend section renders an arrow and text, and hides when there is no trend`, () => {
-        const {root, trendsection, trendbody} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {
+    test(`${implementation}: the trend section renders an arrow and text, and hides when there is no trend`, async() => {
+        const {root, trendsection, trendbody} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1',
             detail: {hastrendtext: true, trendpositive: true, trendtext: 'Reach increased 10pp.'},
         }}});
         assert.equal(trendsection.hidden, false);
         assert.equal(trendbody._children.length, 2, 'an arrow icon plus the trend text');
 
-        root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {hastrendtext: false}}}});
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {hastrendtext: false}}}});
         assert.equal(trendsection.hidden, true);
     });
 
-    test(`${implementation}: related findings render and the section is hidden when there are none`, () => {
-        const {root, findingssection, findingslist} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {
+    test(`${implementation}: related findings render and the section is hidden when there are none`, async() => {
+        const {root, findingssection, findingslist} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1', detail: {findings: ['Low recent activity.']},
         }}});
         assert.equal(findingssection.hidden, false);
         assert.equal(findingslist._children.length, 1);
         assert.equal(findingslist._children[0].textContent, 'Low recent activity.');
 
-        root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {findings: []}}}});
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {findings: []}}}});
         assert.equal(findingssection.hidden, true);
     });
 
-    test(`${implementation}: opening moves focus into the panel and remembers the trigger`, () => {
-        const {root, closeiconbutton} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+    test(`${implementation}: a book lists its chapters; other activities and sections hide the list`, async() => {
+        const {root, chapterssection, chapterslist} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Book', detail: {haschapters: true, chapters: [
+            {title: 'Intro', text: 'Read by 2 students · 1 min on average · scroll depth 80%'},
+            {title: 'Unread', text: 'Nobody has read it yet'},
+        ]}}}});
+        assert.equal(chapterssection.hidden, false);
+        assert.deepEqual(chapterslist._children.map(item => item.textContent), [
+            'Intro: Read by 2 students · 1 min on average · scroll depth 80%',
+            'Unread: Nobody has read it yet',
+        ]);
+
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page', detail: {haschapters: false, chapters: []}}}});
+        assert.equal(chapterssection.hidden, true);
+        assert.equal(chapterslist._children.length, 0);
+
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Book', detail: {haschapters: true, chapters: [
+            {title: 'Intro', text: 'x'},
+        ]}}}});
+        await root.fire('dchm:select', {detail: {type: 'section', id: 3, text: ''}});
+        assert.equal(chapterssection.hidden, true);
+    });
+
+    test(`${implementation}: opening moves focus into the panel and remembers the trigger`, async() => {
+        const {root, closeiconbutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(closeiconbutton.focused, true);
     });
 
-    test(`${implementation}: the close icon button hides the panel, backdrop and returns focus to the trigger`, () => {
-        const {root, panel, backdrop, closeIconListeners, triggerbutton} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+    test(`${implementation}: the close icon button hides the panel, backdrop and returns focus to the trigger`, async() => {
+        const {root, panel, backdrop, closeIconListeners, triggerbutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         closeIconListeners.click.forEach(fn => fn());
         assert.equal(panel.hidden, true);
         assert.equal(backdrop.hidden, true);
         assert.equal(triggerbutton.focused, true, 'focus must return to whatever had it before the panel opened');
     });
 
-    test(`${implementation}: the secondary close button also closes the panel`, () => {
-        const {root, panel, closeListeners} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
-        closeListeners.click.forEach(fn => fn());
-        assert.equal(panel.hidden, true);
-    });
-
-    test(`${implementation}: clicking the backdrop closes the panel`, () => {
-        const {root, panel, backdropListeners} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+    test(`${implementation}: clicking the backdrop closes the panel`, async() => {
+        const {root, panel, backdropListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         backdropListeners.click.forEach(fn => fn());
         assert.equal(panel.hidden, true);
     });
 
-    test(`${implementation}: Escape inside the panel closes it`, () => {
-        const {root, panel, panelListeners} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+    test(`${implementation}: Escape inside the panel closes it`, async() => {
+        const {root, panel, panelListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(panel.hidden, false);
         panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
         assert.equal(panel.hidden, true);
@@ -536,34 +610,34 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
      * that nested dialog is open is meant for IT, not this drawer, and this drawer's own trap must
      * never compete with the dialog's restore-focus-to-opener step on close.
      */
-    test(`${implementation}: dchm:modalopen suspends the panel's own Escape/Tab handling until dchm:modalclose`, () => {
-        const {root, panel, panelListeners} = run();
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+    test(`${implementation}: dchm:modalopen suspends the panel's own Escape/Tab handling until dchm:modalclose`, async() => {
+        const {root, panel, panelListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(panel.hidden, false);
 
-        root.fire('dchm:modalopen', {});
+        await root.fire('dchm:modalopen', {});
         panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
         assert.equal(panel.hidden, false, 'Escape must be a no-op here while the nested dialog owns it.');
 
-        root.fire('dchm:modalclose', {});
+        await root.fire('dchm:modalclose', {});
         panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
         assert.equal(panel.hidden, true, 'Once the dialog closes, the drawer\'s own Escape handling must resume.');
     });
 
-    test(`${implementation}: Shift+Tab on the first focusable element wraps to the last (focus trap)`, () => {
-        const {root, panel, panelListeners, closebutton} = run();
+    test(`${implementation}: Shift+Tab on the first focusable element wraps to the last (focus trap)`, async() => {
+        const {root, panel, panelListeners, lastfocusable} = await run();
         // Opening focuses the first focusable element (the header close-icon button, DOM-first).
-        root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         let prevented = false;
         panelListeners.keydown.forEach(fn => fn({key: 'Tab', shiftKey: true, preventDefault: () => { prevented = true; }}));
         assert.equal(prevented, true);
-        assert.equal(closebutton.focused, true, 'Shift+Tab from the first element must wrap to the last');
+        assert.equal(lastfocusable.focused, true, 'Shift+Tab from the first element must wrap to the last');
     });
 
     test(`${implementation}: a section dchm:select event opens the panel with the section's name, ` +
-        "one card per activity, and the clicked finding's own text", () => {
-        const {root, panel, title, cards, callout, findingslist} = run();
-        root.fire('dchm:select', {detail: {type: 'section', id: 3, text: '"Week 2" dropped 30pp.'}});
+        "one card per activity, and the clicked finding's own text", async() => {
+        const {root, panel, title, cards, callout, findingslist} = await run();
+        await root.fire('dchm:select', {detail: {type: 'section', id: 3, text: '"Week 2" dropped 30pp.'}});
         assert.equal(panel.hidden, false);
         assert.equal(title.textContent, 'Week 2');
         // Reading + Quiz at THIS section's own level; "Nested activity" (inside the nested
@@ -576,20 +650,20 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
     });
 
     test(`${implementation}: a section dchm:select event never shows the cohort/trend sections ` +
-        '(no single before/after or cohort comparison for a whole section)', () => {
-        const {root, cohortsection, trendsection} = run();
-        root.fire('dchm:select', {detail: {type: 'section', id: 3, text: 'x'}});
+        '(no single before/after or cohort comparison for a whole section)', async() => {
+        const {root, cohortsection, trendsection} = await run();
+        await root.fire('dchm:select', {detail: {type: 'section', id: 3, text: 'x'}});
         assert.equal(cohortsection.hidden, true);
         assert.equal(trendsection.hidden, true);
     });
 
-    test(`${implementation}: an unknown section id does not throw and the panel stays closed`, () => {
-        const {root, panel} = run();
-        assert.doesNotThrow(() => root.fire('dchm:select', {detail: {type: 'section', id: 999, text: 'x'}}));
+    test(`${implementation}: an unknown section id does not throw and the panel stays closed`, async() => {
+        const {root, panel} = await run();
+        await assert.doesNotReject(() => root.fire('dchm:select', {detail: {type: 'section', id: 999, text: 'x'}}));
         assert.equal(panel.hidden, true);
     });
 
-    test(`${implementation}: a malformed data island does not throw and the panel still stays closed`, () => {
+    test(`${implementation}: a malformed data island does not throw and the panel still stays closed`, async() => {
         const fx = fixture();
         fx.root.querySelector = selector => {
             if (selector.includes('dchm-data')) {
@@ -603,16 +677,200 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
             }
             return null;
         };
-        let exportsobj;
-        if (amd) {
-            exportsobj = loadAmd(fx.document);
-        } else {
-            const context = {document: fx.document, console};
-            vm.createContext(context);
-            vm.runInContext(code.replace('export const init', 'const init') + '\nthis.module = {init};', context);
-            exportsobj = context.module;
-        }
-        assert.doesNotThrow(() => exportsobj.init());
+        const exportsobj = loadModule(fx.document, amd);
+        await assert.doesNotReject(async() => exportsobj.init());
         assert.equal(fx.panel.hidden, true);
     });
+
+    test(`${implementation}: the cards and the cohort bars take their labels from core/str in the page language`, async() => {
+        const {root, cards, cohortbody} = await run('en');
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {
+            name: 'Page 1',
+            detail: {
+                reachpct: 62, reachcount: 13, reachpopulation: 21,
+                hasavgtimetext: true, avgtimeduration: '3 mins',
+                hasscrolldata: false,
+                hasfrustrationtext: true, frustrationcount: 2, frustrationtext: '2 of 13',
+                cohortcompareavailable: true, highreachpct: 80, riskreachpct: 20, cohorttext: 'x',
+            },
+        }}});
+        assert.equal(cards._children[0].textContent, 'Reach62%13 of 21 students');
+        assert.equal(cards._children[1].textContent, 'Average active time3 minsper student who opened it');
+        assert.equal(cards._children[2].textContent, 'Scroll depthNo scroll data for this activity.');
+        assert.equal(cards._children[3].textContent, 'Students with frustration22 of 13');
+        assert.equal(cohortbody._children[0].textContent, 'High grades80%');
+        assert.equal(cohortbody._children[1].textContent, 'At risk20%');
+    });
+
+    test(`${implementation}: percentages use the percent format of the page language`, async() => {
+        const {root, cohortbody} = await run('es');
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+            reachpct: 62, reachcount: 13, reachpopulation: 21,
+            cohortcompareavailable: true, highreachpct: 80, riskreachpct: 20, cohorttext: 'x',
+        }}}});
+        assert.match(cohortbody._children[0].textContent, /80 %$/);
+        assert.match(cohortbody._children[1].textContent, /20 %$/);
+    });
+
+    test(`${implementation}: a card without data shows the no-data text of the page language`, async() => {
+        const {root, cards} = await run('en');
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        assert.equal(cards._children[0].textContent, 'ReachNo data');
+    });
+
+    test(`${implementation}: the texts are requested once, through core/str`, async() => {
+        const fx = fixture();
+        const str = coreStrStub(langPack('es'));
+        await loadModule(fx.document, amd, str).init();
+        await fx.root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        await fx.root.fire('dchm:select', {detail: {type: 'section', id: 3, text: ''}});
+        const keys = str.requests.map(request => request.key);
+        assert.deepEqual(keys, ['nodata', 'percent', 'detail:reachlabel', 'detail:reachsub', 'detail:avgtimelabel',
+            'detail:avgtimesub', 'detail:scrolllabel', 'detail:scrollnodata', 'detail:frustrationlabel',
+            'detail:cohortreachlabel', 'cohort:high', 'cohort:risk', 'detail:sectionnotyet', 'intervention:sentbutton',
+            'detail:insection']);
+    });
+
+    test(`${implementation}: a selection made while the texts load is shown once they arrive`, async() => {
+        const fx = fixture();
+        let release;
+        const pending = new Promise(resolve => {
+            release = resolve;
+        });
+        const es = coreStrStub(langPack('es'));
+        const slow = {getStrings: async list => {
+            await pending;
+            return es.getStrings(list);
+        }};
+        const ready = loadModule(fx.document, amd, slow).init();
+        await fx.root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {reachpct: 50, reachcount: 1, reachpopulation: 2}}}});
+        assert.equal(fx.panel.hidden, true);
+        release();
+        await ready;
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(fx.panel.hidden, false);
+        assert.equal(fx.cards._children[0].textContent, 'Alcance50 %1 de 2 estudiantes');
+    });
+    test(`${implementation}: opening shows Moodle's backdrop and locks the page scroll; closing undoes both`, async() => {
+        const {root, backdrop, document, closeIconListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        assert.equal(backdrop.classList.contains('show'), true);
+        assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), true);
+        closeIconListeners.click.forEach(fn => fn());
+        assert.equal(backdrop.hidden, true);
+        assert.equal(backdrop.classList.contains('show'), false);
+        assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), false);
+    });
+
+    test(`${implementation}: Escape closes the panel, unlocks the scroll and returns focus to the card`, async() => {
+        const {root, panelListeners, triggerbutton, document} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        assert.equal(triggerbutton.focused, false);
+        panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
+        assert.equal(triggerbutton.focused, true);
+        assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), false);
+    });
+
+    test(`${implementation}: the activity's section and its "Open activity" link show under the title`, async() => {
+        const {root, contextline, sectionlabel, activitylink} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', sectionname: 'Week 1',
+            url: 'https://moodle.test/mod/page/view.php?id=7', detail: {}}}});
+        assert.equal(contextline.hidden, false);
+        assert.equal(sectionlabel.textContent, 'Sección: Week 1');
+        assert.equal(activitylink.hidden, false);
+        assert.equal(activitylink.attrs.href, 'https://moodle.test/mod/page/view.php?id=7');
+    });
+
+    test(`${implementation}: a URL outside this site never becomes the link's href`, async() => {
+        const {root, contextline, sectionlabel, activitylink} = await run();
+        for (const url of ['https://evil.test/x', 'https://moodle.test.evil.test/x', 'javascript:alert(1)']) {
+            await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', sectionname: 'Week 1', url, detail: {}}}});
+            assert.equal(activitylink.hidden, true, url);
+            assert.equal(activitylink.attrs.href, undefined, url);
+            assert.equal(contextline.hidden, false, 'the section is still shown');
+            assert.equal(sectionlabel.textContent, 'Sección: Week 1');
+        }
+    });
+
+    test(`${implementation}: the section line and the link are hidden in a section's own view`, async() => {
+        const {root, contextline, activitylink} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', sectionname: 'Week 1',
+            url: 'https://moodle.test/mod/page/view.php?id=7', detail: {}}}});
+        await root.fire('dchm:select', {detail: {type: 'section', id: 3, text: ''}});
+        assert.equal(contextline.hidden, true);
+        assert.equal(activitylink.hidden, true);
+        assert.equal(activitylink.attrs.href, undefined);
+    });
+
+    test(`${implementation}: without the previous period's data the trend says so, without an arrow`, async() => {
+        const {root, trendsection, trendbody} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+            hastrendtext: false, hastrendnodatatext: true,
+            trendnodatatext: 'No hay datos del período anterior para comparar.',
+        }}}});
+        assert.equal(trendsection.hidden, false);
+        assert.equal(trendbody._children.length, 1, 'the sentence alone, no arrow');
+        assert.equal(trendbody._children[0].textContent, 'No hay datos del período anterior para comparar.');
+    });
+
+    test(`${implementation}: the cohort rows show the short level names, the bars carry the full name`, async() => {
+        const {root, cohortbody} = await run('es');
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
+            cohortcompareavailable: true, highreachpct: 80, riskreachpct: 20, cohorttext: 'x',
+        }}}});
+        const [high, risk] = cohortbody._children;
+        assert.equal(high._children[0].textContent, 'Notas altas');
+        assert.equal(risk._children[0].textContent, 'En riesgo');
+        assert.equal(high._children[1]._children[0].attrs['aria-label'], 'Alcance – Notas altas');
+        assert.equal(risk._children[1]._children[0].attrs['aria-label'], 'Alcance – En riesgo');
+    });
+
+    test(`${implementation}: the short message button keeps the full sentence for screen readers`, async() => {
+        const {root, intervenebutton} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {cmid: '7', name: 'Page 1', detail: {
+            showintervene: true, intervenetext: 'Enviar mensaje (2 estudiantes)',
+            intervenelabel: 'Enviar mensaje a los 2 estudiantes que aún no abren esta actividad',
+            intervenecriterion: 'notviewed', notyetcount: 2,
+        }}}});
+        assert.equal(intervenebutton.textContent, 'Enviar mensaje (2 estudiantes)');
+        assert.equal(intervenebutton.attrs['aria-label'], 'Enviar mensaje a los 2 estudiantes que aún no abren esta actividad');
+        assert.equal(intervenebutton.attrs.title, 'Enviar mensaje a los 2 estudiantes que aún no abren esta actividad');
+
+        await root.fire('dchm:intervened', {detail: {cmid: '7', sent: 2, nextallowedtext: '18/10, 09:00'}});
+        assert.equal(intervenebutton.attrs['aria-label'], undefined, 'after a send the visible text says it all');
+        assert.equal(intervenebutton.attrs.title, undefined);
+    });
 }
+
+test('task 3201: the panel uses Moodle components: card template, alert, close icon and progress bars', () => {
+    const read = file => fs.readFileSync(path.join(plugin, file), 'utf8');
+    const card = read('templates/detail_card.mustache');
+    assert.match(card, /<div class="card local-datacurso-heatmap-detail-card" data-region="detail-card">\s*<div class="card-body p-2">/);
+    assert.match(card, /<div class="progress-bar" role="progressbar" style="width: \{\{barpct\}\}%;" aria-valuenow="\{\{barpct\}\}"/);
+    const elements = read('amd/src/local/detail_panel/elements.js');
+    assert.doesNotMatch(elements, /buildCard|detail-card-value|detail-bar-fill/);
+    assert.match(elements, /Templates\.renderForPromise\('local_datacurso_heatmap\/detail_card'/);
+    const panel = read('templates/detail_panel.mustache');
+    assert.match(panel, /<p class="alert alert-info local-datacurso-heatmap-detail-callout"/);
+    assert.match(panel, /<button type="button" class="btn btn-icon" data-region="detail-close-icon"[\s\S]*?\{\{#pix\}\} e\/cancel, core \{\{\/pix\}\}/);
+    const css = read('styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(css, /color-mix|detail-closeicon|detail-bar-fill|detail-card-value|detail-trend-(up|down)/);
+});
+
+test('task 3221: one close button, Moodle backdrop, section line and the panel CSS', () => {
+    const read = file => fs.readFileSync(path.join(plugin, file), 'utf8');
+    const panel = read('templates/detail_panel.mustache');
+    assert.doesNotMatch(panel, /data-region="detail-close"/, 'the bottom Close button is gone: the × is the only close');
+    assert.match(panel, /<div class="modal-backdrop fade local-datacurso-heatmap-detail-backdrop" data-region="detail-backdrop" hidden><\/div>/);
+    assert.match(panel, /data-region="detail-context"[^>]*hidden/);
+    assert.match(panel, /<a [^>]*data-region="detail-link"[^>]*hidden/);
+    assert.match(panel, /\{\{#str\}\}detail:openactivity, local_datacurso_heatmap\{\{\/str\}\}/);
+    assert.doesNotMatch(panel, /Nothing in the panel links to the course/);
+    const css = read('styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.match(css, /\.local-datacurso-heatmap-detail-cards > :last-child:nth-child\(odd\)\s*\{\s*grid-column: 1 \/ -1;/);
+    assert.match(css, /\.local-datacurso-heatmap-detail-cohort-row\s*\{[^}]*grid-template-columns: max-content 1fr auto;/);
+    assert.match(css, /\.local-datacurso-heatmap-detail-cohort-label\s*\{[^}]*white-space: nowrap;/);
+    assert.match(css, /body\.local-datacurso-heatmap-detail-noscroll\s*\{\s*overflow: hidden;/);
+    assert.doesNotMatch(css, /local-datacurso-heatmap-detail-footer/);
+    assert.doesNotMatch(css, /rgba\(0, 0, 0, \.3\)/, 'the backdrop colour comes from Moodle\'s .modal-backdrop');
+});

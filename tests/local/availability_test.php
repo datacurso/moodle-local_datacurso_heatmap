@@ -34,6 +34,8 @@ final class availability_test extends \advanced_testcase {
      * Full truth table: 3 course modes x 3 category modes x 2 (course id present/absent) x
      * 2 (category id present/absent).
      *
+     * Case: MDL-UNIT-007.
+     *
      * @dataProvider evaluate_matrix_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('evaluate_matrix_provider')]
@@ -88,6 +90,8 @@ final class availability_test extends \advanced_testcase {
 
     /**
      * The 5 explicit binding scenarios from the spec.
+     *
+     * Case: MDL-UNIT-007.
      */
     public function test_binding_scenario_hide_selected_courses(): void {
         $this->resetAfterTest();
@@ -103,6 +107,12 @@ final class availability_test extends \advanced_testcase {
         $this->assertTrue(availability::is_enabled($other->id, (int) $other->category));
     }
 
+    /**
+     * Binding scenario only selected courses.
+     *
+     * Case: MDL-UNIT-007.
+     * Case: MDL-INT-012.
+     */
     public function test_binding_scenario_only_selected_courses(): void {
         $this->resetAfterTest();
         $c5 = $this->getDataGenerator()->create_course();
@@ -115,6 +125,11 @@ final class availability_test extends \advanced_testcase {
         $this->assertTrue(availability::is_enabled($c5->id, (int) $c5->category));
     }
 
+    /**
+     * Binding scenario category with subcategory.
+     *
+     * Case: MDL-UNIT-007.
+     */
     public function test_binding_scenario_category_with_subcategory(): void {
         $this->resetAfterTest();
         $parent = \core_course_category::create(['name' => 'Parent']);
@@ -127,6 +142,12 @@ final class availability_test extends \advanced_testcase {
         $this->assertFalse(availability::is_enabled($course->id, $child->id));
     }
 
+    /**
+     * Binding scenario course overrides category.
+     *
+     * Case: MDL-UNIT-007.
+     * Case: MDL-E2E-003.
+     */
     public function test_binding_scenario_course_overrides_category(): void {
         $this->resetAfterTest();
         $category = \core_course_category::create(['name' => 'Cat']);
@@ -140,6 +161,12 @@ final class availability_test extends \advanced_testcase {
         $this->assertFalse(availability::is_enabled($course->id, $category->id));
     }
 
+    /**
+     * Binding scenario zero cost default.
+     *
+     * Case: MDL-UNIT-007.
+     * Case: MDL-INT-001.
+     */
     public function test_binding_scenario_zero_cost_default(): void {
         $this->resetAfterTest();
         availability::reset_cache();
@@ -165,6 +192,8 @@ final class availability_test extends \advanced_testcase {
 
     /**
      * Normalization: an empty id list forces the effective mode back to 'all' (defensive fail-open).
+     *
+     * Case: MDL-INT-048.
      */
     public function test_normalization_empty_ids_forces_mode_all(): void {
         $this->resetAfterTest();
@@ -199,6 +228,8 @@ final class availability_test extends \advanced_testcase {
     /**
      * sql_filter() parity: for 12 different rule sets, the courses the SQL matches must equal the
      * courses is_enabled() reports as available.
+     *
+     * Case: MDL-UNIT-007.
      *
      * @dataProvider sql_filter_parity_provider
      */
@@ -297,6 +328,11 @@ final class availability_test extends \advanced_testcase {
         $this->assertFalse(availability::is_enabled($course->id, (int) $course->category));
     }
 
+    /**
+     * Require enabled throws for disabled course.
+     *
+     * Case: MDL-INT-012.
+     */
     public function test_require_enabled_throws_for_disabled_course(): void {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
@@ -361,6 +397,11 @@ final class availability_test extends \advanced_testcase {
         $this->assertSame([(int) $course->id], $result);
     }
 
+    /**
+     * Summary lines all mode.
+     *
+     * Case: MDL-UNIT-009.
+     */
     public function test_summary_lines_all_mode(): void {
         $this->resetAfterTest();
         availability::reset_cache();
@@ -368,9 +409,73 @@ final class availability_test extends \advanced_testcase {
         $this->assertSame([['key' => 'all', 'a' => null]], $lines);
     }
 
+    /**
+     * Summary lines course hide with count.
+     *
+     * Case: MDL-UNIT-009.
+     */
     public function test_summary_lines_course_hide_with_count(): void {
         $lines = availability::summary_lines(['cmode' => 'hide', 'cids' => [1, 2], 'kmode' => 'all', 'kids' => []]);
         $this->assertSame('course_hide', $lines[0]['key']);
         $this->assertSame([2], $lines[0]['a']);
+    }
+
+    /**
+     * The live "Current effect" summary renders, for every combination of the shared fixture, the
+     * same lines the settings page JavaScript renders, names up to five categories plus "and N more",
+     * and its last line agrees with what the rule then applies to an unlisted course.
+     *
+     * Case: MDL-UNIT-009.
+     * Case: MDL-E2E-003.
+     */
+    public function test_describe_matches_the_shared_summary_fixture_and_the_rule(): void {
+        global $CFG;
+        $fixture = json_decode(
+            file_get_contents($CFG->dirroot . '/local/datacurso_heatmap/tests/fixtures/availability_summary_cases.json'),
+            true
+        );
+        $this->assertGreaterThanOrEqual(7, count($fixture['cases']));
+        foreach ($fixture['cases'] as $case) {
+            $rules = $case['rules'];
+            $this->assertSame($case['expected'], availability::describe($rules, $case['labels']), $case['name']);
+
+            $lines = availability::summary_lines($rules, $case['labels']);
+            $last = end($lines)['key'];
+            $unlistedon = availability::evaluate(false, false, $rules);
+            if ($last === 'all') {
+                $this->assertTrue($unlistedon, $case['name']);
+            } else {
+                $this->assertSame($unlistedon ? 'rest_on' : 'rest_off', $last, $case['name']);
+            }
+        }
+    }
+
+    /**
+     * A course in the course list decides its availability whatever its category rule says, in the
+     * four combinations of restricted modes; a course outside the list follows its category.
+     *
+     * Case: MDL-UNIT-007.
+     */
+    public function test_listed_course_overrides_its_category_in_every_mode_combination(): void {
+        $this->resetAfterTest();
+        $category = \core_course_category::create(['name' => 'Cat']);
+        $listed = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $unlisted = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $combinations = [
+            ['hide', 'hide', false, false],
+            ['hide', 'only', false, true],
+            ['only', 'hide', true, false],
+            ['only', 'only', true, true],
+        ];
+        foreach ($combinations as [$cmode, $kmode, $listedon, $unlistedon]) {
+            set_config('coursemode', $cmode, 'local_datacurso_heatmap');
+            set_config('courseids', (string) $listed->id, 'local_datacurso_heatmap');
+            set_config('categorymode', $kmode, 'local_datacurso_heatmap');
+            set_config('categoryids', (string) $category->id, 'local_datacurso_heatmap');
+            availability::reset_cache();
+            $label = $cmode . '/' . $kmode;
+            $this->assertSame($listedon, availability::is_enabled($listed->id, $category->id), $label);
+            $this->assertSame($unlistedon, availability::is_enabled($unlisted->id, $category->id), $label);
+        }
     }
 }

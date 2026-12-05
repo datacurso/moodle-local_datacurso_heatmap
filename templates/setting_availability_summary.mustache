@@ -16,36 +16,39 @@
 }}
 {{!
     @template local_datacurso_heatmap/setting_availability_summary
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Current effect panel of the availability settings. It summarises what the course and
-    category cards do together, followed by a fixed list of what disabling a course or category
-    means. The JSON block carries the same translated lines, with {count}, {list} and {more}
-    placeholders, so amd/src/availability_setting.js can update the summary as the admin changes
-    the cards.
+    "Current effect" of the availability settings, as plain text in a standard admin row
+    (classes/admin/setting_availability_summary.php): what the course and category settings do
+    together, then a fixed list of what disabling a course or category means.
+    amd/src/availability_setting.js rewrites the first list as the admin changes the settings.
+
+    Data attributes required for JS:
+    * data-region="dchm-availability-summary" on the list the module rewrites.
+
+    Context variables required for this template:
+    * summarylines array - Strings, the current effect.
+    * effectsheading string - Heading of the fixed list.
+    * effects array - Each with text.
 
     Example context (json):
     {
-        "summaryheading": "Efecto actual",
-        "effectsheading": "Qué pasa cuando deshabilitás un curso o categoría",
-        "summarylines": ["El heatmap está disponible en todos los cursos."],
-        "effects": [{"text": "Un curso deshabilitado no tiene seguimiento, ingestión ni precálculo de reportes."}],
-        "stringsjson": "{\"all\":\"El heatmap está disponible en todos los cursos.\"}"
+        "summarylines": ["The heatmap is available in every course."],
+        "effectsheading": "What disabling a course or category does",
+        "effects": [{"text": "In a disabled course the heatmap stops recording student interactions."}]
     }
 }}
-<div class="local-datacurso-heatmap-availability-summarycard">
-    <h4 class="local-datacurso-heatmap-availability-summaryheading">{{summaryheading}}</h4>
-    <ul class="local-datacurso-heatmap-availability-summary" aria-live="polite" data-region="dchm-availability-summary">
+<div class="local_datacurso_heatmap-setting_availability_summary">
+    <ul class="mb-3" aria-live="polite" data-region="dchm-availability-summary">
         {{#summarylines}}
         <li>{{.}}</li>
         {{/summarylines}}
     </ul>
-    <div class="local-datacurso-heatmap-availability-effects">
-        <h4 class="local-datacurso-heatmap-availability-effectsheading">{{effectsheading}}</h4>
-        <ul>
-            {{#effects}}
-            <li>{{text}}</li>
-            {{/effects}}
-        </ul>
-    </div>
-    <script type="application/json" data-region="dchm-availability-strings">{{{stringsjson}}}</script>
+    <p class="mb-1">{{effectsheading}}</p>
+    <ul class="mb-3">
+        {{#effects}}
+        <li>{{text}}</li>
+        {{/effects}}
+    </ul>
 </div>

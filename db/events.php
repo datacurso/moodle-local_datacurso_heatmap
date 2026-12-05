@@ -32,6 +32,38 @@ $observers = [
         'eventname' => '\\core\\event\\course_deleted',
         'callback' => '\\local_datacurso_heatmap\\observer::course_deleted',
     ],
+    // Consent scope drift: a course or category moved into or out of a selected category, or a
+    // selected category deleted, changes who the gate covers without anyone saving the scope card.
+    [
+        'eventname' => '\\core\\event\\course_updated',
+        'callback' => '\\local_datacurso_heatmap\\observer::course_updated',
+    ],
+    [
+        'eventname' => '\\core\\event\\course_category_deleted',
+        'callback' => '\\local_datacurso_heatmap\\observer::course_category_deleted',
+    ],
+    [
+        'eventname' => '\\core\\event\\course_category_updated',
+        'callback' => '\\local_datacurso_heatmap\\observer::course_category_updated',
+    ],
+    [
+        'eventname' => '\\core\\event\\course_category_created',
+        'callback' => '\\local_datacurso_heatmap\\observer::course_category_created',
+    ],
+    // Group views count the group's members: a membership change marks that group's views for
+    // rebuild, and a deleted group's views are dropped.
+    [
+        'eventname' => '\\core\\event\\group_member_added',
+        'callback' => '\\local_datacurso_heatmap\\observer::group_membership_changed',
+    ],
+    [
+        'eventname' => '\\core\\event\\group_member_removed',
+        'callback' => '\\local_datacurso_heatmap\\observer::group_membership_changed',
+    ],
+    [
+        'eventname' => '\\core\\event\\group_deleted',
+        'callback' => '\\local_datacurso_heatmap\\observer::group_deleted',
+    ],
     // Consent withdrawal: tool_policy has no decline/revoke event of its own, both show up as
     // an acceptance with status 0. Run after commit, the callback only queues an ad-hoc task.
     [

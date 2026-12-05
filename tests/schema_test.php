@@ -30,6 +30,8 @@ namespace local_datacurso_heatmap;
 final class schema_test extends \advanced_testcase {
     /**
      * There is no db/upgrade.php: the schema lives in db/install.xml only.
+     *
+     * Case: MDL-INT-044.
      */
     public function test_no_upgrade_steps(): void {
         $dir = \core_component::get_component_directory('local_datacurso_heatmap');
@@ -38,6 +40,8 @@ final class schema_test extends \advanced_testcase {
 
     /**
      * The installed tables match db/install.xml: fields, keys and indexes.
+     *
+     * Case: MDL-INT-001.
      */
     public function test_installed_tables_match_install_xml(): void {
         global $DB;
@@ -45,6 +49,42 @@ final class schema_test extends \advanced_testcase {
         $file->loadXMLStructure();
         $errors = $DB->get_manager()->check_database_schema($file->getStructure(), ['extratables' => false]);
         $this->assertSame([], $errors);
+    }
+
+    /**
+     * A book keeps its figures per chapter: the visit and the daily aggregate both carry the
+     * chapter (0 = none), and the daily unique key tells chapters apart.
+     *
+     * Case: MDL-INT-041.
+     */
+    public function test_visits_and_daily_aggregates_carry_the_book_chapter(): void {
+        global $DB;
+        $dbman = $DB->get_manager();
+        foreach (['local_datacurso_heatmap_logs', 'local_datacurso_heatmap_daily'] as $table) {
+            $this->assertTrue($dbman->field_exists($table, 'chapterid'), "$table.chapterid");
+            $this->assertEquals(0, $DB->get_columns($table)['chapterid']->default_value, "$table.chapterid default");
+        }
+        $this->assertTrue($dbman->index_exists(
+            new \xmldb_table('local_datacurso_heatmap_daily'),
+            new \xmldb_index(
+                'courseid-day-cmid-chapterid-userid',
+                XMLDB_INDEX_UNIQUE,
+                ['courseid', 'day', 'cmid', 'chapterid', 'userid']
+            )
+        ));
+    }
+
+    /**
+     * The student's last time report (the elapsed-time cap of every ingested batch) is read
+     * through an index that leads with the user and orders by the receipt time, instead of
+     * scanning every visit the user ever made.
+     */
+    public function test_last_time_report_lookup_is_indexed(): void {
+        global $DB;
+        $this->assertTrue($DB->get_manager()->index_exists(
+            new \xmldb_table('local_datacurso_heatmap_logs'),
+            new \xmldb_index('userid-timemodified', XMLDB_INDEX_NOTUNIQUE, ['userid', 'timemodified'])
+        ));
     }
 
     /**

@@ -61,7 +61,7 @@ final class setting_consent_status extends \admin_setting {
      *
      * @param mixed $data Ignored (this setting has no stored value).
      * @return string Always '' (success).
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por admin_setting::write_setting() ($data no se usa).
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- signature imposed by admin_setting::write_setting(); $data is unused.
      */
     public function write_setting($data) {
         return '';

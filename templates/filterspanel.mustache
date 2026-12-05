@@ -1,0 +1,75 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/filterspanel
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Folding "Filters" panel of one view, above its content. The summary line says what is
+    applied ("Filters · Last 30 days · All groups"); the body holds the view's filter form. It is
+    closed by default and opens by itself when openfilters is set, that is when it holds a notice
+    the teacher must read (a cut or invalid period, an invalid comparison range). Native details
+    and summary: keyboard and screen readers work without JavaScript, in Bootstrap 4 and 5.
+
+    The comparison sentence of the before / after view, the note on students left out by the
+    privacy policy and the no-group-access notice go below the panel, so a closed panel never
+    hides them. All four
+    panels are rendered and styles.css shows only the active view's one.
+
+    Example context (json):
+    {
+        "tabname": "map",
+        "summarytext": "27 Aug – 25 Sep · All participants",
+        "openfilters": false,
+        "noaccess": false,
+        "prefix": "map",
+        "formid": "dchm-map-filters-form",
+        "formurl": "/local/datacurso_heatmap/view.php",
+        "courseid": 2,
+        "reseturl": "/local/datacurso_heatmap/view.php?courseid=2#dchm-tab=map",
+        "fromval": "2026-08-27",
+        "toval": "2026-09-25",
+        "privacynote": {"text": "3 students are not included because they have not accepted the privacy policy.", "emptytext": ""}
+    }
+}}
+<div class="local-datacurso-heatmap-filterspanel-wrap" data-region="filters-panel-{{tabname}}">
+    <details class="card local-datacurso-heatmap-filterspanel"{{#openfilters}} open{{/openfilters}}>
+        <summary class="card-header local-datacurso-heatmap-filterspanel-summary">
+            <span class="local-datacurso-heatmap-filterspanel-title">{{#str}}filters:toggle, local_datacurso_heatmap{{/str}}</span>
+            <span class="text-muted" data-region="filters-panel-summary">· {{summarytext}}</span>
+        </summary>
+        <div class="card-body">
+            {{> local_datacurso_heatmap/tabfilters}}
+        </div>
+    </details>
+    {{#comparesummarytext}}
+        <p class="local-datacurso-heatmap-comparesummary small px-3 mt-2 mb-0" data-region="compare-summary">{{comparesummarytext}}</p>
+    {{/comparesummarytext}}
+    {{! How many students the privacy policy leaves out, for the group of this view, and why the view
+        shows no figures when too few remain. Empty when consent is off or nobody is left out. }}
+    {{#privacynote}}
+        <p class="local-datacurso-heatmap-privacynote small text-muted px-3 mt-2 mb-0" role="note" data-region="tabfilters-privacynote">
+            <i class="fa fa-user-shield" aria-hidden="true"></i> {{text}}
+        </p>
+        {{#emptytext}}
+        <p class="local-datacurso-heatmap-privacynote small text-muted px-3 mt-1 mb-0" role="note" data-region="tabfilters-consentempty">{{emptytext}}</p>
+        {{/emptytext}}
+    {{/privacynote}}
+    {{#noaccess}}
+        <p class="alert alert-warning mt-2 mb-0" role="status" data-region="tabfilters-noaccess-notice">{{#str}}groupnoaccess, local_datacurso_heatmap{{/str}}</p>
+    {{/noaccess}}
+</div>

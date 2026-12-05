@@ -16,36 +16,42 @@
 
 namespace local_datacurso_heatmap\output;
 
+use core_reportbuilder\system_report_factory;
 use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\institutional\builder;
+use local_datacurso_heatmap\local\institutional\course_list;
 use local_datacurso_heatmap\local\institutional\course_stats;
 use local_datacurso_heatmap\local\institutional\rollup;
-use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\state;
-use local_datacurso_heatmap\local\viewkey;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\institutional_categories;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\institutional_courses;
 
 /**
- * Institutional view page (institutional-view R1-R11): builds the template context for
- * `institutional.mustache` from one {@see rollup::subtree()} read and one paginated own-course
- * query. This class never computes a course or category: with no catsnap row yet it queues a
- * deduped adhoc build ({@see builder::queue()}) and returns a pending context instead (R9).
+ * Institutional view page (institutional-view R1-R11): a context line, four summary cards, and
+ * the subcategories and courses as Report Builder system reports. This class never computes a
+ * course or category: with no catsnap row yet it queues a deduped adhoc build
+ * ({@see builder::queue()}) and returns a pending context instead (R9).
  *
- * Courses are always ordered by fullname ascending (R8); the only refinement offered is a status
- * filter, matched against the stored payload with a LIKE on its JSON `"status":"..."` marker so no
- * schema change is needed. Both the page's own count query and its row query are bounded by
- * {@see self::PER_PAGE}, so the number of DB reads never depends on how many courses the category
- * (or its subtree) has.
+ * The summary figures come from one {@see rollup::subtree()} read. The change of each card is
+ * written with its base: the comparison only uses the courses with figures in both periods, so
+ * when those are fewer than the courses with figures now the card names them and gives both
+ * values instead of a bare difference.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class institutional_page implements \renderable, \templatable {
-    /** @var int Own-course rows per page (R8). */
-    public const PER_PAGE = 50;
+    /** @var string[] Font Awesome icon of each status, shown next to its text. */
+    public const STATUS_ICONS = [
+        'notracked' => 'fa-ban', 'outofperiod' => 'fa-calendar-xmark', 'nostudents' => 'fa-user-slash',
+        'privacy' => 'fa-user-shield', 'fewstudents' => 'fa-user', 'noactivity' => 'fa-circle-pause',
+        'active' => 'fa-circle-check',
+    ];
 
-    /** @var string Full snap viewkey of the aggregated 30-day window (builder::KIND . ':last30'). */
-    private const COURSE_VIEWKEY = 'inst:last30';
+    /** @var int[] Choices of the "Rows per page" select of each table (task 3215). */
+    public const PER_PAGE_OPTIONS = [10, 20, 50, 100];
 
     /** @var \core_course_category Category being viewed (id 0 for the site). */
     private \core_course_category $category;
@@ -53,34 +59,25 @@ final class institutional_page implements \renderable, \templatable {
     /** @var int Viewer id. */
     private int $userid;
 
-    /** @var int Zero-based own-course page. */
-    private int $page;
-
-    /** @var string One of {@see course_stats::STATUSES}, or '' for no filter. */
-    private string $statusfilter;
-
     /**
      * Constructor.
      *
      * @param \core_course_category $category Category to view (id 0 for the site).
      * @param int $userid Viewer id.
-     * @param int $page Zero-based own-course page (clamped to >= 0).
-     * @param string $statusfilter Requested status filter; anything unknown is ignored.
      */
-    public function __construct(\core_course_category $category, int $userid, int $page = 0, string $statusfilter = '') {
+    public function __construct(\core_course_category $category, int $userid) {
         $this->category = $category;
         $this->userid = $userid;
-        $this->page = max(0, $page);
-        $this->statusfilter = in_array($statusfilter, course_stats::STATUSES, true) ? $statusfilter : '';
     }
 
     /**
-     * Build the template context for `local_datacurso_heatmap/institutional`.
+     * Build the template context for `local_datacurso_heatmap/institutional`, without the two
+     * Report Builder tables ({@see self::export_page()} adds them).
      *
      * @param \renderer_base $output Renderer requesting this export (unused, kept for the
      *      {@see \templatable} contract).
      * @return array Template context.
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- firma impuesta por \templatable::export_for_template().
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") // phpcs:ignore moodle.Commenting.ValidTags.Invalid -- signature imposed by \templatable::export_for_template().
      */
     public function export_for_template(\renderer_base $output): array {
         $categoryid = (int) $this->category->id;
@@ -91,12 +88,11 @@ final class institutional_page implements \renderable, \templatable {
                 : get_string('inst:title', 'local_datacurso_heatmap'),
             'title' => get_string('inst:title', 'local_datacurso_heatmap'),
             'policy' => get_string('inst:policy', 'local_datacurso_heatmap', config::min_cohort_size()),
-            'statusfilter' => $this->statusfilter,
-            'page' => $this->page,
+            'statuses' => self::statuses_context(),
         ];
         if (!config::institutional_enabled()) {
-            return $base + ['disabled' => true, 'pending' => false]
-                + $this->sidebar_context($categoryid, true, false, 0);
+            return $base + ['disabled' => true, 'pending' => false, 'freshnesstext' => '']
+                + $this->download_context($categoryid, true);
         }
 
         rollup::touch_viewed($categoryid);
@@ -107,349 +103,224 @@ final class institutional_page implements \renderable, \templatable {
                 'disabled' => false,
                 'pending' => true,
                 'pendingtext' => get_string('inst:pending', 'local_datacurso_heatmap'),
-            ] + $this->sidebar_context($categoryid, false, true, 0);
+                'freshnesstext' => get_string('freshnessunknown', 'local_datacurso_heatmap'),
+            ] + $this->download_context($categoryid, true);
         }
 
-        $k = config::min_cohort_size();
-        $kpis = rollup::kpis($subtree['total'], $k);
+        $kpis = rollup::kpis($subtree['total'], config::min_cohort_size());
+        $freshness = self::freshness_text($subtree['builtat']);
+        $haschildren = (bool) $subtree['children'];
+        $hascourses = course_list::has_courses($categoryid);
         return $base + [
             'disabled' => false,
             'pending' => false,
+            'freshnesstext' => $freshness,
+            'periodtext' => self::period_text(),
+            'contextline' => self::period_text() . ' · ' . $freshness,
             'fewdata' => $kpis['fewdata'],
             'fewdatatext' => get_string('inst:fewdata', 'local_datacurso_heatmap'),
-            'kpis' => $this->kpis_context($kpis),
-            'haschildren' => (bool) $subtree['children'],
-            'children' => $this->children_context($subtree['children'], $k),
-        ] + $this->sidebar_context($categoryid, false, false, $subtree['builtat'])
-          + $this->courses_context($categoryid, $k);
+            'kpis' => self::kpis_context($kpis),
+            'cards' => institutional_cards::build($kpis, $subtree['total']['last']),
+            'changesline' => self::changes_line($kpis),
+            'haschildren' => $haschildren,
+            'hascourses' => $hascourses,
+            'hastables' => $haschildren || $hascourses,
+            'perpagesubcategories' => self::per_page_options(institutional_categories::PER_PAGE),
+            'perpagecourses' => self::per_page_options(institutional_courses::PER_PAGE),
+            'legend' => [
+                'legendunit' => get_string('unitlabel:alcance', 'local_datacurso_heatmap'),
+                'legendswatches' => heat_scale::legend_swatches('percent'),
+            ],
+        ] + $this->download_context($categoryid, false);
     }
 
     /**
-     * The right-column context (design: download card directly below the freshness card, above
-     * the legend): shown in every state, its own {@see self::freshness_text()} and
-     * `exportdisabled` adapting to disabled/pending so the layout itself never shifts. The
-     * download buttons live outside `<form id="{{exportformid}}">` (that form only carries the
-     * current categoryid/status/page as hidden inputs) and bind to it purely through the HTML
-     * `form`/`formaction` attributes, since this page's status filter is a set of plain links, not
-     * a form the buttons could sit inside.
+     * The whole page context: {@see self::export_for_template()} plus the HTML of the two Report
+     * Builder tables, built only when the view has data and the category has subcategories or
+     * courses of its own.
      *
-     * @param int $categoryid Category id.
-     * @param bool $disabled Whether the kill switch is off.
-     * @param bool $pending Whether this category has no catsnap row yet.
-     * @param int $builtat Subtree builtat (0 when disabled/pending).
-     * @return array
+     * @param \renderer_base $output Renderer.
+     * @return array Template context.
      */
-    private function sidebar_context(int $categoryid, bool $disabled, bool $pending, int $builtat): array {
-        return [
-            'freshnesstext' => $this->freshness_text($disabled, $pending, $builtat),
-            'legend' => $this->legend_context(),
-            'exportformid' => 'institutional-exportform',
-            // The buttons post to this URL, so its own query (the session key) is kept.
-            'exporturl' => (new \moodle_url(
-                '/local/datacurso_heatmap/institutional_export.php',
-                ['sesskey' => sesskey()]
-            ))->out(false),
-            'exportdisabled' => $disabled || $pending,
-            'exportcategoryid' => $categoryid,
-        ];
+    public function export_page(\renderer_base $output): array {
+        $data = $this->export_for_template($output);
+        if ($data['disabled'] || $data['pending']) {
+            return $data;
+        }
+        $context = $data['categoryid'] ? \context_coursecat::instance($data['categoryid']) : \context_system::instance();
+        $parameters = ['categoryid' => $data['categoryid']];
+        $url = new \moodle_url('/local/datacurso_heatmap/institutional.php', array_filter($parameters));
+        if ($data['haschildren']) {
+            $data['subcategoriesreport'] = self::rebase_links(system_report_factory::create(
+                institutional_categories::class,
+                $context,
+                'local_datacurso_heatmap',
+                'institutional',
+                0,
+                $parameters
+            )->output(), $url);
+        }
+        if ($data['hascourses']) {
+            $data['coursesreport'] = self::rebase_links(system_report_factory::create(
+                institutional_courses::class,
+                $context,
+                'local_datacurso_heatmap',
+                'institutional',
+                0,
+                $parameters
+            )->output(), $url);
+        }
+        return $data;
     }
 
     /**
-     * The freshness card text: blank while disabled (nothing was ever built for this view to be
-     * fresh or stale about), "unknown" while pending or while no aggregation has completed, else
-     * "Updated X ago" from the older of the subtree's own builtat and the last aggregation
-     * ({@see state::data_current_as_of()}). There is no on-demand refresh here (R9: the page never computes).
+     * Point the sort and paging links of a Report Builder table to the institutional view. Core
+     * gives every system report table the site root as base URL ("/?tsort=..."), so opening such a
+     * link in a new tab, or without JavaScript, left the view; the table reads tsort, tdir and page
+     * from the request, so the same parameters work on this page. amd/src/institutional_links.js
+     * does the same after each table refresh.
      *
-     * @param bool $disabled Whether the kill switch is off.
-     * @param bool $pending Whether this category has no catsnap row yet.
-     * @param int $builtat Subtree builtat (0 when disabled/pending).
+     * @param string $html Table HTML.
+     * @param \moodle_url $url The institutional view URL of this category.
      * @return string
      */
-    private function freshness_text(bool $disabled, bool $pending, int $builtat): string {
-        if ($disabled) {
-            return '';
-        }
+    public static function rebase_links(string $html, \moodle_url $url): string {
+        global $CFG;
+        $separator = $url->params() ? '&amp;' : '?';
+        $base = $url->out(true) . $separator;
+        return str_replace('href="' . $CFG->wwwroot . '/?', 'href="' . $base, $html);
+    }
+
+    /**
+     * The options of a "Rows per page" select, with the table's default size selected.
+     * amd/src/institutional_perpage.js applies the choice through core's dynamic table.
+     *
+     * @param int $default The table's default rows per page.
+     * @return array[] List of ['value' => int, 'selected' => bool].
+     */
+    private static function per_page_options(int $default): array {
+        return array_map(
+            fn(int $value): array => ['value' => $value, 'selected' => $value === $default],
+            self::PER_PAGE_OPTIONS
+        );
+    }
+
+    /**
+     * The download button: the plugin's Excel and PDF, posted with the session key. Disabled
+     * while the view is off or still calculating.
+     *
+     * @param int $categoryid Category id.
+     * @param bool $disabled Whether the button is disabled.
+     * @return array{download: array}
+     */
+    private function download_context(int $categoryid, bool $disabled): array {
+        return ['download' => [
+            'url' => (new \moodle_url('/local/datacurso_heatmap/institutional_export.php'))->out(false),
+            'sesskey' => sesskey(),
+            'categoryid' => $categoryid,
+            'disabled' => $disabled,
+        ]];
+    }
+
+    /**
+     * "Updated X ago" from the older of the subtree's builtat and the last aggregation
+     * ({@see state::data_current_as_of()}), or "unknown" while no aggregation has completed. There
+     * is no on-demand refresh here (R9: the page never computes).
+     *
+     * @param int $builtat Subtree builtat.
+     * @return string
+     */
+    private static function freshness_text(int $builtat): string {
         $asof = $builtat ? state::data_current_as_of($builtat) : 0;
-        if ($pending || !$asof) {
+        if (!$asof) {
             return get_string('freshnessunknown', 'local_datacurso_heatmap');
         }
         return get_string('freshnessago', 'local_datacurso_heatmap', format_time(time() - $asof));
     }
 
     /**
-     * KPI numbers shaped for the template (null numbers render as "pocos datos", R7).
+     * "Last 30 days (25 October – 24 November), compared with the previous 30".
+     *
+     * @return string
+     */
+    private static function period_text(): string {
+        $window = course_list::window();
+        $format = get_string('strftimedateshort', 'langconfig');
+        return get_string('inst:contextline', 'local_datacurso_heatmap', (object) [
+            'from' => userdate($window['start'], $format),
+            'to' => userdate($window['end'] - 1, $format),
+        ]);
+    }
+
+    /**
+     * The raw KPI numbers, kept for the AI tool and the tests.
      *
      * @param array $kpis {@see rollup::kpis()} output.
      * @return array
      */
-    private function kpis_context(array $kpis): array {
-        return [
-            'participation' => $kpis['participation'],
-            'meanreach' => $kpis['meanreach'],
-            'noactivity' => $kpis['noactivity'],
-            'cold' => $kpis['cold'],
-            'cms' => $kpis['cms'],
-            'coldpct' => $kpis['coldpct'],
-            'fewdata' => $kpis['fewdata'],
-            'aggregable' => $kpis['aggregable'],
-            'entering' => $kpis['entering'],
-            'leaving' => $kpis['leaving'],
-            'trend' => $kpis['trend'] === null ? null : $kpis['trend'] + [
-                'participationtext' => self::trend_points((float) $kpis['trend']['participation']),
-                'meanreachtext' => self::trend_points((float) $kpis['trend']['meanreach']),
-            ],
-        ];
+    private static function kpis_context(array $kpis): array {
+        return array_intersect_key($kpis, array_flip([
+            'fewdata', 'aggregable', 'participation', 'meanreach', 'noactivity', 'cold', 'cms', 'coldpct',
+            'entering', 'leaving', 'trend',
+        ]));
     }
 
     /**
-     * A 30-day change in percentage points, signed like the compare tab: "+2.0 points", "−9.5 points".
-     * Public so the institutional export writes the same wording as the page.
+     * "2 courses started having data · 0 stopped having data", or '' when neither happened.
+     *
+     * @param array $kpis {@see rollup::kpis()} output.
+     * @return string
+     */
+    private static function changes_line(array $kpis): string {
+        if (!$kpis['entering'] && !$kpis['leaving']) {
+            return '';
+        }
+        return get_string('inst:changes', 'local_datacurso_heatmap', (object) [
+            'entering' => $kpis['entering'],
+            'leaving' => $kpis['leaving'],
+        ]);
+    }
+
+    /**
+     * Every status, in evaluation order (R2), with its icon, label and explanation.
+     *
+     * @return array[]
+     */
+    private static function statuses_context(): array {
+        $statuses = [];
+        foreach (course_stats::STATUSES as $status) {
+            $statuses[] = [
+                'status' => $status,
+                'icon' => self::STATUS_ICONS[$status],
+                'label' => get_string('inst:status:' . $status, 'local_datacurso_heatmap'),
+                'help' => get_string('inst:statushelp:' . $status, 'local_datacurso_heatmap'),
+            ];
+        }
+        return $statuses;
+    }
+
+    /**
+     * A 30-day change in percentage points, signed: "+2.0 percentage points". Public so the
+     * cards and the institutional export write the same wording.
      *
      * @param float $points Change in percentage points.
      * @return string
      */
     public static function trend_points(float $points): string {
-        $value = format_float(abs($points), 1);
-        $signed = $points > 0 ? '+' . $value : ($points < 0 ? '−' . $value : $value);
-        return get_string('inst:trendpoints', 'local_datacurso_heatmap', $signed);
+        return get_string('inst:trendpoints', 'local_datacurso_heatmap', self::signed(format_float(abs($points), 1), $points));
     }
 
     /**
-     * The status legend, in evaluation order (R2), each with its localized label and explanation.
+     * A value with its sign: "+2", "−1" (a real minus sign) or "0".
      *
-     * @return array[]
-     */
-    private function legend_context(): array {
-        $legend = [];
-        foreach (course_stats::STATUSES as $status) {
-            $legend[] = [
-                'status' => $status,
-                'label' => self::status_label($status),
-                'help' => get_string('inst:statushelp:' . $status, 'local_datacurso_heatmap'),
-            ];
-        }
-        return $legend;
-    }
-
-    /**
-     * Direct subcategory rows, each with its own permitted-subtree KPIs and a link (R6).
-     *
-     * @param array[] $children {@see rollup::subtree()} children.
-     * @param int $k k-anonymity floor.
-     * @return array[]
-     */
-    private function children_context(array $children, int $k): array {
-        $rows = [];
-        foreach ($children as $child) {
-            $rows[] = [
-                'id' => $child['id'],
-                'name' => $child['name'],
-                'kpis' => $this->kpis_context(rollup::kpis($child['sums'], $k)),
-                'url' => (new \moodle_url(
-                    '/local/datacurso_heatmap/institutional.php',
-                    ['categoryid' => $child['id']],
-                ))->out(false),
-            ];
-        }
-        return $rows;
-    }
-
-    /**
-     * The category's own courses (never a subtree), paginated and optionally status-filtered.
-     * Ordered by fullname ascending only (R8): there is no sort parameter to honour.
-     *
-     * @param int $categoryid Category id (0 = the site: never contains courses directly).
-     * @param int $k k-anonymity floor.
-     * @return array {courses, coursescount, pagination, filters}
-     */
-    private function courses_context(int $categoryid, int $k): array {
-        [$rows, $total] = $this->fetch_courses($categoryid, $k);
-        return [
-            'courses' => $rows,
-            'coursescount' => count($rows),
-            'pagination' => $this->pagination_context($categoryid, $total),
-            'filters' => $this->filters_context($categoryid),
-        ];
-    }
-
-    /**
-     * One bounded count query and one bounded row query: reads never depend on how many courses
-     * the category has, only on {@see self::PER_PAGE}.
-     *
-     * @param int $categoryid Category id.
-     * @param int $k k-anonymity floor.
-     * @return array{0: array[], 1: int} Course rows and the total matching count.
-     */
-    private function fetch_courses(int $categoryid, int $k): array {
-        global $DB;
-        [$where, $params] = $this->courses_where($categoryid);
-        $joinsql = 'FROM {course} c
-                    LEFT JOIN {local_datacurso_heatmap_snap} s
-                           ON s.courseid = c.id AND s.groupid = 0 AND s.viewkey = :viewkey AND s.variant = :variant
-                   WHERE ' . $where;
-        $total = (int) $DB->count_records_sql("SELECT COUNT(c.id) $joinsql", $params);
-        $records = $DB->get_records_sql(
-            "SELECT c.id, c.fullname, c.category, c.visible, c.startdate, c.enddate, s.payload $joinsql
-             ORDER BY c.fullname ASC",
-            $params,
-            $this->page * self::PER_PAGE,
-            self::PER_PAGE
-        );
-        $rows = [];
-        foreach ($records as $record) {
-            $rows[] = $this->course_row($record, $k);
-        }
-        return [$rows, $total];
-    }
-
-    /**
-     * The WHERE clause and params shared by the count and row queries.
-     *
-     * @param int $categoryid Category id.
-     * @return array{0: string, 1: array}
-     */
-    private function courses_where(int $categoryid): array {
-        global $DB;
-        $params = [
-            'categoryid' => $categoryid,
-            'siteid' => SITEID,
-            'viewkey' => self::COURSE_VIEWKEY,
-            'variant' => \core_date::get_server_timezone_object()->getName(),
-        ];
-        $where = 'c.category = :categoryid AND c.id <> :siteid';
-        if ($this->statusfilter !== '') {
-            [$quicksql, $quickparams] = course_stats::quick_status_sql($this->statusfilter, $this->last30_window());
-            $where .= ' AND (' . $DB->sql_like('s.payload', ':statuslike') . " OR (s.id IS NULL AND $quicksql))";
-            $params['statuslike'] = '%' . $DB->sql_like_escape('"status":"' . $this->statusfilter . '"') . '%';
-            $params += $quickparams;
-        }
-        return [$where, $params];
-    }
-
-    /**
-     * The site-wide last30 window of the build timezone (the cheap status of a course with no inst row).
-     *
-     * @return array{start:int,end:int}
-     */
-    private function last30_window(): array {
-        return viewkey::window((object) ['startdate' => 0], 'last30', builder::timezone());
-    }
-
-    /**
-     * One course-list row. A course without inst rows (never computed: no data in the windows,
-     * or tracking off) gets its cheap status ({@see course_stats::quick_payload()}), which carries
-     * no number (R3: no course missing its inst rows can ever leak a number).
-     *
-     * Defence in depth: the row's own population is re-checked against the CURRENT $k here, not
-     * just trusted from the status stamped on it at the last nightly build. Without this, raising
-     * `mincohortsize` would keep showing numbers for an already-built course whose population now
-     * falls under the new floor, until the next nightly rebuild recomputes its status.
-     *
-     * @param \stdClass $record {id, fullname, category, visible, startdate, enddate, payload}.
-     * @param int $k k-anonymity floor.
-     * @return array
-     */
-    private function course_row(\stdClass $record, int $k): array {
-        $data = $record->payload
-            ? (json_decode($record->payload, true)['data'] ?? null)
-            : course_stats::quick_payload($record, $this->last30_window());
-        $status = is_array($data) && in_array($data['status'] ?? '', course_stats::STATUSES, true)
-            ? $data['status'] : 'notracked';
-        $aggregable = in_array($status, course_stats::AGGREGABLE, true) && (int) ($data['population'] ?? 0) >= $k;
-        return [
-            'id' => (int) $record->id,
-            'fullname' => names::course($record),
-            'status' => $status,
-            'statuslabel' => self::status_label($status),
-            'aggregable' => $aggregable,
-            'population' => $aggregable ? (int) $data['population'] : null,
-            'activeusers' => $aggregable ? (int) $data['activeusers'] : null,
-            'reachpct' => $aggregable ? $data['reachpct'] : null,
-            'coldcount' => $aggregable ? (int) $data['coldcount'] : null,
-        ];
-    }
-
-    /**
-     * Pagination links, preserving the status filter and dropping to page 1 on any resize.
-     *
-     * @param int $categoryid Category id.
-     * @param int $total Total matching courses.
-     * @return array
-     */
-    private function pagination_context(int $categoryid, int $total): array {
-        $totalpages = max(1, (int) ceil($total / self::PER_PAGE));
-        $currentpage = min($this->page, $totalpages - 1);
-        return [
-            'page' => $currentpage + 1,
-            'totalpages' => $totalpages,
-            'total' => $total,
-            'hasprev' => $currentpage > 0,
-            'hasnext' => $currentpage + 1 < $totalpages,
-            'prevurl' => $this->page_url($categoryid, max(0, $currentpage - 1)),
-            'nexturl' => $this->page_url($categoryid, $currentpage + 1),
-        ];
-    }
-
-    /**
-     * The status-filter options, each linking back to page 1 (a filter change is not a page turn).
-     *
-     * @param int $categoryid Category id.
-     * @return array{label: string, options: array[]}
-     */
-    private function filters_context(int $categoryid): array {
-        $options = [[
-            'value' => '',
-            'label' => get_string('inst:filter:all', 'local_datacurso_heatmap'),
-            'active' => $this->statusfilter === '',
-            'url' => $this->filter_url($categoryid, ''),
-        ]];
-        foreach (course_stats::STATUSES as $status) {
-            $options[] = [
-                'value' => $status,
-                'label' => self::status_label($status),
-                'active' => $this->statusfilter === $status,
-                'url' => $this->filter_url($categoryid, $status),
-            ];
-        }
-        return ['label' => get_string('inst:filter:label', 'local_datacurso_heatmap'), 'options' => $options];
-    }
-
-    /**
-     * The URL of another own-course page, keeping the current status filter.
-     *
-     * @param int $categoryid Category id.
-     * @param int $page Zero-based target page.
+     * @param string $absolute Formatted absolute value.
+     * @param float $value Signed value.
      * @return string
      */
-    private function page_url(int $categoryid, int $page): string {
-        return (new \moodle_url('/local/datacurso_heatmap/institutional.php', array_filter([
-            'categoryid' => $categoryid,
-            'page' => $page,
-            'status' => $this->statusfilter,
-        ])))->out(false);
-    }
-
-    /**
-     * The URL that applies a status filter, always back on page 1.
-     *
-     * @param int $categoryid Category id.
-     * @param string $status Status id, or '' to clear the filter.
-     * @return string
-     */
-    private function filter_url(int $categoryid, string $status): string {
-        return (new \moodle_url('/local/datacurso_heatmap/institutional.php', array_filter([
-            'categoryid' => $categoryid,
-            'status' => $status,
-        ])))->out(false);
-    }
-
-    /**
-     * The localized label of one status id.
-     *
-     * @param string $status One of {@see course_stats::STATUSES}.
-     * @return string
-     */
-    private static function status_label(string $status): string {
-        return get_string('inst:status:' . $status, 'local_datacurso_heatmap');
+    public static function signed(string $absolute, float $value): string {
+        if ($value > 0) {
+            return '+' . $absolute;
+        }
+        return $value < 0 ? '−' . $absolute : $absolute;
     }
 }

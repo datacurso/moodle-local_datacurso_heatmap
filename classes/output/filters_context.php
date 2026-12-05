@@ -66,11 +66,10 @@ final class filters_context {
     }
 
     /**
-     * Build one tab's own "Periodo" card context: the period is an
-     * always-visible, always-editable date range (never a hidden "custom" reveal gated behind a preset
-     * chip), plus a handful of small preset LINKS ("Últimos 7 días · Últimos 30 días · Todo el curso")
-     * that just fill both date inputs and submit -- there is no separate "which preset is active" radio
-     * state to track any more, since the two date inputs ARE the period, always.
+     * Build one tab's period context: the shortcuts of the period select (last 7 days, last 30
+     * days, since the start of the course), each with its dates and whether it is the applied one,
+     * plus "Custom" when the applied dates match no shortcut. The From and To inputs stay the
+     * period that the URL carries.
      *
      * @param string $prefix Tab GET-param prefix (map|cal|cmp|fnd).
      * @param string $tabname Tab's own `data-tab` name (map|calendar|compare|findings).
@@ -79,8 +78,8 @@ final class filters_context {
      * @param array $dates Tab's own resolved {@see report::date_filters()} result.
      * @param array $allparams Every tab's own currently-resolved param name => value.
      * @param int $courseid Course id.
-     * @return array{periodpresets: array, rangelabel: string, maxnote: string, allcapped: bool,
-     *               rangeclamped: bool, clampednotice: string}
+     * @return array{periodpresets: array, iscustomperiod: bool, rangelabel: string, maxnote: string,
+     *               allcapped: bool, rangeclamped: bool, clampednotice: string}
      */
     public static function period_context(
         string $prefix,
@@ -93,8 +92,15 @@ final class filters_context {
     ): array {
         $periodpresets = [];
         $presetkeys = ['7', '30', 'all'];
-        foreach ($presetkeys as $index => $key) {
+        // The period select shows the shortcut whose dates are the applied ones (the first one when
+        // two shortcuts cover the same dates); none matching means the dates were typed: "Custom".
+        $iscustomperiod = true;
+        foreach ($presetkeys as $key) {
             $range = $presets[$key];
+            $selected = $iscustomperiod && ($dates['from'] ?? null) === $range['from'] && ($dates['to'] ?? null) === $range['to'];
+            if ($selected) {
+                $iscustomperiod = false;
+            }
             $periodpresets[] = [
                 'value' => $key,
                 'label' => $labels[$key],
@@ -109,9 +115,7 @@ final class filters_context {
                     $range['from'],
                     $range['to']
                 ),
-                // Mustache has no "is this the last item" built-in: precomputed here so the template
-                // can skip the " · " separator after the final link (templates/tabfilters.mustache).
-                'last' => $index === count($presetkeys) - 1,
+                'selected' => $selected,
             ];
         }
         // Exact-dates summary, e.g.
@@ -147,15 +151,24 @@ final class filters_context {
         }
         // A request past this tab's own max span was
         // clamped (never rejected) by {@see report::date_filters()} -- surfaced here as a visible
-        // notice in the "Mostrando" card, naming the actual span shown, rather than silently serving a
+        // notice in the "Showing" card, naming the actual span shown, rather than silently serving a
         // shorter range than the teacher asked for.
         $rangeclamped = !empty($dates['clamped']);
         $clampednotice = $rangeclamped
             ? get_string('period:rangeclamped', 'local_datacurso_heatmap', $dates['maxdays'] ?? 0)
             : '';
+        // An invalid request was replaced by the tab default: say so instead of changing it silently.
+        if (!empty($dates['invalid'])) {
+            $rangeclamped = true;
+            $clampednotice = get_string('period:invaliddates', 'local_datacurso_heatmap', (object) [
+                'days' => (int) round(($dates['end'] - $dates['start']) / DAYSECS),
+                'max' => (int) ($dates['maxdays'] ?? 0),
+            ]);
+        }
 
         return [
             'periodpresets' => $periodpresets,
+            'iscustomperiod' => $iscustomperiod,
             'rangelabel' => $rangelabel,
             // H11: each tab has its own maximum span; say it instead of changing numbers silently.
             'maxnote' => !empty($dates['maxdays'])
@@ -245,9 +258,9 @@ final class filters_context {
     }
 
     /**
-     * Build the compare tab's own "Comparar con" preset chip list: "Período
-     * anterior" ({@see report::default_compare_range()}, the same default the page already falls back
-     * to when nothing was submitted) and "Personalizado". A "same period last month" preset was
+     * Build the compare tab's own "Compare with" preset chip list: "Previous
+     * period" ({@see report::default_compare_range()}, the same default the page already falls back
+     * to when nothing was submitted) and "Custom". A "same period last month" preset was
      * deliberately skipped -- month lengths vary (28-31 days),
      * so "the same calendar days last month" is not a trivial date-math shift of the current range the
      * way the previous-equal-length period already computed by {@see report::default_compare_range()}
@@ -355,7 +368,7 @@ final class filters_context {
      *                        the only place either key is ever read.
      * @param ?array $comparectx {from, to, error, presets, iscustomactive, summary} (the last three
      *                           from {@see self::comparerange_context()} plus the
-     *                           "Comparando X con Y" sentence), or null when this
+     *                           "Comparing X with Y" sentence), or null when this
      *                           tab has no second, "compare with" range at all (every tab except
      *                           compare).
      * @param bool $calnote Whether to show the "cohort does not apply" privacy note (calendar only).
@@ -375,7 +388,7 @@ final class filters_context {
      *                        hidden `cmpsort` input, so exporting the compare tab carries the
      *                        exact on-screen row order along (view_state's own `cmpsort()`
      *                        whitelist). Ignored (never rendered) on every other tab.
-     * @return array Context ready for templates/tabfilters.mustache.
+     * @return array Context ready for templates/filterspanel.mustache and templates/tabfilters.mustache.
      */
     public static function tabfilters(
         string $prefix,
@@ -401,11 +414,13 @@ final class filters_context {
         $context = [
             'prefix' => $prefix,
             'tabname' => $tabname,
+            'tablabel' => get_string('tab:' . $tabname, 'local_datacurso_heatmap'),
             'formid' => 'dchm-' . $prefix . '-filters-form',
             'formurl' => $formurl,
             'courseid' => $courseid,
             'hiddenfields' => $hiddenfields,
             'periodpresets' => $periodctx['periodpresets'],
+            'iscustomperiod' => $periodctx['iscustomperiod'] ?? false,
             'allcapped' => $periodctx['allcapped'],
             'rangelabel' => $periodctx['rangelabel'],
             'rangeclamped' => $periodctx['rangeclamped'] ?? false,
@@ -461,13 +476,16 @@ final class filters_context {
             $context['comparefrommax'] = $comparebounds['frommax'];
             $context['comparetomax'] = $comparebounds['tomax'];
         }
+        // The folded "Filters" panel opens by itself only when it holds a notice the teacher must
+        // read: a cut or invalid period, or an invalid comparison range.
+        $context['openfilters'] = !empty($context['rangeclamped']) || !empty($context['compareerror']);
         return $context;
     }
 
     /**
      * Fold one {@see snapshot_pending} into a tab's own "Calculando…" context:
      * templates/snapshot_pending.mustache reads groupid/since/keys, and amd/src/report.js
-     * initPending() polls ajax/snapshot_status.php with exactly those values. A tab can hit more than
+     * initPending() polls the get_snapshot_status web service with exactly those values. A tab can hit more than
      * one pending view (e.g. the calendar grid AND its daily trend), so keys are merged, never replaced.
      *
      * @param ?array $pending The tab's pending context so far, or null.

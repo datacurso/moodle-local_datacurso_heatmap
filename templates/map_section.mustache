@@ -16,8 +16,12 @@
 }}
 {{!
     @template local_datacurso_heatmap/map_section
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    One section of the course map. Nested subsections are rendered in place.
+    One section of the course map, folding: its name is the summary and it starts open, so a
+    teacher can fold the sections of a long course that do not interest them. Nested subsections
+    are rendered in place.
 
     Example context (json):
     {
@@ -32,11 +36,11 @@
         ]
     }
 }}
-<div class="local-datacurso-heatmap-section {{^visible}}local-datacurso-heatmap-section-hidden{{/visible}}" data-region="map-section">
-    <h4 class="local-datacurso-heatmap-section-title">
+<details class="local-datacurso-heatmap-section {{^visible}}local-datacurso-heatmap-section-hidden{{/visible}}" data-region="map-section" open>
+    <summary class="local-datacurso-heatmap-section-title h6">
         {{name}}
-        {{^visible}}<span class="badge badge-secondary">{{#str}}hiddenmarker, local_datacurso_heatmap{{/str}}</span>{{/visible}}
-    </h4>
+        {{^visible}}<span class="badge badge-secondary bg-secondary">{{#str}}hiddenmarker, local_datacurso_heatmap{{/str}}</span>{{/visible}}
+    </summary>
     <div class="local-datacurso-heatmap-section-children" role="group" aria-label="{{name}}">
         {{#children}}
             {{#iscm}}
@@ -47,4 +51,4 @@
             {{/issection}}
         {{/children}}
     </div>
-</div>
+</details>

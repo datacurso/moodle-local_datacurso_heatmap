@@ -27,10 +27,17 @@
  * Keyboard users rely entirely on the table's own native row/column header navigation, so there is
  * deliberately no focus/blur wiring here at all.
  *
+ * The three status texts come from core/str in the page language, raw: their {day}/{hour}/{value}
+ * placeholders are filled here for each hovered cell.
+ *
  * @module     local_datacurso_heatmap/calendar
  * @copyright  2026 DataCurso
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import {getStrings} from 'core/str';
+
+const COMPONENT = 'local_datacurso_heatmap';
 
 /**
  * Build the hover status text for one calendar cell from its row/column headers plus its own text.
@@ -58,9 +65,29 @@ const textFor = (cell, headercells, format, nodataformat, outofperiodformat) => 
 };
 
 /**
- * Initialise the calendar's hover status line.
+ * The daily trend is folded under the grid. Chart.js sizes its canvas while it is hidden, so on
+ * opening a window resize lets core's chart code measure it again.
+ *
+ * @param {Element} root Report root.
  */
-export const init = () => {
+const watchTrend = root => {
+    const trend = root.querySelector('[data-region="calendar-trend"]');
+    if (!trend) {
+        return;
+    }
+    trend.addEventListener('toggle', () => {
+        if (trend.open) {
+            window.dispatchEvent(new Event('resize'));
+        }
+    });
+};
+
+/**
+ * Initialise the calendar's hover status line.
+ *
+ * @return {Promise<void>} Resolves once the status texts are loaded and the listeners wired.
+ */
+export const init = async() => {
     const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.calendarInitialised) {
         return;
@@ -71,10 +98,13 @@ export const init = () => {
         return;
     }
     root.dataset.calendarInitialised = '1';
+    watchTrend(root);
 
-    const format = table.dataset.statusFormat || '';
-    const nodataformat = table.dataset.nodataText || '';
-    const outofperiodformat = table.dataset.outofperiodText || '';
+    const [format, nodataformat, outofperiodformat] = await getStrings([
+        {key: 'calendar:statusformat', component: COMPONENT},
+        {key: 'calendar:statusnodata', component: COMPONENT},
+        {key: 'calendar:statusoutofperiod', component: COMPONENT},
+    ]);
     const headerrow = table.querySelector('thead tr');
     const headercells = headerrow ? Array.from(headerrow.children) : [];
 
@@ -95,7 +125,7 @@ export const init = () => {
     });
     table.addEventListener('mouseout', event => {
         const cell = event.target.closest('td');
-        // relatedTarget is null when the mouse leaves the window/document entirely; contains()
+        // The relatedTarget is null when the mouse leaves the window/document entirely; contains()
         // guards against clearing the status line when the pointer only moved to a child node
         // still inside the same cell (e.g. the no-data cell's own sr-only <span>).
         if (cell && !cell.contains(event.relatedTarget)) {

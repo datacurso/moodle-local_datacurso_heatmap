@@ -42,7 +42,7 @@ final class report {
      * @var int Shape version of a {@see self::matrix()} row. Bump snapshot::FORMAT along with it,
      * so persisted rows of an older shape are never served.
      */
-    public const MATRIX_FORMAT = 4;
+    public const MATRIX_FORMAT = 5;
 
     /**
      * @var array<string,bool> Per-request memo of group scopes {@see self::require_group_scope()}
@@ -83,10 +83,7 @@ final class report {
      * @return string Localized duration, or the explicit zero-duration string when $seconds <= 0.
      */
     public static function format_duration(int $seconds): string {
-        if ($seconds <= 0) {
-            return get_string('duration:zero', 'local_datacurso_heatmap');
-        }
-        return format_time($seconds);
+        return duration::format($seconds);
     }
 
     /**
@@ -95,7 +92,7 @@ final class report {
      * A range
      * longer than $maxdays is never rejected -- it is CLAMPED to the last $maxdays days ending at
      * the requested "to" date, and the result says so via `clamped`/`requestedfrom`, so the caller
-     * (view.php) can show a visible "Mostrando los últimos N días del rango elegido" notice instead
+     * (view.php) can show a visible "Showing the last N days of the chosen range" notice instead
      * of a hard error. A genuinely malformed date, or `to` before `from`, is still rejected (those
      * are not "too long", they are not a valid range at all).
      *
@@ -176,16 +173,16 @@ final class report {
     }
 
     /**
-     * Build the 4 fixed date-range presets offered as "Periodo" chips in the sidebar: "Últimos 7/30/90 días" plus
-     * "Todo el curso" (the course's own start date
+     * Build the 4 fixed date-range presets offered as "Period" chips in the sidebar: "Last 7/30/90 days" plus
+     * "Since the start of the course" (the course's own start date
      * through today), each already run through {@see self::date_filters()} so every preset is
-     * guaranteed well-formed and within the 366-day span that method enforces. The caller (view.php)
+     * guaranteed well-formed and within the tab maximum that method enforces. The caller (view.php)
      * marks a preset "active" by comparing its own `from`/`to` against the CURRENT request's
      * `from`/`to` -- there is no separate "which preset was picked" request parameter, since the
      * preset's own computed dates are exactly what the request already carries once a chip is
      * selected and the form auto-submits (spec item 1: "the server needs no new API").
      *
-     * "Todo el curso" is capped to the last $maxdays days (the same span
+     * "Since the start of the course" is capped to the last $maxdays days (the same span
      * {@see self::date_filters()} itself allows for this tab) when the course is older than that: the
      * `capped` flag on that one preset lets the template explain the cap to the teacher, rather
      * than silently truncating history.
@@ -211,7 +208,7 @@ final class report {
 
         // A course with no real start date (startdate 0/unset, e.g. an old or badly-seeded course)
         // has no meaningful "since the course began" reference at all -- treating it as "starts
-        // today" would silently collapse "Todo el curso" to a useless single-day range, the exact
+        // today" would silently collapse "Since the start of the course" to a useless single-day range, the exact
         // opposite of what a teacher asking for the whole course's history wants. Falling back to
         // the same $maxdays-day cap a genuinely long-running course gets is the safer, most-useful
         // default (spec: "if the course is longer, cap and say so" -- 0 already IS "longer" than
@@ -221,6 +218,12 @@ final class report {
             ? (new \DateTimeImmutable('@' . $course->startdate))->setTimezone($timezone)->format('Y-m-d')
             : $todaystr;
         $coursestart = \DateTimeImmutable::createFromFormat('!Y-m-d', $coursestartstr, $timezone);
+        // A course that has not started yet has nothing before today: the shortcut shows only
+        // today instead of an inverted range.
+        if ($coursestart > $today) {
+            $coursestart = $today;
+            $coursestartstr = $todaystr;
+        }
         $capped = !$hasrealstart || $coursestart->diff($today)->days > ($maxdays - 1);
         $allfrom = $capped ? $today->modify('-' . ($maxdays - 1) . ' days')->format('Y-m-d') : $coursestartstr;
         $presets['all'] = self::date_filters($allfrom, $todaystr, $maxdays) + ['capped' => $capped];
@@ -304,140 +307,7 @@ final class report {
     }
 
     /**
-     * Fetch aggregate values only, never identities or arbitrary stored selectors.
-     *
-     * Reads exclusively from {@see \local_datacurso_heatmap_daily} (never raw events or the
-     * logstore) restricted to the trackable population (never a viewreport holder's own
-     * course-module views), and caches the result keyed by every input that can change it plus the
-     * aggregation revision: a cache hit therefore never needs to be invalidated explicitly, it
-     * simply stops matching once new data has been merged.
-     *
-     * @param \stdClass $course Course record.
-     * @param int $start Inclusive Unix timestamp.
-     * @param int $end Exclusive Unix timestamp.
-     * @param int $groupid Requested group ID.
-     * @return array Module metrics and separate course-page metrics.
-     */
-    public static function get_data(\stdClass $course, int $start, int $end, int $groupid = 0): array {
-        $filter = self::group_filter($course, $groupid);
-        if ($start < 0 || $end <= $start || ($end - $start) > 367 * DAYSECS) {
-            throw new \moodle_exception('invaliddates', 'local_datacurso_heatmap');
-        }
-        $empty = [
-            'modules' => [],
-            'page' => ['clicks' => 0, 'seconds' => 0.0, 'scroll' => 0.0],
-            'totalclicks' => 0,
-            'totalseconds' => 0.0,
-        ];
-        if ($filter['empty']) {
-            return $empty;
-        }
-
-        $cache = \cache::make('local_datacurso_heatmap', 'reportdata');
-        $cachekey = sha1(json_encode([
-            $course->id, $start, $end, $filter['groupid'], state::get('aggrevision', 0),
-        ]));
-        $cached = $cache->get($cachekey);
-        if ($cached !== false) {
-            return $cached;
-        }
-
-        $data = self::compute_data($course, $start, $end, $filter['groupid'], $empty);
-        $cache->set($cachekey, $data);
-        return $data;
-    }
-
-    /**
-     * Aggregate daily rows for the trackable population into the report's output shape.
-     *
-     * @param \stdClass $course Course record.
-     * @param int $start Inclusive Unix timestamp.
-     * @param int $end Exclusive Unix timestamp.
-     * @param int $groupid Resolved group ID (0 = whole course).
-     * @param array $empty Zero-valued output shape to build on.
-     * @return array Module metrics and separate course-page metrics.
-     */
-    private static function compute_data(\stdClass $course, int $start, int $end, int $groupid, array $empty): array {
-        global $DB;
-
-        $trackable = population::trackable_userids($course->id, $groupid);
-        if (!$trackable) {
-            return $empty;
-        }
-        $trackableset = array_flip($trackable);
-
-        // Deliberately NO `userid IN (...)` here (previously hundreds of ids) -- with a handful of
-        // course/day-range predicates and hundreds of literal userids in the IN-list, MariaDB's
-        // optimizer sometimes preferred the single-column `userid` FK-support index over the
-        // (courseid, day) / (courseid, day, cmid, userid) index, turning a sub-second query into a
-        // 20+ second one. Filtering by courseid + day range only keeps the WHERE clause cheap and
-        // index-friendly regardless of population size, and the trackable-population intersection
-        // happens here in PHP instead, against a hash set built once above -- exactly the same
-        // population::trackable_userids() population this query filtered in SQL before, just
-        // applied after the fact.
-        //
-        // GROUP BY cmid, userid (rather than cmid alone) is required to make that PHP-side filter
-        // possible: a per-cmid-only SQL aggregate would already have summed in every course
-        // enrolment's activity, including a viewreport holder's own course-module views this method
-        // must never surface, before this method ever saw a userid to filter on.
-        $params = [
-            'courseid' => $course->id,
-            'end' => $end,
-            // A daily row's `day` is a UTC-midnight boundary; a row overlaps the requested window
-            // whenever its [day, day+DAYSECS) range intersects [start, end). Comparing against
-            // start - DAYSECS instead of start alone is deliberately generous by up to one day at
-            // the early edge, accepted as the cost of storing UTC days against a caller-timezone
-            // range, rather than risk silently dropping a day that does overlap.
-            'periodstart' => $start - DAYSECS,
-        ];
-        $sql = "SELECT cmid, userid,
-                       SUM(clicks) AS clicks,
-                       SUM(seconds) AS seconds,
-                       MAX(maxscroll) AS maxscroll
-                  FROM {local_datacurso_heatmap_daily}
-                 WHERE courseid = :courseid AND day < :end AND day > :periodstart
-              GROUP BY cmid, userid";
-        // Note: get_recordset_sql(), not get_records_sql(): the latter keys its return array by the first
-        // selected column ("cmid"), which is not unique here (grouped by cmid AND userid) -- same
-        // bugfix as compute_matrix_multi() below.
-        $recordset = $DB->get_recordset_sql($sql, $params);
-
-        $data = $empty;
-        $bycm = [];
-        foreach ($recordset as $record) {
-            if (!isset($trackableset[(int) $record->userid])) {
-                continue;
-            }
-            $cmid = (int) $record->cmid;
-            if (!isset($bycm[$cmid])) {
-                $bycm[$cmid] = ['clicks' => 0, 'seconds' => 0.0, 'scroll' => 0.0];
-            }
-            $bycm[$cmid]['clicks'] += (int) $record->clicks;
-            $bycm[$cmid]['seconds'] += (float) $record->seconds;
-            $bycm[$cmid]['scroll'] = max($bycm[$cmid]['scroll'], (float) $record->maxscroll);
-        }
-        $recordset->close();
-
-        $modinfo = get_fast_modinfo($course);
-        foreach ($bycm as $cmid => $metric) {
-            if ($cmid) {
-                if (!isset($modinfo->cms[$cmid]) || !$modinfo->cms[$cmid]->uservisible) {
-                    continue;
-                }
-                $data['modules'][] = ['cmid' => $cmid] + $metric;
-            } else {
-                $data['page'] = $metric;
-            }
-            $data['totalclicks'] += $metric['clicks'];
-            $data['totalseconds'] += $metric['seconds'];
-        }
-        return $data;
-    }
-
-    /**
-     * Single cm-by-user matrix query backing the map/cohort UI: a separate entry point from
-     * {@see self::get_data()} (whose differently-shaped output is kept unchanged for backwards
-     * compatibility with any earlier call site). Group and cohort filters compose: the cohort
+     * Single cm-by-user matrix query backing the map/cohort UI. Group and cohort filters compose: the cohort
      * bucket is itself already computed over the group-filtered population
      * ({@see cohorts::compute()}), and the matrix query further intersects the two id sets before
      * ever touching the daily table.
@@ -580,10 +450,93 @@ final class report {
                   FROM {local_datacurso_heatmap_daily}
                  WHERE courseid = :courseid AND day < :end AND day > :periodstart
               GROUP BY cmid, userid";
+        $modinfo = get_fast_modinfo($course);
         $recordset = $DB->get_recordset_sql($sql, $params);
-        $result = self::fold_matrix_rows_multi($recordset, get_fast_modinfo($course), true, $sets);
+        $result = self::fold_matrix_rows_multi($recordset, $modinfo, true, $sets);
         $recordset->close();
+        foreach (self::compute_chapters_multi($course, $modinfo, $params, $sets) as $name => $bycm) {
+            foreach ($bycm as $cmid => $chapters) {
+                if (isset($result[$name][$cmid])) {
+                    $result[$name][$cmid]['chapters'] = $chapters;
+                }
+            }
+        }
         return array_map(fn(array $metrics): array => self::finalize_metrics($metrics), $result);
+    }
+
+    /**
+     * Per book chapter figures of every active set, from the daily rows that carry a chapter.
+     *
+     * Per chapter: the total active seconds, `readers` (students the tracker measured on it, the
+     * denominator of its average time), and the median of the per-student deepest scroll with
+     * `scrollreach`, the number of students it is the median of.
+     *
+     * @param \stdClass $course Course record.
+     * @param \course_modinfo $modinfo Course module info, used only to drop stale cmids.
+     * @param array $params Window parameters of {@see self::compute_matrix_multi()}'s query.
+     * @param array $sets Set name => userid-keyed hash set.
+     *      Shape: array<string,array<int,int>>.
+     * @return array Set name => cmid => chapter id => figures.
+     */
+    private static function compute_chapters_multi(\stdClass $course, \course_modinfo $modinfo, array $params, array $sets): array {
+        global $DB;
+        $recordset = $DB->get_recordset_sql(
+            "SELECT cmid, chapterid, userid, SUM(seconds) AS seconds, MAX(maxscroll) AS maxscroll
+               FROM {local_datacurso_heatmap_daily}
+              WHERE courseid = :courseid AND day < :end AND day > :periodstart AND chapterid > 0
+           GROUP BY cmid, chapterid, userid",
+            $params
+        );
+        $result = array_fill_keys(array_keys($sets), []);
+        foreach ($recordset as $record) {
+            $cmid = (int) $record->cmid;
+            if (!isset($modinfo->cms[$cmid])) {
+                continue;
+            }
+            $seconds = (float) $record->seconds;
+            $scroll = (float) $record->maxscroll;
+            foreach ($sets as $name => $set) {
+                if (!isset($set[(int) $record->userid])) {
+                    continue;
+                }
+                $entry = $result[$name][$cmid][(int) $record->chapterid] ??
+                    ['seconds' => 0.0, 'readers' => 0, 'scrollsamples' => []];
+                $entry['seconds'] += $seconds;
+                $entry['readers'] += ($seconds > 0 || $scroll > 0) ? 1 : 0;
+                if ($scroll > 0) {
+                    $entry['scrollsamples'][] = $scroll;
+                }
+                $result[$name][$cmid][(int) $record->chapterid] = $entry;
+            }
+        }
+        $recordset->close();
+        foreach ($result as $name => $bycm) {
+            foreach ($bycm as $cmid => $chapters) {
+                ksort($chapters);
+                foreach ($chapters as $chapterid => $entry) {
+                    $chapters[$chapterid] = ['seconds' => $entry['seconds'], 'readers' => $entry['readers'],
+                        'scroll' => self::median($entry['scrollsamples']), 'scrollreach' => count($entry['scrollsamples'])];
+                }
+                $result[$name][$cmid] = $chapters;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * The median of some numbers, 0.0 when there are none.
+     *
+     * @param float[] $samples Numbers, in any order.
+     * @return float
+     */
+    private static function median(array $samples): float {
+        sort($samples);
+        $count = count($samples);
+        if (!$count) {
+            return 0.0;
+        }
+        $middle = intdiv($count, 2);
+        return (float) ($count % 2 ? $samples[$middle] : ($samples[$middle - 1] + $samples[$middle]) / 2);
     }
 
     /**
@@ -675,16 +628,9 @@ final class report {
     private static function finalize_metrics(array $metrics): array {
         foreach ($metrics as $cmid => $entry) {
             $samples = $entry['scrollsamples'] ?? [];
-            sort($samples);
-            $count = count($samples);
-            $median = 0.0;
-            if ($count) {
-                $middle = intdiv($count, 2);
-                $median = $count % 2 ? $samples[$middle] : ($samples[$middle - 1] + $samples[$middle]) / 2;
-            }
             unset($entry['scrollsamples']);
-            $entry['scroll'] = (float) $median;
-            $entry['scrollreach'] = $count;
+            $entry['scroll'] = self::median($samples);
+            $entry['scrollreach'] = count($samples);
             $metrics[$cmid] = $entry;
         }
         return $metrics;
@@ -765,6 +711,7 @@ final class report {
         string $cohort = 'all',
     ): array {
         self::validate_compare_ranges($rangea, $rangeb);
+        self::defer_cold_pair($course, $rangea, $rangeb, $groupid);
 
         $before = self::matrix($course, $rangea['start'], $rangea['end'], $groupid, $cohort);
         $after = self::matrix($course, $rangeb['start'], $rangeb['end'], $groupid, $cohort);
@@ -787,6 +734,83 @@ final class report {
         }
 
         return ['before' => $before, 'after' => $after, 'rows' => $rows];
+    }
+
+    /**
+     * A two-period read (the before/after comparison, its trend findings) on a course where neither
+     * period is prepared yet: computing both in the request costs two full matrices, seconds on a
+     * large course. When a period has more daily rows than {@see config::pair_inline_max_rows()},
+     * both are queued for the background build and the read answers "pending" right away. With
+     * either period prepared, or both small, nothing is deferred: the figures are computed exactly
+     * as before, in the request.
+     *
+     * @param \stdClass $course Course record.
+     * @param array $rangea One period.
+     *      Shape: array{start:int,end:int}.
+     * @param array $rangeb The other period.
+     *      Shape: array{start:int,end:int}.
+     * @param int $groupid Requested group ID; 0 = whole course.
+     * @return void
+     * @throws snapshot_pending When both periods were queued for the background build.
+     */
+    public static function defer_cold_pair(\stdClass $course, array $rangea, array $rangeb, int $groupid): void {
+        foreach ([$rangea, $rangeb] as $range) {
+            if ($range['start'] < 0 || $range['end'] <= $range['start'] || ($range['end'] - $range['start']) > 367 * DAYSECS) {
+                // Invalid dates: the matrix read reports them.
+                return;
+            }
+        }
+        self::require_group_scope($course, $groupid);
+        $missinga = snapshot::missing('matrix', $course, $rangea['start'], $rangea['end'], $groupid);
+        if (!$missinga || !snapshot::missing('matrix', $course, $rangeb['start'], $rangeb['end'], $groupid)) {
+            return;
+        }
+        $limit = config::pair_inline_max_rows();
+        if (!self::daily_rows_over($course, $rangea, $limit) && !self::daily_rows_over($course, $rangeb, $limit)) {
+            return;
+        }
+        $keys = [];
+        foreach ([$rangea, $rangeb] as $range) {
+            $keys[] = snapshot::queue('matrix', $course, $range['start'], $range['end'], $groupid);
+        }
+        throw new snapshot_pending(array_values(array_unique($keys)));
+    }
+
+    /**
+     * Whether a period has more than $limit daily rows of the course, the rows a matrix of it reads
+     * (same filter as {@see self::compute_matrix_multi()}). Reads at most $limit + 1 index entries.
+     *
+     * @param \stdClass $course Course record.
+     * @param array $range Period.
+     *      Shape: array{start:int,end:int}.
+     * @param int $limit Row limit.
+     * @return bool
+     */
+    private static function daily_rows_over(\stdClass $course, array $range, int $limit): bool {
+        global $DB;
+        $rows = $DB->get_records_sql(
+            "SELECT id
+               FROM {local_datacurso_heatmap_daily}
+              WHERE courseid = :courseid AND day < :end AND day > :periodstart",
+            ['courseid' => $course->id, 'end' => $range['end'], 'periodstart' => $range['start'] - DAYSECS],
+            $limit,
+            1
+        );
+        return (bool) $rows;
+    }
+
+    /**
+     * The period of equal length (in whole days of the viewer's time zone) ending where the given
+     * one starts, so a period across a clock change still starts at midnight.
+     *
+     * @param int $start Inclusive start of the period.
+     * @param int $end Exclusive end of the period.
+     * @return array{start: int, end: int}
+     */
+    public static function previous_period(int $start, int $end): array {
+        $days = max(1, (int) round(($end - $start) / DAYSECS));
+        $from = (new \DateTimeImmutable('@' . $start))->setTimezone(\core_date::get_user_timezone_object());
+        return ['start' => $from->modify('-' . $days . ' days')->getTimestamp(), 'end' => $start];
     }
 
     /**

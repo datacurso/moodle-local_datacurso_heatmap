@@ -229,6 +229,32 @@ final class userdata_test extends \advanced_testcase {
     }
 
     /**
+     * Consent limited to one course: the affected count only looks at that course and the purge
+     * of another course deletes nothing.
+     *
+     * @return void
+     */
+    public function test_not_consented_limited_to_the_scope(): void {
+        $this->resetAfterTest();
+        $inside = $this->getDataGenerator()->create_course();
+        $outside = $this->getDataGenerator()->create_course();
+        $insideuser = $this->getDataGenerator()->create_user();
+        $outsideuser = $this->getDataGenerator()->create_user();
+        $this->seed((int) $inside->id, (int) $insideuser->id, 0);
+        $this->seed((int) $outside->id, (int) $outsideuser->id, 0);
+        $version = $this->create_consent_policy();
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $this->assertSame(2, userdata::count_not_consented_users());
+
+        $this->set_consent_scope('selected', [(int) $inside->id]);
+        $this->assertSame(1, userdata::count_not_consented_users());
+        userdata::delete_not_consented_in_course((int) $outside->id);
+        $this->assertSame(3, $this->rows((int) $outside->id, (int) $outsideuser->id));
+        userdata::delete_not_consented_in_course((int) $inside->id);
+        $this->assertSame(0, $this->rows((int) $inside->id, (int) $insideuser->id));
+    }
+
+    /**
      * With the switch off the legacy purge deletes nothing, whatever it is asked.
      *
      * @return void
