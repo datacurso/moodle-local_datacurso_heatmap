@@ -34,6 +34,7 @@ require_once(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/filelib.php'); // Needed by send_file() below.
 
 use local_datacurso_heatmap\local\export\institutional_exporter;
+use local_datacurso_heatmap\local\institutional\rollup;
 
 $categoryid = optional_param('categoryid', 0, PARAM_INT);
 $format = required_param('format', PARAM_ALPHA);
@@ -46,10 +47,12 @@ require_login();
 // A download builds data and logs an event: never on a request forged from another site.
 require_sesskey();
 
+// Capability first, so a missing category is refused like a real one without permission.
+$context = $categoryid > 0 ? context_coursecat::instance($categoryid, IGNORE_MISSING) : context_system::instance();
+require_capability(rollup::CAPABILITY, $context ?: context_system::instance());
 if (!core_course_category::get($categoryid, IGNORE_MISSING, true)) {
     throw new moodle_exception('invalidcategoryid');
 }
-$context = $categoryid > 0 ? context_coursecat::instance($categoryid) : context_system::instance();
 $PAGE->set_url(new moodle_url(
     '/local/datacurso_heatmap/institutional_export.php',
     ['categoryid' => $categoryid, 'format' => $format],

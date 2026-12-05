@@ -264,6 +264,34 @@ final class pages_test extends \advanced_testcase {
     }
 
     /**
+     * For a user without the capability, a category id that does not exist and a hidden category
+     * that does exist are refused in exactly the same way on both institutional entry points, so
+     * the page cannot be used to probe which ids exist.
+     */
+    public function test_institutional_missing_and_hidden_category_look_identical(): void {
+        global $DB;
+        $hidden = $this->getDataGenerator()->create_category(['visible' => 0]);
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course_categories}') + 1000;
+        $this->setUser($this->teacher);
+
+        $outcomes = [];
+        foreach ([(int) $hidden->id, $missing] as $categoryid) {
+            foreach (['institutional.php' => [], 'institutional_export.php' => ['format' => 'xlsx']] as $script => $extra) {
+                try {
+                    $this->run_endpoint($script, ['categoryid' => $categoryid] + $extra, 'GET', $extra !== []);
+                    $this->fail("$script must refuse category $categoryid");
+                } catch (\moodle_exception $e) {
+                    $outcomes[$script][] = [get_class($e), $e->errorcode, $e->getMessage()];
+                }
+            }
+        }
+        foreach ($outcomes as $script => [$forhidden, $formissing]) {
+            $this->assertSame(\core\exception\required_capability_exception::class, $formissing[0], $script);
+            $this->assertSame($forhidden, $formissing, $script);
+        }
+    }
+
+    /**
      * A teacher without the institutional capability cannot open the institutional view.
      *
      * Case: MDL-INT-033.

@@ -38,6 +38,10 @@ use local_datacurso_heatmap\output\institutional_page;
 $categoryid = optional_param('categoryid', 0, PARAM_INT);
 
 require_login();
+// Check the capability before anything reveals whether the category exists: a missing category
+// is refused with the same exception a real category without permission gives.
+$context = $categoryid > 0 ? context_coursecat::instance($categoryid, IGNORE_MISSING) : context_system::instance();
+require_capability(rollup::CAPABILITY, $context ?: context_system::instance());
 $category = core_course_category::get($categoryid, IGNORE_MISSING, true);
 if (!$category) {
     // A category that does not exist (an old or mistyped link): Moodle's normal page with the
@@ -54,8 +58,6 @@ if (!$category) {
     echo $OUTPUT->footer();
     return;
 }
-$context = $categoryid > 0 ? context_coursecat::instance($categoryid) : context_system::instance();
-require_capability(rollup::CAPABILITY, $context);
 
 $url = new moodle_url('/local/datacurso_heatmap/institutional.php', array_filter(['categoryid' => $categoryid]));
 $PAGE->set_url($url);
