@@ -9,6 +9,7 @@
 - [Prerequisites](#prerequisites)
 - [Installation by uploading the ZIP file](#installation-by-uploading-the-zip-file)
 - [Manual installation](#manual-installation)
+- [Post-installation steps](#post-installation-steps)
 - [Upgrading from an earlier version](#upgrading-from-an-earlier-version)
 - [Configuration](#configuration)
   - [Open the settings page](#open-the-settings-page)
@@ -49,12 +50,14 @@
 
 1. Moodle 4.5 to 5.1 (`version.php` requires Moodle 4.5, build 2024100700, and declares support up to 5.1).
 2. PHP: whatever your Moodle version supports, that is 8.1 to 8.3 on Moodle 4.5 and 8.2 to 8.4 on Moodle 5.0 and 5.1.
-3. MySQL, MariaDB or PostgreSQL, in the versions required by your Moodle release.
+3. MySQL, MariaDB or PostgreSQL, in the versions required by your Moodle release. The plugin only uses Moodle's database API and has no database-specific code, so there are no known database limitations.
 4. Cron must run. Aggregation, retention, report snapshots, the weekly summary and the institutional view all depend on scheduled tasks. See [Scheduled tasks](#scheduled-tasks).
 5. The standard log store (`logstore_standard`) should be enabled in *Site administration > Plugins > Logging > Manage log stores*. Reach and views come from it; without it the report says the data is partial.
 6. Optional, only if you want consent checking: the Policies admin tool (`tool_policy`) set as the site policy handler, with an optional policy for logged-in users. See [Privacy tab (consent)](#privacy-tab-consent).
 
 No other plugins, API keys or external services are required. The optional AI analysis needs Jedomi (`local_jedomi`); see [AI analysis with Jedomi](#ai-analysis-with-jedomi).
+
+Jedomi is a separate plugin and is not declared as a dependency: Heatmap installs and works the same without it, and Heatmap itself needs no credentials. Jedomi in turn needs the Datacurso AI Provider plugin (`aiprovider_datacurso`) and an AI service configured in Jedomi: either the Datacurso AI service, with a license key set in the provider's settings, or a custom OpenAI-compatible endpoint with your own API key. How to obtain and set those credentials is explained in the READMEs of Jedomi and of the Datacurso AI Provider.
 
 Tested on Moodle 4.5 with PostgreSQL 14 and PHP 8.1, Moodle 5.0 with MySQL 8.4 and PHP 8.2, and Moodle 5.1 with PostgreSQL 16 and PHP 8.3 and with MariaDB 10.11 and PHP 8.4.
 
@@ -84,6 +87,13 @@ Tested on Moodle 4.5 with PostgreSQL 14 and PHP 8.1, Moodle 5.0 with MySQL 8.4 a
    ```bash
    php admin/cli/upgrade.php
    ```
+
+## Post-installation steps
+
+There are no required post-installation steps. Two things to check after either installation method:
+
+1. **Tracking starts right after installation.** If you want to set up consent or limit the plugin to some courses first, turn **Enable tracking** off in the [General tab](#general-tab) before students use the site.
+2. **Cron must be running.** The report, the weekly summary and the institutional view are built by scheduled tasks (see [Scheduled tasks](#scheduled-tasks)).
 
 ## Upgrading from an earlier version
 
