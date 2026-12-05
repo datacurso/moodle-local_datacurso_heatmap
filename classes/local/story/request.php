@@ -57,6 +57,77 @@ final class request {
     }
 
     /**
+     * Whether the request is the confirmation form of a plain link: a POST that carries the
+     * `linkconfirm` marker together with the link's own values (the report's button never sends it).
+     *
+     * @return bool True for the POST of the confirmation page.
+     */
+    public static function is_confirmed_link(): bool {
+        return self::is_form_submission() && optional_param('linkconfirm', 0, PARAM_BOOL);
+    }
+
+    /**
+     * What a plain link would download, for the confirmation page that a link opens with GET.
+     *
+     * A GET never builds the file nor logs the export (a page of another site could otherwise
+     * trigger it in the user's name): it only runs the same checks as the download and describes
+     * the file, and the user confirms with a POST that carries the session key.
+     *
+     * @param \stdClass $course Course record.
+     * @param string $from First day, YYYY-MM-DD, as in {@see self::from_link()}.
+     * @param string $to Last day, YYYY-MM-DD.
+     * @param int $groupid Group id; 0 = the user's default.
+     * @param string $format 'pdf' or 'xlsx'.
+     * @return array {redirect, message, level} when the link would not download (as the download
+     *      would answer), or {start: int, end: int, groupid: int, format: string}.
+     * @throws \required_capability_exception Without the report capability.
+     * @throws \moodle_exception When the heatmap is not available in the course.
+     */
+    public static function preview(\stdClass $course, string $from, string $to, int $groupid, string $format): array {
+        $resolved = self::resolve_link($course, $from, $to, $groupid, $format);
+        if (isset($resolved['redirect'])) {
+            return $resolved;
+        }
+        availability::require_enabled((int) $course->id, (int) $course->category);
+        return $resolved + ['format' => $format];
+    }
+
+    /**
+     * Template context of the confirmation page: what will be downloaded and the POST form that
+     * confirms it with the session key.
+     *
+     * @param \stdClass $course Course record.
+     * @param array $preview Result of {@see self::preview()} for a link that would download.
+     * @param string $from First day of the link, YYYY-MM-DD.
+     * @param string $to Last day of the link, YYYY-MM-DD.
+     * @param int $groupid Group id of the link.
+     * @return array Context for local_datacurso_heatmap/story_confirm.
+     */
+    public static function confirmation_context(\stdClass $course, array $preview, string $from, string $to, int $groupid): array {
+        $fields = ['courseid' => (int) $course->id, 'from' => $from, 'to' => $to];
+        if ($groupid > 0) {
+            $fields['groupid'] = $groupid;
+        }
+        $fields += ['format' => $preview['format'], 'linkconfirm' => 1, 'sesskey' => sesskey()];
+        $hidden = [];
+        foreach ($fields as $name => $value) {
+            $hidden[] = ['name' => $name, 'value' => (string) $value];
+        }
+        $dateformat = get_string('strftimedatefullshort', 'langconfig');
+        return [
+            'action' => (new \moodle_url('/local/datacurso_heatmap/story.php'))->out(false),
+            'hidden' => $hidden,
+            'coursename' => format_string($course->fullname, true, ['context' => \context_course::instance($course->id)]),
+            'period' => get_string('story:confirm:period', 'local_datacurso_heatmap', (object) [
+                'from' => userdate($preview['start'], $dateformat),
+                'to' => userdate($preview['end'] - 1, $dateformat),
+            ]),
+            'format' => get_string('story:confirm:format:' . $preview['format'], 'local_datacurso_heatmap'),
+            'cancelurl' => (new \moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => (int) $course->id]))->out(false),
+        ];
+    }
+
+    /**
      * Download from the report's button: the dates and group applied on the map tab.
      *
      * @param \stdClass $course Course record.
@@ -93,6 +164,24 @@ final class request {
      *      course report with a notice instead.
      */
     public static function from_link(\stdClass $course, string $from, string $to, int $groupid, string $format): array {
+        $resolved = self::resolve_link($course, $from, $to, $groupid, $format);
+        if (isset($resolved['redirect'])) {
+            return $resolved;
+        }
+        return self::handle($course, $resolved['start'], $resolved['end'], $resolved['groupid'], $format);
+    }
+
+    /**
+     * Check the values of a link: report access first, then format, dates and group.
+     *
+     * @param \stdClass $course Course record.
+     * @param string $from First day, YYYY-MM-DD.
+     * @param string $to Last day, YYYY-MM-DD.
+     * @param int $groupid Group id.
+     * @param string $format 'pdf' or 'xlsx'.
+     * @return array A redirect with a notice, or {start: int, end: int, groupid: int}.
+     */
+    private static function resolve_link(\stdClass $course, string $from, string $to, int $groupid, string $format): array {
         $courseid = (int) $course->id;
         require_capability('local/datacurso_heatmap:viewreport', \context_course::instance($courseid));
         $error = \core\output\notification::NOTIFY_ERROR;
@@ -111,7 +200,7 @@ final class request {
         if ($group['empty']) {
             return self::notice($courseid, 'export:nogroupaccess', \core\output\notification::NOTIFY_WARNING);
         }
-        return self::handle($course, $dates['start'], $dates['end'], (int) $group['groupid'], $format);
+        return ['start' => $dates['start'], 'end' => $dates['end'], 'groupid' => (int) $group['groupid']];
     }
 
     /**
