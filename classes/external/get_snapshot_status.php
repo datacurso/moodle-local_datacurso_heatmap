@@ -85,7 +85,9 @@ final class get_snapshot_status extends external_api {
             'courseid' => $courseid, 'groupid' => $groupid, 'since' => $since, 'keys' => $keys,
         ]);
         $course = get_course($params['courseid']);
-        self::validate_context(\context_course::instance($course->id));
+        $context = \context_course::instance($course->id);
+        self::validate_context($context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         // Release the session lock before the checks and the (possibly multi-second) inline build:
         // the poll never writes to the session, and holding the lock would make every other request
         // of the same user (another tab's poll, a page load) wait behind this one.

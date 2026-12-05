@@ -64,6 +64,7 @@ class save_visits extends external_api {
         ]);
         $context = \context_course::instance($params['courseid']);
         self::validate_context($context);
+        require_capability('local/datacurso_heatmap:track', $context);
         ingestor::require_tracking_access($params['courseid']);
         $items = visit_payload::decode($params['visits']);
 

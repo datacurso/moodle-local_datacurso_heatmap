@@ -397,7 +397,7 @@ final class request_test extends \advanced_testcase {
         );
     }
 
-    public function test_story_php_with_a_pending_link_redirects_to_the_report(): void {
+    public function test_story_php_with_a_pending_confirmed_link_redirects_to_the_report(): void {
         $data = $this->course();
         set_config('snapshotsenabled', 1, 'local_datacurso_heatmap');
         [$from, $to] = $this->dates();
@@ -405,13 +405,77 @@ final class request_test extends \advanced_testcase {
         try {
             $this->run_endpoint(
                 'story.php',
-                ['courseid' => $data['course']->id, 'from' => $from, 'to' => $to, 'format' => 'pdf'],
-                'GET',
-                false
+                ['courseid' => $data['course']->id, 'from' => $from, 'to' => $to, 'format' => 'pdf', 'linkconfirm' => 1],
+                'POST'
             );
             $this->fail('A pending story redirects');
         } catch (\moodle_exception $exception) {
             $this->assertSame('redirecterrordetected', $exception->errorcode);
+        }
+    }
+
+    public function test_a_link_opened_with_get_only_shows_a_confirmation_and_exports_nothing(): void {
+        $data = $this->course();
+        [$from, $to] = $this->dates();
+        $sink = $this->redirectEvents();
+
+        $response = $this->run_endpoint(
+            'story.php',
+            ['courseid' => $data['course']->id, 'from' => $from, 'to' => $to, 'format' => 'pdf'],
+            'GET',
+            false
+        );
+
+        $this->assertCount(0, array_filter(
+            $sink->get_events(),
+            fn($event) => $event instanceof report_exported
+        ));
+        $raw = $response['raw'];
+        $this->assertMatchesRegularExpression(
+            '~<form[^>]*method="post"[^>]*action="[^"]*/local/datacurso_heatmap/story\.php"~',
+            $raw
+        );
+        $fields = [
+            'courseid' => $data['course']->id, 'from' => $from, 'to' => $to, 'format' => 'pdf',
+            'sesskey' => sesskey(), 'linkconfirm' => 1,
+        ];
+        foreach ($fields as $name => $value) {
+            $this->assertMatchesRegularExpression('~<input[^>]*name="' . $name . '"[^>]*value="' . $value . '"~', $raw, $name);
+        }
+        $this->assertStringContainsString($data['course']->fullname, $raw);
+    }
+
+    public function test_the_confirmation_of_an_invalid_link_returns_to_the_report(): void {
+        $data = $this->course();
+
+        $result = request::preview($data['course'], '2026-11-30', '2026-11-01', 0, 'pdf');
+
+        $this->assertSame(get_string('invaliddates', 'local_datacurso_heatmap'), $result['message']);
+        $this->assertArrayHasKey('redirect', $result);
+    }
+
+    public function test_the_confirmation_is_refused_without_the_report_capability(): void {
+        $data = $this->course();
+        $this->setUser($data['students'][0]);
+        [$from, $to] = $this->dates();
+
+        $this->expectException(\required_capability_exception::class);
+        request::preview($data['course'], $from, $to, 0, 'pdf');
+    }
+
+    public function test_only_a_post_with_the_confirmation_marker_is_a_confirmed_link(): void {
+        $_POST = ['courseid' => 2, 'linkconfirm' => 1];
+        $_GET = [];
+        try {
+            $this->assertTrue(request::is_confirmed_link());
+            $_POST = ['courseid' => 2, 'mapfrom' => '2026-11-01'];
+            $this->assertFalse(request::is_confirmed_link());
+            $_POST = [];
+            $_GET = ['courseid' => 2, 'linkconfirm' => 1];
+            $this->assertFalse(request::is_confirmed_link());
+        } finally {
+            $_GET = [];
+            $_POST = [];
         }
     }
 }

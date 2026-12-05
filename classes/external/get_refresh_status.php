@@ -75,7 +75,9 @@ final class get_refresh_status extends external_api {
      */
     private static function token(int $courseid, array $groupids): array {
         $params = self::validate_parameters(self::execute_parameters(), ['courseid' => $courseid, 'groupids' => $groupids]);
-        self::validate_context(\context_course::instance($params['courseid']));
+        $context = \context_course::instance($params['courseid']);
+        self::validate_context($context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         return ['token' => refresh::data_token($params['courseid'], $params['groupids'])];
     }
 

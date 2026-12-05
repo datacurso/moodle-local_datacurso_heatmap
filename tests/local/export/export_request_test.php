@@ -164,4 +164,21 @@ final class export_request_test extends \advanced_testcase {
         $this->assertSame(get_string('export:pending', 'local_datacurso_heatmap'), $result['message']);
         $this->assertStringContainsString('/local/datacurso_heatmap/view.php', $result['redirect']->out(false));
     }
+
+    /**
+     * The file name carries a zero-padded date and time (day 1 to 9 included), like the story's.
+     */
+    public function test_filename_timestamp_is_zero_padded(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $this->setAdminUser();
+        $method = new \ReflectionMethod(request::class, 'filename');
+        $method->setAccessible(true);
+        $state = \local_datacurso_heatmap\local\view_state::from_array($course, []);
+        $time = make_timestamp(2026, 12, 5, 0, 21, 0, 99, false);
+
+        $filename = $method->invoke(null, $course, $state, 'map', 'xlsx', $time);
+
+        $this->assertStringEndsWith('-20261205-0021.xlsx', $filename);
+    }
 }

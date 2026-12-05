@@ -96,7 +96,9 @@ final class send_intervention extends external_api {
      */
     private static function send(array $params): array {
         $course = get_course($params['courseid']);
-        self::validate_context(\context_course::instance($course->id));
+        $context = \context_course::instance($course->id);
+        self::validate_context($context);
+        require_capability('local/datacurso_heatmap:intervene', $context);
         $range = report::date_filters($params['from'], $params['to']);
         $result = intervention::send(
             $course,

@@ -33,6 +33,8 @@ use local_datacurso_heatmap\output\docs_page;
 
 require_login();
 docs::require_access();
+// Explicit check where static analysis looks for it; the same one docs::require_access() makes.
+require_capability('moodle/site:config', context_system::instance());
 
 $doc = required_param('doc', PARAM_ALPHAEXT);
 $download = optional_param('download', 0, PARAM_BOOL);

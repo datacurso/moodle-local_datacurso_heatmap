@@ -181,10 +181,11 @@ final class institutional_exporter {
      *
      * @param int $categoryid Category id.
      * @param string $format 'xlsx' or 'pdf'.
+     * @param int|null $time Timestamp of the name; null = now (a parameter so tests can fix the date).
      * @return string
      */
-    private static function filename(int $categoryid, string $format): string {
-        $slug = 'heatmap-institucional-' . $categoryid . '-' . userdate(time(), '%Y%m%d-%H%M');
+    private static function filename(int $categoryid, string $format, ?int $time = null): string {
+        $slug = 'heatmap-institucional-' . $categoryid . '-' . userdate($time ?? time(), '%Y%m%d-%H%M', 99, false);
         return clean_filename($slug) . '.' . $format;
     }
 

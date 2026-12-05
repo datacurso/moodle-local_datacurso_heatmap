@@ -60,6 +60,7 @@ final class get_activity_calendar extends external_api {
         ]);
         $context = \context_course::instance($params['courseid']);
         self::validate_context($context);
+        require_capability('local/datacurso_heatmap:viewreport', $context);
         $filters = ['from' => $params['from'], 'to' => $params['to'], 'groupid' => $params['groupid']];
         return report_tools::activity_calendar($params['courseid'], $filters);
     }

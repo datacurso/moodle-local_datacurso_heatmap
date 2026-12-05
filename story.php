@@ -20,8 +20,10 @@
  * Two ways in, both after require_login():
  * - the report's button posts the map's applied filters with the session key;
  * - a plain link (`from`, `to`, `groupid`, `format`), given by the AI assistant's story tool and
- *   opened with a GET. It carries no secret (the session key must never reach the AI model) and
- *   gives only what the logged-in user could already download from the report.
+ *   opened with a GET. It carries no secret (the session key must never reach the AI model), so
+ *   the GET only shows a confirmation page; its Download button posts the same values with the
+ *   session key, and that POST is what builds the file. It gives only what the logged-in user
+ *   could already download from the report.
  * {@see \local_datacurso_heatmap\local\story\request} checks the report access again on every
  * download.
  *
@@ -44,16 +46,44 @@ $PAGE->set_url(new moodle_url('/local/datacurso_heatmap/story.php', ['courseid' 
 $PAGE->set_context(context_course::instance($courseid));
 
 if (request::is_form_submission()) {
-    // The button builds a file and logs an event: never on a request forged from another site.
+    // The button and the confirmation page build a file and log an event: never on a request
+    // forged from another site.
     require_sesskey();
-    // An unknown or missing format returns to the report with a notice (request::from_form()).
-    $result = request::from_form($course, $format);
+    require_capability('local/datacurso_heatmap:viewreport', context_course::instance($courseid));
+    if (request::is_confirmed_link()) {
+        // The POST of the confirmation page: the link's own values, checked again in full.
+        $from = optional_param('from', '', PARAM_RAW_TRIMMED);
+        $to = optional_param('to', '', PARAM_RAW_TRIMMED);
+        $groupid = optional_param('groupid', 0, PARAM_INT);
+        $result = request::from_link($course, $from, $to, $groupid, $format);
+    } else {
+        // An unknown or missing format returns to the report with a notice (request::from_form()).
+        $result = request::from_form($course, $format);
+    }
 } else {
-    // A link carries only plain values: request::from_link() validates every one of them.
+    // A plain link opened with GET only shows what it would download. A GET never builds the file
+    // nor logs the export (a page of another site could trigger it), so the user confirms with a
+    // POST that carries the session key. request::preview() validates every value of the link.
+    require_capability('local/datacurso_heatmap:viewreport', context_course::instance($courseid));
     $from = optional_param('from', '', PARAM_RAW_TRIMMED);
     $to = optional_param('to', '', PARAM_RAW_TRIMMED);
     $groupid = optional_param('groupid', 0, PARAM_INT);
-    $result = request::from_link($course, $from, $to, $groupid, $format);
+    $result = request::preview($course, $from, $to, $groupid, $format);
+    if (!isset($result['redirect'])) {
+        $PAGE->set_url(new moodle_url('/local/datacurso_heatmap/story.php', ['courseid' => $courseid]));
+        $PAGE->set_pagelayout('incourse');
+        $title = get_string('story:confirm:title', 'local_datacurso_heatmap');
+        $PAGE->set_title($title);
+        $PAGE->set_heading(format_string($course->fullname));
+        echo $OUTPUT->header();
+        echo $OUTPUT->heading($title);
+        echo $OUTPUT->render_from_template(
+            'local_datacurso_heatmap/story_confirm',
+            request::confirmation_context($course, $result, $from, $to, $groupid)
+        );
+        echo $OUTPUT->footer();
+        return;
+    }
 }
 
 if (isset($result['redirect'])) {
