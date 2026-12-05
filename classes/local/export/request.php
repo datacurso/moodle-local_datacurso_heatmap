@@ -136,9 +136,16 @@ final class request {
      * @param view_state $state Resolved state.
      * @param string $tab Tab key.
      * @param string $format 'xlsx' or 'pdf'.
+     * @param int|null $time Timestamp of the name; null = now (a parameter so tests can fix the date).
      * @return string
      */
-    private static function filename(\stdClass $course, view_state $state, string $tab, string $format): string {
+    private static function filename(
+        \stdClass $course,
+        view_state $state,
+        string $tab,
+        string $format,
+        ?int $time = null
+    ): string {
         $tabinfo = $state->tab($tab);
         $dates = $tabinfo['dates'];
         $shortname = \core_text::strtolower(\core_text::substr($course->shortname, 0, 40));
@@ -151,7 +158,7 @@ final class request {
             }
         }
 
-        $slug .= '-' . userdate(time(), '%Y%m%d-%H%M');
+        $slug .= '-' . userdate($time ?? time(), '%Y%m%d-%H%M', 99, false);
         return clean_filename($slug) . '.' . $format;
     }
 }

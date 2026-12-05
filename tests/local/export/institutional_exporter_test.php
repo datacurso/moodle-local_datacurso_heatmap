@@ -818,4 +818,17 @@ final class institutional_exporter_test extends \advanced_testcase {
         $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager']);
         role_assign($roleid, $user->id, \context_coursecat::instance($categoryid));
     }
+
+    /**
+     * The file name carries a zero-padded date and time (day 1 to 9 included).
+     */
+    public function test_filename_timestamp_is_zero_padded(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $method = new \ReflectionMethod(institutional_exporter::class, 'filename');
+        $method->setAccessible(true);
+        $time = make_timestamp(2026, 12, 5, 0, 21, 0, 99, false);
+
+        $this->assertSame('heatmap-institucional-0-20261205-0021.pdf', $method->invoke(null, 0, 'pdf', $time));
+    }
 }
