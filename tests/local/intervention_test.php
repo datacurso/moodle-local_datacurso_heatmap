@@ -1096,4 +1096,192 @@ final class intervention_test extends \advanced_testcase {
         $matrix = report::matrix($course, time() - (2 * DAYSECS), time() + DAYSECS, 0, 'high');
         $this->assertSame(count($high), $matrix['population'] - (int) ($matrix['metrics'][$activity->cmid]['reach'] ?? 0));
     }
+
+    /**
+     * Candidate user ids of an activity, for the visibility tests below.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Course module id.
+     * @return int[] Sorted candidate ids.
+     */
+    private function candidate_ids(\stdClass $course, int $cmid): array {
+        $ids = array_column(intervention::candidates(
+            $course,
+            $cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - DAYSECS,
+            time() + DAYSECS
+        ), 'id');
+        sort($ids);
+        return array_map('intval', $ids);
+    }
+
+    /**
+     * A hidden activity has no candidates, while a visible one of the same course still lists everyone.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_candidates_exclude_students_of_a_hidden_activity(): void {
+        [$course, $visible, $teacher, $students] = $this->course_with_students(4);
+        $hidden = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'visible' => 0]);
+        $this->setUser($teacher);
+
+        $this->assertCount(4, $this->candidate_ids($course, (int) $visible->cmid));
+        $this->assertSame([], $this->candidate_ids($course, (int) $hidden->cmid));
+    }
+
+    /**
+     * An activity inside a hidden section is not visible to students either.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_candidates_exclude_students_of_an_activity_in_a_hidden_section(): void {
+        [$course, , $teacher] = $this->course_with_students(4);
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 2]);
+        set_section_visible($course->id, 2, 0);
+        $this->setUser($teacher);
+
+        $this->assertSame([], $this->candidate_ids($course, (int) $activity->cmid));
+    }
+
+    /**
+     * A user who may view hidden activities still counts: only users who can see the activity remain.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_candidates_keep_users_who_may_view_hidden_activities(): void {
+        global $DB;
+        [$course, , $teacher, $students] = $this->course_with_students(3);
+        $hidden = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'visible' => 0]);
+        $studentrole = $DB->get_record('role', ['shortname' => 'student'], '*', MUST_EXIST);
+        assign_capability(
+            'moodle/course:viewhiddenactivities',
+            CAP_ALLOW,
+            $studentrole->id,
+            \context_module::instance($hidden->cmid)->id,
+            true
+        );
+        $this->setUser($teacher);
+
+        $this->assertSame(
+            array_map('intval', array_column($students, 'id')),
+            $this->candidate_ids($course, (int) $hidden->cmid)
+        );
+    }
+
+    /**
+     * A stealth activity (visible, but not listed on the course page) is still a valid target.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_candidates_keep_students_of_a_stealth_activity(): void {
+        set_config('allowstealth', 1);
+        [$course, , $teacher] = $this->course_with_students(3);
+        $stealth = $this->getDataGenerator()->create_module(
+            'page',
+            ['course' => $course->id, 'visible' => 1, 'visibleoncoursepage' => 0]
+        );
+        $this->setUser($teacher);
+
+        $this->assertCount(3, $this->candidate_ids($course, (int) $stealth->cmid));
+    }
+
+    /**
+     * An activity restricted by a date the students have not reached lists nobody.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_candidates_exclude_students_who_do_not_meet_the_restriction(): void {
+        [$course, $open, $teacher] = $this->course_with_students(4);
+        $future = json_encode([
+            'op' => '&',
+            'c' => [['type' => 'date', 'd' => '>=', 't' => time() + (30 * DAYSECS)]],
+            'showc' => [false],
+        ]);
+        $restricted = $this->getDataGenerator()->create_module(
+            'page',
+            ['course' => $course->id, 'availability' => $future]
+        );
+        $this->setUser($teacher);
+
+        $this->assertCount(4, $this->candidate_ids($course, (int) $open->cmid));
+        $this->assertSame([], $this->candidate_ids($course, (int) $restricted->cmid));
+    }
+
+    /**
+     * A restriction on the section applies to its activities, and one the students meet lists them.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_candidates_follow_the_availability_of_the_section(): void {
+        global $DB;
+        [$course, , $teacher] = $this->course_with_students(3);
+        $activity = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 3]);
+        $section = $DB->get_record('course_sections', ['course' => $course->id, 'section' => 3], '*', MUST_EXIST);
+        $this->setUser($teacher);
+
+        $DB->set_field('course_sections', 'availability', json_encode([
+            'op' => '&',
+            'c' => [['type' => 'date', 'd' => '<', 't' => time() + DAYSECS]],
+            'showc' => [false],
+        ]), ['id' => $section->id]);
+        rebuild_course_cache($course->id, true);
+        $this->assertCount(3, $this->candidate_ids($course, (int) $activity->cmid), 'Open section.');
+
+        $DB->set_field('course_sections', 'availability', json_encode([
+            'op' => '&',
+            'c' => [['type' => 'date', 'd' => '>=', 't' => time() + (30 * DAYSECS)]],
+            'showc' => [false],
+        ]), ['id' => $section->id]);
+        rebuild_course_cache($course->id, true);
+        $this->assertSame([], $this->candidate_ids($course, (int) $activity->cmid), 'Closed section.');
+    }
+
+    /**
+     * Sending to the students of a hidden activity is refused: no message, no intervention record.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_send_refused_for_a_hidden_activity(): void {
+        global $DB;
+        $sink = $this->redirectMessages();
+        [$course, , $teacher, $students] = $this->course_with_students(4);
+        $hidden = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'visible' => 0]);
+        $this->setUser($teacher);
+
+        $this->assert_throws_errorcode('nointerventionrecipients', fn() => intervention::send(
+            $course,
+            (int) $hidden->cmid,
+            intervention::CRITERION_NOTVIEWED,
+            time() - DAYSECS,
+            time() + DAYSECS,
+            0,
+            array_column($students, 'id'),
+            'Subject',
+            'Body'
+        ));
+
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_interventions'));
+        $messages = array_filter(
+            $sink->get_messages(),
+            fn($message): bool => $message->component === 'local_datacurso_heatmap'
+        );
+        $this->assertCount(0, $messages);
+    }
+
+    /**
+     * The map can tell a hidden activity (itself or through its section) from a visible one.
+     *
+     * Case: MDL-INT-028.
+     */
+    public function test_is_hidden_from_students(): void {
+        [$course, $visible] = $this->course_with_students(1);
+        $hidden = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'visible' => 0]);
+        $insection = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 2]);
+        set_section_visible($course->id, 2, 0);
+
+        $this->assertFalse(intervention::is_hidden_from_students($course, (int) $visible->cmid));
+        $this->assertTrue(intervention::is_hidden_from_students($course, (int) $hidden->cmid));
+        $this->assertTrue(intervention::is_hidden_from_students($course, (int) $insection->cmid));
+    }
 }
