@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\calendar;
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\findings;
 use local_datacurso_heatmap\local\names;
+use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot_pending;
 use local_datacurso_heatmap\output\report_page;
@@ -73,8 +74,16 @@ final class builder {
             $keys = array_unique($pending);
             throw new snapshot_pending(array_values($keys));
         }
+        $active = active_students::count($course, $start, $end, $groupid);
+        if ($active === null && (int) $matrix['population'] > 0) {
+            // A stored matrix still counts the students of its day, but today's population is under
+            // the minimum group size: no figure may be told.
+            $live = population::trackable_userids((int) $course->id, $groupid);
+            return self::suppressed($story, count($live));
+        }
+        // An empty population is never suppressed by the matrix, while the count is null for it.
         $views = ['matrix' => $matrix, 'previous' => $previous, 'findings' => $found, 'trend' => $trend];
-        $story = array_merge($story, self::figures($course, $start, $end, $groupid, $views));
+        $story = array_merge($story, self::figures($course, $start, $end, $views, $active ?? 0));
         $story['previous'] += self::period_dates($previousperiod['start'], $previousperiod['end']);
         $story['freshness'] = report_page::freshness_text();
         return $story;
@@ -193,16 +202,15 @@ final class builder {
      * @param \stdClass $course Course record.
      * @param int $start Inclusive Unix timestamp.
      * @param int $end Exclusive Unix timestamp.
-     * @param int $groupid Group id.
      * @param array $views The matrix, previous matrix, findings and daily trend of the period.
+     * @param int $active Students who came into the course in the period.
      * @return array
      */
-    private static function figures(\stdClass $course, int $start, int $end, int $groupid, array $views): array {
+    private static function figures(\stdClass $course, int $start, int $end, array $views, int $active): array {
         $population = (int) $views['matrix']['population'];
         $activities = ranking::activities($course, $views['matrix']);
         $totals = ranking::totals($views['matrix']['metrics'], $activities);
         $previoustotals = ranking::totals($views['previous']['metrics'], $activities);
-        $active = active_students::count($course, $start, $end, $groupid);
         $stars = ranking::stars($activities);
         $nudges = ranking::nudges($activities, $stars, $views['findings']);
         return [
