@@ -159,6 +159,9 @@ final class intervention {
         }
 
         $userids = self::match_criterion($course, $cmid, $criterion, $start, $end, $filter['groupid']);
+        if ($userids) {
+            $userids = self::who_can_see($course, $cmid, $userids);
+        }
         if ($userids && $cohort !== 'all') {
             $userids = self::in_cohort($course->id, $filter['groupid'], $cohort, $userids);
         }
@@ -174,6 +177,76 @@ final class intervention {
         }
         usort($out, fn(array $left, array $right): int => strcoll($left['fullname'], $right['fullname']));
         return $out;
+    }
+
+    /**
+     * Whether an activity is hidden, itself or through its section, so students cannot see it.
+     *
+     * The map uses it to not offer a follow-up on an activity whose recipient list is empty by
+     * rule; {@see self::candidates()} applies the full visibility rules.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Course module id.
+     * @return bool
+     */
+    public static function is_hidden_from_students(\stdClass $course, int $cmid): bool {
+        $modinfo = get_fast_modinfo($course);
+        if (!isset($modinfo->cms[$cmid])) {
+            return false;
+        }
+        $cm = $modinfo->cms[$cmid];
+        $section = $modinfo->get_section_info_by_id($cm->section);
+        return !$cm->visible || ($section && !$section->visible);
+    }
+
+    /**
+     * Keep only the users who can actually see the activity: telling someone they have not opened an
+     * activity they cannot reach would be wrong and would hint that it exists.
+     *
+     * A hidden activity (or one in a hidden section) stays only for users who may view hidden
+     * activities. Restrictions of the activity and of its section are applied with the native
+     * availability API: first the list filters (group, grouping, profile...), then the per-user
+     * check for the conditions the list filters skip (dates, grades, completion). Stealth
+     * activities (visible but not listed on the course page) remain valid.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Course module id.
+     * @param int[] $userids Candidate user ids.
+     * @return int[] The ids who can see and open the activity, in the original order.
+     */
+    private static function who_can_see(\stdClass $course, int $cmid, array $userids): array {
+        $modinfo = get_fast_modinfo($course);
+        $cm = $modinfo->get_cm($cmid);
+        $section = $modinfo->get_section_info_by_id($cm->section);
+        $context = \context_module::instance($cmid);
+
+        if (!$cm->visible || ($section && !$section->visible)) {
+            $viewers = get_users_by_capability($context, 'moodle/course:viewhiddenactivities', 'u.id');
+            $userids = array_values(array_filter($userids, fn(int $id): bool => isset($viewers[$id])));
+            if (!$userids) {
+                return [];
+            }
+        }
+
+        $hasmodrestriction = !empty($cm->availability);
+        $hassectionrestriction = $section && !empty($section->availability);
+        if (!$hasmodrestriction && !$hassectionrestriction) {
+            return $userids;
+        }
+
+        $users = [];
+        foreach ($userids as $id) {
+            $users[$id] = (object) ['id' => $id];
+        }
+        $users = (new \core_availability\info_module($cm))->filter_user_list($users);
+        if ($section) {
+            $users = (new \core_availability\info_section($section))->filter_user_list($users);
+        }
+        // The list filters ignore conditions that depend on the moment or on the user's own data.
+        return array_values(array_filter(
+            array_keys($users),
+            fn(int $id): bool => \core_availability\info_module::is_user_visible($cm, $id, false)
+        ));
     }
 
     /**

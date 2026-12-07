@@ -1599,7 +1599,8 @@ final class report_page implements \renderable, \templatable {
 
         // Intervention action: only the "has not opened this activity yet" criterion is
         // implemented so far, already anchored to this exact callout.
-        $showintervene = $allowintervene && $notyet > 0;
+        // Not offered on a hidden activity: students cannot see it, so there is nobody to write to.
+        $showintervene = $allowintervene && $notyet > 0 && !intervention::is_hidden_from_students($this->course, $cmid);
         // The wait between sends is announced on the button itself, before writing a message.
         $intervenedisabled = $showintervene && $nextallowed > time();
         // The button is short ("Send a message (3 students)"); the full sentence travels as its
