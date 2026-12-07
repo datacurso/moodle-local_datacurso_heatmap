@@ -319,6 +319,59 @@ final class builder_test extends \advanced_testcase {
         $this->assertNull($story['trend']['busiest']);
     }
 
+    public function test_a_course_without_trackable_students_says_so_instead_of_failing(): void {
+        $this->resetAfterTest();
+        set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $this->setAdminUser();
+        [$start, $end] = $this->last_days(10);
+
+        $story = builder::build($course, $start, $end, 0);
+
+        $this->assertSame(0, $story['population']);
+        $this->assertFalse($story['suppressed']);
+        $this->assertSame(0, $story['movement']['active']);
+        $this->assertSame('nostudents', $story['emptyreason']);
+    }
+
+    public function test_an_empty_group_says_there_are_no_students_instead_of_failing(): void {
+        $data = $this->course();
+        $this->setUser($data['teacher']);
+        $group = $this->getDataGenerator()->create_group(['courseid' => $data['course']->id, 'name' => 'Empty']);
+        [$start, $end] = $this->last_days(10);
+
+        $story = builder::build($data['course'], $start, $end, (int) $group->id);
+
+        $this->assertSame(0, $story['population']);
+        $this->assertSame(0, $story['movement']['active']);
+        $this->assertSame('nostudents', $story['emptyreason']);
+    }
+
+    public function test_a_stored_matrix_counting_more_students_than_today_hides_every_figure(): void {
+        global $DB;
+        $data = $this->ai_course(6);
+        set_config('snapshotsenabled', 1, 'local_datacurso_heatmap');
+        $this->setUser($data['teacher']);
+        [$start, $end] = $this->last_days(10);
+        // The first story stores the matrix of the six students.
+        builder::build($data['course'], $start, $end, 0);
+        // Four students leave without any event, so the stored matrix still counts six.
+        foreach (array_slice($data['students'], 0, 4) as $student) {
+            $DB->delete_records('user_enrolments', ['userid' => $student->id]);
+        }
+        snapshot::reset_request_state();
+        population::reset_cache();
+
+        $story = builder::build($data['course'], $start, $end, 0);
+
+        $this->assertTrue($story['suppressed']);
+        $this->assertSame(2, $story['population']);
+        $this->assertNull($story['movement']['active']);
+        $this->assertSame([], $story['activities']);
+    }
+
     public function test_a_group_under_the_minimum_hides_every_figure(): void {
         $data = $this->course();
         $this->setUser($data['teacher']);
