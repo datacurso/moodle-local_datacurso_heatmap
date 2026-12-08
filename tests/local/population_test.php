@@ -111,10 +111,13 @@ final class population_test extends \advanced_testcase {
         $first = population::trackable_userids($course->id);
         $this->assertContains((int) $student->id, $first);
 
-        // Unenrol without resetting the cache: the memoized result must not change yet.
-        $instances = enrol_get_instances($course->id, true);
-        $manual = reset($instances);
-        enrol_get_plugin('manual')->unenrol_user($manual, $student->id);
+        // Remove the enrolment without resetting the cache: the memoized result must not change yet.
+        // The rows are deleted directly because the unenrolment events reset the cache on purpose
+        // (observer::enrolment_changed()), and this test is about the memoization alone.
+        global $DB;
+        $instanceids = array_keys(enrol_get_instances($course->id, true));
+        $DB->delete_records_list('user_enrolments', 'enrolid', $instanceids);
+        $DB->delete_records('role_assignments', ['userid' => $student->id]);
 
         $stillcached = population::trackable_userids($course->id);
         $this->assertContains(
