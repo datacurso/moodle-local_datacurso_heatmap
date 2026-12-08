@@ -329,6 +329,8 @@ final class institutional_rollup_test extends \advanced_testcase {
     public function test_fold_category_counts_courses_without_inst_rows(): void {
         global $DB;
         $this->resetAfterTest();
+        // A single student reaches the floor, so the courses with one read "no activity".
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $gen = $this->getDataGenerator();
         $category = $gen->create_category();
         $tz = \core_date::get_server_timezone_object();
@@ -386,6 +388,8 @@ final class institutional_rollup_test extends \advanced_testcase {
     public function test_fold_category_reads_do_not_grow_with_course_count(): void {
         global $DB;
         $this->resetAfterTest();
+        // A single student reaches the floor, so the courses with one read "no activity".
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $gen = $this->getDataGenerator();
         $tz = \core_date::get_server_timezone_object();
         $small = $gen->create_category();
@@ -419,6 +423,8 @@ final class institutional_rollup_test extends \advanced_testcase {
     public function test_batched_quick_payloads_match_single_course_payloads(): void {
         global $DB;
         $this->resetAfterTest();
+        // A single student reaches the floor, so the courses with one read "no activity".
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $gen = $this->getDataGenerator();
         $category = $gen->create_category();
         $courses = $this->create_uncomputed_courses((int) $category->id, 4);

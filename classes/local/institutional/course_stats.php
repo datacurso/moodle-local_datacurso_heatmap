@@ -122,15 +122,18 @@ final class course_stats {
 
     /**
      * The status of a course that was never computed (no inst rows): tracking off, out of the
-     * window's period, no enrolled students, or else no activity. No population is computed, so
-     * the payload carries the status alone and never enters a numeric total (R03).
+     * window's period, or else what its students allow. No population is computed, so the payload
+     * carries the status alone and never enters a numeric total (R03). It follows the same k floor
+     * and consent rule as {@see self::status()}: no students, students the consent gate leaves out
+     * (privacy), too few of them (fewstudents), and only a course whose consenting students reach
+     * the floor reads noactivity.
      *
      * @param \stdClass $course Course record (id, category, visible, startdate, enddate).
      * @param array $window Half-open window.
      *      Shape: array{start:int,end:int}.
-     * @param ?array $withstudents Courses known to have students ({@see self::with_students()}),
+     * @param ?array $withstudents Student counts of the courses ({@see self::with_students()}),
      *      resolved once for a whole list; null asks the database for this course alone.
-     *      Shape: array<int,true>.
+     *      Shape: array<int,array{total:int,trackable:int}>.
      * @return array{status:string}
      */
     public static function quick_payload(\stdClass $course, array $window, ?array $withstudents = null): array {
@@ -140,17 +143,26 @@ final class course_stats {
         if (!self::in_period($course, $window)) {
             return ['status' => 'outofperiod'];
         }
-        $withstudents ??= population::courses_with_students([(int) $course->id]);
-        return ['status' => isset($withstudents[(int) $course->id]) ? 'noactivity' : 'nostudents'];
+        $withstudents ??= population::student_counts([(int) $course->id]);
+        $counts = $withstudents[(int) $course->id] ?? ['total' => 0, 'trackable' => 0];
+        return ['status' => self::status(
+            true,
+            true,
+            $counts['trackable'],
+            max(0, $counts['total'] - $counts['trackable']),
+            0,
+            config::min_cohort_size()
+        )];
     }
 
     /**
-     * Which courses of a list have students, resolved in one query for the whole list, to pass to
-     * {@see self::quick_payload()} for each of them (any window). Courses with tracking off never
+     * The student counts of the courses of a list, resolved in one query for the whole list, to pass
+     * to {@see self::quick_payload()} for each of them (any window). Courses with tracking off never
      * reach that check, so they are left out of the query.
      *
      * @param \stdClass[] $courses Course records (id, category).
-     * @return array<int,true> The ids of the courses with students, as keys.
+     * @return array<int,array{total:int,trackable:int}> Students, and those the consent gate keeps,
+     *      by course id; a course without students is absent.
      */
     public static function with_students(array $courses): array {
         $ids = [];
@@ -159,7 +171,31 @@ final class course_stats {
                 $ids[] = (int) $course->id;
             }
         }
-        return population::courses_with_students($ids);
+        return population::student_counts($ids);
+    }
+
+    /**
+     * The SQL conditions of the statuses {@see self::quick_payload()} derives from the students of a
+     * course, following {@see self::status()}: no students, enough consenting students (noactivity),
+     * some left out by the consent gate while under the floor (privacy), or just too few
+     * (fewstudents). Each is a standalone condition, exclusive of the others, and uses each
+     * subquery at most once, so a WHERE filter stays cheap. Returned in the order of a CASE.
+     *
+     * @param string $alias Course table alias.
+     * @return array{0:array<string,string>,1:array} [SQL condition by status, named params].
+     */
+    private static function students_conditions(string $alias): array {
+        [$any, $anyparams] = population::student_exists_sql($alias, 'instquickany');
+        [$declined, $declinedparams] = population::student_exists_sql($alias, 'instquickdec', true);
+        [$consented, $consentedparams] = population::student_count_sql($alias, 'instquickcon', true);
+        $under = "$consented < :instquickk";
+        $conditions = [
+            'nostudents' => "NOT $any",
+            'noactivity' => "$consented >= :instquickk",
+            'privacy' => "$under AND $declined",
+            'fewstudents' => "$under AND $any AND NOT $declined",
+        ];
+        return [$conditions, $anyparams + $declinedparams + $consentedparams + ['instquickk' => config::min_cohort_size()]];
     }
 
     /**
@@ -183,9 +219,13 @@ final class course_stats {
                 return ["($avsql) AND NOT $inperiod", $params + $periodparams];
             case 'noactivity':
             case 'nostudents':
-                [$studentssql, $studentsparams] = population::has_students_sql($alias);
-                $students = $status === 'noactivity' ? $studentssql : "NOT ($studentssql)";
-                return ["($avsql) AND $inperiod AND $students", $params + $periodparams + $studentsparams];
+            case 'privacy':
+            case 'fewstudents':
+                [$conditions, $studentsparams] = self::students_conditions($alias);
+                return [
+                    "($avsql) AND $inperiod AND ({$conditions[$status]})",
+                    $params + $periodparams + $studentsparams,
+                ];
             default:
                 return ['1 = 0', []];
         }
@@ -194,8 +234,9 @@ final class course_stats {
     /**
      * One SQL CASE expression giving the {@see self::quick_payload()} status of every course, for a
      * query that lists many courses at once (the Report Builder course table): tracking off,
-     * out of the window's period, with students (no activity) or without. Every parameter is
-     * renamed with $paramname, so two copies in one query never clash.
+     * out of the window's period, or what its students allow (none, consent-excluded, under the
+     * k floor, or enough with no activity data). Every parameter is renamed with $paramname, so two
+     * copies in one query never clash.
      *
      * @param array $window Half-open window.
      *      Shape: array{start:int,end:int}.
@@ -206,12 +247,18 @@ final class course_stats {
      */
     public static function status_case_sql(array $window, string $alias, callable $paramname): array {
         [$avsql, $params] = availability::sql_filter("$alias.id", 'instquick');
-        [$studentssql, $studentsparams] = population::has_students_sql($alias);
+        [$any, $anyparams] = population::student_exists_sql($alias, 'instquickany');
+        [$declined, $declinedparams] = population::student_exists_sql($alias, 'instquickdec', true);
+        [$consented, $consentedparams] = population::student_count_sql($alias, 'instquickcon', true);
+        $studentsparams = $anyparams + $declinedparams + $consentedparams + ['instquickk' => config::min_cohort_size()];
         $sql = "CASE WHEN NOT ($avsql) THEN 'notracked'"
             . " WHEN NOT ($alias.visible = 1 AND $alias.startdate < :instquickend"
-            . " AND ($alias.enddate = 0 OR $alias.enddate >= :instquickstart)) THEN 'outofperiod'"
-            . " WHEN $studentssql THEN 'noactivity'"
-            . " ELSE 'nostudents' END";
+            . " AND ($alias.enddate = 0 OR $alias.enddate >= :instquickstart)) THEN 'outofperiod'";
+        // Sequential WHENs: each one only has to tell its status from the ones that follow it.
+        $sql .= " WHEN NOT {$any} THEN 'nostudents'"
+            . " WHEN {$consented} >= :instquickk THEN 'noactivity'"
+            . " WHEN {$declined} THEN 'privacy'"
+            . " ELSE 'fewstudents' END";
         $params += ['instquickend' => $window['end'], 'instquickstart' => $window['start']] + $studentsparams;
         $names = [];
         $rename = function (string $name) use (&$names, $paramname): string {
