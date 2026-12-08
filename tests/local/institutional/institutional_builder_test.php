@@ -344,6 +344,60 @@ final class institutional_builder_test extends \advanced_testcase {
     }
 
     /**
+     * Invalidating a course (consent change, scope sync, user data) refolds its category, so the
+     * cards stop counting the figures that were just dropped.
+     */
+    public function test_invalidate_course_refolds_the_category_rollup(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->daily([$course->id]);
+        builder::run((int) $category->id, 0, time() + 60);
+        $this->assertSame(2, $this->inst_rows($course->id));
+        $before = $this->rollup_payload((int) $category->id);
+
+        snapshot::invalidate_course((int) $course->id);
+
+        $this->assertSame(0, $this->inst_rows($course->id));
+        $this->assertNotSame($before, $this->rollup_payload((int) $category->id));
+    }
+
+    /**
+     * Purging a course's snapshots (course deletion) refolds the category it belonged to, which
+     * must be read before the course row is gone.
+     */
+    public function test_purge_course_refolds_the_category_rollup(): void {
+        $this->resetAfterTest();
+        $category = $this->getDataGenerator()->create_category();
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
+        $this->daily([$course->id]);
+        builder::run((int) $category->id, 0, time() + 60);
+        $before = $this->rollup_payload((int) $category->id);
+
+        delete_course($course->id, false);
+
+        $this->assertSame(0, $this->inst_rows($course->id));
+        $this->assertNotSame($before, $this->rollup_payload((int) $category->id));
+        $folded = json_decode($this->rollup_payload((int) $category->id), true);
+        $this->assertEquals(rollup::zero(), $folded['data']);
+    }
+
+    /**
+     * The stored payload of a category's rollup row.
+     *
+     * @param int $categoryid Category id.
+     * @return string
+     */
+    private function rollup_payload(int $categoryid): string {
+        global $DB;
+        return (string) $DB->get_field(rollup::TABLE, 'payload', ['categoryid' => $categoryid, 'viewkey' => rollup::VIEWKEY]);
+    }
+
+    /**
      * Count one course's inst rows.
      *
      * @param int $courseid Course id.
