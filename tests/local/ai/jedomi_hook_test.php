@@ -121,6 +121,32 @@ final class jedomi_hook_test extends \advanced_testcase {
         $this->assertNotSame('', $refused['error']);
     }
 
+    /**
+     * A tool that fails with an unexpected error (not a refusal) answers a generic error instead of
+     * aborting the assistant's run, and keeps the details out of the answer.
+     */
+    public function test_jedomi_tool_answers_an_unexpected_failure_as_an_error(): void {
+        if (!interface_exists(\local_jedomi\agent\tool\agent_tool::class)) {
+            $this->markTestSkipped('Jedomi is not installed.');
+        }
+        $fixture = $this->ai_course();
+        $courseid = (int) $fixture['course']->id;
+        $this->setUser($fixture['teacher']);
+
+        // The web service behind the tool now fails with an error that is not a moodle_exception.
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/local/datacurso_heatmap/tests/fixtures/failing_external_tool.php');
+        $failing = \local_datacurso_heatmap\tests\fixtures\failing_external_tool::class;
+        $DB->set_field('external_functions', 'classname', $failing, ['name' => 'local_datacurso_heatmap_get_findings']);
+
+        $raw = (new jedomi_tool('heatmap_get_findings'))->execute((object) ['courseid' => $courseid]);
+
+        $this->assertDebuggingCalled();
+        $answer = json_decode($raw, true);
+        $this->assertSame(['error' => get_string('ai:toolfailed', 'local_datacurso_heatmap')], $answer);
+        $this->assertStringNotContainsString('private details', $raw);
+    }
+
     public function test_jedomi_tool_declares_it_only_reads(): void {
         if (!interface_exists(\local_jedomi\agent\tool\agent_tool::class)) {
             $this->markTestSkipped('Jedomi is not installed.');

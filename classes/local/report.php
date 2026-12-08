@@ -701,7 +701,9 @@ final class report {
      *      Shape: array{start:int,end:int}.
      * @param int $groupid Requested group ID; 0 = whole course.
      * @param string $cohort One of 'all', 'high', 'risk'.
-     * @return array{before: array, after: array, rows: array}
+     * @return array{before: array, after: array, rows: array, beforeempty: bool, afterempty: bool}
+     *      `beforeempty` / `afterempty` say a period has no students or no activity figures: its deltas
+     *      would only be growth from (or a fall to) 0 %, so callers must not present them.
      */
     public static function compare(
         \stdClass $course,
@@ -733,7 +735,27 @@ final class report {
             }
         }
 
-        return ['before' => $before, 'after' => $after, 'rows' => $rows];
+        return [
+            'before' => $before,
+            'after' => $after,
+            'rows' => $rows,
+            'beforeempty' => self::period_empty($before),
+            'afterempty' => self::period_empty($after),
+        ];
+    }
+
+    /**
+     * Whether a period of a comparison has nothing to compare with: no students, or no activity
+     * figures at all. A period hidden for privacy is not "empty": it is suppressed.
+     *
+     * @param array $side {@see self::matrix()} result of the period.
+     * @return bool True when the period has no population or no metrics.
+     */
+    private static function period_empty(array $side): bool {
+        if (!empty($side['suppressed'])) {
+            return false;
+        }
+        return (int) ($side['population'] ?? 0) <= 0 || empty($side['metrics']);
     }
 
     /**

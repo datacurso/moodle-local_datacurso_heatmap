@@ -202,6 +202,16 @@ final class tab_story_test extends \advanced_testcase {
         $this->assertSame([get_string('nodata', self::COMPONENT)], self::lines($story));
     }
 
+    public function test_map_without_students_says_so(): void {
+        $ctx = self::map_ctx([['name' => 'Unit 1', 'children' => [self::cm('Page A', null)]]]);
+        $ctx['population'] = 0;
+
+        $story = tab_story::map($ctx);
+
+        $this->assertTrue($story->is_empty_state());
+        $this->assertSame([get_string('story:empty:nostudents', self::COMPONENT)], self::lines($story));
+    }
+
     public function test_map_says_some_activities_are_not_opened_without_counting_them(): void {
         $ctx = self::map_ctx([['name' => 'Unit 1', 'children' => [self::cm('Page A', 40), self::cm('Page B', null)]]]);
 

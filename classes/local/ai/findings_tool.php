@@ -93,7 +93,7 @@ final class findings_tool {
         if ($cohort === 'all') {
             $trackable = population::trackable_userids((int) $course->id, $groupid);
             $response->set_population(count($trackable), false);
-            return !$response->suppressed();
+            return !$response->mark_empty_population() && !$response->suppressed();
         }
         $dates = $request->tab()['dates'];
         try {
@@ -104,6 +104,7 @@ final class findings_tool {
         }
         $population = (int) $matrix['population'];
         $response->set_population($population, (bool) $matrix['suppressed']);
+        $response->mark_empty_population();
         return !$response->suppressed() && $population > 0;
     }
 

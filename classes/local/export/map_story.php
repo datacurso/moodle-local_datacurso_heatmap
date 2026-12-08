@@ -42,6 +42,9 @@ final class map_story {
             $sentence = get_string('suppressedcohort', tab_story::COMPONENT, config::min_cohort_size());
             return story::empty_state($heading, $sentence);
         }
+        if (isset($ctx['population']) && (int) $ctx['population'] === 0 && empty($ctx['consentemptytext'])) {
+            return story::empty_state($heading, get_string('story:empty:nostudents', tab_story::COMPONENT));
+        }
         $metric = (string) ($ctx['currentmetric'] ?? 'alcance');
         $sections = $ctx['sections'] ?? [];
         $activities = self::section_activities(['children' => $sections], $metric);

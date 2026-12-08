@@ -82,13 +82,22 @@ final class jedomi_tool implements \local_jedomi\agent\tool\agent_tool {
      * Run the tool as the current user.
      *
      * @param \stdClass $params Arguments decoded from the assistant's tool call.
-     * @return string The answer as JSON, or {"error": message} when it was refused.
+     * @return string The answer as JSON, or {"error": message} when it was refused or failed.
      */
     public function execute(\stdClass $params): string {
         try {
             $answer = tool_catalog::run($this->name, (array) $params);
         } catch (\moodle_exception $exception) {
             return json_encode(['error' => $exception->getMessage()]);
+        } catch (\Throwable $exception) {
+            // An unexpected failure must not abort the assistant's run, and its details stay in the
+            // developer debugging output: the assistant only learns that the tool failed.
+            debugging(
+                'Heatmap tool ' . $this->name . ' failed: ' . $exception->getMessage(),
+                DEBUG_DEVELOPER,
+                $exception->getTrace()
+            );
+            return json_encode(['error' => get_string('ai:toolfailed', 'local_datacurso_heatmap')]);
         }
         return json_encode($answer);
     }

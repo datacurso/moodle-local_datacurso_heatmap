@@ -28,7 +28,8 @@ use local_datacurso_heatmap\output\report_page;
  * group size (`suppressed` is then true and `minsize` says the floor, so the answer reads
  * "fewer than N students"). `notices` are short stable codes, documented in each function:
  * pending, suppressed, nodata, noaccess, consentexcluded, invaliddates, invalidgroup, rangeclamped,
- * logstorepartial, truncated, invalidcomparerange, previouspending, allstudentsfindings.
+ * logstorepartial, truncated, invalidcomparerange, previouspending, allstudentsfindings, nostudents, emptycohort,
+ * calendarpartial, compareemptyside.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -184,6 +185,70 @@ final class response {
         $this->meta['activestudents'] = 0;
         $this->add_notice('nodata');
         $this->set_message(get_string('ai:nodata', 'local_datacurso_heatmap'));
+    }
+
+    /**
+     * Mark that one of the two compared periods has no students or no data: the change would only be growth
+     * from (or a fall to) 0%, so the answer carries no activities or deltas.
+     *
+     * @return void
+     */
+    public function mark_compareemptyside(): void {
+        $this->add_notice('compareemptyside');
+        $this->set_message(get_string('ai:compareemptyside', 'local_datacurso_heatmap'));
+    }
+
+    /**
+     * Mark that part of the calendar period was never measured: those hours and days are not "0 students".
+     *
+     * @return void
+     */
+    public function mark_calendar_partial(): void {
+        $this->add_notice('calendarpartial');
+        $this->set_message(get_string('ai:calendarpartial', 'local_datacurso_heatmap'));
+    }
+
+    /**
+     * Mark that the course or group has no students to count: there are no figures, and nothing is said about activity.
+     *
+     * Not the same as {@see self::mark_nodata()}: there nobody took part, here nobody could.
+     *
+     * @return void
+     */
+    public function mark_nostudents(): void {
+        $this->meta['activestudents'] = null;
+        $this->add_notice('nostudents');
+        $this->set_message(get_string('ai:nostudents', 'local_datacurso_heatmap'));
+    }
+
+    /**
+     * Mark that the grade level asked for has nobody in it, although the course may have students and activity.
+     *
+     * @return void
+     */
+    public function mark_emptycohort(): void {
+        $this->meta['activestudents'] = null;
+        $this->add_notice('emptycohort');
+        $this->set_message(get_string('ai:emptycohort', 'local_datacurso_heatmap'));
+    }
+
+    /**
+     * Explain a population of 0 that is not hidden by the minimum group size: no students, or an empty grade level.
+     *
+     * Call it after {@see self::set_population()}, before looking at the activity.
+     *
+     * @return bool Whether the selection was empty and a notice was added.
+     */
+    public function mark_empty_population(): bool {
+        if ($this->meta['suppressed'] || $this->meta['population'] > 0) {
+            return false;
+        }
+        if ($this->meta['cohort'] === 'all') {
+            $this->mark_nostudents();
+        } else {
+            $this->mark_emptycohort();
+        }
+        return true;
     }
 
     /**

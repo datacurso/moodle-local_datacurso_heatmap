@@ -489,6 +489,11 @@ final class report_page implements \renderable, \templatable {
         $context['consentemptytext'] = !empty($consentnote['emptyreport'])
             ? get_string('consent:emptyreport', 'local_datacurso_heatmap')
             : '';
+        // No counted students at all: say so, unless consent (or another notice) already explains it.
+        $context['nostudentstext'] = ($population === 0 && !$suppressed && !$mapnoaccess && $mappending === null
+            && $context['consentemptytext'] === '')
+            ? get_string('story:empty:nostudents', 'local_datacurso_heatmap')
+            : '';
         if (isset($this->extra['mapfilters']) && is_array($this->extra['mapfilters'])) {
             // Report-export: the map tab's "Descargar" buttons are server-rendered disabled while
             // the map itself is pending or not accessible (spec: buttons disabled while pending).
@@ -1049,7 +1054,12 @@ final class report_page implements \renderable, \templatable {
         $timeaftercount = 0;
         $beforepopulation = $raw['before']['population'];
         $afterpopulation = $raw['after']['population'];
-        if (!$suppressed) {
+        // A period without students or data would turn every activity into growth from (or a fall
+        // to) 0 %: no rows and no deltas then, just the flags the note is chosen from.
+        $emptybefore = !$suppressed && !empty($raw['beforeempty']);
+        $emptyafter = !$suppressed && !empty($raw['afterempty']);
+        $comparable = !$suppressed && !$emptybefore && !$emptyafter;
+        if ($comparable) {
             $modinfo = get_fast_modinfo($this->course);
             foreach ($raw['rows'] as $cmid => $row) {
                 if (!isset($modinfo->cms[$cmid])) {
@@ -1136,11 +1146,14 @@ final class report_page implements \renderable, \templatable {
                 : '',
             'rows' => $rows,
             'hasrows' => (bool) $rows,
+            'emptybefore' => $emptybefore,
+            'emptyafter' => $emptyafter,
+            'emptynote' => $this->compare_empty_note($emptybefore, $emptyafter),
             // The direction applied to the rows, for the sortable header's aria-sort.
             'sortdirection' => $this->compare_descending() ? 'descending' : 'ascending',
             'beforepopulation' => $beforepopulation,
             'afterpopulation' => $afterpopulation,
-            'kpi' => [
+            'kpi' => $emptybefore || $emptyafter ? null : [
                 'avgreachbefore' => $avgreachbefore,
                 'avgreachafter' => $avgreachafter,
                 'avgreachchange' => self::reach_change((float) $avgreachbefore, (float) $avgreachafter),
@@ -1152,6 +1165,22 @@ final class report_page implements \renderable, \templatable {
                 'bigdropcount' => $bigdropcount,
             ],
         ];
+    }
+
+    /**
+     * The note shown instead of the table when a period of the comparison has no data.
+     *
+     * @param bool $emptybefore Whether the earlier period is empty.
+     * @param bool $emptyafter Whether the later period is empty.
+     * @return string The note, or '' when both periods have data or both are empty (the plain
+     *      "no comparable data" text covers that).
+     */
+    private function compare_empty_note(bool $emptybefore, bool $emptyafter): string {
+        if ($emptybefore === $emptyafter) {
+            return '';
+        }
+        $key = $emptybefore ? 'export:story:compare:emptybefore' : 'export:story:compare:emptyafter';
+        return get_string($key, 'local_datacurso_heatmap');
     }
 
     /**

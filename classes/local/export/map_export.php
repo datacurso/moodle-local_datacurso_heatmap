@@ -169,6 +169,9 @@ final class map_export {
         if (!empty($ctx['suppressed'])) {
             return get_string('suppressedcohort', 'local_datacurso_heatmap', config::min_cohort_size());
         }
+        if (!empty($ctx['nostudentstext'])) {
+            return (string) $ctx['nostudentstext'];
+        }
         if (!empty($ctx['sections']) || !empty($ctx['singlecm'])) {
             return null;
         }

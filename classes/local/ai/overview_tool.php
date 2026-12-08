@@ -49,8 +49,10 @@ final class overview_tool {
         if (!$request->noaccess()) {
             $trackable = population::trackable_userids($courseid, $request->groupid());
             $response->set_population(count($trackable), false);
-            $levels = self::levels($request);
-            $participation = self::participation($request, count($trackable));
+            if (!$response->mark_empty_population()) {
+                $levels = self::levels($request);
+                $participation = self::participation($request, count($trackable));
+            }
         }
         return [
             'meta' => $response->export(),

@@ -170,6 +170,7 @@ final class report_tools_periods_test extends \advanced_testcase {
             'courseid' => $fixture['course']->id, 'groupid' => 0, 'hourstart' => $tenam->getTimestamp(),
             'activeusers' => 4, 'seconds' => 0,
         ]);
+        $this->cover_hours($fixture['course'], $this->day(-6), $this->day(1));
 
         $answer = report_tools::activity_calendar((int) $fixture['course']->id, ['from' => $this->day(-6), 'to' => $this->day(0)]);
 
@@ -182,6 +183,62 @@ final class report_tools_periods_test extends \advanced_testcase {
         $this->assertSame($tenam->format('l'), $answer['weekdays'][$weekday - 1]['name']);
         $this->assertCount(7, $answer['days']);
         $this->assertSame(6, max(array_column($answer['days'], 'activestudents')));
+        $this->assertNotContains('calendarpartial', $answer['meta']['notices']);
+    }
+
+    /**
+     * Mark [from, to) as measured: one hourly row at the start and the aggregation watermark at the end.
+     *
+     * @param \stdClass $course Course.
+     * @param string $from First measured day (Y-m-d, user timezone).
+     * @param string $to Day the watermark stops at (Y-m-d, user timezone, exclusive).
+     * @return void
+     */
+    private function cover_hours(\stdClass $course, string $from, string $to): void {
+        global $DB;
+        $timezone = \core_date::get_user_timezone_object();
+        $first = (new \DateTimeImmutable($from, $timezone))->getTimestamp();
+        $DB->insert_record('local_datacurso_heatmap_hourly', (object) [
+            'courseid' => $course->id, 'groupid' => 0, 'hourstart' => $first, 'activeusers' => 1, 'seconds' => 0,
+        ]);
+        \local_datacurso_heatmap\local\state::set('wm_hour', (new \DateTimeImmutable($to, $timezone))->getTimestamp());
+    }
+
+    public function test_calendar_does_not_report_unmeasured_days_as_zero_students(): void {
+        $this->setTimezone('UTC');
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+        // Measured from three days ago until the start of tomorrow; the period asks for ten days.
+        $this->cover_hours($fixture['course'], $this->day(-3), $this->day(1));
+
+        $answer = report_tools::activity_calendar((int) $fixture['course']->id, ['from' => $this->day(-9), 'to' => $this->day(0)]);
+
+        $this->assertContains('calendarpartial', $answer['meta']['notices']);
+        $this->assertNotSame('', $answer['meta']['message']);
+        $this->assertSame($this->day(-3), substr($answer['measuredfrom'], 0, 10));
+        $this->assertSame($this->day(1), substr($answer['measuredto'], 0, 10));
+        $bydate = array_column($answer['days'], 'activestudents', 'date');
+        $this->assertCount(10, $bydate);
+        foreach ([-9, -8, -7, -6, -5, -4] as $offset) {
+            $this->assertNull($bydate[$this->day($offset)], 'Day ' . $offset . ' was never measured.');
+        }
+        $this->assertNotNull($bydate[$this->day(0)]);
+    }
+
+    public function test_calendar_does_not_report_days_after_the_watermark_as_zero_students(): void {
+        $this->setTimezone('UTC');
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+        // Measured from the period start but only until the start of yesterday.
+        $this->cover_hours($fixture['course'], $this->day(-6), $this->day(-1));
+
+        $answer = report_tools::activity_calendar((int) $fixture['course']->id, ['from' => $this->day(-6), 'to' => $this->day(0)]);
+
+        $this->assertContains('calendarpartial', $answer['meta']['notices']);
+        $bydate = array_column($answer['days'], 'activestudents', 'date');
+        $this->assertNull($bydate[$this->day(-1)]);
+        $this->assertNull($bydate[$this->day(0)]);
+        $this->assertNotNull($bydate[$this->day(-2)]);
     }
 
     public function test_calendar_range_is_capped_at_31_days(): void {
@@ -189,6 +246,7 @@ final class report_tools_periods_test extends \advanced_testcase {
         $this->setTimezone('UTC');
         $fixture = $this->ai_course();
         $this->setUser($fixture['teacher']);
+        $this->cover_hours($fixture['course'], $this->day(-60), $this->day(1));
 
         $answer = report_tools::activity_calendar((int) $fixture['course']->id, ['from' => $this->day(-60), 'to' => $this->day(0)]);
 
@@ -276,5 +334,23 @@ final class report_tools_periods_test extends \advanced_testcase {
 
         $this->assertSame('2026-10-06', $answer['previous']['from']);
         $this->assertSame('2026-10-19', $answer['previous']['to']);
+    }
+
+    public function test_compare_with_an_empty_earlier_period_gives_no_deltas(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+
+        // The earlier week has students but no activity at all: nothing grows "from 0%".
+        $answer = report_tools::compare_periods((int) $fixture['course']->id, [
+            'from' => $this->day(-6), 'to' => $this->day(0),
+            'comparefrom' => $this->day(-13), 'compareto' => $this->day(-7),
+        ]);
+
+        $this->assertContains('compareemptyside', $answer['meta']['notices']);
+        $this->assertNotContains('nodata', $answer['meta']['notices']);
+        $this->assertSame([], $answer['activities']);
+        $this->assertTrue($answer['before']['empty']);
+        $this->assertFalse($answer['after']['empty']);
+        $this->assertNotSame('', $answer['meta']['message']);
     }
 }

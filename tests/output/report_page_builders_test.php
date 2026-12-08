@@ -171,6 +171,24 @@ final class report_page_builders_test extends \advanced_testcase {
     }
 
     /**
+     * A course with no counted students explains the empty map instead of showing bare dashes.
+     */
+    public function test_map_context_explains_a_course_without_students(): void {
+        [$course, $extra] = $this->fixture();
+        $empty = $this->getDataGenerator()->create_course();
+        $map = (new report_page($empty, 'alcance', 'all', 0, $extra))->map_context($this->renderer());
+        $this->assertSame(0, $map['population']);
+        $this->assertSame(get_string('story:empty:nostudents', 'local_datacurso_heatmap'), $map['nostudentstext']);
+
+        $withstudents = (new report_page($course, 'alcance', 'all', 0, $extra))->map_context($this->renderer());
+        $this->assertSame('', $withstudents['nostudentstext']);
+
+        $noaccess = (new report_page($empty, 'alcance', 'all', 0, ['mapnoaccess' => true] + $extra))
+            ->map_context($this->renderer());
+        $this->assertSame('', $noaccess['nostudentstext']);
+    }
+
+    /**
      * Map export disabled when pending or noaccess.
      *
      * Case: MDL-UNIT-035.
