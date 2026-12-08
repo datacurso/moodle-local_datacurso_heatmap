@@ -319,8 +319,14 @@ final class builder {
                 if ($attempted > 0 && time() >= $deadline) {
                     return $after;
                 }
-                if (self::build_course($course, $tz) === null) {
-                    return $after;
+                try {
+                    if (self::build_course($course, $tz) === null) {
+                        return $after;
+                    }
+                } catch (\Throwable $e) {
+                    // One failing course must not stop the rest: it is counted as attempted, has no inst
+                    // rows, and the fold reads it by its quick status.
+                    mtrace('local_datacurso_heatmap: course ' . $course->id . ' failed: ' . $e->getMessage());
                 }
                 $after = (int) $course->id;
                 $attempted++;

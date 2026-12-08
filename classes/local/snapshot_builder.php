@@ -400,12 +400,18 @@ final class snapshot_builder {
             if (!$course) {
                 continue;
             }
-            if (self::build_course($course, $timezone)) {
-                $built++;
-            } else if (!compute_guard::has_free_slot()) {
-                // Every slot is busy (web computes or adhoc builds): stop, the rest stays dirty
-                // for the next cron tick (design: "stops at the deadline or when no slot is free").
-                break;
+            try {
+                if (self::build_course($course, $timezone)) {
+                    $built++;
+                } else if (!compute_guard::has_free_slot()) {
+                    // Every slot is busy (web computes or adhoc builds): stop, the rest stays dirty
+                    // for the next cron tick (design: "stops at the deadline or when no slot is free").
+                    break;
+                }
+            } catch (\Throwable $e) {
+                // One failing course must not stop the stage: it stays dirty (never cleared) and is
+                // retried on the next run.
+                mtrace('local_datacurso_heatmap: course ' . $courseid . ' failed: ' . $e->getMessage());
             }
         }
 
