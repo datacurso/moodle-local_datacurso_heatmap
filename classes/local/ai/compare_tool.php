@@ -105,13 +105,19 @@ final class compare_tool {
             return ['activities' => [], 'trendfindings' => []];
         }
         self::set_population($request, $raw);
-        if (!$request->response()->suppressed() && !$request->response()->mark_empty_population() && !$raw['rows']) {
-            $request->response()->mark_nodata();
+        // One period without students or data: its deltas are growth from (or a fall to) 0%, so none are given.
+        $onesideempty = $raw['beforeempty'] !== $raw['afterempty'];
+        if (!$request->response()->suppressed() && !$request->response()->mark_empty_population()) {
+            if ($onesideempty) {
+                $request->response()->mark_compareemptyside();
+            } else if (!$raw['rows']) {
+                $request->response()->mark_nodata();
+            }
         }
         return [
-            'before' => self::period_summary($periods[0], $raw['before']),
-            'after' => self::period_summary($periods[1], $raw['after']),
-            'activities' => self::rows($course, $raw),
+            'before' => self::period_summary($periods[0], $raw['before']) + ['empty' => $raw['beforeempty']],
+            'after' => self::period_summary($periods[1], $raw['after']) + ['empty' => $raw['afterempty']],
+            'activities' => $onesideempty ? [] : self::rows($course, $raw),
             'trendfindings' => finding_rows::export($trend, $course),
         ];
     }

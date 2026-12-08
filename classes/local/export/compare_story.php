@@ -50,8 +50,13 @@ final class compare_story {
             return story::empty_state($heading, (string) $ctx['suppressedmessage']);
         }
         $rows = $ctx['rows'] ?? [];
-        $emptybefore = self::period_empty($rows, 'before');
-        $emptyafter = self::period_empty($rows, 'after');
+        // The context already says when a period has no students or data (and then lists no rows).
+        $emptybefore = !empty($ctx['emptybefore']) || self::period_empty($rows, 'before');
+        $emptyafter = !empty($ctx['emptyafter']) || self::period_empty($rows, 'after');
+        if (!$rows && ($emptybefore xor $emptyafter)) {
+            $key = $emptybefore ? 'emptybefore' : 'emptyafter';
+            return story::empty_state($heading, get_string('export:story:compare:' . $key, tab_story::COMPONENT));
+        }
         if (!$rows || ($emptybefore && $emptyafter)) {
             return story::empty_state($heading, $nodata);
         }

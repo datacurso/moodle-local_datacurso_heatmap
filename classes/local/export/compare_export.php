@@ -202,6 +202,9 @@ final class compare_export {
         if (!$noaccess && $ctx !== null && !empty($ctx['suppressed'])) {
             return get_string('suppressedcohort', self::COMPONENT, config::min_cohort_size());
         }
+        if (!$noaccess && $ctx !== null && !empty($ctx['emptynote'])) {
+            return (string) $ctx['emptynote'];
+        }
         return get_string('nodata', self::COMPONENT);
     }
 

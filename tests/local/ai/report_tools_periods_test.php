@@ -335,4 +335,22 @@ final class report_tools_periods_test extends \advanced_testcase {
         $this->assertSame('2026-10-06', $answer['previous']['from']);
         $this->assertSame('2026-10-19', $answer['previous']['to']);
     }
+
+    public function test_compare_with_an_empty_earlier_period_gives_no_deltas(): void {
+        $fixture = $this->ai_course();
+        $this->setUser($fixture['teacher']);
+
+        // The earlier week has students but no activity at all: nothing grows "from 0%".
+        $answer = report_tools::compare_periods((int) $fixture['course']->id, [
+            'from' => $this->day(-6), 'to' => $this->day(0),
+            'comparefrom' => $this->day(-13), 'compareto' => $this->day(-7),
+        ]);
+
+        $this->assertContains('compareemptyside', $answer['meta']['notices']);
+        $this->assertNotContains('nodata', $answer['meta']['notices']);
+        $this->assertSame([], $answer['activities']);
+        $this->assertTrue($answer['before']['empty']);
+        $this->assertFalse($answer['after']['empty']);
+        $this->assertNotSame('', $answer['meta']['message']);
+    }
 }

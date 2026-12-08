@@ -29,7 +29,7 @@ use local_datacurso_heatmap\output\report_page;
  * "fewer than N students"). `notices` are short stable codes, documented in each function:
  * pending, suppressed, nodata, noaccess, consentexcluded, invaliddates, invalidgroup, rangeclamped,
  * logstorepartial, truncated, invalidcomparerange, previouspending, allstudentsfindings, nostudents, emptycohort,
- * calendarpartial.
+ * calendarpartial, compareemptyside.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -185,6 +185,17 @@ final class response {
         $this->meta['activestudents'] = 0;
         $this->add_notice('nodata');
         $this->set_message(get_string('ai:nodata', 'local_datacurso_heatmap'));
+    }
+
+    /**
+     * Mark that one of the two compared periods has no students or no data: the change would only be growth
+     * from (or a fall to) 0%, so the answer carries no activities or deltas.
+     *
+     * @return void
+     */
+    public function mark_compareemptyside(): void {
+        $this->add_notice('compareemptyside');
+        $this->set_message(get_string('ai:compareemptyside', 'local_datacurso_heatmap'));
     }
 
     /**

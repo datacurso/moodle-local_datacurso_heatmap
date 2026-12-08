@@ -29,6 +29,7 @@ $string['ai:askjedomi'] = 'Ask Jedomi';
 $string['ai:askjedomi:help'] = 'Jedomi opens with a suggested question about this tab and its filters. You can change it before sending it. Jedomi answers with the figures of the report, never about individual students.';
 $string['ai:askjedomi:unavailable'] = 'Jedomi could not be opened on this page. Reload the page and try again.';
 $string['ai:calendarpartial'] = 'Part of this period was not measured: the hours and days outside measuredfrom - measuredto have no data (they are null, not zero). Do not report them as 0 students or as quiet; say that they were not measured, and give the hour and weekday totals only as the sum of the measured hours.';
+$string['ai:compareemptyside'] = 'One of the two periods has no students or no activity data (see before.empty and after.empty), so there is no real change to report and no figures are given. Say which period has no data; never present the activities as growing from, or falling to, 0%.';
 $string['ai:disabled'] = 'The administrator has not enabled AI analysis.';
 $string['ai:emptycohort'] = 'Nobody in this course or group is in the grade level asked for, so there are no figures for it. Say that this grade level is empty; do not say that nobody was active, and do not give the figures of another level instead.';
 $string['ai:invalidgroup'] = 'The group asked for is not available, so these figures are NOT the figures of that group: they are those of {$a}. Do not give them as the figures of the group asked for.';

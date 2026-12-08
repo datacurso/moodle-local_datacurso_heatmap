@@ -36,6 +36,10 @@
         "cmpfilters": {"prefix": "cmp"},
         "compare": {
             "suppressed": false,
+            "emptybefore": false,
+            "emptyafter": false,
+            "emptynote": "",
+            "hasrows": true,
             "beforepopulation": 10,
             "afterpopulation": 12,
             "kpi": {
@@ -71,7 +75,13 @@
         {{/compare.suppressed}}
         {{^compare.suppressed}}
             {{^compare.hasrows}}
-                <p>{{#str}}compare:nodata, local_datacurso_heatmap{{/str}}</p>
+                {{! A period without students or data: say so instead of listing growth from 0%. }}
+                {{#compare.emptynote}}
+                    <p class="alert alert-info" role="status" data-region="compare-empty-note">{{.}}</p>
+                {{/compare.emptynote}}
+                {{^compare.emptynote}}
+                    <p>{{#str}}compare:nodata, local_datacurso_heatmap{{/str}}</p>
+                {{/compare.emptynote}}
             {{/compare.hasrows}}
             {{#compare.hasrows}}
                 <div class="local-datacurso-heatmap-compare-kpis" data-region="compare-kpis">

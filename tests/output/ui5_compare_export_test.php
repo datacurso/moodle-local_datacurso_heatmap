@@ -316,4 +316,91 @@ final class ui5_compare_export_test extends \advanced_testcase {
             $this->assertNotEmpty($group['heading']);
         }
     }
+
+    /**
+     * A period with no students or no data must not make every activity "grow from 0 %": the
+     * context has no rows and no deltas, flags the empty side and the story names it.
+     *
+     * Case: MDL-UNIT-029.
+     */
+    public function test_compare_context_has_no_deltas_when_a_period_is_empty(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $empty = ['suppressed' => false, 'population' => 0, 'metrics' => []];
+        $full = ['suppressed' => false, 'population' => 20, 'metrics' => [$cmid => ['reach' => 10]]];
+        $row = [
+            'before' => null,
+            'after' => ['reach' => 10, 'views' => 10, 'seconds' => 0, 'timereach' => 0],
+            'deltaviews' => 10,
+            'deltaseconds' => 0.0,
+            'deltareachpp' => 50.0,
+        ];
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+
+        $compare = $page->compare_context([
+            'before' => $empty, 'after' => $full, 'rows' => [$cmid => $row], 'beforeempty' => true, 'afterempty' => false,
+        ]);
+        $this->assertTrue($compare['emptybefore']);
+        $this->assertFalse($compare['emptyafter']);
+        $this->assertFalse($compare['hasrows']);
+        $this->assertSame([], $compare['rows']);
+        $this->assertNull($compare['kpi']);
+        $story = \local_datacurso_heatmap\local\export\compare_story::build($compare, false);
+        $this->assertTrue($story->is_empty_state());
+        $this->assertSame(
+            get_string('export:story:compare:emptybefore', 'local_datacurso_heatmap'),
+            $story->overview[0]->text
+        );
+
+        $compare = $page->compare_context([
+            'before' => $full, 'after' => $empty, 'rows' => [$cmid => $row], 'beforeempty' => false, 'afterempty' => true,
+        ]);
+        $this->assertFalse($compare['emptybefore']);
+        $this->assertTrue($compare['emptyafter']);
+        $this->assertSame([], $compare['rows']);
+
+        $both = $page->compare_context([
+            'before' => $full, 'after' => $full, 'rows' => [$cmid => $row], 'beforeempty' => false, 'afterempty' => false,
+        ]);
+        $this->assertFalse($both['emptybefore']);
+        $this->assertFalse($both['emptyafter']);
+        $this->assertTrue($both['hasrows']);
+        $this->assertCount(1, $both['rows']);
+    }
+
+    /**
+     * {@see report::compare()} flags a side without students or without any activity figures.
+     *
+     * Case: MDL-UNIT-029.
+     */
+    public function test_report_compare_flags_the_empty_side(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course(['startdate' => time() - 40 * DAYSECS]);
+        $cmid = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $students = [];
+        for ($i = 0; $i < 6; $i++) {
+            $students[] = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        $day = time() - (time() % DAYSECS);
+        global $DB;
+        foreach ($students as $student) {
+            $DB->insert_record('local_datacurso_heatmap_daily', (object) [
+                'courseid' => $course->id, 'cmid' => $cmid, 'userid' => $student->id, 'day' => $day - DAYSECS,
+                'clicks' => 2, 'seconds' => 120, 'maxscroll' => 80, 'views' => 3, 'rageclicks' => 0,
+                'deadclicks' => 0, 'timemodified' => time(),
+            ]);
+        }
+        population::reset_cache();
+        report::reset_request_cache();
+        $result = report::compare(
+            $course,
+            ['start' => $day - 12 * DAYSECS, 'end' => $day - 6 * DAYSECS],
+            ['start' => $day - 3 * DAYSECS, 'end' => $day + DAYSECS - 1]
+        );
+        $this->assertTrue($result['beforeempty']);
+        $this->assertFalse($result['afterempty']);
+    }
 }
