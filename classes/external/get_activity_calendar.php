@@ -74,6 +74,10 @@ final class get_activity_calendar extends external_api {
         return new external_single_structure([
             'meta' => structures::meta(),
             'timezone' => new external_value(PARAM_TEXT, 'Timezone of the hours and weekdays'),
+            'measuredfrom' => new external_value(PARAM_TEXT, 'Start of the measured hours (ISO 8601), null when nothing '
+                . 'was measured', VALUE_REQUIRED, null, NULL_ALLOWED),
+            'measuredto' => new external_value(PARAM_TEXT, 'End of the measured hours (ISO 8601), null when nothing was '
+                . 'measured', VALUE_REQUIRED, null, NULL_ALLOWED),
             'hours' => new external_multiple_structure(new external_single_structure([
                 'hour' => new external_value(PARAM_INT, 'Hour of the day, 0-23'),
                 'activestudenthours' => new external_value(PARAM_INT, 'Active students in that hour, added up over '
@@ -87,7 +91,8 @@ final class get_activity_calendar extends external_api {
             ]), 'Every weekday'),
             'days' => new external_multiple_structure(new external_single_structure([
                 'date' => new external_value(PARAM_TEXT, 'Day, YYYY-MM-DD'),
-                'activestudents' => new external_value(PARAM_INT, 'Distinct students active that day'),
+                'activestudents' => new external_value(PARAM_INT, 'Distinct students active that day, null when the '
+                    . 'day was not measured', VALUE_REQUIRED, null, NULL_ALLOWED),
             ]), 'Every day of the period'),
         ]);
     }

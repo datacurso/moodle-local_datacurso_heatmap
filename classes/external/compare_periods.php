@@ -99,6 +99,8 @@ final class compare_periods extends external_api {
             'to' => new external_value(PARAM_TEXT, 'Last day, YYYY-MM-DD'),
             'population' => new external_value(PARAM_INT, 'Students counted; 0 when fewer than the minimum'),
             'suppressed' => new external_value(PARAM_BOOL, 'True when fewer students than the minimum group size'),
+            'empty' => new external_value(PARAM_BOOL, 'True when the period has no students or no activity data, so no '
+                . 'change against it is given'),
         ], $which);
     }
 
