@@ -104,6 +104,7 @@ final class findings_tool {
         }
         $population = (int) $matrix['population'];
         $response->set_population($population, (bool) $matrix['suppressed']);
+        $response->mark_empty_population();
         return !$response->suppressed() && $population > 0;
     }
 

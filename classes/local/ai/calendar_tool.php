@@ -83,6 +83,9 @@ final class calendar_tool {
         if ($request->response()->suppressed()) {
             return $empty;
         }
+        if ($request->response()->mark_empty_population()) {
+            return $empty;
+        }
         $hours = $payload['hours'] ?? [];
         if (!self::has_activity($hours, $trend)) {
             $request->response()->mark_nodata();

@@ -95,6 +95,9 @@ final class map_tool {
         if ($request->response()->suppressed()) {
             return [];
         }
+        if ($request->response()->mark_empty_population()) {
+            return [];
+        }
         if (!activity_metrics::has_activity($matrix['metrics'])) {
             $request->response()->mark_nodata();
             return [];

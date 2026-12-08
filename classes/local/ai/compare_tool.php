@@ -105,7 +105,7 @@ final class compare_tool {
             return ['activities' => [], 'trendfindings' => []];
         }
         self::set_population($request, $raw);
-        if (!$request->response()->suppressed() && !$raw['rows']) {
+        if (!$request->response()->suppressed() && !$request->response()->mark_empty_population() && !$raw['rows']) {
             $request->response()->mark_nodata();
         }
         return [
