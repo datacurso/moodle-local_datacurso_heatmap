@@ -61,11 +61,24 @@ final class digest_send_adhoc_test extends \advanced_testcase {
         $course = $this->create_active_course(['fullname' => $name]);
         $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => "Reading of $name"]);
         $assign = $this->getDataGenerator()->create_module('assign', ['course' => $course->id, 'name' => "Essay of $name"]);
+        $this->seed_demo_findings($course, $page, $assign);
+        return [get_course($course->id), $page, $assign];
+    }
+
+    /**
+     * Store the two demo findings of a course. Enrolling a student drops the stored views of a
+     * course (its population changed), so a test that enrols students afterwards stores them again.
+     *
+     * @param \stdClass $course Course.
+     * @param \stdClass $page The page module.
+     * @param \stdClass $assign The assignment module.
+     * @return void
+     */
+    private function seed_demo_findings(\stdClass $course, \stdClass $page, \stdClass $assign): void {
         $this->seed_findings($course, [
             $this->finding(findings::TYPE_MATERIAL_SKIPPED, 'high', (int) $assign->cmid, 40.0, 10.0),
             $this->finding(findings::TYPE_SHALLOW_READ, 'warn', (int) $page->cmid, 25.0, 40.0),
         ]);
-        return [get_course($course->id), $page, $assign];
     }
 
     /**
@@ -76,11 +89,15 @@ final class digest_send_adhoc_test extends \advanced_testcase {
      */
     public function test_one_message_for_three_courses(): void {
         $this->require_provider();
-        [$c1] = $this->course_with_findings('Course Alpha');
-        [$c2] = $this->course_with_findings('Course Beta');
-        [$c3, , $assign3] = $this->course_with_findings('Course Gamma');
+        [$c1, $page1, $assign1] = $this->course_with_findings('Course Alpha');
+        [$c2, $page2, $assign2] = $this->course_with_findings('Course Beta');
+        [$c3, $page3, $assign3] = $this->course_with_findings('Course Gamma');
         $teacher = $this->create_enrolled([$c1, $c2, $c3], 'editingteacher', ['lang' => 'en']);
         $student = $this->create_enrolled([$c1, $c2, $c3], 'student', ['firstname' => 'Zebedee', 'lastname' => 'Quxworth']);
+        // The student's enrolment changed each population: store the findings again.
+        $this->seed_demo_findings($c1, $page1, $assign1);
+        $this->seed_demo_findings($c2, $page2, $assign2);
+        $this->seed_demo_findings($c3, $page3, $assign3);
 
         $sink = $this->redirectMessages();
         $this->assertTrue(digest::send_for((int) $teacher->id, self::WEEK));

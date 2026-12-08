@@ -136,6 +136,43 @@ class observer {
     }
 
     /**
+     * Someone was enrolled, unenrolled or changed enrolment, or a course role was given or taken
+     * away: when that can change who the figures count, every prepared view of the course counts
+     * the wrong students. They are dropped (and the data revision bumped) so the next view is
+     * computed with today's students; a stale row would still be served with the old population,
+     * which is the figure that was wrong.
+     *
+     * Only changes that can alter the tracked population act: a role event of a role the plugin
+     * tracks (the `track` capability), or an enrolment event of a user who holds such a role in
+     * the course. Core fires user_enrolment_created BEFORE it assigns the role, so a brand new
+     * enrolment is caught by its role_assigned event instead. Teachers, digest recipients and
+     * roles outside a course context leave the views alone.
+     *
+     * Typed as the base event: one callback serves the three enrolment and two role events.
+     *
+     * @param \core\event\base $event user_enrolment_* or role_assigned / role_unassigned.
+     * @return void
+     */
+    public static function enrolment_changed(\core\event\base $event): void {
+        if ($event->contextlevel != CONTEXT_COURSE || empty($event->courseid)) {
+            return;
+        }
+        if ($event instanceof \core\event\role_assigned || $event instanceof \core\event\role_unassigned) {
+            $changes = \local_datacurso_heatmap\local\population::is_tracked_role((int) $event->objectid);
+        } else {
+            $changes = \local_datacurso_heatmap\local\population::holds_tracked_role(
+                (int) $event->relateduserid,
+                (int) $event->courseid
+            );
+        }
+        if (!$changes) {
+            return;
+        }
+        \local_datacurso_heatmap\local\population::reset_cache();
+        \local_datacurso_heatmap\local\snapshot::invalidate_course((int) $event->courseid);
+    }
+
+    /**
      * A deleted group's prepared views can never be opened again: drop them.
      *
      * @param \core\event\group_deleted $event The deleted group event.

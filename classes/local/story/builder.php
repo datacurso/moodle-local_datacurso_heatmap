@@ -81,12 +81,34 @@ final class builder {
             $live = population::trackable_userids((int) $course->id, $groupid);
             return self::suppressed($story, count($live));
         }
+        $matrix = self::with_today_population($matrix, $course, $groupid);
         // An empty population is never suppressed by the matrix, while the count is null for it.
         $views = ['matrix' => $matrix, 'previous' => $previous, 'findings' => $found, 'trend' => $trend];
         $story = array_merge($story, self::figures($course, $start, $end, $views, $active ?? 0));
         $story['previous'] += self::period_dates($previousperiod['start'], $previousperiod['end']);
         $story['freshness'] = report_page::freshness_text();
         return $story;
+    }
+
+    /**
+     * The matrix with today's population in place of the stored one when they differ.
+     *
+     * A stored matrix counts the students of the day it was built, while the active count is of
+     * today. Enrolment events refresh the stored views, but an enrolment that ends by its end date
+     * fires none, so the two could disagree: "no students" over active ones, or more active
+     * students than students. Today's trackable population is the one the active count uses.
+     *
+     * @param array $matrix The matrix of the period.
+     * @param \stdClass $course Course record.
+     * @param int $groupid Group id; 0 = whole course.
+     * @return array The matrix, with its population as of today.
+     */
+    private static function with_today_population(array $matrix, \stdClass $course, int $groupid): array {
+        $today = count(population::trackable_userids((int) $course->id, $groupid));
+        if ((int) $matrix['population'] !== $today) {
+            $matrix['population'] = $today;
+        }
+        return $matrix;
     }
 
     /**
