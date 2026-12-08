@@ -38,6 +38,7 @@ $string['ai:nostudents'] = 'Esta selección no cuenta a ningún estudiante (no h
 $string['ai:pending'] = 'Los datos se están preparando. Vuelva a preguntar en un minuto.';
 $string['ai:promptcontext'] = 'Pestaña: {$a->tab}. Filtros en pantalla: {$a->filters}.';
 $string['ai:suppressed'] = 'Menos de {$a} estudiantes: el reporte no muestra cifras para esta selección.';
+$string['ai:toolfailed'] = 'La herramienta de Heatmap no pudo completar esta solicitud. Indique al usuario que falló y que lo intente más tarde; no invente cifras.';
 $string['ai:wholecourse'] = 'todo el curso';
 $string['alcancedisplay'] = '{$a->pct} ({$a->reach}/{$a->population})';
 $string['applyfilters'] = 'Aplicar';
