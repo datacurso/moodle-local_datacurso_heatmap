@@ -55,6 +55,9 @@ final class story_tool {
             return ['meta' => $response->export()] + $answer;
         }
         $response->set_population((int) $story['population'], (bool) $story['suppressed']);
+        if ($response->mark_empty_population()) {
+            return ['meta' => $response->export()] + $answer;
+        }
         $answer['summary'] = self::summary($story);
         if (!$story['suppressed']) {
             $url = link::create($courseid, $story['from'], $story['to'], $story['groupid'], $format);

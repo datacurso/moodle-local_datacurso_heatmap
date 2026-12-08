@@ -33,6 +33,8 @@ require_once($CFG->dirroot . '/local/datacurso_heatmap/tests/fixtures/ai_fixture
  * @covers \local_datacurso_heatmap\local\ai\calendar_tool
  * @covers \local_datacurso_heatmap\local\ai\compare_tool
  * @covers \local_datacurso_heatmap\local\ai\findings_tool
+ * @covers \local_datacurso_heatmap\local\ai\overview_tool
+ * @covers \local_datacurso_heatmap\local\ai\story_tool
  */
 final class no_students_notice_test extends \advanced_testcase {
     use \local_datacurso_heatmap\ai_fixtures;
@@ -61,6 +63,40 @@ final class no_students_notice_test extends \advanced_testcase {
         $this->assert_no_students(report_tools::compare_periods($courseid, [
             'from' => '2020-02-01', 'to' => '2020-02-28', 'comparefrom' => '2020-01-01', 'compareto' => '2020-01-31',
         ]));
+    }
+
+    public function test_the_findings_of_a_course_without_students_say_it_has_no_students(): void {
+        $fixture = $this->ai_course(0);
+        $this->setUser($fixture['teacher']);
+
+        $answer = report_tools::findings((int) $fixture['course']->id, []);
+
+        $this->assert_no_students($answer);
+        $this->assertSame([], $answer['findings']);
+    }
+
+    public function test_the_overview_of_a_course_without_students_says_it_has_no_students(): void {
+        $fixture = $this->ai_course(0);
+        $this->setUser($fixture['teacher']);
+
+        $answer = report_tools::overview((int) $fixture['course']->id, []);
+
+        $this->assert_no_students($answer);
+        $this->assertSame(0, $answer['studentscounted']);
+        $this->assertNull($answer['activepercent']);
+    }
+
+    public function test_the_story_of_a_course_without_students_says_it_has_no_students(): void {
+        $fixture = $this->ai_course(0);
+        $this->setUser($fixture['teacher']);
+
+        $answer = story_tool::run((int) $fixture['course']->id, [], 'pdf');
+
+        $this->assert_no_students($answer);
+        $this->assertSame([], $answer['summary']['stars']);
+        $this->assertSame([], $answer['summary']['nudges']);
+        $this->assertSame(0, $answer['summary']['views']);
+        $this->assertNull($answer['summary']['changepct']);
     }
 
     public function test_a_grade_level_without_anybody_says_the_level_is_empty(): void {
