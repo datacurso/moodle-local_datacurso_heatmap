@@ -216,6 +216,30 @@ final class rollup {
     }
 
     /**
+     * Refold the category of a course whose stored figures were just dropped, so the institutional
+     * cards stop counting them until the next build. Only the course's own category row holds its
+     * sums (subtrees are added up from those rows at read time), and only a category that already
+     * has a rollup row is refolded: any other has nothing stale to correct.
+     *
+     * @param int $courseid Course id.
+     * @param ?int $categoryid The course's category when the caller already knows it (a deleted
+     *      course no longer has a row to read it from); null to read it from the course.
+     * @return void
+     */
+    public static function refold_for_course(int $courseid, ?int $categoryid = null): void {
+        global $DB;
+        if (!builder::available()) {
+            return;
+        }
+        $categoryid ??= (int) $DB->get_field('course', 'category', ['id' => $courseid]);
+        $tz = builder::timezone();
+        $conditions = ['categoryid' => $categoryid, 'viewkey' => self::VIEWKEY, 'variant' => $tz->getName()];
+        if ($categoryid > 0 && $DB->record_exists(self::TABLE, $conditions)) {
+            self::fold_category($categoryid, $tz);
+        }
+    }
+
+    /**
      * The permitted sums of a category subtree for one viewer, plus its direct subcategory rows.
      *
      * @param \core_course_category $category Category (the top-level one, id 0, for the site).

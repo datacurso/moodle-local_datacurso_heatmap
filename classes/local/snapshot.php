@@ -736,13 +736,17 @@ final class snapshot {
      * privacy delete_data_for_all_users_in_context).
      *
      * @param int $courseid Course ID.
+     * @param ?int $categoryid The course's category when the caller knows it (the course row may
+     *      already be gone); null to read it before the rows are removed.
      * @return void
      */
-    public static function purge_course(int $courseid): void {
+    public static function purge_course(int $courseid, ?int $categoryid = null): void {
         global $DB;
+        $categoryid ??= (int) $DB->get_field('course', 'category', ['id' => $courseid]);
         $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         course_revision::delete($courseid);
         self::$memo = [];
+        institutional\rollup::refold_for_course($courseid, $categoryid);
     }
 
     /**
@@ -785,5 +789,6 @@ final class snapshot {
         $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
         course_revision::bump([$courseid]);
         self::$memo = [];
+        institutional\rollup::refold_for_course($courseid);
     }
 }

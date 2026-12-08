@@ -59,7 +59,15 @@ class observer {
         }
         $DB->delete_records('local_datacurso_heatmap_interventions', ['courseid' => $courseid]);
         // Report-snapshots (spec/Privacy: "Course deletion cascades"): snapshot + revision rows.
-        \local_datacurso_heatmap\local\snapshot::purge_course($courseid);
+        // The course row is already gone: its category comes from the record the event carries.
+        // Core caches a failed lookup as false and then fails on a second read of the same event.
+        try {
+            $course = $event->get_record_snapshot('course', $courseid);
+        } catch (\Error $error) {
+            $course = false;
+        }
+        $categoryid = $course ? (int) $course->category : null;
+        \local_datacurso_heatmap\local\snapshot::purge_course($courseid, $categoryid);
         // A deleted course leaves the consent selection.
         \local_datacurso_heatmap\local\consent_scope_sync::course_deleted($courseid);
     }
