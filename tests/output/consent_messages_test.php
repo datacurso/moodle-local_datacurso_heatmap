@@ -82,6 +82,7 @@ final class consent_messages_test extends \advanced_testcase {
         ]);
         $map = $page->map_context($this->renderer());
         $this->assertSame(get_string('consent:emptyreport', 'local_datacurso_heatmap'), $map['consentemptytext']);
+        $this->assertSame('', $map['nostudentstext'], 'only one explanation of the empty map');
     }
 
     /**

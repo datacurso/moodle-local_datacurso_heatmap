@@ -489,6 +489,11 @@ final class report_page implements \renderable, \templatable {
         $context['consentemptytext'] = !empty($consentnote['emptyreport'])
             ? get_string('consent:emptyreport', 'local_datacurso_heatmap')
             : '';
+        // No counted students at all: say so, unless consent (or another notice) already explains it.
+        $context['nostudentstext'] = ($population === 0 && !$suppressed && !$mapnoaccess && $mappending === null
+            && $context['consentemptytext'] === '')
+            ? get_string('story:empty:nostudents', 'local_datacurso_heatmap')
+            : '';
         if (isset($this->extra['mapfilters']) && is_array($this->extra['mapfilters'])) {
             // Report-export: the map tab's "Descargar" buttons are server-rendered disabled while
             // the map itself is pending or not accessible (spec: buttons disabled while pending).

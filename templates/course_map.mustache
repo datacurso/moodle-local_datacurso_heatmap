@@ -27,6 +27,7 @@
         "suppressed": false,
         "suppressedmessage": "",
         "consentemptytext": "",
+        "nostudentstext": "",
         "issections": true,
         "issingle": false,
         "sections": [],
@@ -40,6 +41,9 @@
     {{#consentemptytext}}
         <p class="alert alert-info" role="status" data-region="map-consent-empty">{{consentemptytext}}</p>
     {{/consentemptytext}}
+    {{#nostudentstext}}
+        <p class="alert alert-info" role="status" data-region="map-nostudents">{{nostudentstext}}</p>
+    {{/nostudentstext}}
     {{#suppressed}}
         <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
     {{/suppressed}}
