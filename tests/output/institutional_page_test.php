@@ -209,6 +209,8 @@ final class institutional_page_test extends \advanced_testcase {
      */
     public function test_course_without_inst_rows_shows_its_cheap_status(): void {
         $this->resetAfterTest();
+        // One student reaches a floor of one: the enrolled course reads "No activity", not "Few students".
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $category = $this->getDataGenerator()->create_category();
         $this->seed_course((int) $category->id, 'active', 20, 10);
         $this->getDataGenerator()->create_course(['category' => $category->id, 'fullname' => 'Zz empty']);

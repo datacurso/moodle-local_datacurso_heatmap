@@ -410,6 +410,9 @@ final class institutional_builder_test extends \advanced_testcase {
      */
     public function test_invalidate_course_refolds_the_category_rollup(): void {
         $this->resetAfterTest();
+        // One student reaches a floor of one, so the computed figures differ from the quick status
+        // the course falls back to once invalidated (under the floor both would read "Few students").
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $category = $this->getDataGenerator()->create_category();
         $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
         $student = $this->getDataGenerator()->create_user();
