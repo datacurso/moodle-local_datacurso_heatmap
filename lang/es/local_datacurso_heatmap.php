@@ -28,6 +28,7 @@ $string['accessdenied'] = 'No tiene acceso a esta parte del reporte.';
 $string['ai:askjedomi'] = 'Preguntar a Jedomi';
 $string['ai:askjedomi:help'] = 'Jedomi se abre con una pregunta sugerida sobre esta pestaña y sus filtros. Puede cambiarla antes de enviarla. Jedomi responde con las cifras del reporte, nunca sobre estudiantes en particular.';
 $string['ai:askjedomi:unavailable'] = 'No se pudo abrir Jedomi en esta página. Recargue la página e intente de nuevo.';
+$string['ai:calendarpartial'] = 'Una parte de este período no se midió: las horas y los días fuera de measuredfrom - measuredto no tienen datos (son null, no cero). No los presente como 0 estudiantes ni como días sin actividad; indique que no se midieron y dé los totales por hora y por día de la semana solo como la suma de las horas medidas.';
 $string['ai:disabled'] = 'El administrador no habilitó el análisis con IA.';
 $string['ai:emptycohort'] = 'Nadie de este curso o grupo está en el nivel de notas pedido, así que no hay cifras para él. Indique que ese nivel está vacío; no diga que nadie tuvo actividad y no dé en su lugar las cifras de otro nivel.';
 $string['ai:invalidgroup'] = 'El grupo pedido no está disponible, así que estas cifras NO son las de ese grupo: son las de {$a}. No las dé como las cifras del grupo pedido.';

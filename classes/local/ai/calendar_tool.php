@@ -18,6 +18,7 @@ namespace local_datacurso_heatmap\local\ai;
 
 use local_datacurso_heatmap\local\calendar;
 use local_datacurso_heatmap\local\snapshot_pending;
+use local_datacurso_heatmap\local\state;
 
 /**
  * The Activity per hour tab for the AI, summarised instead of the 7x24 grid of every day: active
@@ -38,19 +39,22 @@ final class calendar_tool {
      *
      * @param int $courseid Course id.
      * @param array $filters Unprefixed filters (from, to, groupid).
-     * @return array{meta: array, timezone: string, hours: array[], weekdays: array[], days: array[]}
+     * @return array{meta: array, timezone: string, measuredfrom: ?string, measuredto: ?string, hours: array[],
+     *     weekdays: array[], days: array[]}
      */
     public static function run(int $courseid, array $filters): array {
         $request = course_request::open($courseid, 'calendar', $filters);
         $response = $request->response();
         $timezone = \core_date::get_user_timezone_object();
-        $summary = ['hours' => [], 'weekdays' => [], 'days' => []];
+        $summary = ['hours' => [], 'weekdays' => [], 'days' => [], 'measuredfrom' => null, 'measuredto' => null];
         if (!$request->noaccess()) {
             $summary = self::summary($request, $timezone);
         }
         return [
             'meta' => $response->export(),
             'timezone' => $timezone->getName(),
+            'measuredfrom' => $summary['measuredfrom'],
+            'measuredto' => $summary['measuredto'],
             'hours' => $summary['hours'],
             'weekdays' => $summary['weekdays'],
             'days' => $summary['days'],
@@ -62,10 +66,10 @@ final class calendar_tool {
      *
      * @param course_request $request Request.
      * @param \DateTimeZone $timezone User timezone.
-     * @return array{hours: array[], weekdays: array[], days: array[]}
+     * @return array{hours: array[], weekdays: array[], days: array[], measuredfrom: ?string, measuredto: ?string}
      */
     private static function summary(course_request $request, \DateTimeZone $timezone): array {
-        $empty = ['hours' => [], 'weekdays' => [], 'days' => []];
+        $empty = ['hours' => [], 'weekdays' => [], 'days' => [], 'measuredfrom' => null, 'measuredto' => null];
         $course = $request->course();
         $dates = $request->tab()['dates'];
         $groupid = $request->groupid();
@@ -91,11 +95,49 @@ final class calendar_tool {
             $request->response()->mark_nodata();
             return $empty;
         }
+        // The measured range [coveredfrom, coveredto): coveredto is the live hourly watermark, as in calendar::build().
+        $coveredfrom = (int) $payload['coveredfrom'];
+        $coveredto = (int) state::get('wm_hour', 0);
+        $measured = $coveredfrom > 0 && $coveredto > $coveredfrom;
+        if (self::is_partial($dates, $coveredfrom, $coveredto)) {
+            $request->response()->mark_calendar_partial();
+        }
         return [
             'hours' => self::by_hour($hours, $timezone),
             'weekdays' => self::by_weekday($hours, $timezone),
-            'days' => self::days($trend),
+            'days' => self::days($trend, $coveredfrom, $coveredto),
+            'measuredfrom' => $measured ? self::iso($coveredfrom, $timezone) : null,
+            'measuredto' => $measured ? self::iso($coveredto, $timezone) : null,
         ];
+    }
+
+    /**
+     * Whether some hour of the period (up to the current hour) was not measured.
+     *
+     * @param array $dates Period with `start` and `end` timestamps.
+     * @param int $coveredfrom First measured hour (0 = nothing measured).
+     * @param int $coveredto Hourly aggregation watermark.
+     * @return bool
+     */
+    private static function is_partial(array $dates, int $coveredfrom, int $coveredto): bool {
+        if ($coveredfrom <= 0) {
+            return true;
+        }
+        // Hours that have not happened yet are not "unmeasured", nor is the last closed hour: the
+        // hourly aggregation always runs one hour behind the clock, so only a longer lag counts.
+        $end = min((int) $dates['end'], intdiv(time(), HOURSECS) * HOURSECS - HOURSECS);
+        return (int) $dates['start'] < $coveredfrom || $end > $coveredto;
+    }
+
+    /**
+     * A timestamp as an ISO 8601 date and time in the user's timezone.
+     *
+     * @param int $timestamp Unix timestamp.
+     * @param \DateTimeZone $timezone User timezone.
+     * @return string
+     */
+    private static function iso(int $timestamp, \DateTimeZone $timezone): string {
+        return (new \DateTimeImmutable('@' . $timestamp))->setTimezone($timezone)->format('c');
     }
 
     /**
@@ -177,15 +219,20 @@ final class calendar_tool {
      * Distinct active students of each day.
      *
      * @param array $trend {@see calendar::daily_trend()} result.
-     * @return array[] {date, activestudents}.
+     * @param int $coveredfrom First measured hour (0 = nothing measured).
+     * @param int $coveredto Hourly aggregation watermark.
+     * @return array[] {date, activestudents}; activestudents is null for a day that was not measured at all.
      */
-    private static function days(array $trend): array {
+    private static function days(array $trend, int $coveredfrom, int $coveredto): array {
         if (empty($trend['available']) || !empty($trend['suppressed'])) {
             return [];
         }
         $rows = [];
         foreach ($trend['days'] as $day) {
-            $rows[] = ['date' => (string) $day['date'], 'activestudents' => (int) $day['count']];
+            // Day keys are UTC days; a day is unmeasured only when it lies entirely outside the measured range.
+            $daystart = (int) strtotime($day['date'] . ' UTC');
+            $unmeasured = $coveredfrom <= 0 || $daystart + DAYSECS <= $coveredfrom || $daystart >= $coveredto;
+            $rows[] = ['date' => (string) $day['date'], 'activestudents' => $unmeasured ? null : (int) $day['count']];
         }
         return $rows;
     }

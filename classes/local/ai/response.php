@@ -28,7 +28,8 @@ use local_datacurso_heatmap\output\report_page;
  * group size (`suppressed` is then true and `minsize` says the floor, so the answer reads
  * "fewer than N students"). `notices` are short stable codes, documented in each function:
  * pending, suppressed, nodata, noaccess, consentexcluded, invaliddates, invalidgroup, rangeclamped,
- * logstorepartial, truncated, invalidcomparerange, previouspending, allstudentsfindings, nostudents, emptycohort.
+ * logstorepartial, truncated, invalidcomparerange, previouspending, allstudentsfindings, nostudents, emptycohort,
+ * calendarpartial.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -184,6 +185,16 @@ final class response {
         $this->meta['activestudents'] = 0;
         $this->add_notice('nodata');
         $this->set_message(get_string('ai:nodata', 'local_datacurso_heatmap'));
+    }
+
+    /**
+     * Mark that part of the calendar period was never measured: those hours and days are not "0 students".
+     *
+     * @return void
+     */
+    public function mark_calendar_partial(): void {
+        $this->add_notice('calendarpartial');
+        $this->set_message(get_string('ai:calendarpartial', 'local_datacurso_heatmap'));
     }
 
     /**
