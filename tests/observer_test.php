@@ -371,6 +371,100 @@ final class observer_test extends \advanced_testcase {
     }
 
     /**
+     * Findings 1 and 2: enrolling a student drops the course's stored views and bumps its data
+     * revision, so the next view is computed with the new population.
+     */
+    public function test_finding_1_2_user_enrolment_created_invalidates_the_course_views(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, , , ] = $this->course_with_group_snapshots();
+        $before = (int) \local_datacurso_heatmap\local\course_revision::get($course->id)->datarev;
+
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+        \local_datacurso_heatmap\local\course_revision::reset_cache();
+        $this->assertGreaterThan($before, (int) \local_datacurso_heatmap\local\course_revision::get($course->id)->datarev);
+    }
+
+    /**
+     * Findings 1 and 2: an unenrolment and a role change at course level also invalidate the
+     * stored views.
+     */
+    public function test_finding_1_2_unenrolment_and_course_role_changes_invalidate_the_course_views(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, , , $student] = $this->course_with_group_snapshots();
+        $context = \context_course::instance($course->id);
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'student']);
+        $rows = function () use ($DB, $course): array {
+            return array_values($DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+        };
+        $rewind = function () use ($DB, $course): void {
+            $DB->insert_record('local_datacurso_heatmap_snap', (object) [
+                'courseid' => $course->id, 'groupid' => 0, 'viewkey' => 'matrix:last30', 'variant' => 'UTC',
+                'windowstart' => 0, 'windowend' => 1, 'datarev' => 1, 'cacherev' => 0, 'settingshash' => 'x',
+                'payload' => '{"v":1,"data":[]}', 'builtat' => time(),
+            ]);
+        };
+
+        $other = $this->getDataGenerator()->create_user();
+        role_assign($roleid, $other->id, $context->id);
+        $this->assertSame([], $rows());
+        $rewind();
+        role_unassign($roleid, $other->id, $context->id);
+        $this->assertSame([], $rows());
+        $rewind();
+        $enrol = enrol_get_plugin('manual');
+        $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        $enrol->unenrol_user($instance, $student->id);
+        $this->assertSame([], $rows());
+    }
+
+    /**
+     * Enrolling a teacher (a role the plugin does not track) cannot change the population, so
+     * the stored views stay.
+     */
+    public function test_finding_1_2_enrolling_a_teacher_leaves_the_course_views_alone(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, , , ] = $this->course_with_group_snapshots();
+
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'teacher', 'manual', 0, time() + DAYSECS);
+
+        $this->assertSame(3, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /**
+     * Changing the enrolment of a tracked student (status or end date) still drops the views.
+     */
+    public function test_finding_1_2_updating_a_student_enrolment_invalidates_the_course_views(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, , , $student] = $this->course_with_group_snapshots();
+        $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        enrol_get_plugin('manual')->update_user_enrol($instance, $student->id, ENROL_USER_SUSPENDED);
+
+        $this->assertSame(0, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /**
+     * A role assigned outside the course context (here the system context) does not touch the
+     * course's stored views.
+     */
+    public function test_finding_1_2_a_role_assigned_outside_a_course_leaves_the_views_alone(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, , , $student] = $this->course_with_group_snapshots();
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'manager']);
+
+        role_assign($roleid, $student->id, \context_system::instance()->id);
+
+        $this->assertSame(3, $DB->count_records('local_datacurso_heatmap_snap', ['courseid' => $course->id]));
+    }
+
+    /**
      * A deleted group's prepared views are dropped: nobody can open them any more.
      *
      * Case: MDL-INT-059.

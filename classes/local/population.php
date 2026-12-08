@@ -178,6 +178,41 @@ final class population {
     }
 
     /**
+     * Whether a role is one that allows tracking, by the plugin's own definition (the `track`
+     * capability), so a change of that role can change a course's population.
+     *
+     * @param int $roleid Role id.
+     * @return bool
+     */
+    public static function is_tracked_role(int $roleid): bool {
+        return in_array($roleid, self::track_roleids(), true);
+    }
+
+    /**
+     * Whether a user holds, in a course, a role that allows tracking (one query at most).
+     *
+     * @param int $userid User id.
+     * @param int $courseid Course id.
+     * @return bool
+     */
+    public static function holds_tracked_role(int $userid, int $courseid): bool {
+        global $DB;
+        $roleids = self::track_roleids();
+        if (!$roleids || $userid <= 0) {
+            return false;
+        }
+        $context = \context_course::instance($courseid, IGNORE_MISSING);
+        if (!$context) {
+            return false;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED);
+        $params['userid'] = $userid;
+        $params['contextid'] = $context->id;
+        $select = "userid = :userid AND contextid = :contextid AND roleid $insql";
+        return $DB->record_exists_select('role_assignments', $select, $params);
+    }
+
+    /**
      * Ids of the roles that allow tracking, read once per request ({@see self::reset_cache()}).
      *
      * @return int[]

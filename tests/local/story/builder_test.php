@@ -372,6 +372,134 @@ final class builder_test extends \advanced_testcase {
         $this->assertSame([], $story['activities']);
     }
 
+    /**
+     * Rows of the stored views of a course, as they are in the table now.
+     *
+     * @param int $courseid Course id.
+     * @param callable|null $rewrite Optional change applied to the decoded payload of every matrix row.
+     * @return \stdClass[] The rows.
+     */
+    private function stored_rows(int $courseid, ?callable $rewrite = null): array {
+        global $DB;
+        $rows = array_values($DB->get_records('local_datacurso_heatmap_snap', ['courseid' => $courseid]));
+        foreach ($rows as $row) {
+            if ($rewrite !== null && strpos($row->viewkey, 'matrix') === 0) {
+                $row->payload = json_encode($rewrite(json_decode($row->payload, true)));
+            }
+            unset($row->id);
+        }
+        return $rows;
+    }
+
+    /**
+     * Put stored rows back, as if no enrolment event had ever refreshed them (a row built before
+     * the observers existed, or enrolments that end by their end date, which fire no event).
+     *
+     * @param \stdClass[] $rows Rows from {@see self::stored_rows()}.
+     * @return void
+     */
+    private function restore_rows(array $rows): void {
+        global $DB;
+        foreach ($rows as $row) {
+            $DB->insert_record('local_datacurso_heatmap_snap', $row);
+        }
+        snapshot::reset_request_state();
+        population::reset_cache();
+    }
+
+    public function test_finding_1_students_enrolled_after_a_stored_empty_matrix_are_not_reported_as_no_students(): void {
+        global $DB;
+        $data = $this->ai_course(6);
+        set_config('snapshotsenabled', 1, 'local_datacurso_heatmap');
+        $this->setUser($data['teacher']);
+        [$start, $end] = $this->last_days(10);
+        builder::build($data['course'], $start, $end, 0);
+        // A matrix stored when the course still had no students (a row built before the floor guard).
+        $legacy = $this->stored_rows($data['course']->id, function (array $payload): array {
+            $payload['data']['all'] = ['population' => 0, 'suppressed' => false, 'metrics' => []];
+            return $payload;
+        });
+        $DB->delete_records('local_datacurso_heatmap_snap', ['courseid' => $data['course']->id]);
+        $this->restore_rows($legacy);
+        $newstudents = [];
+        for ($i = 0; $i < 5; $i++) {
+            $newstudents[] = $this->getDataGenerator()->create_and_enrol($data['course'], 'student');
+        }
+        $this->ai_views($data['course'], $data['cmids'][0], $newstudents, 0);
+        snapshot::reset_request_state();
+        population::reset_cache();
+
+        $story = builder::build($data['course'], $start, $end, 0);
+
+        $this->assertNotSame('nostudents', $story['emptyreason']);
+        $this->assertGreaterThan(0, $story['population']);
+    }
+
+    public function test_finding_1_a_stored_empty_matrix_never_says_no_students_over_today_students_even_without_an_event(): void {
+        global $DB;
+        $data = $this->ai_course(6);
+        set_config('snapshotsenabled', 1, 'local_datacurso_heatmap');
+        $this->setUser($data['teacher']);
+        [$start, $end] = $this->last_days(10);
+        builder::build($data['course'], $start, $end, 0);
+        $legacy = $this->stored_rows($data['course']->id, function (array $payload): array {
+            $payload['data']['all'] = ['population' => 0, 'suppressed' => false, 'metrics' => []];
+            return $payload;
+        });
+        $DB->delete_records('local_datacurso_heatmap_snap', ['courseid' => $data['course']->id]);
+        // The row is fresh for the course revision and nothing refreshes it.
+        $this->restore_rows($legacy);
+
+        $story = builder::build($data['course'], $start, $end, 0);
+
+        $this->assertNotSame('nostudents', $story['emptyreason']);
+        $this->assertSame(6, $story['population']);
+    }
+
+    public function test_finding_2_participation_never_exceeds_the_population_after_more_students_enrol(): void {
+        $data = $this->ai_course(6);
+        set_config('snapshotsenabled', 1, 'local_datacurso_heatmap');
+        $this->setUser($data['teacher']);
+        [$start, $end] = $this->last_days(10);
+        // The first story stores the matrix of the six students.
+        builder::build($data['course'], $start, $end, 0);
+        $newstudents = [];
+        for ($i = 0; $i < 4; $i++) {
+            $newstudents[] = $this->getDataGenerator()->create_and_enrol($data['course'], 'student');
+        }
+        $this->ai_views($data['course'], $data['cmids'][0], $newstudents, 0);
+        snapshot::reset_request_state();
+        population::reset_cache();
+
+        $story = builder::build($data['course'], $start, $end, 0);
+
+        $this->assertLessThanOrEqual($story['population'], $story['movement']['active']);
+        $this->assertSame(10, $story['population']);
+        $this->assertSame(10, $story['movement']['active']);
+    }
+
+    public function test_finding_2_participation_never_exceeds_the_population_when_no_event_refreshed_the_matrix(): void {
+        global $DB;
+        $data = $this->ai_course(6);
+        set_config('snapshotsenabled', 1, 'local_datacurso_heatmap');
+        $this->setUser($data['teacher']);
+        [$start, $end] = $this->last_days(10);
+        builder::build($data['course'], $start, $end, 0);
+        $stored = $this->stored_rows($data['course']->id);
+        $newstudents = [];
+        for ($i = 0; $i < 4; $i++) {
+            $newstudents[] = $this->getDataGenerator()->create_and_enrol($data['course'], 'student');
+        }
+        $this->ai_views($data['course'], $data['cmids'][0], $newstudents, 0);
+        // Put back the six-student rows, as an enrolment that fires no event would leave them.
+        $DB->delete_records('local_datacurso_heatmap_snap', ['courseid' => $data['course']->id]);
+        $this->restore_rows($stored);
+
+        $story = builder::build($data['course'], $start, $end, 0);
+
+        $this->assertLessThanOrEqual($story['population'], $story['movement']['active']);
+    }
+
     public function test_a_group_under_the_minimum_hides_every_figure(): void {
         $data = $this->course();
         $this->setUser($data['teacher']);

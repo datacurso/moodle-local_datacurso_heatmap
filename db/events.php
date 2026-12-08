@@ -64,6 +64,28 @@ $observers = [
         'eventname' => '\\core\\event\\group_deleted',
         'callback' => '\\local_datacurso_heatmap\\observer::group_deleted',
     ],
+    // Enrolments and course roles decide who the figures count: any change drops the course's
+    // prepared views so a story never mixes an old population with today's active students.
+    [
+        'eventname' => '\\core\\event\\user_enrolment_created',
+        'callback' => '\\local_datacurso_heatmap\\observer::enrolment_changed',
+    ],
+    [
+        'eventname' => '\\core\\event\\user_enrolment_updated',
+        'callback' => '\\local_datacurso_heatmap\\observer::enrolment_changed',
+    ],
+    [
+        'eventname' => '\\core\\event\\user_enrolment_deleted',
+        'callback' => '\\local_datacurso_heatmap\\observer::enrolment_changed',
+    ],
+    [
+        'eventname' => '\\core\\event\\role_assigned',
+        'callback' => '\\local_datacurso_heatmap\\observer::enrolment_changed',
+    ],
+    [
+        'eventname' => '\\core\\event\\role_unassigned',
+        'callback' => '\\local_datacurso_heatmap\\observer::enrolment_changed',
+    ],
     // Consent withdrawal: tool_policy has no decline/revoke event of its own, both show up as
     // an acceptance with status 0. Run after commit, the callback only queues an ad-hoc task.
     [

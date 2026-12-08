@@ -186,6 +186,10 @@ final class aggregator_test extends \advanced_testcase {
             fn() => ['all' => ['population' => 0, 'suppressed' => false, 'metrics' => []]]
         );
         $datareva = (int) course_revision::get($coursea->id)->datarev;
+        // Enrolling A's student gave it a revision row, dirty and never viewed (the cleanup stage
+        // drops the views of unviewed courses): it is a viewed course whose stored row is current.
+        course_revision::touch_viewed((int) $coursea->id);
+        course_revision::clear_dirty_if((int) $coursea->id, $datareva);
 
         $safe = time() - self::SAFETY_MARGIN;
         $hourstart = intdiv($safe, HOURSECS) * HOURSECS - HOURSECS;
