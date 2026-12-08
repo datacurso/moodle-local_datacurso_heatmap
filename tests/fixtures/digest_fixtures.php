@@ -44,11 +44,17 @@ trait digest_fixtures {
     /**
      * Create a course the teacher "recently viewed" (an active crev row).
      *
+     * The course has one enrolled student and a minimum group size of one: a stored snapshot is
+     * never served for a course under the minimum group size today.
+     *
      * @param array $record Extra course fields.
      * @return \stdClass The course record.
      */
     protected function create_active_course(array $record = []): \stdClass {
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course($record);
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        population::reset_cache();
         course_revision::touch_viewed((int) $course->id);
         course_revision::reset_cache();
         return get_course($course->id);

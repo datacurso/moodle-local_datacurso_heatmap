@@ -169,6 +169,10 @@ final class aggregator_test extends \advanced_testcase {
         $courseb = $this->getDataGenerator()->create_course();
         $student = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->enrol_user($student->id, $courseb->id, 'student');
+        // A stored row is only served for a course at or over the minimum group size today.
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $this->getDataGenerator()->create_and_enrol($coursea, 'student');
+        population::reset_cache();
 
         // Persist a fresh course-A snapshot row.
         $timezone = \core_date::get_user_timezone_object();

@@ -59,6 +59,21 @@ final class population {
     }
 
     /**
+     * Whether today's trackable population of a course (or one group) is under the minimum group size.
+     *
+     * The one rule behind every "too few students" decision that has to look at today's people
+     * rather than at a stored figure: the course story, the active-students count and the snapshot
+     * layer (which must never serve a stored summary computed when there were more students).
+     *
+     * @param int $courseid Course ID.
+     * @param int $groupid Group ID, or 0 for the whole course.
+     * @return bool True when no figure of that scope may be shown.
+     */
+    public static function below_floor(int $courseid, int $groupid = 0): bool {
+        return count(self::trackable_userids($courseid, $groupid)) < config::min_cohort_size();
+    }
+
+    /**
      * How many otherwise-trackable users the consent gate leaves out (teacher indicator). Report
      * viewers are never counted: they were never tracked in the first place. 0 while the gate is off.
      *
