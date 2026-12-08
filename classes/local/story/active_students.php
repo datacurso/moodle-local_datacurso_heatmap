@@ -44,10 +44,10 @@ final class active_students {
      * @return int|null Null when the population is under the minimum group size.
      */
     public static function count(\stdClass $course, int $start, int $end, int $groupid): ?int {
-        $trackable = population::trackable_userids((int) $course->id, $groupid);
-        if (count($trackable) < config::min_cohort_size()) {
+        if (population::below_floor((int) $course->id, $groupid)) {
             return null;
         }
+        $trackable = population::trackable_userids((int) $course->id, $groupid);
         $active = self::active_userids((int) $course->id, $start, $end);
         $tracked = array_intersect_key($active, array_flip($trackable));
         return count($tracked);

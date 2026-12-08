@@ -214,6 +214,14 @@ final class snapshot {
 
         global $DB;
         ['timezone' => $timezone, 'fullkey' => $fullkey, 'variant' => $variant] = self::key($kind, $course, $start, $end);
+        if (population::below_floor((int) $course->id, $groupid)) {
+            // Today's population is under the minimum group size: a stored row (fresh or stale) was
+            // computed with more students and must never be served. Compute it live -- every compute
+            // returns its suppressed payload at this size, so it is cheap -- and persist nothing.
+            self::$computecount++;
+            self::$served[$fullkey] = ['builtat' => time(), 'stale' => false];
+            return self::$memo[$memokey] = $compute();
+        }
         $usebundle = self::use_bundle($groupid, $fullkey);
 
         $crev = course_revision::get($course->id);

@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\output;
 
 use local_datacurso_heatmap\local\course_revision;
+use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\state;
 use local_datacurso_heatmap\local\viewkey;
@@ -44,10 +45,16 @@ final class report_freshness_test extends \advanced_testcase {
     /**
      * Serve one matrix snapshot built right now, so the request registry holds it.
      *
+     * The course has an enrolled student and a minimum group size of one: a stored row is never
+     * served for a course under the minimum group size today.
+     *
      * @return \stdClass The course.
      */
     private function serve_fresh_snapshot(): \stdClass {
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        population::reset_cache();
         $window = viewkey::window($course, 'last30', \core_date::get_user_timezone_object());
         snapshot::fetch(
             'matrix',

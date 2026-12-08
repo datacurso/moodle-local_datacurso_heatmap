@@ -135,7 +135,10 @@ final class snapshot_builder_test extends \advanced_testcase {
      */
     public function test_built_row_serves_every_cohort_without_computing(): void {
         $this->resetAfterTest();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        population::reset_cache();
         snapshot_builder::build_course($course, \core_date::get_user_timezone_object());
         snapshot::reset_request_state();
         course_revision::reset_cache();

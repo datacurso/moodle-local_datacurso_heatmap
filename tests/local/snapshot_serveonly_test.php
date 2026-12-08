@@ -33,6 +33,21 @@ final class snapshot_serveonly_test extends \advanced_testcase {
     }
 
     /**
+     * A course with one enrolled student and a minimum group size of one: the snapshot layer never
+     * serves a stored row of a course that is under the minimum group size today.
+     *
+     * @return \stdClass Course record.
+     */
+    private function course_with_students(): \stdClass {
+        $this->resetAfterTest();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        \local_datacurso_heatmap\local\population::reset_cache();
+        return $course;
+    }
+
+    /**
      * Resolve the last 30 days window for a course.
      *
      * @param \stdClass $course Course record.
@@ -50,7 +65,7 @@ final class snapshot_serveonly_test extends \advanced_testcase {
     public function test_missing_under_serveonly_never_computes_inline(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         snapshot::set_serveonly(true);
@@ -77,7 +92,7 @@ final class snapshot_serveonly_test extends \advanced_testcase {
      */
     public function test_missing_without_serveonly_still_computes_inline(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         $calls = 0;
@@ -96,7 +111,7 @@ final class snapshot_serveonly_test extends \advanced_testcase {
      */
     public function test_reset_request_state_clears_serveonly(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         snapshot::set_serveonly(true);
@@ -119,7 +134,7 @@ final class snapshot_serveonly_test extends \advanced_testcase {
      */
     public function test_stale_row_still_served_under_serveonly(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         snapshot::fetch(

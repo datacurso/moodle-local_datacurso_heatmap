@@ -42,13 +42,33 @@ final class snapshot_test extends \advanced_testcase {
     }
 
     /**
+     * A course with enrolled students and a minimum group size of one: the snapshot layer never
+     * serves a stored row of a course that is under the minimum group size today, so a course
+     * without students would never exercise the stored-row paths these tests are about.
+     *
+     * @param array $record Extra course fields.
+     * @param int $students Number of students to enrol.
+     * @return \stdClass Course record.
+     */
+    private function course_with_students(array $record = [], int $students = 1): \stdClass {
+        $this->resetAfterTest();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course($record);
+        for ($i = 0; $i < $students; $i++) {
+            $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        population::reset_cache();
+        return $course;
+    }
+
+    /**
      * A fresh persisted row is served without ever invoking $compute again.
      *
      * Case: MDL-INT-011.
      */
     public function test_fresh_hit_never_recomputes(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         $calls = 0;
@@ -74,7 +94,7 @@ final class snapshot_test extends \advanced_testcase {
      */
     public function test_codec_round_trip_preserves_floats_and_int_keys(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
         $data = ['population' => 5, 'suppressed' => false, 'metrics' => [42 => ['seconds' => 12.5, 'views' => 0]]];
 
@@ -93,7 +113,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_datarev_mismatch_is_stale_and_queues_one_adhoc(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
         snapshot::fetch(
             'matrix',
@@ -142,7 +162,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_cacherev_mismatch_is_stale(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
         snapshot::fetch(
             'matrix',
@@ -171,7 +191,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_window_mismatch_is_stale(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
         snapshot::fetch(
             'matrix',
@@ -210,7 +230,7 @@ final class snapshot_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->assertGreaterThanOrEqual(2, findings::RULE_VERSION);
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
         snapshot::fetch('findings', $course, $window['start'], $window['end'], 0, fn() => [['type' => 'v1']]);
 
@@ -243,7 +263,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_settingshash_mismatch_is_stale(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
         snapshot::fetch(
             'matrix',
@@ -274,7 +294,7 @@ final class snapshot_test extends \advanced_testcase {
      */
     public function test_row_built_under_another_minimum_group_size_is_not_served(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students([], 5);
         $window = $this->last30_window($course);
         set_config('mincohortsize', 1, 'local_datacurso_heatmap');
         snapshot::fetch('matrix', $course, $window['start'], $window['end'], 0, fn() => ['population' => 4]);
@@ -300,7 +320,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_missing_with_free_slot_computes_and_persists(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         $result = snapshot::fetch(
@@ -329,7 +349,7 @@ final class snapshot_test extends \advanced_testcase {
         // factory instance (compute_guard's own) would silently re-acquire a slot THIS test already
         // holds. Force the row-based factory so the simulated busy slot is a real mutex.
         $CFG->lock_factory = '\core\lock\db_record_lock_factory';
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         $factory = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap');
@@ -361,7 +381,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_custom_range_over_31_days_always_goes_adhoc(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $timezone = \core_date::get_user_timezone_object();
         $start = (new \DateTimeImmutable('2026-01-01', $timezone))->getTimestamp();
         $end = (new \DateTimeImmutable('2026-03-01', $timezone))->getTimestamp(); // 59 days.
@@ -395,7 +415,7 @@ final class snapshot_test extends \advanced_testcase {
         $this->resetAfterTest();
         set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         snapshot::reset_request_state();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         $calls = 0;
@@ -415,7 +435,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_cohortmeta_uses_the_windowless_key(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
 
         snapshot::fetch('cohortmeta', $course, 0, 0, 0, fn() => ['available' => false]);
         snapshot::reset_request_state();
@@ -438,7 +458,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_cohorts_meta_is_snapshot_backed_without_userids(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
 
         $meta = cohorts::meta($course->id);
 
@@ -453,7 +473,7 @@ final class snapshot_test extends \advanced_testcase {
      */
     public function test_request_memo_serves_repeat_fetches(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
         $calls = 0;
         $compute = function () use (&$calls) {
@@ -475,7 +495,7 @@ final class snapshot_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         set_config('computeslots', 1, 'local_datacurso_heatmap');
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         $result = snapshot::fetch(
@@ -512,7 +532,7 @@ final class snapshot_test extends \advanced_testcase {
         $this->resetAfterTest();
         set_config('snapshotsenabled', 0, 'local_datacurso_heatmap');
         snapshot::reset_request_state();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         report::matrix($course, $window['start'], $window['end'], 0, 'all');
@@ -529,7 +549,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_building_mode_bypasses_locks_and_persistence(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         snapshot::set_building(true);
@@ -560,7 +580,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_persist_works_inside_a_transaction(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         $transaction = $DB->start_delegated_transaction();
@@ -602,7 +622,7 @@ final class snapshot_test extends \advanced_testcase {
     public function test_persist_works_outside_a_transaction(): void {
         global $DB;
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_with_students();
         $window = $this->last30_window($course);
 
         snapshot::persist(
@@ -656,7 +676,7 @@ final class snapshot_test extends \advanced_testcase {
         if ($startedninetydaysago) {
             $record['startdate'] = (new \DateTimeImmutable('today', $timezone))->modify('-89 days')->getTimestamp();
         }
-        $course = $this->getDataGenerator()->create_course($record);
+        $course = $this->course_with_students($record);
         $window = viewkey::window($course, $id, $timezone);
         $calls = 0;
         $compute = function () use (&$calls) {
