@@ -277,6 +277,36 @@ final class digest {
     }
 
     /**
+     * The findings whose target section or activity still exists (those without a target stay).
+     *
+     * @param array $findings Finding structs.
+     * @param \stdClass $course Course record.
+     * @return array The kept findings, in input order.
+     */
+    public static function present(array $findings, \stdClass $course): array {
+        if (!$findings) {
+            return [];
+        }
+        $modinfo = get_fast_modinfo($course);
+        return array_values(array_filter($findings, fn(array $f) => self::target_exists($f, $modinfo)));
+    }
+
+    /**
+     * Whether the section or activity a finding is about still exists.
+     *
+     * @param array $finding Finding struct.
+     * @param \course_modinfo $modinfo Course modinfo.
+     * @return bool
+     */
+    private static function target_exists(array $finding, \course_modinfo $modinfo): bool {
+        if (!empty($finding['sectionid'])) {
+            return $modinfo->get_section_info_by_id((int) $finding['sectionid']) !== null;
+        }
+        $cmid = (int) ($finding['cmid'] ?? 0);
+        return !$cmid || isset($modinfo->cms[$cmid]);
+    }
+
+    /**
      * Sort key of one finding.
      *
      * @param array $finding Finding struct.
@@ -329,7 +359,7 @@ final class digest {
     private static function courses_with_findings(array $courses): array {
         $out = [];
         foreach ($courses as $course) {
-            $top = self::top(self::last7_findings($course));
+            $top = self::top(self::present(self::last7_findings($course), $course));
             if ($top) {
                 $out[(int) $course->id] = ['course' => $course, 'top' => $top];
             }
@@ -438,6 +468,9 @@ final class digest {
         $name = names::course($course);
         $lines = [];
         foreach ($top as $finding) {
+            if (!self::target_exists($finding, $modinfo)) {
+                continue;
+            }
             $lines[] = [
                 'text' => get_string('digest:line:' . $finding['type'], self::COMPONENT, self::line_args($finding, $modinfo)),
                 'severity' => get_string('finding:severity:' . $finding['severity'], self::COMPONENT),
