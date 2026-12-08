@@ -22,9 +22,10 @@ use local_datacurso_heatmap\local\institutional\builder;
 /**
  * Institutional build continuation, or the first build of a category a manager just opened.
  *
- * Customdata: `{categoryid, after}`. A null categoryid continues the nightly scope, 0 builds every
- * category (the site page), any other id builds that category's subtree. `after` is the courseid
- * cursor. Queued deduped by {@see builder::queue()}; inert while the view is disabled.
+ * Customdata: `{categoryid, after[, attempt]}`. A null categoryid continues the nightly scope, 0 builds
+ * every category (the site page), any other id builds that category's subtree. `after` is the courseid
+ * cursor; `attempt` counts consecutive continuations that did not advance it. Queued by
+ * {@see builder::queue()}; inert while the view is disabled.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -52,6 +53,11 @@ class institutional_build_adhoc extends \core\task\adhoc_task {
         }
         $data = (object) $this->get_custom_data();
         $categoryid = isset($data->categoryid) ? max(0, (int) $data->categoryid) : null;
-        builder::advance($categoryid, max(0, (int) ($data->after ?? 0)), time() + config::institutional_timelimit());
+        builder::advance(
+            $categoryid,
+            max(0, (int) ($data->after ?? 0)),
+            time() + config::institutional_timelimit(),
+            max(0, (int) ($data->attempt ?? 0))
+        );
     }
 }

@@ -57,6 +57,9 @@ final class builder {
     /** @var int Seconds a continuation waits when every compute slot was busy. */
     private const BUSY_DELAY = 60;
 
+    /** @var int Continuations in a row that may leave the cursor unchanged before the build gives up. */
+    public const MAX_ATTEMPTS = 5;
+
     /** @var int Largest id list per IN clause. */
     private const CHUNK = 500;
 
@@ -106,20 +109,29 @@ final class builder {
     }
 
     /**
-     * Queue a deduped build (first view of a category, or a continuation).
+     * Queue a build (first view of a category, or a continuation).
+     *
+     * A first-view queue (attempt 0) is deduped against any queued task with the same customdata. A retry
+     * of a slice that made no progress carries an `attempt` counter, so it never matches the adhoc task
+     * that is still running (and still in task_adhoc) with the same cursor.
      *
      * @param ?int $categoryid Category subtree to build, 0 for the site, null for the nightly scope.
      * @param int $after Courseid cursor.
      * @param int $delay Seconds before it may run.
-     * @return void
+     * @param int $attempt Consecutive continuations that did not advance the cursor.
+     * @return bool Whether a task was queued.
      */
-    public static function queue(?int $categoryid, int $after = 0, int $delay = 0): void {
+    public static function queue(?int $categoryid, int $after = 0, int $delay = 0, int $attempt = 0): bool {
         $task = new institutional_build_adhoc();
-        $task->set_custom_data(['categoryid' => $categoryid, 'after' => $after]);
+        $data = ['categoryid' => $categoryid, 'after' => $after];
+        if ($attempt > 0) {
+            $data['attempt'] = $attempt;
+        }
+        $task->set_custom_data($data);
         if ($delay > 0) {
             $task->set_next_run_time(time() + $delay);
         }
-        \core\task\manager::queue_adhoc_task($task, true);
+        return \core\task\manager::queue_adhoc_task($task, true) !== false;
     }
 
     /**
@@ -128,12 +140,28 @@ final class builder {
      * @param ?int $categoryid Scope, see {@see self::queue()}.
      * @param int $after Courseid cursor.
      * @param int $deadline Unix time after which no new course starts.
+     * @param int $attempt Consecutive slices that left the cursor unchanged, including this one's input.
      * @return void
      */
-    public static function advance(?int $categoryid, int $after, int $deadline): void {
+    public static function advance(?int $categoryid, int $after, int $deadline, int $attempt = 0): void {
         $cursor = self::run($categoryid, $after, $deadline);
-        if ($cursor !== null) {
-            self::queue($categoryid, $cursor, compute_guard::has_free_slot() ? 0 : self::BUSY_DELAY);
+        if ($cursor === null) {
+            return;
+        }
+        $nextattempt = 0;
+        if ($cursor === $after) {
+            $nextattempt = $attempt + 1;
+            if ($nextattempt > self::MAX_ATTEMPTS) {
+                mtrace('local_datacurso_heatmap: institutional build made no progress after '
+                    . self::MAX_ATTEMPTS . ' attempts, giving up (category ' . json_encode($categoryid)
+                    . ', after ' . $after . ')');
+                return;
+            }
+        }
+        $delay = compute_guard::has_free_slot() ? 0 : self::BUSY_DELAY;
+        if (!self::queue($categoryid, $cursor, $delay, $nextattempt)) {
+            mtrace('local_datacurso_heatmap: institutional continuation was not queued (category '
+                . json_encode($categoryid) . ', after ' . $cursor . ', attempt ' . $nextattempt . ')');
         }
     }
 

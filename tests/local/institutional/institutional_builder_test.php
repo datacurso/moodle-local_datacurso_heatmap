@@ -241,6 +241,67 @@ final class institutional_builder_test extends \advanced_testcase {
     }
 
     /**
+     * Prepare one viewed category with one tracked course and hold the only compute slot.
+     *
+     * @return \core\lock\lock The held slot, to be released by the caller.
+     */
+    private function hold_the_only_slot(): \core\lock\lock {
+        global $CFG;
+        set_config('computeslots', 1, 'local_datacurso_heatmap');
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
+        $category = $this->getDataGenerator()->create_category();
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $this->daily([(int) $course->id]);
+        $this->catsnap((int) $category->id, time());
+        $held = \core\lock\lock_config::get_lock_factory('local_datacurso_heatmap')->get_lock('computeslot_0', 0);
+        $this->assertNotFalse($held);
+        return $held;
+    }
+
+    /**
+     * Finding 13: a continuation with the same cursor as the running adhoc must not be deduped away.
+     */
+    public function test_continuation_with_an_unchanged_cursor_is_not_dropped_by_the_running_task(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $held = $this->hold_the_only_slot();
+        // The adhoc that is running right now is still in task_adhoc, with the same customdata.
+        $running = new \local_datacurso_heatmap\task\institutional_build_adhoc();
+        $running->set_custom_data(['categoryid' => null, 'after' => 0]);
+        $this->assertNotFalse(\core\task\manager::queue_adhoc_task($running));
+
+        try {
+            builder::advance(null, 0, time() + 60);
+        } finally {
+            $held->release();
+        }
+
+        $tasks = $DB->get_records('task_adhoc', ['classname' => self::ADHOC]);
+        $this->assertCount(2, $tasks);
+        $this->assertCount(2, array_unique(array_column($tasks, 'customdata')));
+    }
+
+    /**
+     * Finding 13: a continuation that cannot advance gives up after a bounded number of attempts.
+     */
+    public function test_continuation_without_progress_is_bounded(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $held = $this->hold_the_only_slot();
+
+        try {
+            $this->expectOutputRegex('/giving up/i');
+            builder::advance(null, 0, time() + 60, builder::MAX_ATTEMPTS - 1);
+            $this->assertSame(1, $DB->count_records('task_adhoc', ['classname' => self::ADHOC]));
+            builder::advance(null, 0, time() + 60, builder::MAX_ATTEMPTS);
+        } finally {
+            $held->release();
+        }
+
+        $this->assertSame(1, $DB->count_records('task_adhoc', ['classname' => self::ADHOC]));
+    }
+
+    /**
      * The catsnap row of a deleted category disappears on the next completed run.
      */
     public function test_orphan_catsnap_rows_are_purged(): void {
