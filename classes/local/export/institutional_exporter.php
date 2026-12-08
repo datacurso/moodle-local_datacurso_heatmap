@@ -105,7 +105,9 @@ final class institutional_exporter {
      */
     public static function build(int $categoryid, int $userid): document {
         rollup::touch_viewed($categoryid);
-        $category = \core_course_category::get($categoryid, IGNORE_MISSING);
+        // Hidden categories too, like institutional.php: the capability (checked by the caller)
+        // decides access, and rollup::subtree() still filters what the viewer may see inside.
+        $category = \core_course_category::get($categoryid, IGNORE_MISSING, true);
         if ($category === null) {
             throw new \moodle_exception('invalidrequest', 'local_datacurso_heatmap');
         }
@@ -201,7 +203,7 @@ final class institutional_exporter {
             return get_string('inst:site', 'local_datacurso_heatmap');
         }
         // Plain text: xlsx and PDF cells are never HTML.
-        return \core_course_category::get($categoryid)->get_formatted_name(['escape' => false]);
+        return \core_course_category::get($categoryid, MUST_EXIST, true)->get_formatted_name(['escape' => false]);
     }
 
     /**
