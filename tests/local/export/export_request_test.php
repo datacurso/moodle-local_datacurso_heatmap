@@ -157,6 +157,12 @@ final class export_request_test extends \advanced_testcase {
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
         $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        // Enough students to reach the minimum group size: a smaller population is computed on the
+        // spot (it is always suppressed), so only a course above the floor has a view to prepare.
+        for ($i = 0; $i < \local_datacurso_heatmap\local\config::min_cohort_size(); $i++) {
+            $this->getDataGenerator()->enrol_user($this->getDataGenerator()->create_user()->id, $course->id, 'student');
+        }
+        \local_datacurso_heatmap\local\population::reset_cache();
 
         $result = request::handle($course, 'map', 'xlsx');
 
