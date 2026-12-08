@@ -136,6 +136,28 @@ final class institutional_exporter_test extends \advanced_testcase {
     }
 
     /**
+     * A manager of a hidden category who opens its institutional view (the page shows hidden
+     * categories to whoever holds the capability) can also download it, even without the
+     * capability to see hidden categories elsewhere.
+     */
+    public function test_build_exports_a_hidden_category_its_manager_can_view(): void {
+        $manager = $this->getDataGenerator()->create_user();
+        $category = $this->getDataGenerator()->create_category(['name' => 'Oculta', 'visible' => 0]);
+        $this->assign_manager($manager, $category->id);
+        $roleid = $this->getDataGenerator()->create_role();
+        $contextid = \context_coursecat::instance($category->id)->id;
+        assign_capability(rollup::CAPABILITY, CAP_ALLOW, $roleid, $contextid);
+        assign_capability('moodle/category:viewhiddencategories', CAP_PROHIBIT, $roleid, $contextid);
+        role_assign($roleid, $manager->id, $contextid);
+        $this->insert_catsnap((int) $category->id, rollup::course_sums(self::agg(10, 8), self::agg(10, 4)));
+        $this->setUser($manager);
+
+        $document = institutional_exporter::build((int) $category->id, (int) $manager->id);
+
+        $this->assertSame('Oculta', $document->footerlabel);
+    }
+
+    /**
      * 3225: the cold activities table names each activity type in the reader's language
      * ("Page"), never the internal plugin name ("page").
      */

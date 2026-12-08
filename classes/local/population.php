@@ -44,7 +44,7 @@ final class population {
     /** @var ?int[] Memoized ids of the roles that allow tracking, null until first read. */
     private static ?array $trackroleids = null;
 
-    /** @var int Largest course id list per IN clause of {@see self::courses_with_students()}. */
+    /** @var int Largest course id list per IN clause of {@see self::student_counts()}. */
     private const CHUNK = 500;
 
     /**
@@ -115,63 +115,111 @@ final class population {
     }
 
     /**
-     * SQL true when a course has at least one student: an active enrolment of a user who holds,
-     * in the course, a role that allows tracking. Cheap enough for every course of a list, at the
-     * price of ignoring permission overrides (the computed status, from the real population, has
-     * the final word once the course has data). Kept here, next to the rest of the population
-     * rules, so the institutional view never reads role assignments itself.
+     * SQL scalar subquery: how many students an uncomputed course has, as an approximation of
+     * {@see self::trackable_userids()} that is cheap enough for every course of a list. A student
+     * is an active enrolment of a user who holds, in the course, a role that allows tracking. With
+     * $consented the consent gate is applied too (the same filter the real population uses, scope
+     * included), so the count is what the k floor must be checked against; without it every such
+     * student counts, which with the consented count tells how many the gate leaves out. Permission
+     * overrides and `viewreport` holders are not looked at (the computed status, from the real
+     * population, has the final word once the course has data). Kept here, next to the rest of the
+     * population rules, so the institutional view never reads role assignments itself.
      *
      * @param string $alias Course table alias.
-     * @return array{0:string,1:array} [SQL fragment, named params].
+     * @param string $prefix Named-parameter prefix, unique per copy of the subquery in one query.
+     * @param bool $consented Whether to leave out the users the consent gate excludes.
+     * @return array{0:string,1:array} [SQL scalar subquery, named params].
      */
-    public static function has_students_sql(string $alias): array {
+    public static function student_count_sql(string $alias, string $prefix, bool $consented): array {
+        [$from, $params] = self::students_from_sql($alias, $prefix, $consented ? 'consented' : 'any');
+        if ($from === null) {
+            return ['0', []];
+        }
+        return ["(SELECT COUNT(DISTINCT que.userid) $from)", $params];
+    }
+
+    /**
+     * SQL true when an uncomputed course has a student ({@see self::student_count_sql()}): any, or
+     * with $declined only one the consent gate leaves out. Cheaper than a count when only the
+     * presence matters, as the database stops at the first match.
+     *
+     * @param string $alias Course table alias.
+     * @param string $prefix Named-parameter prefix, unique per copy of the subquery in one query.
+     * @param bool $declined False for any student, true for one the consent gate excludes.
+     * @return array{0:string,1:array} [SQL condition, named params].
+     */
+    public static function student_exists_sql(string $alias, string $prefix, bool $declined = false): array {
+        [$from, $params] = self::students_from_sql($alias, $prefix, $declined ? 'declined' : 'any');
+        if ($from === null) {
+            return ['(1 = 0)', []];
+        }
+        return ["EXISTS (SELECT 1 $from)", $params];
+    }
+
+    /**
+     * The FROM and WHERE of the students of a course, shared by the count and the existence check.
+     *
+     * @param string $alias Course table alias.
+     * @param string $prefix Named-parameter prefix.
+     * @param string $which 'any', 'consented' (the consent gate keeps them) or 'declined' (it excludes them).
+     * @return array{0:?string,1:array} [FROM and WHERE, named params]; null SQL when no role allows tracking.
+     */
+    private static function students_from_sql(string $alias, string $prefix, string $which): array {
         global $DB;
         $roleids = self::track_roleids();
         if (!$roleids) {
-            return ['1 = 0', []];
+            return [null, []];
         }
-        [$rolesql, $params] = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED, 'instquickrole');
+        [$rolesql, $params] = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED, $prefix . 'role');
+        $consentsql = '';
+        if ($which !== 'any') {
+            [$csql, $cparams] = consent::sql_filter('que.userid', "$alias.id", $prefix . 'cs');
+            $consentsql = $which === 'declined' ? " AND NOT ($csql)" : " AND $csql";
+            $params += $cparams;
+        }
         $now = time();
-        $sql = "EXISTS (SELECT 1
-                          FROM {enrol} qe
-                          JOIN {user_enrolments} que ON que.enrolid = qe.id
-                          JOIN {context} qctx ON qctx.instanceid = qe.courseid AND qctx.contextlevel = :instquickctxlevel
-                          JOIN {role_assignments} qra ON qra.contextid = qctx.id AND qra.userid = que.userid
-                         WHERE qe.courseid = $alias.id AND qe.status = :instquickenrol AND que.status = :instquickactive
-                               AND que.timestart <= :instquicknow1 AND (que.timeend = 0 OR que.timeend > :instquicknow2)
-                               AND qra.roleid $rolesql)";
+        $sql = "FROM {enrol} qe
+                   JOIN {user_enrolments} que ON que.enrolid = qe.id
+                   JOIN {context} qctx ON qctx.instanceid = qe.courseid AND qctx.contextlevel = :{$prefix}ctxlevel
+                   JOIN {role_assignments} qra ON qra.contextid = qctx.id AND qra.userid = que.userid
+                  WHERE qe.courseid = $alias.id AND qe.status = :{$prefix}enrol AND que.status = :{$prefix}active
+                        AND que.timestart <= :{$prefix}now1 AND (que.timeend = 0 OR que.timeend > :{$prefix}now2)
+                        AND qra.roleid $rolesql$consentsql";
         return [$sql, $params + [
-            'instquickctxlevel' => CONTEXT_COURSE,
-            'instquickenrol' => ENROL_INSTANCE_ENABLED,
-            'instquickactive' => ENROL_USER_ACTIVE,
-            'instquicknow1' => $now,
-            'instquicknow2' => $now,
+            $prefix . 'ctxlevel' => CONTEXT_COURSE,
+            $prefix . 'enrol' => ENROL_INSTANCE_ENABLED,
+            $prefix . 'active' => ENROL_USER_ACTIVE,
+            $prefix . 'now1' => $now,
+            $prefix . 'now2' => $now,
         ]];
     }
 
     /**
-     * The courses of a list that have at least one student ({@see self::has_students_sql()}), in
-     * one query per {@see self::CHUNK} ids rather than one per course.
+     * The student counts of the courses of a list ({@see self::student_count_sql()}), in one query
+     * per {@see self::CHUNK} ids rather than one per course. Courses without students are absent.
      *
      * @param int[] $courseids Course ids.
-     * @return array<int,true> The ids of the courses with students, as keys.
+     * @return array<int,array{total:int,trackable:int}> Students, and those the consent gate keeps, by course id.
      */
-    public static function courses_with_students(array $courseids): array {
+    public static function student_counts(array $courseids): array {
         global $DB;
         $courseids = array_values(array_unique(array_map('intval', $courseids)));
         if (!$courseids) {
             return [];
         }
-        [$studentssql, $params] = self::has_students_sql('c');
+        [$totalsql, $totalparams] = self::student_count_sql('c', 'popstudtotal', false);
+        [$trackablesql, $trackableparams] = self::student_count_sql('c', 'popstudtrack', true);
         $found = [];
         foreach (array_chunk($courseids, self::CHUNK) as $chunk) {
             [$insql, $inparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'popstudentcourse');
-            $ids = $DB->get_fieldset_sql(
-                "SELECT c.id FROM {course} c WHERE c.id $insql AND $studentssql",
-                $params + $inparams
+            $rows = $DB->get_records_sql(
+                "SELECT c.id, $totalsql AS total, $trackablesql AS trackable FROM {course} c WHERE c.id $insql",
+                $totalparams + $trackableparams + $inparams
             );
-            foreach ($ids as $id) {
-                $found[(int) $id] = true;
+            foreach ($rows as $row) {
+                if ((int) $row->total > 0) {
+                    $found[(int) $row->id] = ['total' => (int) $row->total, 'trackable' => (int) $row->trackable];
+                }
             }
         }
         return $found;

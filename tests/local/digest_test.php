@@ -327,6 +327,88 @@ final class digest_test extends \advanced_testcase {
     }
 
     /**
+     * Course with one section holding one page, for the deleted-target cases.
+     *
+     * @return array{0:\stdClass,1:\stdClass,2:\stdClass,3:\section_info} Course, user, page module, section.
+     */
+    private function course_with_target(): array {
+        $this->setAdminUser();
+        $user = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'Course Zeta', 'numsections' => 1]);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1, 'name' => 'Page Kappa']);
+        $section = get_fast_modinfo($course)->get_section_info(1);
+        return [$course, $user, $page, $section];
+    }
+
+    /**
+     * Lines of a block, as plain text.
+     *
+     * @param array $block {@see digest::course_block()} result.
+     * @return string[]
+     */
+    private function line_texts(array $block): array {
+        return array_column($block['lines'], 'text');
+    }
+
+    /**
+     * A finding whose activity was deleted yields no line (it used to be named after the course).
+     */
+    public function test_deleted_cm_finding_has_no_line(): void {
+        [$course, $user, $page] = $this->course_with_target();
+        $alive = $this->finding(findings::TYPE_SHALLOW_READ, 'warn', (int) $page->cmid);
+        $gone = $this->finding(findings::TYPE_MATERIAL_SKIPPED, 'high', (int) $page->cmid + 1000);
+
+        $block = digest::course_block($course, [$gone, $alive], $user);
+
+        $texts = $this->line_texts($block);
+        $this->assertCount(1, $texts);
+        $this->assertStringContainsString('Page Kappa', $texts[0]);
+        $this->assertStringNotContainsString('Course Zeta', implode(' ', $texts));
+    }
+
+    /**
+     * A finding whose section was deleted yields no line (it used to start with an empty name).
+     */
+    public function test_deleted_section_finding_has_no_line(): void {
+        [$course, $user, , $section] = $this->course_with_target();
+        $gone = $this->finding(findings::TYPE_SECTION_DROP, 'high', null, 40.0, 10.0, (int) $section->id + 1000);
+
+        $block = digest::course_block($course, [$gone], $user);
+
+        $this->assertSame([], $block['lines']);
+    }
+
+    /**
+     * A finding with neither section nor activity keeps the course name.
+     */
+    public function test_targetless_finding_keeps_course_name(): void {
+        [$course, $user] = $this->course_with_target();
+        $block = digest::course_block($course, [$this->finding(findings::TYPE_TREND, 'warn', null)], $user);
+
+        $this->assertCount(1, $block['lines']);
+        $this->assertStringContainsString('Course Zeta', $block['lines'][0]['text']);
+    }
+
+    /**
+     * Deleted targets are filtered before the per-course cap, so valid findings fill the slots.
+     */
+    public function test_present_drops_deleted_targets_before_the_cap(): void {
+        [$course, , $page, $section] = $this->course_with_target();
+        $findings = [
+            $this->finding(findings::TYPE_MATERIAL_SKIPPED, 'high', (int) $page->cmid + 1001),
+            $this->finding(findings::TYPE_MATERIAL_SKIPPED, 'high', (int) $page->cmid + 1002),
+            $this->finding(findings::TYPE_MATERIAL_SKIPPED, 'high', (int) $page->cmid + 1003),
+            $this->finding(findings::TYPE_SECTION_DROP, 'high', null, 40.0, 10.0, (int) $section->id + 1000),
+            $this->finding(findings::TYPE_SHALLOW_READ, 'info', (int) $page->cmid),
+        ];
+
+        $kept = digest::top(digest::present($findings, $course));
+
+        $this->assertCount(1, $kept);
+        $this->assertSame((int) $page->cmid, (int) $kept[0]['cmid']);
+    }
+
+    /**
      * The subject reads "Weekly heatmap summary: findings in N course(s)", at most 3 findings per
      * course are taken and at most 20 courses are reviewed.
      *

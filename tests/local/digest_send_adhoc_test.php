@@ -162,6 +162,26 @@ final class digest_send_adhoc_test extends \advanced_testcase {
     }
 
     /**
+     * Only findings of deleted activities: no message and no marker.
+     */
+    public function test_course_with_only_deleted_targets_sends_nothing(): void {
+        $this->require_provider();
+        $course = $this->create_active_course();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $teacher = $this->create_enrolled([$course]);
+        $this->seed_findings($course, [
+            $this->finding(findings::TYPE_SHALLOW_READ, 'warn', (int) $page->cmid + 1000),
+            $this->finding(findings::TYPE_SECTION_DROP, 'high', null, 40.0, 10.0, 987654),
+        ]);
+
+        $sink = $this->redirectMessages();
+        $this->assertFalse(digest::send_for((int) $teacher->id, self::WEEK));
+        $this->assertCount(0, $sink->get_messages());
+        $sink->close();
+        $this->assertNull(get_user_preferences(digest::PREF, null, $teacher->id));
+    }
+
+    /**
      * A course with no snapshot yet is skipped (never computed); the others are still sent.
      */
     public function test_pending_snapshot_course_is_skipped(): void {
