@@ -1457,6 +1457,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
 }
 
 /* Ask Jedomi sits inside each view header; this rule also covers it when it is rendered alone. */
+.local-datacurso-heatmap:not([data-active-tab="summary"]) [data-region="ask-jedomi"][data-tab="summary"],
 .local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="ask-jedomi"][data-tab="map"],
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="ask-jedomi"][data-tab="calendar"],
 .local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="ask-jedomi"][data-tab="compare"],

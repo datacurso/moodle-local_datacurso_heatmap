@@ -70,11 +70,18 @@ test('the Summary panel is visible and the map panel is hidden when the page ope
     assert.match(withoutComments(report), /\{\{> local_datacurso_heatmap\/summary\}\}/);
 });
 
-test('the Summary has its own header: title and subtitle, no download of a view that does not exist', () => {
+test('the Summary has its own header: title, subtitle and Ask Jedomi, no download of a view that does not exist', () => {
     const block = header.slice(header.indexOf('view-header-summary'), header.indexOf('view-header-map'));
     assert.match(block, /tab:summary,/);
     assert.match(block, /tab:summary:desc/);
-    assert.doesNotMatch(block, /exportcard|askjedomi/);
+    assert.doesNotMatch(block, /exportcard/);
+    assert.match(block, /\{\{#summaryask\}\}\{\{> local_datacurso_heatmap\/askjedomi\}\}\{\{\/summaryask\}\}/);
+});
+
+test('view.php gives the Summary its own Ask Jedomi button, with the map filters it shows and a tab name of its own', () => {
+    assert.match(view, /'summaryask'\s*=>/);
+    assert.match(view, /jedomi_button::prompt\('summary'/);
+    assert.match(view, /'tabname'\s*=>\s*'summary'/);
 });
 
 test('the header and the filters of the Summary show only with the Summary, which borrows the map filters', () => {
