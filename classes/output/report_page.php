@@ -23,6 +23,8 @@ use local_datacurso_heatmap\local\course_map;
 use local_datacurso_heatmap\local\intervention;
 use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\percent;
+use local_datacurso_heatmap\local\period_change;
+use local_datacurso_heatmap\local\period_change_text;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
@@ -60,6 +62,9 @@ final class report_page implements \renderable, \templatable {
      * view and the downloads ({@see heat_scale::THRESHOLDS}, which documents the bucketing).
      */
     private const METRIC_THRESHOLDS = heat_scale::THRESHOLDS;
+
+    /** @var string User preference remembering the map's "Change vs previous period" view. */
+    public const CHANGE_PREFERENCE = 'local_datacurso_heatmap_mapchange';
 
     /** @var \stdClass Course record. */
     private \stdClass $course;
@@ -278,6 +283,7 @@ final class report_page implements \renderable, \templatable {
         // as a trend when both periods have data ({@see self::detail_trend()}).
         $comparerows = [];
         $bothperiods = false;
+        $compared = null;
         if ($mappending === null && !$mapnoaccess && !$suppressed) {
             try {
                 $compared = report::compare(
@@ -321,10 +327,18 @@ final class report_page implements \renderable, \templatable {
             }
         }
 
+        // Change against the previous period: three cards, a reading sentence and a badge per cell,
+        // all from the one comparison above, so they follow the map's group, grade level and the
+        // same privacy floor. Nothing is built when either period is hidden or has no data.
+        [$changesummary, $changes] = $this->change_against_previous($compared, $map['cms'], $start, $end);
+        $changeavailable = (bool) $changes;
+        $changeview = $changeavailable && (bool) get_user_preferences(self::CHANGE_PREFERENCE, 0);
+
         $cms = [];
         if (!$hidemap) {
             foreach ($map['cms'] as $cmid => $cm) {
                 $exported = $this->export_cm($cm, $cmid, $matrix['metrics'], $metricoptions, $population);
+                $exported += self::cell_change(isset($matrix['metrics'][$cmid]) ? ($changes[$cmid] ?? null) : null);
                 // Mustache cannot index `metrics` by the dynamic `$this->metric` key, so the
                 // server-rendered (no-JS / first-paint) markup also gets a flattened "current"
                 // triple; map.js overwrites these on a client-side metric switch using the full
@@ -392,6 +406,16 @@ final class report_page implements \renderable, \templatable {
             'sections' => $exportedsections,
             'singlecm' => $singlecm,
             'currentmetric' => $this->metric,
+            'changesummary' => $changesummary,
+            'changeavailable' => $changeavailable,
+            'changeview' => $changeview,
+            'changetoggle' => [
+                'label' => get_string('change:toggle:label', 'local_datacurso_heatmap'),
+                'change' => get_string('change:toggle:change', 'local_datacurso_heatmap'),
+                'figure' => get_string('change:toggle:figure', 'local_datacurso_heatmap'),
+                'changepressed' => $changeview,
+                'figurepressed' => !$changeview,
+            ],
             'metricoptions' => array_map(fn($name) => [
                 'value' => $name,
                 'label' => get_string('metric:' . $name, 'local_datacurso_heatmap'),
@@ -434,6 +458,7 @@ final class report_page implements \renderable, \templatable {
                 'cms' => array_values($cms),
                 'singlecmid' => $map['singlecmid'],
                 'metric' => $this->metric,
+                'changeview' => $changeview,
                 'metricoptions' => $metricoptions,
                 'population' => $population,
                 'suppressed' => $suppressed,
@@ -1107,6 +1132,7 @@ final class report_page implements \renderable, \templatable {
                     report::reach_share($afterreach, $afterpopulation)
                 );
 
+                $changeinfo = period_change::activity($row, (int) $beforepopulation, (int) $afterpopulation);
                 $rows[] = [
                     'cmid' => $cmid,
                     'name' => $name,
@@ -1122,6 +1148,11 @@ final class report_page implements \renderable, \templatable {
                     'beforereachpct' => $beforereachpct,
                     'afterreachpct' => $afterreachpct,
                     'deltareachpp' => $deltapp,
+                    'changestatus' => $changeinfo['status'],
+                    'changebadge' => period_change_text::badge($changeinfo),
+                    'changemeaning' => period_change_text::meaning($changeinfo),
+                    'changeup' => $changeinfo['status'] === period_change::UP,
+                    'changedown' => $changeinfo['status'] === period_change::DOWN,
                 ] + $change;
             }
             // Largest drop first, unless the teacher sorted the table the other way before the page
@@ -1146,6 +1177,7 @@ final class report_page implements \renderable, \templatable {
                 : '',
             'rows' => $rows,
             'hasrows' => (bool) $rows,
+            'changehelp' => get_string('change:comparehelp', 'local_datacurso_heatmap', config::min_cohort_size()),
             'emptybefore' => $emptybefore,
             'emptyafter' => $emptyafter,
             'emptynote' => $this->compare_empty_note($emptybefore, $emptyafter),
@@ -1207,6 +1239,60 @@ final class report_page implements \renderable, \templatable {
             'deltadirection' => $direction,
             'deltaup' => $direction === 'up',
             'deltadown' => $direction === 'down',
+        ];
+    }
+
+    /**
+     * The summary cards, reading sentence and per-activity change of the map period against the
+     * period of equal length right before it.
+     *
+     * @param ?array $compared {@see report::compare()} of the two periods, null when unavailable
+     *      (pending, hidden for privacy or no access).
+     * @param array $cms Course-map cms by course module id.
+     * @param int $start Inclusive start of the map period.
+     * @param int $end Exclusive end of the map period.
+     * @return array{0: ?array, 1: array} The summary (null without a comparison) and the
+     *      {@see period_change::activities()} by course module id.
+     */
+    private function change_against_previous(?array $compared, array $cms, int $start, int $end): array {
+        if ($compared === null) {
+            return [null, []];
+        }
+        $names = [];
+        foreach ($cms as $cmid => $cm) {
+            if (!empty($cm['trackable'])) {
+                $names[(int) $cmid] = (string) $cm['name'];
+            }
+        }
+        $summary = period_change_text::summary($compared, $names, $end - $start);
+        $previous = report::previous_period($start, $end);
+        $dateformat = get_string('strftimedateshort', 'langconfig');
+        $summary['help'] = get_string('change:help', 'local_datacurso_heatmap', (object) [
+            'from' => userdate($previous['start'], $dateformat),
+            'to' => userdate(max($previous['start'], $previous['end'] - DAYSECS), $dateformat),
+            'min' => config::min_cohort_size(),
+        ]);
+        return [$summary, period_change::activities($compared)];
+    }
+
+    /**
+     * The change fields of one map cell: flat for the template, nested for the JSON island.
+     *
+     * @param ?array $change {@see period_change::activity()}, null when the cell has no change to show.
+     * @return array
+     */
+    private static function cell_change(?array $change): array {
+        if ($change === null) {
+            return ['haschange' => false, 'changestatus' => '', 'changebadge' => '', 'changelabel' => '', 'change' => null];
+        }
+        $badge = period_change_text::badge($change);
+        $label = period_change_text::label($change);
+        return [
+            'haschange' => true,
+            'changestatus' => $change['status'],
+            'changebadge' => $badge,
+            'changelabel' => $label,
+            'change' => ['status' => $change['status'], 'points' => $change['points'], 'badge' => $badge, 'label' => $label],
         ];
     }
 

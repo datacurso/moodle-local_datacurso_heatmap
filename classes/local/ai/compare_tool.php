@@ -17,6 +17,7 @@
 namespace local_datacurso_heatmap\local\ai;
 
 use local_datacurso_heatmap\local\findings;
+use local_datacurso_heatmap\local\period_change;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot_pending;
 
@@ -190,7 +191,10 @@ final class compare_tool {
         $after = $change['after'] ?? [];
         $reachbefore = report::reach_share((int) ($before['reach'] ?? 0), (int) $raw['before']['population']);
         $reachafter = report::reach_share((int) ($after['reach'] ?? 0), (int) $raw['after']['population']);
+        $read = period_change::activity($change, (int) $raw['before']['population'], (int) $raw['after']['population']);
         return [
+            'changestatus' => $read['status'],
+            'changepoints' => $read['points'],
             'reachpctbefore' => (int) round($reachbefore),
             'reachpctafter' => (int) round($reachafter),
             'deltareachpp' => round((float) $change['deltareachpp'], 1),

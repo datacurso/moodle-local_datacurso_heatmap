@@ -27,10 +27,12 @@ for (const name of ['report', 'tracker', 'map', 'filters', 'detail_panel', 'tabs
                 define(component, dependencies, factory) {
                     assert.equal(component, `local_datacurso_heatmap/${name}`);
                     assert.equal(dependencies[0], 'exports');
-                    // Besides `exports`, a module may only depend on core/str and the plugin's own
+                    // Besides `exports`, a module may only depend on core/str, the core modules the map uses to
+                    // remember its view (user preference and error notification) and the plugin's own
                     // submodules (by full or relative name), each handed in as an empty stand-in here.
                     dependencies.slice(1).forEach(dependency => {
-                        assert.ok(dependency === 'core/str' || dependency.startsWith('local_datacurso_heatmap/local/') ||
+                        assert.ok(['core/str', 'core/notification', 'core_user/repository'].includes(dependency) ||
+                            dependency.startsWith('local_datacurso_heatmap/local/') ||
                             dependency.startsWith('./local/'),
                             `unexpected dependency ${dependency}`);
                     });
