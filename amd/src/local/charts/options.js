@@ -145,7 +145,7 @@ const bar = (config, theme) => {
     return Object.assign(base(theme), {
         tooltip: barTooltip(config),
         xAxis: Object.assign({type: 'category', data: config.labels}, axisStyle(theme),
-            {axisLabel: {color: theme.muted, interval: config.labels.length > 7 ? 2 : 0}}),
+            {axisLabel: {color: theme.muted, interval: config.labelinterval ?? (config.labels.length > 7 ? 2 : 0)}}),
         yAxis: Object.assign({type: 'value', minInterval: 1}, axisStyle(theme)),
         series: [
             {name: config.name, type: 'bar', barMaxWidth: 30, itemStyle: {color: theme.accent}, data: config.values},
@@ -158,19 +158,141 @@ const bar = (config, theme) => {
     });
 };
 
-const BUILDERS = {heatmap, bar};
+/**
+ * Active students per day or week, with the previous period dashed and grey. A hidden point is a
+ * gap in the line; the tooltip says why.
+ *
+ * @param {Object} config Chart figures: names, modes (day and week) and the no-data text.
+ * @param {Object} theme Colours.
+ * @param {string} [mode] 'day' or 'week'; the config's own mode when missing.
+ * @return {Object} Option.
+ */
+const line = (config, theme, mode) => {
+    const data = config.modes[mode || config.mode];
+    return Object.assign(base(theme), {
+        legend: {top: 0, right: 0, itemWidth: 16, itemHeight: 8, textStyle: {color: theme.text}, inactiveColor: theme.muted},
+        grid: {left: 4, right: 12, top: 28, bottom: 2, containLabel: true},
+        tooltip: {
+            trigger: 'axis',
+            formatter: entries => {
+                const list = (Array.isArray(entries) ? entries : [entries]).filter(entry => entry.seriesName);
+                const rows = list.map(entry => {
+                    const none = entry.value === null || entry.value === undefined;
+                    return `${entry.marker || ''} ${entry.seriesName}: ${none ? config.hiddenlabel : entry.value}`;
+                });
+                return [list.length ? list[0].axisValueLabel : '', ...rows].join('<br>');
+            },
+        },
+        xAxis: Object.assign({type: 'category', boundaryGap: false, data: data.labels}, axisStyle(theme)),
+        yAxis: Object.assign({type: 'value', minInterval: 1}, axisStyle(theme)),
+        series: [
+            {
+                name: config.names.current, type: 'line', data: data.current, smooth: true, connectNulls: false,
+                symbolSize: 5, lineStyle: {color: theme.accent, width: 2}, itemStyle: {color: theme.accent},
+            },
+            {
+                name: config.names.previous, type: 'line', data: data.previous, smooth: true, connectNulls: false,
+                symbolSize: 4, lineStyle: {color: theme.muted, width: 2, type: 'dashed'}, itemStyle: {color: theme.muted},
+            },
+        ],
+    });
+};
+
+/**
+ * Participation by type of activity: a ring with the name and percentage written beside each slice
+ * and a legend that switches slices off. A hidden type stays in the legend only.
+ *
+ * @param {Object} config Chart figures: items {name, value|null} and the no-data text.
+ * @param {Object} theme Colours.
+ * @return {Object} Option.
+ */
+const donut = (config, theme) => {
+    const hidden = new Set(config.items.filter(item => item.value === null).map(item => item.name));
+    const colours = theme.categorical || theme.palette;
+    return Object.assign(base(theme), {
+        legend: {bottom: 0, itemWidth: 10, itemHeight: 10, textStyle: {color: theme.text}, inactiveColor: theme.muted,
+            data: config.items.map(item => item.name)},
+        tooltip: {
+            trigger: 'item',
+            formatter: entry => `${entry.marker || ''} ${entry.name}: ${hidden.has(entry.name) ? config.hiddenlabel : entry.value}`,
+        },
+        series: [{
+            type: 'pie', radius: ['48%', '70%'], center: ['50%', '45%'], avoidLabelOverlap: true,
+            label: {show: true, formatter: '{b} {d} %', color: theme.text, fontSize: 11},
+            labelLine: {show: true, lineStyle: {color: theme.border}},
+            itemStyle: {borderColor: theme.surface, borderWidth: 2},
+            data: config.items.map((item, index) => ({
+                name: item.name,
+                value: item.value === null ? 0 : item.value,
+                itemStyle: {color: colours[index % colours.length]},
+            })),
+        }],
+    });
+};
+
+/**
+ * Most and least visited activities as horizontal bars of the share of students that reached them,
+ * the least visited in red. A row without a figure is a hatched placeholder of its own series.
+ *
+ * @param {Object} config Chart figures: names, unit, items {name, value|null, tone} and the no-data text.
+ * @param {Object} theme Colours.
+ * @return {Object} Option.
+ */
+const hbar = (config, theme) => {
+    const unit = config.unit || '';
+    const shown = (tone, color) => ({
+        name: config.names[tone], type: 'bar', stack: 'ranking', barMaxWidth: 18, itemStyle: {color},
+        label: {show: true, position: 'right', color: theme.text, formatter: entry => `${entry.value}${unit}`},
+        data: config.items.map(item => (item.tone === tone && item.value !== null ? item.value : null)),
+    });
+    const hiddenRows = config.items.map(item => (item.value === null ? 10 : null));
+    const names = [config.names.high, config.names.low];
+    return Object.assign(base(theme), {
+        legend: {top: 0, itemWidth: 12, itemHeight: 8, textStyle: {color: theme.text}, inactiveColor: theme.muted,
+            data: hiddenRows.some(value => value !== null) ? [...names, config.hiddenlabel] : names},
+        grid: {left: 4, right: 36, top: 24, bottom: 2, containLabel: true},
+        tooltip: {
+            trigger: 'axis',
+            formatter: entries => {
+                const list = Array.isArray(entries) ? entries : [entries];
+                const entry = list.find(item => item.value !== null && item.value !== undefined);
+                if (!entry) {
+                    return '';
+                }
+                if (entry.seriesName === config.hiddenlabel) {
+                    return `${entry.axisValueLabel}: ${config.hiddenlabel}`;
+                }
+                return `${entry.axisValueLabel}<br>${entry.marker || ''} ${entry.seriesName}: ${entry.value}${unit}`;
+            },
+        },
+        xAxis: Object.assign({type: 'value', min: 0, max: 100}, axisStyle(theme)),
+        yAxis: Object.assign({type: 'category', inverse: true, data: config.items.map(item => item.name)}, axisStyle(theme),
+            {axisLabel: {color: theme.muted, width: 150, overflow: 'truncate'}}),
+        series: [
+            shown('high', theme.accent),
+            shown('low', theme.danger),
+            {
+                name: config.hiddenlabel, type: 'bar', stack: 'ranking', barMaxWidth: 18, data: hiddenRows,
+                itemStyle: {color: theme.surface, borderColor: theme.border, borderWidth: 1, decal: hatch(theme)},
+            },
+        ],
+    });
+};
+
+const BUILDERS = {heatmap, bar, line, donut, hbar};
 
 /**
  * The ECharts option of one chart.
  *
  * @param {Object} config Chart figures from the server: kind, names, data and the no-data text.
- * @param {Object} theme Colours: text, muted, border, surface, accent, seq, palette, reducedmotion.
+ * @param {Object} theme Colours: text, muted, border, surface, accent, danger, seq, categorical, palette, reducedmotion.
+ * @param {string} [mode] For a line chart, 'day' or 'week'.
  * @return {Object} ECharts option.
  * @throws {Error} For an unknown kind.
  */
-export const buildOption = (config, theme) => {
+export const buildOption = (config, theme, mode) => {
     if (!Object.prototype.hasOwnProperty.call(BUILDERS, config.kind)) {
         throw new Error(`Unknown chart kind: ${config.kind}`);
     }
-    return BUILDERS[config.kind](config, theme);
+    return BUILDERS[config.kind](config, theme, mode);
 };

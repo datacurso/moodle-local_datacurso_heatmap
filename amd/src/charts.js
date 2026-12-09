@@ -58,6 +58,9 @@ const readTheme = element => {
         border: colour(style, '--dchm-border', '#cccccc'),
         surface: colour(style, '--dchm-surface', '#ffffff'),
         accent,
+        danger: colour(style, '--dchm-danger', '#b02a37'),
+        categorical: ['#257de0', '#f47230', '#00b894', '#f2a600']
+            .map((value, index) => colour(style, `--dchm-cat-${index + 1}`, value)),
         seq: fallback.map((value, index) => colour(style, `--dchm-seq-${index + 1}`, value)),
         palette: [accent],
         reducedmotion: typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -113,6 +116,24 @@ const wireTable = (card, redraw) => {
 };
 
 /**
+ * Wire the "Per day / Per week" switch of a card: the chart and its table follow it.
+ *
+ * @param {Element} card Chart card.
+ * @param {function(string): void} setMode Redraws the chart in a mode.
+ */
+const wireMode = (card, setMode) => {
+    const buttons = Array.from(card.querySelectorAll('[data-action="chart-mode"]'));
+    buttons.forEach(button => button.addEventListener('click', () => {
+        const mode = button.dataset.mode;
+        buttons.forEach(other => other.setAttribute('aria-pressed', other === button ? 'true' : 'false'));
+        card.querySelectorAll('[data-table-mode]').forEach(table => {
+            table.hidden = table.dataset.tableMode !== mode;
+        });
+        setMode(mode);
+    }));
+};
+
+/**
  * Initialise the report's charts.
  *
  * @return {Promise<void>} Resolves once the charts that are showing are painted.
@@ -153,6 +174,7 @@ export const init = async() => {
                 const chart = echarts.init(target);
                 chart.setOption(buildOption(config, readTheme(target)));
                 painted.set(card, chart);
+                wireMode(card, mode => chart.setOption(buildOption(config, readTheme(target), mode), true));
             });
         }
         resizeShowing();

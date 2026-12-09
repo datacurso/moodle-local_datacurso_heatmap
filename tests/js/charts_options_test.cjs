@@ -8,6 +8,8 @@ const {createLoader} = require('./helpers/amd_module.cjs');
 const theme = {
     text: '#222', muted: '#666', border: '#ccc', surface: '#fff', accent: '#0f6cbf',
     seq: ['#e8f1fb', '#c3dbf4', '#8dbbe9', '#4f93d6', '#1f6cb8', '#0b4a8a'],
+    danger: '#b02a37',
+    categorical: ['#257de0', '#f47230', '#00b894', '#f2a600'],
     palette: ['#0f6cbf'],
     reducedmotion: false,
 };
@@ -95,4 +97,107 @@ test('every chart animates unless the reader asks for reduced motion and describ
 
 test('an unknown kind is refused', () => {
     assert.throws(() => buildOption({kind: 'radar'}, theme), /Unknown chart kind/);
+});
+
+const line = {
+    kind: 'line', mode: 'day', hiddenlabel: 'No data',
+    names: {current: 'This period', previous: 'Previous period'},
+    modes: {
+        day: {labels: ['d1', 'd2', 'd3'], current: [6, null, 9], previous: [5, 5, null]},
+        week: {labels: ['w1'], current: [12], previous: [10]},
+    },
+};
+
+test('line: the period in the accent colour, the previous one dashed and grey, a hidden point is a gap', () => {
+    const option = buildOption(line, theme, 'day');
+    assert.deepEqual(option.xAxis.data, ['d1', 'd2', 'd3']);
+    assert.equal(option.series.length, 2);
+    assert.deepEqual(option.series[0].data, [6, null, 9]);
+    assert.equal(option.series[0].type, 'line');
+    assert.equal(option.series[0].lineStyle.color, theme.accent);
+    assert.equal(option.series[0].connectNulls, false);
+    assert.equal(option.series[1].lineStyle.type, 'dashed');
+    assert.equal(option.series[1].lineStyle.color, theme.muted);
+    assert.deepEqual(option.series[1].data, [5, 5, null]);
+});
+
+test('line: the Per week mode swaps the data of the same chart and the mode defaults to the config one', () => {
+    assert.deepEqual(buildOption(line, theme, 'week').series[0].data, [12]);
+    assert.deepEqual(buildOption(line, theme).series[0].data, [6, null, 9]);
+});
+
+test('line: the legend filters on click and the chart animates and describes itself', () => {
+    const option = buildOption(line, theme, 'day');
+    assert.ok(option.legend);
+    assert.notEqual(option.legend.selectedMode, false);
+    assert.equal(option.animation, true);
+    assert.equal(option.aria.enabled, true);
+    assert.equal(buildOption(line, {...theme, reducedmotion: true}, 'day').animation, false);
+});
+
+test('line: the tooltip names a hidden point with the no-data text instead of a figure', () => {
+    const text = buildOption(line, theme, 'day').tooltip.formatter([
+        {axisValueLabel: 'd2', marker: '', seriesName: 'This period', value: null},
+        {axisValueLabel: 'd2', marker: '', seriesName: 'Previous period', value: 5},
+    ]);
+    assert.match(text, /This period: No data/);
+    assert.match(text, /Previous period: 5/);
+});
+
+const donut = {
+    kind: 'donut', hiddenlabel: 'No data',
+    items: [{name: 'Tasks', value: 30}, {name: 'Quizzes', value: null}, {name: 'Forums', value: 10}],
+};
+
+test('donut: the validated palette, direct labels with the percentage, hidden slices only in the legend', () => {
+    const option = buildOption(donut, theme);
+    const series = option.series[0];
+    assert.equal(series.type, 'pie');
+    assert.deepEqual(series.data.map(item => item.value), [30, 0, 10]);
+    assert.deepEqual(option.legend.data, ['Tasks', 'Quizzes', 'Forums']);
+    assert.equal(series.data[0].itemStyle.color, theme.categorical[0]);
+    assert.equal(series.data[2].itemStyle.color, theme.categorical[2]);
+    assert.equal(series.label.show, true);
+    assert.equal(series.label.formatter, '{b} {d} %');
+});
+
+test('donut: the tooltip says no data for a hidden slice and the figure otherwise', () => {
+    const {formatter} = buildOption(donut, theme).tooltip;
+    assert.match(formatter({name: 'Quizzes', value: 0, marker: ''}), /Quizzes: No data/);
+    assert.match(formatter({name: 'Tasks', value: 30, marker: ''}), /Tasks: 30/);
+});
+
+const ranking = {
+    kind: 'hbar', hiddenlabel: 'No data', unit: '%',
+    names: {high: 'Most visited', low: 'Least visited'},
+    items: [
+        {name: 'Task 1', value: 71, tone: 'high'},
+        {name: 'Quiz', value: null, tone: 'low'},
+        {name: 'Forum', value: 10, tone: 'low'},
+    ],
+};
+
+test('hbar: the least visited in red, the rows in course order and the axis up to 100', () => {
+    const option = buildOption(ranking, theme);
+    assert.equal(option.series[0].name, 'Most visited');
+    assert.equal(option.series[1].name, 'Least visited');
+    assert.deepEqual(option.yAxis.data, ['Task 1', 'Quiz', 'Forum']);
+    assert.equal(option.yAxis.inverse, true);
+    assert.equal(option.xAxis.max, 100);
+    assert.equal(option.series[0].data[0], 71);
+    assert.equal(option.series[0].itemStyle.color, theme.accent);
+    assert.equal(option.series[1].data[2], 10);
+    assert.equal(option.series[1].itemStyle.color, theme.danger);
+});
+
+test('hbar: a hidden row is a hatched placeholder of its own series that never shows a figure', () => {
+    const option = buildOption(ranking, theme);
+    const hidden = option.series[2];
+    assert.equal(hidden.name, 'No data');
+    assert.ok(hidden.itemStyle.decal, 'a hatching pattern');
+    assert.deepEqual(hidden.data.map(value => (value === null ? null : 'bar')), [null, 'bar', null]);
+    assert.equal(option.series[1].data[1], null);
+    const text = option.tooltip.formatter([{axisValueLabel: 'Quiz', seriesName: 'No data', value: 10, marker: ''}]);
+    assert.match(text, /Quiz: No data/);
+    assert.doesNotMatch(text, /10/);
 });
