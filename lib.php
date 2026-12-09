@@ -173,3 +173,22 @@ function local_datacurso_heatmap_extend_navigation_category_settings(
         new pix_icon('i/report', '')
     );
 }
+
+/**
+ * User preferences the report's scripts may save through the core web service.
+ *
+ * Only the map's "Change vs previous period" view: 1 when the teacher chose to see it, 0 for the figure
+ * only. It is an integer because the core preference route does not round-trip PARAM_BOOL.
+ *
+ * @return array[]
+ */
+function local_datacurso_heatmap_user_preferences(): array {
+    return [
+        \local_datacurso_heatmap\output\report_page::CHANGE_PREFERENCE => [
+            'type' => PARAM_INT,
+            'null' => NULL_NOT_ALLOWED,
+            'default' => 0,
+            'choices' => [0, 1],
+        ],
+    ];
+}

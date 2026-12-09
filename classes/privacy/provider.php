@@ -73,6 +73,9 @@ class provider implements
     /** @var string Weekly digest week marker user preference. */
     private const DIGEST_PREF = 'local_datacurso_heatmap_digestweek';
 
+    /** @var string Course map "Change vs previous period" view user preference. */
+    private const MAPCHANGE_PREF = 'local_datacurso_heatmap_mapchange';
+
     /**
      * Describe all personal interaction fields. No data is sent to an external service.
      *
@@ -126,6 +129,7 @@ class provider implements
         ], 'privacy:metadata:intrecip');
 
         $collection->add_user_preference(self::DIGEST_PREF, 'privacy:metadata:preference:digestweek');
+        $collection->add_user_preference(self::MAPCHANGE_PREF, 'privacy:metadata:preference:mapchange');
 
         // Interventions (db/messages.php's 'intervention' provider) and the weekly digest
         // (db/messages.php's 'weeklydigest' provider) are both sent through core_message's own
@@ -140,12 +144,18 @@ class provider implements
      * @return void
      */
     public static function export_user_preferences(int $userid): void {
-        $value = get_user_preferences(self::DIGEST_PREF, null, $userid);
-        if ($value === null) {
-            return;
+        $preferences = [
+            self::DIGEST_PREF => 'privacy:metadata:preference:digestweek',
+            self::MAPCHANGE_PREF => 'privacy:metadata:preference:mapchange',
+        ];
+        foreach ($preferences as $name => $descriptionkey) {
+            $value = get_user_preferences($name, null, $userid);
+            if ($value === null) {
+                continue;
+            }
+            $description = get_string($descriptionkey, 'local_datacurso_heatmap');
+            writer::export_user_preference('local_datacurso_heatmap', $name, $value, $description);
         }
-        $description = get_string('privacy:metadata:preference:digestweek', 'local_datacurso_heatmap');
-        writer::export_user_preference('local_datacurso_heatmap', self::DIGEST_PREF, $value, $description);
     }
 
     /**

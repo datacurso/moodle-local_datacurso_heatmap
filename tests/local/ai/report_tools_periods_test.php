@@ -72,6 +72,8 @@ final class report_tools_periods_test extends \advanced_testcase {
         $this->assertSame(17, $video['reachpctafter']);
         $this->assertEqualsWithDelta(-83.3, $video['deltareachpp'], 0.05);
         $this->assertSame('Unit 2 video', $video['name']);
+        $this->assertSame('down', $video['changestatus']);
+        $this->assertSame(83, $video['changepoints']);
         $reading = $rows[$fixture['cmids'][0]];
         $this->assertSame(0, $reading['reachpctbefore']);
         $this->assertNull($reading['avgtimebefore']);

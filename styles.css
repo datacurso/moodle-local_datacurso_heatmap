@@ -847,6 +847,51 @@
     flex: 1 1 12rem;
 }
 
+/* Course map: change against the previous period. The three summary cards sit above the map. */
+.local-datacurso-heatmap-change-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: .75rem;
+}
+
+.local-datacurso-heatmap-change-sentence {
+    margin-bottom: .5rem;
+}
+
+.local-datacurso-heatmap-change-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .75rem;
+}
+
+/* The badge of a cell: a pill on the surface colour so it reads on every heat colour. It shows only
+   while the map is in the change view (amd/src/map.js sets data-change-view on the map). */
+.local-datacurso-heatmap-cm-change {
+    display: none;
+    padding: 0 .5rem;
+    border-radius: 1rem;
+    font-size: .75rem;
+    line-height: 1.5;
+    background: var(--dchm-surface);
+    color: var(--dchm-text);
+    border: 1px solid var(--dchm-border);
+}
+
+[data-change-view="1"] .local-datacurso-heatmap-cm-change {
+    display: inline-block;
+}
+
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-badge {
+    font-weight: 600;
+}
+
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-meaning {
+    min-width: 14rem;
+}
+
 .local-datacurso-heatmap-compare-table {
     width: 100%;
     min-width: 32rem;
@@ -980,6 +1025,7 @@
     }
 
     .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change,
+    .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-meaning,
     .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section {
         min-width: 0;
         max-width: none;

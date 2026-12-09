@@ -128,6 +128,10 @@ final class compare_periods extends external_api {
                 'deltaviews' => new external_value(PARAM_INT, 'Change of views'),
                 'avgtimebefore' => structures::nullable_int('Average active seconds per measured student, earlier'),
                 'avgtimeafter' => structures::nullable_int('Average active seconds per measured student, later'),
+                'changestatus' => new external_value(PARAM_ALPHA, 'Change of reach: up, down, same (less than 3 points) '
+                    . 'or new (no figures in the earlier period)', VALUE_OPTIONAL),
+                'changepoints' => new external_value(PARAM_INT, 'Size of the change of reach in points (the difference '
+                    . 'of two percentages), without sign; 0 for same and new', VALUE_OPTIONAL),
             ]), 'Activities with data in either period, biggest reach change first'),
             'trendfindings' => structures::findings('Trend findings: activities whose reach or time changed a lot'),
         ]);

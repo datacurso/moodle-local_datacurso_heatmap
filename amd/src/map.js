@@ -27,8 +27,13 @@
  */
 
 import {getStrings} from 'core/str';
+import {setUserPreference} from 'core_user/repository';
+import Notification from 'core/notification';
 
 const COMPONENT = 'local_datacurso_heatmap';
+
+/** @type {string} User preference remembering the "Change vs previous period" view of the map. */
+const CHANGE_PREFERENCE = 'local_datacurso_heatmap_mapchange';
 
 /**
  * Read and parse the `dchm-data` JSON island, if present and valid.
@@ -161,6 +166,69 @@ export const init = () => {
         });
     });
 
+    // The label of every cell without the change, and whether the change is shown on the map.
+    const baselabels = new Map();
+    const labelled = new Set();
+    let changeview = Boolean(data.changeview);
+
+    /**
+     * Set a cell's accessible label: its name and figure, plus the change against the previous
+     * period while that view is on (the badge itself is text on the cell, shown by CSS).
+     *
+     * @param {Element} cell Map cell.
+     * @param {?string} base New name-and-figure label, or null to keep the current one.
+     */
+    const labelCell = (cell, base = null) => {
+        if (base !== null) {
+            baselabels.set(cell, base);
+        } else if (!baselabels.has(cell)) {
+            baselabels.set(cell, cell.getAttribute('aria-label') || '');
+        }
+        const cm = cms.get(cell.dataset.cmid);
+        const change = changeview && cm && cm.change ? cm.change : null;
+        if (change) {
+            labelled.add(cell);
+        } else if (base === null && !labelled.has(cell)) {
+            return;
+        }
+        const label = baselabels.get(cell);
+        cell.setAttribute('aria-label', change ? `${label}. ${change.label}` : label);
+    };
+
+    /**
+     * Show or hide the change on the map: the map's state attribute drives the badges, the
+     * toggle buttons say which view is on and the cell labels follow.
+     *
+     * @param {boolean} on Whether the change is shown.
+     */
+    const applyChangeView = on => {
+        changeview = on;
+        const mapnode = root.querySelector('[data-region="course-map"]');
+        if (mapnode) {
+            mapnode.setAttribute('data-change-view', on ? '1' : '0');
+        }
+        toggles.forEach(button => {
+            button.setAttribute('aria-pressed', String((button.dataset.view === 'change') === on));
+        });
+        cells.forEach(cell => labelCell(cell));
+    };
+
+    const toggles = Array.from(root.querySelectorAll('[data-region="map-change-toggle"] [data-view]'));
+    toggles.forEach(button => {
+        button.addEventListener('click', () => {
+            const on = button.dataset.view === 'change';
+            if (on === changeview) {
+                return;
+            }
+            applyChangeView(on);
+            // Remember the choice for the next visit; a failure only means it is not remembered.
+            Promise.resolve(setUserPreference(CHANGE_PREFERENCE, on ? 1 : 0)).catch(Notification.exception);
+        });
+    });
+    if (changeview) {
+        applyChangeView(true);
+    }
+
     const recolor = (metric, nodatalabel) => {
         cells.forEach(cell => {
             const cm = cms.get(cell.dataset.cmid);
@@ -184,7 +252,7 @@ export const init = () => {
                 valuenode.textContent = display;
             }
             const name = cm.name || '';
-            cell.setAttribute('aria-label', `${name}: ${metricdata.nodata ? nodatalabel : metricdata.display}`);
+            labelCell(cell, `${name}: ${metricdata.nodata ? nodatalabel : metricdata.display}`);
         });
     };
 

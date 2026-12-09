@@ -32,10 +32,29 @@
         "issingle": false,
         "sections": [],
         "singlecm": null,
-        "legenddirection": "better"
+        "legenddirection": "better",
+        "changeavailable": true,
+        "changeview": false,
+        "changetoggle": {
+            "label": "Show on the map:", "change": "Change vs previous period", "figure": "Figure only",
+            "changepressed": false, "figurepressed": true
+        },
+        "changesummary": {
+            "comparable": true,
+            "note": "",
+            "hasnote": false,
+            "help": "The change compares this period with the previous period of the same length.",
+            "sentence": "This period more students reached the activities than in the previous one (41% vs 35%).",
+            "hassentence": true,
+            "cards": [
+                {"key": "reach", "label": "Average reach", "value": "41%", "haschange": true,
+                 "arrow": "▲", "changetext": "6 points vs the previous 4 weeks", "isbetter": true,
+                 "isworse": false, "issame": false}
+            ]
+        }
     }
 }}
-<section class="local-datacurso-heatmap-map" data-region="course-map" data-direction="{{legenddirection}}" aria-label="{{#str}}coursemap, local_datacurso_heatmap{{/str}}">
+<section class="local-datacurso-heatmap-map" data-region="course-map" data-direction="{{legenddirection}}" data-change-view="{{#changeview}}1{{/changeview}}{{^changeview}}0{{/changeview}}" aria-label="{{#str}}coursemap, local_datacurso_heatmap{{/str}}">
     {{#mappending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/mappending}}
     {{^mappending}}
     {{#consentemptytext}}
@@ -48,6 +67,42 @@
         <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
     {{/suppressed}}
     {{^suppressed}}
+        {{! Change against the previous period of the same length: three cards, a reading sentence
+            and a note on how the change is read. Only figures of periods that meet the minimum
+            group size reach this template. }}
+        {{#changesummary}}
+            <div class="local-datacurso-heatmap-change-cards" data-region="map-change-cards">
+                {{#cards}}
+                    <div class="card local-datacurso-heatmap-kpi" data-region="map-change-card" data-card="{{key}}">
+                        <div class="card-body p-3">
+                            <p class="small text-muted mb-1">{{label}}</p>
+                            <p class="h4 mb-1 font-weight-bold fw-bold">{{value}}</p>
+                            {{#haschange}}
+                                <p class="small mb-0 {{#isbetter}}text-success{{/isbetter}}{{#isworse}}text-danger{{/isworse}}" data-region="map-change-card-change">
+                                    <span aria-hidden="true">{{arrow}}</span> {{changetext}}
+                                </p>
+                            {{/haschange}}
+                        </div>
+                    </div>
+                {{/cards}}
+            </div>
+            {{#hasnote}}
+                <p class="small text-muted" role="status" data-region="map-change-note">{{note}}</p>
+            {{/hasnote}}
+            {{#hassentence}}
+                <p class="alert alert-secondary local-datacurso-heatmap-change-sentence" data-region="map-change-sentence">{{sentence}}</p>
+            {{/hassentence}}
+            <p class="small text-muted" data-region="map-change-help">{{help}}</p>
+        {{/changesummary}}
+        {{#changeavailable}}
+            {{#changetoggle}}
+                <div class="local-datacurso-heatmap-change-toggle" data-region="map-change-toggle" role="group" aria-label="{{label}}">
+                    <span class="small">{{label}}</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary {{#changepressed}}active{{/changepressed}}" data-view="change" aria-pressed="{{#changepressed}}true{{/changepressed}}{{^changepressed}}false{{/changepressed}}">{{change}}</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary {{#figurepressed}}active{{/figurepressed}}" data-view="figure" aria-pressed="{{#figurepressed}}true{{/figurepressed}}{{^figurepressed}}false{{/figurepressed}}">{{figure}}</button>
+                </div>
+            {{/changetoggle}}
+        {{/changeavailable}}
         {{#issections}}
             {{#sections}}
                 {{> local_datacurso_heatmap/map_section}}

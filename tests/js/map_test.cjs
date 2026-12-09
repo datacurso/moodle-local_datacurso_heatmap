@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const {createLoader, coreStrStub, flush, langPack} = require('./helpers/amd_module.cjs');
 
 /** Build a minimal DOM fixture: a report root with N heat cells and a JSON data island. */
-function fixture(cmcount = 3) {
+function fixture(cmcount = 3, changeview = false) {
     const listeners = new Map();
     const addListener = (target, name, fn) => {
         const key = target + ':' + name;
@@ -64,9 +64,17 @@ function fixture(cmcount = 3) {
             metriclegendtypes: {alcance: 'percent', tiempo: 'minutes', frustracion: 'frustration'},
             legendbuckets: 6,
             metricdirections: {alcance: 'better', tiempo: 'better', frustracion: 'worse'},
+            changeview,
             cms: cells.map((cell, index) => ({
                 cmid: index + 1,
                 name: `Activity ${index + 1}`,
+                // The first activity rose, the second has no change to show, the others are new.
+                change: index === 1 ? null : {
+                    status: index === 0 ? 'up' : 'new',
+                    points: index === 0 ? 12 : 0,
+                    badge: index === 0 ? '▲ 12 pts' : 'new',
+                    label: index === 0 ? 'Reach up 12 points' : 'New: no data before',
+                },
                 metrics: [
                     {
                         name: 'alcance', value: (index + 1) * 10, level: (index + 1) * 30,
@@ -93,6 +101,16 @@ function fixture(cmcount = 3) {
         return swatchlabels[Number(match[1]) - 1] || null;
     };
     legend.swatchlabels = swatchlabels;
+    // The map's "Show on the map" toggle: two buttons, the figure one pressed unless the change view is on.
+    const makeButton = view => ({
+        dataset: {view},
+        attributes: {'aria-pressed': String((view === 'change') === changeview)},
+        setAttribute(name, value) { this.attributes[name] = value; },
+        getAttribute(name) { return this.attributes[name]; },
+        addEventListener(name, fn) { this.listeners = {...this.listeners, [name]: fn}; },
+        click() { this.listeners.click({currentTarget: this}); },
+    });
+    const toggles = [makeButton('change'), makeButton('figure')];
     const regions = {
         'course-map': region(),
         'sidebar-legend': legend,
@@ -111,12 +129,15 @@ function fixture(cmcount = 3) {
             return match && regions[match[1]] ? regions[match[1]] : null;
         },
         querySelectorAll(selector) {
+            if (selector === '[data-region="map-change-toggle"] [data-view]') {
+                return toggles;
+            }
             assert.equal(selector, '[data-region="map-cm"]');
             return cells;
         },
     };
     const document = {querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; }};
-    return {root, cells, dispatched, document};
+    return {root, cells, dispatched, document, toggles};
 }
 
 /** Minimal CustomEvent stand-in: the vm sandbox does not inherit Node's own global one. */
@@ -135,8 +156,13 @@ class CustomEventStub {
  * @param {Object} str The core/str double.
  * @return {Object} The module's exports.
  */
-const loadModule = (document, amd, str) => {
-    const load = createLoader({document, CustomEvent: CustomEventStub}, {'core/str': str}, amd);
+const loadModule = (document, amd, str, extra = {}) => {
+    const load = createLoader({document, CustomEvent: CustomEventStub}, {
+        'core/str': str,
+        'core_user/repository': {setUserPreference: async() => undefined},
+        'core/notification': {__esModule: true, default: {exception: () => undefined}},
+        ...extra,
+    }, amd);
     return load('local_datacurso_heatmap/map');
 };
 
@@ -267,6 +293,78 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         const labels = root.regions['sidebar-legend'].swatchlabels.map(node => node.textContent);
         assert.deepEqual(labels, ['', '', '', '', '', '']);
     });
+
+    /** Run the module with the change view's collaborators recorded. */
+    const runChange = (changeview = false, failing = false) => {
+        const {root, cells, document, toggles} = fixture(3, changeview);
+        const saved = [];
+        const failures = [];
+        const extra = {
+            'core_user/repository': {
+                setUserPreference: (name, value) => {
+                    saved.push([name, value]);
+                    return failing ? Promise.reject(new Error('boom')) : Promise.resolve();
+                },
+            },
+            'core/notification': {__esModule: true, default: {exception: error => failures.push(error)}},
+        };
+        loadModule(document, amd, coreStrStub(langPack('en')), extra).init({});
+        return {root, cells, toggles, saved, failures};
+    };
+
+    test(`${implementation}: the change view switches on from the toggle, repaints the labels and is saved`, async() => {
+        const {root, cells, toggles, saved} = runChange();
+        toggles[0].click();
+        await flush();
+        assert.equal(root.regions['course-map'].attributes['data-change-view'], '1');
+        assert.equal(toggles[0].attributes['aria-pressed'], 'true');
+        assert.equal(toggles[1].attributes['aria-pressed'], 'false');
+        assert.deepEqual(saved, [['local_datacurso_heatmap_mapchange', 1]]);
+        assert.match(cells[0]._ariaLabel, /Reach up 12 points/);
+        assert.match(cells[2]._ariaLabel, /New: no data before/);
+        assert.equal(cells[1]._ariaLabel, undefined, 'a cell without change keeps its label');
+    });
+
+    test(`${implementation}: the figure-only choice hides the change again and is saved`, async() => {
+        const {root, cells, toggles, saved} = runChange();
+        toggles[0].click();
+        toggles[1].click();
+        await flush();
+        assert.equal(root.regions['course-map'].attributes['data-change-view'], '0');
+        assert.deepEqual(saved, [['local_datacurso_heatmap_mapchange', 1], ['local_datacurso_heatmap_mapchange', 0]]);
+        assert.doesNotMatch(cells[0]._ariaLabel, /Reach up/);
+    });
+
+    test(`${implementation}: choosing the view already shown saves nothing`, () => {
+        const {toggles, saved} = runChange();
+        toggles[1].click();
+        assert.deepEqual(saved, []);
+    });
+
+    test(`${implementation}: a saved change view opens on, with the labels, without saving again`, () => {
+        const {root, cells, saved} = runChange(true);
+        assert.equal(root.regions['course-map'].attributes['data-change-view'], '1');
+        assert.match(cells[0]._ariaLabel, /Reach up 12 points/);
+        assert.deepEqual(saved, []);
+    });
+
+    test(`${implementation}: a metric switch keeps the change in the label while the view is on`, async() => {
+        const {root, cells, toggles} = runChange();
+        toggles[0].click();
+        root.dispatchEvent({type: 'dchm:metric', detail: {metric: 'alcance'}});
+        await flush();
+        assert.match(cells[0]._ariaLabel, /^Activity 1: 10\. Reach up 12 points$/);
+        toggles[1].click();
+        assert.equal(cells[0]._ariaLabel, 'Activity 1: 10');
+    });
+
+    test(`${implementation}: a failed save is reported, the view still changes`, async() => {
+        const {root, toggles, failures} = runChange(false, true);
+        toggles[0].click();
+        await flush();
+        assert.equal(root.regions['course-map'].attributes['data-change-view'], '1');
+        assert.equal(failures.length, 1);
+    });
 }
 
 test('task 3201: each map section folds with its name as the summary, open by default', () => {
@@ -275,4 +373,42 @@ test('task 3201: each map section folds with its name as the summary, open by de
     assert.match(template, /<details class="local-datacurso-heatmap-section[^"]*" data-region="map-section" open>/);
     assert.match(template, /<summary class="local-datacurso-heatmap-section-title h6">/);
     assert.match(template, /<\/details>\s*$/);
+});
+
+test('task 3455: a map cell prints the change badge, hidden until the change view is on', () => {
+    const template = require('node:fs').readFileSync(
+        require('node:path').join(__dirname, '..', '..', 'templates/map_cm.mustache'), 'utf8');
+    assert.match(template, /\{\{#haschange\}\}<span class="local-datacurso-heatmap-cm-change[^"]*\{\{changestatus\}\}"/);
+    assert.match(template, /\{\{changebadge\}\}/);
+    assert.match(template, /sr-only[^>]*>\{\{changelabel\}\}/);
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'styles.css'), 'utf8');
+    assert.match(css, /\.local-datacurso-heatmap-cm-change\s*\{[^}]*display:\s*none/);
+    assert.match(css, /\[data-change-view="1"\] \.local-datacurso-heatmap-cm-change\s*\{[^}]*display:\s*inline-block/);
+});
+
+test('task 3455: the map shows three summary cards, the reading sentence and the toggle above the cells', () => {
+    const template = require('node:fs').readFileSync(
+        require('node:path').join(__dirname, '..', '..', 'templates/course_map.mustache'), 'utf8');
+    assert.match(template, /data-region="map-change-cards"/);
+    assert.match(template, /\{\{#cards\}\}[\s\S]*data-region="map-change-card"[\s\S]*\{\{\/cards\}\}/);
+    assert.match(template, /\{\{#isbetter\}\}text-success/);
+    assert.match(template, /\{\{#isworse\}\}text-danger/);
+    assert.match(template, /data-region="map-change-sentence"/);
+    assert.match(template, /data-region="map-change-note"/);
+    assert.match(template, /data-region="map-change-help"/);
+    assert.match(template, /data-region="map-change-toggle"/);
+    assert.match(template, /data-view="change"/);
+    assert.match(template, /data-view="figure"/);
+    assert.match(template, /data-change-view="\{\{#changeview\}\}1\{\{\/changeview\}\}\{\{\^changeview\}\}0\{\{\/changeview\}\}"/);
+    assert.ok(template.indexOf('map-change-cards') < template.indexOf('{{> local_datacurso_heatmap/map_section}}'));
+});
+
+test('task 3455: the Before / after table gains the Change and What it means columns', () => {
+    const template = require('node:fs').readFileSync(
+        require('node:path').join(__dirname, '..', '..', 'templates/compare.mustache'), 'utf8');
+    assert.match(template, /change:column:change, local_datacurso_heatmap/);
+    assert.match(template, /change:column:meaning, local_datacurso_heatmap/);
+    assert.match(template, /data-region="compare-change-badge"[^>]*>\{\{changebadge\}\}/);
+    assert.match(template, /data-region="compare-meaning"[^>]*>\{\{changemeaning\}\}/);
+    assert.match(template, /data-region="compare-change-help"/);
 });

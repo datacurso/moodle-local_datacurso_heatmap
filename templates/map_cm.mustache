@@ -35,7 +35,11 @@
         "currentvalue": "12",
         "currentlevel": 40,
         "currentlevelbucket": 2,
-        "currentnodata": false
+        "currentnodata": false,
+        "haschange": true,
+        "changestatus": "up",
+        "changebadge": "▲ 12 pts",
+        "changelabel": "Reach up 12 points compared with the previous period"
     }
 }}
 <button type="button" class="local-datacurso-heatmap-cm {{#currentnodata}}local-datacurso-heatmap-cm-nodata{{/currentnodata}}"
@@ -48,6 +52,7 @@
         {{^currentnodata}}{{currentvalue}}{{/currentnodata}}
         {{#currentnodata}}<span class="local-datacurso-heatmap-nodata-pattern" aria-hidden="true"></span>—{{/currentnodata}}
     </span>
+    {{#haschange}}<span class="local-datacurso-heatmap-cm-change local-datacurso-heatmap-cm-change-{{changestatus}}" data-region="map-cm-change"><span aria-hidden="true">{{changebadge}}</span><span class="sr-only visually-hidden">{{changelabel}}</span></span>{{/haschange}}
     {{^visible}}<span class="badge badge-secondary">{{#str}}hiddenmarker, local_datacurso_heatmap{{/str}}</span>{{/visible}}
     {{#restricted}}<span class="badge badge-secondary">{{#str}}restrictedmarker, local_datacurso_heatmap{{/str}}</span>{{/restricted}}
 </button>

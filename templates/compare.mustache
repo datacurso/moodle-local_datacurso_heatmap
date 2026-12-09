@@ -51,8 +51,11 @@
                 {"cmid": 7, "name": "Page 1", "sectionname": "Week 1", "hassectionname": true,
                  "beforeviews": 5, "afterviews": 12, "beforeseconds": "1 min", "afterseconds": "3 mins",
                  "beforereachpct": 40, "afterreachpct": 60, "deltareachpp": 20.5, "deltadirection": "up",
-                 "deltaup": true, "deltadown": false, "deltadisplay": "from 40% to 60% (+20 points, +50%)"}
+                 "deltaup": true, "deltadown": false, "deltadisplay": "from 40% to 60% (+20 points, +50%)",
+                 "changestatus": "up", "changebadge": "▲ 20 pts", "changeup": true, "changedown": false,
+                 "changemeaning": "Many more students reached this activity"}
             ],
+            "changehelp": "Change compares the later period with the earlier one, in points of reach.",
             "sortdirection": "ascending"
         }
     }
@@ -109,6 +112,7 @@
                     </div>
                 </div>
 
+                <p class="small text-muted" data-region="compare-change-help">{{compare.changehelp}}</p>
                 <div class="local-datacurso-heatmap-compare-scroll" data-region="compare-scroll">
                     <table class="local-datacurso-heatmap-compare-table table table-striped table-hover table-sm" data-region="compare-table">
                         <caption class="sr-only">{{#str}}compare:heading, local_datacurso_heatmap{{/str}}</caption>
@@ -123,6 +127,8 @@
                                     {{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}
                                     <span class="local-datacurso-heatmap-sort-indicator" aria-hidden="true"></span>
                                 </th>
+                                <th scope="col" class="local-datacurso-heatmap-num">{{#str}}change:column:change, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col">{{#str}}change:column:meaning, local_datacurso_heatmap{{/str}}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -137,6 +143,9 @@
                                         {{#deltaup}}<span aria-hidden="true">&uarr;</span>{{/deltaup}}{{#deltadown}}<span aria-hidden="true">&darr;</span>{{/deltadown}}
                                         {{deltadisplay}}
                                     </td>
+                                    <td class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-badge {{#changeup}}text-success{{/changeup}}{{#changedown}}text-danger{{/changedown}}"
+                                        data-label="{{#str}}change:column:change, local_datacurso_heatmap{{/str}}" data-region="compare-change-badge">{{changebadge}}</td>
+                                    <td class="local-datacurso-heatmap-compare-meaning" data-label="{{#str}}change:column:meaning, local_datacurso_heatmap{{/str}}" data-region="compare-meaning">{{changemeaning}}</td>
                                 </tr>
                             {{/compare.rows}}
                         </tbody>
