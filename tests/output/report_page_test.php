@@ -1192,7 +1192,9 @@ final class report_page_test extends \advanced_testcase {
         $raw = ['available' => true, 'suppressed' => false, 'population' => 20, 'timezone' => 'UTC', 'mode' => 'date',
             'grid' => $grid];
         $trend = ['available' => true, 'suppressed' => false, 'population' => 20, 'days' => [
-            ['date' => '2026-11-02', 'count' => 14], ['date' => '2026-11-03', 'count' => 9], ['date' => '2026-11-09', 'count' => 12],
+            ['date' => '2026-11-02', 'count' => 14],
+            ['date' => '2026-11-03', 'count' => 9],
+            ['date' => '2026-11-09', 'count' => 12],
         ]];
         return [$raw, $trend];
     }

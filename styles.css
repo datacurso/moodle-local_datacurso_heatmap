@@ -1554,7 +1554,16 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
     height: .75rem;
     border: 1px solid var(--dchm-border);
     border-radius: .25rem;
-    background: linear-gradient(to right, var(--dchm-seq-1), var(--dchm-seq-2), var(--dchm-seq-3), var(--dchm-seq-4), var(--dchm-seq-5), var(--dchm-seq-6));
+    background:
+        linear-gradient(
+            to right,
+            var(--dchm-seq-1),
+            var(--dchm-seq-2),
+            var(--dchm-seq-3),
+            var(--dchm-seq-4),
+            var(--dchm-seq-5),
+            var(--dchm-seq-6)
+        );
 }
 
 .local-datacurso-heatmap:not([data-calendar-view="date"]) [data-region="calendar-toolbar"] [data-region="legend-bar"] {

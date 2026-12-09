@@ -45,6 +45,8 @@ final class chart_data_test extends \basic_testcase {
     }
 
     /**
+     * A value between zero and the minimum group size is hidden; zero and larger values are kept.
+     *
      * @dataProvider floor_provider
      * @param int|float $value Value.
      * @param int $floor Minimum group size.
