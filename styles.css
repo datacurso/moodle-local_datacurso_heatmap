@@ -1611,7 +1611,7 @@ body:not(.jsenabled) .local-datacurso-heatmap [data-region="calendar-view-date"]
 }
 
 .local-datacurso-heatmap-calendar-week .local-datacurso-heatmap-chartcard-chart {
-    height: 170px;
+    height: 150px;
 }
 
 .local-datacurso-heatmap-chartcard-table {
@@ -1628,7 +1628,7 @@ body:not(.jsenabled) .local-datacurso-heatmap [data-region="calendar-view-date"]
 }
 
 .local-datacurso-heatmap-calendar-bars .local-datacurso-heatmap-chartcard-chart {
-    height: 96px;
+    height: 90px;
 }
 
 @media (max-width: 575.98px) {

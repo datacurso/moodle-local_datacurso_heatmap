@@ -69,28 +69,24 @@ const hatch = theme => ({
 });
 
 /**
- * Whether a tooltip entry has no value because it was hidden for privacy.
+ * Tooltip of a bar chart: the label and the figure of the bar under the pointer, or only the no-data text
+ * when its figure is hidden (the hatched placeholder bar never shows its height).
  *
- * @param {Object} entry Tooltip entry.
- * @return {boolean} True when hidden.
- */
-const isHidden = entry => entry.value === null || entry.value === undefined || Boolean(entry.data && entry.data.hidden);
-
-/**
- * Tooltip of the charts that read along an axis: the label, then each series with its value or the
- * no-data text.
- *
- * @param {string} hiddenlabel The no-data text.
+ * @param {Object} config Chart figures.
  * @return {Object} Tooltip option.
  */
-const axisTooltip = hiddenlabel => ({
+const barTooltip = config => ({
     trigger: 'axis',
     formatter: entries => {
         const list = Array.isArray(entries) ? entries : [entries];
-        const lines = list
-            .filter(entry => entry.seriesName)
-            .map(entry => `${entry.marker || ''} ${entry.seriesName}: ${isHidden(entry) ? hiddenlabel : entry.value}`);
-        return [list.length ? list[0].axisValueLabel : '', ...lines].join('<br>');
+        const entry = list[0];
+        if (!entry) {
+            return '';
+        }
+        if (config.values[entry.dataIndex] === null) {
+            return `${entry.axisValueLabel}: ${config.hiddenlabel}`;
+        }
+        return `${entry.axisValueLabel}<br>${entry.marker || ''} ${entry.seriesName}: ${entry.value}`;
     },
 });
 
@@ -101,53 +97,66 @@ const axisTooltip = hiddenlabel => ({
  * @param {Object} theme Colours.
  * @return {Object} Option.
  */
-const heatmap = (config, theme) => Object.assign(base(theme), {
-    grid: {left: 4, right: 8, top: 4, bottom: 2, containLabel: true},
-    tooltip: {
-        position: 'top',
-        formatter: entry => {
-            const [hour, row, value] = entry.value;
-            const where = `${config.ylabels[row]} ${config.xlabels[hour]}:00`;
-            return isHidden({value, data: entry.data}) || value === '-'
-                ? `${where}: ${config.hiddenlabel}`
-                : `${where}: ${value} ${config.unit}`;
+const heatmap = (config, theme) => {
+    const shown = config.cells.filter(cell => cell[2] !== null);
+    const hidden = config.cells.filter(cell => cell[2] === null).map(cell => [cell[0], cell[1], 0]);
+    return Object.assign(base(theme), {
+        grid: {left: 4, right: 8, top: 4, bottom: 2, containLabel: true},
+        tooltip: {
+            position: 'top',
+            formatter: entry => {
+                const [hour, row, value] = entry.value;
+                const where = `${config.ylabels[row]} ${config.xlabels[hour]}:00`;
+                return entry.seriesIndex === 1 ? `${where}: ${config.hiddenlabel}` : `${where}: ${value} ${config.unit}`;
+            },
         },
-    },
-    xAxis: Object.assign({type: 'category', data: config.xlabels, splitArea: {show: false}}, axisStyle(theme),
-        {axisLabel: {color: theme.muted, interval: 1}}),
-    yAxis: Object.assign({type: 'category', inverse: true, data: config.ylabels}, axisStyle(theme)),
-    visualMap: {
-        show: false, type: 'continuous', min: 0, max: Math.max(1, config.max), inRange: {color: theme.seq},
-    },
-    series: [{
-        type: 'heatmap', name: config.name,
-        data: config.cells.map(cell => (cell[2] === null
-            ? {value: [cell[0], cell[1], '-'], hidden: true, itemStyle: {color: theme.surface, decal: hatch(theme)}}
-            : cell)),
-        itemStyle: {borderColor: theme.surface, borderWidth: 1},
-        emphasis: {itemStyle: {borderColor: theme.text, borderWidth: 1}},
-    }],
-});
+        xAxis: Object.assign({type: 'category', data: config.xlabels, splitArea: {show: false}}, axisStyle(theme),
+            {axisLabel: {color: theme.muted, interval: 1}}),
+        yAxis: Object.assign({type: 'category', inverse: true, data: config.ylabels}, axisStyle(theme)),
+        visualMap: {
+            show: false, type: 'continuous', min: 0, max: Math.max(1, config.max), seriesIndex: [0],
+            inRange: {color: theme.seq},
+        },
+        series: [
+            {
+                type: 'heatmap', name: config.name, data: shown,
+                itemStyle: {borderColor: theme.surface, borderWidth: 1},
+                emphasis: {itemStyle: {borderColor: theme.text, borderWidth: 1}},
+            },
+            {
+                type: 'heatmap', name: config.hiddenlabel, data: hidden,
+                itemStyle: {color: theme.surface, borderColor: theme.surface, borderWidth: 1, decal: hatch(theme)},
+                emphasis: {itemStyle: {borderColor: theme.text, borderWidth: 1}},
+            },
+        ],
+    });
+};
 
 /**
- * Bars of one series, by weekday or by hour. A bar without a figure is a hatched stub.
+ * Bars of one series, by weekday or by hour. A bar without a figure is a hatched placeholder.
  *
  * @param {Object} config Chart figures.
  * @param {Object} theme Colours.
  * @return {Object} Option.
  */
-const bar = (config, theme) => Object.assign(base(theme), {
-    tooltip: axisTooltip(config.hiddenlabel),
-    xAxis: Object.assign({type: 'category', data: config.labels}, axisStyle(theme),
-        {axisLabel: {color: theme.muted, interval: config.labels.length > 7 ? 2 : 0}}),
-    yAxis: Object.assign({type: 'value', minInterval: 1}, axisStyle(theme)),
-    series: [{
-        name: config.name, type: 'bar', barMaxWidth: 30, itemStyle: {color: theme.accent},
-        data: config.values.map(value => (value === null
-            ? {value: 0, hidden: true, itemStyle: {color: theme.surface, borderColor: theme.border, decal: hatch(theme)}}
-            : value)),
-    }],
-});
+const bar = (config, theme) => {
+    // A hidden bar is a hatched placeholder, a tenth of the tallest bar, behind the same slot.
+    const tallest = Math.max(1, ...config.values.filter(value => value !== null));
+    return Object.assign(base(theme), {
+        tooltip: barTooltip(config),
+        xAxis: Object.assign({type: 'category', data: config.labels}, axisStyle(theme),
+            {axisLabel: {color: theme.muted, interval: config.labels.length > 7 ? 2 : 0}}),
+        yAxis: Object.assign({type: 'value', minInterval: 1}, axisStyle(theme)),
+        series: [
+            {name: config.name, type: 'bar', barMaxWidth: 30, itemStyle: {color: theme.accent}, data: config.values},
+            {
+                name: config.hiddenlabel, type: 'bar', barMaxWidth: 30, barGap: '-100%',
+                itemStyle: {color: theme.surface, borderColor: theme.border, borderWidth: 1, decal: hatch(theme)},
+                data: config.values.map(value => (value === null ? tallest / 10 : null)),
+            },
+        ],
+    });
+};
 
 const BUILDERS = {heatmap, bar};
 

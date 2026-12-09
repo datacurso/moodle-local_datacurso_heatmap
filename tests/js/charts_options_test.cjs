@@ -33,22 +33,22 @@ test('heatmap: a single-hue sequential scale from zero to the maximum, no legend
     assert.equal(option.legend, undefined);
 });
 
-test('heatmap: a cell without a figure is drawn hatched and carries no number', () => {
+test('heatmap: a cell without a figure is a hatched cell of its own series, with no number', () => {
     const option = buildOption(heatmap, theme);
-    const data = option.series[0].data;
-    assert.deepEqual(data[0], [0, 0, 4.5]);
-    assert.deepEqual(data[2], [0, 1, 0]);
-    const hidden = data[3];
-    assert.equal(hidden.hidden, true);
-    assert.equal(hidden.value[2], '-');
+    assert.equal(option.series.length, 2);
+    assert.deepEqual(option.series[0].data, [[0, 0, 4.5], [1, 0, 9], [0, 1, 0]]);
+    const hidden = option.series[1];
+    assert.equal(hidden.type, 'heatmap');
+    assert.deepEqual(JSON.parse(JSON.stringify(hidden.data)), [[1, 1, 0]]);
     assert.ok(hidden.itemStyle.decal, 'a hatching pattern');
     assert.equal(hidden.itemStyle.color, theme.surface);
+    assert.deepEqual(JSON.parse(JSON.stringify(option.visualMap.seriesIndex)), [0], 'the scale colours only the figures');
 });
 
 test('heatmap: the tooltip names the day, the hour and the figure, or the no-data text', () => {
     const {formatter} = buildOption(heatmap, theme).tooltip;
-    assert.match(formatter({value: [1, 0, 9]}), /Mon 01:00.*9/);
-    const hidden = formatter({value: [1, 1, '-'], data: {hidden: true}});
+    assert.match(formatter({seriesIndex: 0, value: [1, 0, 9]}), /Mon 01:00.*9/);
+    const hidden = formatter({seriesIndex: 1, value: [1, 1, 0]});
     assert.match(hidden, /Tue 01:00/);
     assert.match(hidden, /No data/);
     assert.doesNotMatch(hidden, /\d+ active/);
@@ -58,28 +58,32 @@ test('heatmap: a maximum of zero still gives a valid scale', () => {
     assert.equal(buildOption({...heatmap, max: 0}, theme).visualMap.max, 1);
 });
 
-test('bar: weekday or hour bars in the accent colour; a hidden bar is hatched and labelled in the tooltip', () => {
+test('bar: bars in the accent colour; a bar without a figure is a hatched placeholder named No data', () => {
     const option = buildOption({
         kind: 'bar', hiddenlabel: 'No data', name: 'Average active students',
         labels: ['Mon', 'Tue'], values: [8, null],
     }, theme);
     assert.equal(option.series[0].type, 'bar');
     assert.equal(option.series[0].name, 'Average active students');
-    assert.equal(option.series[0].data[0], 8);
-    const hidden = option.series[0].data[1];
-    assert.equal(hidden.value, 0);
-    assert.equal(hidden.hidden, true);
-    assert.ok(hidden.itemStyle.decal);
+    assert.deepEqual(option.series[0].data, [8, null]);
     assert.equal(option.series[0].itemStyle.color, theme.accent);
-    const text = option.tooltip.formatter([{axisValueLabel: 'Tue', marker: '', seriesName: 'Average active students', value: 0, data: hidden}]);
-    assert.match(text, /No data/);
+    const hidden = option.series[1];
+    assert.equal(hidden.name, 'No data');
+    assert.equal(hidden.data[0], null);
+    assert.ok(hidden.data[1] > 0, 'a stub tall enough to see');
+    assert.ok(hidden.itemStyle.decal);
 });
 
-test('bar: a bar with a figure shows it in the tooltip', () => {
-    const option = buildOption({kind: 'bar', hiddenlabel: 'No data', name: 'Students', labels: ['Mon'], values: [8]}, theme);
-    const text = option.tooltip.formatter([{axisValueLabel: 'Mon', marker: '', seriesName: 'Students', value: 8, data: 8}]);
-    assert.match(text, /Mon/);
-    assert.match(text, /Students: 8/);
+test('bar: the tooltip shows the figure, or only the no-data text for a hidden bar', () => {
+    const option = buildOption({
+        kind: 'bar', hiddenlabel: 'No data', name: 'Students', labels: ['Mon', 'Tue'], values: [8, null],
+    }, theme);
+    const shown = option.tooltip.formatter([{dataIndex: 0, axisValueLabel: 'Mon', marker: '', seriesName: 'Students', value: 8}]);
+    assert.match(shown, /Mon/);
+    assert.match(shown, /Students: 8/);
+    const hidden = option.tooltip.formatter([{dataIndex: 1, axisValueLabel: 'Tue', marker: '', seriesName: 'No data', value: 2}]);
+    assert.match(hidden, /Tue: No data/);
+    assert.doesNotMatch(hidden, /\b2\b/, 'the stub height is never shown');
 });
 
 test('every chart animates unless the reader asks for reduced motion and describes itself to screen readers', () => {
