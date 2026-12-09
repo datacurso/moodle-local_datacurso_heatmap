@@ -59,6 +59,7 @@ final class external_capability_guard_test extends \advanced_testcase {
      * @param string $name Function class file name.
      * @param string $capability Expected capability expression.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('functions_provider')]
     public function test_the_function_requires_its_capability_after_validate_context(string $name, string $capability): void {
         $source = file_get_contents(__DIR__ . "/../../classes/external/$name.php");
         $validate = strpos($source, 'self::validate_context(');
