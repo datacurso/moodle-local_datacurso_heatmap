@@ -158,7 +158,8 @@ test('donut: the validated palette, direct labels with the percentage, hidden sl
     assert.equal(series.data[0].itemStyle.color, theme.categorical[0]);
     assert.equal(series.data[2].itemStyle.color, theme.categorical[2]);
     assert.equal(series.label.show, true);
-    assert.equal(series.label.formatter, '{b} {d} %');
+    assert.equal(series.label.formatter, '{d} %');
+    assert.equal(series.label.overflow, 'none');
 });
 
 test('donut: the tooltip says no data for a hidden slice and the figure otherwise', () => {
@@ -200,4 +201,17 @@ test('hbar: a hidden row is a hatched placeholder of its own series that never s
     const text = option.tooltip.formatter([{axisValueLabel: 'Quiz', seriesName: 'No data', value: 10, marker: ''}]);
     assert.match(text, /Quiz: No data/);
     assert.doesNotMatch(text, /10/);
+});
+
+const hostile = '<img src=x onerror=alert(1)>';
+
+test('tooltips never print an activity name as HTML', () => {
+    const rank = buildOption({...ranking, items: [{name: hostile, value: 50, tone: 'high'}]}, theme);
+    const text = rank.tooltip.formatter([{axisValueLabel: hostile, seriesName: 'Most visited', value: 50, marker: ''}]);
+    assert.doesNotMatch(text, /<img/);
+    assert.match(text, /&lt;img/);
+    const ring = buildOption({...donut, items: [{name: hostile, value: 3}]}, theme);
+    assert.doesNotMatch(ring.tooltip.formatter({name: hostile, value: 3, marker: ''}), /<img/);
+    const hiddenrow = rank.tooltip.formatter([{axisValueLabel: hostile, seriesName: 'No data', value: 10, marker: ''}]);
+    assert.doesNotMatch(hiddenrow, /<img/);
 });

@@ -28,6 +28,19 @@
 const ANIMATION_MS = 800;
 
 /**
+ * Text safe to put in a tooltip, which ECharts prints as HTML: activity names come from teachers.
+ *
+ * @param {*} value Text.
+ * @return {string} The text with its markup characters escaped.
+ */
+const escapeHtml = value => String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/**
  * Options every chart shares: animation, an automatic description for screen readers and the
  * colours of the theme in use (light or dark).
  *
@@ -84,9 +97,9 @@ const barTooltip = config => ({
             return '';
         }
         if (config.values[entry.dataIndex] === null) {
-            return `${entry.axisValueLabel}: ${config.hiddenlabel}`;
+            return `${escapeHtml(entry.axisValueLabel)}: ${config.hiddenlabel}`;
         }
-        return `${entry.axisValueLabel}<br>${entry.marker || ''} ${entry.seriesName}: ${entry.value}`;
+        return `${escapeHtml(entry.axisValueLabel)}<br>${entry.marker || ''} ${entry.seriesName}: ${entry.value}`;
     },
 });
 
@@ -180,7 +193,7 @@ const line = (config, theme, mode) => {
                     const none = entry.value === null || entry.value === undefined;
                     return `${entry.marker || ''} ${entry.seriesName}: ${none ? config.hiddenlabel : entry.value}`;
                 });
-                return [list.length ? list[0].axisValueLabel : '', ...rows].join('<br>');
+                return [list.length ? escapeHtml(list[0].axisValueLabel) : '', ...rows].join('<br>');
             },
         },
         xAxis: Object.assign({type: 'category', boundaryGap: false, data: data.labels}, axisStyle(theme)),
@@ -199,8 +212,8 @@ const line = (config, theme, mode) => {
 };
 
 /**
- * Participation by type of activity: a ring with the name and percentage written beside each slice
- * and a legend that switches slices off. A hidden type stays in the legend only.
+ * Participation by type of activity: a ring with the percentage written beside each slice and a
+ * legend with the names that switches slices off. A hidden type stays in the legend only.
  *
  * @param {Object} config Chart figures: items {name, value|null} and the no-data text.
  * @param {Object} theme Colours.
@@ -214,11 +227,14 @@ const donut = (config, theme) => {
             data: config.items.map(item => item.name)},
         tooltip: {
             trigger: 'item',
-            formatter: entry => `${entry.marker || ''} ${entry.name}: ${hidden.has(entry.name) ? config.hiddenlabel : entry.value}`,
+            formatter: entry => {
+                const figure = hidden.has(entry.name) ? config.hiddenlabel : entry.value;
+                return `${entry.marker || ''} ${escapeHtml(entry.name)}: ${figure}`;
+            },
         },
         series: [{
             type: 'pie', radius: ['48%', '70%'], center: ['50%', '45%'], avoidLabelOverlap: true,
-            label: {show: true, formatter: '{b} {d} %', color: theme.text, fontSize: 11},
+            label: {show: true, formatter: '{d} %', color: theme.text, fontSize: 11, overflow: 'none'},
             labelLine: {show: true, lineStyle: {color: theme.border}},
             itemStyle: {borderColor: theme.surface, borderWidth: 2},
             data: config.items.map((item, index) => ({
@@ -260,9 +276,10 @@ const hbar = (config, theme) => {
                     return '';
                 }
                 if (entry.seriesName === config.hiddenlabel) {
-                    return `${entry.axisValueLabel}: ${config.hiddenlabel}`;
+                    return `${escapeHtml(entry.axisValueLabel)}: ${config.hiddenlabel}`;
                 }
-                return `${entry.axisValueLabel}<br>${entry.marker || ''} ${entry.seriesName}: ${entry.value}${unit}`;
+                const label = escapeHtml(entry.axisValueLabel);
+                return `${label}<br>${entry.marker || ''} ${entry.seriesName}: ${entry.value}${unit}`;
             },
         },
         xAxis: Object.assign({type: 'value', min: 0, max: 100}, axisStyle(theme)),
