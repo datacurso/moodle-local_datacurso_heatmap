@@ -235,7 +235,9 @@ const donut = (config, theme) => {
         },
         series: [{
             type: 'pie', radius: ['48%', '70%'], center: ['50%', '45%'], avoidLabelOverlap: true,
-            label: {show: true, formatter: entry => `${Math.round(entry.percent)} %`, color: theme.text, fontSize: 11, overflow: 'none'},
+            label: {
+                show: true, formatter: entry => `${Math.round(entry.percent)} %`, color: theme.text, fontSize: 11, overflow: 'none',
+            },
             labelLine: {show: true, lineStyle: {color: theme.border}},
             itemStyle: {borderColor: theme.surface, borderWidth: 2},
             data: config.items.map((item, index) => Object.assign({
