@@ -1284,4 +1284,75 @@ final class intervention_test extends \advanced_testcase {
         $this->assertTrue(intervention::is_hidden_from_students($course, (int) $hidden->cmid));
         $this->assertTrue(intervention::is_hidden_from_students($course, (int) $insection->cmid));
     }
+
+    /**
+     * Restrictions by date, grade or group, on the activity or on its section, mark the activity as
+     * one whose button count must come from the real recipient list (task 3507).
+     */
+    public function test_has_access_restrictions(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/gradelib.php');
+        [$course, $open] = $this->course_with_students(1);
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $courseitem = \grade_item::fetch_course_item($course->id);
+        $conditions = [
+            'date' => ['type' => 'date', 'd' => '>=', 't' => time() + DAYSECS],
+            'grade' => ['type' => 'grade', 'id' => (int) $courseitem->id, 'min' => 50],
+            'group' => ['type' => 'group', 'id' => (int) $group->id],
+        ];
+        foreach ($conditions as $name => $condition) {
+            $cm = $this->getDataGenerator()->create_module('page', [
+                'course' => $course->id,
+                'availability' => json_encode(['op' => '&', 'c' => [$condition], 'showc' => [true]]),
+            ]);
+            $this->assertTrue(intervention::has_access_restrictions($course, (int) $cm->cmid), $name);
+        }
+        $insection = $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 2]);
+        $DB->set_field('course_sections', 'availability', json_encode([
+            'op' => '&', 'c' => [$conditions['date']], 'showc' => [true],
+        ]), ['course' => $course->id, 'section' => 2]);
+        rebuild_course_cache($course->id, true);
+
+        $this->assertFalse(intervention::has_access_restrictions($course, (int) $open->cmid));
+        $this->assertTrue(intervention::has_access_restrictions($course, (int) $insection->cmid));
+        $this->assertFalse(intervention::has_access_restrictions($course, -1));
+    }
+
+    /**
+     * A group restriction lists only the members of the group, so the count shown for it is the
+     * number of members who have not opened it (task 3507).
+     */
+    public function test_candidates_follow_a_group_restriction(): void {
+        [$course, , $teacher, $students] = $this->course_with_students(3);
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $this->getDataGenerator()->create_group_member(['groupid' => $group->id, 'userid' => $students[0]->id]);
+        $restricted = $this->getDataGenerator()->create_module('page', [
+            'course' => $course->id,
+            'availability' => json_encode([
+                'op' => '&', 'c' => [['type' => 'group', 'id' => (int) $group->id]], 'showc' => [true],
+            ]),
+        ]);
+        $this->setUser($teacher);
+
+        $this->assertSame([(int) $students[0]->id], $this->candidate_ids($course, (int) $restricted->cmid));
+    }
+
+    /**
+     * A grade restriction nobody has reached yet lists nobody (task 3507).
+     */
+    public function test_candidates_follow_a_grade_restriction(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/gradelib.php');
+        [$course, , $teacher] = $this->course_with_students(3);
+        $courseitem = \grade_item::fetch_course_item($course->id);
+        $restricted = $this->getDataGenerator()->create_module('page', [
+            'course' => $course->id,
+            'availability' => json_encode([
+                'op' => '&', 'c' => [['type' => 'grade', 'id' => (int) $courseitem->id, 'min' => 50]], 'showc' => [true],
+            ]),
+        ]);
+        $this->setUser($teacher);
+
+        $this->assertSame([], $this->candidate_ids($course, (int) $restricted->cmid));
+    }
 }

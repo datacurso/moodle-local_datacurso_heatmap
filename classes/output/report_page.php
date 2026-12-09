@@ -1743,8 +1743,14 @@ final class report_page implements \renderable, \templatable {
         // accessible name, so a screen reader still hears who receives it.
         $intervenetext = null;
         $intervenelabel = null;
+        // With access restrictions the count of students who have not opened the activity can be
+        // larger than the students who may see it: the panel asks for the real list instead.
+        $intervenecheck = $showintervene && !$intervenedisabled
+            && intervention::has_access_restrictions($this->course, $cmid);
         if ($intervenedisabled) {
             $intervenetext = get_string('intervention:waitbutton', 'local_datacurso_heatmap', self::short_datetime($nextallowed));
+        } else if ($intervenecheck) {
+            $intervenetext = get_string('intervention:sendbuttonplain', 'local_datacurso_heatmap');
         } else if ($showintervene) {
             $one = $notyet === 1;
             $intervenetext = get_string(
@@ -1889,6 +1895,7 @@ final class report_page implements \renderable, \templatable {
             // Intervention action + history.
             'showintervene' => $showintervene,
             'intervenedisabled' => $intervenedisabled,
+            'intervenecheck' => $intervenecheck,
             'intervenetext' => $intervenetext,
             'intervenelabel' => $intervenelabel,
             'intervenecriterion' => intervention::CRITERION_NOTVIEWED,
