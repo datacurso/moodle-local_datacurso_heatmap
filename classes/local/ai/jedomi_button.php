@@ -47,10 +47,22 @@ final class jedomi_button {
     }
 
     /**
+     * The context templates/askjedomi.mustache reads for a tab: its name (so no element id repeats) and
+     * its suggestion.
+     *
+     * @param string $tabname Tab of the report: summary, map, calendar, compare or findings.
+     * @param string $filters Filters of the tab as shown under them (period, level, group).
+     * @return array{tabname: string, askjedomi: array{prompt: string}}
+     */
+    public static function for_tab(string $tabname, string $filters): array {
+        return ['tabname' => $tabname, 'askjedomi' => ['prompt' => self::prompt($tabname, $filters)]];
+    }
+
+    /**
      * The suggestion of one tab: the administrator's prompt (or the default one), then the tab and
      * the filters the teacher has on screen.
      *
-     * @param string $tabname Tab of the report: map, calendar, compare or findings.
+     * @param string $tabname Tab of the report: summary, map, calendar, compare or findings.
      * @param string $filters Filters of the tab as shown under them (period, level, group).
      * @return string
      */

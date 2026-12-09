@@ -207,13 +207,9 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
 }
 
 // The Summary shows the map's filters; its own Ask Jedomi button asks about the Summary with them.
-$summaryask = null;
-if ($askjedomi && !$filters['map']['noaccess']) {
-    $summaryask = [
-        'tabname' => 'summary',
-        'askjedomi' => ['prompt' => jedomi_button::prompt('summary', (string) $filters['map']['summarytext'])],
-    ];
-}
+$summaryask = ($askjedomi && !$filters['map']['noaccess'])
+    ? jedomi_button::for_tab('summary', (string) $filters['map']['summarytext'])
+    : null;
 
 // Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
 // report_page replaces it with "Datos de hace X" from the oldest snapshot actually served.

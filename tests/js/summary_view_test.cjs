@@ -80,8 +80,7 @@ test('the Summary has its own header: title, subtitle and Ask Jedomi, no downloa
 
 test('view.php gives the Summary its own Ask Jedomi button, with the map filters it shows and a tab name of its own', () => {
     assert.match(view, /'summaryask'\s*=>/);
-    assert.match(view, /jedomi_button::prompt\('summary'/);
-    assert.match(view, /'tabname'\s*=>\s*'summary'/);
+    assert.match(view, /jedomi_button::for_tab\('summary'/);
 });
 
 test('the header and the filters of the Summary show only with the Summary, which borrows the map filters', () => {
