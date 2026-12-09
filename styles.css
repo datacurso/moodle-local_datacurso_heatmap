@@ -1428,6 +1428,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
  * only the ones matching the root's own data-active-tab are shown (tabs.js writes data-active-tab
  * on every switch, see that module's own docblock).
  */
+.local-datacurso-heatmap:not([data-active-tab="summary"]) [data-region="view-header-summary"],
 .local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="view-header-map"],
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="view-header-calendar"],
 .local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="view-header-compare"],
@@ -1436,6 +1437,22 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="filters-panel-calendar"],
 .local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="filters-panel-compare"],
 .local-datacurso-heatmap:not([data-active-tab="findings"]) [data-region="filters-panel-findings"] {
+    display: none;
+}
+
+/*
+ * The Summary has no filters of its own: it shows the course map's panel, without the controls that
+ * only the map uses (the grade level and the metric), and its own title.
+ */
+.local-datacurso-heatmap[data-active-tab="summary"] [data-region="filters-panel-map"] {
+    display: block;
+}
+
+.local-datacurso-heatmap[data-active-tab="summary"] [data-region="cohort-filter-card"] {
+    display: none;
+}
+
+.local-datacurso-heatmap[data-active-tab="summary"] [data-region="metric-filter-card"] {
     display: none;
 }
 
@@ -1643,6 +1660,147 @@ body:not(.jsenabled) .local-datacurso-heatmap [data-region="calendar-view-date"]
 @media (max-width: 575.98px) {
     .local-datacurso-heatmap-calendar-bars {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/*
+ * Task 3453, the Summary tab: five tiles of about 66 px, the quick read on one line, and a first row of
+ * two charts that fits the first screen at 1366 x 768; the ranking and the months come below.
+ */
+.local-datacurso-heatmap-summary {
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-sumkpis {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .5rem;
+    margin: .5rem 0 0;
+    padding: 0;
+}
+
+.local-datacurso-heatmap-sumkpi {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 66px;
+    padding: .3rem .6rem .25rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+    background: var(--dchm-surface);
+}
+
+.local-datacurso-heatmap-sumkpi-label {
+    overflow: hidden;
+    font-size: .72rem;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-sumkpi-line {
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+}
+
+.local-datacurso-heatmap-sumkpi-value {
+    font-size: 1.25rem;
+    line-height: 1.2;
+}
+
+.local-datacurso-heatmap-sumkpi-delta {
+    font-size: .72rem;
+    font-weight: 600;
+}
+
+.local-datacurso-heatmap-sumkpi-tone-good {
+    color: #1a7f37;
+}
+
+.local-datacurso-heatmap-sumkpi-tone-bad {
+    color: #b02a37;
+}
+
+.local-datacurso-heatmap-sumkpi-tone-neutral {
+    color: var(--dchm-text);
+}
+
+.local-datacurso-heatmap-sumkpi-spark {
+    display: block;
+    overflow: visible;
+    width: 100%;
+    height: 14px;
+    color: var(--dchm-accent);
+}
+
+.local-datacurso-heatmap-summary-quickread {
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+    margin: .5rem 0;
+    padding: .3rem .6rem;
+    border-left: 3px solid var(--dchm-accent);
+    background: rgba(15, 108, 191, .06);
+    font-size: .85rem;
+}
+
+.local-datacurso-heatmap-summary-quickread strong {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-summary-quickread-text {
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.local-datacurso-heatmap-summary-quickread-text[data-collapsed="true"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-summary-firstrow {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: .6rem;
+}
+
+.local-datacurso-heatmap-summary-below {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+    margin-top: .6rem;
+}
+
+.local-datacurso-heatmap-summary-firstrow .local-datacurso-heatmap-chartcard-chart {
+    height: 190px;
+}
+
+.local-datacurso-heatmap-summary-below .local-datacurso-heatmap-chartcard-chart {
+    height: 240px;
+}
+
+.local-datacurso-heatmap-chartcard-modes {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 991.98px) {
+    .local-datacurso-heatmap-sumkpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .local-datacurso-heatmap-summary-firstrow,
+    .local-datacurso-heatmap-summary-below {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 575.98px) {
+    .local-datacurso-heatmap-sumkpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 

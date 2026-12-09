@@ -39,6 +39,14 @@
     }
 }}
 <div class="local-datacurso-heatmap-viewheaders">
+    {{! The Summary has no download or Ask Jedomi of its own: both belong to a view's own filters. It shows the
+        course map's filters, and the map header keeps them. }}
+    <div class="local-datacurso-heatmap-viewheader" data-region="view-header-summary">
+        <div class="local-datacurso-heatmap-viewheader-title">
+            <h3 class="h4 mb-0">{{#str}}tab:summary, local_datacurso_heatmap{{/str}}</h3>
+            <p class="small text-muted mb-0">{{#str}}tab:summary:desc, local_datacurso_heatmap{{/str}}</p>
+        </div>
+    </div>
     <div class="local-datacurso-heatmap-viewheader" data-region="view-header-map">
         <div class="local-datacurso-heatmap-viewheader-title">
             <h3 class="h4 mb-0">{{#str}}tab:map, local_datacurso_heatmap{{/str}}</h3>

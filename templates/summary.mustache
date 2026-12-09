@@ -1,0 +1,94 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/summary
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    The Summary tab, the first of the report: five tiles (students contributing, activities visited,
+    average reach, activities not visited and the change against the previous period), each with its
+    figure, the change with an arrow and a small trend; the quick read, one line with a "more" toggle
+    (amd/src/summary.js); the first row of charts (active students and participation by type); and,
+    below, the most and least visited activities and the active students by month. The charts are
+    drawn by amd/src/charts.js. Everything is at course or group level: a selection under the minimum
+    group size shows only a message, and a figure under it reads "No data".
+
+    The context is the summary object of the report page: pending, hasfigures, message, kpis,
+    quickread, active, types, ranking, monthly.
+
+    Example context (json):
+    {
+        "hasfigures": true,
+        "kpis": [{"name": "active", "label": "Contributing students", "value": "21", "hasdelta": true, "delta": "+2",
+            "up": true, "down": false, "tone": "good", "hasspark": true, "spark": [{"path": "M0 16 L100 0"}],
+            "sparkwidth": 100, "sparkheight": 16, "isnumber": true}],
+        "quickread": "From 1 Nov to 30 Nov: 21 active students.",
+        "active": {"id": "dchm-sum-active", "title": "Active students", "config": "{}", "showlabel": "View as table",
+            "hidelabel": "View as chart", "cornerlabel": "Date", "tables": []},
+        "types": {"id": "dchm-sum-types", "title": "Participation by type", "config": "{}", "showlabel": "View as table",
+            "hidelabel": "View as chart", "cornerlabel": "Type", "tables": []},
+        "ranking": {"id": "dchm-sum-ranking", "title": "Most and least visited", "config": "{}", "showlabel": "View as table",
+            "hidelabel": "View as chart", "cornerlabel": "Activity", "tables": []},
+        "monthly": {"id": "dchm-sum-monthly", "title": "Active students by month", "config": "{}", "showlabel": "View as table",
+            "hidelabel": "View as chart", "cornerlabel": "Month", "tables": []}
+    }
+}}
+<div class="local-datacurso-heatmap-summary" data-region="summary">
+    {{#pending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/pending}}
+    {{^pending}}
+        {{^hasfigures}}
+            <p class="alert alert-info" role="status" data-region="summary-message">{{message}}</p>
+        {{/hasfigures}}
+        {{#hasfigures}}
+            <ul class="local-datacurso-heatmap-sumkpis list-unstyled" data-region="summary-kpis">
+                {{#kpis}}
+                    <li class="local-datacurso-heatmap-sumkpi" data-kpi="{{name}}">
+                        <span class="local-datacurso-heatmap-sumkpi-label small text-muted">{{label}}</span>
+                        <span class="local-datacurso-heatmap-sumkpi-line">
+                            <strong class="local-datacurso-heatmap-sumkpi-value{{#isnumber}}{{^hasdelta}} local-datacurso-heatmap-sumkpi-tone-{{tone}}{{/hasdelta}}{{/isnumber}}">{{value}}</strong>
+                            {{#hasdelta}}
+                                <span class="local-datacurso-heatmap-sumkpi-delta local-datacurso-heatmap-sumkpi-tone-{{tone}}">{{#up}}<span aria-hidden="true">&#9650;</span>{{/up}}{{#down}}<span aria-hidden="true">&#9660;</span>{{/down}} {{delta}}</span>
+                            {{/hasdelta}}
+                        </span>
+                        {{#hasspark}}
+                            <svg class="local-datacurso-heatmap-sumkpi-spark" viewBox="0 0 {{sparkwidth}} {{sparkheight}}" preserveAspectRatio="none"
+                                aria-hidden="true" focusable="false">{{#spark}}<path d="{{path}}" fill="none" stroke="currentColor" stroke-width="1.5"
+                                stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>{{/spark}}</svg>
+                        {{/hasspark}}
+                    </li>
+                {{/kpis}}
+            </ul>
+
+            <p class="local-datacurso-heatmap-summary-quickread" data-region="summary-quickread">
+                <strong>{{#str}}summary:quickread:label, local_datacurso_heatmap{{/str}}</strong>
+                <span class="local-datacurso-heatmap-summary-quickread-text" data-region="quickread-text">{{quickread}}</span>
+                <button type="button" class="btn btn-link btn-sm p-0" data-action="quickread-toggle" aria-expanded="false" hidden
+                    data-label-more="{{#str}}summary:quickread:more, local_datacurso_heatmap{{/str}}"
+                    data-label-less="{{#str}}summary:quickread:less, local_datacurso_heatmap{{/str}}">{{#str}}summary:quickread:more, local_datacurso_heatmap{{/str}}</button>
+            </p>
+
+            <div class="local-datacurso-heatmap-summary-firstrow" data-region="summary-firstrow">
+                {{#active}}{{> local_datacurso_heatmap/summary_chart}}{{/active}}
+                {{#types}}{{> local_datacurso_heatmap/summary_chart}}{{/types}}
+            </div>
+            <div class="local-datacurso-heatmap-summary-below" data-region="summary-below">
+                {{#ranking}}{{> local_datacurso_heatmap/summary_chart}}{{/ranking}}
+                {{#monthly}}{{> local_datacurso_heatmap/summary_chart}}{{/monthly}}
+            </div>
+        {{/hasfigures}}
+    {{/pending}}
+</div>

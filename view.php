@@ -297,6 +297,7 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/compare', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/calendar', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/calendar_view', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/charts', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/summary', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/tabs', 'init');
 if ($askjedomi) {
     $PAGE->requires->js_call_amd('local_datacurso_heatmap/ask_jedomi', 'init');

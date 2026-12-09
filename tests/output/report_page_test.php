@@ -1243,6 +1243,65 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * The Summary tab shares the map's period and group: its context is built from them, and a course
+     * with too few students gets only a message, never a figure.
+     */
+    public function test_the_summary_is_built_for_the_map_period_and_hides_everything_under_the_minimum(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course(['startdate' => time() - 30 * DAYSECS]);
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Page A']);
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $extra = $this->base_extra(time() - 7 * DAYSECS, time());
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->get_renderer());
+        $this->assertArrayHasKey('summary', $context);
+        $this->assertFalse($context['summary']['hasfigures']);
+        $this->assertNotSame('', $context['summary']['message']);
+        $this->assertArrayNotHasKey('kpis', $context['summary']);
+    }
+
+    /**
+     * With enough students the Summary has its five tiles and four charts.
+     */
+    public function test_the_summary_has_its_tiles_and_charts_with_enough_students(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course(['startdate' => time() - 30 * DAYSECS]);
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Page A']);
+        for ($i = 0; $i < 6; $i++) {
+            $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        $extra = $this->base_extra(time() - 7 * DAYSECS, time());
+
+        $summary = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->export_for_template($this->get_renderer())['summary'];
+        $this->assertTrue($summary['hasfigures']);
+        $this->assertCount(5, $summary['kpis']);
+        foreach (['active', 'types', 'ranking', 'monthly'] as $card) {
+            $this->assertNotEmpty($summary[$card]['config']);
+        }
+    }
+
+    /**
+     * A teacher without a group builds nothing for the Summary, like the map.
+     */
+    public function test_the_summary_of_a_viewer_without_group_access_fetches_nothing(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $extra = $this->base_extra(time() - 7 * DAYSECS, time());
+        $extra['mapnoaccess'] = true;
+
+        $summary = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->export_for_template($this->get_renderer())['summary'];
+        $this->assertFalse($summary['hasfigures']);
+        $this->assertSame(get_string('groupnoaccess', 'local_datacurso_heatmap'), $summary['message']);
+    }
+
+    /**
      * A suppressed (below k-anonymity) trend never renders a chart, even with days available.
      *
      * Case: MDL-INT-021.

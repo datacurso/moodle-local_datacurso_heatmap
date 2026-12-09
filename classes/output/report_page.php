@@ -16,6 +16,7 @@
 
 namespace local_datacurso_heatmap\output;
 
+use local_datacurso_heatmap\local\charts\summary;
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\cohorts;
 use local_datacurso_heatmap\local\heat_scale;
@@ -119,6 +120,8 @@ final class report_page implements \renderable, \templatable {
      */
     public function export_for_template(\renderer_base $output): array {
         $context = $this->map_context($output);
+        // The Summary, the first tab, reads the map's own period and group.
+        $context['summary'] = $this->summary_context();
         $context += $this->findings_context(
             $this->extra['rawfindings'] ?? [],
             $this->extra['rawtrendfindings'] ?? [],
@@ -199,6 +202,33 @@ final class report_page implements \renderable, \templatable {
         // unlike calendar.mustache above. map_context() already returned its own `mapfilters`
         // (with `exportdisabled`), which wins over $extra's copy.
         return $context + $this->extra;
+    }
+
+    /**
+     * The Summary tab's context: five figures with their change and four charts, for the period and the
+     * group of the course map (the Summary has no filters of its own). A viewer without access to any
+     * group fetches nothing; a view that is still being prepared shows the "Calculating" block; a
+     * selection under the minimum group size shows only a message.
+     *
+     * @return array For templates/summary.mustache.
+     */
+    private function summary_context(): array {
+        if (!empty($this->extra['mapnoaccess'])) {
+            return ['hasfigures' => false, 'pending' => null, 'message' => get_string('groupnoaccess', 'local_datacurso_heatmap')];
+        }
+        try {
+            $summary = summary::build($this->course, (int) $this->extra['start'], (int) $this->extra['end'], $this->groupid);
+        } catch (snapshot_pending $exception) {
+            return [
+                'hasfigures' => false, 'message' => '',
+                'pending' => summary_cards::pending_context(
+                    $exception->keys,
+                    $this->groupid,
+                    (int) ($this->extra['pendingsince'] ?? time())
+                ),
+            ];
+        }
+        return summary_cards::context($summary) + ['pending' => null];
     }
 
     /**
