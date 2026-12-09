@@ -1,6 +1,7 @@
-/* Unit tests for the per-activity detail panel (richer content in
-   an accessible overlay drawer -- focus trap, return-focus-on-close, backdrop click closes;
-   metric-card grid, notyet callout, cohort bars, trend arrow). */
+/* Unit tests for the per-activity detail panel (richer content in a side panel that is not
+   modal: no backdrop, no focus trap, the page keeps working behind it; a click outside or Escape
+   closes it, switching cell updates it in place, focus returns to the cell on Escape or the
+   close button; metric-card grid, notyet callout, cohort bars, trend arrow). */
 'use strict';
 // Cases: MDL-UNIT-028.
 
@@ -28,6 +29,17 @@ function classListStub() {
         },
         contains(name) { return classes.has(name); },
     };
+}
+
+/**
+ * A click target stub: `closest(selector)` answers truthy when the selector names one of the
+ * given kinds (a data-region value or a class), like an element inside such an ancestor.
+ *
+ * @param {string[]} kinds The ancestors the target sits inside.
+ * @return {Object} The stub.
+ */
+function elementStub(kinds) {
+    return {closest: selector => (kinds.some(kind => selector.includes(kind)) ? {} : null)};
 }
 
 /** A minimal innerHTML-settable container that also tracks appended child elements/styles. */
@@ -64,7 +76,7 @@ function fixture() {
     const panelListeners = {};
     const closeListeners = {};
     const closeIconListeners = {};
-    const backdropListeners = {};
+    const documentListeners = {};
     // Declared before any element so each element's focus() can set document.activeElement,
     // mirroring how a real DOM tracks focus (the panel.js Tab-trap logic reads it back).
     // eslint-disable-next-line prefer-const
@@ -95,7 +107,11 @@ function fixture() {
             ],
         }),
     };
-    const title = {textContent: ''};
+    const title = {
+        textContent: '',
+        focused: false,
+        focus() { this.focused = true; document.activeElement = this; },
+    };
     const icon = {hidden: true, src: ''};
     const cards = listContainer();
     const callout = {hidden: true, textContent: ''};
@@ -139,11 +155,6 @@ function fixture() {
         focused: false,
         addEventListener(name, fn) { closeIconListeners[name] = [...(closeIconListeners[name] || []), fn]; },
         focus() { this.focused = true; document.activeElement = this; },
-    };
-    const backdrop = {
-        hidden: true,
-        classList: classListStub(),
-        addEventListener(name, fn) { backdropListeners[name] = [...(backdropListeners[name] || []), fn]; },
     };
     const panel = {
         hidden: true,
@@ -224,9 +235,6 @@ function fixture() {
             if (selector.includes('dchm-data')) {
                 return island;
             }
-            if (selector.includes('detail-backdrop')) {
-                return backdrop;
-            }
             if (selector.includes('detail-panel')) {
                 return panel;
             }
@@ -236,14 +244,15 @@ function fixture() {
     document = {
         activeElement: triggerbutton,
         body: {classList: classListStub()},
+        addEventListener(name, fn) { documentListeners[name] = [...(documentListeners[name] || []), fn]; },
         querySelector(selector) { assert.equal(selector, '[data-region="datacurso-heatmap-report"]'); return root; },
         createElement(tag) { return styledElement(tag); },
     };
     return {
         root, panel, title, icon, cards, callout, cohortsection, cohortbody, trendsection, trendbody,
-        findingssection, findingslist, chapterssection, chapterslist, lastfocusable, closeiconbutton, backdrop,
+        findingssection, findingslist, chapterssection, chapterslist, lastfocusable, closeiconbutton,
         contextline, sectionlabel, activitylink,
-        closeListeners, closeIconListeners, panelListeners, backdropListeners, document, triggerbutton,
+        closeListeners, closeIconListeners, panelListeners, documentListeners, document, triggerbutton,
         intervenesection, intervenebutton, intervenehistory, interveneListeners,
     };
 }
@@ -324,10 +333,9 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(trendbody._children[0].className, 'text-danger font-weight-bold fw-bold mr-1 me-1');
     });
 
-    test(`${implementation}: panel and backdrop stay hidden until a dchm:select event arrives`, async() => {
-        const {panel, backdrop} = await run();
+    test(`${implementation}: the panel stays hidden until a dchm:select event arrives`, async() => {
+        const {panel} = await run();
         assert.equal(panel.hidden, true);
-        assert.equal(backdrop.hidden, true);
     });
 
     test(`${implementation}: a dchm:select event opens the panel with the cm's name and a metric-card grid`, async() => {
@@ -378,10 +386,9 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(cards._children[2].textContent, 'Profundidad de scrollSin datos de scroll para esta actividad.');
     });
 
-    test(`${implementation}: opening also shows the backdrop and the open visual class`, async() => {
-        const {root, panel, backdrop} = await run();
+    test(`${implementation}: opening shows the open visual class`, async() => {
+        const {root, panel} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
-        assert.equal(backdrop.hidden, false);
         assert.equal(panel.classList.contains('local-datacurso-heatmap-detail-open'), true);
     });
 
@@ -573,34 +580,89 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(chapterssection.hidden, true);
     });
 
-    test(`${implementation}: opening moves focus into the panel and remembers the trigger`, async() => {
-        const {root, closeiconbutton} = await run();
+    test(`${implementation}: opening moves focus to the panel heading, not to a control`, async() => {
+        const {root, title, closeiconbutton} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
-        assert.equal(closeiconbutton.focused, true);
+        assert.equal(title.focused, true);
+        assert.equal(closeiconbutton.focused, false);
     });
 
-    test(`${implementation}: the close icon button hides the panel, backdrop and returns focus to the trigger`, async() => {
-        const {root, panel, backdrop, closeIconListeners, triggerbutton} = await run();
+    test(`${implementation}: the close icon button hides the panel and returns focus to the trigger`, async() => {
+        const {root, panel, closeIconListeners, triggerbutton} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         closeIconListeners.click.forEach(fn => fn());
         assert.equal(panel.hidden, true);
-        assert.equal(backdrop.hidden, true);
         assert.equal(triggerbutton.focused, true, 'focus must return to whatever had it before the panel opened');
     });
 
-    test(`${implementation}: clicking the backdrop closes the panel`, async() => {
-        const {root, panel, backdropListeners} = await run();
+    test(`${implementation}: a click on the map background or anywhere outside the panel closes it`, async() => {
+        const {root, panel, documentListeners, triggerbutton} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
-        backdropListeners.click.forEach(fn => fn());
+        documentListeners.click.forEach(fn => fn({target: elementStub([])}));
+        assert.equal(panel.hidden, true);
+        assert.equal(triggerbutton.focused, false, 'a click elsewhere keeps the focus where the user put it');
+    });
+
+    test(`${implementation}: clicks inside the panel, on a cell, a finding button, a compare row or a dialog keep it open`, async() => {
+        const {root, panel, documentListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        for (const kind of ['detail-panel', 'map-cm', 'finding-button', 'compare-row', 'modal', 'modal-backdrop']) {
+            documentListeners.click.forEach(fn => fn({target: elementStub([kind])}));
+            assert.equal(panel.hidden, false, `a click on ${kind} must not close the panel`);
+        }
+    });
+
+    test(`${implementation}: a click while the panel is closed does nothing`, async() => {
+        const {panel, documentListeners} = await run();
+        assert.doesNotThrow(() => documentListeners.click.forEach(fn => fn({target: elementStub([])})));
         assert.equal(panel.hidden, true);
     });
 
-    test(`${implementation}: Escape inside the panel closes it`, async() => {
-        const {root, panel, panelListeners} = await run();
+    test(`${implementation}: selecting another cell with the panel open updates it in place`, async() => {
+        const {root, panel, title, documentListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        const hiddenvalues = [];
+        const track = Object.getOwnPropertyDescriptor(panel, 'hidden');
+        let hidden = panel.hidden;
+        Object.defineProperty(panel, 'hidden', {
+            get() { return hidden; },
+            set(value) { hiddenvalues.push(value); hidden = value; },
+        });
+        // The click on the second cell reaches the document listener first (kept open), then selects.
+        documentListeners.click.forEach(fn => fn({target: elementStub(['map-cm'])}));
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {}}}});
+        assert.equal(title.textContent, 'Page 2');
+        assert.equal(panel.hidden, false);
+        assert.equal(hiddenvalues.includes(true), false, 'the panel must never be hidden in between (no flicker)');
+        assert.ok(track);
+    });
+
+    test(`${implementation}: switching cell keeps the focus where it is and Escape returns to the latest cell`, async() => {
+        const {root, title, document, documentListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        const secondcell = {focused: false, focus() { this.focused = true; document.activeElement = this; }};
+        secondcell.focus();
+        title.focused = false;
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {}}}});
+        assert.equal(title.focused, false, 'focus moves to the heading only when the panel opens');
+        secondcell.focused = false;
+        documentListeners.keydown.forEach(fn => fn({key: 'Escape'}));
+        assert.equal(secondcell.focused, true);
+    });
+
+    test(`${implementation}: Escape closes the panel wherever the focus is (also on the map)`, async() => {
+        const {root, panel, documentListeners} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(panel.hidden, false);
-        panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
+        documentListeners.keydown.forEach(fn => fn({key: 'Escape'}));
         assert.equal(panel.hidden, true);
+    });
+
+    test(`${implementation}: other keys never close the panel`, async() => {
+        const {root, panel, documentListeners} = await run();
+        await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
+        documentListeners.keydown.forEach(fn => fn({key: 'Enter'}));
+        assert.equal(panel.hidden, false);
     });
 
     /*
@@ -610,28 +672,31 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
      * that nested dialog is open is meant for IT, not this drawer, and this drawer's own trap must
      * never compete with the dialog's restore-focus-to-opener step on close.
      */
-    test(`${implementation}: dchm:modalopen suspends the panel's own Escape/Tab handling until dchm:modalclose`, async() => {
-        const {root, panel, panelListeners} = await run();
+    test(`${implementation}: dchm:modalopen suspends the panel's own Escape/outside-click handling until dchm:modalclose`, async() => {
+        const {root, panel, documentListeners} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(panel.hidden, false);
 
         await root.fire('dchm:modalopen', {});
-        panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
-        assert.equal(panel.hidden, false, 'Escape must be a no-op here while the nested dialog owns it.');
+        documentListeners.keydown.forEach(fn => fn({key: 'Escape'}));
+        documentListeners.click.forEach(fn => fn({target: elementStub([])}));
+        assert.equal(panel.hidden, false, 'Escape or a click must be a no-op here while the nested dialog owns them.');
 
         await root.fire('dchm:modalclose', {});
-        panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
+        documentListeners.keydown.forEach(fn => fn({key: 'Escape'}));
         assert.equal(panel.hidden, true, 'Once the dialog closes, the drawer\'s own Escape handling must resume.');
     });
 
-    test(`${implementation}: Shift+Tab on the first focusable element wraps to the last (focus trap)`, async() => {
-        const {root, panel, panelListeners, lastfocusable} = await run();
-        // Opening focuses the first focusable element (the header close-icon button, DOM-first).
+    test(`${implementation}: Tab is not trapped: the panel registers no Tab handling at all`, async() => {
+        const {root, panel, panelListeners, documentListeners, lastfocusable} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         let prevented = false;
-        panelListeners.keydown.forEach(fn => fn({key: 'Tab', shiftKey: true, preventDefault: () => { prevented = true; }}));
-        assert.equal(prevented, true);
-        assert.equal(lastfocusable.focused, true, 'Shift+Tab from the first element must wrap to the last');
+        const tab = {key: 'Tab', shiftKey: false, preventDefault: () => { prevented = true; }};
+        [...(panelListeners.keydown || []), ...(documentListeners.keydown || [])].forEach(fn => fn(tab));
+        lastfocusable.focus();
+        [...(panelListeners.keydown || []), ...(documentListeners.keydown || [])].forEach(fn => fn(tab));
+        assert.equal(prevented, false);
+        assert.equal(panel.hidden, false);
     });
 
     test(`${implementation}: a section dchm:select event opens the panel with the section's name, ` +
@@ -668,9 +733,6 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         fx.root.querySelector = selector => {
             if (selector.includes('dchm-data')) {
                 return {textContent: '{not json'};
-            }
-            if (selector.includes('detail-backdrop')) {
-                return fx.backdrop;
             }
             if (selector.includes('detail-panel')) {
                 return fx.panel;
@@ -751,22 +813,19 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(fx.panel.hidden, false);
         assert.equal(fx.cards._children[0].textContent, 'Alcance50 %1 de 2 estudiantes');
     });
-    test(`${implementation}: opening shows Moodle's backdrop and locks the page scroll; closing undoes both`, async() => {
-        const {root, backdrop, document, closeIconListeners} = await run();
+    test(`${implementation}: the page scroll class follows the panel (CSS applies it on narrow screens only)`, async() => {
+        const {root, document, closeIconListeners} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
-        assert.equal(backdrop.classList.contains('show'), true);
         assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), true);
         closeIconListeners.click.forEach(fn => fn());
-        assert.equal(backdrop.hidden, true);
-        assert.equal(backdrop.classList.contains('show'), false);
         assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), false);
     });
 
-    test(`${implementation}: Escape closes the panel, unlocks the scroll and returns focus to the card`, async() => {
-        const {root, panelListeners, triggerbutton, document} = await run();
+    test(`${implementation}: Escape closes the panel, clears the scroll class and returns focus to the card`, async() => {
+        const {root, documentListeners, triggerbutton, document} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
         assert.equal(triggerbutton.focused, false);
-        panelListeners.keydown.forEach(fn => fn({key: 'Escape'}));
+        documentListeners.keydown.forEach(fn => fn({key: 'Escape'}));
         assert.equal(triggerbutton.focused, true);
         assert.equal(document.body.classList.contains('local-datacurso-heatmap-detail-noscroll'), false);
     });
@@ -857,11 +916,16 @@ test('task 3201: the panel uses Moodle components: card template, alert, close i
     assert.doesNotMatch(css, /color-mix|detail-closeicon|detail-bar-fill|detail-card-value|detail-trend-(up|down)/);
 });
 
-test('task 3221: one close button, Moodle backdrop, section line and the panel CSS', () => {
+test('task 3221 and 3456: one close button, a non-modal region without backdrop, section line and the panel CSS', () => {
     const read = file => fs.readFileSync(path.join(plugin, file), 'utf8');
     const panel = read('templates/detail_panel.mustache');
     assert.doesNotMatch(panel, /data-region="detail-close"/, 'the bottom Close button is gone: the × is the only close');
-    assert.match(panel, /<div class="modal-backdrop fade local-datacurso-heatmap-detail-backdrop" data-region="detail-backdrop" hidden><\/div>/);
+    const markup = panel.replace(/\{\{![\s\S]*?\}\}/g, '');
+    assert.doesNotMatch(markup, /backdrop/, 'task 3456: no grey backdrop');
+    assert.doesNotMatch(markup, /aria-modal|role="dialog"/, 'task 3456: the panel is not modal');
+    assert.match(panel, /role="complementary"/);
+    assert.match(panel, /aria-label="\{\{#str\}\}detail:panellabel, local_datacurso_heatmap\{\{\/str\}\}"/);
+    assert.match(panel, /data-region="detail-title" tabindex="-1"/);
     assert.match(panel, /data-region="detail-context"[^>]*hidden/);
     assert.match(panel, /<a [^>]*data-region="detail-link"[^>]*hidden/);
     assert.match(panel, /\{\{#str\}\}detail:openactivity, local_datacurso_heatmap\{\{\/str\}\}/);
@@ -870,7 +934,10 @@ test('task 3221: one close button, Moodle backdrop, section line and the panel C
     assert.match(css, /\.local-datacurso-heatmap-detail-cards > :last-child:nth-child\(odd\)\s*\{\s*grid-column: 1 \/ -1;/);
     assert.match(css, /\.local-datacurso-heatmap-detail-cohort-row\s*\{[^}]*grid-template-columns: max-content 1fr auto;/);
     assert.match(css, /\.local-datacurso-heatmap-detail-cohort-label\s*\{[^}]*white-space: nowrap;/);
-    assert.match(css, /body\.local-datacurso-heatmap-detail-noscroll\s*\{\s*overflow: hidden;/);
+    assert.match(css, /@media \(max-width: 767\.98px\) \{[\s\S]*?body\.local-datacurso-heatmap-detail-noscroll\s*\{\s*overflow: hidden;/,
+        'the page only stops scrolling on narrow screens, where the panel covers it');
+    assert.doesNotMatch(css, /^body\.local-datacurso-heatmap-detail-noscroll/m);
+    assert.doesNotMatch(css, /detail-backdrop/);
     assert.doesNotMatch(css, /local-datacurso-heatmap-detail-footer/);
-    assert.doesNotMatch(css, /rgba\(0, 0, 0, \.3\)/, 'the backdrop colour comes from Moodle\'s .modal-backdrop');
+    assert.doesNotMatch(css, /rgba\(0, 0, 0, \.3\)/);
 });

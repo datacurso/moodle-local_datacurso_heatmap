@@ -261,9 +261,10 @@
 }
 
 /*
- * Item 4: the detail panel is an overlay drawer sliding in from the right over the map tab
- * (never a permanent column -- the left 30% is already the filters sidebar), over Moodle's own
- * `.modal-backdrop` (theme colour and opacity). `hidden` still fully removes it from layout/AT when closed; the transform/
+ * Item 4: the detail panel is a side panel fixed to the right of the viewport over the map tab
+ * (never a permanent column -- the left 30% is already the filters sidebar). Task 3456: it is not
+ * modal: there is no backdrop and nothing else is blocked, so the map keeps scrolling and its
+ * cells keep responding. `hidden` still fully removes it from layout/AT when closed; the transform/
  * transition only animates the OPEN state (amd/src/detail_panel.js removes `hidden` first, then
  * the next frame adds `.local-datacurso-heatmap-detail-open` to trigger the slide-in, and reverses
  * the order on close so a screen reader never sees a mid-transition, hidden-attribute-inconsistent
@@ -295,15 +296,6 @@
 
 .local-datacurso-heatmap-detail-open {
     transform: translateX(0);
-}
-
-.local-datacurso-heatmap-detail-backdrop[hidden] {
-    display: none;
-}
-
-/* Task 3221: the page behind the open panel does not scroll. */
-body.local-datacurso-heatmap-detail-noscroll {
-    overflow: hidden;
 }
 
 /*
@@ -571,6 +563,11 @@ body.local-datacurso-heatmap-detail-noscroll {
 @media (max-width: 767.98px) {
     .local-datacurso-heatmap-detail {
         width: 100%;
+    }
+
+    /* Task 3221: on a narrow screen the panel covers the page, which does not scroll behind it. */
+    body.local-datacurso-heatmap-detail-noscroll {
+        overflow: hidden;
     }
 
     .local-datacurso-heatmap-section-children {
