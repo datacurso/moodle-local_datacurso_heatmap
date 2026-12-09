@@ -71,4 +71,31 @@ final class snapshot_builder_failure_test extends \advanced_testcase {
         $this->assertSame(1, (int) $DB->get_field('local_datacurso_heatmap_crev', 'dirty', ['courseid' => $broken->id]));
         $this->assertSame(0, (int) $DB->get_field('local_datacurso_heatmap_crev', 'dirty', ['courseid' => $okone->id]));
     }
+
+    /**
+     * A failing course is recorded in the failure store; once it builds fine again the entry is cleared.
+     */
+    public function test_a_failure_is_recorded_then_cleared_when_the_course_builds_again(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $broken = $this->getDataGenerator()->create_course();
+        course_revision::bump([$broken->id]);
+        course_revision::touch_viewed($broken->id);
+        $CFG->lock_factory = '\\local_datacurso_heatmap\\failing_lock_factory';
+        \local_datacurso_heatmap\failing_lock_factory::$failon = 'snapc_' . $broken->id;
+
+        $this->expectOutputRegex('/course ' . $broken->id . ' failed/');
+        snapshot_builder::run_stage(time() + 60);
+
+        $failed = course_failures::list();
+        $this->assertCount(1, $failed);
+        $this->assertSame((int) $broken->id, $failed[0]['courseid']);
+        $this->assertSame('snap', $failed[0]['calc']);
+        $this->assertSame(1, $failed[0]['count']);
+
+        \local_datacurso_heatmap\failing_lock_factory::$failon = '';
+        snapshot_builder::run_stage(time() + 60);
+
+        $this->assertSame([], course_failures::list());
+    }
 }

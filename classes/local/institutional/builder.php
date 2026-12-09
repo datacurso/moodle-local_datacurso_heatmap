@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\compute_guard;
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\consent;
+use local_datacurso_heatmap\local\course_failures;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\snapshot;
@@ -320,13 +321,18 @@ final class builder {
                     return $after;
                 }
                 try {
-                    if (self::build_course($course, $tz) === null) {
+                    $built = self::build_course($course, $tz);
+                    if ($built === null) {
                         return $after;
+                    }
+                    if ($built) {
+                        course_failures::clear(course_failures::CALC_INST, (int) $course->id);
                     }
                 } catch (\Throwable $e) {
                     // One failing course must not stop the rest: it is counted as attempted, has no inst
                     // rows, and the fold reads it by its quick status.
                     mtrace('local_datacurso_heatmap: course ' . $course->id . ' failed: ' . $e->getMessage());
+                    course_failures::record_failure(course_failures::CALC_INST, (int) $course->id);
                 }
                 $after = (int) $course->id;
                 $attempted++;

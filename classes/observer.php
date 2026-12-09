@@ -70,6 +70,8 @@ class observer {
         \local_datacurso_heatmap\local\snapshot::purge_course($courseid, $categoryid);
         // A deleted course leaves the consent selection.
         \local_datacurso_heatmap\local\consent_scope_sync::course_deleted($courseid);
+        // Its failed-calculation entries would otherwise stay in the health list forever.
+        \local_datacurso_heatmap\local\course_failures::clear_course($courseid);
     }
 
     /**

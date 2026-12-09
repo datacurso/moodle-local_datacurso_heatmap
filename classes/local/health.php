@@ -59,7 +59,8 @@ final class health {
      *   logstoreenabled: bool, loglifetimedays: int,
      *   lastpurge: int, lastpurgerows: int,
      *   retentiondays: int, aggretentiondays: int, retentionrecommendation: ?string,
-     *   rawtsnonewevents: ?int, warnings: string[]
+     *   rawtsnonewevents: ?int, warnings: string[],
+     *   failedcourses: list<array{courseid: int, calc: string, count: int, lastfailed: int}>
      * }
      */
     public static function summary(): array {
@@ -130,6 +131,7 @@ final class health {
             'rawtsnonewevents' => (!$tasknotrunning && $wmrawts > 0 && !$rawpending && $now - $wmrawts > self::STALE_LAG_SECONDS)
                 ? $wmrawts : null,
             'warnings' => $warnings,
+            'failedcourses' => course_failures::list(),
         ];
     }
 

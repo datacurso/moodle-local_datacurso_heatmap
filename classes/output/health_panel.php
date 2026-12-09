@@ -87,14 +87,61 @@ final class health_panel implements \renderable, \templatable {
             )];
         }
 
+        $failures = $this->failures($summary['failedcourses'] ?? []);
+
         return [
             'available' => true,
+            'hasfailures' => $failures !== [],
+            'failurealert' => get_string('health:failures:alert', 'local_datacurso_heatmap', count($failures)),
+            'failureheading' => get_string('health:failures:heading', 'local_datacurso_heatmap'),
+            'failurenote' => get_string('health:failures:note', 'local_datacurso_heatmap'),
+            'failurecolcourse' => get_string('health:failures:column:course', 'local_datacurso_heatmap'),
+            'failurecolcalc' => get_string('health:failures:column:calc', 'local_datacurso_heatmap'),
+            'failurecolcount' => get_string('health:failures:column:count', 'local_datacurso_heatmap'),
+            'failurecollast' => get_string('health:failures:column:last', 'local_datacurso_heatmap'),
+            'failures' => $failures,
             'warnings' => $warnings,
             'notices' => $notices,
             'metriclabel' => get_string('health:column:metric', 'local_datacurso_heatmap'),
             'valuelabel' => get_string('health:column:value', 'local_datacurso_heatmap'),
             'rows' => $this->rows($summary),
         ];
+    }
+
+    /**
+     * Rows of the failed-courses table: name, report link, calculation, consecutive failures, last failure.
+     *
+     * A course deleted since the failure is shown by its id and without a link. The exception
+     * message is never part of the data.
+     *
+     * @param array $failed Entries of {@see \local_datacurso_heatmap\local\course_failures::list()}.
+     * @return array List of rows for the template.
+     */
+    private function failures(array $failed): array {
+        global $DB;
+        $names = [];
+        if ($failed) {
+            $names = $DB->get_records_list('course', 'id', array_column($failed, 'courseid'), '', 'id, fullname');
+        }
+        $rows = [];
+        foreach ($failed as $entry) {
+            $courseid = (int) $entry['courseid'];
+            $exists = isset($names[$courseid]);
+            $rows[] = [
+                'coursename' => $exists ? format_string(
+                    $names[$courseid]->fullname,
+                    true,
+                    ['context' => \context_course::instance($courseid), 'escape' => false]
+                ) : (string) $courseid,
+                'url' => $exists
+                    ? (new \moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $courseid]))->out(false)
+                    : '',
+                'calc' => get_string('health:failures:calc:' . $entry['calc'], 'local_datacurso_heatmap'),
+                'count' => (int) $entry['count'],
+                'lastfailed' => userdate((int) $entry['lastfailed']),
+            ];
+        }
+        return $rows;
     }
 
     /**
