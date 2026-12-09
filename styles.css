@@ -1644,12 +1644,35 @@ body.jsenabled .local-datacurso-heatmap:not([data-tabs-initialised]) .local-data
     border-radius: .25rem;
 }
 
-.local-datacurso-heatmap-emptystate .dchm-es-l1 { fill: var(--dchm-heat-1); background: var(--dchm-heat-1); }
-.local-datacurso-heatmap-emptystate .dchm-es-l2 { fill: var(--dchm-heat-2); background: var(--dchm-heat-2); }
-.local-datacurso-heatmap-emptystate .dchm-es-l3 { fill: var(--dchm-heat-3); background: var(--dchm-heat-3); }
-.local-datacurso-heatmap-emptystate .dchm-es-l4 { fill: var(--dchm-heat-4); background: var(--dchm-heat-4); }
-.local-datacurso-heatmap-emptystate .dchm-es-l5 { fill: var(--dchm-heat-5); background: var(--dchm-heat-5); }
-.local-datacurso-heatmap-emptystate .dchm-es-l6 { fill: var(--dchm-heat-6); background: var(--dchm-heat-6); }
+.local-datacurso-heatmap-emptystate .dchm-es-l1 {
+    fill: var(--dchm-heat-1);
+    background: var(--dchm-heat-1);
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-l2 {
+    fill: var(--dchm-heat-2);
+    background: var(--dchm-heat-2);
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-l3 {
+    fill: var(--dchm-heat-3);
+    background: var(--dchm-heat-3);
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-l4 {
+    fill: var(--dchm-heat-4);
+    background: var(--dchm-heat-4);
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-l5 {
+    fill: var(--dchm-heat-5);
+    background: var(--dchm-heat-5);
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-l6 {
+    fill: var(--dchm-heat-6);
+    background: var(--dchm-heat-6);
+}
 
 .local-datacurso-heatmap-emptystate .dchm-es-line {
     fill: var(--dchm-border);
