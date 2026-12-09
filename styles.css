@@ -888,12 +888,13 @@
 .local-datacurso-heatmap-change-cards .card-body p {
     overflow: hidden;
     margin: 0;
+    font-size: .8rem;
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.local-datacurso-heatmap-change-cards .h4 {
+.local-datacurso-heatmap-change-cards .card-body .h4 {
     font-size: 1.25rem;
 }
 

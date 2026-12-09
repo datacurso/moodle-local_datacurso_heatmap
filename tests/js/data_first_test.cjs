@@ -50,7 +50,7 @@ test('the change cards of the map are a one-line strip of tiles like the Summary
     const tile = ruleBody('.local-datacurso-heatmap-change-cards .local-datacurso-heatmap-kpi');
     assert.match(tile, /min-height:\s*66px/);
     assert.match(ruleBody('.local-datacurso-heatmap-change-cards .card-body'), /padding:\s*\.3rem \.6rem/);
-    assert.match(ruleBody('.local-datacurso-heatmap-change-cards .h4'), /font-size:\s*1\.25rem/);
+    assert.match(ruleBody('.local-datacurso-heatmap-change-cards .card-body .h4'), /font-size:\s*1\.25rem/);
 });
 
 test('the change cards carry no utility padding or margins that would override the compact tile', () => {
@@ -116,4 +116,28 @@ test('with the panel or the chat open the Summary tiles and charts use the narro
     assert.match(tiles, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
     const rows = ruleBody('body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-summary-firstrow');
     assert.match(rows, /grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+});
+
+/**
+ * One lang string value.
+ *
+ * @param {string} lang Language folder.
+ * @param {string} key String id.
+ * @returns {string}
+ */
+const langstring = (lang, key) => {
+    const source = read(`lang/${lang}/local_datacurso_heatmap.php`);
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = source.match(new RegExp(`\\$string\\['${escaped}'\\] = '((?:[^'\\\\]|\\\\.)*)';`));
+    assert.ok(match, `missing ${lang} string ${key}`);
+    return match[1];
+};
+
+test('in Spanish the tile labels and the change lines of the strips fit in one line at 1366 px', () => {
+    // Measured in the browser as a teacher: these were cut with an ellipsis before.
+    assert.equal(langstring('es', 'summary:kpi:active'), 'Estudiantes activos');
+    assert.equal(langstring('es', 'summary:kpi:change'), 'Vs. período anterior');
+    assert.match(langstring('es', 'change:card:points'), /^\{\$a->points\} puntos vs\. \{\$a->period\}$/);
+    assert.match(langstring('es', 'change:card:point'), /^\{\$a->points\} punto vs\. \{\$a->period\}$/);
+    assert.match(ruleBody('.local-datacurso-heatmap-change-cards .card-body p'), /font-size:\s*\.8rem/);
 });
