@@ -20,9 +20,9 @@ namespace local_datacurso_heatmap\local\ai;
  * The "Ask Jedomi" button of the course report: it opens the Jedomi chat with a suggested question
  * the teacher can change before sending it.
  *
- * Jedomi is optional. The button is offered only when Jedomi's public API exists and says the chat
- * is available to the user on the page, the user can see the report and the administrator allows
- * the AI analysis of the course report ({@see ai_access}).
+ * Jedomi is optional and the plugin does not depend on it. The button is offered only when the user
+ * can see the report and Jedomi's public API exists and says the chat is available to the user on
+ * the page.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -40,7 +40,7 @@ final class jedomi_button {
      * @return bool
      */
     public static function is_offered(int $userid, \context $context): bool {
-        if (!ai_access::allows_course($userid) || !has_capability(self::CAPABILITY, $context, $userid)) {
+        if (!has_capability(self::CAPABILITY, $context, $userid)) {
             return false;
         }
         return self::jedomi_available($userid, $context);
@@ -59,7 +59,21 @@ final class jedomi_button {
             'tab' => get_string('tab:' . $tabname, 'local_datacurso_heatmap'),
             'filters' => $filters,
         ]);
-        return ai_access::suggested_prompt() . "\n\n" . trim($context);
+        return self::suggested_prompt() . "\n\n" . trim($context);
+    }
+
+    /**
+     * The prompt the report suggests in the AI assistant: the administrator's text, or the default
+     * text in the user's language when the setting is empty.
+     *
+     * @return string
+     */
+    public static function suggested_prompt(): string {
+        $stored = trim((string) get_config('local_datacurso_heatmap', 'aiprompt'));
+        if ($stored !== '') {
+            return $stored;
+        }
+        return get_string('setting:aiprompt_default', 'local_datacurso_heatmap');
     }
 
     /**

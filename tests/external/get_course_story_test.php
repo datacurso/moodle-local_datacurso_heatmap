@@ -191,13 +191,14 @@ final class get_course_story_test extends \externallib_advanced_testcase {
         $this->call((int) $fixture['course']->id);
     }
 
-    public function test_the_course_ai_setting_off_refuses_it(): void {
+    public function test_the_legacy_course_ai_setting_does_not_refuse_it(): void {
         $fixture = $this->ai_course();
         set_config('aicourseenabled', 0, 'local_datacurso_heatmap');
         $this->setUser($fixture['teacher']);
 
-        $this->expectException(\moodle_exception::class);
-        $this->call((int) $fixture['course']->id);
+        $answer = $this->call((int) $fixture['course']->id);
+
+        $this->assertArrayHasKey('meta', $answer);
     }
 
     public function test_an_unknown_format_is_refused(): void {

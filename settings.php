@@ -306,8 +306,7 @@ if ($hassiteconfig) {
         $settings->add_tab($cohorts);
     }
 
-    // Tab: AI analysis. Who may use it (both switches off by default, the site administrator
-    // always) and the prompt the report suggests in the AI assistant.
+    // Tab: AI analysis. The prompt the report suggests in the AI assistant.
     $ai = $hastabs
         ? new admin_settingpage('local_datacurso_heatmap_ai', get_string('setting:tab:ai', 'local_datacurso_heatmap'))
         : $settings;

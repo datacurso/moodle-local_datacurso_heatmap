@@ -59,7 +59,6 @@ final class report_tools_institutional_test extends \advanced_testcase {
      */
     private function built_category(): \core_course_category {
         $this->resetAfterTest();
-        set_config('aiinstitutionalenabled', 1, 'local_datacurso_heatmap');
         set_config('mincohortsize', 5, 'local_datacurso_heatmap');
         $category = $this->getDataGenerator()->create_category();
         $this->seed_course((int) $category->id, 'Zoology', 20, 15);
@@ -94,7 +93,7 @@ final class report_tools_institutional_test extends \advanced_testcase {
         $this->assertSame([['type' => 'page', 'activities' => 12, 'cold' => 3]], $answer['coldbymodule']);
     }
 
-    public function test_summary_needs_the_capability_and_the_institutional_setting(): void {
+    public function test_summary_needs_the_capability_and_ignores_the_legacy_setting(): void {
         $category = $this->built_category();
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
@@ -108,9 +107,8 @@ final class report_tools_institutional_test extends \advanced_testcase {
         $managerrole = (int) \core\di::get(\moodle_database::class)->get_field('role', 'id', ['shortname' => 'manager']);
         role_assign($managerrole, $user->id, \context_coursecat::instance((int) $category->id));
         set_config('aiinstitutionalenabled', 0, 'local_datacurso_heatmap');
-        set_config('aicourseenabled', 1, 'local_datacurso_heatmap');
-        $this->expectExceptionMessage(get_string('ai:disabled', 'local_datacurso_heatmap'));
-        report_tools::institutional_summary((int) $category->id);
+        $answer = report_tools::institutional_summary((int) $category->id);
+        $this->assertTrue($answer['enabled']);
     }
 
     public function test_summary_of_a_category_not_built_yet_is_pending(): void {

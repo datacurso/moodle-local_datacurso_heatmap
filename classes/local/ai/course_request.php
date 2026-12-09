@@ -28,7 +28,7 @@ use local_datacurso_heatmap\output\report_page;
  *
  * Opening a request checks, on its own and without trusting the caller: the course exists, the
  * current user holds `local/datacurso_heatmap:viewreport` in it, the heatmap is available for the
- * course and the administrator allowed the AI analysis ({@see ai_access}). The filters go through
+ * course. The filters go through
  * {@see view_state::from_array()}, the same normalisation the screen uses: an invalid range or
  * group falls back to the tab's default and is reported as a notice, and a separate-groups viewer
  * without any group gets no data at all.
@@ -68,14 +68,13 @@ final class course_request {
      * @param array $filters Filters without the tab prefix: from, to, groupid, cohort, metric,
      *      comparefrom, compareto. Absent or empty means the tab's default.
      * @return self
-     * @throws \moodle_exception When the user may not see the report or use the AI analysis.
+     * @throws \moodle_exception When the user may not see the report.
      */
     public static function open(int $courseid, string $tab, array $filters): self {
         $course = get_course($courseid);
         $context = \context_course::instance($courseid);
         require_capability('local/datacurso_heatmap:viewreport', $context);
         availability::require_enabled($courseid, (int) $course->category);
-        ai_access::require_course();
 
         $raw = self::raw_params($tab, $filters);
         $state = view_state::from_array($course, $raw);

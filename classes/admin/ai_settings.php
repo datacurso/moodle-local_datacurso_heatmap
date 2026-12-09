@@ -17,9 +17,9 @@
 namespace local_datacurso_heatmap\admin;
 
 /**
- * The settings of the "AI analysis" tab: who may use the AI analysis and the prompt it suggests.
+ * The settings of the "AI analysis" tab: the prompt the "Ask Jedomi" button suggests.
  *
- * Read through {@see \local_datacurso_heatmap\local\ai\ai_access}. Nothing here reads the
+ * Read through {@see \local_datacurso_heatmap\local\ai\jedomi_button::suggested_prompt()}. Nothing here reads the
  * database: settings.php is parsed on almost every admin page.
  *
  * @package local_datacurso_heatmap
@@ -45,18 +45,6 @@ final class ai_settings {
                 ''
             ));
         }
-        $page->add(new \admin_setting_configcheckbox(
-            self::COMPONENT . '/aicourseenabled',
-            get_string('setting:aicourseenabled', self::COMPONENT),
-            get_string('setting:aicourseenabled_desc', self::COMPONENT),
-            0
-        ));
-        $page->add(new \admin_setting_configcheckbox(
-            self::COMPONENT . '/aiinstitutionalenabled',
-            get_string('setting:aiinstitutionalenabled', self::COMPONENT),
-            get_string('setting:aiinstitutionalenabled_desc', self::COMPONENT),
-            0
-        ));
         $page->add(new \admin_setting_configtextarea(
             self::COMPONENT . '/aiprompt',
             get_string('setting:aiprompt', self::COMPONENT),

@@ -36,6 +36,7 @@
 require_once(__DIR__ . '/../../config.php');
 
 use local_datacurso_heatmap\local\ai\jedomi_button;
+use local_datacurso_heatmap\local\ai\report_functions;
 use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\logstore;
@@ -300,4 +301,5 @@ $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('reporttitle', 'local_datacurso_heatmap'));
 echo $renderer->render_report_page($page);
+report_functions::mark_report_page();
 echo $OUTPUT->footer();

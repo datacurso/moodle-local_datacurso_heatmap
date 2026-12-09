@@ -33,6 +33,7 @@
 require_once(__DIR__ . '/../../config.php');
 
 use local_datacurso_heatmap\local\institutional\rollup;
+use local_datacurso_heatmap\local\ai\report_functions;
 use local_datacurso_heatmap\output\institutional_page;
 
 $categoryid = optional_param('categoryid', 0, PARAM_INT);
@@ -75,4 +76,5 @@ $data = $institutionalpage->export_page($renderer);
 
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('local_datacurso_heatmap/institutional', $data);
+report_functions::mark_report_page();
 echo $OUTPUT->footer();

@@ -17,16 +17,6 @@ Feature: Teachers ask Jedomi about the course report
 
   Scenario: Without the Jedomi chat the report has no Ask Jedomi button
     Given the Jedomi chat is not available
-    And the following config values are set as admin:
-      | aicourseenabled | 1 | local_datacurso_heatmap |
-    When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
-    Then I should see "Course map"
-    And I should not see "Ask Jedomi"
-
-  Scenario: With the AI analysis of the course report off there is no Ask Jedomi button
-    Given the Jedomi chat is available
-    And the following config values are set as admin:
-      | aicourseenabled | 0 | local_datacurso_heatmap |
     When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     Then I should see "Course map"
     And I should not see "Ask Jedomi"
@@ -35,8 +25,7 @@ Feature: Teachers ask Jedomi about the course report
   Scenario: The button opens Jedomi with the suggested question in its message field
     Given the Jedomi chat is available
     And the following config values are set as admin:
-      | aicourseenabled | 1                                   | local_datacurso_heatmap |
-      | aiprompt        | Explain what this report tells me. | local_datacurso_heatmap |
+      | aiprompt | Explain what this report tells me. | local_datacurso_heatmap |
     When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I click on "Ask Jedomi" "button"
     Then the Jedomi message field should include "Explain what this report tells me."

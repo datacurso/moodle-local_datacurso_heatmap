@@ -49,22 +49,18 @@ final class jedomi_button_test extends \advanced_testcase {
         return [\context_course::instance($course->id), $teacher, $student];
     }
 
-    public function test_teacher_gets_the_button_when_the_ai_analysis_is_enabled(): void {
+    public function test_teacher_gets_the_button_whatever_the_legacy_setting_says(): void {
         $this->resetAfterTest();
         $this->require_jedomi();
         [$context, $teacher] = $this->course_with_users();
 
         set_config('aicourseenabled', 0, 'local_datacurso_heatmap');
-        $this->assertFalse(jedomi_button::is_offered((int) $teacher->id, $context));
-
-        set_config('aicourseenabled', 1, 'local_datacurso_heatmap');
         $this->assertTrue(jedomi_button::is_offered((int) $teacher->id, $context));
     }
 
     public function test_student_never_gets_the_button(): void {
         $this->resetAfterTest();
         $this->require_jedomi();
-        set_config('aicourseenabled', 1, 'local_datacurso_heatmap');
         [$context, , $student] = $this->course_with_users();
 
         $this->assertFalse(jedomi_button::is_offered((int) $student->id, $context));
@@ -73,7 +69,6 @@ final class jedomi_button_test extends \advanced_testcase {
     public function test_no_button_when_jedomi_is_not_available(): void {
         $this->resetAfterTest();
         $this->require_jedomi();
-        set_config('aicourseenabled', 1, 'local_datacurso_heatmap');
         [$context, $teacher] = $this->course_with_users();
 
         \aiprovider_datacurso\local\plugin_settings::set_enabled('local_jedomi', false);

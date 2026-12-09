@@ -27,10 +27,8 @@ use local_datacurso_heatmap\local\ai\story_tool;
  * The course story for an AI assistant: a short summary and a download link to the story
  * report (PDF or Excel) of a period.
  *
- * It follows the external function contract like the other report functions, but it is not
- * declared in `db/services.php`: {@see \local_datacurso_heatmap\local\ai\tool_catalog} offers it
- * as a local tool and runs it in process. It cannot be called over AJAX or by the mobile app; the
- * report's own button downloads the story through story.php.
+ * It is declared in `db/services.php` like the other report functions, so any web service
+ * client can call it. The report's own button downloads the story through story.php.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso

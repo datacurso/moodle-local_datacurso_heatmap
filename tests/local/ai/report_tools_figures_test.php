@@ -230,8 +230,7 @@ final class report_tools_figures_test extends \advanced_testcase {
         $fixture = $this->ai_course();
         $this->setUser($fixture['teacher']);
 
-        $answer = tool_catalog::run('heatmap_get_course_map', ['courseid' => (int) $fixture['course']->id,
-            'from' => '2020-01-01', 'to' => '2020-01-31']);
+        $answer = report_tools::course_map((int) $fixture['course']->id, ['from' => '2020-01-01', 'to' => '2020-01-31']);
 
         $this->assertTrue($answer['meta']['nodata']);
     }
