@@ -17,7 +17,8 @@
  * The view switch of the activity-per-hour tab: "Typical week" (charts) or "By date" (the table by
  * date and hour). Both views are rendered on the server; this only moves the report's
  * `data-calendar-view` attribute, which styles.css and amd/src/charts.js follow, keeps the pressed state
- * of the buttons and remembers the choice for the next visit.
+ * of the buttons and remembers the choice for the next visit. Opening "By date" fires a window resize,
+ * because the daily trend (a Chart.js chart) was drawn while that view was hidden.
  *
  * @module     local_datacurso_heatmap/calendar_view
  * @copyright  2026 DataCurso
@@ -45,7 +46,9 @@ export const init = () => {
     root.dataset.calendarViewInitialised = '1';
 
     const press = view => buttons.forEach(button => {
-        button.setAttribute('aria-pressed', button.dataset.view === view ? 'true' : 'false');
+        const pressed = button.dataset.view === view;
+        button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        button.classList.toggle('active', pressed);
     });
     press(root.dataset.calendarView);
 
@@ -56,6 +59,10 @@ export const init = () => {
         }
         root.dataset.calendarView = view;
         press(view);
+        if (view === 'date') {
+            // The daily trend (Chart.js) was drawn inside a hidden view: a resize lets it measure itself.
+            window.dispatchEvent(new Event('resize'));
+        }
         // Remember the choice for the next visit; a failure only means it is not remembered.
         Promise.resolve(setUserPreference(VIEW_PREFERENCE, view === 'date' ? 1 : 0)).catch(Notification.exception);
     }));

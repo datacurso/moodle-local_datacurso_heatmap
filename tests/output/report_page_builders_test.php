@@ -123,10 +123,20 @@ final class report_page_builders_test extends \advanced_testcase {
             $this->assertEquals($value, $full[$key], "findings_context[$key]");
         }
         $fullcalendar = $full['calendar'];
-        $this->assertSame(['prefix' => 'cal'], $fullcalendar['filters']);
+        $this->assertSame(['prefix' => 'cal', 'privacyinlegend' => true], $fullcalendar['filters']);
         $this->assertNull($fullcalendar['pending']);
         $this->assertFalse($fullcalendar['noaccess']);
-        unset($fullcalendar['filters'], $fullcalendar['pending'], $fullcalendar['noaccess']);
+        // The legend, the typical week and the view are only added by the page, not by the export builder.
+        unset(
+            $fullcalendar['filters'],
+            $fullcalendar['pending'],
+            $fullcalendar['noaccess'],
+            $fullcalendar['legendinfo'],
+            $fullcalendar['week'],
+            $fullcalendar['legendgradient'],
+            $fullcalendar['legendmaxlabel'],
+            $fullcalendar['viewbydate']
+        );
         $this->assertEquals($calendar, $fullcalendar);
         $this->assertEquals($compare, $full['compare']);
         $this->assertSame($compare !== null, $full['hascompare']);
@@ -147,7 +157,7 @@ final class report_page_builders_test extends \advanced_testcase {
         $expectedkeys = array_unique(array_merge(
             array_keys($map),
             array_keys($findings),
-            ['calendar', 'compare', 'hascompare'],
+            ['calendar', 'calendarview', 'compare', 'hascompare'],
             array_keys($freshness),
             ['start', 'end', 'from', 'to', 'mapfilters', 'cmpfilters', 'fndfilters']
         ));

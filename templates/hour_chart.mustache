@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/hour_chart
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    One chart card of the activity-per-hour tab (typical week): a heading, a "View as table" button
+    and the chart, drawn by amd/src/charts.js from the figures in the data-config attribute (escaped,
+    never printed raw). The same figures are in an accessible table, hidden until the button is used;
+    a figure from fewer students than the minimum group size reads "No data" in both. Course or group
+    level only.
+
+    Example context (json):
+    {
+        "id": "dchm-hour-weekday",
+        "title": "By weekday",
+        "config": "{\"kind\":\"bar\"}",
+        "hasnote": true,
+        "note": "Hidden for privacy: 1",
+        "showlabel": "View as table",
+        "hidelabel": "View as chart",
+        "cornerlabel": "Day",
+        "columns": [{"label": "Average active students"}],
+        "rows": [{"label": "Mon", "cells": [{"text": "12"}]}]
+    }
+}}
+<section class="local-datacurso-heatmap-chartcard" data-region="dchm-chart-card" aria-labelledby="{{id}}-title">
+    <header class="local-datacurso-heatmap-chartcard-head">
+        <h4 class="h6 mb-0" id="{{id}}-title">{{title}}</h4>
+        {{#hasnote}}<span class="small text-muted" data-region="dchm-chart-note">{{note}}</span>{{/hasnote}}
+        <button type="button" class="btn btn-link btn-sm p-0 local-datacurso-heatmap-chartcard-table-button" data-action="chart-table"
+            aria-expanded="false" aria-controls="{{id}}-table" data-label-show="{{showlabel}}" data-label-hide="{{hidelabel}}">{{showlabel}}</button>
+    </header>
+    <div class="local-datacurso-heatmap-chartcard-chart" data-region="dchm-chart" data-config="{{config}}"></div>
+    <div class="local-datacurso-heatmap-chartcard-table" id="{{id}}-table" data-region="dchm-chart-table" hidden>
+        <table class="table table-sm mb-0">
+            <caption class="sr-only visually-hidden">{{title}}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{{cornerlabel}}</th>
+                    {{#columns}}<th scope="col">{{label}}</th>{{/columns}}
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                    <tr>
+                        <th scope="row">{{label}}</th>
+                        {{#cells}}<td>{{text}}</td>{{/cells}}
+                    </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+</section>

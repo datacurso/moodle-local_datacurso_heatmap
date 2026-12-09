@@ -165,7 +165,9 @@ final class report_page implements \renderable, \templatable {
             }
         }
         // The activity-per-hour tab opens on the typical week unless the teacher chose "By date".
-        $context['calendarview'] = get_user_preferences(self::CALENDAR_VIEW_PREFERENCE, 0) ? 'date' : 'week';
+        $bydate = (bool) get_user_preferences(self::CALENDAR_VIEW_PREFERENCE, 0);
+        $context['calendarview'] = $bydate ? 'date' : 'week';
+        $context['calendar']['viewbydate'] = $bydate;
         $context['compare'] = $this->compare_context($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
 

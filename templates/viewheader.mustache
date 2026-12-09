@@ -52,7 +52,8 @@
     <div class="local-datacurso-heatmap-viewheader" data-region="view-header-calendar">
         <div class="local-datacurso-heatmap-viewheader-title">
             <h3 class="h4 mb-0">{{#str}}tab:calendar, local_datacurso_heatmap{{/str}}</h3>
-            <p class="small text-muted mb-0">{{#str}}tab:calendar:desc, local_datacurso_heatmap{{/str}}</p>
+            <p class="small text-muted mb-0">{{#str}}tab:calendar:desc, local_datacurso_heatmap{{/str}}
+                {{#calendar}}{{#available}}{{^suppressed}}{{#timezone}}<span data-region="calendar-timezone"><span aria-hidden="true">&middot;</span> {{#str}}calendar:timezoneshort, local_datacurso_heatmap, {{timezone}}{{/str}}</span>{{/timezone}}{{/suppressed}}{{/available}}{{/calendar}}</p>
         </div>
         <div class="local-datacurso-heatmap-viewheader-actions">
             {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/exportcard}}{{/filters}}{{/calendar}}

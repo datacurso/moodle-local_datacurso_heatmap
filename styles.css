@@ -32,6 +32,13 @@
     --dchm-surface: var(--bs-body-bg, var(--body-bg, #fff));
     --dchm-text: var(--bs-body-color, var(--body-color, #333));
     --dchm-border: var(--bs-border-color, var(--border-color, #ccc));
+    /* Single-hue sequential scale of the typical week (blue, light to dark): the heatmap and its legend. */
+    --dchm-seq-1: #e8f1fb;
+    --dchm-seq-2: #c3dbf4;
+    --dchm-seq-3: #8dbbe9;
+    --dchm-seq-4: #4f93d6;
+    --dchm-seq-5: #1f6cb8;
+    --dchm-seq-6: #0b4a8a;
     /* Room under the report, so Moodle's fixed "?" button at the bottom right never sits over the
        last rows of a view once the page is scrolled to its end. */
     margin-bottom: 4rem;
@@ -606,6 +613,13 @@
     --dchm-surface: var(--bs-body-bg, var(--body-bg, #1d2125));
     --dchm-text: var(--bs-body-color, var(--body-color, #dee2e6));
     --dchm-border: var(--bs-border-color, var(--border-color, #495057));
+    /* The same blue scale on a dark page: the lightest value is the darkest. */
+    --dchm-seq-1: #1c2f45;
+    --dchm-seq-2: #21436a;
+    --dchm-seq-3: #2a5f9a;
+    --dchm-seq-4: #3a7fc8;
+    --dchm-seq-5: #6aa5e2;
+    --dchm-seq-6: #a9cdf2;
 }
 
 /*
@@ -1487,6 +1501,140 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
 .local-datacurso-heatmap-legend-info {
     flex: 1 1 100%;
     max-width: 48rem;
+}
+
+/*
+ * Task 3458, activity per hour. The legend line carries the view switch on its right. The typical
+ * week (default) shows the continuous blue scale and the charts; "By date" shows the swatches and
+ * today's table. The report root's data-calendar-view says which one (amd/src/calendar_view.js);
+ * without JavaScript there are no charts, so the table by date shows.
+ */
+.local-datacurso-heatmap-calendarbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.local-datacurso-heatmap-calendarlegend {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-viewtoggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+.local-datacurso-heatmap-viewtoggle .btn {
+    border-radius: 0;
+}
+
+.local-datacurso-heatmap-viewtoggle .btn:first-child {
+    border-radius: .25rem 0 0 .25rem;
+}
+
+.local-datacurso-heatmap-viewtoggle .btn:last-child {
+    margin-left: -1px;
+    border-radius: 0 .25rem .25rem 0;
+}
+
+.local-datacurso-heatmap-legend-gradient {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    flex: 0 1 18rem;
+    font-size: .75rem;
+}
+
+.local-datacurso-heatmap-legend-gradientbar {
+    flex: 1 1 auto;
+    min-width: 8rem;
+    height: .75rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .25rem;
+    background: linear-gradient(to right, var(--dchm-seq-1), var(--dchm-seq-2), var(--dchm-seq-3), var(--dchm-seq-4), var(--dchm-seq-5), var(--dchm-seq-6));
+}
+
+.local-datacurso-heatmap:not([data-calendar-view="date"]) [data-region="calendar-toolbar"] [data-region="legend-bar"] {
+    display: none;
+}
+
+.local-datacurso-heatmap[data-calendar-view="date"] [data-region="legend-gradient"] {
+    display: none;
+}
+
+.local-datacurso-heatmap[data-calendar-view="date"] [data-region="calendar-view-week"] {
+    display: none;
+}
+
+.local-datacurso-heatmap:not([data-calendar-view="date"]) [data-region="calendar-view-date"] {
+    display: none;
+}
+
+body:not(.jsenabled) .local-datacurso-heatmap [data-region="calendar-view-week"] {
+    display: none;
+}
+
+body:not(.jsenabled) .local-datacurso-heatmap [data-region="calendar-view-date"] {
+    display: block;
+}
+
+/* The tab no longer has its own header lines: its content starts right under the legend. */
+.local-datacurso-heatmap-calendar {
+    margin-top: .5rem;
+}
+
+.local-datacurso-heatmap-chartcard {
+    min-width: 0;
+    padding: .4rem .6rem .5rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+    background: var(--dchm-surface);
+}
+
+.local-datacurso-heatmap-chartcard-head {
+    display: flex;
+    align-items: baseline;
+    gap: .25rem .75rem;
+}
+
+.local-datacurso-heatmap-chartcard-head h4 {
+    margin-right: auto;
+    font-size: .9rem;
+    font-weight: 700;
+}
+
+.local-datacurso-heatmap-chartcard-chart {
+    width: 100%;
+}
+
+.local-datacurso-heatmap-calendar-week .local-datacurso-heatmap-chartcard-chart {
+    height: 170px;
+}
+
+.local-datacurso-heatmap-chartcard-table {
+    max-height: 14rem;
+    overflow: auto;
+    font-size: .8rem;
+}
+
+.local-datacurso-heatmap-calendar-bars {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+    margin-top: .6rem;
+}
+
+.local-datacurso-heatmap-calendar-bars .local-datacurso-heatmap-chartcard-chart {
+    height: 96px;
+}
+
+@media (max-width: 575.98px) {
+    .local-datacurso-heatmap-calendar-bars {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /*

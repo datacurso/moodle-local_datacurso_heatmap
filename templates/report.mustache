@@ -59,7 +59,7 @@
         "datajson": "{}"
     }
 }}
-<div class="local-datacurso-heatmap" data-region="datacurso-heatmap-report" data-active-tab="map">
+<div class="local-datacurso-heatmap" data-region="datacurso-heatmap-report" data-active-tab="map" data-calendar-view="{{calendarview}}">
     <div class="local-datacurso-heatmap-layout" data-region="layout">
         {{! Side menu of the report: the four views as a vertical WAI-ARIA tablist with the look of
             Moodle's list groups, the active view in the theme colour. Below 992px the menu is hidden and
@@ -127,13 +127,18 @@
                 {{#mapfilters}}{{> local_datacurso_heatmap/legend}}{{/mapfilters}}
             </div>
             {{#calendar}}{{#available}}{{^suppressed}}{{^emptystate}}
-            <div class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
+            {{! The legend line of the activity-per-hour tab: the continuous colour scale (typical week) or
+                the swatches (by date), the count with its info icon, and the view switch on the right. }}
+            <div class="local-datacurso-heatmap-legendbar local-datacurso-heatmap-calendarbar" data-region="sidebar-calendar-legend">
                 <div class="local-datacurso-heatmap-calendarlegend" data-region="calendar-toolbar">
-                    <p class="small mb-1">
-                        <span class="local-datacurso-heatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datacurso_heatmap{{/str}}</span>
-                        <span class="text-muted">{{#str}}calendar:timezone, local_datacurso_heatmap, {{timezone}}{{/str}}</span>
-                    </p>
                     {{#filters}}{{> local_datacurso_heatmap/legend}}{{/filters}}
+                </div>
+                <div class="local-datacurso-heatmap-viewtoggle" data-region="calendar-view-toggle" role="group"
+                    aria-label="{{#str}}calendar:view:label, local_datacurso_heatmap{{/str}}">
+                    <button type="button" class="btn btn-sm btn-outline-primary {{^viewbydate}}active{{/viewbydate}}" data-view="week"
+                        aria-pressed="{{#viewbydate}}false{{/viewbydate}}{{^viewbydate}}true{{/viewbydate}}">{{#str}}calendar:view:week, local_datacurso_heatmap{{/str}}</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary {{#viewbydate}}active{{/viewbydate}}" data-view="date"
+                        aria-pressed="{{#viewbydate}}true{{/viewbydate}}{{^viewbydate}}false{{/viewbydate}}">{{#str}}calendar:view:date, local_datacurso_heatmap{{/str}}</button>
                 </div>
             </div>
             {{/emptystate}}{{/suppressed}}{{/available}}{{/calendar}}

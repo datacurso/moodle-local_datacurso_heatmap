@@ -16,7 +16,8 @@ const PREFERENCE = 'local_datacurso_heatmap_calendarview';
 function fixture(view = 'week') {
     const buttons = ['week', 'date'].map(name => {
         const button = {
-            dataset: {view: name}, attributes: {}, listeners: {},
+            dataset: {view: name}, attributes: {}, listeners: {}, classes: {},
+            classList: {toggle(cls, on) { button.classes[cls] = on; }},
             setAttribute(key, value) { this.attributes[key] = value; },
             addEventListener(event, fn) { this.listeners[event] = fn; },
         };
@@ -33,7 +34,18 @@ function fixture(view = 'week') {
     return {root, buttons, document};
 }
 
-const load = (document, saved, failing = false) => createLoader({document}, {
+const events = [];
+const globals = document => ({
+    document,
+    window: {dispatchEvent: event => events.push(event.type)},
+    Event: class {
+        constructor(type) {
+            this.type = type;
+        }
+    },
+});
+
+const load = (document, saved, failing = false) => createLoader(globals(document), {
     'core_user/repository': {setUserPreference: (name, value) => {
         saved.push([name, value]);
         return failing ? Promise.reject(new Error('offline')) : Promise.resolve();
@@ -46,6 +58,8 @@ test('the switch shows the pressed state of the current view when the page opens
     load(document, []).init();
     assert.equal(buttons[0].attributes['aria-pressed'], 'true');
     assert.equal(buttons[1].attributes['aria-pressed'], 'false');
+    assert.equal(buttons[0].classes.active, true);
+    assert.equal(buttons[1].classes.active, false);
 });
 
 test('choosing By date switches the view of the report and remembers the choice', () => {
@@ -56,7 +70,16 @@ test('choosing By date switches the view of the report and remembers the choice'
     assert.equal(root.dataset.calendarView, 'date');
     assert.equal(buttons[1].attributes['aria-pressed'], 'true');
     assert.equal(buttons[0].attributes['aria-pressed'], 'false');
+    assert.equal(buttons[1].classes.active, true);
     assert.deepEqual(saved, [[PREFERENCE, 1]]);
+});
+
+test('opening By date asks the Chart.js trend, drawn while hidden, to measure itself again', () => {
+    events.length = 0;
+    const {buttons, document} = fixture('week');
+    load(document, []).init();
+    buttons[1].listeners.click();
+    assert.deepEqual(events, ['resize']);
 });
 
 test('going back to the typical week saves the default', () => {
