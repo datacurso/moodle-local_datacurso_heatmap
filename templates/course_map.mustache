@@ -80,8 +80,12 @@
             {{#hasnote}}
                 <p class="small text-muted" role="status" data-region="map-change-note">{{note}}</p>
             {{/hasnote}}
+        {{/changesummary}}
+        {{! The reading sentence (one line, its full text in the title) and the "Show on the map" switch share one line. }}
+        <div class="local-datacurso-heatmap-change-bar" data-region="map-change-bar">
+        {{#changesummary}}
             {{#hassentence}}
-                <p class="alert alert-secondary local-datacurso-heatmap-change-sentence" data-region="map-change-sentence">{{sentence}}</p>
+                <p class="alert alert-secondary local-datacurso-heatmap-change-sentence" data-region="map-change-sentence" title="{{sentence}}">{{sentence}}</p>
             {{/hassentence}}
         {{/changesummary}}
         {{#changeavailable}}
@@ -93,6 +97,7 @@
                 </div>
             {{/changetoggle}}
         {{/changeavailable}}
+        </div>
         {{#issections}}
             {{#sections}}
                 {{> local_datacurso_heatmap/map_section}}

@@ -1035,7 +1035,8 @@ test('task 3221 and 3456: one close button, a non-modal region without backdrop,
     assert.match(css, /\.local-datacurso-heatmap-detail-cohort-label\s*\{[^}]*white-space: nowrap;/);
     assert.match(css, /@media \(max-width: 767\.98px\) \{[\s\S]*?body\.local-datacurso-heatmap-detail-noscroll\s*\{\s*overflow: hidden;/,
         'the page only stops scrolling on narrow screens, where the panel covers it');
-    assert.doesNotMatch(css, /^body\.local-datacurso-heatmap-detail-noscroll/m);
+    // Task 3459: on wide screens the body only makes room for the panel (padding); it never stops scrolling.
+    assert.doesNotMatch(css, /^body\.local-datacurso-heatmap-detail-noscroll\s*\{[^}]*overflow/m);
     assert.doesNotMatch(css, /detail-backdrop/);
     assert.doesNotMatch(css, /local-datacurso-heatmap-detail-footer/);
     assert.doesNotMatch(css, /rgba\(0, 0, 0, \.3\)/);

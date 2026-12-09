@@ -867,24 +867,63 @@
     flex: 1 1 12rem;
 }
 
-/* Course map: change against the previous period. The three summary cards sit above the map. */
+/* Course map: change against the previous period. The three summary cards are a one-line strip of tiles
+   like the Summary ones (task 3459), so the map starts in the first screen. */
 .local-datacurso-heatmap-change-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .5rem;
+    margin: .5rem 0 0;
+}
+
+.local-datacurso-heatmap-change-cards .local-datacurso-heatmap-kpi {
+    min-width: 0;
+    min-height: 66px;
+}
+
+.local-datacurso-heatmap-change-cards .card-body {
+    padding: .3rem .6rem;
+}
+
+.local-datacurso-heatmap-change-cards .card-body p {
+    overflow: hidden;
+    margin: 0;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-change-cards .h4 {
+    font-size: 1.25rem;
+}
+
+/* The reading sentence and the "Show on the map" switch share one line; the sentence gives way. */
+.local-datacurso-heatmap-change-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: .75rem;
-    margin-bottom: .75rem;
+    align-items: center;
+    gap: .25rem .75rem;
+    margin: .5rem 0;
 }
 
 .local-datacurso-heatmap-change-sentence {
-    margin-bottom: .5rem;
+    flex: 1 1 18rem;
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+    padding: .3rem .6rem;
+    font-size: .85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .local-datacurso-heatmap-change-toggle {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem;
-    margin-bottom: .75rem;
+    margin-left: auto;
 }
 
 /* The badge of a cell: a pill on the surface colour so it reads on every heat colour. It shows only
@@ -2123,4 +2162,63 @@ body.jsenabled .local-datacurso-heatmap:not([data-tabs-initialised]) .local-data
 
 .local-datacurso-heatmap-emptystate-title {
     font-weight: 700;
+}
+
+/*
+ * Task 3459: with the side detail panel open (fixed on the right, 26rem) or the Jedomi chat open (fixed at
+ * 400px on its left or right side, set by its owner) the report keeps its own room instead of being covered.
+ * The page makes room with padding on the body; the panel moves next to a chat on the same side so the two
+ * never overlap. Both open leave less than 600px, so the narrow layout (the "View" select) takes over.
+ */
+body.local-datacurso-heatmap-detail-noscroll {
+    padding-right: 26rem;
+}
+
+body:has(.jedomi-sidebar.jedomi-open.jedomi-side-left) {
+    padding-left: 400px;
+}
+
+body:has(.jedomi-sidebar.jedomi-open.jedomi-side-right) {
+    padding-right: 400px;
+}
+
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open.jedomi-side-right) {
+    padding-right: calc(26rem + 400px);
+}
+
+body:has(.jedomi-sidebar.jedomi-open.jedomi-side-right) .local-datacurso-heatmap-detail {
+    right: 400px;
+}
+
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+}
+
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-tabnav {
+    flex: 0 0 auto;
+}
+
+body.jsenabled.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-tablist {
+    display: none;
+}
+
+body.jsenabled.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-tabselect {
+    display: block;
+}
+
+@media (max-width: 767.98px) {
+    body.local-datacurso-heatmap-detail-noscroll {
+        padding-right: 0;
+    }
+
+    body:has(.jedomi-sidebar.jedomi-open.jedomi-side-left) {
+        padding-left: 0;
+    }
+
+    body:has(.jedomi-sidebar.jedomi-open.jedomi-side-right),
+    body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open.jedomi-side-right) {
+        padding-right: 0;
+    }
 }
