@@ -17,7 +17,7 @@
  * Before/after compare table interactivity:
  * - Clicking the "Cambio de alcance" header sorts the whole table by that column's own numeric
  *   `data-delta` (ascending on first click -- biggest drop first -- then toggling), updating
- *   `aria-sort` on the header.
+ *   `aria-sort` on the column header that holds the sort button.
  *   A plain flat re-sort of `<tr>` elements is all this needs, since
  *   {@see \local_datacurso_heatmap\output\report_page::export_compare()} deliberately exposes the
  *   section as its own column rather than as group-header rows (see that method's own docblock).
@@ -57,9 +57,11 @@ const queryAll = (element, selector) => (
  *                       this table itself).
  */
 const initSort = (table, root) => {
+    // The button sorts; `aria-sort` lives on its column header, where screen readers read it.
     const header = table.querySelector('[data-region="compare-sort-header"]');
+    const column = table.querySelector('[data-region="compare-sort-column"]');
     const tbody = table.querySelector('tbody');
-    if (!header || !tbody) {
+    if (!header || !column || !tbody) {
         return;
     }
 
@@ -69,7 +71,7 @@ const initSort = (table, root) => {
     // first, the signal a teacher is most likely looking for -- and says so in `aria-sort`; each
     // click toggles from the current direction. `aria-sort` always reflects the numeric direction
     // actually applied (`ascending`/`descending` in the literal, signed-number sense).
-    let ascending = header.getAttribute('aria-sort') === 'ascending';
+    let ascending = column.getAttribute('aria-sort') === 'ascending';
 
     const activate = () => {
         ascending = !ascending;
@@ -80,19 +82,14 @@ const initSort = (table, root) => {
             return ascending ? deltaa - deltab : deltab - deltaa;
         });
         rows.forEach(row => tbody.appendChild(row));
-        header.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+        column.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
         if (cmpsorthidden) {
             cmpsorthidden.value = ascending ? 'asc' : 'desc';
         }
     };
 
+    // A native button: Enter and Space already fire `click`.
     header.addEventListener('click', activate);
-    header.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            activate();
-        }
-    });
 };
 
 /**
@@ -118,13 +115,9 @@ const initRowSelect = (root, table) => {
             }
             cell.click();
         };
+        // The whole row answers the mouse; the keyboard reaches the activity button in its row
+        // header, whose click (Enter or Space) bubbles up here.
         row.addEventListener('click', activate);
-        row.addEventListener('keydown', event => {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                activate();
-            }
-        });
     });
 };
 

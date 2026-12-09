@@ -74,7 +74,7 @@ test('task 3201: the summary figures are Moodle cards and the table uses Moodle 
 
 test('task 3201: columns share the width: the section keeps short names whole, the change wraps', () => {
     const template = fs.readFileSync(path.join(plugin, 'templates/compare.mustache'), 'utf8');
-    assert.match(template, /<td class="local-datacurso-heatmap-compare-section"/);
+    assert.match(template, /<td role="cell" class="local-datacurso-heatmap-compare-section"/);
     assert.match(ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section'), /min-width:\s*8rem/);
     assert.match(ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change'), /max-width:\s*20rem/);
 });

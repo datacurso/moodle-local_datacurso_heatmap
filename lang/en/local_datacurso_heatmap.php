@@ -123,6 +123,7 @@ $string['compare:kpi:bigdrops'] = 'Activities with a reach drop of 20 points or 
 $string['compare:nodata'] = 'No comparable data for these two ranges yet.';
 $string['compare:option:previous'] = 'Previous period';
 $string['compare:rangelegend'] = 'Compare with';
+$string['compare:srpair'] = 'Earlier period: {$a->before}. Later period: {$a->after}.';
 $string['compare:summary'] = 'Comparing {$a->currentfrom} – {$a->currentto} with {$a->comparefrom} – {$a->compareto}.';
 $string['compare:suppressed'] = 'Fewer than {$a} contributing students in one of the two ranges: the comparison is hidden to protect their privacy.';
 $string['consent:emptyreport'] = 'The report shows no figures because too few students have given their consent to the tracking. The data is kept, and it appears as soon as enough students accept the privacy policy.';
