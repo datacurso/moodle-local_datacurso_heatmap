@@ -98,7 +98,10 @@ final class chart_data {
         }
         uasort($types, fn(array $a, array $b): int => $b['views'] <=> $a['views']);
         return array_values(array_map(
-            fn(array $row): array => ['type' => $row['type'], 'value' => self::floor($row['reach'], $floor) === null ? null : $row['views']],
+            fn(array $row): array => [
+                'type' => $row['type'],
+                'value' => self::floor($row['reach'], $floor) === null ? null : $row['views'],
+            ],
             $types
         ));
     }

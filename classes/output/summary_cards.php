@@ -93,7 +93,9 @@ final class summary_cards {
     private static function tiles(array $figures, array $sparklines): array {
         $before = $figures['previous'];
         $diff = fn(string $key): ?int => $before === null ? null : (int) $figures[$key] - (int) $before[$key];
-        $pts = fn(?int $value): ?string => $value === null ? null : get_string('summary:pts', self::COMPONENT, self::signed($value));
+        $pts = fn(?int $value): ?string => $value === null
+            ? null
+            : get_string('summary:pts', self::COMPONENT, self::signed($value));
         $reach = $diff('reach');
         $tiles = [
             self::tile('active', (string) $figures['active'], $diff('active'), true, $sparklines['active']),
@@ -125,7 +127,14 @@ final class summary_cards {
      * @param ?string $deltatext The change as written when it is not a plain number.
      * @return array
      */
-    private static function tile(string $name, string $value, ?int $change, bool $risinggood, array $trend, ?string $deltatext = null): array {
+    private static function tile(
+        string $name,
+        string $value,
+        ?int $change,
+        bool $risinggood,
+        array $trend,
+        ?string $deltatext = null
+    ): array {
         $direction = $change === null || $change === 0 ? 'same' : ($change > 0 ? 'up' : 'down');
         $tone = $direction === 'same' ? 'neutral' : (($change > 0) === $risinggood ? 'good' : 'bad');
         $paths = chart_data::sparkline($trend, self::SPARK_WIDTH, self::SPARK_HEIGHT);
@@ -135,7 +144,9 @@ final class summary_cards {
             'value' => $value,
             'isnumber' => true,
             'hasdelta' => $change !== null,
-            'delta' => $change === 0 ? get_string('summary:delta:same', self::COMPONENT) : ($deltatext ?? self::signed((int) $change)),
+            'delta' => $change === 0
+                ? get_string('summary:delta:same', self::COMPONENT)
+                : ($deltatext ?? self::signed((int) $change)),
             'direction' => $direction,
             'up' => $direction === 'up',
             'down' => $direction === 'down',
@@ -276,7 +287,10 @@ final class summary_cards {
             'kind' => 'hbar', 'hiddenlabel' => $nodata, 'unit' => '%', 'names' => $names, 'items' => $items,
         ], (int) $ranking['hidden'], [[
             'mode' => '', 'hidden' => false,
-            'columns' => [['label' => get_string('summary:column:reach', self::COMPONENT)], ['label' => get_string('summary:column:group', self::COMPONENT)]],
+            'columns' => [
+                ['label' => get_string('summary:column:reach', self::COMPONENT)],
+                ['label' => get_string('summary:column:group', self::COMPONENT)],
+            ],
             'rows' => array_map(fn(array $item): array => [
                 'label' => $item['name'],
                 'cells' => [['text' => self::text($item['value'], $nodata)], ['text' => $names[$item['tone']]]],

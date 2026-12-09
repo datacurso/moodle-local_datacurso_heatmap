@@ -112,9 +112,16 @@ final class series {
                 'pairs' => count($days[$index]['pairs']),
                 'views' => $days[$index]['views'],
             ], array_keys($days)),
-            'blocks' => array_map(fn(array $block): array => ['label' => $block['label'], 'count' => count($block['users'])], array_values($blocks)),
+            'blocks' => array_map(
+                fn(array $block): array => ['label' => $block['label'], 'count' => count($block['users'])],
+                array_values($blocks)
+            ),
             'months' => array_values(array_map(
-                fn(string $label): array => ['label' => $label, 'active' => count($months[$label]['users']), 'views' => $months[$label]['views']],
+                fn(string $label): array => [
+                    'label' => $label,
+                    'active' => count($months[$label]['users']),
+                    'views' => $months[$label]['views'],
+                ],
                 array_keys($months)
             )),
         ];

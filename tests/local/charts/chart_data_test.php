@@ -103,7 +103,14 @@ final class chart_data_test extends \basic_testcase {
      * @param int $population Students of the course.
      * @return array
      */
-    private function activity(string $name, string $type, int $reach, int $views, bool $visible = true, int $population = 20): array {
+    private function activity(
+        string $name,
+        string $type,
+        int $reach,
+        int $views,
+        bool $visible = true,
+        int $population = 20
+    ): array {
         static $cmid = 0;
         return ['cmid' => ++$cmid, 'name' => $name, 'type' => $type, 'visible' => $visible,
             'reachcount' => $reach, 'reachpct' => (int) round($reach / $population * 100), 'views' => $views];
