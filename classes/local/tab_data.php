@@ -39,8 +39,10 @@ final class tab_data {
      * @param view_state $state Resolved request state.
      * @param string $tab Tab name ({@see view_state::TABS} key).
      * @param int $since Page-render timestamp taken BEFORE any fetch (the pending poll baseline).
-     * @return array{raw: array, pending: ?array, noaccess: bool} `pending` is the
-     *      templates/snapshot_pending.mustache context {groupid, since, keys}, or null.
+     * @return array{raw: array, pending: ?array, noaccess: bool, emptycause: ?string} `pending` is the
+     *      templates/snapshot_pending.mustache context {groupid, since, keys}, or null; `emptycause` is
+     *      why the tab has no data ({@see empty_state::CAUSES}), or null when it has data, is
+     *      still calculating or the viewer has no group.
      * @throws \coding_exception For an unknown tab.
      */
     public static function load(view_state $state, string $tab, int $since): array {
@@ -54,7 +56,7 @@ final class tab_data {
             case 'findings':
                 return self::findings($state, $resolved, $since, $noaccess);
             default:
-                return ['raw' => [], 'pending' => null, 'noaccess' => $noaccess];
+                return ['raw' => [], 'pending' => null, 'noaccess' => $noaccess, 'emptycause' => null];
         }
     }
 
@@ -70,7 +72,7 @@ final class tab_data {
     private static function calendar(view_state $state, array $resolved, int $since, bool $noaccess): array {
         $raw = ['grid' => null, 'trend' => null];
         if ($noaccess) {
-            return ['raw' => $raw, 'pending' => null, 'noaccess' => true];
+            return ['raw' => $raw, 'pending' => null, 'noaccess' => true, 'emptycause' => null];
         }
         $course = $state->course();
         $dates = $resolved['dates'];
@@ -88,7 +90,17 @@ final class tab_data {
                 $pending = self::pending($pending, $exception, $since, $groupid);
             }
         }
-        return ['raw' => $raw, 'pending' => $pending, 'noaccess' => false];
+        $cause = null;
+        if ($pending === null) {
+            $cause = empty_state::for_course(
+                $course,
+                $groupid,
+                $dates['start'],
+                $dates['end'],
+                !empty($raw['grid']['suppressed'])
+            );
+        }
+        return ['raw' => $raw, 'pending' => $pending, 'noaccess' => false, 'emptycause' => $cause];
     }
 
     /**
@@ -106,12 +118,13 @@ final class tab_data {
         $compare = $state->compare();
         $raw = ['compare' => null, 'error' => $compare['error']];
         if ($noaccess) {
-            return ['raw' => $raw, 'pending' => null, 'noaccess' => true];
+            return ['raw' => $raw, 'pending' => null, 'noaccess' => true, 'emptycause' => null];
         }
         $pending = null;
+        $groupid = (int) $resolved['group']['groupid'];
+        $before = $after = null;
         if ($compare['dates'] !== null && $compare['error'] === '') {
             $dates = $resolved['dates'];
-            $groupid = (int) $resolved['group']['groupid'];
             try {
                 [$before, $after] = self::chronological(
                     ['start' => $dates['start'], 'end' => $dates['end']],
@@ -134,7 +147,16 @@ final class tab_data {
                 }
             }
         }
-        return ['raw' => $raw, 'pending' => $pending, 'noaccess' => false];
+        $cause = null;
+        if ($raw['compare'] !== null && $before !== null) {
+            $cause = empty_state::for_periods(
+                $state->course(),
+                $groupid,
+                [$before, $after],
+                $raw['compare']['before']['suppressed'] || $raw['compare']['after']['suppressed']
+            );
+        }
+        return ['raw' => $raw, 'pending' => $pending, 'noaccess' => false, 'emptycause' => $cause];
     }
 
     /**
@@ -152,7 +174,7 @@ final class tab_data {
     private static function findings(view_state $state, array $resolved, int $since, bool $noaccess): array {
         $raw = ['findings' => [], 'trend' => []];
         if ($noaccess) {
-            return ['raw' => $raw, 'pending' => null, 'noaccess' => true];
+            return ['raw' => $raw, 'pending' => null, 'noaccess' => true, 'emptycause' => null];
         }
         $course = $state->course();
         $dates = $resolved['dates'];
@@ -201,7 +223,12 @@ final class tab_data {
                 $raw['trend'] = [];
             }
         }
-        return ['raw' => $raw, 'pending' => $pending, 'noaccess' => false];
+        // Findings that exist prove there is data; only an empty list needs a reason.
+        $cause = null;
+        if ($pending === null && !$raw['findings']) {
+            $cause = empty_state::for_course($course, $groupid, $dates['start'], $dates['end']);
+        }
+        return ['raw' => $raw, 'pending' => $pending, 'noaccess' => false, 'emptycause' => $cause];
     }
 
     /**

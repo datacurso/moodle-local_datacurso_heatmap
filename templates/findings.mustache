@@ -22,7 +22,8 @@
     Findings tab. Cards are grouped by severity, and the before/after trend cards form their own
     group, with a note that they compare the periods of the Before / after tab. Each group is a
     Boost list group; the priority shows only in the badge. The "no findings"
-    sentence speaks of this tab's own period, so it shows even when only trend cards do. Each card
+    sentence (data, but no warnings) speaks of this tab's own period, so it shows even when only trend cards
+    do. A tab without data shows the welcome of an empty tab (empty_state) instead. Each card
     states its evidence and can list possible causes in a section that starts collapsed. Clicking
     a card opens the activity detail panel. The card text comes from the server as plain strings
     and is always escaped.
@@ -36,6 +37,8 @@
     Example context (json):
     {
         "hasfindings": true,
+        "fndemptystate": null,
+        "nowarnings": false,
         "findingscount": 1,
         "fndfilters": {"prefix": "fnd"},
         "findingsgroups": [
@@ -58,9 +61,16 @@
     </div>
     {{#fndpending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/fndpending}}
     {{^fndpending}}
-    {{^hasfindings}}
-        <p class="local-datacurso-heatmap-findings-empty">{{#str}}finding:empty, local_datacurso_heatmap{{/str}}</p>
-    {{/hasfindings}}
+    {{#fndemptystate}}{{> local_datacurso_heatmap/empty_state}}{{/fndemptystate}}
+    {{^fndemptystate}}
+    {{#nowarnings}}
+        <p class="alert alert-success d-flex align-items-center local-datacurso-heatmap-findings-nowarnings" role="status"
+            data-region="findings-nowarnings">
+            <i class="fa fa-circle-check fa-fw mr-2 me-2" aria-hidden="true"></i>
+            <span>{{#str}}finding:nowarnings, local_datacurso_heatmap{{/str}}</span>
+        </p>
+    {{/nowarnings}}
+    {{/fndemptystate}}
     {{/fndpending}}
     {{#findingsgroups}}
         <section class="local-datacurso-heatmap-findings-group" data-region="findings-group" data-group="{{key}}"

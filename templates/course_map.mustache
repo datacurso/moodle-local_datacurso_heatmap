@@ -20,14 +20,13 @@
     @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
     Course map. Lists the course sections and their activities, for any course format. The
-    single activity and social formats show their one activity directly.
+    single activity and social formats show their one activity directly. A map without data
+    shows the welcome of an empty tab (empty_state) instead, with the cause of the emptiness.
 
     Example context (json):
     {
         "suppressed": false,
-        "suppressedmessage": "",
-        "consentemptytext": "",
-        "nostudentstext": "",
+        "mapemptystate": null,
         "issections": true,
         "issingle": false,
         "sections": [],
@@ -57,16 +56,8 @@
 <section class="local-datacurso-heatmap-map" data-region="course-map" data-direction="{{legenddirection}}" data-change-view="{{#changeview}}1{{/changeview}}{{^changeview}}0{{/changeview}}" aria-label="{{#str}}coursemap, local_datacurso_heatmap{{/str}}">
     {{#mappending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/mappending}}
     {{^mappending}}
-    {{#consentemptytext}}
-        <p class="alert alert-info" role="status" data-region="map-consent-empty">{{consentemptytext}}</p>
-    {{/consentemptytext}}
-    {{#nostudentstext}}
-        <p class="alert alert-info" role="status" data-region="map-nostudents">{{nostudentstext}}</p>
-    {{/nostudentstext}}
-    {{#suppressed}}
-        <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
-    {{/suppressed}}
-    {{^suppressed}}
+    {{#mapemptystate}}{{> local_datacurso_heatmap/empty_state}}{{/mapemptystate}}
+    {{^mapemptystate}}
         {{! Change against the previous period of the same length: three cards, a reading sentence
             and a note on how the change is read. Only figures of periods that meet the minimum
             group size reach this template. }}
@@ -113,6 +104,6 @@
                 {{> local_datacurso_heatmap/map_cm}}
             {{/singlecm}}
         {{/issingle}}
-    {{/suppressed}}
+    {{/mapemptystate}}
     {{/mappending}}
 </section>

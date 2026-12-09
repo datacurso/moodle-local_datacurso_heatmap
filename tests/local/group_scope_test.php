@@ -202,6 +202,7 @@ final class group_scope_test extends \advanced_testcase {
             $loaded = tab_data::load($state, $tab, time());
             $this->assertTrue($loaded['noaccess'], $tab);
             $this->assertNull($loaded['pending'], $tab);
+            $this->assertNull($loaded['emptycause'], $tab);
         }
         $this->assertSame(0, snapshot::computecount(), 'No primitive may run for a no-access teacher.');
 

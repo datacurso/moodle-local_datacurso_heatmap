@@ -18,6 +18,7 @@ namespace local_datacurso_heatmap\output;
 
 use core_reportbuilder\system_report_factory;
 use local_datacurso_heatmap\local\config;
+use local_datacurso_heatmap\local\empty_state as empty_cause;
 use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\institutional\builder;
 use local_datacurso_heatmap\local\institutional\course_list;
@@ -119,6 +120,7 @@ final class institutional_page implements \renderable, \templatable {
             'contextline' => self::period_text() . ' · ' . $freshness,
             'fewdata' => $kpis['fewdata'],
             'fewdatatext' => get_string('inst:fewdata', 'local_datacurso_heatmap'),
+            'emptystate' => empty_state::context('institutional', empty_cause::for_category($kpis)),
             'kpis' => self::kpis_context($kpis),
             'cards' => institutional_cards::build($kpis, $subtree['total']['last']),
             'changesline' => self::changes_line($kpis),

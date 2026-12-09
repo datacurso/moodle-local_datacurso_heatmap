@@ -6,6 +6,7 @@
 
 ### Added
 
+- A welcome in place of the loose sentence when a tab has no data yet: the course map, the activity calendar, the before / after comparison, the findings and the institutional view show one component with an example drawing of the tab (labelled as an example, not data of the course), what the tab will show, why it is empty now and what to do meanwhile. The reason is detected: the data is not calculated yet, the course or group has no students, the students who did not give their consent are not counted, there are fewer students than the minimum group size, or nobody was active in the period; each one has its own text in English and Spanish. A findings tab with data but no warnings says so with a green check instead
 - The descriptions of the web service functions say what each one answers, when to use it, what it does not do and the English and Spanish words of a teacher, so an assistant such as Jedomi finds the right function; the functions only the report page calls say that an assistant must not call them (the descriptions are refreshed on the next plugin upgrade)
 - Administrators can set the three follow-up message limits in the General tab of the plugin settings
 - A new AI analysis tab in the plugin settings with the prompt that the Ask Jedomi button suggests

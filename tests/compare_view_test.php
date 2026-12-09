@@ -138,10 +138,11 @@ final class compare_view_test extends \advanced_testcase {
         $error = get_string('invalidcomparerange', 'local_datacurso_heatmap');
 
         $this->assertStringNotContainsString($error, $raw);
-        // The panel shows the comparison, or "Calculating…" while one of the two ranges is prepared.
+        // The panel shows the comparison, the welcome of an empty tab, or "Calculating…" while one of the two ranges is prepared.
         $panel = $this->compare_panel($raw);
         $nodata = get_string('compare:nodata', 'local_datacurso_heatmap');
-        $shown = str_contains($panel, $nodata) || str_contains($panel, 'data-region="snapshot-pending"');
+        $shown = str_contains($panel, $nodata) || str_contains($panel, 'data-region="snapshot-pending"')
+            || str_contains($panel, 'data-region="empty-state"');
         $this->assertTrue($shown, 'The compare panel is not empty.');
         $this->assertSame('previous', $this->selected_compare_preset($raw));
 

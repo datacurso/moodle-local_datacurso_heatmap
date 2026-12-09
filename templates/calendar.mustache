@@ -21,7 +21,7 @@
 
     Activity calendar by date and hour. A table with one row per date and one column per hour.
     Each cell shows the number of active students and a colour level, and cells without data say
-    so. A daily trend chart for the same range sits below the grid, folded. Both are hidden when fewer
+    so. A tab without data shows the welcome of an empty tab (empty_state) instead of the grid. A daily trend chart for the same range sits below the grid, folded. Both are hidden when fewer
     students than the minimum cohort size contributed.
 
     The filters for this tab are rendered in the sidebar. The calendar has no cohort filter
@@ -44,6 +44,7 @@
                 {"hour": 1, "nodata": true, "outofperiod": false, "bucket": 0, "display": ""}
             ]}
         ],
+        "emptystate": null,
         "hastrend": true,
         "trendchart": "<div class=\"chart\">...</div>",
         "filters": {"prefix": "cal", "hascalnote": true, "rangelabel": "21 sep – 27 sep"}
@@ -57,11 +58,15 @@
     </div>
     {{#pending}}{{> local_datacurso_heatmap/snapshot_pending}}{{/pending}}
     {{^pending}}
+    {{#emptystate}}{{> local_datacurso_heatmap/empty_state}}{{/emptystate}}
+    {{^emptystate}}
     {{^available}}
         <p class="alert alert-info" role="status">{{#str}}calendar:unavailable, local_datacurso_heatmap{{/str}}</p>
     {{/available}}
+    {{/emptystate}}
     {{/pending}}
     {{#available}}
+        {{^emptystate}}
         {{#suppressed}}
             <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
         {{/suppressed}}
@@ -128,5 +133,6 @@
                 </details>
             {{/hastrend}}
         {{/suppressed}}
+        {{/emptystate}}
     {{/available}}
 </section>

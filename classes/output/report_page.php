@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\cohorts;
 use local_datacurso_heatmap\local\heat_scale;
 use local_datacurso_heatmap\local\course_map;
+use local_datacurso_heatmap\local\empty_state as empty_cause;
 use local_datacurso_heatmap\local\intervention;
 use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\percent;
@@ -156,7 +157,10 @@ final class report_page implements \renderable, \templatable {
             $this->extra['calfilters'],
             $this->extra['calpending'],
             $this->extra['pendingsince'],
-            $this->extra['calnoaccess']
+            $this->extra['calnoaccess'],
+            $this->extra['calemptycause'],
+            $this->extra['cmpemptycause'],
+            $this->extra['fndemptycause']
         );
 
         // Note: `mapfilters`/`cmpfilters`/`fndfilters` (view.php) stay in `$this->extra` and merge in
@@ -519,6 +523,11 @@ final class report_page implements \renderable, \templatable {
             && $context['consentemptytext'] === '')
             ? get_string('story:empty:nostudents', 'local_datacurso_heatmap')
             : '';
+        // The welcome of an empty map. The sentences above stay for the downloads, which read them.
+        $context['mapemptystate'] = ($mapnoaccess || $mappending !== null) ? null : empty_state::context(
+            'map',
+            empty_cause::for_course($this->course, $this->groupid, $start, $end, $suppressed)
+        );
         if (isset($this->extra['mapfilters']) && is_array($this->extra['mapfilters'])) {
             // Report-export: the map tab's "Descargar" buttons are server-rendered disabled while
             // the map itself is pending or not accessible (spec: buttons disabled while pending).
@@ -543,7 +552,9 @@ final class report_page implements \renderable, \templatable {
      * @param array $rawtrendfindings {@see \local_datacurso_heatmap\local\findings::trend()} structs.
      * @param \course_modinfo $modinfo This course's modinfo, for resolving names.
      * @return array{findings: array, hasfindings: bool, findingscount: int, trendfindings: array,
-     *      hastrendfindings: bool, findingsgroups: array, hasfindingsgroups: bool}
+     *      hastrendfindings: bool, findingsgroups: array, hasfindingsgroups: bool, fndemptystate: ?array,
+     *      nowarnings: bool} `fndemptystate` is the welcome of an empty tab, `nowarnings` the "data but no
+     *      warnings" state (the tab has no welcome then).
      */
     public function findings_context(array $rawfindings, array $rawtrendfindings, \course_modinfo $modinfo): array {
         $context = [];
@@ -599,6 +610,11 @@ final class report_page implements \renderable, \templatable {
         }
         $context['findingsgroups'] = $findingsgroups;
         $context['hasfindingsgroups'] = (bool) $findingsgroups;
+        // Nothing to list: either the tab has no data (the welcome says why), or it has data and no warnings.
+        $cause = $this->extra['fndemptycause'] ?? null;
+        $context['fndemptystate'] = empty_state::context('findings', $cause);
+        $context['nowarnings'] = !$context['hasfindings'] && $cause === null
+            && empty($this->extra['fndnoaccess']) && empty($this->extra['fndpending']);
         return $context;
     }
 
@@ -612,7 +628,8 @@ final class report_page implements \renderable, \templatable {
      * @return array
      */
     public function calendar_context(?array $raw, ?array $trend, string $trendchart = ''): array {
-        return $this->export_calendar($raw, $trend, $trendchart);
+        return $this->export_calendar($raw, $trend, $trendchart)
+            + ['emptystate' => empty_state::context('calendar', $this->extra['calemptycause'] ?? null)];
     }
 
     /**
@@ -633,7 +650,11 @@ final class report_page implements \renderable, \templatable {
      * @return ?array
      */
     public function compare_context(?array $raw): ?array {
-        return $this->export_compare($raw);
+        $context = $this->export_compare($raw);
+        if ($context === null) {
+            return null;
+        }
+        return $context + ['emptystate' => empty_state::context('compare', $this->extra['cmpemptycause'] ?? null)];
     }
 
     /**

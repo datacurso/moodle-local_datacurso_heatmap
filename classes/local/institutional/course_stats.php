@@ -311,7 +311,7 @@ final class course_stats {
      * @param int $excluded Consent-excluded count.
      * @return string
      */
-    private static function under_k_status(int $population, int $excluded): string {
+    public static function under_k_status(int $population, int $excluded): string {
         if ($excluded > 0) {
             return 'privacy';
         }

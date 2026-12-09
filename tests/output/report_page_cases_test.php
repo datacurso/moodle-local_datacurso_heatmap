@@ -431,7 +431,7 @@ final class report_page_cases_test extends \advanced_testcase {
     }
 
     /**
-     * Without findings the tab shows "No findings for this period.".
+     * Without findings, on a period that has activity, the tab says there are no warnings.
      *
      * Case: MDL-UNIT-031.
      */
@@ -449,6 +449,6 @@ final class report_page_cases_test extends \advanced_testcase {
             'local_datacurso_heatmap/findings',
             $context
         );
-        $this->assertStringContainsString(get_string('finding:empty', 'local_datacurso_heatmap'), $html);
+        $this->assertStringContainsString(get_string('finding:nowarnings', 'local_datacurso_heatmap'), $html);
     }
 }
