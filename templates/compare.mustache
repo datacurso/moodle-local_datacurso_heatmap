@@ -22,6 +22,7 @@
     Before/after comparison tab. A row of summary figures, then a table with one row per
     activity: views, time and reach change between the current period and the comparison period.
     The table can be sorted by reach change, and clicking a row opens the activity detail panel.
+    A period without data shows the welcome of an empty tab (empty_state) instead of the table.
     Invalid or overlapping ranges are rejected on the server and shown as an error message, both
     here and in the comparison range filter card.
 
@@ -39,6 +40,7 @@
             "emptybefore": false,
             "emptyafter": false,
             "emptynote": "",
+            "emptystate": null,
             "beforepopulation": 10,
             "afterpopulation": 12,
             "kpi": {
@@ -72,6 +74,8 @@
         <p class="alert alert-danger" role="status" data-region="compare-panel-error">{{cmperror}}</p>
     {{/cmperror}}
     {{#hascompare}}
+        {{#compare.emptystate}}{{> local_datacurso_heatmap/empty_state}}{{/compare.emptystate}}
+        {{^compare.emptystate}}
         {{#compare.suppressed}}
             <p class="alert alert-info" role="status">{{compare.suppressedmessage}}</p>
         {{/compare.suppressed}}
@@ -153,5 +157,6 @@
                 </div>
             {{/compare.hasrows}}
         {{/compare.suppressed}}
+        {{/compare.emptystate}}
     {{/hascompare}}
 </section>

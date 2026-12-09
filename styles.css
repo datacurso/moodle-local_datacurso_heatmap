@@ -1590,3 +1590,110 @@ body.jsenabled .local-datacurso-heatmap:not([data-tabs-initialised]) .local-data
         visibility: visible;
     }
 }
+
+/*
+ * Task 3454: the welcome of a tab without data (templates/empty_state.mustache). A card with an
+ * example drawing on the left, drawn only with CSS and SVG in the heat palette, and the headline
+ * with its three numbered points on the right. It narrows to one column on small screens.
+ */
+.local-datacurso-heatmap-emptystate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .75rem;
+    background: var(--dchm-surface);
+}
+
+.local-datacurso-heatmap-emptystate-example {
+    flex: 0 0 15rem;
+    max-width: 100%;
+    margin: 0;
+    padding: 1rem;
+    border-radius: .5rem;
+    background: rgba(127, 127, 127, .12);
+    text-align: center;
+}
+
+.local-datacurso-heatmap-emptystate-drawing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 7rem;
+    margin-bottom: .5rem;
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-svg {
+    width: 100%;
+    max-width: 12rem;
+    height: auto;
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-map {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .5rem;
+    width: 100%;
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-map span {
+    display: block;
+    height: 3rem;
+    border-radius: .25rem;
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-l1 { fill: var(--dchm-heat-1); background: var(--dchm-heat-1); }
+.local-datacurso-heatmap-emptystate .dchm-es-l2 { fill: var(--dchm-heat-2); background: var(--dchm-heat-2); }
+.local-datacurso-heatmap-emptystate .dchm-es-l3 { fill: var(--dchm-heat-3); background: var(--dchm-heat-3); }
+.local-datacurso-heatmap-emptystate .dchm-es-l4 { fill: var(--dchm-heat-4); background: var(--dchm-heat-4); }
+.local-datacurso-heatmap-emptystate .dchm-es-l5 { fill: var(--dchm-heat-5); background: var(--dchm-heat-5); }
+.local-datacurso-heatmap-emptystate .dchm-es-l6 { fill: var(--dchm-heat-6); background: var(--dchm-heat-6); }
+
+.local-datacurso-heatmap-emptystate .dchm-es-line {
+    fill: var(--dchm-border);
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-arrow {
+    fill: none;
+    stroke: var(--dchm-text);
+    stroke-width: 3;
+}
+
+.local-datacurso-heatmap-emptystate .dchm-es-arrowhead {
+    fill: var(--dchm-text);
+}
+
+.local-datacurso-heatmap-emptystate-body {
+    flex: 1 1 22rem;
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-emptystate-headline {
+    margin-bottom: 1rem;
+    font-weight: 700;
+}
+
+.local-datacurso-heatmap-emptystate-point {
+    display: flex;
+    gap: .75rem;
+    margin-bottom: .875rem;
+}
+
+.local-datacurso-heatmap-emptystate-number {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--dchm-accent);
+    color: #fff;
+    font-weight: 700;
+}
+
+.local-datacurso-heatmap-emptystate-title {
+    font-weight: 700;
+}

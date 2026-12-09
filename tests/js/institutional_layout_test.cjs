@@ -19,17 +19,17 @@ test('each Report Builder table is wrapped in a responsive container', () => {
     }
 });
 
-test('too little data shows one notice instead of the four cards', () => {
+test('too little data shows the welcome of an empty view instead of the four cards', () => {
     const notice = main.match(/\{\{#fewdata\}\}([\s\S]*?)\{\{\/fewdata\}\}/);
     assert.ok(notice, 'a fewdata block');
-    assert.match(notice[1], /class="alert alert-info"[^>]*data-region="institutional-fewdata"/);
-    assert.match(notice[1], /\{\{#str\}\}inst:fewdatanotice, local_datacurso_heatmap\{\{\/str\}\}/);
+    assert.match(notice[1], /\{\{#emptystate\}\}\{\{> local_datacurso_heatmap\/empty_state\s*\}\}\{\{\/emptystate\}\}/);
+    assert.doesNotMatch(main, /institutional-fewdata/);
     const cards = main.match(/\{\{\^fewdata\}\}([\s\S]*?)\{\{\/fewdata\}\}/);
     assert.ok(cards, 'the cards only when there is data');
     assert.match(cards[1], /\{\{#cards\}\}/);
 });
 
-test('the notice string exists in both languages', () => {
+test('the notice string still exists in both languages (the downloads use it)', () => {
     for (const lang of ['en', 'es']) {
         assert.match(read(`lang/${lang}/local_datacurso_heatmap.php`), /\$string\['inst:fewdatanotice'\] = '/);
     }

@@ -246,6 +246,10 @@ $template = [
     'calnoaccess' => $caldata['noaccess'],
     'cmpnoaccess' => $cmpdata['noaccess'],
     'fndnoaccess' => $fnddata['noaccess'],
+    // Why a tab has no data (the welcome of an empty tab); null when it has data.
+    'calemptycause' => $caldata['emptycause'],
+    'cmpemptycause' => $cmpdata['emptycause'],
+    'fndemptycause' => $fnddata['emptycause'],
 ];
 
 $page = new report_page($course, $state->metric(), $map['cohort'], $groups['groupid'], $template);

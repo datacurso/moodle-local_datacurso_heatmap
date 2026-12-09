@@ -123,7 +123,7 @@
                 <p class="local-datacurso-heatmap-legend-direction small mb-1" data-region="legend-direction"{{^legendworse}} hidden{{/legendworse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>
                 <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
             </div>
-            {{#calendar}}{{#available}}{{^suppressed}}
+            {{#calendar}}{{#available}}{{^suppressed}}{{^emptystate}}
             <div class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
                 <div class="local-datacurso-heatmap-calendarlegend" data-region="calendar-toolbar">
                     <p class="small mb-1">
@@ -134,7 +134,7 @@
                     <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
                 </div>
             </div>
-            {{/suppressed}}{{/available}}{{/calendar}}
+            {{/emptystate}}{{/suppressed}}{{/available}}{{/calendar}}
 
             <div data-region="tabs">
                 <div role="tabpanel" id="dchm-panel-map" aria-labelledby="dchm-tab-map" tabindex="0"

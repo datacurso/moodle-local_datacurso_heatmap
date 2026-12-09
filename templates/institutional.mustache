@@ -38,6 +38,7 @@
         "contextline": "Last 30 days (25 October – 24 November), compared with the previous 30 · Updated 3 hours ago.",
         "download": {"url": "/local/datacurso_heatmap/institutional_export.php", "sesskey": "example", "categoryid": 5, "disabled": false},
         "fewdata": false,
+        "emptystate": null,
         "cards": [
             {"region": "participation", "icon": "fa-users", "title": "Participation", "fewdata": false, "value": "61.9%",
              "sub": "26 of 42 enrolments entered at least once", "change": "−4.8 percentage points compared with the previous 30 days",
@@ -107,7 +108,7 @@
 
         {{^pending}}
         {{#fewdata}}
-        <div class="alert alert-info" role="status" data-region="institutional-fewdata">{{#str}}inst:fewdatanotice, local_datacurso_heatmap{{/str}}</div>
+        {{#emptystate}}{{> local_datacurso_heatmap/empty_state }}{{/emptystate}}
         {{/fewdata}}
         {{^fewdata}}
         <div class="local-datacurso-heatmap-institutional-kpis mb-3" data-region="institutional-kpis">

@@ -69,7 +69,7 @@ final class tab_data_test extends \advanced_testcase {
     public function test_map_returns_no_raw_data(): void {
         [$course] = $this->course();
         $loaded = tab_data::load(view_state::from_array($course, []), 'map', time());
-        $this->assertSame(['raw' => [], 'pending' => null, 'noaccess' => false], $loaded);
+        $this->assertSame(['raw' => [], 'pending' => null, 'noaccess' => false, 'emptycause' => null], $loaded);
         $this->assertSame(0, snapshot::computecount());
     }
 
@@ -281,5 +281,56 @@ final class tab_data_test extends \advanced_testcase {
         [$course] = $this->course();
         $this->expectException(\coding_exception::class);
         tab_data::load(view_state::from_array($course, []), 'bogus', time());
+    }
+
+    /**
+     * A tab with activity in its period has no empty cause; a short empty period names it.
+     */
+    public function test_calendar_and_findings_name_why_the_period_is_empty(): void {
+        [$course] = $this->course();
+        state::set('lastrun', time());
+        $withdata = view_state::from_array($course, []);
+        $this->assertNull(tab_data::load($withdata, 'calendar', time())['emptycause']);
+
+        $empty = view_state::from_array($course, [
+            'calfrom' => $this->day(-30), 'calto' => $this->day(-20),
+            'fndfrom' => $this->day(-30), 'fndto' => $this->day(-20),
+        ]);
+        $this->assertSame(empty_state::NOACTIVITY, tab_data::load($empty, 'calendar', time())['emptycause']);
+        $this->assertSame(empty_state::NOACTIVITY, tab_data::load($empty, 'findings', time())['emptycause']);
+
+        state::set('lastrun', 0);
+        $this->assertSame(empty_state::NOTCOMPUTED, tab_data::load($empty, 'calendar', time())['emptycause']);
+    }
+
+    /**
+     * Findings that exist never come with an empty cause.
+     */
+    public function test_findings_with_findings_have_no_empty_cause(): void {
+        [$course] = $this->course();
+        $state = view_state::from_array($course, []);
+        $loaded = tab_data::load($state, 'findings', time());
+        if ($loaded['raw']['findings']) {
+            $this->assertNull($loaded['emptycause']);
+        }
+        $this->assertArrayHasKey('emptycause', $loaded);
+    }
+
+    /**
+     * The comparison names the cause when either period has no data, and nothing when both do.
+     */
+    public function test_compare_names_the_empty_period(): void {
+        [$course] = $this->course();
+        state::set('lastrun', time());
+        // Today has activity; the default comparison range is the period before it, which has none.
+        $state = view_state::from_array($course, ['cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0)]);
+        $this->assertSame(empty_state::NOACTIVITY, tab_data::load($state, 'compare', time())['emptycause']);
+
+        // An invalid range is an error message of its own, not an empty state.
+        $overlap = view_state::from_array($course, [
+            'cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0),
+            'comparefrom' => $this->day(-3), 'compareto' => $this->day(-1),
+        ]);
+        $this->assertNull(tab_data::load($overlap, 'compare', time())['emptycause']);
     }
 }

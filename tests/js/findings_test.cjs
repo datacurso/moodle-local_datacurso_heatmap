@@ -197,10 +197,12 @@ test('the Findings tab badge shows only when the period has findings', () => {
         /\{\{#hasfindings\}\}<span class="badge badge-secondary bg-secondary" data-region="findings-tab-count">\{\{findingscount\}\}<\/span>\{\{\/hasfindings\}\}/);
 });
 
-test('the Findings tab says there are no findings in its period even when trend cards show', () => {
+test('the Findings tab says there are no warnings in its period even when trend cards show', () => {
     const template = fs.readFileSync(path.join(plugin, 'templates/findings.mustache'), 'utf8');
-    assert.match(template,
-        /\{\{\^hasfindings\}\}\s*<p class="local-datacurso-heatmap-findings-empty">\{\{#str\}\}finding:empty, local_datacurso_heatmap\{\{\/str\}\}<\/p>\s*\{\{\/hasfindings\}\}/);
+    // A period with data and no warnings: a green check, never the welcome of an empty tab.
+    assert.match(template, /\{\{\^fndemptystate\}\}[\s\S]*?\{\{#nowarnings\}\}[\s\S]*?data-region="findings-nowarnings"[\s\S]*?fa-circle-check[\s\S]*?finding:nowarnings, local_datacurso_heatmap/);
+    assert.match(template, /\{\{#fndemptystate\}\}\{\{> local_datacurso_heatmap\/empty_state\}\}\{\{\/fndemptystate\}\}/);
+    assert.doesNotMatch(template, /finding:empty,/);
     assert.doesNotMatch(template, /\{\{\^hasfindingsgroups\}\}/);
 });
 

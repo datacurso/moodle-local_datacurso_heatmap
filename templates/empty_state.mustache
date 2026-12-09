@@ -1,0 +1,143 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/empty_state
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    The welcome a tab shows when it has no data yet, instead of a loose sentence: the course map,
+    the activity calendar, the before / after comparison, the findings and the institutional view
+    all include this one template. On the left an example drawing of the tab (pure CSS and SVG, no
+    image, labelled as an example, hidden from screen readers); on the right the headline of the tab and
+    three numbered points: what the tab will show, why it is empty now and what to do meanwhile. The
+    why and the what to do follow the cause the plugin detected (notcomputed, nostudents, privacy,
+    fewstudents or noactivity). The context is built by the output class empty_state.
+
+    Example context (json):
+    {
+        "tab": "map",
+        "cause": "notcomputed",
+        "ismap": true,
+        "iscalendar": false,
+        "iscompare": false,
+        "isfindings": false,
+        "isinstitutional": false,
+        "headline": "Here you will see which activities your students visit",
+        "examplelabel": "Example, not data of your course",
+        "points": [
+            {"number": 1, "title": "What you will see", "text": "Each activity of the course with a colour according to how many students reached it."},
+            {"number": 2, "title": "Why it is empty now", "text": "Heatmap was installed recently or the course is new: the data is calculated every night."},
+            {"number": 3, "title": "What you can do meanwhile", "text": "Come back tomorrow."}
+        ]
+    }
+}}
+<section class="local-datacurso-heatmap-emptystate" data-region="empty-state" data-tab="{{tab}}" data-cause="{{cause}}">
+    <figure class="local-datacurso-heatmap-emptystate-example" data-region="empty-state-example" data-example="{{tab}}" aria-hidden="true">
+        <div class="local-datacurso-heatmap-emptystate-drawing">
+            {{#ismap}}
+            <div class="dchm-es-map">
+                <span class="dchm-es-l4"></span><span class="dchm-es-l3"></span>
+                <span class="dchm-es-l5"></span><span class="dchm-es-l2"></span>
+            </div>
+            {{/ismap}}
+            {{#iscalendar}}
+            <svg class="dchm-es-svg" viewBox="0 0 110 68" focusable="false">
+                <g>
+                        <rect class="dchm-es-l1" x="0" y="0" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="14" y="0" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="28" y="0" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l3" x="42" y="0" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l3" x="56" y="0" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="70" y="0" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="84" y="0" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="98" y="0" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="0" y="14" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="14" y="14" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l3" x="28" y="14" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l5" x="42" y="14" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l6" x="56" y="14" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l4" x="70" y="14" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="84" y="14" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="98" y="14" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="0" y="28" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="14" y="28" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="28" y="28" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l4" x="42" y="28" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l5" x="56" y="28" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l3" x="70" y="28" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="84" y="28" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="98" y="28" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="0" y="42" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="14" y="42" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l4" x="28" y="42" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l6" x="42" y="42" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l5" x="56" y="42" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l3" x="70" y="42" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="84" y="42" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="98" y="42" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="0" y="56" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="14" y="56" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="28" y="56" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="42" y="56" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l3" x="56" y="56" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l2" x="70" y="56" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="84" y="56" width="12" height="12" rx="2"/>
+                        <rect class="dchm-es-l1" x="98" y="56" width="12" height="12" rx="2"/>
+                </g>
+            </svg>
+            {{/iscalendar}}
+            {{#iscompare}}
+            <svg class="dchm-es-svg" viewBox="0 0 110 68" focusable="false">
+                <rect class="dchm-es-l3" x="10" y="30" width="24" height="34" rx="2"/>
+                <rect class="dchm-es-l5" x="76" y="10" width="24" height="54" rx="2"/>
+                <path class="dchm-es-arrow" d="M40 40 H66"/>
+                <path class="dchm-es-arrowhead" d="M64 34 L72 40 L64 46 Z"/>
+            </svg>
+            {{/iscompare}}
+            {{#isfindings}}
+            <svg class="dchm-es-svg" viewBox="0 0 110 68" focusable="false">
+                <circle class="dchm-es-l5" cx="10" cy="10" r="7"/><rect class="dchm-es-line" x="24" y="6" width="80" height="8" rx="4"/>
+                <circle class="dchm-es-l6" cx="10" cy="34" r="7"/><rect class="dchm-es-line" x="24" y="30" width="62" height="8" rx="4"/>
+                <circle class="dchm-es-l4" cx="10" cy="58" r="7"/><rect class="dchm-es-line" x="24" y="54" width="72" height="8" rx="4"/>
+            </svg>
+            {{/isfindings}}
+            {{#isinstitutional}}
+            <svg class="dchm-es-svg" viewBox="0 0 110 68" focusable="false">
+                <rect class="dchm-es-line" x="0" y="4" width="26" height="8" rx="4"/><rect class="dchm-es-l2" x="32" y="4" width="70" height="8" rx="2"/>
+                <rect class="dchm-es-line" x="0" y="24" width="22" height="8" rx="4"/><rect class="dchm-es-l4" x="32" y="24" width="48" height="8" rx="2"/>
+                <rect class="dchm-es-line" x="0" y="44" width="28" height="8" rx="4"/><rect class="dchm-es-l5" x="32" y="44" width="30" height="8" rx="2"/>
+                <rect class="dchm-es-line" x="0" y="62" width="24" height="6" rx="3"/><rect class="dchm-es-l6" x="32" y="62" width="14" height="6" rx="2"/>
+            </svg>
+            {{/isinstitutional}}
+        </div>
+        <figcaption class="small text-muted">{{examplelabel}}</figcaption>
+    </figure>
+    <div class="local-datacurso-heatmap-emptystate-body">
+        <h4 class="h5 local-datacurso-heatmap-emptystate-headline">{{headline}}</h4>
+        <ol class="local-datacurso-heatmap-emptystate-points list-unstyled mb-0">
+            {{#points}}
+            <li class="local-datacurso-heatmap-emptystate-point" data-region="empty-state-point">
+                <span class="local-datacurso-heatmap-emptystate-number" aria-hidden="true">{{number}}</span>
+                <div>
+                    <p class="local-datacurso-heatmap-emptystate-title mb-0">{{title}}</p>
+                    <p class="local-datacurso-heatmap-emptystate-text text-muted mb-0">{{text}}</p>
+                </div>
+            </li>
+            {{/points}}
+        </ol>
+    </div>
+</section>
