@@ -1175,6 +1175,72 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * A calendar grid and its trend for the typical-week charts: two Mondays and a Tuesday.
+     *
+     * @return array{0: array, 1: array}
+     */
+    private function week_data(): array {
+        $cells = fn(array $counts): array => array_map(
+            fn(int $hour): array => ['hour' => $hour, 'nodata' => false, 'outofperiod' => false, 'count' => $counts[$hour] ?? 0],
+            range(0, 23)
+        );
+        $grid = [
+            ['date' => '2026-11-02', 'dow' => 1, 'cells' => $cells([9 => 12, 10 => 3])],
+            ['date' => '2026-11-03', 'dow' => 2, 'cells' => $cells([9 => 8])],
+            ['date' => '2026-11-09', 'dow' => 1, 'cells' => $cells([9 => 14])],
+        ];
+        $raw = ['available' => true, 'suppressed' => false, 'population' => 20, 'timezone' => 'UTC', 'mode' => 'date',
+            'grid' => $grid];
+        $trend = ['available' => true, 'suppressed' => false, 'population' => 20, 'days' => [
+            ['date' => '2026-11-02', 'count' => 14], ['date' => '2026-11-03', 'count' => 9], ['date' => '2026-11-09', 'count' => 12],
+        ]];
+        return [$raw, $trend];
+    }
+
+    /**
+     * The activity-per-hour tab opens on the typical week: heatmap and bars come from the same grid,
+     * the legend gets a continuous scale up to the largest figure, and a saved "By date" choice
+     * (a user preference, like the map's change view) opens the table by date instead.
+     */
+    public function test_calendar_opens_on_the_typical_week_and_remembers_by_date(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        [$raw, $trend] = $this->week_data();
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawcalendar'] = $raw;
+        $extra['rawcalendartrend'] = $trend;
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->get_renderer());
+        $this->assertSame('week', $context['calendarview']);
+        $week = $context['calendar']['week'];
+        $this->assertSame('heatmap', json_decode($week['heatmap']['config'], true)['kind']);
+        $this->assertNotNull($week['weekday']);
+        $this->assertSame('bar', json_decode($week['hour']['config'], true)['kind']);
+        $this->assertSame(13, $context['calendar']['legendmaxlabel'], 'Monday 09:00 averages 12 and 14');
+
+        set_user_preference('local_datacurso_heatmap_calendarview', 1);
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->get_renderer());
+        $this->assertSame('date', $context['calendarview']);
+    }
+
+    /**
+     * A small group sees no typical week either: nothing is built, so no figure can leak.
+     */
+    public function test_calendar_week_charts_are_not_built_for_a_suppressed_group(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawcalendar'] = ['available' => true, 'suppressed' => true, 'population' => 2, 'timezone' => '', 'mode' => 'date',
+            'grid' => []];
+        $extra['rawcalendartrend'] = ['available' => true, 'suppressed' => true, 'population' => 2, 'days' => []];
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->get_renderer());
+        $this->assertArrayNotHasKey('week', $context['calendar']);
+    }
+
+    /**
      * A suppressed (below k-anonymity) trend never renders a chart, even with days available.
      *
      * Case: MDL-INT-021.

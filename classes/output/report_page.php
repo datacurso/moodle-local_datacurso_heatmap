@@ -67,6 +67,9 @@ final class report_page implements \renderable, \templatable {
     /** @var string User preference remembering the map's "Change vs previous period" view. */
     public const CHANGE_PREFERENCE = 'local_datacurso_heatmap_mapchange';
 
+    /** @var string User preference remembering the activity-per-hour view: 1 by date, 0 the typical week. */
+    public const CALENDAR_VIEW_PREFERENCE = 'local_datacurso_heatmap_calendarview';
+
     /** @var \stdClass Course record. */
     private \stdClass $course;
 
@@ -147,10 +150,22 @@ final class report_page implements \renderable, \templatable {
                 (int) $context['calendar']['population'],
                 $context['calendar']['filters']['privacynote'] ?? null
             );
+            // The typical week: heatmap and bars at course or group level, with the continuous
+            // scale of the legend running up to the largest average.
+            $week = hour_charts::context(
+                $this->extra['rawcalendar']['grid'] ?? [],
+                $this->extra['rawcalendartrend'] ?? null,
+                config::min_cohort_size()
+            );
+            $context['calendar']['week'] = $week;
+            $context['calendar']['legendgradient'] = true;
+            $context['calendar']['legendmaxlabel'] = $week['max'];
             if (is_array($context['calendar']['filters'])) {
                 $context['calendar']['filters']['privacyinlegend'] = true;
             }
         }
+        // The activity-per-hour tab opens on the typical week unless the teacher chose "By date".
+        $context['calendarview'] = get_user_preferences(self::CALENDAR_VIEW_PREFERENCE, 0) ? 'date' : 'week';
         $context['compare'] = $this->compare_context($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
 
