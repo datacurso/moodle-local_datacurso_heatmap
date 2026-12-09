@@ -11,6 +11,12 @@ const vm = require('node:vm');
 const plugin = path.resolve(__dirname, '..', '..');
 const buildDir = path.join(plugin, 'amd/build');
 
+// Libraries of other projects declared in thirdpartylibs.xml (Apache ECharts) are shipped as they were
+// published: they are not this plugin's modules and have no init().
+const thirdparty = new Set([...fs.readFileSync(path.join(plugin, 'thirdpartylibs.xml'), 'utf8')
+    .matchAll(/<location>amd\/src\/([\w-]+)\.js<\/location>/g)].map(match => `${match[1]}.min.js`));
+const ownBuildFiles = () => fs.readdirSync(buildDir).filter(name => name.endsWith('.min.js') && !thirdparty.has(name)).sort();
+
 // Regression for the browser reality vanilla per-file tests miss: public/lib/requirejs.php with
 // rev=-1 (or any dev/no-build-cache path) serves EVERY amd/build/*.min.js as a plain classic
 // <script>, and the browser loads all scripts on a page into ONE shared top-level lexical scope --
@@ -20,7 +26,7 @@ const buildDir = path.join(plugin, 'amd/build');
 // happens to load the course map, filters, and detail panel together, so a name collision between
 // files throws here the same way it throws in the browser.
 test('every amd/build/*.min.js loads together in one shared top-level scope without SyntaxError', () => {
-    const files = fs.readdirSync(buildDir).filter(name => name.endsWith('.min.js')).sort();
+    const files = ownBuildFiles();
     assert.ok(files.length > 0, 'expected at least one amd/build/*.min.js file');
 
     const registered = new Map();
@@ -168,7 +174,7 @@ function scanDepth(code) {
 // OUTSIDE its define(...) factory. This is what actually causes the collision above, and catching
 // it statically points straight at the offending line instead of just "some file threw".
 test('no amd/build/*.min.js declares a top-level binding outside its define(...) wrapper', () => {
-    const files = fs.readdirSync(buildDir).filter(name => name.endsWith('.min.js')).sort();
+    const files = ownBuildFiles();
     const topLevelDeclaration = /(?:^|[;}])\s*(?:const|let|class|function)\s+\w/;
 
     for (const file of files) {
