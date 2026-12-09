@@ -420,7 +420,7 @@ final class pages_test extends \advanced_testcase {
         $this->assertStringContainsString('data-region="sidebar-legend"', $raw);
         $this->assertStringNotContainsString('data-region="infobar"', $raw);
         $this->assertStringNotContainsString('data-region="sidebar"', $raw);
-        $this->assertStringContainsString('local-datacurso-heatmap-maptoolbar-population', $raw);
+        $this->assertStringContainsString('data-region="legend-contributing"', $raw);
         $this->assertStringNotContainsString('data-region="analysis-section"', $raw);
         $this->assertStringNotContainsString('data-region="analysis-form"', $raw);
     }

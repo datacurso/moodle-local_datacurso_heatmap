@@ -164,8 +164,14 @@
 .local-datacurso-heatmap-freshness {
     display: flex;
     align-items: center;
-    gap: .75rem;
-    flex-wrap: wrap;
+    gap: .25rem .5rem;
+    flex-wrap: nowrap;
+}
+
+@media (max-width: 767.98px) {
+    .local-datacurso-heatmap-freshness {
+        flex-wrap: wrap;
+    }
 }
 
 .local-datacurso-heatmap-filters {
@@ -1204,7 +1210,7 @@
  * laid out by the "Filters row" block below.
  */
 .local-datacurso-heatmap-filterspanel-wrap {
-    margin-bottom: 1rem;
+    margin-bottom: .5rem;
 }
 
 .local-datacurso-heatmap-filterspanel {
@@ -1215,6 +1221,10 @@
     cursor: pointer;
     display: list-item;
     padding: .5rem .75rem;
+    /* Task 3457: the summary stays on one line; a long one is cut with an ellipsis. */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .local-datacurso-heatmap-filterspanel-title {
@@ -1313,12 +1323,17 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
 .local-datacurso-heatmap-viewheader {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: .5rem 1.5rem;
 }
 
+/* Task 3457, strip 1: the title and its muted subtitle share one line (they wrap on a phone). */
 .local-datacurso-heatmap-viewheader-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 .75rem;
     min-width: 0;
 }
 
@@ -1368,12 +1383,30 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
     }
 }
 
-.local-datacurso-heatmap-statusline {
-    margin: .25rem 0 1rem;
+.local-datacurso-heatmap-viewheaders > .alert {
+    margin: .5rem 0 0;
 }
 
-.local-datacurso-heatmap-statusline .alert {
-    margin-bottom: .5rem;
+/* Task 3457, strip 2: the folded filters panel and, on its right, the data age ("Data from ... ·
+   Refresh now"). The panel takes the free width and its summary may shrink; below 768px the data
+   age wraps under the panel. */
+.local-datacurso-heatmap-filtersrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .25rem 1rem;
+    margin: .5rem 0 0;
+}
+
+.local-datacurso-heatmap-filtersrow-panels {
+    flex: 1 1 24rem;
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-statusline {
+    flex: 0 1 auto;
+    margin: 0;
+    padding: .55rem 0;
 }
 
 /*
@@ -1406,13 +1439,54 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
     display: none;
 }
 
+/* Task 3457, strip 3: the legend is one wrapping line. Caption, the six swatches with their range
+   under each, "No data" and the count with its info icon; the info block opens below on a line of
+   its own. The less/more ends are decorative (aria-hidden) and dropped. */
 .local-datacurso-heatmap-legendbar {
-    margin: .75rem 0;
-    max-width: 32rem;
+    margin: .5rem 0 .75rem;
 }
 
 .local-datacurso-heatmap-legendbar .local-datacurso-heatmap-legend {
-    margin: 0 0 .5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .35rem 1.25rem;
+    margin: 0;
+}
+
+.local-datacurso-heatmap-legendbar .local-datacurso-heatmap-legend-caption {
+    margin: 0;
+    font-size: .8rem;
+}
+
+.local-datacurso-heatmap-legendbar .local-datacurso-heatmap-legend-bar {
+    flex: 0 1 24rem;
+    min-width: 14rem;
+}
+
+.local-datacurso-heatmap-legendbar .local-datacurso-heatmap-legend-ends {
+    display: none;
+}
+
+.local-datacurso-heatmap-legendbar .local-datacurso-heatmap-legend-nodata {
+    margin: 0;
+}
+
+.local-datacurso-heatmap-legend-summary {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-legend-infobutton {
+    line-height: 1;
+}
+
+.local-datacurso-heatmap-legend-info {
+    flex: 1 1 100%;
+    max-width: 48rem;
 }
 
 /*
