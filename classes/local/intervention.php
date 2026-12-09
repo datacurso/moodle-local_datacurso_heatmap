@@ -200,6 +200,26 @@ final class intervention {
     }
 
     /**
+     * Whether the activity or its section has access restrictions (dates, grades, completion,
+     * groups...), the case where the number of students who have not opened it can be larger than
+     * the real recipient list. The map then asks the server for that list instead of showing the
+     * number; activities without restrictions keep the number, which is exact for them.
+     *
+     * @param \stdClass $course Course record.
+     * @param int $cmid Course module id.
+     * @return bool
+     */
+    public static function has_access_restrictions(\stdClass $course, int $cmid): bool {
+        $modinfo = get_fast_modinfo($course);
+        if (!isset($modinfo->cms[$cmid])) {
+            return false;
+        }
+        $cm = $modinfo->cms[$cmid];
+        $section = $modinfo->get_section_info_by_id($cm->section);
+        return !empty($cm->availability) || ($section && !empty($section->availability));
+    }
+
+    /**
      * Keep only the users who can actually see the activity: telling someone they have not opened an
      * activity they cannot reach would be wrong and would hint that it exists.
      *

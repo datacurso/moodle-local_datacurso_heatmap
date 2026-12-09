@@ -100,6 +100,7 @@ function fixture() {
                 },
             ],
             // Each activity travels once, here; the sections tree above references it by cmid.
+            reqcontext: {courseid: 2, canintervene: true, groupid: 0, from: '', to: '', cohort: 'all'},
             cms: [
                 {cmid: 11, name: 'Reading', detail: {reachpct: 80, reachcount: 8, hasavgtimetext: true, avgtimeduration: '2 mins'}},
                 {cmid: 12, name: 'Quiz', detail: {reachpct: 0, reachcount: 0}},
@@ -126,6 +127,7 @@ function fixture() {
     const intervenesection = {hidden: true};
     const intervenehistory = listContainer();
     intervenehistory.hidden = true;
+    const intervenenote = {hidden: true, textContent: ''};
     const interveneListeners = {};
     const intervenebutton = {
         hidden: true,
@@ -178,6 +180,9 @@ function fixture() {
             }
             if (selector.includes('detail-intervene-history')) {
                 return intervenehistory;
+            }
+            if (selector.includes('detail-intervene-note')) {
+                return intervenenote;
             }
             if (selector.includes('detail-intervene')) {
                 return intervenesection;
@@ -253,7 +258,7 @@ function fixture() {
         findingssection, findingslist, chapterssection, chapterslist, lastfocusable, closeiconbutton,
         contextline, sectionlabel, activitylink,
         closeListeners, closeIconListeners, panelListeners, documentListeners, document, triggerbutton,
-        intervenesection, intervenebutton, intervenehistory, interveneListeners,
+        intervenesection, intervenebutton, intervenehistory, intervenenote, interveneListeners,
     };
 }
 
@@ -273,11 +278,39 @@ class CustomEventStub {
  * @param {Object} [str] The core/str double; Spanish by default.
  * @return {Object} The module's exports.
  */
-const loadModule = (document, amd, str = coreStrStub(langPack('es')), templates = templatesStub()) => {
+const loadModule = (document, amd, str = coreStrStub(langPack('es')), templates = templatesStub(), ajax = ajaxStub()) => {
     const M = {cfg: {wwwroot: 'https://moodle.test'}};
-    const load = createLoader({document, CustomEvent: CustomEventStub, M}, {'core/str': str, 'core/templates': templates}, amd);
+    const load = createLoader(
+        {document, CustomEvent: CustomEventStub, M},
+        {'core/str': str, 'core/templates': templates, 'core/ajax': ajax},
+        amd
+    );
     return load('local_datacurso_heatmap/detail_panel');
 };
+
+/**
+ * A core/ajax double for the recipient list of the intervene button (task 3507): answers with the
+ * given number of recipients, or fails when `count` is null, and records every call.
+ *
+ * @param {?number} count Recipients the server returns; null for a failed call.
+ * @return {Object} The double, with the calls it received.
+ */
+function ajaxStub(count = 0) {
+    const calls = [];
+    const stub = {
+        calls,
+        call: requests => requests.map(request => {
+            calls.push(request);
+            if (count === null) {
+                return Promise.reject(new Error('offline'));
+            }
+            const recipients = Array.from({length: count}, (_, index) => ({id: index + 1, fullname: 'S' + index}));
+            return Promise.resolve({recipients, defaultsubject: '', defaultbody: ''});
+        }),
+    };
+    stub.default = stub;
+    return stub;
+}
 
 /**
  * A core/templates double: each card "renders" to its own context, and appending it adds a child
@@ -303,12 +336,76 @@ function templatesStub() {
 }
 
 for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
-    const run = async(lang = 'es') => {
+    const run = async(lang = 'es', ajax = ajaxStub()) => {
         const fx = fixture();
         fx.templates = templatesStub();
-        await loadModule(fx.document, amd, coreStrStub(langPack(lang)), fx.templates).init();
+        fx.ajax = ajax;
+        await loadModule(fx.document, amd, coreStrStub(langPack(lang)), fx.templates, ajax).init();
         return fx;
     };
+
+    const restricted = (cmid = '7') => ({detail: {cmid, cm: {cmid, name: 'Page 1', detail: {
+        showintervene: true, intervenecheck: true, intervenetext: 'Enviar mensaje', intervenelabel: null,
+        intervenecriterion: 'notviewed', notyetcount: 10,
+    }}}});
+
+    test(`${implementation}: 3507 a restricted activity shows the count of the real recipient list`, async() => {
+        const {root, intervenebutton, intervenenote, ajax} = await run('es', ajaxStub(3));
+        await root.fire('dchm:select', restricted());
+        await flush();
+        assert.equal(ajax.calls.length, 1);
+        assert.equal(ajax.calls[0].methodname, 'local_datacurso_heatmap_get_intervention_recipients');
+        assert.equal(ajax.calls[0].args.cmid, 7);
+        assert.equal(ajax.calls[0].args.criterion, 'notviewed');
+        assert.equal(intervenebutton.textContent, 'Enviar mensaje (3 estudiantes)');
+        assert.equal(intervenebutton.disabled, false);
+        assert.equal(intervenenote.hidden, true);
+    });
+
+    test(`${implementation}: 3507 a restricted activity with nobody to write to says so and cannot send`, async() => {
+        const {root, intervenebutton, intervenenote} = await run('es', ajaxStub(0));
+        await root.fire('dchm:select', restricted());
+        await flush();
+        assert.equal(intervenebutton.textContent, 'Sin destinatarios');
+        assert.equal(intervenebutton.disabled, true);
+        assert.equal(intervenenote.hidden, false);
+        assert.match(intervenenote.textContent, /pueda ver esta actividad/);
+        let dispatched = null;
+        root.dispatchEvent = event => {
+            dispatched = event;
+        };
+        intervenebutton.fire('click', {});
+        assert.equal(dispatched, null, 'an empty list never opens the dialog');
+    });
+
+    test(`${implementation}: 3507 a failed count keeps the plain button, the dialog explains on open`, async() => {
+        const {root, intervenebutton, intervenenote} = await run('es', ajaxStub(null));
+        await root.fire('dchm:select', restricted());
+        await flush();
+        assert.equal(intervenebutton.textContent, 'Enviar mensaje');
+        assert.equal(intervenebutton.disabled, false);
+        assert.equal(intervenenote.hidden, true);
+    });
+
+    test(`${implementation}: 3507 an activity without restrictions asks the server nothing`, async() => {
+        const {root, ajax} = await run('es', ajaxStub(3));
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {cmid: '8', name: 'Page 2', detail: {
+            showintervene: true, intervenecheck: false, intervenetext: 'Enviar mensaje (4 estudiantes)',
+        }}}});
+        await flush();
+        assert.equal(ajax.calls.length, 0);
+    });
+
+    test(`${implementation}: 3507 a late answer for another activity does not touch the current button`, async() => {
+        const {root, intervenebutton} = await run('es', ajaxStub(0));
+        await root.fire('dchm:select', restricted('7'));
+        await root.fire('dchm:select', {detail: {cmid: '8', cm: {cmid: '8', name: 'Page 2', detail: {
+            showintervene: true, intervenecheck: false, intervenetext: 'Enviar mensaje (4 estudiantes)',
+        }}}});
+        await flush();
+        assert.equal(intervenebutton.textContent, 'Enviar mensaje (4 estudiantes)');
+        assert.equal(intervenebutton.disabled, false);
+    });
 
     test(`${implementation}: the summary cards come from the detail_card template, with a Moodle progress bar`, async() => {
         const {root, cards, templates} = await run();
@@ -790,6 +887,8 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.deepEqual(keys, ['nodata', 'percent', 'detail:reachlabel', 'detail:reachsub', 'detail:avgtimelabel',
             'detail:avgtimesub', 'detail:scrolllabel', 'detail:scrollnodata', 'detail:frustrationlabel',
             'detail:cohortreachlabel', 'cohort:high', 'cohort:risk', 'detail:sectionnotyet', 'intervention:sentbutton',
+            'intervention:sendbutton', 'intervention:sendbuttonone', 'intervention:sendbuttonlabel',
+            'intervention:sendbuttonlabelone', 'intervention:norecipientsbutton', 'intervention:norecipientsnote',
             'detail:insection']);
     });
 

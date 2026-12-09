@@ -42,6 +42,12 @@ const KEYS = {
     cohortrisk: 'cohort:risk',
     sectionnotyet: 'detail:sectionnotyet',
     intervenesent: 'intervention:sentbutton',
+    intervenesend: 'intervention:sendbutton',
+    intervenesendone: 'intervention:sendbuttonone',
+    intervenelabel: 'intervention:sendbuttonlabel',
+    intervenelabelone: 'intervention:sendbuttonlabelone',
+    intervenenone: 'intervention:norecipientsbutton',
+    intervenenonenote: 'intervention:norecipientsnote',
     insection: 'detail:insection',
 };
 

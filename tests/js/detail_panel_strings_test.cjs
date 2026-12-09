@@ -27,7 +27,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
     test(`${implementation}: loadDetailStrings() asks core/str once for all of them`, async() => {
         const {module, str} = load('en');
         await module.loadDetailStrings();
-        assert.equal(str.requests.length, 15);
+        assert.equal(str.requests.length, 21);
         assert.ok(str.requests.every(request => request.component === 'local_datacurso_heatmap'));
     });
 

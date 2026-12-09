@@ -47,6 +47,7 @@ import {
     findSectionById, renderActivityCards, renderChapters, renderCohort, renderFindings, renderSectionCards, renderTrend,
 } from 'local_datacurso_heatmap/local/detail_panel/sections';
 import {fill, loadDetailStrings} from 'local_datacurso_heatmap/local/detail_panel/strings';
+import {applyRecipientCount, countRecipients} from 'local_datacurso_heatmap/local/detail_panel/intervene_count';
 
 /**
  * Give a button with a short text its full sentence as accessible name and tooltip, or remove it.
@@ -104,6 +105,7 @@ export const init = async() => {
     const intervenesection = panel.querySelector('[data-region="detail-intervene"]');
     const intervenebutton = panel.querySelector('[data-region="detail-intervene-button"]');
     const intervenehistory = panel.querySelector('[data-region="detail-intervene-history"]');
+    const intervenenote = panel.querySelector('[data-region="detail-intervene-note"]');
 
     let trigger = null;
     let currentcm = null;
@@ -215,6 +217,23 @@ export const init = async() => {
     };
 
     /**
+     * With access restrictions the button shows the real recipient count, asked when the activity
+     * opens; an answer that arrives after another activity was opened is dropped.
+     *
+     * @param {Object} cm The activity the count is for.
+     */
+    const checkRecipients = async cm => {
+        if (!cm) {
+            return;
+        }
+        const count = await countRecipients(data.reqcontext || {}, cm);
+        if (currentcm !== cm) {
+            return;
+        }
+        applyRecipientCount({button: intervenebutton, note: intervenenote}, cm.detail, count, strings);
+    };
+
+    /**
      * Intervention action: "Send a message to the N students who have not opened this activity
      * yet" -- only ever shown for a real activity the viewer may intervene on
      * (`detail.showintervene`, resolved server-side, never inferred here from notyetcount
@@ -223,6 +242,7 @@ export const init = async() => {
      * @param {Object} detail The activity's detail.
      */
     const renderIntervention = detail => {
+        hideSection(intervenenote, null);
         if (detail.showintervene && intervenesection && intervenebutton) {
             intervenebutton.textContent = detail.intervenetext || '';
             // The short text ("Send a message (3 students)") keeps the full sentence as its name.
@@ -231,6 +251,9 @@ export const init = async() => {
             intervenebutton.disabled = Boolean(detail.intervenedisabled);
             intervenebutton.hidden = false;
             intervenesection.hidden = false;
+            if (detail.intervenecheck) {
+                checkRecipients(currentcm);
+            }
         } else {
             if (intervenebutton) {
                 intervenebutton.hidden = true;

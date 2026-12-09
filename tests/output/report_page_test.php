@@ -544,6 +544,45 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * An activity with access restrictions does not show the count of students who have not opened
+     * it: the panel asks the server for the real recipient list instead, so the button never promises
+     * more students than the list holds (task 3507). Without restrictions the count stays as it is.
+     */
+    public function test_restricted_activity_defers_the_button_count_to_the_real_list(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 1, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course();
+        $open = (int) $this->getDataGenerator()->create_module('page', ['course' => $course->id])->cmid;
+        $restricted = (int) $this->getDataGenerator()->create_module('page', [
+            'course' => $course->id,
+            'availability' => json_encode([
+                'op' => '&', 'c' => [['type' => 'date', 'd' => '>=', 't' => time() + 30 * DAYSECS]], 'showc' => [true],
+            ]),
+        ])->cmid;
+        for ($i = 0; $i < 2; $i++) {
+            $this->getDataGenerator()->enrol_user($this->getDataGenerator()->create_user()->id, $course->id, 'student');
+        }
+        population::reset_cache();
+        report::reset_request_cache();
+        $page = new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60));
+        $context = $page->export_for_template($this->get_renderer());
+        $details = [];
+        foreach ($context['sections'][0]['children'] as $cm) {
+            $details[$cm['cmid']] = $cm['detail'];
+        }
+
+        $this->assertTrue($details[$open]['showintervene']);
+        $this->assertFalse($details[$open]['intervenecheck']);
+        $this->assertSame('Send a message (2 students)', $details[$open]['intervenetext']);
+
+        $this->assertTrue($details[$restricted]['showintervene']);
+        $this->assertTrue($details[$restricted]['intervenecheck']);
+        $this->assertSame('Send a message', $details[$restricted]['intervenetext']);
+        $this->assertNull($details[$restricted]['intervenelabel']);
+    }
+
+    /**
      * One contacted student, one who came back and one still pending must read in the singular,
      * in English and in Spanish ("1 contactado", never "1 contactados").
      *
