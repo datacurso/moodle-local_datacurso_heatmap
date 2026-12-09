@@ -197,14 +197,14 @@ const line = (config, theme, mode) => {
             },
         },
         xAxis: Object.assign({type: 'category', boundaryGap: false, data: data.labels}, axisStyle(theme)),
-        yAxis: Object.assign({type: 'value', minInterval: 1}, axisStyle(theme)),
+        yAxis: Object.assign({type: 'value', min: 0, minInterval: 1}, axisStyle(theme)),
         series: [
             {
-                name: config.names.current, type: 'line', data: data.current, smooth: true, connectNulls: false,
+                name: config.names.current, type: 'line', data: data.current, smooth: false, connectNulls: false,
                 symbolSize: 5, lineStyle: {color: theme.accent, width: 2}, itemStyle: {color: theme.accent},
             },
             {
-                name: config.names.previous, type: 'line', data: data.previous, smooth: true, connectNulls: false,
+                name: config.names.previous, type: 'line', data: data.previous, smooth: false, connectNulls: false,
                 symbolSize: 4, lineStyle: {color: theme.muted, width: 2, type: 'dashed'}, itemStyle: {color: theme.muted},
             },
         ],
@@ -212,8 +212,9 @@ const line = (config, theme, mode) => {
 };
 
 /**
- * Participation by type of activity: a ring with the percentage written beside each slice and a
- * legend with the names that switches slices off. A hidden type stays in the legend only.
+ * Participation by type of activity: a ring with the whole percentage written beside each slice and a
+ * legend with the names that switches slices off. A hidden type stays in the legend only: it has no
+ * label, so it never reads "0 %".
  *
  * @param {Object} config Chart figures: items {name, value|null} and the no-data text.
  * @param {Object} theme Colours.
@@ -234,14 +235,14 @@ const donut = (config, theme) => {
         },
         series: [{
             type: 'pie', radius: ['48%', '70%'], center: ['50%', '45%'], avoidLabelOverlap: true,
-            label: {show: true, formatter: '{d} %', color: theme.text, fontSize: 11, overflow: 'none'},
+            label: {show: true, formatter: entry => `${Math.round(entry.percent)} %`, color: theme.text, fontSize: 11, overflow: 'none'},
             labelLine: {show: true, lineStyle: {color: theme.border}},
             itemStyle: {borderColor: theme.surface, borderWidth: 2},
-            data: config.items.map((item, index) => ({
+            data: config.items.map((item, index) => Object.assign({
                 name: item.name,
                 value: item.value === null ? 0 : item.value,
                 itemStyle: {color: colours[index % colours.length]},
-            })),
+            }, item.value === null ? {label: {show: false}, labelLine: {show: false}} : {})),
         }],
     });
 };

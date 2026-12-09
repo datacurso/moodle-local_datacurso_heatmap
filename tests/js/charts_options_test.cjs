@@ -158,8 +158,25 @@ test('donut: the validated palette, direct labels with the percentage, hidden sl
     assert.equal(series.data[0].itemStyle.color, theme.categorical[0]);
     assert.equal(series.data[2].itemStyle.color, theme.categorical[2]);
     assert.equal(series.label.show, true);
-    assert.equal(series.label.formatter, '{d} %');
     assert.equal(series.label.overflow, 'none');
+});
+
+test('donut: the labels are whole percentages and a hidden slice has no label at all (never "0 %")', () => {
+    const option = buildOption(donut, theme);
+    const series = option.series[0];
+    assert.equal(series.label.formatter({percent: 62.81}), '63 %');
+    assert.equal(series.label.formatter({percent: 17.5}), '18 %');
+    assert.equal(series.label.formatter({percent: 0.2}), '0 %');
+    assert.equal(series.data[0].label, undefined);
+    assert.equal(series.data[1].label.show, false);
+    assert.equal(series.data[1].labelLine.show, false);
+});
+
+test('line: no smoothing, so a curve never dips below a real zero or invents a value between a point and a gap', () => {
+    const option = buildOption(line, theme, 'day');
+    assert.equal(option.series[0].smooth, false);
+    assert.equal(option.series[1].smooth, false);
+    assert.equal(option.yAxis.min, 0);
 });
 
 test('donut: the tooltip says no data for a hidden slice and the figure otherwise', () => {
