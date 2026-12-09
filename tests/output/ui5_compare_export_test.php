@@ -158,7 +158,8 @@ final class ui5_compare_export_test extends \advanced_testcase {
             'hascompare' => true,
             'compare' => $descending,
         ]);
-        $this->assertMatchesRegularExpression('/aria-sort="descending"\s+data-region="compare-sort-header"/', $html);
+        // The direction sits on the column header that holds the sort button (task 3510).
+        $this->assertMatchesRegularExpression('/aria-sort="descending"\s+data-region="compare-sort-column"/', $html);
     }
 
     /**

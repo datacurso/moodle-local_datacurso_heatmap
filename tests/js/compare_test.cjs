@@ -53,7 +53,9 @@ function fixture({rows = [], header = null, matchingCell = null, cmpsorthidden =
     };
     const table = {
         querySelector(selector) {
-            if (selector.includes('compare-sort-header')) {
+            // The sort button and its column header share one fixture: the button takes the
+            // click, the column header carries aria-sort (task 3510).
+            if (selector.includes('compare-sort-header') || selector.includes('compare-sort-column')) {
                 return header;
             }
             if (selector === 'tbody') {

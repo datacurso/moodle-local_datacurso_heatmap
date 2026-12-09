@@ -976,6 +976,20 @@
     white-space: nowrap;
 }
 
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-sort-button,
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-open {
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    text-decoration: none;
+    vertical-align: baseline;
+}
+
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-sort-button:hover,
+.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-open:hover {
+    text-decoration: underline;
+}
+
 .local-datacurso-heatmap-sort-indicator::before {
     content: '';
 }
