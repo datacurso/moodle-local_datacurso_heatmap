@@ -45,6 +45,9 @@ final class summary_cards {
     /** @var int Height of the trend of a tile. */
     private const SPARK_HEIGHT = 16;
 
+    /** @var int Margin around the trend of a tile, so the stroke is never cut at the edge. */
+    private const SPARK_PAD = 2;
+
     /**
      * The block of a view that is still being prepared, as templates/snapshot_pending.mustache reads it.
      *
@@ -87,7 +90,7 @@ final class summary_cards {
      * The five tiles.
      *
      * @param array $figures Figures of the period, with `previous`.
-     * @param array $sparklines Trend per tile, one value per day.
+     * @param array $sparklines Trend per tile, one value per week.
      * @return array[]
      */
     private static function tiles(array $figures, array $sparklines): array {
@@ -137,7 +140,7 @@ final class summary_cards {
     ): array {
         $direction = $change === null || $change === 0 ? 'same' : ($change > 0 ? 'up' : 'down');
         $tone = $direction === 'same' ? 'neutral' : (($change > 0) === $risinggood ? 'good' : 'bad');
-        $paths = chart_data::sparkline($trend, self::SPARK_WIDTH, self::SPARK_HEIGHT);
+        $paths = chart_data::sparkline($trend, self::SPARK_WIDTH, self::SPARK_HEIGHT, self::SPARK_PAD);
         return [
             'name' => $name,
             'label' => get_string('summary:kpi:' . $name, self::COMPONENT),

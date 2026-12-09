@@ -304,6 +304,11 @@ final class chart_data_test extends \basic_testcase {
         $this->assertSame(['M0 20 L50 10 L100 0'], chart_data::sparkline([0, 5, 10], 100, 20));
     }
 
+    public function test_sparkline_keeps_the_line_inside_the_padding_so_the_stroke_is_never_cut(): void {
+        $this->assertSame(['M2 18 L98 2'], chart_data::sparkline([0, 10], 100, 20, 2));
+        $this->assertSame(['M2 10 L98 10'], chart_data::sparkline([4, 4], 100, 20, 2));
+    }
+
     public function test_sparkline_of_a_flat_series_runs_through_the_middle(): void {
         $this->assertSame(['M0 10 L100 10'], chart_data::sparkline([4, 4], 100, 20));
     }

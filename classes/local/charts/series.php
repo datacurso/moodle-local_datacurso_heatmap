@@ -73,7 +73,7 @@ final class series {
      * @param int $aligned Midnight UTC of the first day.
      * @param int $numdays Days of the period.
      * @return array{days: array[], blocks: array[], months: array[]} `days`: {date, active, visited, pairs, views}
-     *      (pairs = students x activities opened); `blocks` (seven days each): {label, count};
+     *      (pairs = students x activities opened); `blocks` (seven days each): {label, count, visited, pairs};
      *      `months`: {label, active, views}. Gaps are filled with zeros.
      */
     public static function from_rows(iterable $rows, array $trackable, int $aligned, int $numdays): array {
@@ -83,7 +83,7 @@ final class series {
         for ($index = 0; $index < $numdays; $index++) {
             $moment = $aligned + $index * DAYSECS;
             $days[$index] = ['users' => [], 'cms' => [], 'pairs' => [], 'views' => 0];
-            $blocks[intdiv($index, self::BLOCK_DAYS)] ??= ['label' => gmdate('Y-m-d', $moment), 'users' => []];
+            $blocks[intdiv($index, self::BLOCK_DAYS)] ??= ['label' => gmdate('Y-m-d', $moment), 'users' => [], 'cms' => [], 'pairs' => []];
             $months[gmdate('Y-m', $moment)] ??= ['users' => [], 'views' => 0];
         }
         foreach ($rows as $row) {
@@ -100,6 +100,8 @@ final class series {
             if ((int) $row->cmid > 0) {
                 $days[$index]['cms'][(int) $row->cmid] = true;
                 $days[$index]['pairs'][(int) $row->cmid . ':' . $userid] = true;
+                $blocks[intdiv($index, self::BLOCK_DAYS)]['cms'][(int) $row->cmid] = true;
+                $blocks[intdiv($index, self::BLOCK_DAYS)]['pairs'][(int) $row->cmid . ':' . $userid] = true;
                 $days[$index]['views'] += (int) $row->views;
                 $months[$month]['views'] += (int) $row->views;
             }
@@ -113,7 +115,12 @@ final class series {
                 'views' => $days[$index]['views'],
             ], array_keys($days)),
             'blocks' => array_map(
-                fn(array $block): array => ['label' => $block['label'], 'count' => count($block['users'])],
+                fn(array $block): array => [
+                    'label' => $block['label'],
+                    'count' => count($block['users']),
+                    'visited' => count($block['cms']),
+                    'pairs' => count($block['pairs']),
+                ],
                 array_values($blocks)
             ),
             'months' => array_values(array_map(

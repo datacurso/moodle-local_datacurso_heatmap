@@ -97,7 +97,7 @@ final class summary {
             'types' => chart_data::by_type($activities, $floor),
             'ranking' => $ranked,
             'monthly' => chart_data::monthly($now['months'], $floor),
-            'sparklines' => self::sparklines($now['days'], $population, $figures['total'], $floor),
+            'sparklines' => self::sparklines($now['blocks'], $population, $figures['total'], $floor),
         ];
     }
 
@@ -181,23 +181,25 @@ final class summary {
     }
 
     /**
-     * The trend of each card, one value per day. A day with only a few students is hidden.
+     * The trend of each card, one value per week (a block of seven days). Most single days of a small
+     * course fall under the privacy floor, so a daily line would be mostly gaps; a week with only a
+     * few students is hidden.
      *
-     * @param array[] $days Days of {@see series::from_rows()}.
+     * @param array[] $blocks Blocks of {@see series::from_rows()}.
      * @param int $population Students of the population.
      * @param int $total Visible activities.
      * @param int $floor Minimum group size.
      * @return array{active: array, visited: array, reach: array, unvisited: array}
      */
-    private static function sparklines(array $days, int $population, int $total, int $floor): array {
+    private static function sparklines(array $blocks, int $population, int $total, int $floor): array {
         $lines = ['active' => [], 'visited' => [], 'reach' => [], 'unvisited' => []];
-        foreach ($days as $day) {
-            $shown = chart_data::floor((int) $day['active'], $floor) !== null;
-            $visited = min($total, (int) $day['visited']);
-            $lines['active'][] = $shown ? (int) $day['active'] : null;
+        foreach ($blocks as $week) {
+            $shown = chart_data::floor((int) $week['count'], $floor) !== null;
+            $visited = min($total, (int) $week['visited']);
+            $lines['active'][] = $shown ? (int) $week['count'] : null;
             $lines['visited'][] = $shown ? $visited : null;
             $lines['unvisited'][] = $shown ? $total - $visited : null;
-            $share = ($population > 0 && $total > 0) ? $day['pairs'] / ($population * $total) * 100 : 0;
+            $share = ($population > 0 && $total > 0) ? $week['pairs'] / ($population * $total) * 100 : 0;
             $lines['reach'][] = $shown ? (int) round($share) : null;
         }
         return $lines;

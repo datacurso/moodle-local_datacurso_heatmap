@@ -70,6 +70,17 @@ final class series_test extends \advanced_testcase {
         $this->assertSame([2, 2], array_column($result['blocks'], 'count'));
     }
 
+    public function test_from_rows_counts_the_activities_and_pairs_of_each_block_of_seven_days(): void {
+        $rows = [
+            $this->row(0, 1, 10), $this->row(1, 1, 10), $this->row(2, 2, 11), $this->row(3, 3, 0),
+            $this->row(8, 1, 12),
+        ];
+        $result = series::from_rows($rows, [1 => 1, 2 => 2, 3 => 3], self::START, 10);
+        $this->assertSame([3, 1], array_column($result['blocks'], 'count'));
+        $this->assertSame([2, 1], array_column($result['blocks'], 'visited'));
+        $this->assertSame([2, 1], array_column($result['blocks'], 'pairs'));
+    }
+
     public function test_from_rows_groups_the_days_by_calendar_month(): void {
         // 2026-10-30 to 2026-11-03.
         $start = self::START - 2 * DAYSECS;

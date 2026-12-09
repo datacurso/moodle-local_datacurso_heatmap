@@ -166,7 +166,24 @@ final class summary_test extends \advanced_testcase {
         $day = $summary['activeseries']['day'];
         $this->assertSame([0, 6, null, 0, 0, 0, 0], $day['current']);
         $this->assertSame([6], $summary['activeseries']['week']['current']);
-        $this->assertSame([0, 6, null, 0, 0, 0, 0], $summary['sparklines']['active']);
+        $this->assertSame([6], $summary['sparklines']['active'], 'one point per week, not per day');
+    }
+
+    public function test_the_trend_of_the_tiles_has_one_point_per_week_and_hides_a_week_with_few_students(): void {
+        [$course, $cmids, $users] = $this->course(6);
+        $week = $this->period();
+        $period = ['start' => $week['start'] - 7 * DAYSECS, 'end' => $week['end']];
+        foreach ($users as $user) {
+            $this->view($course, $cmids[0], $user, $period, 1);
+        }
+        $this->view($course, $cmids[1], $users[0], $period, 9);
+        $summary = summary::build($course, $period['start'], $period['end'], 0);
+        $lines = $summary['sparklines'];
+        $this->assertSame([6, null], $lines['active']);
+        $this->assertSame([1, null], $lines['visited']);
+        $this->assertSame([2, null], $lines['unvisited']);
+        $this->assertCount(2, $lines['reach']);
+        $this->assertNull($lines['reach'][1]);
     }
 
     public function test_a_view_that_is_still_being_prepared_is_reported_not_guessed(): void {

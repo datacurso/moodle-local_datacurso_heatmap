@@ -96,6 +96,12 @@ test('five tiles with a figure, a change, an arrow that is not only a colour, an
     assert.match(body, /\{\{#spark\}\}<path d="\{\{path\}\}"/);
 });
 
+test('the trend of a tile is clipped to the tile, so no mark is ever drawn over the border', () => {
+    const body = ruleBody('.local-datacurso-heatmap-sumkpi-spark');
+    assert.match(body, /overflow:\s*hidden/);
+    assert.match(body, /height:\s*14px/);
+});
+
 test('the quick read is one line with its toggle, and the tiles stay about 66 px tall', () => {
     const body = withoutComments(summary);
     assert.match(body, /data-region="summary-quickread"/);

@@ -104,11 +104,11 @@ final class summary_cards_test extends \advanced_testcase {
         $this->assertSame(get_string('summary:nochange', 'local_datacurso_heatmap'), $tiles[4]['value']);
     }
 
-    public function test_the_trend_of_a_tile_breaks_at_a_hidden_day(): void {
+    public function test_the_trend_of_a_tile_breaks_at_a_hidden_week(): void {
         $this->resetAfterTest();
         $tile = summary_cards::context($this->summary())['kpis'][0];
         $this->assertTrue($tile['hasspark']);
-        $this->assertCount(2, $tile['spark'], 'one stroke before and one after the hidden day');
+        $this->assertCount(2, $tile['spark'], 'one stroke before and one after the hidden week');
         $this->assertMatchesRegularExpression('/^M[\d. ]+( L[\d. ]+)*$/', $tile['spark'][0]['path']);
     }
 

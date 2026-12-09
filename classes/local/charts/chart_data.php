@@ -265,9 +265,10 @@ final class chart_data {
      * @param array $values Values in order; null = hidden.
      * @param int $width Width of the drawing.
      * @param int $height Height of the drawing.
+     * @param int $pad Margin kept free on every side, so a stroke on the edge is never cut.
      * @return string[] One path (`M x y L x y ...`) per run of shown values.
      */
-    public static function sparkline(array $values, int $width, int $height): array {
+    public static function sparkline(array $values, int $width, int $height, int $pad = 0): array {
         $values = array_values($values);
         $shown = array_filter($values, fn($value): bool => $value !== null);
         if (!$shown) {
@@ -276,6 +277,8 @@ final class chart_data {
         $lowest = min($shown);
         $range = max($shown) - $lowest;
         $last = max(1, count($values) - 1);
+        $drawn = max(1, $width - 2 * $pad);
+        $high = max(1, $height - 2 * $pad);
         $format = fn(float $number): string => rtrim(rtrim(number_format($number, 1, '.', ''), '0'), '.');
         $runs = [];
         $run = [];
@@ -285,8 +288,8 @@ final class chart_data {
                 $run = [];
                 continue;
             }
-            $top = $range > 0 ? $height - ($value - $lowest) / $range * $height : $height / 2;
-            $run[] = $format($index / $last * $width) . ' ' . $format($top);
+            $top = $range > 0 ? $pad + $high - ($value - $lowest) / $range * $high : $height / 2;
+            $run[] = $format($pad + $index / $last * $drawn) . ' ' . $format($top);
         }
         $runs[] = $run;
         return array_values(array_map(
