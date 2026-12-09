@@ -61,12 +61,27 @@ Feature: Course map, detail panel and privacy of small groups
     And I should see "Section:" in the "[data-region='detail-context']" "css_element"
     And "Open activity" "link" should exist in the "[data-region='detail-panel']" "css_element"
     And "[data-region='detail-close']" "css_element" should not exist
-    And ".modal-backdrop.show[data-region='detail-backdrop']" "css_element" should exist
+    And ".modal-backdrop" "css_element" should not exist
+    And "[data-region='detail-panel'][role='complementary']" "css_element" should exist
     And I press the escape key
     And "[data-region='detail-panel']" "css_element" should not be visible
-    And ".modal-backdrop.show[data-region='detail-backdrop']" "css_element" should not exist
     And I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
     And I click on "[data-region='detail-close-icon']" "css_element"
+    And "[data-region='detail-panel']" "css_element" should not be visible
+
+  @MDL-E2E-006 @MDL-UNIT-028
+  Scenario: The detail panel does not block the map, switches in place and closes with a click outside
+    Given the following "activities" exist:
+      | activity | name      | intro          | course | idnumber |
+      | page     | Lectura 2 | Second reading | C1     | page2    |
+    And I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
+    When I click on "Lectura 1" "button" in the "#dchm-panel-map" "css_element"
+    Then I should see "Lectura 1" in the "[data-region='detail-title']" "css_element"
+    And ".modal-backdrop" "css_element" should not exist
+    And I click on "Lectura 2" "button" in the "#dchm-panel-map" "css_element"
+    And I should see "Lectura 2" in the "[data-region='detail-title']" "css_element"
+    And "[data-region='detail-panel']" "css_element" should be visible
+    And I click on "#page-header" "css_element"
     And "[data-region='detail-panel']" "css_element" should not be visible
 
   @MDL-E2E-006 @MDL-INT-021

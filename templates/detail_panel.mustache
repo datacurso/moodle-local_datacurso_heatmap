@@ -26,19 +26,20 @@
     and related findings. Under the title, the activity's section and an "Open activity" link to
     the activity's own page (only a URL of this site becomes the link; hidden in a section's view).
 
-    The panel and its backdrop (Moodle's modal-backdrop) start hidden. While the panel is open,
-    focus stays inside it and the page does not scroll. Esc, the close button or a click on the
-    backdrop close it and return focus to the control that opened it.
+    The panel starts hidden. It is a side region, not a modal dialog: there is no backdrop, focus is
+    not trapped and the map behind it keeps scrolling and responding to clicks (on a narrow screen
+    it covers the page and the page does not scroll). Opening it moves focus to its heading. Esc or
+    the close button close it and return focus to the control that opened it; so does a click
+    anywhere outside the panel (without moving focus).
 
     Example context (json): {}
 }}
-<div class="modal-backdrop fade local-datacurso-heatmap-detail-backdrop" data-region="detail-backdrop" hidden></div>
 <div class="local-datacurso-heatmap-detail" data-region="detail-panel" aria-live="polite"
-    role="dialog" aria-modal="true" aria-labelledby="datacurso-heatmap-detail-title" hidden>
+    role="complementary" aria-label="{{#str}}detail:panellabel, local_datacurso_heatmap{{/str}}" hidden>
     <div class="local-datacurso-heatmap-detail-header">
         <img class="local-datacurso-heatmap-detail-icon" data-region="detail-icon"
             src="{{config.wwwroot}}/pix/spacer.gif" alt="" hidden>
-        <h3 class="h5 local-datacurso-heatmap-detail-title" id="datacurso-heatmap-detail-title" data-region="detail-title"></h3>
+        <h3 class="h5 local-datacurso-heatmap-detail-title" id="datacurso-heatmap-detail-title" data-region="detail-title" tabindex="-1"></h3>
         <button type="button" class="btn btn-icon" data-region="detail-close-icon"
             aria-label="{{#str}}closepanel, local_datacurso_heatmap{{/str}}">
             {{#pix}} e/cancel, core {{/pix}}

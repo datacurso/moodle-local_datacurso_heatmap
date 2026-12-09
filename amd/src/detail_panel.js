@@ -23,9 +23,13 @@
  * (no extra request). Under the title it shows the activity's section and an "Open activity" link;
  * only a URL of this site ever becomes that link's href.
  *
- * The backdrop is Moodle's own `modal-backdrop fade` (shown with `show`), and the page does not
- * scroll while the panel is open (a class of this plugin on the body: `modal-open` is not used,
- * because the follow-up message dialog removes it when it closes).
+ * The panel is a side region, not a modal dialog (task 3456): there is no backdrop and no focus
+ * trap, and the map behind it keeps scrolling and responding to clicks. Selecting another cell, finding or
+ * compare row while it is open updates it in place. A click anywhere outside the panel (the map's
+ * background included) closes it, and so do Escape and the close button, which also return focus to
+ * the control that opened it. Opening it moves focus to its heading. Only on a narrow screen, where the panel
+ * covers the page, does a class of this plugin on the body stop the page scrolling (CSS; `modal-open`
+ * is not used, because the follow-up message dialog removes it when it closes).
  *
  * Every value rendered here is set via `textContent` (never `innerHTML` on anything derived from
  * the JSON island's own strings), so an activity/section name or an AI-adjacent string can never
@@ -38,7 +42,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {focusableIn, hideSection, readIsland, siteUrl} from 'local_datacurso_heatmap/local/detail_panel/elements';
+import {hideSection, readIsland, siteUrl} from 'local_datacurso_heatmap/local/detail_panel/elements';
 import {
     findSectionById, renderActivityCards, renderChapters, renderCohort, renderFindings, renderSectionCards, renderTrend,
 } from 'local_datacurso_heatmap/local/detail_panel/sections';
@@ -76,7 +80,6 @@ export const init = async() => {
     }
     root.dataset.detailInitialised = '1';
 
-    const backdrop = root.querySelector('[data-region="detail-backdrop"]');
     const data = readIsland(root) || {};
     const cmsbyid = new Map((Array.isArray(data.cms) ? data.cms : []).map(cm => [String(cm.cmid), cm]));
     const stringsready = loadDetailStrings();
@@ -105,23 +108,16 @@ export const init = async() => {
     let trigger = null;
     let currentcm = null;
     // While the intervention "send a message" dialog
-    // (amd/src/intervention_modal.js) is open over this drawer, this drawer's OWN Escape (closes
-    // the drawer) and Tab (focus trap) handling must be suspended -- otherwise a keystroke meant
-    // for the nested dialog could also be acted on here, and this drawer's trap could steal focus
-    // back from the dialog's own restore-focus-to-opener step on close. Same decoupled root-event
+    // (amd/src/intervention_modal.js) is open over this panel, this panel's OWN Escape and
+    // outside-click handling (both close it) must be suspended -- otherwise a keystroke or click
+    // meant for the dialog could also close the panel. Same decoupled root-event
     // convention as `dchm:select`/`dchm:intervene`.
     let modalsuspended = false;
 
     const setOpenVisual = open => {
-        // A bare test stub's panel/backdrop may have no real classList; guard rather than throw.
+        // A bare test stub's panel may have no real classList; guard rather than throw.
         if (panel.classList) {
             panel.classList.toggle('local-datacurso-heatmap-detail-open', open);
-        }
-        if (backdrop) {
-            backdrop.hidden = !open;
-            if (backdrop.classList) {
-                backdrop.classList.toggle('show', open);
-            }
         }
         const body = document.body;
         if (body && body.classList) {
@@ -155,27 +151,46 @@ export const init = async() => {
         contextline.hidden = !sectionname && !href;
     };
 
-    const close = () => {
+    /**
+     * Close the panel.
+     *
+     * @param {boolean} restorefocus True (Escape, the close button) to return focus to the control that
+     *     opened the panel; false for a click elsewhere, which leaves the focus where the user put it.
+     */
+    const close = restorefocus => {
         panel.hidden = true;
         setOpenVisual(false);
-        if (trigger && typeof trigger.focus === 'function') {
+        if (restorefocus && trigger && typeof trigger.focus === 'function') {
             trigger.focus();
         }
         trigger = null;
     };
 
     /**
-     * The shared tail every "open" path (an activity or a section, item 3) ends
-     * with: show the panel/backdrop, and move focus inside it.
+     * Remember the control that has the focus, to give it back when the panel closes. Called on every
+     * selection, so with the panel open the latest cell wins; a focus already inside the panel is never remembered.
      */
-    const finishOpen = () => {
+    const rememberTrigger = () => {
+        const active = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
+        const inside = active && typeof panel.contains === 'function' && panel.contains(active);
+        if (active && !inside) {
+            trigger = active;
+        }
+    };
+
+    /**
+     * The shared tail every "open" path (an activity or a section, item 3) ends
+     * with: show the panel, and when it was closed move focus to its heading. A panel that is
+     * already open is only updated: the focus stays where the user is (on the map).
+     *
+     * @param {boolean} wasopen True when the panel was already open.
+     */
+    const finishOpen = wasopen => {
         panel.hidden = false;
         setOpenVisual(true);
 
-        const focusable = focusableIn(panel);
-        const first = focusable[0] || closeiconbutton;
-        if (first && typeof first.focus === 'function') {
-            first.focus();
+        if (!wasopen && title && typeof title.focus === 'function') {
+            title.focus({preventScroll: true});
         }
     };
 
@@ -239,7 +254,8 @@ export const init = async() => {
         if (!cm) {
             return;
         }
-        trigger = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
+        const wasopen = !panel.hidden;
+        rememberTrigger();
         currentcm = cm;
         const detail = cm.detail || {};
 
@@ -266,7 +282,7 @@ export const init = async() => {
         renderFindings(findingssection, findingslist, findings);
         renderChapters(chapterssection, chapterslist, detail);
 
-        finishOpen();
+        finishOpen(wasopen);
     };
 
     /**
@@ -286,7 +302,8 @@ export const init = async() => {
         if (!section) {
             return;
         }
-        trigger = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
+        const wasopen = !panel.hidden;
+        rememberTrigger();
 
         if (title) {
             title.textContent = section.name || '';
@@ -329,7 +346,7 @@ export const init = async() => {
         }
         renderFindings(findingssection, findingslist, findings);
 
-        finishOpen();
+        finishOpen(wasopen);
     };
 
     /**
@@ -392,10 +409,7 @@ export const init = async() => {
         });
     });
     if (closeiconbutton) {
-        closeiconbutton.addEventListener('click', close);
-    }
-    if (backdrop) {
-        backdrop.addEventListener('click', close);
+        closeiconbutton.addEventListener('click', () => close(true));
     }
     root.addEventListener('dchm:modalopen', () => {
         modalsuspended = true;
@@ -404,32 +418,26 @@ export const init = async() => {
         modalsuspended = false;
     });
 
-    panel.addEventListener('keydown', event => {
-        if (modalsuspended) {
-            // The intervention dialog is open above this drawer; let IT handle this keystroke.
+    // Controls that select an activity by themselves (a map cell, a finding's button, a compare
+    // row) and the dialogs above the panel: a click on them must not close the panel, or switching
+    // from one activity to another would close and reopen it.
+    const keepsopen = '[data-region="detail-panel"], [data-region="map-cm"], [data-region="finding-button"], ' +
+        '[data-region="compare-row"], .modal, .modal-backdrop';
+
+    document.addEventListener('click', event => {
+        const target = event && event.target;
+        if (panel.hidden || modalsuspended || !target) {
             return;
         }
-        if (event.key === 'Escape') {
-            close();
+        if (typeof target.closest === 'function' && target.closest(keepsopen)) {
             return;
         }
-        if (event.key !== 'Tab') {
-            return;
-        }
-        // Focus trap: while the panel is open, Tab/Shift+Tab never leaves it.
-        const focusable = focusableIn(panel);
-        if (!focusable.length) {
-            return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = (typeof document.activeElement !== 'undefined') ? document.activeElement : null;
-        if (event.shiftKey && active === first) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && active === last) {
-            event.preventDefault();
-            first.focus();
+        close(false);
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !panel.hidden && !modalsuspended) {
+            close(true);
         }
     });
 

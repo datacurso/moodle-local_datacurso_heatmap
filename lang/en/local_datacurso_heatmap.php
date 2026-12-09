@@ -121,6 +121,7 @@ $string['detail:gradegroupnotime'] = 'no data';
 $string['detail:insection'] = 'Section: {$a}';
 $string['detail:notyet'] = '{$a} students have not opened this activity yet.';
 $string['detail:openactivity'] = 'Open activity';
+$string['detail:panellabel'] = 'Activity detail';
 $string['detail:periodnote'] = 'Figures for the map period: {$a->from} – {$a->to}.';
 $string['detail:reach'] = '{$a->pct} of your students ({$a->reach} of {$a->population}) opened this activity.';
 $string['detail:reachlabel'] = 'Reach';

@@ -135,6 +135,7 @@ final class jedomi_search_discovery_test extends \advanced_testcase {
      * @param string $query Keywords of the model.
      * @param string $expected Function the question needs.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('questions_provider')]
     public function test_the_expected_function_is_the_first_result(string $query, string $expected): void {
         $this->resetAfterTest();
         if (!class_exists(\local_jedomi\schema\ws_indexer::class)) {
