@@ -110,18 +110,21 @@
             {{! One folding filters panel per view. mapfilters, cmpfilters and fndfilters are at the
                 root context. The calendar filters are nested under calendar, so that include needs
                 an extra section to unwrap them. }}
-            {{#mapfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/mapfilters}}
-            {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/filterspanel}}{{/filters}}{{/calendar}}
-            {{#cmpfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/cmpfilters}}
-            {{#fndfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/fndfilters}}
+            <div class="local-datacurso-heatmap-filtersrow" data-region="filters-row">
+                <div class="local-datacurso-heatmap-filtersrow-panels">
+                    {{#mapfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/mapfilters}}
+                    {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/filterspanel}}{{/filters}}{{/calendar}}
+                    {{#cmpfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/cmpfilters}}
+                    {{#fndfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/fndfilters}}
+                </div>
+                {{> local_datacurso_heatmap/statusline}}
+            </div>
 
-            {{! Legends above the views, so a long course map never pushes them out of sight. The map
+            {{! Strip 3: the legends above the views, so a long course map never pushes them out of sight. The map
                 legend first, so amd/src/filters.js finds its unit first. styles.css shows each one
                 only with its own view. }}
             <div class="local-datacurso-heatmap-legendbar" data-region="sidebar-legend" data-direction="{{legenddirection}}">
-                {{> local_datacurso_heatmap/legend}}
-                <p class="local-datacurso-heatmap-legend-direction small mb-1" data-region="legend-direction"{{^legendworse}} hidden{{/legendworse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>
-                <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
+                {{#mapfilters}}{{> local_datacurso_heatmap/legend}}{{/mapfilters}}
             </div>
             {{#calendar}}{{#available}}{{^suppressed}}{{^emptystate}}
             <div class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
@@ -130,8 +133,7 @@
                         <span class="local-datacurso-heatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datacurso_heatmap{{/str}}</span>
                         <span class="text-muted">{{#str}}calendar:timezone, local_datacurso_heatmap, {{timezone}}{{/str}}</span>
                     </p>
-                    {{> local_datacurso_heatmap/legend}}
-                    <p class="local-datacurso-heatmap-maptoolbar-population small text-muted mb-0">{{#populationsingular}}{{#str}}calendar:populationone, local_datacurso_heatmap{{/str}}{{/populationsingular}}{{^populationsingular}}{{#str}}calendar:population, local_datacurso_heatmap, {{population}}{{/str}}{{/populationsingular}}</p>
+                    {{#filters}}{{> local_datacurso_heatmap/legend}}{{/filters}}
                 </div>
             </div>
             {{/emptystate}}{{/suppressed}}{{/available}}{{/calendar}}

@@ -138,6 +138,19 @@ final class report_page implements \renderable, \templatable {
             'pending' => $this->extra['calpending'] ?? null,
             'noaccess' => !empty($this->extra['calnoaccess']),
         ];
+        // The calendar's legend (templates/report.mustache) only shows with a grid; then it carries
+        // the privacy text and the filters panel does not repeat it.
+        $calendar = $context['calendar'];
+        if (!empty($calendar['available']) && empty($calendar['suppressed']) && empty($calendar['emptystate'])) {
+            $context['calendar']['legendinfo'] = self::legend_info(
+                'calendar',
+                (int) $context['calendar']['population'],
+                $context['calendar']['filters']['privacynote'] ?? null
+            );
+            if (is_array($context['calendar']['filters'])) {
+                $context['calendar']['filters']['privacyinlegend'] = true;
+            }
+        }
         $context['compare'] = $this->compare_context($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
 
@@ -528,11 +541,20 @@ final class report_page implements \renderable, \templatable {
             'map',
             empty_cause::for_course($this->course, $this->groupid, $start, $end, $suppressed)
         );
+        $context['legendinfo'] = self::legend_info(
+            'map',
+            $population,
+            $consentnote,
+            ['hasdirection' => true, 'worse' => self::metric_direction($this->metric) === 'worse',
+                'changehelp' => (string) ($changesummary['help'] ?? '')]
+        );
         if (isset($this->extra['mapfilters']) && is_array($this->extra['mapfilters'])) {
             // Report-export: the map tab's "Descargar" buttons are server-rendered disabled while
             // the map itself is pending or not accessible (spec: buttons disabled while pending).
             $mapfilters = $this->extra['mapfilters'];
             $mapfilters['exportdisabled'] = !empty($mapfilters['exportdisabled']) || $mappending !== null || $mapnoaccess;
+            // The map's legend is always on screen and carries the privacy text, so the panel skips it.
+            $mapfilters['privacyinlegend'] = true;
             $context['mapfilters'] = $mapfilters;
             // Task 3219: every tab's "Download" menu offers the course story, which always submits
             // the map's own form (story.php reads only the map's dates and group).
@@ -692,6 +714,33 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * The one-line legend's summary and its info block (templates/legend.mustache `legendinfo`):
+     * the contributing count, the short left-out count and, behind the info icon, the full privacy
+     * text, the explanation of the change arrows and the "more is worse" note.
+     *
+     * @param string $tab Tab name, the suffix of the info block's id (one legend per tab).
+     * @param int $population Students counted in this view.
+     * @param ?array $note {@see self::privacy_note()} result of this tab's group, or null.
+     * @param array $extra Map-only keys: hasdirection, worse, changehelp.
+     * @return array
+     */
+    private static function legend_info(string $tab, int $population, ?array $note, array $extra = []): array {
+        $info = [
+            'id' => 'dchm-legend-info-' . $tab,
+            'contributing' => $population === 1
+                ? get_string('legend:contributingone', 'local_datacurso_heatmap')
+                : get_string('legend:contributing', 'local_datacurso_heatmap', $population),
+            'excluded' => (string) ($note['shorttext'] ?? ''),
+            'privacytext' => (string) ($note['text'] ?? ''),
+        ] + $extra;
+        $info['hasexcluded'] = $info['excluded'] !== '';
+        $info['hasprivacytext'] = $info['privacytext'] !== '';
+        $info['haschangehelp'] = ($info['changehelp'] ?? '') !== '';
+        $info['hasinfo'] = $info['hasprivacytext'] || $info['haschangehelp'] || !empty($info['hasdirection']);
+        return $info;
+    }
+
+    /**
      * The teacher-facing consent-exclusion indicator: "N estudiantes no incluidos (privacidad)", or
      * "menos de K" instead of an exact count when the excluded count is small enough that naming
      * it, alongside the visible population, could let a teacher infer who specifically is
@@ -704,7 +753,7 @@ final class report_page implements \renderable, \templatable {
      *
      * @param int $courseid Course id.
      * @param int $groupid Resolved group id for this tab (0 = whole course).
-     * @return ?array{text: string, emptyreport: bool, emptytext: ?string} Null, or the ready-to-render
+     * @return ?array{text: string, shorttext: string, emptyreport: bool, emptytext: ?string} Null, or the ready-to-render
      *      note text, which names the cause for the configured mode, whether the remaining students
      *      are fewer than the minimum group size (the report shows no figures because of consent)
      *      and, in that case, the explanation shown under the filters of every tab.
@@ -725,15 +774,20 @@ final class report_page implements \renderable, \templatable {
         $mode = \local_datacurso_heatmap\local\consent::mode() === 'objection' ? 'objection' : 'required';
         if ($excluded < $mincohort) {
             $text = get_string('privacy:excluded:' . $mode . ':few', 'local_datacurso_heatmap', $mincohort);
+            $short = get_string('privacy:short:' . $mode . ':few', 'local_datacurso_heatmap', $mincohort);
         } else if ($excluded === 1) {
             $text = get_string('privacy:excluded:' . $mode . ':one', 'local_datacurso_heatmap');
+            $short = get_string('privacy:short:' . $mode . ':one', 'local_datacurso_heatmap');
         } else {
             $text = get_string('privacy:excluded:' . $mode, 'local_datacurso_heatmap', $excluded);
+            $short = get_string('privacy:short:' . $mode, 'local_datacurso_heatmap', $excluded);
         }
         $remaining = count(\local_datacurso_heatmap\local\population::trackable_userids($courseid, $groupid));
         $emptyreport = $remaining < $mincohort;
         return [
             'text' => $text,
+            // The short count of the one-line legend; it never names a small exact number either.
+            'shorttext' => $short,
             'emptyreport' => $emptyreport,
             // Every tab explains under its filters why it shows no figures, not only the map.
             'emptytext' => $emptyreport ? get_string('consent:emptyreport', 'local_datacurso_heatmap') : null,

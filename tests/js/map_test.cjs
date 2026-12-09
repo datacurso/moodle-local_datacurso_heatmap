@@ -395,7 +395,8 @@ test('task 3455: the map shows three summary cards, the reading sentence and the
     assert.match(template, /\{\{#isworse\}\}text-danger/);
     assert.match(template, /data-region="map-change-sentence"/);
     assert.match(template, /data-region="map-change-note"/);
-    assert.match(template, /data-region="map-change-help"/);
+    // Task 3457: the explanation of the change arrows lives in the legend's info block.
+    assert.doesNotMatch(template, /data-region="map-change-help"/);
     assert.match(template, /data-region="map-change-toggle"/);
     assert.match(template, /data-view="change"/);
     assert.match(template, /data-view="figure"/);

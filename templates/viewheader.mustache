@@ -79,21 +79,7 @@
             {{#fndfilters}}{{> local_datacurso_heatmap/askjedomi}}{{/fndfilters}}
         </div>
     </div>
-
-    <div class="local-datacurso-heatmap-statusline" data-region="status-section">
-        {{#logstorepartial}}
-            <p class="alert alert-warning" role="status">{{#str}}health:warning:nologstore, local_datacurso_heatmap{{/str}}</p>
-        {{/logstorepartial}}
-        <div class="local-datacurso-heatmap-freshness small" data-region="freshness">
-            <span class="text-muted" data-region="freshness-text">{{freshnesstext}}</span>
-            <button type="button" class="btn btn-link btn-sm p-0" data-region="refresh-button"
-                data-courseid="{{courseid}}">
-                {{#str}}refreshnow, local_datacurso_heatmap{{/str}}
-            </button>
-            <span class="small text-muted" data-region="refresh-status" role="status" aria-live="polite"></span>
-            {{#freshnessstale}}
-                <span class="small text-muted" data-region="freshness-stale">{{#str}}snapshotstale, local_datacurso_heatmap{{/str}}</span>
-            {{/freshnessstale}}
-        </div>
-    </div>
+    {{#logstorepartial}}
+        <p class="alert alert-warning" role="status" data-region="status-section">{{#str}}health:warning:nologstore, local_datacurso_heatmap{{/str}}</p>
+    {{/logstorepartial}}
 </div>

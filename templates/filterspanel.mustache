@@ -43,6 +43,7 @@
         "reseturl": "/local/datacurso_heatmap/view.php?courseid=2#dchm-tab=map",
         "fromval": "2026-08-27",
         "toval": "2026-09-25",
+        "privacyinlegend": false,
         "privacynote": {"text": "3 students are not included because they have not accepted the privacy policy.", "emptytext": ""}
     }
 }}
@@ -60,11 +61,15 @@
         <p class="local-datacurso-heatmap-comparesummary small px-3 mt-2 mb-0" data-region="compare-summary">{{comparesummarytext}}</p>
     {{/comparesummarytext}}
     {{! How many students the privacy policy leaves out, for the group of this view, and why the view
-        shows no figures when too few remain. Empty when consent is off or nobody is left out. }}
+        shows no figures when too few remain. Empty when consent is off or nobody is left out. The
+        views with a legend (map, calendar) set privacyinlegend: their legend carries the short count
+        and the full text behind its info icon, so only the empty-report explanation stays here. }}
     {{#privacynote}}
+        {{^privacyinlegend}}
         <p class="local-datacurso-heatmap-privacynote small text-muted px-3 mt-2 mb-0" role="note" data-region="tabfilters-privacynote">
             <i class="fa fa-user-shield" aria-hidden="true"></i> {{text}}
         </p>
+        {{/privacyinlegend}}
         {{#emptytext}}
         <p class="local-datacurso-heatmap-privacynote small text-muted px-3 mt-1 mb-0" role="note" data-region="tabfilters-consentempty">{{emptytext}}</p>
         {{/emptytext}}

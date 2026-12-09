@@ -280,4 +280,92 @@ final class consent_messages_test extends \advanced_testcase {
         $this->assertStringContainsString(s($explanation), $html);
         $this->assertStringNotContainsString('3 students', $html);
     }
+
+    /**
+     * The note also carries a short count for the one-line legend (task 3457): the exact figure
+     * only when it is large enough to name, "fewer than K" otherwise, and the cause of the mode.
+     */
+    public function test_note_has_a_short_text_for_the_legend(): void {
+        $this->setAdminUser();
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $many = $this->getDataGenerator()->create_course();
+        $few = $this->getDataGenerator()->create_course();
+        for ($i = 0; $i < 6; $i++) {
+            $this->getDataGenerator()->create_and_enrol($many, 'student');
+        }
+        for ($i = 0; $i < 3; $i++) {
+            $this->getDataGenerator()->create_and_enrol($few, 'student');
+        }
+
+        $this->assertSame(
+            get_string('privacy:short:required', 'local_datacurso_heatmap', 6),
+            report_page::privacy_note((int) $many->id, 0)['shorttext']
+        );
+        $this->assertSame(
+            get_string('privacy:short:required:few', 'local_datacurso_heatmap', 5),
+            report_page::privacy_note((int) $few->id, 0)['shorttext']
+        );
+        $this->assertStringNotContainsString('3', report_page::privacy_note((int) $few->id, 0)['shorttext']);
+    }
+
+    /**
+     * The map's legend is one line: the contributing count, the short left-out count and an info
+     * block (hidden until the icon is used) with the full privacy text and the change explanation.
+     */
+    public function test_map_legend_info_holds_the_full_text(): void {
+        global $PAGE;
+        $this->setAdminUser();
+        $version = $this->create_consent_policy(true, 0);
+        $this->enable_consent('required', (int) $version->get('policyid'));
+        $course = $this->getDataGenerator()->create_course();
+        for ($i = 0; $i < 6; $i++) {
+            $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        $note = report_page::privacy_note((int) $course->id, 0);
+
+        $page = new report_page($course, 'alcance', 'all', 0, [
+            'start' => time() - 60, 'end' => time() + 60, 'rawfindings' => [], 'rawtrendfindings' => [],
+            'rawcalendar' => null, 'rawcompare' => null,
+            'mapfilters' => ['tabname' => 'map', 'privacynote' => $note],
+        ]);
+        $map = $page->map_context($this->renderer());
+
+        $this->assertTrue($map['mapfilters']['privacyinlegend']);
+        $info = $map['legendinfo'];
+        $this->assertSame('dchm-legend-info-map', $info['id']);
+        $this->assertSame($note['shorttext'], $info['excluded']);
+        $this->assertSame($note['text'], $info['privacytext']);
+        $this->assertNotEmpty($info['contributing']);
+
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
+            'local_datacurso_heatmap/legend',
+            $map
+        );
+        $this->assertStringContainsString('aria-expanded="false"', $html);
+        $this->assertStringContainsString('aria-controls="dchm-legend-info-map"', $html);
+        $this->assertStringContainsString(s($note['shorttext']), $html);
+        $this->assertStringContainsString(s($note['text']), $html);
+    }
+
+    /**
+     * Where the legend carries the privacy text, the filters panel does not repeat it, but the
+     * explanation of an empty report stays visible.
+     */
+    public function test_filters_panel_skips_the_text_the_legend_carries(): void {
+        global $PAGE;
+        $note = ['text' => 'Privacy text.', 'shorttext' => 'Short.', 'emptytext' => 'Empty explanation.'];
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
+            'local_datacurso_heatmap/filterspanel',
+            ['tabname' => 'map', 'privacynote' => $note, 'privacyinlegend' => true]
+        );
+        $this->assertStringNotContainsString('Privacy text.', $html);
+        $this->assertStringContainsString('Empty explanation.', $html);
+
+        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template(
+            'local_datacurso_heatmap/filterspanel',
+            ['tabname' => 'findings', 'privacynote' => $note]
+        );
+        $this->assertStringContainsString('Privacy text.', $html);
+    }
 }

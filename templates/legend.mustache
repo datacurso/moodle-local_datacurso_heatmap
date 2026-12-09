@@ -24,13 +24,26 @@
     legendunit and legendswatches from the context that includes it. amd/src/map.js updates the
     range labels when the metric changes.
 
+    With legendinfo (course map and calendar) the legend becomes one line: the contributing count,
+    the short count of students left out by the privacy policy and an info icon. The icon opens a
+    collapsible block with the full privacy text, the explanation of the change arrows of the map
+    cards and the "more is worse" note. The institutional view has no legendinfo and keeps its own
+    layout. Bootstrap collapse opens it (data-toggle for 4, data-bs-toggle for 5).
+
     It has no id of its own because both legends can be on the same page, so the group uses
     aria-label.
 
     Example context (json):
     {
         "legendunit": "% de estudiantes alcanzados",
-        "legendswatches": [{"bucket": 1, "rangelabel": "0–20"}]
+        "legendswatches": [{"bucket": 1, "rangelabel": "0–20"}],
+        "legendinfo": {
+            "id": "dchm-legend-info-map", "contributing": "40 students contributing",
+            "hasexcluded": true, "excluded": "22 without authorization", "hasinfo": true,
+            "hasprivacytext": true, "privacytext": "22 students are not included because they have not accepted the privacy policy.",
+            "haschangehelp": true, "changehelp": "The change compares this period with the previous one.",
+            "hasdirection": true, "worse": false
+        }
     }
 }}
 <div class="local-datacurso-heatmap-legend" data-region="legend" role="group"
@@ -55,4 +68,24 @@
         <span class="local-datacurso-heatmap-nodata-sample" aria-hidden="true"></span>
         {{#str}}nodata, local_datacurso_heatmap{{/str}}
     </p>
+    {{#legendinfo}}
+        <p class="local-datacurso-heatmap-legend-summary small text-muted" data-region="legend-summary">
+            <span data-region="legend-contributing">{{contributing}}</span>
+            {{#hasexcluded}}<span aria-hidden="true">·</span> <span data-region="legend-excluded">{{excluded}}</span>{{/hasexcluded}}
+            {{#hasinfo}}
+            <button type="button" class="btn btn-link p-0 local-datacurso-heatmap-legend-infobutton" data-region="legend-info-toggle"
+                data-toggle="collapse" data-bs-toggle="collapse" data-target="#{{id}}" data-bs-target="#{{id}}"
+                aria-expanded="false" aria-controls="{{id}}" aria-label="{{#str}}legend:infolabel, local_datacurso_heatmap{{/str}}">
+                <i class="fa fa-info-circle" aria-hidden="true"></i>
+            </button>
+            {{/hasinfo}}
+        </p>
+        {{#hasinfo}}
+        <div class="collapse local-datacurso-heatmap-legend-info small text-muted" id="{{id}}" data-region="legend-info">
+            {{#hasprivacytext}}<p class="mb-1" data-region="legend-privacy-text">{{privacytext}}</p>{{/hasprivacytext}}
+            {{#haschangehelp}}<p class="mb-1" data-region="legend-change-help">{{changehelp}}</p>{{/haschangehelp}}
+            {{#hasdirection}}<p class="mb-0 local-datacurso-heatmap-legend-direction" data-region="legend-direction"{{^worse}} hidden{{/worse}}>{{#str}}legend:worse, local_datacurso_heatmap{{/str}}</p>{{/hasdirection}}
+        </div>
+        {{/hasinfo}}
+    {{/legendinfo}}
 </div>

@@ -33,6 +33,7 @@
 
 ### Changed
 
+- The course report takes less height above the data: the title and its subtitle share one line with the Download and Ask Jedomi buttons, the data age moves to the right of the folded filters, and the colour legend is one line (the colour scale, "No data", "N students contributing · M without authorization" and an info icon); the full privacy text, the explanation of the change arrows and the "more is worse" note open from the info icon, with keyboard support. The notice of an update in the background is a short text next to the data age
 - The daily trend of the activity per hour view is open when the teacher enters the view; it can still be hidden and shown again from its title
 - The institutional view shows the colour legend as one line just above the first table, and each table (subcategories and courses) has a "Rows per page" choice of 10, 20, 50 or 100 that is kept while paging, sorting and filtering
 - The activity detail panel of the course map darkens the page with Moodle's backdrop and keeps it from scrolling while open (a click on the backdrop, the × or Escape closes it), shows the activity's section and an "Open activity" link under its title, lays out its summary cards without gaps, uses the short level names "High grades" and "At risk", shortens the follow-up button to "Send a message (N students)", and only shows a trend when both periods have data, saying "There is no data from the previous period to compare with." otherwise instead of a rise from 0 %
