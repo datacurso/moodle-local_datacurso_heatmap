@@ -175,22 +175,21 @@ final class report_functions_test extends \externallib_advanced_testcase {
         }
     }
 
-    public function test_ai_setting_off_refuses_teachers_but_not_the_administrator(): void {
+    public function test_the_legacy_ai_settings_no_longer_gate_the_functions(): void {
         $fixture = $this->ai_course();
         set_config('aicourseenabled', 0, 'local_datacurso_heatmap');
+        set_config('aiinstitutionalenabled', 0, 'local_datacurso_heatmap');
         $courseid = (int) $fixture['course']->id;
 
         $this->setUser($fixture['teacher']);
-        try {
-            get_course_map::execute($courseid);
-            $this->fail('The AI setting is off.');
-        } catch (\moodle_exception $exception) {
-            $this->assertSame(get_string('ai:disabled', 'local_datacurso_heatmap'), $exception->getMessage());
-        }
-
-        $this->setAdminUser();
         $answer = get_course_map::execute($courseid);
         $this->assertSame(6, $answer['meta']['population']);
+        $overview = get_report_overview::execute($courseid);
+        $this->assertSame(6, $overview['studentscounted']);
+
+        $this->setUser($fixture['students'][0]);
+        $this->expectException(\required_capability_exception::class);
+        get_course_map::execute($courseid);
     }
 
     public function test_a_teacher_of_another_course_cannot_read_this_one(): void {
@@ -205,7 +204,6 @@ final class report_functions_test extends \externallib_advanced_testcase {
 
     public function test_institutional_summary_needs_its_capability(): void {
         $this->resetAfterTest();
-        set_config('aiinstitutionalenabled', 1, 'local_datacurso_heatmap');
         $category = $this->getDataGenerator()->create_category();
         $this->setUser($this->getDataGenerator()->create_user());
 
@@ -285,7 +283,6 @@ final class report_functions_test extends \externallib_advanced_testcase {
     public function test_institutional_summary_of_a_missing_category_looks_like_a_forbidden_one(): void {
         global $DB;
         $this->resetAfterTest();
-        set_config('aiinstitutionalenabled', 1, 'local_datacurso_heatmap');
         $hidden = $this->getDataGenerator()->create_category(['visible' => 0]);
         $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course_categories}') + 1000;
         $this->setUser($this->getDataGenerator()->create_user());

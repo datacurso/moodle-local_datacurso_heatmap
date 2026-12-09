@@ -42,7 +42,7 @@ final class institutional_tool {
      * @param int $categoryid Category id, 0 for the whole site.
      * @param string $status Course status filter, '' for every course.
      * @return array
-     * @throws \moodle_exception When the user may not see the category or use the AI analysis.
+     * @throws \moodle_exception When the user may not see the category.
      */
     public static function run(int $categoryid, string $status): array {
         global $PAGE, $USER;
@@ -51,7 +51,6 @@ final class institutional_tool {
             $context = \context_coursecat::instance($categoryid);
         }
         require_capability(rollup::CAPABILITY, $context);
-        ai_access::require_institutional();
         $category = \core_course_category::get($categoryid, MUST_EXIST, true);
 
         $page = new institutional_page($category, (int) $USER->id);

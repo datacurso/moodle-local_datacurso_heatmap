@@ -27,6 +27,7 @@ use local_datacurso_heatmap\local\config;
  * @covers \local_datacurso_heatmap\local\config
  * @covers \local_datacurso_heatmap\admin\setting_configtext_validated
  * @covers \local_datacurso_heatmap\admin\ai_settings
+ * @covers \local_datacurso_heatmap\local\ai\jedomi_button
  */
 final class settings_test extends \advanced_testcase {
     /**
@@ -104,19 +105,15 @@ final class settings_test extends \advanced_testcase {
     }
 
     /**
-     * The AI analysis tab has the course and institutional switches, both off by default, and the
-     * suggested prompt, whose default is a ready-to-use text the administrator can change.
+     * The AI tab only has the suggested prompt: the old on/off switches are gone, because Jedomi
+     * reaches the plugin through its web services and Moodle's own capabilities.
      */
-    public function test_ai_tab_has_two_switches_off_and_a_default_prompt(): void {
+    public function test_ai_tab_has_only_the_suggested_prompt(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         $settings = $this->settings_of($this->tabs()['local_datacurso_heatmap_ai']);
 
-        $this->assertSame(['aicourseenabled', 'aiinstitutionalenabled', 'aiprompt'], array_keys($settings));
-        $this->assertInstanceOf(\admin_setting_configcheckbox::class, $settings['aicourseenabled']);
-        $this->assertInstanceOf(\admin_setting_configcheckbox::class, $settings['aiinstitutionalenabled']);
-        $this->assertEquals(0, $settings['aicourseenabled']->get_defaultsetting());
-        $this->assertEquals(0, $settings['aiinstitutionalenabled']->get_defaultsetting());
+        $this->assertSame(['aiprompt'], array_keys($settings));
         $this->assertInstanceOf(\admin_setting_configtextarea::class, $settings['aiprompt']);
         $this->assertSame(
             get_string('setting:aiprompt_default', 'local_datacurso_heatmap'),
@@ -126,9 +123,7 @@ final class settings_test extends \advanced_testcase {
 
         // The administrator's own text is saved and becomes the suggestion.
         $this->assertSame('', $settings['aiprompt']->write_setting('Which activities should I review?'));
-        $this->assertSame('Which activities should I review?', \local_datacurso_heatmap\local\ai\ai_access::suggested_prompt());
-        $this->assertSame('', $settings['aicourseenabled']->write_setting('1'));
-        $this->assertTrue(\local_datacurso_heatmap\local\ai\ai_access::course_enabled());
+        $this->assertSame('Which activities should I review?', \local_datacurso_heatmap\local\ai\jedomi_button::suggested_prompt());
     }
 
     /**

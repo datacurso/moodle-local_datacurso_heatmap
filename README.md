@@ -251,14 +251,12 @@ The report's **Grade level** filter splits students by their course total in the
 The report can be analysed with the site's AI assistant, Jedomi (`local_jedomi`), when it is installed. The plugin works the same without it.
 
 1. Click the **AI analysis** tab (1).
-2. **AI analysis for teachers in their courses** (2): lets the users who can view a course report use the AI assistant on that report. Off by default.
-3. **AI analysis in the institutional view** (3): lets the users who can open the institutional view use the AI assistant on the figures of the categories they can see. Off by default.
-4. **Suggested prompt** (4): the question the **Ask Jedomi** button suggests. The report adds the tab and the filters on screen, and the teacher can change the text before sending it. The field starts with the default text; clear it to use the default text in each user's language.
-5. Click **Save changes** (5).
+2. **Suggested prompt** (2): the question the **Ask Jedomi** button suggests. The report adds the tab and the filters on screen, and the teacher can change the text before sending it. The field starts with the default text; clear it to use the default text in each user's language.
+3. Click **Save changes** (3).
 
 ![AI analysis tab](__docs/images/settings-ai.png)
 
-Site administrators can always use the AI analysis, even with both switches off. With a switch off, Jedomi does not get the functions of that part of the report; reached through Jedomi's web service tool, they answer "The administrator has not enabled AI analysis.". The **Ask Jedomi** button appears in a course report only when the course switch allows it (or the user is a site administrator), the user can view the report and Jedomi offers its chat on the page (see [Turn it on](#turn-it-on)). Non-editing teachers follow the same rule as teachers (both can view the report), so with the course switch off only site administrators see the button.
+There are no switches to turn the AI analysis on or off: Jedomi reaches the plugin only through its web service functions, which Moodle protects with the report capabilities (`viewreport`, `viewinstitutional`), the context of the course or category and the availability rule of the plugin. The **Ask Jedomi** button appears in a course report when the user can view the report and Jedomi offers its chat on the page (see [Turn it on](#turn-it-on)); the plugin does not depend on Jedomi to work.
 
 ### Data health tab
 
@@ -463,32 +461,33 @@ It is built to avoid ranking people: courses are listed by name only, can only b
 
 ### AI analysis with Jedomi
 
-Jedomi (`local_jedomi`), the site's AI assistant, can read the report through seven read-only functions of this plugin and answer questions about it in its web chat, and hand the teacher the course story as a PDF or Excel file. It answers questions about the report with the figures of the report, never about individual students. Jedomi runs them as the user who is chatting, so it only sees the courses and groups that user sees in the report. The plugin works the same without Jedomi.
+Jedomi (`local_jedomi`), the site's AI assistant, can read the report through eight read-only web service functions of this plugin and answer questions about it in its web chat, and hand the teacher the course story as a PDF or Excel file. It answers questions about the report with the figures of the report, never about individual students. Jedomi runs them as the user who is chatting, so it only sees the courses and groups that user sees in the report. The plugin works the same without Jedomi.
 
-| Function | Tool name in Jedomi | What it gives the assistant |
-|---|---|---|
-| `local_datacurso_heatmap_get_report_overview` | `heatmap_get_report_overview` | Period, groups the user can choose, students counted, grade levels that can be used |
-| `local_datacurso_heatmap_get_course_map` | `heatmap_get_course_map` | Reach, views, active time, scroll depth and frustration of every activity, worst first |
-| `local_datacurso_heatmap_get_findings` | `heatmap_get_findings` | The findings of the period, most severe first, with possible causes |
-| `local_datacurso_heatmap_compare_periods` | `heatmap_compare_periods` | Two periods side by side, activity by activity, and the trend findings |
-| `local_datacurso_heatmap_get_activity_calendar` | `heatmap_get_activity_calendar` | Active students per hour of the day, per weekday and per day (up to 31 days) |
-| `local_datacurso_heatmap_get_activity_detail` | `heatmap_get_activity_detail` | One activity: its figures, the previous period, the grade levels, its findings and how many students have not opened it |
-| `local_datacurso_heatmap_get_institutional_summary` | `heatmap_get_institutional_summary` | The institutional view of a category or the site, with courses listed by name |
-| `local_datacurso_heatmap_get_course_story` (local tool, not a web service) | `heatmap_get_course_story` | A short summary of the course story of a period and a download link to its PDF or Excel |
+| Function | What it gives the assistant |
+|---|---|
+| `local_datacurso_heatmap_get_report_overview` | Period, groups the user can choose, students counted, grade levels that can be used |
+| `local_datacurso_heatmap_get_course_map` | Reach, views, active time, scroll depth and frustration of every activity, worst first |
+| `local_datacurso_heatmap_get_findings` | The findings of the period, most severe first, with possible causes |
+| `local_datacurso_heatmap_compare_periods` | Two periods side by side, activity by activity, and the trend findings |
+| `local_datacurso_heatmap_get_activity_calendar` | Active students per hour of the day, per weekday and per day (up to 31 days) |
+| `local_datacurso_heatmap_get_activity_detail` | One activity: its figures, the previous period, the grade levels, its findings and how many students have not opened it |
+| `local_datacurso_heatmap_get_institutional_summary` | The institutional view of a category or the site, with courses listed by name |
+| `local_datacurso_heatmap_get_course_story` | A short summary of the course story of a period and a download link to its PDF or Excel |
 
-The course story tool is not a web service function: the plugin offers it to Jedomi from its own tool catalogue and runs it as the user who is chatting. It answers with a short summary (students who came in, visits, active time, change against the previous period, the star activities and the ones that need a nudge) and a **download link** with plain parameters (course id, first and last day, group id and format). Opening the link needs the user to be logged in; the download checks the report access, the course, the group and the period again on every request, so an edited or invented link can only give what that user could already download from the report, and a link that does not make sense returns to the report with a notice. The link carries no session key, no token and no name, because the answer reaches the AI model and stays in the chat history. Ask for example "Generate the course story as a PDF from 1 to 24 November"; Jedomi gives the link as a card that downloads the file. The figures of the file never pass through the AI model.
+The course story function answers with a short summary (students who came in, visits, active time, change against the previous period, the star activities and the ones that need a nudge) and a **download link** with plain parameters (course id, first and last day, group id and format). Opening the link needs the user to be logged in; the download checks the report access, the course, the group and the period again on every request, so an edited or invented link can only give what that user could already download from the report, and a link that does not make sense returns to the report with a notice. The link carries no session key, no token and no name, because the answer reaches the AI model and stays in the chat history. Ask for example "Generate the course story as a PDF from 1 to 24 November"; Jedomi gives the link as a card that downloads the file. The figures of the file never pass through the AI model.
 
 #### Requirements
 
-- A Jedomi version that provides its tool registry hook (`\local_jedomi\hook\tool_registry`). With it, Jedomi offers the seven functions as its own tools in the web chat, with nothing to set up in Jedomi, and runs them without its confirmation card because they declare that they only read. Jedomi's Telegram channel and its scheduled agents do not get these tools.
+- Jedomi's web service tool enabled for the functions: in Jedomi's settings, **APIs** tab, enable the Heatmap functions (the same way as for any other plugin) for each role that should use them. Heatmap registers nothing in Jedomi.
+- Do not enable `local_datacurso_heatmap_send_intervention`, `local_datacurso_heatmap_get_intervention_recipients` or `local_datacurso_heatmap_save_visits` for the assistant: they send messages, return the recipients of a follow-up or record visits, and are meant for the report page.
 - For the **Ask Jedomi** button, a Jedomi version with its public API (`\local_jedomi\public_api::chat_available()` and the `local_jedomi/api` module). Without it the button is not shown and the report works as before.
-- With an older Jedomi without the hook, the functions can only be reached through Jedomi's own web service tool: open Jedomi's settings, **APIs** tab, and add them to the list of each role that should use them.
+
 
 #### Turn it on
 
-1. Turn on the switches of the **AI analysis** tab (see [AI analysis tab](#ai-analysis-tab)). Site administrators can always use it, even with both switches off.
+1. In Jedomi's settings, **APIs** tab, enable the Heatmap read-only functions for the roles that should use them.
 2. Check that Jedomi offers its chat to the roles that should use it (Jedomi's own settings decide which roles see the chat).
-3. Open the Heatmap report of a course and click **Ask Jedomi** next to the title of the view (each view has its own button). Jedomi opens with the suggested prompt, the tab and its filters written in the message field; the user can change the text before sending it, and it is never sent alone. The button is shown only when Jedomi offers its chat on the page, the user can see the report and at least one of its groups, and the AI analysis of the course report is allowed. If Jedomi cannot open, the report says "Jedomi could not be opened on this page. Reload the page and try again."
+3. Open the Heatmap report of a course and click **Ask Jedomi** next to the title of the view (each view has its own button). Jedomi opens with the suggested prompt, the tab and its filters written in the message field; the user can change the text before sending it, and it is never sent alone. The button is shown only when Jedomi offers its chat on the page, the user can see the report and at least one of its groups. If Jedomi cannot open, the report says "Jedomi could not be opened on this page. Reload the page and try again."
 
 What you can ask:
 
@@ -512,7 +511,7 @@ Jedomi adds its own data to each request (the conversation, its system message w
 
 #### How the functions answer
 
-- **AI analysis off for that part of the report:** Jedomi does not get those functions as tools. Reached through Jedomi's web service tool, they answer "The administrator has not enabled AI analysis.". With the institutional view turned off, the institutional function answers "The institutional view is disabled."
+- **Heatmap not available for the course:** the functions answer "The heatmap is not available for this course." as the report does. With the institutional view turned off, the institutional function answers "The institutional view is disabled."
 - **A period with no student activity:** the function says there is no data for the period and returns an empty list, so the assistant reports "no data" instead of showing 0 % for every activity or hour.
 - **Fewer students than the minimum group size:** "Fewer than N students: the report shows no figures for this selection." It applies to the course and to the selected group in every course function, to the grade levels in the course map, the findings, the comparison and the activity detail, and to the courses and subcategories of the institutional view.
 - **A group that is not available:** if the group asked for does not exist or is not available, the answer says that the figures are not that group's but those of the group it used instead (the whole course, or the user's default group), so the assistant does not present them as the group's.
@@ -571,7 +570,7 @@ Only users who meet all of these are tracked: tracking is on with at least one e
 
 Events are sent in batches every 60 seconds by default, and when the student leaves the page. Delivery is best effort: if the browser closes or the network drops, some events can be lost.
 
-The plugin itself makes no network call. When the AI analysis is on (site administrators can always use it) and the site uses Jedomi, Jedomi sends the answers of the plugin's read-only functions (aggregated figures and the names of courses, sections, activities and groups, never data about a student) to the Datacurso AI service, together with the conversation. See [Privacy and AI](#privacy-and-ai).
+The plugin itself makes no network call. When the site uses Jedomi and a user chats with it, Jedomi sends the answers of the plugin's read-only functions (aggregated figures and the names of courses, sections, activities and groups, never data about a student) to the Datacurso AI service, together with the conversation. See [Privacy and AI](#privacy-and-ai).
 
 ### Privacy and AI
 

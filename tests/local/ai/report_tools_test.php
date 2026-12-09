@@ -170,14 +170,9 @@ final class report_tools_test extends \advanced_testcase {
 
         $this->setUser($fixture['teacher']);
         set_config('aicourseenabled', 0, 'local_datacurso_heatmap');
-        try {
-            report_tools::findings($courseid, []);
-            $this->fail('The AI setting is off.');
-        } catch (\moodle_exception $exception) {
-            $this->assertSame('ai:disabled', $exception->errorcode);
-        }
+        $answer = report_tools::findings($courseid, []);
+        $this->assertArrayHasKey('meta', $answer, 'The legacy AI setting no longer refuses the teacher.');
 
-        set_config('aicourseenabled', 1, 'local_datacurso_heatmap');
         set_config('coursemode', 'hide', 'local_datacurso_heatmap');
         set_config('courseids', (string) $courseid, 'local_datacurso_heatmap');
         \local_datacurso_heatmap\local\availability::reset_cache();

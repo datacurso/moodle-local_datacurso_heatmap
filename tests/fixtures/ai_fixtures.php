@@ -28,8 +28,8 @@ use local_datacurso_heatmap\local\report;
  */
 trait ai_fixtures {
     /**
-     * A course with students, three pages and a teacher, with the AI analysis enabled for
-     * courses. The first page is opened by every student, the second by one, the third by none.
+     * A course with students, three pages and a teacher. The first page is opened by every
+     * student, the second by one, the third by none.
      *
      * @param int $students Number of students.
      * @param array $courseoptions Extra course fields.
@@ -39,7 +39,6 @@ trait ai_fixtures {
         $this->resetAfterTest();
         population::reset_cache();
         report::reset_request_cache();
-        set_config('aicourseenabled', 1, 'local_datacurso_heatmap');
         set_config('mincohortsize', 5, 'local_datacurso_heatmap');
         $generator = $this->getDataGenerator();
         $course = $generator->create_course(['startdate' => time() - 20 * DAYSECS] + $courseoptions);

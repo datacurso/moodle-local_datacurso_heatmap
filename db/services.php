@@ -17,13 +17,13 @@
 /**
  * Web service functions of the Heatmap.
  *
- * The first block holds the read-only functions an AI assistant (Jedomi) calls to analyse the
- * report. Every one checks the report capability, the availability of the heatmap, the AI settings
- * and the groups of the user on its own, and returns only aggregated figures. Their descriptions
- * are broad on purpose: the assistant finds the functions by the words of a teacher's question.
+ * The first block holds the read-only functions a web service client (for example an AI assistant)
+ * calls to analyse the report. Every one checks its context, the report capability, the
+ * availability of the heatmap and the groups of the user on its own, and returns only aggregated
+ * figures. Their descriptions are broad on purpose: an assistant finds the functions by the words
+ * of a teacher's question.
  *
- * The second block holds the functions the course report page calls through core/ajax. They are
- * never offered to the assistant ({@see \local_datacurso_heatmap\local\ai\tool_catalog}).
+ * The second block holds the functions the course report page calls through core/ajax.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -101,6 +101,22 @@ $functions = [
         'type' => 'read',
         'ajax' => true,
         'capabilities' => 'local/datacurso_heatmap:viewinstitutional',
+    ],
+    'local_datacurso_heatmap_get_course_story' => [
+        'classname' => 'local_datacurso_heatmap\external\get_course_story',
+        'description' => 'Heatmap course story: builds the "story of the course" report (PDF or Excel) of a period '
+            . 'from the fixed templates of the plugin, and returns a short summary and a download link for the current '
+            . 'teacher. Use it when the teacher asks for the course report or the story of the course '
+            . 'as a file. Always give the teacher the downloadurl exactly as it is, as a Markdown link '
+            . 'written [downloadlabel](downloadurl), with the downloadlabel text exactly as it is (it is already in the '
+            . 'language of the user: never translate or reword it); never change the link and never recalculate or '
+            . 'reword the figures of the file. Each link is for one format, period and group only: whenever the teacher asks '
+            . 'for another format, period or group, call this function again with the new values and give the new '
+            . 'downloadurl; never build, edit or reuse a link from an earlier answer. '
+            . 'When meta.pending is true the data is still being prepared: call it again in a minute.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'local/datacurso_heatmap:viewreport',
     ],
 
     // Course report page (core/ajax).
