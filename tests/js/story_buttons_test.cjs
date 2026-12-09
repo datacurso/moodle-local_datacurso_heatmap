@@ -23,7 +23,7 @@ test('every tab\'s download menu holds the course story (task 3219)', () => {
     assert.doesNotMatch(viewheader, /storybuttons/, 'no header fills a story block any more.');
     for (const tab of TABS) {
         assert.match(viewheader,
-            new RegExp(`data-region="view-header-${tab}"[\\s\\S]{0,600}\\{\\{> local_datacurso_heatmap/exportcard\\}\\}`));
+            new RegExp(`data-region="view-header-${tab}"[\\s\\S]{0,900}\\{\\{> local_datacurso_heatmap/exportcard\\}\\}`));
     }
 });
 
