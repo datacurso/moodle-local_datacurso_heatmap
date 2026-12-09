@@ -6,6 +6,7 @@
 
 ### Added
 
+- The descriptions of the web service functions say what each one answers, when to use it, what it does not do and the English and Spanish words of a teacher, so an assistant such as Jedomi finds the right function; the functions only the report page calls say that an assistant must not call them (the descriptions are refreshed on the next plugin upgrade)
 - Administrators can set the three follow-up message limits in the General tab of the plugin settings
 - A new AI analysis tab in the plugin settings with the prompt that the Ask Jedomi button suggests
 - A data service the AI assistant reads the report through: course overview, course map, findings, compared periods, activity calendar, one activity and the institutional summary, with the report's own minimum group size, consent and group rules and no data about any student
