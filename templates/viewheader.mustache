@@ -24,7 +24,7 @@
     "Ask Jedomi" to its right. Below it, one line with the data age and "Refresh now", shared
     by every view. One header is rendered per view and styles.css shows only the active one.
 
-    mapfilters, cmpfilters and fndfilters are at the root context, while the calendar filters are
+    mapfilters, cmpfilters, fndfilters and summaryask are at the root context, while the calendar filters are
     nested under calendar. See exportcard.mustache for how the buttons submit the view's filter
     form. Ask Jedomi is rendered only when it is offered.
 
@@ -39,6 +39,18 @@
     }
 }}
 <div class="local-datacurso-heatmap-viewheaders">
+    {{! The Summary has no download of its own (there is no summary export) and shows the course map's filters.
+        Ask Jedomi is on every tab, so it has its own button here (summaryask, with a tab name of its own so no
+        element id repeats). }}
+    <div class="local-datacurso-heatmap-viewheader" data-region="view-header-summary">
+        <div class="local-datacurso-heatmap-viewheader-title">
+            <h3 class="h4 mb-0">{{#str}}tab:summary, local_datacurso_heatmap{{/str}}</h3>
+            <p class="small text-muted mb-0">{{#str}}tab:summary:desc, local_datacurso_heatmap{{/str}}</p>
+        </div>
+        <div class="local-datacurso-heatmap-viewheader-actions">
+            {{#summaryask}}{{> local_datacurso_heatmap/askjedomi}}{{/summaryask}}
+        </div>
+    </div>
     <div class="local-datacurso-heatmap-viewheader" data-region="view-header-map">
         <div class="local-datacurso-heatmap-viewheader-title">
             <h3 class="h4 mb-0">{{#str}}tab:map, local_datacurso_heatmap{{/str}}</h3>
@@ -52,7 +64,8 @@
     <div class="local-datacurso-heatmap-viewheader" data-region="view-header-calendar">
         <div class="local-datacurso-heatmap-viewheader-title">
             <h3 class="h4 mb-0">{{#str}}tab:calendar, local_datacurso_heatmap{{/str}}</h3>
-            <p class="small text-muted mb-0">{{#str}}tab:calendar:desc, local_datacurso_heatmap{{/str}}</p>
+            <p class="small text-muted mb-0">{{#str}}tab:calendar:desc, local_datacurso_heatmap{{/str}}
+                {{#calendar}}{{#available}}{{^suppressed}}{{#timezone}}<span data-region="calendar-timezone"><span aria-hidden="true">&middot;</span> {{#str}}calendar:timezoneshort, local_datacurso_heatmap, {{timezone}}{{/str}}</span>{{/timezone}}{{/suppressed}}{{/available}}{{/calendar}}</p>
         </div>
         <div class="local-datacurso-heatmap-viewheader-actions">
             {{#calendar}}{{#filters}}{{> local_datacurso_heatmap/exportcard}}{{/filters}}{{/calendar}}

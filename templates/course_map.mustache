@@ -65,9 +65,9 @@
             <div class="local-datacurso-heatmap-change-cards" data-region="map-change-cards">
                 {{#cards}}
                     <div class="card local-datacurso-heatmap-kpi" data-region="map-change-card" data-card="{{key}}">
-                        <div class="card-body p-3">
-                            <p class="small text-muted mb-1">{{label}}</p>
-                            <p class="h4 mb-1 font-weight-bold fw-bold">{{value}}</p>
+                        <div class="card-body">
+                            <p class="small text-muted">{{label}}</p>
+                            <p class="h4 font-weight-bold fw-bold">{{value}}</p>
                             {{#haschange}}
                                 <p class="small mb-0 {{#isbetter}}text-success{{/isbetter}}{{#isworse}}text-danger{{/isworse}}" data-region="map-change-card-change">
                                     <span aria-hidden="true">{{arrow}}</span> {{changetext}}
@@ -80,8 +80,12 @@
             {{#hasnote}}
                 <p class="small text-muted" role="status" data-region="map-change-note">{{note}}</p>
             {{/hasnote}}
+        {{/changesummary}}
+        {{! The reading sentence (one line, its full text in the title) and the "Show on the map" switch share one line. }}
+        <div class="local-datacurso-heatmap-change-bar" data-region="map-change-bar">
+        {{#changesummary}}
             {{#hassentence}}
-                <p class="alert alert-secondary local-datacurso-heatmap-change-sentence" data-region="map-change-sentence">{{sentence}}</p>
+                <p class="alert alert-secondary local-datacurso-heatmap-change-sentence" data-region="map-change-sentence" title="{{sentence}}">{{sentence}}</p>
             {{/hassentence}}
         {{/changesummary}}
         {{#changeavailable}}
@@ -93,6 +97,7 @@
                 </div>
             {{/changetoggle}}
         {{/changeavailable}}
+        </div>
         {{#issections}}
             {{#sections}}
                 {{> local_datacurso_heatmap/map_section}}

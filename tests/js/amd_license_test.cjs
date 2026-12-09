@@ -28,7 +28,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const srcdir = path.join(__dirname, '..', '..', 'amd', 'src');
-const modules = fs.readdirSync(srcdir).filter(name => name.endsWith('.js'));
+// Libraries of other projects (declared in thirdpartylibs.xml) keep their own licence.
+const thirdparty = new Set([...fs.readFileSync(path.join(__dirname, '..', '..', 'thirdpartylibs.xml'), 'utf8')
+    .matchAll(/<location>amd\/src\/([\w-]+\.js)<\/location>/g)].map(match => match[1]));
+const modules = fs.readdirSync(srcdir).filter(name => name.endsWith('.js') && !thirdparty.has(name));
 
 test('there are AMD source modules to check', () => {
     assert.ok(modules.length > 0);

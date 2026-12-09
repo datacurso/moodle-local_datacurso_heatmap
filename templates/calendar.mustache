@@ -71,21 +71,20 @@
             <p class="alert alert-info" role="status">{{suppressedmessage}}</p>
         {{/suppressed}}
         {{^suppressed}}
-            {{! Visible title and subtitle for the calendar. The tab header above is for screen
-                readers only. }}
-            <div class="local-datacurso-heatmap-calendar-modeheader" data-region="calendar-modeheader">
-                <p class="local-datacurso-heatmap-calendar-modetitle h6" data-region="calendar-modetitle">
-                    {{#str}}calendar:title, local_datacurso_heatmap{{/str}}
-                </p>
-                <p class="small text-muted" data-region="calendar-modesubtitle">
-                    {{#str}}calendar:subtitle2, local_datacurso_heatmap{{/str}}
-                </p>
-                {{#filters}}
-                    <p class="small text-muted" data-region="calendar-rangesubtitle">
-                        {{#str}}calendar:subtitle, local_datacurso_heatmap, {{rangelabel}}{{/str}}
-                    </p>
-                {{/filters}}
+            {{! The typical week (default) and the table by date are two views of the same tab: the
+                report root's data-calendar-view says which one shows (styles.css), and the switch on
+                the legend line changes it (amd/src/calendar_view.js). The charts are drawn by
+                amd/src/charts.js; every chart card also carries its figures as an accessible table. }}
+            <div class="local-datacurso-heatmap-calendar-week" data-region="calendar-view-week">
+                {{#week}}
+                    {{#heatmap}}{{> local_datacurso_heatmap/hour_chart}}{{/heatmap}}
+                    <div class="local-datacurso-heatmap-calendar-bars">
+                        {{#weekday}}{{> local_datacurso_heatmap/hour_chart}}{{/weekday}}
+                        {{#hour}}{{> local_datacurso_heatmap/hour_chart}}{{/hour}}
+                    </div>
+                {{/week}}
             </div>
+            <div class="local-datacurso-heatmap-calendar-date" data-region="calendar-view-date">
             {{! Hover status line. styles.css gives it a fixed minimum height of two lines, so
                 hovering a cell never shifts the layout. amd/src/calendar.js only changes its text,
                 on mouse hover. }}
@@ -132,6 +131,7 @@
                     {{{trendchart}}}
                 </details>
             {{/hastrend}}
+            </div>
         {{/suppressed}}
         {{/emptystate}}
     {{/available}}

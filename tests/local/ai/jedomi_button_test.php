@@ -97,4 +97,15 @@ final class jedomi_button_test extends \advanced_testcase {
         $this->assertStringStartsWith(get_string('setting:aiprompt_default', 'local_datacurso_heatmap'), $prompt);
         $this->assertStringContainsString(get_string('tab:map', 'local_datacurso_heatmap'), $prompt);
     }
+
+    public function test_the_context_of_a_tab_button_has_its_own_tab_name_and_the_prompt_of_that_tab(): void {
+        $this->resetAfterTest();
+        set_config('aiprompt', 'Review my course.', 'local_datacurso_heatmap');
+
+        $context = jedomi_button::for_tab('summary', 'Last 30 days');
+
+        $this->assertSame('summary', $context['tabname']);
+        $this->assertSame(jedomi_button::prompt('summary', 'Last 30 days'), $context['askjedomi']['prompt']);
+        $this->assertStringContainsString(get_string('tab:summary', 'local_datacurso_heatmap'), $context['askjedomi']['prompt']);
+    }
 }

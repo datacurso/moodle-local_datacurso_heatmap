@@ -1175,6 +1175,133 @@ final class report_page_test extends \advanced_testcase {
     }
 
     /**
+     * A calendar grid and its trend for the typical-week charts: two Mondays and a Tuesday.
+     *
+     * @return array{0: array, 1: array}
+     */
+    private function week_data(): array {
+        $cells = fn(array $counts): array => array_map(
+            fn(int $hour): array => ['hour' => $hour, 'nodata' => false, 'outofperiod' => false, 'count' => $counts[$hour] ?? 0],
+            range(0, 23)
+        );
+        $grid = [
+            ['date' => '2026-11-02', 'dow' => 1, 'cells' => $cells([9 => 12, 10 => 3])],
+            ['date' => '2026-11-03', 'dow' => 2, 'cells' => $cells([9 => 8])],
+            ['date' => '2026-11-09', 'dow' => 1, 'cells' => $cells([9 => 14])],
+        ];
+        $raw = ['available' => true, 'suppressed' => false, 'population' => 20, 'timezone' => 'UTC', 'mode' => 'date',
+            'grid' => $grid];
+        $trend = ['available' => true, 'suppressed' => false, 'population' => 20, 'days' => [
+            ['date' => '2026-11-02', 'count' => 14],
+            ['date' => '2026-11-03', 'count' => 9],
+            ['date' => '2026-11-09', 'count' => 12],
+        ]];
+        return [$raw, $trend];
+    }
+
+    /**
+     * The activity-per-hour tab opens on the typical week: heatmap and bars come from the same grid,
+     * the legend gets a continuous scale up to the largest figure, and a saved "By date" choice
+     * (a user preference, like the map's change view) opens the table by date instead.
+     */
+    public function test_calendar_opens_on_the_typical_week_and_remembers_by_date(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        [$raw, $trend] = $this->week_data();
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawcalendar'] = $raw;
+        $extra['rawcalendartrend'] = $trend;
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->get_renderer());
+        $this->assertSame('week', $context['calendarview']);
+        $week = $context['calendar']['week'];
+        $this->assertSame('heatmap', json_decode($week['heatmap']['config'], true)['kind']);
+        $this->assertNotNull($week['weekday']);
+        $this->assertSame('bar', json_decode($week['hour']['config'], true)['kind']);
+        $this->assertSame(13, $context['calendar']['legendmaxlabel'], 'Monday 09:00 averages 12 and 14');
+
+        set_user_preference('local_datacurso_heatmap_calendarview', 1);
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->get_renderer());
+        $this->assertSame('date', $context['calendarview']);
+    }
+
+    /**
+     * A small group sees no typical week either: nothing is built, so no figure can leak.
+     */
+    public function test_calendar_week_charts_are_not_built_for_a_suppressed_group(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $extra = $this->base_extra(time() - 60, time() + 60);
+        $extra['rawcalendar'] = ['available' => true, 'suppressed' => true, 'population' => 2, 'timezone' => '', 'mode' => 'date',
+            'grid' => []];
+        $extra['rawcalendartrend'] = ['available' => true, 'suppressed' => true, 'population' => 2, 'days' => []];
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->get_renderer());
+        $this->assertArrayNotHasKey('week', $context['calendar']);
+    }
+
+    /**
+     * The Summary tab shares the map's period and group: its context is built from them, and a course
+     * with too few students gets only a message, never a figure.
+     */
+    public function test_the_summary_is_built_for_the_map_period_and_hides_everything_under_the_minimum(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course(['startdate' => time() - 30 * DAYSECS]);
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Page A']);
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $extra = $this->base_extra(time() - 7 * DAYSECS, time());
+
+        $context = (new report_page($course, 'alcance', 'all', 0, $extra))->export_for_template($this->get_renderer());
+        $this->assertArrayHasKey('summary', $context);
+        $this->assertFalse($context['summary']['hasfigures']);
+        $this->assertNotSame('', $context['summary']['message']);
+        $this->assertArrayNotHasKey('kpis', $context['summary']);
+    }
+
+    /**
+     * With enough students the Summary has its five tiles and four charts.
+     */
+    public function test_the_summary_has_its_tiles_and_charts_with_enough_students(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('mincohortsize', 5, 'local_datacurso_heatmap');
+        $course = $this->getDataGenerator()->create_course(['startdate' => time() - 30 * DAYSECS]);
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'name' => 'Page A']);
+        for ($i = 0; $i < 6; $i++) {
+            $this->getDataGenerator()->create_and_enrol($course, 'student');
+        }
+        $extra = $this->base_extra(time() - 7 * DAYSECS, time());
+
+        $summary = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->export_for_template($this->get_renderer())['summary'];
+        $this->assertTrue($summary['hasfigures']);
+        $this->assertCount(5, $summary['kpis']);
+        foreach (['active', 'types', 'ranking', 'monthly'] as $card) {
+            $this->assertNotEmpty($summary[$card]['config']);
+        }
+    }
+
+    /**
+     * A teacher without a group builds nothing for the Summary, like the map.
+     */
+    public function test_the_summary_of_a_viewer_without_group_access_fetches_nothing(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $extra = $this->base_extra(time() - 7 * DAYSECS, time());
+        $extra['mapnoaccess'] = true;
+
+        $summary = (new report_page($course, 'alcance', 'all', 0, $extra))
+            ->export_for_template($this->get_renderer())['summary'];
+        $this->assertFalse($summary['hasfigures']);
+        $this->assertSame(get_string('groupnoaccess', 'local_datacurso_heatmap'), $summary['message']);
+    }
+
+    /**
      * A suppressed (below k-anonymity) trend never renders a chart, even with days available.
      *
      * Case: MDL-INT-021.

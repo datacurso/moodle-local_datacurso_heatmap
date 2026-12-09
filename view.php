@@ -206,6 +206,11 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
     }
 }
 
+// The Summary shows the map's filters; its own Ask Jedomi button asks about the Summary with them.
+$summaryask = ($askjedomi && !$filters['map']['noaccess'])
+    ? jedomi_button::for_tab('summary', (string) $filters['map']['summarytext'])
+    : null;
+
 // Freshness + partial-data notices: this lastrun-based text is only the FALLBACK --
 // report_page replaces it with "Datos de hace X" from the oldest snapshot actually served.
 $logstoreenabled = logstore::is_enabled();
@@ -224,6 +229,7 @@ $template = [
     'start' => $dates['start'],
     'end' => $dates['end'],
     'mapfilters' => $filters['map'],
+    'summaryask' => $summaryask,
     'calfilters' => $filters['calendar'],
     'cmpfilters' => $filters['compare'],
     'fndfilters' => $filters['findings'],
@@ -295,6 +301,9 @@ $PAGE->requires->js_call_amd('local_datacurso_heatmap/intervention_modal', 'init
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/findings', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/compare', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/calendar', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/calendar_view', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/charts', 'init');
+$PAGE->requires->js_call_amd('local_datacurso_heatmap/summary', 'init');
 $PAGE->requires->js_call_amd('local_datacurso_heatmap/tabs', 'init');
 if ($askjedomi) {
     $PAGE->requires->js_call_amd('local_datacurso_heatmap/ask_jedomi', 'init');

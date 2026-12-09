@@ -19,7 +19,7 @@
     @copyright 2026 DataCurso
     @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Teacher report page. A narrow side menu lists the four views: course map, activity per hour,
+    Teacher report page. A narrow side menu lists the five views: summary, course map, activity per hour,
     before/after and findings (on narrow screens a "View" select replaces it). The content column
     has the full remaining width: the active view's header (title, downloads, Ask Jedomi and data
     age), its folding filters panel, the view itself and its legend. Each view keeps its own
@@ -59,7 +59,7 @@
         "datajson": "{}"
     }
 }}
-<div class="local-datacurso-heatmap" data-region="datacurso-heatmap-report" data-active-tab="map">
+<div class="local-datacurso-heatmap" data-region="datacurso-heatmap-report" data-active-tab="summary" data-calendar-view="{{calendarview}}">
     <div class="local-datacurso-heatmap-layout" data-region="layout">
         {{! Side menu of the report: the four views as a vertical WAI-ARIA tablist with the look of
             Moodle's list groups, the active view in the theme colour. Below 992px the menu is hidden and
@@ -70,9 +70,14 @@
         <nav class="local-datacurso-heatmap-tabnav" aria-label="{{#str}}tablist:aria, local_datacurso_heatmap{{/str}}">
             <div role="tablist" aria-orientation="vertical" data-region="tablist"
                 class="list-group list-group-flush local-datacurso-heatmap-tablist">
-                <button type="button" role="tab" id="dchm-tab-map" aria-controls="dchm-panel-map"
-                    class="list-group-item list-group-item-action active local-datacurso-heatmap-tab" data-tab="map"
+                <button type="button" role="tab" id="dchm-tab-summary" aria-controls="dchm-panel-summary"
+                    class="list-group-item list-group-item-action active local-datacurso-heatmap-tab" data-tab="summary"
                     aria-selected="true" tabindex="0">
+                    {{#str}}tab:summary, local_datacurso_heatmap{{/str}}
+                </button>
+                <button type="button" role="tab" id="dchm-tab-map" aria-controls="dchm-panel-map"
+                    class="list-group-item list-group-item-action local-datacurso-heatmap-tab" data-tab="map"
+                    aria-selected="false" tabindex="-1">
                     {{#str}}tab:map, local_datacurso_heatmap{{/str}}
                 </button>
                 <button type="button" role="tab" id="dchm-tab-calendar" aria-controls="dchm-panel-calendar"
@@ -96,7 +101,8 @@
                 <label class="sr-only visually-hidden" for="dchm-tabselect">{{#str}}tabnav:select, local_datacurso_heatmap{{/str}}</label>
                 <select id="dchm-tabselect" class="custom-select form-select local-datacurso-heatmap-tabselect-control"
                     data-region="tabselect">
-                    <option value="map" selected>{{#str}}tab:map, local_datacurso_heatmap{{/str}}</option>
+                    <option value="summary" selected>{{#str}}tab:summary, local_datacurso_heatmap{{/str}}</option>
+                    <option value="map">{{#str}}tab:map, local_datacurso_heatmap{{/str}}</option>
                     <option value="calendar">{{#str}}tab:calendar, local_datacurso_heatmap{{/str}}</option>
                     <option value="compare">{{#str}}tab:compare, local_datacurso_heatmap{{/str}}</option>
                     <option value="findings">{{#str}}tab:findings, local_datacurso_heatmap{{/str}}</option>
@@ -127,20 +133,29 @@
                 {{#mapfilters}}{{> local_datacurso_heatmap/legend}}{{/mapfilters}}
             </div>
             {{#calendar}}{{#available}}{{^suppressed}}{{^emptystate}}
-            <div class="local-datacurso-heatmap-legendbar" data-region="sidebar-calendar-legend">
+            {{! The legend line of the activity-per-hour tab: the continuous colour scale (typical week) or
+                the swatches (by date), the count with its info icon, and the view switch on the right. }}
+            <div class="local-datacurso-heatmap-legendbar local-datacurso-heatmap-calendarbar" data-region="sidebar-calendar-legend">
                 <div class="local-datacurso-heatmap-calendarlegend" data-region="calendar-toolbar">
-                    <p class="small mb-1">
-                        <span class="local-datacurso-heatmap-toolbar-label">{{#str}}calendar:toolbarlabel, local_datacurso_heatmap{{/str}}</span>
-                        <span class="text-muted">{{#str}}calendar:timezone, local_datacurso_heatmap, {{timezone}}{{/str}}</span>
-                    </p>
                     {{#filters}}{{> local_datacurso_heatmap/legend}}{{/filters}}
+                </div>
+                <div class="local-datacurso-heatmap-viewtoggle" data-region="calendar-view-toggle" role="group"
+                    aria-label="{{#str}}calendar:view:label, local_datacurso_heatmap{{/str}}">
+                    <button type="button" class="btn btn-sm btn-outline-primary {{^viewbydate}}active{{/viewbydate}}" data-view="week"
+                        aria-pressed="{{#viewbydate}}false{{/viewbydate}}{{^viewbydate}}true{{/viewbydate}}">{{#str}}calendar:view:week, local_datacurso_heatmap{{/str}}</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary {{#viewbydate}}active{{/viewbydate}}" data-view="date"
+                        aria-pressed="{{#viewbydate}}true{{/viewbydate}}{{^viewbydate}}false{{/viewbydate}}">{{#str}}calendar:view:date, local_datacurso_heatmap{{/str}}</button>
                 </div>
             </div>
             {{/emptystate}}{{/suppressed}}{{/available}}{{/calendar}}
 
             <div data-region="tabs">
+                <div role="tabpanel" id="dchm-panel-summary" aria-labelledby="dchm-tab-summary" tabindex="0"
+                    class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="summary">
+                    {{#summary}}{{> local_datacurso_heatmap/summary}}{{/summary}}
+                </div>
                 <div role="tabpanel" id="dchm-panel-map" aria-labelledby="dchm-tab-map" tabindex="0"
-                    class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="map">
+                    class="local-datacurso-heatmap-tabpanel" data-region="tabpanel" data-tab-panel="map" hidden>
                     {{> local_datacurso_heatmap/course_map}}
                 </div>
                 <div role="tabpanel" id="dchm-panel-calendar" aria-labelledby="dchm-tab-calendar" tabindex="0"

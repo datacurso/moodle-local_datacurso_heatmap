@@ -38,6 +38,7 @@ Feature: Teachers open the course heatmap report
       | student1 | C1     | page1    | 1     | 120     | 1       |
     When I am on the "C1" "local_datacurso_heatmap > Report" page logged in as "teacher1"
     And I click on "Activity per hour" "button"
+    And I click on "By date" "button"
     Then "[data-region='calendar-trend'][open]" "css_element" should exist
     And I click on "Daily trend" "text" in the "[data-region='calendar-trend']" "css_element"
     And "[data-region='calendar-trend'][open]" "css_element" should not exist

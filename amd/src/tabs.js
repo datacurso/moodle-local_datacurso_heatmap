@@ -237,9 +237,18 @@ export const init = () => {
     // to be open when it was submitted (this deliberately does NOT read
     // the CURRENT location.hash -- a teacher submitting the calendar tab's filters while looking at
     // the findings tab still expects to land back on the calendar).
+    /**
+     * The view a filters form or reset link returns to. The Summary has no filters of its own: it
+     * shows the course map's, so applying them under the Summary returns to the Summary.
+     *
+     * @param {string|undefined} target The view the control belongs to.
+     * @return {string|undefined} The view to reopen.
+     */
+    const returnTarget = target => (target === 'map' && root.dataset.activeTab === 'summary' ? 'summary' : target);
+
     root.querySelectorAll(Selectors.regions.filtersform).forEach(form => {
         form.addEventListener('submit', () => {
-            const target = form.dataset.tabTarget;
+            const target = returnTarget(form.dataset.tabTarget);
             if (!target) {
                 return;
             }
@@ -253,7 +262,7 @@ export const init = () => {
 
     const reopen = takeOpenFilters();
     if (reopen && byName(reopen)) {
-        const panel = root.querySelector(Selectors.filterspanel(reopen));
+        const panel = root.querySelector(Selectors.filterspanel(reopen === 'summary' ? 'map' : reopen));
         if (panel) {
             panel.open = true;
         }
@@ -265,7 +274,7 @@ export const init = () => {
     // reopens that SAME tab.
     root.querySelectorAll(Selectors.regions.resetlink).forEach(resetlink => {
         resetlink.addEventListener('click', () => {
-            const target = resetlink.dataset.tabTarget;
+            const target = returnTarget(resetlink.dataset.tabTarget);
             if (!target) {
                 return;
             }

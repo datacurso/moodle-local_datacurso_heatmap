@@ -90,10 +90,10 @@ function makeStorage() {
     };
 }
 
-function fixture({initialHash = '', withSelect = true, storage = makeStorage()} = {}) {
-    const tabs = TAB_NAMES.map(makeTab);
-    tabs[0]._selected = 'true'; // Server default: "Mapa del curso" starts active.
-    const panels = Object.fromEntries(TAB_NAMES.map(name => [name, {hidden: name !== 'map'}]));
+function fixture({initialHash = '', withSelect = true, storage = makeStorage(), names = TAB_NAMES} = {}) {
+    const tabs = names.map(makeTab);
+    tabs[0]._selected = 'true'; // Server default: the first view starts active.
+    const panels = Object.fromEntries(names.map(name => [name, {hidden: name !== names[0]}]));
     const forms = {
         map: makeForm('map'),
         compare: makeForm('compare'),
@@ -103,8 +103,8 @@ function fixture({initialHash = '', withSelect = true, storage = makeStorage()} 
         compare: makeResetLink('compare'),
     };
     const tablist = {};
-    const filterpanels = Object.fromEntries(TAB_NAMES.map(name => [name, {open: false}]));
-    const tabselect = withSelect ? makeSelect('map') : null;
+    const filterpanels = Object.fromEntries(names.map(name => [name, {open: false}]));
+    const tabselect = withSelect ? makeSelect(names[0]) : null;
     const location = {hash: initialHash};
     // Mirrors a real history.replaceState(): it changes the URL, and location.hash reflects that.
     const seturl = url => {
@@ -370,6 +370,27 @@ for (const [implementation, code, amd] of [['source', source, false], ['distribu
         const {forms, filterpanels} = run({storage: blocked});
         forms.map.fire('submit');
         assert.equal(filterpanels.map.open, false);
+    });
+
+    test(`${implementation}: the course map's filters, shown under the Summary, return to the Summary`, () => {
+        const {tabs, forms, resetlinks} = run({names: ['summary', ...TAB_NAMES]});
+        assert.equal(tabs[0].dataset.tab, 'summary');
+        forms.map.fire('submit');
+        assert.ok(forms.map.action.endsWith('#dchm-tab=summary'), forms.map.action);
+        resetlinks.map.fire('click');
+        assert.ok(resetlinks.map.href.endsWith('#dchm-tab=summary'), resetlinks.map.href);
+        tabs[1].fire('click');
+        forms.map.action = 'https://example.test/view.php';
+        forms.map.fire('submit');
+        assert.ok(forms.map.action.endsWith('#dchm-tab=map'), 'under the map itself it returns to the map');
+    });
+
+    test(`${implementation}: after applying the Summary's filters the shared filters panel stays open`, () => {
+        const names = ['summary', ...TAB_NAMES];
+        const first = run({names});
+        first.forms.map.fire('submit');
+        const reloaded = run({names, storage: first.storage, initialHash: '#dchm-tab=summary'});
+        assert.equal(reloaded.filterpanels.map.open, true);
     });
 
     // Case: MDL-INT-042.

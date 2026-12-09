@@ -16,6 +16,7 @@
 
 namespace local_datacurso_heatmap\output;
 
+use local_datacurso_heatmap\local\charts\summary;
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\cohorts;
 use local_datacurso_heatmap\local\heat_scale;
@@ -67,6 +68,9 @@ final class report_page implements \renderable, \templatable {
     /** @var string User preference remembering the map's "Change vs previous period" view. */
     public const CHANGE_PREFERENCE = 'local_datacurso_heatmap_mapchange';
 
+    /** @var string User preference remembering the activity-per-hour view: 1 by date, 0 the typical week. */
+    public const CALENDAR_VIEW_PREFERENCE = 'local_datacurso_heatmap_calendarview';
+
     /** @var \stdClass Course record. */
     private \stdClass $course;
 
@@ -116,6 +120,8 @@ final class report_page implements \renderable, \templatable {
      */
     public function export_for_template(\renderer_base $output): array {
         $context = $this->map_context($output);
+        // The Summary, the first tab, reads the map's own period and group.
+        $context['summary'] = $this->summary_context();
         $context += $this->findings_context(
             $this->extra['rawfindings'] ?? [],
             $this->extra['rawtrendfindings'] ?? [],
@@ -147,10 +153,24 @@ final class report_page implements \renderable, \templatable {
                 (int) $context['calendar']['population'],
                 $context['calendar']['filters']['privacynote'] ?? null
             );
+            // The typical week: heatmap and bars at course or group level, with the continuous
+            // scale of the legend running up to the largest average.
+            $week = hour_charts::context(
+                $this->extra['rawcalendar']['grid'] ?? [],
+                $this->extra['rawcalendartrend'] ?? null,
+                config::min_cohort_size()
+            );
+            $context['calendar']['week'] = $week;
+            $context['calendar']['legendgradient'] = true;
+            $context['calendar']['legendmaxlabel'] = $week['max'];
             if (is_array($context['calendar']['filters'])) {
                 $context['calendar']['filters']['privacyinlegend'] = true;
             }
         }
+        // The activity-per-hour tab opens on the typical week unless the teacher chose "By date".
+        $bydate = (bool) get_user_preferences(self::CALENDAR_VIEW_PREFERENCE, 0);
+        $context['calendarview'] = $bydate ? 'date' : 'week';
+        $context['calendar']['viewbydate'] = $bydate;
         $context['compare'] = $this->compare_context($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
 
@@ -182,6 +202,33 @@ final class report_page implements \renderable, \templatable {
         // unlike calendar.mustache above. map_context() already returned its own `mapfilters`
         // (with `exportdisabled`), which wins over $extra's copy.
         return $context + $this->extra;
+    }
+
+    /**
+     * The Summary tab's context: five figures with their change and four charts, for the period and the
+     * group of the course map (the Summary has no filters of its own). A viewer without access to any
+     * group fetches nothing; a view that is still being prepared shows the "Calculating" block; a
+     * selection under the minimum group size shows only a message.
+     *
+     * @return array For templates/summary.mustache.
+     */
+    private function summary_context(): array {
+        if (!empty($this->extra['mapnoaccess'])) {
+            return ['hasfigures' => false, 'pending' => null, 'message' => get_string('groupnoaccess', 'local_datacurso_heatmap')];
+        }
+        try {
+            $summary = summary::build($this->course, (int) $this->extra['start'], (int) $this->extra['end'], $this->groupid);
+        } catch (snapshot_pending $exception) {
+            return [
+                'hasfigures' => false, 'message' => '',
+                'pending' => summary_cards::pending_context(
+                    $exception->keys,
+                    $this->groupid,
+                    (int) ($this->extra['pendingsince'] ?? time())
+                ),
+            ];
+        }
+        return summary_cards::context($summary) + ['pending' => null];
     }
 
     /**

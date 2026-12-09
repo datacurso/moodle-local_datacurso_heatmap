@@ -1,0 +1,81 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_datacurso_heatmap/summary_chart
+    @copyright 2026 DataCurso
+    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    One chart card of the Summary tab: a heading, an optional switch of the grouping (by day or by
+    week), a "View as table" button and the chart, drawn by amd/src/charts.js from the figures in the
+    data-config attribute (escaped, never printed raw). The same figures are in accessible tables, one
+    per grouping, hidden until the button is used; a figure from fewer students than the minimum group
+    size reads "No data" in both. Course or group level only.
+
+    Example context (json):
+    {
+        "id": "dchm-sum-active",
+        "title": "Active students",
+        "config": "{\"kind\":\"line\"}",
+        "hasnote": true,
+        "note": "Hidden for privacy: 1",
+        "showlabel": "View as table",
+        "hidelabel": "View as chart",
+        "hasmodes": true,
+        "modes": [{"mode": "day", "label": "By day", "pressed": true}, {"mode": "week", "label": "By week", "pressed": false}],
+        "cornerlabel": "Date",
+        "tables": [{"mode": "day", "hidden": false, "columns": [{"label": "This period"}],
+            "rows": [{"label": "1 Nov", "cells": [{"text": "12"}]}]}]
+    }
+}}
+<section class="local-datacurso-heatmap-chartcard" data-region="dchm-chart-card" aria-labelledby="{{id}}-title">
+    <header class="local-datacurso-heatmap-chartcard-head">
+        <h4 class="h6 mb-0" id="{{id}}-title">{{title}}</h4>
+        {{#hasnote}}<span class="small text-muted" data-region="dchm-chart-note">{{note}}</span>{{/hasnote}}
+        {{#hasmodes}}
+            <div class="btn-group btn-group-sm local-datacurso-heatmap-chartcard-modes" role="group" aria-label="{{#str}}summary:modelabel, local_datacurso_heatmap{{/str}}">
+                {{#modes}}
+                    <button type="button" class="btn btn-outline-primary {{#pressed}}active{{/pressed}}" data-action="chart-mode" data-mode="{{mode}}"
+                        aria-pressed="{{#pressed}}true{{/pressed}}{{^pressed}}false{{/pressed}}">{{label}}</button>
+                {{/modes}}
+            </div>
+        {{/hasmodes}}
+        <button type="button" class="btn btn-link btn-sm p-0 local-datacurso-heatmap-chartcard-table-button" data-action="chart-table"
+            aria-expanded="false" aria-controls="{{id}}-table" data-label-show="{{showlabel}}" data-label-hide="{{hidelabel}}">{{showlabel}}</button>
+    </header>
+    <div class="local-datacurso-heatmap-chartcard-chart" data-region="dchm-chart" data-config="{{config}}"></div>
+    <div class="local-datacurso-heatmap-chartcard-table" id="{{id}}-table" data-region="dchm-chart-table" hidden>
+        {{#tables}}
+            <table class="table table-sm mb-0" data-table-mode="{{mode}}" {{#hidden}}hidden{{/hidden}}>
+                <caption class="sr-only visually-hidden">{{title}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">{{cornerlabel}}</th>
+                        {{#columns}}<th scope="col">{{label}}</th>{{/columns}}
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#rows}}
+                        <tr>
+                            <th scope="row">{{label}}</th>
+                            {{#cells}}<td>{{text}}</td>{{/cells}}
+                        </tr>
+                    {{/rows}}
+                </tbody>
+            </table>
+        {{/tables}}
+    </div>
+</section>

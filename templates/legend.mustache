@@ -24,6 +24,9 @@
     legendunit and legendswatches from the context that includes it. amd/src/map.js updates the
     range labels when the metric changes.
 
+    With legendgradient (the typical week of the calendar) the swatches give way to one continuous
+    scale from 0 to legendmaxlabel; styles.css shows one or the other with the calendar view.
+
     With legendinfo (course map and calendar) the legend becomes one line: the contributing count,
     the short count of students left out by the privacy policy and an info icon. The icon opens a
     collapsible block with the full privacy text, the explanation of the change arrows of the map
@@ -60,6 +63,14 @@
             </span>
         {{/legendswatches}}
     </div>
+    {{#legendgradient}}
+        {{! The typical week of the activity-per-hour tab: one continuous single-hue scale from 0 to the largest average. }}
+        <div class="local-datacurso-heatmap-legend-gradient" data-region="legend-gradient">
+            <span>{{#str}}legend:zero, local_datacurso_heatmap{{/str}}</span>
+            <span class="local-datacurso-heatmap-legend-gradientbar" aria-hidden="true"></span>
+            <span data-region="legend-gradient-max">{{legendmaxlabel}}</span>
+        </div>
+    {{/legendgradient}}
     <div class="local-datacurso-heatmap-legend-ends" aria-hidden="true">
         <span>{{#str}}legend:less, local_datacurso_heatmap{{/str}}</span>
         <span>{{#str}}legend:more, local_datacurso_heatmap{{/str}}</span>

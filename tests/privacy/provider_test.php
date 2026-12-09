@@ -103,7 +103,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     public function test_metadata_declares_all_personal_fields(): void {
         $collection = provider::get_metadata(new collection('local_datacurso_heatmap'));
         $items = $collection->get_collection();
-        $this->assertCount(7, $items);
+        $this->assertCount(8, $items);
         $bytable = [];
         foreach ($items as $item) {
             $bytable[$item->get_name()] = $item;
@@ -122,6 +122,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
                 'local_datacurso_heatmap_intrecip',
                 'local_datacurso_heatmap_digestweek',
                 'local_datacurso_heatmap_mapchange',
+                'local_datacurso_heatmap_calendarview',
                 'core_message',
             ],
             array_keys($bytable)
@@ -182,6 +183,20 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $writer = writer::with_context(\context_system::instance());
         $prefs = $writer->get_user_preferences('local_datacurso_heatmap');
         $this->assertSame('1', (string) $prefs->local_datacurso_heatmap_mapchange->value);
+    }
+
+    /**
+     * The activity-per-hour view choice (typical week or by date) is exported for its owner.
+     */
+    public function test_export_user_preferences_exports_the_calendar_view_choice(): void {
+        $user = $this->getDataGenerator()->create_user();
+        set_user_preference('local_datacurso_heatmap_calendarview', 1, $user);
+
+        provider::export_user_preferences((int) $user->id);
+        /** @var \core_privacy\tests\request\content_writer $writer */
+        $writer = writer::with_context(\context_system::instance());
+        $prefs = $writer->get_user_preferences('local_datacurso_heatmap');
+        $this->assertSame('1', (string) $prefs->local_datacurso_heatmap_calendarview->value);
     }
 
     /**

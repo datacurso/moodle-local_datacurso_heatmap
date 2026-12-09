@@ -76,6 +76,9 @@ class provider implements
     /** @var string Course map "Change vs previous period" view user preference. */
     private const MAPCHANGE_PREF = 'local_datacurso_heatmap_mapchange';
 
+    /** @var string Activity-per-hour view (typical week or by date) user preference. */
+    private const CALENDARVIEW_PREF = 'local_datacurso_heatmap_calendarview';
+
     /**
      * Describe all personal interaction fields. No data is sent to an external service.
      *
@@ -130,6 +133,7 @@ class provider implements
 
         $collection->add_user_preference(self::DIGEST_PREF, 'privacy:metadata:preference:digestweek');
         $collection->add_user_preference(self::MAPCHANGE_PREF, 'privacy:metadata:preference:mapchange');
+        $collection->add_user_preference(self::CALENDARVIEW_PREF, 'privacy:metadata:preference:calendarview');
 
         // Interventions (db/messages.php's 'intervention' provider) and the weekly digest
         // (db/messages.php's 'weeklydigest' provider) are both sent through core_message's own
@@ -147,6 +151,7 @@ class provider implements
         $preferences = [
             self::DIGEST_PREF => 'privacy:metadata:preference:digestweek',
             self::MAPCHANGE_PREF => 'privacy:metadata:preference:mapchange',
+            self::CALENDARVIEW_PREF => 'privacy:metadata:preference:calendarview',
         ];
         foreach ($preferences as $name => $descriptionkey) {
             $value = get_user_preferences($name, null, $userid);

@@ -39,7 +39,7 @@ test('ask_jedomi.js enables the Ask Jedomi buttons once it listens to them', () 
 
 test('styles.css shows only the Ask Jedomi card of the active tab', () => {
     const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
-    for (const tab of ['map', 'calendar', 'compare', 'findings']) {
+    for (const tab of ['summary', 'map', 'calendar', 'compare', 'findings']) {
         assert.match(css, new RegExp(`\\.local-datacurso-heatmap:not\\(\\[data-active-tab="${tab}"\\]\\) ` +
             `\\[data-region="ask-jedomi"\\]\\[data-tab="${tab}"\\]`));
     }

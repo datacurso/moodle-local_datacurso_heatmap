@@ -32,6 +32,13 @@
     --dchm-surface: var(--bs-body-bg, var(--body-bg, #fff));
     --dchm-text: var(--bs-body-color, var(--body-color, #333));
     --dchm-border: var(--bs-border-color, var(--border-color, #ccc));
+    /* Single-hue sequential scale of the typical week (blue, light to dark): the heatmap and its legend. */
+    --dchm-seq-1: #e8f1fb;
+    --dchm-seq-2: #c3dbf4;
+    --dchm-seq-3: #8dbbe9;
+    --dchm-seq-4: #4f93d6;
+    --dchm-seq-5: #1f6cb8;
+    --dchm-seq-6: #0b4a8a;
     /* Room under the report, so Moodle's fixed "?" button at the bottom right never sits over the
        last rows of a view once the page is scrolled to its end. */
     margin-bottom: 4rem;
@@ -606,6 +613,13 @@
     --dchm-surface: var(--bs-body-bg, var(--body-bg, #1d2125));
     --dchm-text: var(--bs-body-color, var(--body-color, #dee2e6));
     --dchm-border: var(--bs-border-color, var(--border-color, #495057));
+    /* The same blue scale on a dark page: the lightest value is the darkest. */
+    --dchm-seq-1: #1c2f45;
+    --dchm-seq-2: #21436a;
+    --dchm-seq-3: #2a5f9a;
+    --dchm-seq-4: #3a7fc8;
+    --dchm-seq-5: #6aa5e2;
+    --dchm-seq-6: #a9cdf2;
 }
 
 /*
@@ -853,24 +867,64 @@
     flex: 1 1 12rem;
 }
 
-/* Course map: change against the previous period. The three summary cards sit above the map. */
+/* Course map: change against the previous period. The three summary cards are a one-line strip of tiles
+   like the Summary ones (task 3459), so the map starts in the first screen. */
 .local-datacurso-heatmap-change-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: .5rem;
+    margin: .5rem 0 0;
+}
+
+.local-datacurso-heatmap-change-cards .local-datacurso-heatmap-kpi {
+    min-width: 0;
+    min-height: 66px;
+}
+
+.local-datacurso-heatmap-change-cards .card-body {
+    padding: .3rem .6rem;
+}
+
+.local-datacurso-heatmap-change-cards .card-body p {
+    overflow: hidden;
+    margin: 0;
+    font-size: .8rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-change-cards .card-body .h4 {
+    font-size: 1.25rem;
+}
+
+/* The reading sentence and the "Show on the map" switch share one line; the sentence gives way. */
+.local-datacurso-heatmap-change-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: .75rem;
-    margin-bottom: .75rem;
+    align-items: center;
+    gap: .25rem .75rem;
+    margin: .5rem 0;
 }
 
 .local-datacurso-heatmap-change-sentence {
-    margin-bottom: .5rem;
+    flex: 1 1 18rem;
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+    padding: .3rem .6rem;
+    font-size: .85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .local-datacurso-heatmap-change-toggle {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem;
-    margin-bottom: .75rem;
+    margin-left: auto;
 }
 
 /* The badge of a cell: a pill on the surface colour so it reads on every heat colour. It shows only
@@ -1414,6 +1468,7 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
  * only the ones matching the root's own data-active-tab are shown (tabs.js writes data-active-tab
  * on every switch, see that module's own docblock).
  */
+.local-datacurso-heatmap:not([data-active-tab="summary"]) [data-region="view-header-summary"],
 .local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="view-header-map"],
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="view-header-calendar"],
 .local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="view-header-compare"],
@@ -1425,7 +1480,24 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
     display: none;
 }
 
+/*
+ * The Summary has no filters of its own: it shows the course map's panel, without the controls that
+ * only the map uses (the grade level and the metric), and its own title.
+ */
+.local-datacurso-heatmap[data-active-tab="summary"] [data-region="filters-panel-map"] {
+    display: block;
+}
+
+.local-datacurso-heatmap[data-active-tab="summary"] [data-region="cohort-filter-card"] {
+    display: none;
+}
+
+.local-datacurso-heatmap[data-active-tab="summary"] [data-region="metric-filter-card"] {
+    display: none;
+}
+
 /* Ask Jedomi sits inside each view header; this rule also covers it when it is rendered alone. */
+.local-datacurso-heatmap:not([data-active-tab="summary"]) [data-region="ask-jedomi"][data-tab="summary"],
 .local-datacurso-heatmap:not([data-active-tab="map"]) [data-region="ask-jedomi"][data-tab="map"],
 .local-datacurso-heatmap:not([data-active-tab="calendar"]) [data-region="ask-jedomi"][data-tab="calendar"],
 .local-datacurso-heatmap:not([data-active-tab="compare"]) [data-region="ask-jedomi"][data-tab="compare"],
@@ -1487,6 +1559,290 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
 .local-datacurso-heatmap-legend-info {
     flex: 1 1 100%;
     max-width: 48rem;
+}
+
+/*
+ * Task 3458, activity per hour. The legend line carries the view switch on its right. The typical
+ * week (default) shows the continuous blue scale and the charts; "By date" shows the swatches and
+ * today's table. The report root's data-calendar-view says which one (amd/src/calendar_view.js);
+ * without JavaScript there are no charts, so the table by date shows.
+ */
+.local-datacurso-heatmap-calendarbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.local-datacurso-heatmap-calendarlegend {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-viewtoggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+.local-datacurso-heatmap-viewtoggle .btn {
+    border-radius: 0;
+}
+
+.local-datacurso-heatmap-viewtoggle .btn:first-child {
+    border-radius: .25rem 0 0 .25rem;
+}
+
+.local-datacurso-heatmap-viewtoggle .btn:last-child {
+    margin-left: -1px;
+    border-radius: 0 .25rem .25rem 0;
+}
+
+.local-datacurso-heatmap-legend-gradient {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    flex: 0 1 18rem;
+    font-size: .75rem;
+}
+
+.local-datacurso-heatmap-legend-gradientbar {
+    flex: 1 1 auto;
+    min-width: 8rem;
+    height: .75rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .25rem;
+    background:
+        linear-gradient(
+            to right,
+            var(--dchm-seq-1),
+            var(--dchm-seq-2),
+            var(--dchm-seq-3),
+            var(--dchm-seq-4),
+            var(--dchm-seq-5),
+            var(--dchm-seq-6)
+        );
+}
+
+.local-datacurso-heatmap:not([data-calendar-view="date"]) [data-region="calendar-toolbar"] [data-region="legend-bar"] {
+    display: none;
+}
+
+.local-datacurso-heatmap[data-calendar-view="date"] [data-region="legend-gradient"] {
+    display: none;
+}
+
+.local-datacurso-heatmap[data-calendar-view="date"] [data-region="calendar-view-week"] {
+    display: none;
+}
+
+.local-datacurso-heatmap:not([data-calendar-view="date"]) [data-region="calendar-view-date"] {
+    display: none;
+}
+
+body:not(.jsenabled) .local-datacurso-heatmap [data-region="calendar-view-week"] {
+    display: none;
+}
+
+body:not(.jsenabled) .local-datacurso-heatmap [data-region="calendar-view-date"] {
+    display: block;
+}
+
+/* The tab no longer has its own header lines: its content starts right under the legend. */
+.local-datacurso-heatmap-calendar {
+    margin-top: .5rem;
+}
+
+.local-datacurso-heatmap-chartcard {
+    min-width: 0;
+    padding: .4rem .6rem .5rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+    background: var(--dchm-surface);
+}
+
+.local-datacurso-heatmap-chartcard-head {
+    display: flex;
+    align-items: baseline;
+    gap: .25rem .75rem;
+}
+
+.local-datacurso-heatmap-chartcard-head h4 {
+    margin-right: auto;
+    font-size: .9rem;
+    font-weight: 700;
+}
+
+.local-datacurso-heatmap-chartcard-chart {
+    width: 100%;
+}
+
+.local-datacurso-heatmap-calendar-week .local-datacurso-heatmap-chartcard-chart {
+    height: 150px;
+}
+
+.local-datacurso-heatmap-chartcard-table {
+    max-height: 14rem;
+    overflow: auto;
+    font-size: .8rem;
+}
+
+.local-datacurso-heatmap-calendar-bars {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+    margin-top: .6rem;
+}
+
+.local-datacurso-heatmap-calendar-bars .local-datacurso-heatmap-chartcard-chart {
+    height: 90px;
+}
+
+@media (max-width: 575.98px) {
+    .local-datacurso-heatmap-calendar-bars {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/*
+ * Task 3453, the Summary tab: five tiles of about 66 px, the quick read on one line, and a first row of
+ * two charts that fits the first screen at 1366 x 768; the ranking and the months come below.
+ */
+.local-datacurso-heatmap-summary {
+    min-width: 0;
+}
+
+.local-datacurso-heatmap-sumkpis {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .5rem;
+    margin: .5rem 0 0;
+    padding: 0;
+}
+
+.local-datacurso-heatmap-sumkpi {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 66px;
+    padding: .3rem .6rem .25rem;
+    border: 1px solid var(--dchm-border);
+    border-radius: .375rem;
+    background: var(--dchm-surface);
+}
+
+.local-datacurso-heatmap-sumkpi-label {
+    overflow: hidden;
+    font-size: .72rem;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-sumkpi-line {
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+}
+
+.local-datacurso-heatmap-sumkpi-value {
+    font-size: 1.25rem;
+    line-height: 1.2;
+}
+
+.local-datacurso-heatmap-sumkpi-delta {
+    font-size: .72rem;
+    font-weight: 600;
+}
+
+.local-datacurso-heatmap-sumkpi-tone-good {
+    color: #1a7f37;
+}
+
+.local-datacurso-heatmap-sumkpi-tone-bad {
+    color: #b02a37;
+}
+
+.local-datacurso-heatmap-sumkpi-tone-neutral {
+    color: var(--dchm-text);
+}
+
+.local-datacurso-heatmap-sumkpi-spark {
+    display: block;
+    overflow: hidden;
+    width: 100%;
+    height: 14px;
+    color: var(--dchm-accent);
+}
+
+.local-datacurso-heatmap-summary-quickread {
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+    margin: .5rem 0;
+    padding: .3rem .6rem;
+    border-left: 3px solid var(--dchm-accent);
+    background: rgba(15, 108, 191, .06);
+    font-size: .85rem;
+}
+
+.local-datacurso-heatmap-summary-quickread strong {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-summary-quickread-text {
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.local-datacurso-heatmap-summary-quickread-text[data-collapsed="true"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.local-datacurso-heatmap-summary-firstrow {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: .6rem;
+}
+
+.local-datacurso-heatmap-summary-below {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+    margin-top: .6rem;
+}
+
+.local-datacurso-heatmap-summary-firstrow .local-datacurso-heatmap-chartcard-chart {
+    height: 190px;
+}
+
+.local-datacurso-heatmap-summary-below .local-datacurso-heatmap-chartcard-chart {
+    height: 240px;
+}
+
+.local-datacurso-heatmap-chartcard-modes {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 991.98px) {
+    .local-datacurso-heatmap-sumkpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .local-datacurso-heatmap-summary-firstrow,
+    .local-datacurso-heatmap-summary-below {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 575.98px) {
+    .local-datacurso-heatmap-sumkpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 /*
@@ -1807,4 +2163,72 @@ body.jsenabled .local-datacurso-heatmap:not([data-tabs-initialised]) .local-data
 
 .local-datacurso-heatmap-emptystate-title {
     font-weight: 700;
+}
+
+/*
+ * Task 3459: with the side detail panel open (fixed on the right, 26rem) or the Jedomi chat open (fixed at
+ * 400px on its left or right side, set by its owner) the report keeps its own room instead of being covered.
+ * The page makes room with padding on the body; the panel moves next to a chat on the same side so the two
+ * never overlap. Both open leave less than 600px, so the narrow layout (the "View" select) takes over.
+ */
+body.local-datacurso-heatmap-detail-noscroll {
+    padding-right: 26rem;
+}
+
+body:has(.jedomi-sidebar.jedomi-open.jedomi-side-left) {
+    padding-left: 400px;
+}
+
+body:has(.jedomi-sidebar.jedomi-open.jedomi-side-right) {
+    padding-right: 400px;
+}
+
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open.jedomi-side-right) {
+    padding-right: calc(26rem + 400px);
+}
+
+body:has(.jedomi-sidebar.jedomi-open.jedomi-side-right) .local-datacurso-heatmap-detail {
+    right: 400px;
+}
+
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+}
+
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-tabnav {
+    flex: 0 0 auto;
+}
+
+body.jsenabled.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-tablist {
+    display: none;
+}
+
+body.jsenabled.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-tabselect {
+    display: block;
+}
+
+body.local-datacurso-heatmap-detail-noscroll .local-datacurso-heatmap-sumkpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-summary-firstrow,
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-summary-below {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 767.98px) {
+    body.local-datacurso-heatmap-detail-noscroll {
+        padding-right: 0;
+    }
+
+    body:has(.jedomi-sidebar.jedomi-open.jedomi-side-left) {
+        padding-left: 0;
+    }
+
+    body:has(.jedomi-sidebar.jedomi-open.jedomi-side-right),
+    body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open.jedomi-side-right) {
+        padding-right: 0;
+    }
 }
