@@ -83,7 +83,9 @@ final class series {
         for ($index = 0; $index < $numdays; $index++) {
             $moment = $aligned + $index * DAYSECS;
             $days[$index] = ['users' => [], 'cms' => [], 'pairs' => [], 'views' => 0];
-            $blocks[intdiv($index, self::BLOCK_DAYS)] ??= ['label' => gmdate('Y-m-d', $moment), 'users' => [], 'cms' => [], 'pairs' => []];
+            $blocks[intdiv($index, self::BLOCK_DAYS)] ??= [
+                'label' => gmdate('Y-m-d', $moment), 'users' => [], 'cms' => [], 'pairs' => [],
+            ];
             $months[gmdate('Y-m', $moment)] ??= ['users' => [], 'views' => 0];
         }
         foreach ($rows as $row) {
