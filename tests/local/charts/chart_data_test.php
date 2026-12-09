@@ -56,6 +56,134 @@ final class chart_data_test extends \basic_testcase {
     public function test_floor_hides_only_what_is_between_zero_and_the_minimum($value, int $floor, $expected): void {
         $this->assertSame($expected, chart_data::floor($value, $floor));
     }
+
+    /**
+     * Points of a daily series.
+     *
+     * @param int[] $counts Counts per day, from 2026-11-01.
+     * @return array
+     */
+    private function days(array $counts): array {
+        $points = [];
+        foreach ($counts as $index => $count) {
+            $points[] = ['label' => gmdate('Y-m-d', 1793491200 + $index * DAYSECS), 'count' => $count];
+        }
+        return $points;
+    }
+
+    public function test_active_series_keeps_the_period_and_lines_the_previous_one_up_by_position(): void {
+        $series = chart_data::active_series($this->days([6, 7, 8]), $this->days([5, 9]), 5);
+        $this->assertSame(['2026-11-01', '2026-11-02', '2026-11-03'], $series['labels']);
+        $this->assertSame([6, 7, 8], $series['current']);
+        $this->assertSame([5, 9, null], $series['previous']);
+        $this->assertSame(0, $series['hidden']);
+    }
+
+    public function test_active_series_leaves_days_under_the_minimum_empty_and_counts_them(): void {
+        $series = chart_data::active_series($this->days([0, 3, 9, 4]), $this->days([2, 6, 6, 1]), 5);
+        $this->assertSame([0, null, 9, null], $series['current']);
+        $this->assertSame([null, 6, 6, null], $series['previous']);
+        $this->assertSame(4, $series['hidden']);
+    }
+
+    public function test_active_series_without_a_previous_period_has_only_nulls_there(): void {
+        $series = chart_data::active_series($this->days([6, 7]), [], 5);
+        $this->assertSame([null, null], $series['previous']);
+        $this->assertSame(0, $series['hidden']);
+    }
+
+    /**
+     * One activity.
+     *
+     * @param string $name Name.
+     * @param string $type Module name.
+     * @param int $reach Students reached.
+     * @param int $views Views.
+     * @param bool $visible Visible to students.
+     * @param int $population Students of the course.
+     * @return array
+     */
+    private function activity(string $name, string $type, int $reach, int $views, bool $visible = true, int $population = 20): array {
+        static $cmid = 0;
+        return ['cmid' => ++$cmid, 'name' => $name, 'type' => $type, 'visible' => $visible,
+            'reachcount' => $reach, 'reachpct' => (int) round($reach / $population * 100), 'views' => $views];
+    }
+
+    public function test_by_type_adds_the_views_of_each_type_biggest_first(): void {
+        $types = chart_data::by_type([
+            $this->activity('A', 'page', 10, 30),
+            $this->activity('B', 'quiz', 8, 50),
+            $this->activity('C', 'page', 6, 15),
+            $this->activity('D', 'forum', 7, 0),
+        ], 5);
+        $this->assertSame(['quiz', 'page', 'forum'], array_column($types, 'type'));
+        $this->assertSame([50, 45, 0], array_column($types, 'value'));
+    }
+
+    public function test_by_type_hides_a_type_that_only_few_students_opened_and_skips_unopened_types(): void {
+        $types = chart_data::by_type([
+            $this->activity('A', 'page', 10, 30),
+            $this->activity('B', 'quiz', 3, 9),
+            $this->activity('C', 'forum', 0, 0),
+        ], 5);
+        $this->assertSame(['page', 'quiz'], array_column($types, 'type'));
+        $this->assertSame([30, null], array_column($types, 'value'));
+    }
+
+    public function test_ranking_lists_the_most_and_the_least_visited_visible_activities(): void {
+        $ranking = chart_data::ranking([
+            $this->activity('A', 'page', 15, 1),
+            $this->activity('B', 'page', 12, 1),
+            $this->activity('C', 'page', 9, 1),
+            $this->activity('D', 'page', 7, 1),
+            $this->activity('E', 'page', 6, 1),
+            $this->activity('F', 'page', 5, 1),
+            $this->activity('G', 'page', 0, 0),
+            $this->activity('Hidden', 'page', 0, 0, false),
+        ], 2, 5);
+        $this->assertSame(['A', 'B'], array_column($ranking['most'], 'name'));
+        $this->assertSame([75, 60], array_column($ranking['most'], 'value'));
+        $this->assertSame(['G', 'F'], array_column($ranking['least'], 'name'));
+        $this->assertSame([0, 25], array_column($ranking['least'], 'value'));
+    }
+
+    public function test_ranking_leaves_an_activity_reached_by_few_students_empty(): void {
+        $ranking = chart_data::ranking([
+            $this->activity('A', 'page', 15, 1),
+            $this->activity('B', 'page', 2, 1),
+            $this->activity('C', 'page', 0, 0),
+        ], 1, 5);
+        $this->assertSame(['C'], array_column($ranking['least'], 'name'));
+        $least = chart_data::ranking([
+            $this->activity('A', 'page', 15, 1),
+            $this->activity('B', 'page', 2, 1),
+        ], 1, 5);
+        $this->assertSame(['B'], array_column($least['least'], 'name'));
+        $this->assertNull($least['least'][0]['value']);
+        $this->assertSame(1, $least['hidden']);
+    }
+
+    public function test_ranking_never_repeats_an_activity_in_both_lists(): void {
+        $ranking = chart_data::ranking([
+            $this->activity('A', 'page', 15, 1),
+            $this->activity('B', 'page', 9, 1),
+            $this->activity('C', 'page', 7, 1),
+        ], 3, 5);
+        $this->assertSame(['A', 'B'], array_column($ranking['most'], 'name'));
+        $this->assertSame(['C'], array_column($ranking['least'], 'name'));
+    }
+
+    public function test_monthly_gives_visits_and_active_students_and_hides_a_month_with_few_students(): void {
+        $monthly = chart_data::monthly([
+            ['label' => '2026-09', 'active' => 12, 'views' => 300],
+            ['label' => '2026-10', 'active' => 3, 'views' => 40],
+            ['label' => '2026-11', 'active' => 0, 'views' => 0],
+        ], 5);
+        $this->assertSame(['2026-09', '2026-10', '2026-11'], $monthly['labels']);
+        $this->assertSame([300, null, 0], $monthly['visits']);
+        $this->assertSame([12, null, 0], $monthly['active']);
+        $this->assertSame(1, $monthly['hidden']);
+    }
     public function test_weekday_averages_the_active_students_of_each_weekday_monday_first(): void {
         // 2026-11-02 is a Monday; two Mondays (10 and 6), one Tuesday (8).
         $weekday = chart_data::weekday([
@@ -162,5 +290,20 @@ final class chart_data_test extends \basic_testcase {
         foreach ($result['cells'] as [, , $value]) {
             $this->assertTrue($value === null || $value === 0 || $value >= 5, 'figure: ' . var_export($value, true));
         }
+    }
+
+    public function test_sparkline_draws_the_values_between_the_lowest_and_the_highest(): void {
+        $this->assertSame(['M0 20 L100 0'], chart_data::sparkline([0, 10], 100, 20));
+        $this->assertSame(['M0 20 L50 10 L100 0'], chart_data::sparkline([0, 5, 10], 100, 20));
+    }
+
+    public function test_sparkline_of_a_flat_series_runs_through_the_middle(): void {
+        $this->assertSame(['M0 10 L100 10'], chart_data::sparkline([4, 4], 100, 20));
+    }
+
+    public function test_sparkline_breaks_the_line_at_a_hidden_value_and_dots_a_lone_point(): void {
+        $this->assertSame(['M0 10 L0 10', 'M100 10 L100 10'], chart_data::sparkline([3, null, 3], 100, 20));
+        $this->assertSame([], chart_data::sparkline([null, null], 100, 20));
+        $this->assertSame(['M0 10 L0 10'], chart_data::sparkline([7], 100, 20));
     }
 }

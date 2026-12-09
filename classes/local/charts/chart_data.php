@@ -17,7 +17,7 @@
 namespace local_datacurso_heatmap\local\charts;
 
 /**
- * The figures behind the charts of the activity-per-hour tab, shaped for the
+ * The figures behind the charts of the Summary and of the activity-per-hour tabs, shaped for the
  * chart code and for its accessible table.
  *
  * Nothing here is per person. A value that comes from fewer students than the minimum group size
@@ -44,6 +44,111 @@ final class chart_data {
      */
     public static function floor(int|float $value, int $floor): int|float|null {
         return ($value > 0 && $value < $floor) ? null : $value;
+    }
+
+    /**
+     * The active students of a period and of the previous one, point by point. The previous
+     * period is lined up by position, so its first point sits under the first point of the period.
+     *
+     * @param array $current Points of the period. Shape: list of {label: string, count: int}.
+     * @param array $previous Points of the previous period, same shape; may be shorter or empty.
+     * @param int $floor Minimum group size.
+     * @return array{labels: string[], current: array, previous: array, hidden: int}
+     */
+    public static function active_series(array $current, array $previous, int $floor): array {
+        $labels = [];
+        $values = [];
+        $before = [];
+        $hidden = 0;
+        $previous = array_values($previous);
+        foreach (array_values($current) as $index => $point) {
+            $labels[] = (string) $point['label'];
+            $value = self::floor((int) $point['count'], $floor);
+            $values[] = $value;
+            $hidden += $value === null ? 1 : 0;
+            if (!isset($previous[$index])) {
+                $before[] = null;
+                continue;
+            }
+            $earlier = self::floor((int) $previous[$index]['count'], $floor);
+            $before[] = $earlier;
+            $hidden += $earlier === null ? 1 : 0;
+        }
+        return ['labels' => $labels, 'current' => $values, 'previous' => $before, 'hidden' => $hidden];
+    }
+
+    /**
+     * The views of each type of activity, biggest first. A type that students opened is listed;
+     * its value is empty when no more than a few students opened any of its activities.
+     *
+     * @param array[] $activities Activities with type, visible, reachcount and views.
+     * @param int $floor Minimum group size.
+     * @return array[] List of {type: string, value: ?int}.
+     */
+    public static function by_type(array $activities, int $floor): array {
+        $types = [];
+        foreach ($activities as $activity) {
+            if (!$activity['visible'] || (int) $activity['reachcount'] <= 0) {
+                continue;
+            }
+            $type = (string) $activity['type'];
+            $types[$type] ??= ['type' => $type, 'views' => 0, 'reach' => 0];
+            $types[$type]['views'] += (int) $activity['views'];
+            $types[$type]['reach'] = max($types[$type]['reach'], (int) $activity['reachcount']);
+        }
+        uasort($types, fn(array $a, array $b): int => $b['views'] <=> $a['views']);
+        return array_values(array_map(
+            fn(array $row): array => ['type' => $row['type'], 'value' => self::floor($row['reach'], $floor) === null ? null : $row['views']],
+            $types
+        ));
+    }
+
+    /**
+     * The most and the least visited activities students can see, by the share of students that
+     * reached them. An activity never appears in both lists.
+     *
+     * @param array[] $activities Activities in course order with name, visible, reachcount and reachpct.
+     * @param int $limit Longest list.
+     * @param int $floor Minimum group size.
+     * @return array{most: array[], least: array[], hidden: int} Items are {name: string, value: ?int}.
+     */
+    public static function ranking(array $activities, int $limit, int $floor): array {
+        $visible = array_values(array_filter($activities, fn(array $activity): bool => (bool) $activity['visible']));
+        // PHP sorts are stable: equal reach keeps the course order.
+        $bymost = $visible;
+        usort($bymost, fn(array $a, array $b): int => $b['reachcount'] <=> $a['reachcount']);
+        $most = array_slice($bymost, 0, min($limit, (int) ceil(count($visible) / 2)));
+        $mostcmids = array_column($most, 'cmid');
+        $rest = array_values(array_filter($visible, fn(array $activity): bool => !in_array($activity['cmid'], $mostcmids, true)));
+        usort($rest, fn(array $a, array $b): int => $a['reachcount'] <=> $b['reachcount']);
+        $least = array_slice($rest, 0, $limit);
+        $hidden = 0;
+        $item = function (array $activity) use ($floor, &$hidden): array {
+            $shown = self::floor((int) $activity['reachcount'], $floor);
+            $hidden += $shown === null ? 1 : 0;
+            return ['name' => (string) $activity['name'], 'value' => $shown === null ? null : (int) $activity['reachpct']];
+        };
+        return ['most' => array_map($item, $most), 'least' => array_map($item, $least), 'hidden' => $hidden];
+    }
+
+    /**
+     * Visits and active students per month. A month with only a few students is left empty in
+     * both series.
+     *
+     * @param array[] $months List of {label: string, active: int, views: int}.
+     * @param int $floor Minimum group size.
+     * @return array{labels: string[], visits: array, active: array, hidden: int}
+     */
+    public static function monthly(array $months, int $floor): array {
+        $result = ['labels' => [], 'visits' => [], 'active' => [], 'hidden' => 0];
+        foreach ($months as $month) {
+            $active = self::floor((int) $month['active'], $floor);
+            $result['labels'][] = (string) $month['label'];
+            $result['active'][] = $active;
+            $result['visits'][] = $active === null ? null : (int) $month['views'];
+            $result['hidden'] += $active === null ? 1 : 0;
+        }
+        return $result;
     }
 
     /**
@@ -148,5 +253,42 @@ final class chart_data {
     private static function average(array $counts): int|float {
         $average = round(array_sum($counts) / count($counts), 1);
         return $average == (int) $average ? (int) $average : $average;
+    }
+
+    /**
+     * The path of a small trend line (a sparkline) for an SVG of the given size. A hidden value
+     * breaks the line; a lone point is a zero-length stroke, which a round line cap draws as a dot.
+     *
+     * @param array $values Values in order; null = hidden.
+     * @param int $width Width of the drawing.
+     * @param int $height Height of the drawing.
+     * @return string[] One path (`M x y L x y ...`) per run of shown values.
+     */
+    public static function sparkline(array $values, int $width, int $height): array {
+        $values = array_values($values);
+        $shown = array_filter($values, fn($value): bool => $value !== null);
+        if (!$shown) {
+            return [];
+        }
+        $lowest = min($shown);
+        $range = max($shown) - $lowest;
+        $last = max(1, count($values) - 1);
+        $format = fn(float $number): string => rtrim(rtrim(number_format($number, 1, '.', ''), '0'), '.');
+        $runs = [];
+        $run = [];
+        foreach ($values as $index => $value) {
+            if ($value === null) {
+                $runs[] = $run;
+                $run = [];
+                continue;
+            }
+            $top = $range > 0 ? $height - ($value - $lowest) / $range * $height : $height / 2;
+            $run[] = $format($index / $last * $width) . ' ' . $format($top);
+        }
+        $runs[] = $run;
+        return array_values(array_map(
+            fn(array $points): string => 'M' . implode(' L', count($points) === 1 ? [$points[0], $points[0]] : $points),
+            array_filter($runs)
+        ));
     }
 }
