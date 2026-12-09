@@ -129,4 +129,31 @@ final class institutional_builder_failure_test extends \advanced_testcase {
             ]);
         }
     }
+
+    /**
+     * A failing course is recorded in the failure store; once it computes fine again the entry is cleared.
+     */
+    public function test_a_failure_is_recorded_then_cleared_when_the_course_computes_again(): void {
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $category = $gen->create_category();
+        $broken = (int) $gen->create_course(['category' => $category->id])->id;
+        $this->daily([$broken]);
+        $this->break_course($broken);
+
+        $this->expectOutputRegex('/course ' . $broken . ' failed/');
+        builder::run((int) $category->id, 0, time() + 60);
+        builder::run((int) $category->id, 0, time() + 60);
+
+        $failed = \local_datacurso_heatmap\local\course_failures::list();
+        $this->assertCount(1, $failed);
+        $this->assertSame($broken, $failed[0]['courseid']);
+        $this->assertSame('inst', $failed[0]['calc']);
+        $this->assertSame(2, $failed[0]['count']);
+
+        \local_datacurso_heatmap\failing_lock_factory::$failon = '';
+        builder::run((int) $category->id, 0, time() + 60);
+
+        $this->assertSame([], \local_datacurso_heatmap\local\course_failures::list());
+    }
 }

@@ -169,4 +169,94 @@ final class health_panel_test extends \advanced_testcase {
         global $PAGE;
         return $PAGE->get_renderer('local_datacurso_heatmap');
     }
+
+    /**
+     * With no failed courses the context carries no failure block.
+     */
+    public function test_no_failures_exports_no_failure_block(): void {
+        $context = (new health_panel($this->base_summary()))->export_for_template($this->get_renderer());
+
+        $this->assertFalse($context['hasfailures']);
+        $this->assertSame([], $context['failures']);
+    }
+
+    /**
+     * A failed course is listed with its name, a link to its report, the calculation and the count;
+     * a deleted course is shown by its id; nothing carries an exception message.
+     */
+    public function test_failed_courses_are_listed_with_name_and_link(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'Algebra <b>I</b>']);
+        $summary = $this->base_summary();
+        $summary['failedcourses'] = [
+            ['courseid' => (int) $course->id, 'calc' => 'inst', 'count' => 3, 'lastfailed' => 1700000000],
+            ['courseid' => 987654, 'calc' => 'snap', 'count' => 1, 'lastfailed' => 1690000000],
+        ];
+
+        $context = (new health_panel($summary))->export_for_template($this->get_renderer());
+
+        $this->assertTrue($context['hasfailures']);
+        $this->assertSame(
+            get_string('health:failures:alert', 'local_datacurso_heatmap', 2),
+            $context['failurealert']
+        );
+        $this->assertCount(2, $context['failures']);
+        $first = $context['failures'][0];
+        $this->assertSame(format_string('Algebra <b>I</b>'), $first['coursename']);
+        $this->assertSame(
+            (new \moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $course->id]))->out(false),
+            $first['url']
+        );
+        $this->assertSame(get_string('health:failures:calc:inst', 'local_datacurso_heatmap'), $first['calc']);
+        $this->assertSame(3, $first['count']);
+        $this->assertSame(userdate(1700000000), $first['lastfailed']);
+        $second = $context['failures'][1];
+        $this->assertSame('987654', $second['coursename']);
+        $this->assertSame(get_string('health:failures:calc:snap', 'local_datacurso_heatmap'), $second['calc']);
+    }
+
+    /**
+     * Rendered, the failure block shows the course link and never an exception message.
+     */
+    public function test_failure_block_renders_the_link_and_no_message(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'Physics']);
+        $summary = $this->base_summary();
+        $summary['failedcourses'] = [
+            ['courseid' => (int) $course->id, 'calc' => 'snap', 'count' => 2, 'lastfailed' => time()],
+        ];
+
+        $html = $PAGE->get_renderer('core')->render_from_template(
+            'local_datacurso_heatmap/health_panel',
+            (new health_panel($summary))->export_for_template($this->get_renderer())
+        );
+
+        $this->assertStringContainsString('alert alert-warning', $html);
+        $this->assertStringContainsString('view.php?courseid=' . $course->id, $html);
+        $this->assertStringContainsString('Physics', $html);
+        $this->assertStringNotContainsString('Exception', $html);
+    }
+
+    /**
+     * A course name with special characters is escaped exactly once in the rendered table.
+     */
+    public function test_course_name_is_escaped_once(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'A & B <i>x</i>']);
+        $summary = $this->base_summary();
+        $summary['failedcourses'] = [
+            ['courseid' => (int) $course->id, 'calc' => 'inst', 'count' => 1, 'lastfailed' => time()],
+        ];
+
+        $html = $PAGE->get_renderer('core')->render_from_template(
+            'local_datacurso_heatmap/health_panel',
+            (new health_panel($summary))->export_for_template($this->get_renderer())
+        );
+
+        $this->assertSame(1, substr_count($html, 'A &amp; B'));
+        $this->assertStringNotContainsString('&amp;amp;', $html);
+        $this->assertStringNotContainsString('<i>', $html);
+    }
 }

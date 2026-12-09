@@ -27,6 +27,18 @@
     {
         "available": true,
         "warnings": [{"message": "The aggregation task has not merged new data recently. Check that cron is running."}],
+        "hasfailures": true,
+        "failurealert": "Courses that could not be calculated: 2. Their figures may be out of date until they calculate fine again.",
+        "failureheading": "Courses that could not be calculated",
+        "failurenote": "The technical detail is in the scheduled tasks log. A course disappears from this list once it calculates fine again.",
+        "failurecolcourse": "Course",
+        "failurecolcalc": "Calculation",
+        "failurecolcount": "Consecutive failures",
+        "failurecollast": "Last failure",
+        "failures": [
+            {"coursename": "Algebra I", "url": "https://example.com/local/datacurso_heatmap/view.php?courseid=2", "calc": "Institutional view", "count": 3, "lastfailed": "Monday, 7 December 2026, 10:00"},
+            {"coursename": "15", "url": "", "calc": "Course figures", "count": 1, "lastfailed": "Monday, 7 December 2026, 09:00"}
+        ],
         "notices": [{"message": "Historical backfill in progress: 42% complete. Some data may still be missing from older dates."}],
         "metriclabel": "Metric",
         "valuelabel": "Value",
@@ -41,6 +53,32 @@
         {{#warnings}}
             <div class="alert alert-warning" role="alert">{{message}}</div>
         {{/warnings}}
+        {{#hasfailures}}
+            <div class="alert alert-warning" role="alert">{{failurealert}}</div>
+            <h3 class="h5">{{failureheading}}</h3>
+            <table class="local-datacurso-heatmap-health-failures generaltable">
+                <caption class="sr-only accesshide">{{failureheading}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">{{failurecolcourse}}</th>
+                        <th scope="col">{{failurecolcalc}}</th>
+                        <th scope="col">{{failurecolcount}}</th>
+                        <th scope="col">{{failurecollast}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#failures}}
+                    <tr>
+                        <th scope="row">{{#url}}<a href="{{{url}}}">{{coursename}}</a>{{/url}}{{^url}}{{coursename}}{{/url}}</th>
+                        <td>{{calc}}</td>
+                        <td>{{count}}</td>
+                        <td>{{lastfailed}}</td>
+                    </tr>
+                    {{/failures}}
+                </tbody>
+            </table>
+            <p class="small text-muted">{{failurenote}}</p>
+        {{/hasfailures}}
         {{#notices}}
             <div class="alert alert-info" role="alert">{{message}}</div>
         {{/notices}}

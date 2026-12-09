@@ -20,6 +20,7 @@ use local_datacurso_heatmap\local\availability;
 use local_datacurso_heatmap\local\compute_guard;
 use local_datacurso_heatmap\local\config;
 use local_datacurso_heatmap\local\consent;
+use local_datacurso_heatmap\local\course_failures;
 use local_datacurso_heatmap\local\course_revision;
 use local_datacurso_heatmap\local\population;
 use local_datacurso_heatmap\local\snapshot;
@@ -66,6 +67,9 @@ final class builder {
     /** @var int Number of course computes this request (test and bench instrumentation). */
     private static int $computecount = 0;
 
+    /** @var int[] Courses skipped this request because another calculation held their lock. */
+    private static array $busy = [];
+
     /**
      * Clear every per-request static this build depends on (tasks call it first: one cron process
      * runs many tasks).
@@ -74,6 +78,7 @@ final class builder {
      */
     public static function reset(): void {
         self::$computecount = 0;
+        self::$busy = [];
         snapshot::reset_request_state();
         course_revision::reset_cache();
         population::reset_cache();
@@ -135,16 +140,85 @@ final class builder {
     }
 
     /**
+     * Queue the retry of courses that were skipped because another calculation held their lock.
+     *
+     * @param ?int $categoryid Scope, see {@see self::queue()}.
+     * @param int[] $courseids Busy course ids.
+     * @param int $attempt Retry number, 1 for the first.
+     * @return void
+     */
+    private static function queue_retry(?int $categoryid, array $courseids, int $attempt): void {
+        $task = new institutional_build_adhoc();
+        $task->set_custom_data([
+            'categoryid' => $categoryid, 'after' => 0, 'retry' => array_values($courseids), 'attempt' => $attempt,
+        ]);
+        $task->set_next_run_time(time() + self::BUSY_DELAY);
+        \core\task\manager::queue_adhoc_task($task, true);
+    }
+
+    /**
+     * Rebuild only the courses that were busy, then refold the scope; the ones still busy are queued
+     * again until {@see self::MAX_ATTEMPTS}, after which they wait for the next full run.
+     *
+     * @param ?int $categoryid Scope, see {@see self::queue()}.
+     * @param int[] $courseids Busy course ids.
+     * @param int $attempt Retry number of this run.
+     * @return void
+     */
+    private static function retry_busy(?int $categoryid, array $courseids, int $attempt): void {
+        global $DB;
+        if (!self::available()) {
+            return;
+        }
+        $tz = self::timezone();
+        if ($courseids) {
+            [$insql, $params] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED);
+            $courses = $DB->get_records_select('course', "id $insql", $params, 'id');
+            $ids = array_keys($courses);
+            foreach ($courses as $id => $course) {
+                if (self::attempt_course($course, $tz) === null) {
+                    // No free compute slot: this course and the ones not attempted yet wait for the next retry.
+                    self::$busy = array_merge(self::$busy, array_slice($ids, array_search($id, $ids)));
+                    break;
+                }
+            }
+        }
+        self::finish($categoryid, self::scope($categoryid), $tz);
+        $still = self::$busy;
+        if (!$still) {
+            return;
+        }
+        if ($attempt >= self::MAX_ATTEMPTS) {
+            mtrace('local_datacurso_heatmap: courses ' . implode(',', $still) . ' still busy after ' . self::MAX_ATTEMPTS
+                . ' retries, left for the next full run');
+            return;
+        }
+        self::queue_retry($categoryid, $still, $attempt + 1);
+    }
+
+    /**
      * Run one bounded slice and queue its continuation when it did not finish.
+     *
+     * A course skipped because another calculation held its lock is queued for a retry
+     * ({@see self::retry_busy()}) when `$retry` is empty; a retry run rebuilds only `$retry`.
      *
      * @param ?int $categoryid Scope, see {@see self::queue()}.
      * @param int $after Courseid cursor.
      * @param int $deadline Unix time after which no new course starts.
-     * @param int $attempt Consecutive slices that left the cursor unchanged, including this one's input.
+     * @param int $attempt Consecutive slices that left the cursor unchanged, or the retry number of a retry run.
+     * @param int[] $retry Busy course ids to rebuild alone (empty for a normal slice).
      * @return void
      */
-    public static function advance(?int $categoryid, int $after, int $deadline, int $attempt = 0): void {
+    public static function advance(?int $categoryid, int $after, int $deadline, int $attempt = 0, array $retry = []): void {
+        self::$busy = [];
+        if ($retry) {
+            self::retry_busy($categoryid, $retry, $attempt);
+            return;
+        }
         $cursor = self::run($categoryid, $after, $deadline);
+        if (self::$busy) {
+            self::queue_retry($categoryid, self::$busy, 1);
+        }
         if ($cursor === null) {
             return;
         }
@@ -202,6 +276,7 @@ final class builder {
         }
         $lock = \core\lock\lock_config::get_lock_factory(self::LOCK_RESOURCE)->get_lock(self::LOCK_PREFIX . $course->id, 0);
         if (!$lock) {
+            self::$busy[] = (int) $course->id;
             return false;
         }
         $slot = compute_guard::acquire_slot();
@@ -319,20 +394,36 @@ final class builder {
                 if ($attempted > 0 && time() >= $deadline) {
                     return $after;
                 }
-                try {
-                    if (self::build_course($course, $tz) === null) {
-                        return $after;
-                    }
-                } catch (\Throwable $e) {
-                    // One failing course must not stop the rest: it is counted as attempted, has no inst
-                    // rows, and the fold reads it by its quick status.
-                    mtrace('local_datacurso_heatmap: course ' . $course->id . ' failed: ' . $e->getMessage());
+                if (self::attempt_course($course, $tz) === null) {
+                    return $after;
                 }
                 $after = (int) $course->id;
                 $attempted++;
             }
         }
         return null;
+    }
+
+    /**
+     * Build one course, recording or clearing its failure; a throwing course never stops the rest.
+     *
+     * @param \stdClass $course Course record.
+     * @param \DateTimeZone $tz Build timezone.
+     * @return ?bool As {@see self::build_course()}; false also after a failure.
+     */
+    private static function attempt_course(\stdClass $course, \DateTimeZone $tz): ?bool {
+        try {
+            $built = self::build_course($course, $tz);
+            if ($built) {
+                course_failures::clear(course_failures::CALC_INST, (int) $course->id);
+            }
+            return $built;
+        } catch (\Throwable $e) {
+            // The course is counted as attempted, has no inst rows, and the fold reads it by its quick status.
+            mtrace('local_datacurso_heatmap: course ' . $course->id . ' failed: ' . $e->getMessage());
+            course_failures::record_failure(course_failures::CALC_INST, (int) $course->id);
+            return false;
+        }
     }
 
     /**

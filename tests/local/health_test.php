@@ -282,4 +282,17 @@ final class health_test extends \advanced_testcase {
         $xmldbfile->loadXMLStructure();
         $dbman->create_table($xmldbfile->getStructure()->getTable($tablename));
     }
+
+    /**
+     * The summary carries the failed courses, empty when none failed.
+     */
+    public function test_summary_carries_the_failed_courses(): void {
+        $this->resetAfterTest();
+        $this->assertSame([], health::summary()['failedcourses']);
+
+        course_failures::record_failure('inst', 12);
+        $failed = health::summary()['failedcourses'];
+        $this->assertCount(1, $failed);
+        $this->assertSame(12, $failed[0]['courseid']);
+    }
 }
