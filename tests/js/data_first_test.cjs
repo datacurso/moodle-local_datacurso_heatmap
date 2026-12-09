@@ -139,5 +139,7 @@ test('in Spanish the tile labels and the change lines of the strips fit in one l
     assert.equal(langstring('es', 'summary:kpi:change'), 'Vs. período anterior');
     assert.match(langstring('es', 'change:card:points'), /^\{\$a->points\} puntos vs\. \{\$a->period\}$/);
     assert.match(langstring('es', 'change:card:point'), /^\{\$a->points\} punto vs\. \{\$a->period\}$/);
+    assert.equal(langstring('es', 'change:period:days'), 'los {$a} días previos');
+    assert.equal(langstring('es', 'change:period:weeks'), 'las {$a} semanas previas');
     assert.match(ruleBody('.local-datacurso-heatmap-change-cards .card-body p'), /font-size:\s*\.8rem/);
 });
