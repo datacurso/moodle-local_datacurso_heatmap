@@ -871,7 +871,7 @@
    like the Summary ones (task 3459), so the map starts in the first screen. */
 .local-datacurso-heatmap-change-cards {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: .5rem;
     margin: .5rem 0 0;
 }
@@ -2206,6 +2206,15 @@ body.jsenabled.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedom
 
 body.jsenabled.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-tabselect {
     display: block;
+}
+
+body.local-datacurso-heatmap-detail-noscroll .local-datacurso-heatmap-sumkpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-summary-firstrow,
+body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-summary-below {
+    grid-template-columns: minmax(0, 1fr);
 }
 
 @media (max-width: 767.98px) {

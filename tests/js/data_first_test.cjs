@@ -46,11 +46,17 @@ function ruleBody(selector) {
 test('the change cards of the map are a one-line strip of tiles like the Summary ones', () => {
     const strip = ruleBody('.local-datacurso-heatmap-change-cards');
     assert.match(strip, /display:\s*grid/);
-    assert.match(strip, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+    assert.match(strip, /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(11rem,\s*1fr\)\)/);
     const tile = ruleBody('.local-datacurso-heatmap-change-cards .local-datacurso-heatmap-kpi');
     assert.match(tile, /min-height:\s*66px/);
     assert.match(ruleBody('.local-datacurso-heatmap-change-cards .card-body'), /padding:\s*\.3rem \.6rem/);
     assert.match(ruleBody('.local-datacurso-heatmap-change-cards .h4'), /font-size:\s*1\.25rem/);
+});
+
+test('the change cards carry no utility padding or margins that would override the compact tile', () => {
+    const block = withoutComments(map).slice(withoutComments(map).indexOf('data-region="map-change-card"'),
+        withoutComments(map).indexOf('data-region="map-change-bar"'));
+    assert.doesNotMatch(block, /\bp-3\b|\bmb-1\b/);
 });
 
 test('the change cards keep their content: label, figure and the change with its arrow', () => {
@@ -103,4 +109,11 @@ test('with both open the narrow layout takes over, so the space left is never a 
     assert.match(tabs, /display:\s*none/);
     const select = ruleBody('body.jsenabled.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-tabselect');
     assert.match(select, /display:\s*block/);
+});
+
+test('with the panel or the chat open the Summary tiles and charts use the narrow arrangement, never a squeezed row', () => {
+    const tiles = ruleBody('body.local-datacurso-heatmap-detail-noscroll .local-datacurso-heatmap-sumkpis');
+    assert.match(tiles, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+    const rows = ruleBody('body.local-datacurso-heatmap-detail-noscroll:has(.jedomi-sidebar.jedomi-open) .local-datacurso-heatmap-summary-firstrow');
+    assert.match(rows, /grid-template-columns:\s*minmax\(0,\s*1fr\)/);
 });
