@@ -153,11 +153,12 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertSame(['prefix' => 'cmp'], $full['cmpfilters']);
         $this->assertSame(['prefix' => 'fnd'], $full['fndfilters']);
         $this->assertSame('2026-01-01', $full['from']);
+        $this->assertIsArray($full['summary']);
 
         $expectedkeys = array_unique(array_merge(
             array_keys($map),
             array_keys($findings),
-            ['calendar', 'calendarview', 'compare', 'hascompare'],
+            ['summary', 'calendar', 'calendarview', 'compare', 'hascompare'],
             array_keys($freshness),
             ['start', 'end', 'from', 'to', 'mapfilters', 'cmpfilters', 'fndfilters']
         ));
