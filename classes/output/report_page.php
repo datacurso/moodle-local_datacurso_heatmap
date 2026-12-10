@@ -1349,12 +1349,14 @@ final class report_page implements \renderable, \templatable {
                 'avgreachbefore' => $avgreachbefore,
                 'avgreachafter' => $avgreachafter,
                 'avgreachchange' => self::reach_change((float) $avgreachbefore, (float) $avgreachafter),
-                'avgtimetext' => get_string('export:story:fromto', 'local_datacurso_heatmap', (object) [
-                    'before' => duration::short($avgtimebefore),
-                    'after' => duration::short($avgtimeafter),
-                ]),
-                'avgtimebefore' => duration::short($avgtimebefore),
-                'avgtimeafter' => duration::short($avgtimeafter),
+                'avgtimetext' => !$timebeforecount && !$timeaftercount
+                    ? get_string('nodata', 'local_datacurso_heatmap')
+                    : get_string('export:story:fromto', 'local_datacurso_heatmap', (object) [
+                        'before' => self::average_time_text($timebeforecount, $avgtimebefore),
+                        'after' => self::average_time_text($timeaftercount, $avgtimeafter),
+                    ]),
+                'avgtimebefore' => self::average_time_text($timebeforecount, $avgtimebefore),
+                'avgtimeafter' => self::average_time_text($timeaftercount, $avgtimeafter),
                 // The same averages in seconds, for the PDF's compact figure and its reading.
                 'avgtimebeforesecs' => $avgtimebefore,
                 'avgtimeaftersecs' => $avgtimeafter,
@@ -2238,5 +2240,16 @@ final class report_page implements \renderable, \templatable {
         $bounds = self::METRIC_THRESHOLDS[$metricname] ?? self::METRIC_THRESHOLDS['alcance'];
         $top = end($bounds);
         return $top > 0 ? (int) max(0, min(100, round($domainvalue / $top * 100))) : 0;
+    }
+
+    /**
+     * An average time per student for a card: "4 min 30 s", or "No data" when no time was measured.
+     *
+     * @param int $count Activities with measured time.
+     * @param int $seconds Average in seconds.
+     * @return string
+     */
+    private static function average_time_text(int $count, int $seconds): string {
+        return $count ? duration::short($seconds) : get_string('nodata', 'local_datacurso_heatmap');
     }
 }

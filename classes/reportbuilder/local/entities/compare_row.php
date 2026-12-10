@@ -108,7 +108,7 @@ final class compare_row extends base {
             ->add_callback(fn($value, \stdClass $row): string => $this->activity_cell($row));
         $section = $make('section', 'compare:column:section')
             ->add_field("{$t}.sectionname")
-            ->add_callback(static fn($value): string => (string) $value);
+            ->add_callback(fn($value): string => $this->downloading ? (string) $value : s((string) $value));
         $columns = [$activity, $section];
         foreach (['reachbefore' => 'compare:column:reachbefore', 'reachafter' => 'compare:column:reachafter'] as $name => $title) {
             $columns[] = $make($name, $title, column::TYPE_INTEGER)

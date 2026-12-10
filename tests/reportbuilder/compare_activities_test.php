@@ -319,4 +319,39 @@ final class compare_activities_test extends \advanced_testcase {
         }
         $this->assertSame('down 50 points', $rows[0]['change']);
     }
+
+    /**
+     * A section name is text: an ampersand in it reaches the HTML escaped, never raw.
+     */
+    public function test_section_names_are_escaped(): void {
+        global $DB;
+        [$course] = $this->three_pages();
+        $DB->set_field('course_sections', 'name', 'Unit 1 & 2', ['course' => $course->id, 'section' => 0]);
+        rebuild_course_cache($course->id, true);
+        $parameters = $this->parameters($course);
+        $report = $this->create_course_report(compare_activities::class, $course, $parameters);
+
+        $rows = $this->course_report_rows($report, $parameters)['rows'];
+
+        $this->assertSame('Unit 1 &amp; 2', $rows[0]['section']);
+    }
+
+    /**
+     * With no time measured in either period, the average time card says "No data", not "0 min".
+     */
+    public function test_average_time_card_says_no_data_without_measured_time(): void {
+        [$course, $users, $cmids] = $this->course(4, 1);
+        foreach ([0, 1, 2] as $i) {
+            $this->visit($course, $cmids[0], $users[$i], 15, 0);
+            $this->visit($course, $cmids[0], $users[$i], 2, 0);
+        }
+        $raw = array_diff_key($this->parameters($course), ['courseid' => 0]);
+        $state = view_state::from_array($course, $raw);
+        $data = \local_datacurso_heatmap\local\tab_data::load($state, 'compare', time());
+        $page = new \local_datacurso_heatmap\output\report_page($course, 'alcance', 'all', 0, []);
+
+        $kpi = $page->compare_context($data['raw']['compare'])['kpi'];
+
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $kpi['avgtimetext']);
+    }
 }

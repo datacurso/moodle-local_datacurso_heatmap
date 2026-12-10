@@ -107,7 +107,7 @@ final class course_activity extends base {
             ->add_field("{$t}.sectionname")
             ->add_field("{$t}.position")
             ->set_is_sortable(true, ["{$t}.position"])
-            ->add_callback(static fn($value): string => (string) $value);
+            ->add_callback(fn($value): string => $this->downloading ? (string) $value : s((string) $value));
         $activity = $make('activity', 'compare:column:activity')
             ->add_field("{$t}.name")
             ->add_field("{$t}.cmid")

@@ -64,6 +64,8 @@ final class rows_table {
         }
         $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
         $dbman->create_temp_table($table);
+        // Dropped at the end of the request, so Moodle never reports it as left behind.
+        \core_shutdown_manager::register_function([self::class, 'drop'], [$name]);
         if ($rows) {
             $DB->insert_records($name, array_map(fn(array $row): \stdClass => (object) $row, $rows));
         }
@@ -77,5 +79,25 @@ final class rows_table {
      */
     public static function fit(?string $text): ?string {
         return $text === null ? null : \core_text::substr($text, 0, 255);
+    }
+
+    /**
+     * Drop the temporary table if it still exists (end of request).
+     *
+     * @param string $name Table name without prefix.
+     * @return void
+     */
+    public static function drop(string $name): void {
+        global $DB;
+        try {
+            $dbman = $DB->get_manager();
+            $table = new \xmldb_table($name);
+            if ($dbman->table_exists($table)) {
+                $dbman->drop_table($table);
+            }
+        } catch (\Throwable $exception) {
+            // The connection may already be closed at shutdown: Moodle drops temporary tables then.
+            debugging($exception->getMessage(), DEBUG_DEVELOPER);
+        }
     }
 }
