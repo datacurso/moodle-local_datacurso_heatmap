@@ -29,6 +29,7 @@ use local_datacurso_heatmap\local\period_change;
 use local_datacurso_heatmap\local\duration;
 use local_datacurso_heatmap\local\period_change_text;
 use local_datacurso_heatmap\reportbuilder\local\systemreports\compare_activities;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\course_activities;
 use core_reportbuilder\system_report_factory;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
@@ -123,6 +124,14 @@ final class report_page implements \renderable, \templatable {
      */
     public function export_for_template(\renderer_base $output): array {
         $context = $this->map_context($output);
+        // "View as table": the map's activities as a Report Builder table, only when the map has data.
+        $context['hasmaptable'] = false;
+        $context['maptablehtml'] = '';
+        $parameters = $this->extra['mapreportparams'] ?? null;
+        if ($parameters !== null && $this->map_has_activities($context)) {
+            $context['maptablehtml'] = $this->report_table_html(course_activities::class, $parameters);
+            $context['hasmaptable'] = $context['maptablehtml'] !== '';
+        }
         // The Summary, the first tab, reads the map's own period and group.
         $context['summary'] = $this->summary_context();
         $context += $this->findings_context(
@@ -708,19 +717,38 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
+     * Whether the map shows activities: not hidden, still being prepared, empty or out of the viewer's reach.
+     *
+     * @param array $mapcontext The context {@see self::map_context()} returned.
+     * @return bool
+     */
+    private function map_has_activities(array $mapcontext): bool {
+        return empty($mapcontext['mapnoaccess']) && empty($mapcontext['mappending']) && empty($mapcontext['mapemptystate'])
+            && empty($mapcontext['suppressed']);
+    }
+
+    /**
      * The Before / after table: the Report Builder system report of the course with the parameters
-     * of this request (view.php), already rendered. Report Builder reloads it by AJAX with the same
-     * parameters, so the report checks who may see it again on every load.
+     * of this request (view.php), already rendered.
      *
      * @return string The table, or '' when the page was built without report parameters.
      */
     private function compare_table_html(): string {
         $parameters = $this->extra['cmpreportparams'] ?? null;
-        if ($parameters === null) {
-            return '';
-        }
+        return $parameters === null ? '' : $this->report_table_html(compare_activities::class, $parameters);
+    }
+
+    /**
+     * One course system report with the parameters of this request, already rendered. Report Builder
+     * reloads it by AJAX with the same parameters, so the report checks who may see it again on every load.
+     *
+     * @param string $class System report class.
+     * @param array $parameters Report parameters.
+     * @return string
+     */
+    private function report_table_html(string $class, array $parameters): string {
         return system_report_factory::create(
-            compare_activities::class,
+            $class,
             \context_course::instance((int) $this->course->id),
             'local_datacurso_heatmap',
             'course',

@@ -404,12 +404,10 @@ test('task 3455: the map shows three summary cards, the reading sentence and the
     assert.ok(template.indexOf('map-change-cards') < template.indexOf('{{> local_datacurso_heatmap/map_section}}'));
 });
 
-test('task 3455: the Before / after table gains the Change and What it means columns', () => {
-    const template = require('node:fs').readFileSync(
-        require('node:path').join(__dirname, '..', '..', 'templates/compare.mustache'), 'utf8');
-    assert.match(template, /change:column:change, local_datacurso_heatmap/);
-    assert.match(template, /change:column:meaning, local_datacurso_heatmap/);
-    assert.match(template, /data-region="compare-change-badge"[^>]*>\{\{changebadge\}\}/);
-    assert.match(template, /data-region="compare-meaning"[^>]*>\{\{changemeaning\}\}/);
-    assert.match(template, /data-region="compare-change-help"/);
+test('task 3455: the Before / after table has the Change and What it means columns and the note on how it is read', () => {
+    const read = file => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', file), 'utf8');
+    const entity = read('classes/reportbuilder/local/entities/compare_row.php');
+    assert.match(entity, /'change:column:change'/);
+    assert.match(entity, /'change:column:meaning'/);
+    assert.match(read('templates/compare.mustache'), /data-region="compare-change-help"/);
 });

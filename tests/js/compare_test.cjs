@@ -40,7 +40,7 @@ function makeRow(cmid) {
 function makeTarget(row, insidetable = true) {
     return {
         closest(selector) {
-            if (selector === '[data-region="compare-table-wrap"]') {
+            if (selector === '[data-region="compare-table-wrap"], [data-region="activities-table-wrap"]') {
                 return insidetable ? {} : null;
             }
             if (selector === 'tr') {
@@ -60,12 +60,15 @@ function makeCell() {
     };
 }
 
-function fixture({matchingCell = null} = {}) {
+function fixture({matchingCell = null, extras = {}} = {}) {
     const listeners = [];
     const root = {
         dataset: {},
         addEventListener(name, fn) { listeners.push([name, fn]); },
         querySelector(selector) {
+            if (extras[selector]) {
+                return extras[selector];
+            }
             const match = selector.match(/data-cmid="([^"]*)"/);
             if (match && matchingCell && String(matchingCell.cmid) === match[1]) {
                 return matchingCell.cell;
@@ -172,5 +175,67 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         const replacementrow = makeRow(11);
         root.click(makeTarget(replacementrow));
         assert.equal(cell.clicked, 1);
+    });
+
+    // The map tab's "View as table" switch: the map and the activities table share one place.
+    const switchFixture = () => {
+        const buttons = ['map', 'table'].map(view => {
+            const attrs = {'aria-pressed': view === 'map' ? 'true' : 'false'};
+            const classes = new Set(view === 'map' ? ['active'] : []);
+            return {
+                dataset: {view},
+                attrs,
+                classList: {
+                    toggle(name, force) { if (force) { classes.add(name); } else { classes.delete(name); } },
+                    contains: name => classes.has(name),
+                },
+                setAttribute(name, value) { attrs[name] = value; },
+            };
+        });
+        const visual = {hidden: false};
+        const wrap = {hidden: true};
+        const group = {querySelectorAll: () => buttons};
+        const extras = {
+            '[data-region="map-visual"]': visual,
+            '[data-region="activities-table-wrap"]': wrap,
+            '[data-region="map-view-toggle"]': group,
+        };
+        return {buttons, visual, wrap, extras};
+    };
+    const clickButton = (root, button) => root.click({
+        closest(selector) {
+            return selector === '[data-region="map-view-toggle"] [data-view]' ? button : null;
+        },
+    });
+
+    test(`${implementation}: a click in the activities table opens the activity like the before/after table`, () => {
+        const cell = makeCell();
+        const {root, document} = fixture({matchingCell: {cmid: 5, cell}});
+        load(document).init();
+        root.click(makeTarget(makeRow(5)));
+        assert.equal(cell.clicked, 1);
+    });
+
+    test(`${implementation}: "View as table" hides the map and shows the table, and the map button brings it back`, () => {
+        const {buttons, visual, wrap, extras} = switchFixture();
+        const {root, document} = fixture({extras});
+        load(document).init();
+        clickButton(root, buttons[1]);
+        assert.equal(visual.hidden, true);
+        assert.equal(wrap.hidden, false);
+        assert.equal(buttons[1].attrs['aria-pressed'], 'true');
+        assert.equal(buttons[0].attrs['aria-pressed'], 'false');
+        assert.equal(buttons[1].classList.contains('active'), true);
+        assert.equal(buttons[0].classList.contains('active'), false);
+        clickButton(root, buttons[0]);
+        assert.equal(visual.hidden, false);
+        assert.equal(wrap.hidden, true);
+        assert.equal(buttons[0].attrs['aria-pressed'], 'true');
+    });
+
+    test(`${implementation}: the switch does nothing when the map has no table`, () => {
+        const {root, document} = fixture();
+        load(document).init();
+        assert.doesNotThrow(() => clickButton(root, {dataset: {view: 'table'}, setAttribute() { /* noop */ }}));
     });
 }

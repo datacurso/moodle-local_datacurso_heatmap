@@ -14,14 +14,17 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Before/after table interactivity. The table is a Report Builder system report, which replaces its
- * own markup on every page, sort and filter, so nothing is wired to a row: one click listener on the
+ * Interactivity of the report's two Report Builder tables (the before/after table and the activities
+ * table of the course map). A Report Builder system report replaces its own markup on every page, sort
+ * and filter, so nothing is wired to a row: one click listener on the
  * report root finds the row that was clicked, takes the activity button of its first cell and
  * dispatches the same selection findings.js uses for a finding that names an activity: the
  * activity's own map cell is scrolled into view and clicked (reusing map.js's own selection and
  * keyboard wiring), which opens the activity detail panel.
  *
- * Sorting, paging and filters belong to Report Builder, with its own accessible headers.
+ * Sorting, paging and filters belong to Report Builder, with its own accessible headers. The same
+ * listener drives the "View as table" switch of the course map, which shows either the map or its
+ * activities table.
  *
  * @module     local_datacurso_heatmap/compare
  * @copyright  2026 DataCurso
@@ -49,6 +52,29 @@ const openActivity = (root, cmid) => {
 };
 
 /**
+ * Show the map or its activities table.
+ *
+ * @param {Element} root Report root element.
+ * @param {Element} button The switch button that was clicked.
+ */
+const showView = (root, button) => {
+    const table = root.querySelector('[data-region="activities-table-wrap"]');
+    const visual = root.querySelector('[data-region="map-visual"]');
+    const group = root.querySelector('[data-region="map-view-toggle"]');
+    if (!table || !visual || !group) {
+        return;
+    }
+    const showtable = button.dataset.view === 'table';
+    visual.hidden = showtable;
+    table.hidden = !showtable;
+    group.querySelectorAll('[data-view]').forEach(other => {
+        const pressed = other === button;
+        other.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        other.classList.toggle('active', pressed);
+    });
+};
+
+/**
  * Wire the click-through of the before/after table, once per page.
  */
 export const init = () => {
@@ -62,7 +88,15 @@ export const init = () => {
     // whose click (Enter or Space) bubbles up to this listener.
     root.addEventListener('click', event => {
         const target = event.target;
-        if (!target || typeof target.closest !== 'function' || !target.closest('[data-region="compare-table-wrap"]')) {
+        if (!target || typeof target.closest !== 'function') {
+            return;
+        }
+        const switchbutton = target.closest('[data-region="map-view-toggle"] [data-view]');
+        if (switchbutton) {
+            showView(root, switchbutton);
+            return;
+        }
+        if (!target.closest('[data-region="compare-table-wrap"], [data-region="activities-table-wrap"]')) {
             return;
         }
         const row = target.closest('tr');

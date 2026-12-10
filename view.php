@@ -48,6 +48,7 @@ use local_datacurso_heatmap\output\filters_context;
 use local_datacurso_heatmap\output\report_page;
 use local_datacurso_heatmap\output\unavailable_notice;
 use local_datacurso_heatmap\reportbuilder\local\systemreports\compare_activities;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\course_activities;
 
 $courseid = required_param('courseid', PARAM_INT);
 $course = get_course($courseid);
@@ -247,6 +248,7 @@ $template = [
     'cmperror' => $cmpdata['raw']['error'],
     // The parameters the Before / after table (a Report Builder system report) rebuilds its rows from.
     'cmpreportparams' => compare_activities::parameters($state),
+    'mapreportparams' => course_activities::parameters($state),
     'fndpending' => $fnddata['pending'],
     // Report-export security fix: per-tab "not in any group" states (nothing was fetched).
     'mapnoaccess' => $state->group_empty('map'),

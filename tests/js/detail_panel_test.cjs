@@ -700,10 +700,10 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(triggerbutton.focused, false, 'a click elsewhere keeps the focus where the user put it');
     });
 
-    test(`${implementation}: clicks inside the panel, on a cell, a finding button, a compare row or a dialog keep it open`, async() => {
+    test(`${implementation}: clicks inside the panel, on a cell, a finding button, a row of the before/after or activities table or a dialog keep it open`, async() => {
         const {root, panel, documentListeners} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
-        for (const kind of ['detail-panel', 'map-cm', 'finding-button', 'compare-row', 'modal', 'modal-backdrop']) {
+        for (const kind of ['detail-panel', 'map-cm', 'finding-button', 'compare-table-wrap', 'activities-table-wrap', 'modal', 'modal-backdrop']) {
             documentListeners.click.forEach(fn => fn({target: elementStub([kind])}));
             assert.equal(panel.hidden, false, `a click on ${kind} must not close the panel`);
         }
