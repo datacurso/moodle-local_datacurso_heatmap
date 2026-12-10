@@ -371,7 +371,7 @@ The map shows every section and activity, coloured by the metric you pick.
 2. The legend (2), above the map, is one line that explains the colours. Reach, time and scroll go from dark green (low) to deep orange (high). Frustration has its own red scale, where more intense means worse. Activities with no data are drawn with a hatched pattern. Under it, "40 students contributing · 22 without authorization" says how many students are counted and how many are left out by the privacy policy; click the **i** button next to it for the full note.
 3. Three cards (3) in one strip show **Average reach**, **Students contributing** and **Activities not visited**. When the previous period has data, each one also says its change against it (see below).
 4. Each tile (4) shows the activity name and its value, for example `95% (38/40)`: 38 of the 40 students counted opened it. Click a tile to open its [detail panel](#activity-detail-panel). Each section can be folded by clicking its name.
-5. Click **View as table** (above the map) to see the same activities as a table, and **Course map** to go back. The table has the columns **Section**, **Activity**, **Type**, **Students reached**, **Reach**, **Views**, **Average time per student** and **Reading (scroll depth)**; a figure nobody measured says **No data**. It opens in the order of the course with 25 rows per page. Click a header to sort, use **Filters** above the table to look for a section, an activity or a type, and click an activity to open its detail panel. The table follows the period, group and grade level of the map and is hidden, like the map, when the group is smaller than the minimum size. The map is always the view you see first.
+5. Click **View as table** (5), above the map, to see the same activities as a table, and **Course map** to go back. The table has the columns **Section**, **Activity**, **Type**, **Students reached**, **Reach**, **Views**, **Average time per student** and **Reading (scroll depth)**; a figure nobody measured says **No data**. It opens in the order of the course with 25 rows per page. Click a header to sort, use **Filters** above the table to look for a section, an activity or a type, and click an activity to open its detail panel. The table follows the period, group and grade level of the map and is hidden, like the map, when the group is smaller than the minimum size. The map is always the view you see first.
 
 ![Course map](__docs/images/report-course-map.png)
 
@@ -383,6 +383,14 @@ The map shows every section and activity, coloured by the metric you pick.
 | Frustration | 0.5, 1, 2, 4 events per student |
 
 **Example:** in the demo course, *Unit 2 slides* is dark green with `10% (4/40)`: only 4 of 40 students opened it, a candidate for a reminder.
+
+**Activities table:** the same activities as a Report Builder table.
+
+![Course map as a table](__docs/images/report-activities-table.png)
+
+1. The switch (1) between **Course map** and **View as table**.
+2. The **Filters** button (2) to look for a section, an activity or a type.
+3. The table (3), one row per activity, with its page numbers and download under it.
 
 **Change against the previous period:** the map compares the period you chose with the one of the same length right before. When both have enough students, the cards say it in one line each (for example "35 points vs the previous 48 days"), one sentence under them sums it up, and **Show on the map** lets you switch between **Change vs previous period**, which writes the change on each tile, and **Figure only**. The report remembers your choice. When the previous period has no data, the map says "The previous period has no data to compare with."
 

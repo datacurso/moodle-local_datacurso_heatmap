@@ -361,7 +361,7 @@ El mapa muestra todas las secciones y actividades, coloreadas según la métrica
 2. La leyenda (2), arriba del mapa, es una línea que explica los colores. Alcance, tiempo y scroll van del verde oscuro (bajo) al naranja intenso (alto). Frustración tiene su propia escala roja, donde más intenso es peor. Las actividades sin datos se dibujan con un rayado. Debajo, "40 estudiantes aportando · 22 sin autorización" dice cuántos estudiantes se cuentan y cuántos deja fuera la política de privacidad; haga clic en el botón **i** junto a esa línea para leer la nota completa.
 3. Tres tarjetas (3) en una sola franja muestran **Alcance promedio**, **Estudiantes aportando** y **Actividades sin visitar**. Cuando el período anterior tiene datos, cada una dice además su cambio frente a él (vea más abajo).
 4. Cada recuadro (4) muestra el nombre de la actividad y su valor, por ejemplo `95% (38/40)`: la abrieron 38 de los 40 estudiantes contados. Haga clic en un recuadro para abrir su [panel de detalle](#panel-de-detalle-de-una-actividad). Cada sección se pliega con un clic en su nombre.
-5. Haga clic en **Ver como tabla** (sobre el mapa) para ver las mismas actividades en una tabla, y en **Mapa del curso** para volver. La tabla tiene las columnas **Sección**, **Actividad**, **Tipo**, **Estudiantes alcanzados**, **Alcance**, **Vistas**, **Tiempo promedio por estudiante** y **Lectura (profundidad de desplazamiento)**; una cifra que nadie midió dice **Sin datos**. Se abre en el orden del curso con 25 filas por página. Haga clic en un encabezado para ordenar, use **Filtros** sobre la tabla para buscar una sección, una actividad o un tipo, y haga clic en una actividad para abrir su panel de detalle. La tabla sigue el período, el grupo y el nivel de calificaciones del mapa y se oculta, como el mapa, cuando el grupo es menor que el tamaño mínimo. El mapa es siempre la vista que se ve primero.
+5. Haga clic en **Ver como tabla** (5), sobre el mapa, para ver las mismas actividades en una tabla, y en **Mapa del curso** para volver. La tabla tiene las columnas **Sección**, **Actividad**, **Tipo**, **Estudiantes alcanzados**, **Alcance**, **Vistas**, **Tiempo promedio por estudiante** y **Lectura (profundidad de desplazamiento)**; una cifra que nadie midió dice **Sin datos**. Se abre en el orden del curso con 25 filas por página. Haga clic en un encabezado para ordenar, use **Filtros** sobre la tabla para buscar una sección, una actividad o un tipo, y haga clic en una actividad para abrir su panel de detalle. La tabla sigue el período, el grupo y el nivel de calificaciones del mapa y se oculta, como el mapa, cuando el grupo es menor que el tamaño mínimo. El mapa es siempre la vista que se ve primero.
 
 ![Mapa del curso](__docs/images/report-course-map-es.png)
 
@@ -373,6 +373,14 @@ El mapa muestra todas las secciones y actividades, coloreadas según la métrica
 | Frustración | 0,5, 1, 2, 4 eventos por estudiante |
 
 **Ejemplo:** en el curso de demostración, *Unit 2 slides* aparece en verde oscuro con `10% (4/40)`: solo 4 de 40 estudiantes la abrieron, una buena candidata para un recordatorio.
+
+**Tabla de actividades:** las mismas actividades en una tabla de Report Builder.
+
+![Mapa del curso como tabla](__docs/images/report-activities-table-es.png)
+
+1. El selector (1) entre **Mapa del curso** y **Ver como tabla**.
+2. El botón **Filtros** (2) para buscar una sección, una actividad o un tipo.
+3. La tabla (3), una fila por actividad, con su paginación y la descarga debajo.
 
 **Cambio frente al período anterior:** el mapa compara el período elegido con el de igual duración inmediatamente antes. Cuando ambos tienen suficientes estudiantes, las tarjetas lo dicen en una línea cada una (por ejemplo "35 puntos vs. los 48 días previos"), una frase debajo lo resume, y **Mostrar en el mapa** permite alternar entre **Cambio frente al período anterior**, que escribe el cambio en cada recuadro, y **Solo la cifra**. El reporte recuerda su elección. Cuando el período anterior no tiene datos, el mapa dice "El período anterior no tiene datos con los que comparar."
 
