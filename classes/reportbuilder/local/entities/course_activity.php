@@ -142,12 +142,27 @@ final class course_activity extends base {
     private function get_all_filters(): array {
         $t = $this->get_table_alias(activity_rows::TABLE);
         return [
-            new filter(text::class, 'section', new lang_string('compare:column:section', self::COMPONENT),
-                $this->get_entity_name(), "{$t}.sectionname"),
-            new filter(text::class, 'activity', new lang_string('compare:column:activity', self::COMPONENT),
-                $this->get_entity_name(), "{$t}.name"),
-            new filter(text::class, 'type', new lang_string('activities:column:type', self::COMPONENT),
-                $this->get_entity_name(), "{$t}.typename"),
+            new filter(
+                text::class,
+                'section',
+                new lang_string('compare:column:section', self::COMPONENT),
+                $this->get_entity_name(),
+                "{$t}.sectionname"
+            ),
+            new filter(
+                text::class,
+                'activity',
+                new lang_string('compare:column:activity', self::COMPONENT),
+                $this->get_entity_name(),
+                "{$t}.name"
+            ),
+            new filter(
+                text::class,
+                'type',
+                new lang_string('activities:column:type', self::COMPONENT),
+                $this->get_entity_name(),
+                "{$t}.typename"
+            ),
         ];
     }
 

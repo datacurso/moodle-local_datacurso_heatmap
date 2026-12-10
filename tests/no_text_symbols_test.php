@@ -65,8 +65,10 @@ final class no_text_symbols_test extends \advanced_testcase {
         foreach (['classes', 'templates', 'amd/src'] as $folder) {
             $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/' . $folder));
             foreach ($iterator as $file) {
-                if ($file->isFile() && preg_match('/\.(php|js|mustache)$/', $file->getFilename())
-                        && $file->getFilename() !== 'echarts.js') {
+                if (
+                    $file->isFile() && preg_match('/\.(php|js|mustache)$/', $file->getFilename())
+                        && $file->getFilename() !== 'echarts.js'
+                ) {
                     $files[] = $file->getPathname();
                 }
             }
@@ -77,8 +79,10 @@ final class no_text_symbols_test extends \advanced_testcase {
                 $code = preg_replace('#^\s*(/?\*|//).*$#u', '', $line);
                 $code = preg_replace('#\s//\s.*$#u', '', $code);
                 $code = preg_replace('#\{\{!.*?\}\}#u', '', $code);
-                if (preg_match(self::GLYPHS, $code) || preg_match('/[\'">]—[\'"<]/u', $code)
-                        || preg_match('/\s—\s/u', $code)) {
+                if (
+                    preg_match(self::GLYPHS, $code) || preg_match('/[\'">]—[\'"<]/u', $code)
+                        || preg_match('/\s—\s/u', $code)
+                ) {
                     $found[] = substr($path, strlen($root) + 1) . ':' . ($number + 1);
                 }
             }

@@ -92,7 +92,14 @@ final class course_activities_test extends \advanced_testcase {
      * @param int $maxscroll Deepest scroll, in percent.
      * @param int $views Views.
      */
-    private function visit(\stdClass $course, int $cmid, \stdClass $student, int $seconds = 10, int $maxscroll = 0, int $views = 1): void {
+    private function visit(
+        \stdClass $course,
+        int $cmid,
+        \stdClass $student,
+        int $seconds = 10,
+        int $maxscroll = 0,
+        int $views = 1
+    ): void {
         global $DB;
         $day = (int) (floor(time() / DAYSECS) * DAYSECS) - 2 * DAYSECS;
         $DB->insert_record('local_datacurso_heatmap_daily', (object) [

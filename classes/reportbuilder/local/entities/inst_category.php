@@ -148,7 +148,7 @@ final class inst_category extends base {
         global $OUTPUT;
         $kpis = $this->kpis[$id] ?? null;
         if ($kpis === null || $kpis['fewdata']) {
-            return $figure === 'participation' ? get_string('inst:fewdata', 'local_datacurso_heatmap') : get_string('nodata', 'local_datacurso_heatmap');
+            return get_string($figure === 'participation' ? 'inst:fewdata' : 'nodata', 'local_datacurso_heatmap');
         }
         $percent = fn(float $value): string => percent::format($value, 1);
         switch ($figure) {

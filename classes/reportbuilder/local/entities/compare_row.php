@@ -146,10 +146,20 @@ final class compare_row extends base {
     private function get_all_filters(): array {
         $t = $this->get_table_alias(compare_rows::TABLE);
         return [
-            new filter(text::class, 'activity', new lang_string('compare:column:activity', self::COMPONENT),
-                $this->get_entity_name(), "{$t}.name"),
-            new filter(text::class, 'section', new lang_string('compare:column:section', self::COMPONENT),
-                $this->get_entity_name(), "{$t}.sectionname"),
+            new filter(
+                text::class,
+                'activity',
+                new lang_string('compare:column:activity', self::COMPONENT),
+                $this->get_entity_name(),
+                "{$t}.name"
+            ),
+            new filter(
+                text::class,
+                'section',
+                new lang_string('compare:column:section', self::COMPONENT),
+                $this->get_entity_name(),
+                "{$t}.sectionname"
+            ),
         ];
     }
 

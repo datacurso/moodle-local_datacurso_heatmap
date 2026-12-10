@@ -127,7 +127,11 @@ final class document_factory_test extends \advanced_testcase {
             $this->assertEqualsWithDelta(0.70, $sheet->getCell('I' . $row)->getValue(), 0.0001, "row $row reads");
         }
         foreach ([5, 6, 7] as $row) {
-            $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $sheet->getCell('I' . $row)->getValue(), "row $row is not read by scrolling");
+            $this->assertSame(
+                get_string('nodata', 'local_datacurso_heatmap'),
+                $sheet->getCell('I' . $row)->getValue(),
+                "row $row is not read by scrolling"
+            );
         }
     }
 
@@ -160,7 +164,8 @@ final class document_factory_test extends \advanced_testcase {
             $column = $this->column_a($sheet);
             $row = array_search(get_string('story:fig:change', 'local_datacurso_heatmap'), $column, true) + 1;
 
-            $expected = get_string($prefix, 'local_datacurso_heatmap', \local_datacurso_heatmap\local\percent::format(abs($change)));
+            $figure = \local_datacurso_heatmap\local\percent::format(abs($change));
+            $expected = get_string($prefix, 'local_datacurso_heatmap', $figure);
             $this->assertSame($expected . ' (107)', $sheet->getCell('B' . $row)->getValue());
             $this->assertSame($expected, narrative::change_text($change));
         }

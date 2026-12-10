@@ -116,7 +116,8 @@ final class period_change_text {
             default => '',
         };
         $cards = [
-            self::card('reach', $now['avgreach'] === null ? get_string('nodata', self::COMPONENT) : percent::format($now['avgreach']), $before === null
+            self::card('reach', $now['avgreach'] === null
+                ? get_string('nodata', self::COMPONENT) : percent::format($now['avgreach']), $before === null
                 ? null : self::points_delta($now['avgreach'], $before['avgreach'], $period), true),
             self::card('students', (string) $now['students'], $before === null
                 ? null : self::count_delta($now['students'], $before['students']), true),

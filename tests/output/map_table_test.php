@@ -133,7 +133,8 @@ final class map_table_test extends \advanced_testcase {
         $course = $this->course(3);
         $context = $this->context($course, $this->extra($course));
 
-        $html = $PAGE->get_renderer('local_datacurso_heatmap')->render_from_template('local_datacurso_heatmap/course_map', $context);
+        $renderer = $PAGE->get_renderer('local_datacurso_heatmap');
+        $html = $renderer->render_from_template('local_datacurso_heatmap/course_map', $context);
 
         $this->assertStringContainsString('data-region="map-view-toggle"', $html);
         $this->assertStringContainsString(get_string('activities:view:table', 'local_datacurso_heatmap'), $html);

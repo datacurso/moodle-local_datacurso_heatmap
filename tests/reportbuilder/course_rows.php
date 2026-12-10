@@ -116,6 +116,10 @@ trait course_rows {
             unset($_GET['download']);
             ob_end_clean();
         }
-        return ['rows' => $rows, 'total' => (int) $table->totalrows, 'sortedby' => implode(',', array_keys($table->get_sort_columns()))];
+        return [
+            'rows' => $rows,
+            'total' => (int) $table->totalrows,
+            'sortedby' => implode(',', array_keys($table->get_sort_columns())),
+        ];
     }
 }

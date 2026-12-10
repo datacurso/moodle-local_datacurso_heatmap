@@ -423,7 +423,8 @@ final class report_page_cases_test extends \advanced_testcase {
         foreach (['en' => 'per student', 'es' => 'por estudiante'] as $lang => $phrase) {
             $string = [];
             include(__DIR__ . "/../../lang/$lang/local_datacurso_heatmap.php");
-            foreach (['compare:column:timebefore', 'compare:column:timeafter', 'export:col:timebefore', 'export:col:timeafter'] as $key) {
+            $keys = ['compare:column:timebefore', 'compare:column:timeafter', 'export:col:timebefore', 'export:col:timeafter'];
+            foreach ($keys as $key) {
                 $this->assertStringContainsString($phrase, $string[$key], "$lang $key");
             }
         }

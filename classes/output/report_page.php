@@ -124,7 +124,7 @@ final class report_page implements \renderable, \templatable {
      */
     public function export_for_template(\renderer_base $output): array {
         $context = $this->map_context($output);
-        // "View as table": the map's activities as a Report Builder table, only when the map has data.
+        // The "View as table" switch: the map's activities as a Report Builder table, only when the map has data.
         $context['hasmaptable'] = false;
         $context['maptablehtml'] = '';
         $parameters = $this->extra['mapreportparams'] ?? null;
@@ -1567,7 +1567,10 @@ final class report_page implements \renderable, \templatable {
         $row = $matrixrows[$cmid] ?? null;
         foreach ($metricoptions as $metricname) {
             if ($row === null || self::metric_unmeasured($metricname, $row)) {
-                $metrics[$metricname] = ['nodata' => true, 'value' => 0, 'level' => 0, 'levelbucket' => 0, 'display' => get_string('nodata', 'local_datacurso_heatmap')];
+                $metrics[$metricname] = [
+                    'nodata' => true, 'value' => 0, 'level' => 0, 'levelbucket' => 0,
+                    'display' => get_string('nodata', 'local_datacurso_heatmap'),
+                ];
                 continue;
             }
             [$value, $display] = self::metric_value($metricname, $row, $population);

@@ -42,9 +42,9 @@ final class rows_table {
      * Create the temporary table, replacing a copy of the same request, and fill it.
      *
      * @param string $name Table name without prefix (up to 28 characters).
-     * @param array<string, string> $fields Column name => {@see self::INT}, {@see self::CHAR} or {@see self::DECIMAL}.
+     * @param array $fields Column name => {@see self::INT}, {@see self::CHAR} or {@see self::DECIMAL}.
      *      Every column but `id` may be empty (null).
-     * @param array<int, array<string, mixed>> $rows Rows keyed by column name.
+     * @param array $rows Rows, each keyed by column name.
      * @return void
      */
     public static function fill(string $name, array $fields, array $rows): void {
