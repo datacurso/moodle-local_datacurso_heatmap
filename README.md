@@ -1,6 +1,6 @@
 # DataCurso Heatmap
 
-`local_datacurso_heatmap` shows teachers how students use the activities of a course. It records one summary per visit to an activity page (scroll depth, active time and, if you enable it, frustration clicks), combines them with the views Moodle already logs, and turns them into a course map, an hour-by-date calendar, a before/after comparison and a list of findings. Teachers see aggregates, and small groups are hidden. The one exception is the list of students who have not opened an activity yet, which editing teachers see when they send those students a follow-up message.
+`local_datacurso_heatmap` shows teachers how students use the activities of a course. It records one summary per visit to an activity page (scroll depth, active time and, if you enable it, frustration clicks), combines them with the views Moodle already logs, and turns them into a summary of the course, a course map, an activity-per-hour view, a before/after comparison and a list of findings. Teachers see aggregates, and small groups are hidden. The one exception is the list of students who have not opened an activity yet, which editing teachers see when they send those students a follow-up message.
 
 [Leer en español](README.es.md)
 
@@ -24,6 +24,8 @@
 - [Using the plugin](#using-the-plugin)
   - [Open the course report](#open-the-course-report)
   - [Filters](#filters)
+  - [Summary](#summary)
+  - [Reading the charts](#reading-the-charts)
   - [Course map](#course-map)
   - [Activity detail panel](#activity-detail-panel)
   - [Follow-up messages](#follow-up-messages)
@@ -263,10 +265,15 @@ There are no switches to turn the AI analysis on or off: Jedomi reaches the plug
 1. Click the **Data health** tab (1).
 2. Read the message at the top (2): it says whether the aggregation task runs on schedule, or warns, for example, "The aggregation task is not running" when cron has stopped.
 3. The table (3) shows row counts, the last aggregation run and its duration, raw data and log store lag, backfill progress, whether the log store is enabled, the last purge and the retention in use.
+4. When a course could not be calculated, a yellow warning at the top of the tab says how many, and a table lists each one with its **Calculation** (**Course figures** or **Institutional view**), the **Consecutive failures** and the **Last failure**. Click the course name to open its report. A course leaves the list by itself as soon as it calculates fine again; the technical detail is in the log of the scheduled tasks. Courses skipped only because another calculation was running are retried and are not listed.
 
 There is nothing to save on this tab. Use it to check the plugin is working after installation, and whenever the report looks out of date.
 
 ![Data health tab](__docs/images/settings-data-health.png)
+
+With courses that could not be calculated, the tab starts with the warning (1) and the list (2):
+
+![Data health tab with courses that could not be calculated](__docs/images/settings-data-health-failures.png)
 
 ### Capabilities
 
@@ -290,12 +297,21 @@ The examples below use a demo course, *Heatmap analysis course*, with 40 demo st
 
    ![DataCurso Heatmap link in the course navigation](__docs/images/course-navigation-link.png)
 
-3. The report opens on the **Course map** view. It has three areas:
-   - (1) The side menu with the four views: **Course map**, **Activity per hour**, **Before / after** and **Findings**. On a narrow screen, such as a phone, it is a **View** list above the content.
-   - (2) The title of the view with one **Download** button, which opens a menu with **PDF** and **Excel** (on the map the menu also has the **Course story**), and, when the AI analysis is offered, **Ask Jedomi**. Below it, the data age and **Refresh now**.
-   - (3) The **Filters** panel of the view, closed, with the filters applied written on its line. Click it to open it. Below it, the note on students left out by the privacy policy (when consent is on), the colour legend (Course map and Activity per hour) and the view.
+3. The report opens on the **Summary** view. It has six areas:
+   - (1) The side menu with the five views: **Summary**, **Course map**, **Activity per hour**, **Before / after** and **Findings**. On a narrow screen, such as a phone, it is a **View** list above the content.
+   - (2) The title of the view with its buttons: **Download**, which opens a menu with **PDF** and **Excel** (on the map the menu also has the **Course story**), and, when the AI analysis is offered, **Ask Jedomi**. The Summary has no **Download** button.
+   - (3) One line with the **Filters** of the view, closed, with the filters applied written on it, and the data age with **Refresh now** at its right. Click **Filters** to open the panel.
+   - (4) Five figures of the course, each with a small weekly trend.
+   - (5) **Quick read**, one sentence that sums up the period.
+   - (6) The charts of the course. See [Summary](#summary).
 
    ![Course report overview](__docs/images/report-overview.png)
+
+On the other views, below the filters line you find the colour legend (Course map and Activity per hour), with how many students contribute and how many are left out by the privacy policy, and then the view itself.
+
+When a view has no data yet (for example a new course, a course without enrolled students, or fewer students than the minimum group size), it shows a welcome message instead of an empty page, with a drawing marked as an example: what you will see there, why it is empty now and what you can do meanwhile. It fills in by itself once there are enough students with data.
+
+![Welcome view of a course without data](__docs/images/report-empty-view.png)
 
 When a view is not ready yet, the tab shows "Calculating… this view is being prepared and will load automatically." Wait on the page: it loads by itself, usually within a few seconds.
 
@@ -305,21 +321,56 @@ Each view keeps its own filters, so changing one view does not change the others
 
 1. **Period** (1): choose **Last 7 days**, **Last 30 days** or **Since the start of the course** in the list, or **Custom** and then pick the **From** and **To** dates and click **Apply**. Each tab has a maximum period (180 days for the map and findings, 31 for activity per hour, 90 for before/after); a longer period is shortened and the tab says so.
 2. **Group** (2): all participants or one group. With separate groups, teachers only see their own groups unless they have `moodle/site:accessallgroups`.
-3. **Grade level** (3): **All participants**, **High grades** or **At risk** (see [Grade levels tab](#grade-levels-tab)). Unavailable when the course has no course total. Not offered in Activity per hour.
+3. **Grade level** (3): **All participants**, **High grades** or **At risk** (see [Grade levels tab](#grade-levels-tab)). Unavailable when the course has no course total. Not offered in the Summary or in Activity per hour.
 4. **Metric** (4), course map only: what the colours mean.
+
+The Summary uses only **Period** and **Group**. The data age and **Refresh now** are on the same line as **Filters**.
 
 ![Report filters](__docs/images/report-filters.png)
 
 **Example:** to see how the at-risk students of *Grupo Demo A* used the course in the last month, click **Last 30 days**, then **At risk**, and choose *Grupo Demo A* in **Group**. If the selection has fewer students than the minimum group size, the map is hidden with a privacy message.
+
+### Summary
+
+The **Summary** tab is the first view of the report: the course at a glance, with no need to open the other tabs. It follows the **Period** and **Group** chosen in its **Filters**, the same ones as the course map, and has no grade level filter.
+
+1. The five figures (4 in the [overview](#open-the-course-report)) are **Contributing students**, **Activities visited** (for example `14/15`), **Average reach**, **Not visited** and **Vs. previous period**. Each has a small line with the weekly trend of the period.
+2. **Quick read** (5) is one line that sums up the period: dates, active students, activities visited and not visited, and the most visited one. When it does not fit in one line, click **more** to read it all and **less** to fold it.
+3. **Active students** is a line chart of the students active each day, against the previous period. Use **By day** and **By week** to group it.
+4. **Participation by type** is a ring with the share of views by type of activity (page, assignment, quiz and others).
+5. **Most and least visited** ranks the five activities with the highest and the five with the lowest reach, as horizontal bars. Activities with no data are drawn hatched.
+6. **Active students by month** shows the students active in each month of the period, as bars.
+
+The charts (6 in the overview) work as described in [Reading the charts](#reading-the-charts).
+
+**Example:** in the demo course, the figures say that 14 of 15 activities were visited and that *Unit 2 slides*, with 4 of 40 students, is at the bottom of the ranking: the one to remind.
+
+The previous period is the one of the same length right before. When it has no data, **Vs. previous period** says "No previous data" and the comparison line of the chart stays at zero.
+
+**Privacy:** the charts never show a figure for fewer students than the minimum group size (5 by default). Those days, weeks, months, slices or bars are drawn hatched or labelled "No data", and the chart says how many were hidden ("Hidden for privacy: 11"). If the whole course has fewer contributing students than the minimum, the Summary says so and shows nothing else.
+
+### Reading the charts
+
+The charts of the Summary and of [Activity per hour](#activity-per-hour) work the same way.
+
+1. **Legend** (1): click an item of the legend to hide that series and click it again to show it. In the ring, hiding a type leaves the others to share the circle.
+2. **Tooltip** (2): move the pointer over a point, bar, slice or cell to read its exact value, for example "3 Nov · This period: 23".
+3. **View as table** (3): click **View as table**, at the top right of the chart, to see the same figures as a table, readable by screen readers and easy to copy. Click **View as chart** to go back.
+
+![Charts: legend and tooltip](__docs/images/report-charts-legend.png)
+
+**Example:** to see only the views of assignments, quizzes and other activities, click **Page** in the legend of **Participation by type**: the **Page** slice is hidden and the legend item turns grey. In the example, the pointer is over 3 Nov in **Active students**, and its tooltip gives the value of this period and of the previous one. The table of a chart is shown as in the next image, for **Active students by month**.
+
+![Active students by month as a table](__docs/images/report-charts-table.png)
 
 ### Course map
 
 The map shows every section and activity, coloured by the metric you pick.
 
 1. Open **Filters** and choose the metric in **Metric** (1): **Reach (views)**, **Time on task (avg. per student)**, **Scroll depth**, or **Frustration** (only when some activity in the period has frustration data).
-2. Each tile (2) shows the activity name and its value, for example `95% (38/40)`: 38 of the 40 students counted opened it.
-3. The legend (3), above the map, explains the colours. Reach, time and scroll go from dark green (low) to deep orange (high). Frustration has its own red scale, where more intense means worse. Activities with no data are drawn with a hatched pattern.
-4. Click a tile to open its [detail panel](#activity-detail-panel). Each section can be folded by clicking its name.
+2. The legend (2), above the map, is one line that explains the colours. Reach, time and scroll go from dark green (low) to deep orange (high). Frustration has its own red scale, where more intense means worse. Activities with no data are drawn with a hatched pattern. Under it, "40 students contributing · 22 without authorization" says how many students are counted and how many are left out by the privacy policy; click the **i** button next to it for the full note.
+3. Three cards (3) in one strip show **Average reach**, **Students contributing** and **Activities not visited**. When the previous period has data, each one also says its change against it (see below).
+4. Each tile (4) shows the activity name and its value, for example `95% (38/40)`: 38 of the 40 students counted opened it. Click a tile to open its [detail panel](#activity-detail-panel). Each section can be folded by clicking its name.
 
 ![Course map](__docs/images/report-course-map.png)
 
@@ -332,12 +383,20 @@ The map shows every section and activity, coloured by the metric you pick.
 
 **Example:** in the demo course, *Unit 2 slides* is dark green with `10% (4/40)`: only 4 of 40 students opened it, a candidate for a reminder.
 
+**Change against the previous period:** the map compares the period you chose with the one of the same length right before. When both have enough students, the cards say it in one line each (for example "35 points vs the previous 48 days"), one sentence under them sums it up, and **Show on the map** lets you switch between **Change vs previous period**, which writes the change on each tile, and **Figure only**. The report remembers your choice. When the previous period has no data, the map says "The previous period has no data to compare with."
+
+![Course map with the change against the previous period](__docs/images/report-course-map-change.png)
+
+1. The three cards (1) with their change.
+2. The reading sentence (2), in one line; hover it to read it whole.
+3. **Show on the map** (3): **Change vs previous period** or **Figure only**.
+
 ### Activity detail panel
 
 Click any tile of the course map. The panel opens on the right and shows, for the map period:
 
 1. **Summary** (1): reach, average active time per student who opened it, scroll depth and, when there is any, frustration.
-2. How many students have not opened the activity yet and, for users who can send them, the **Send a message (N students)** button (2). Once messages were sent, the follow-up history appears under the button ("Sent on …: N contacted, M came back to the activity"). See [Follow-up messages](#follow-up-messages).
+2. How many students have not opened the activity yet and, for users who can send them, the **Send a message (N students)** button (2). The number is the exact count of students who will receive the message, also when the activity is restricted to some students. Once messages were sent, the follow-up history appears under the button ("Sent on …: N contacted, M came back to the activity"). See [Follow-up messages](#follow-up-messages).
 3. **High grades vs. At risk** (3): reach and time of both grade levels, only when both are large enough to show. Otherwise the panel says "Hidden to protect privacy: fewer than the minimum group size in one of the two grade levels."
 4. **Trend** (4): the change in reach against the period of the same length right before.
 5. Related findings.
@@ -348,14 +407,17 @@ Click any tile of the course map. The panel opens on the right and shows, for th
 
 ![Book chapters in the detail panel](__docs/images/report-detail-book-chapters.png)
 
-Close the panel with **×** or **Close**.
+The panel does not cover the map or darken it: you can keep using the map, and click another tile to change the panel. Close the panel with **×** or **Close**.
 
 ### Follow-up messages
 
 Users with `local/datacurso_heatmap:intervene` (editing teachers and managers by default) can message the students who have not opened an activity in the chosen period.
 
 1. Open the [detail panel](#activity-detail-panel) of the activity.
-2. Click **Send a message (N students)**.
+2. Click **Send a message (N students)**. N is exactly the number of students on the recipients list: only students who can see the activity are counted.
+
+   ![The count in the detail panel](__docs/images/followup-message-count.png)
+
 3. In the **Send follow-up message** window:
    - **Recipients** (1): the students, by name, all checked. Uncheck the ones you want to leave out, or use **Select all**.
    - **Subject** (2) and **Message** (3): prefilled; edit them as you like.
@@ -374,29 +436,35 @@ This window is the only place where the plugin shows individual students, and it
 
 ### Activity per hour
 
+The tab has two views, chosen with the **Typical week** and **By date** buttons (2). The report remembers your choice and opens on it the next time. It opens on **Typical week**.
+
 1. Click the **Activity per hour** tab (1).
-2. The grid (2) has one row per date and one column per hour, in your own time zone. Each cell is the number of different students active in that hour: warmer colours mean more activity. Hours before the oldest kept data are marked as outside the available period.
-3. Below the grid, **Daily trend** (3) shows the chart of different active students per day; click its title to fold it.
+2. In **Typical week** (3) the first chart is a grid with one row per weekday and one column per hour, in your own time zone. Each cell is the average number of different students active in that hour on that weekday over the period: warmer colours mean more activity. Below it, **By weekday** and **By hour of the day** (4) show the same average as bars. Cells and bars with fewer students than the minimum group size are drawn hatched, and each chart says how many were hidden. The charts work as described in [Reading the charts](#reading-the-charts).
 
-![Activity per hour](__docs/images/report-activity-per-hour.png)
+![Activity per hour, typical week](__docs/images/report-activity-per-hour.png)
 
-**Example:** a column that is consistently warm at 20:00–22:00 tells you students study in the evening, a good time to publish announcements. The grade level filter does not apply here, because hourly totals keep no per-student detail.
+3. In **By date** the grid (3) has one row per date and one column per hour. Each cell is the number of different students active in that hour on that date. Hours before the oldest kept data are marked as outside the available period.
+4. Below the grid, **Daily trend** (4) shows the chart of different active students per day; click its title to fold it.
+
+![Activity per hour, by date](__docs/images/report-activity-per-hour-by-date.png)
+
+**Example:** in **Typical week**, a column that is consistently warm at 20:00–22:00 tells you students study in the evening, a good time to publish announcements. In **By date**, a block of zeros after the 18th shows that nobody came in since then. The grade level filter does not apply here, because hourly totals keep no per-student detail.
 
 ### Before / after
 
 1. Click the **Before / after** tab (1).
-2. In **Compare with** (2), keep **Previous period** (the period of the same length right before) or choose **Custom** and set the comparison dates. The two periods must not overlap.
+2. In **Compare with** (2), keep **Previous period** (the period of the same length right before) or choose **Custom** and set the comparison dates. The two periods must not overlap. A line under the filters says which two periods are being compared, for example "Comparing 11 November – 10 December with 12 October – 10 November."
 3. The cards at the top (3) show the average reach change, the average time on task and how many activities dropped 20 points or more.
-4. The table lists each activity with its section, views, average time per student and reach before → after. Click the **Reach change** header to sort; the download keeps the same order. Click a row to open the activity's detail panel.
+4. The table (4) lists each activity with its section, views, average time per student and reach before → after, then the **Change** in points and **What it means** in a short sentence, for example "Many fewer students entered; check whether it is still visible or useful". A note under the cards explains how the change is read, and it is shown only when both periods have at least the minimum group size of students. Click the **Reach change** header to sort; the download keeps the same order. Click a row to open the activity's detail panel. A screen reader reads each figure with its activity and its two periods. A change of less than 3 points counts as no change.
 
 ![Before / after](__docs/images/report-before-after.png)
 
-**Example:** after reorganising unit 2 at the end of September, compare the last 30 days with the previous 30: *Unit 2 reading* rose from 23% to 55% reach.
+**Example:** after reorganising unit 2 at the end of September, compare the last 30 days with the previous 30: *Unit 2 reading* rose from 23% to 55% reach. If one of the two periods has no data, the tab gives no growth figures, because they would not mean anything.
 
 ### Findings
 
 1. Click the **Findings** tab (1). The badge on the tab shows how many findings the chosen period has (the before / after trends are listed apart and not counted).
-2. Choose the period (2). In the example, **Since the start of the course**.
+2. Open **Filters** and choose the period (2). In the example, **Since the start of the course**.
 3. Each finding card (3) states a measured fact, grouped under **Needs attention**, **Worth a look** and **Informational**, with a **High**, **Warning** or **Info** badge. Click **View detail** to open the activity's detail panel.
 4. Expand **Possible causes** (4) for ideas on what to do.
 
@@ -434,7 +502,7 @@ The sentences are fixed texts of the plugin in the user's language, never writte
 
 ### Refresh now
 
-The line under the title of the view shows how old the data is (1), for example "Data from 4 minutes ago". The report is built from totals the merge task updates every 15 minutes.
+The line of the **Filters**, under the title of the view, shows at its right how old the data is (1), for example "Data from 4 minutes ago". The report is built from totals the merge task updates every 15 minutes.
 
 1. Click **Refresh now** (2) to ask Moodle to run the merge task as soon as cron picks it up.
 2. The button can be used once every 5 minutes per course. The report reloads its views when the new data is ready.
