@@ -1,5 +1,6 @@
-/* Unit tests for the before/after compare table's interactivity:
-   click-to-sort by "Cambio de alcance" and row click-through to the activity detail drawer. */
+/* Unit tests for the before/after table's interactivity: a click on a row of the Report Builder table
+   opens the activity detail drawer. The table is replaced by Report Builder on every page, sort and
+   filter, so the click is handled by delegation on the report root. */
 'use strict';
 // Cases: MDL-UNIT-029.
 
@@ -13,23 +14,40 @@ const plugin = path.resolve(__dirname, '..', '..');
 const source = fs.readFileSync(path.join(plugin, 'amd/src/compare.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(plugin, 'amd/build/compare.min.js'), 'utf8');
 
-function makeRow(cmid, delta) {
-    const listeners = {};
+/**
+ * A table row with the activity button of its first cell.
+ *
+ * @param {?string} cmid Course module id of the button, null for a row without one.
+ * @returns {Object}
+ */
+function makeRow(cmid) {
+    const button = cmid === null ? null : {dataset: {cmid: String(cmid)}};
     return {
-        dataset: {cmid: cmid === undefined ? undefined : String(cmid), delta: String(delta)},
-        addEventListener(name, fn) { listeners[name] = [...(listeners[name] || []), fn]; },
-        fire(name) { (listeners[name] || []).forEach(fn => fn({preventDefault() { /* noop */ }, key: 'Enter'})); },
+        querySelector(selector) {
+            assert.equal(selector, '[data-action="compare-open-activity"]');
+            return button;
+        },
     };
 }
 
-function makeHeader() {
-    const listeners = {};
-    const attrs = {};
+/**
+ * A click target inside a row of the table (or outside it).
+ *
+ * @param {?Object} row Row the target sits in.
+ * @param {boolean} insidetable Whether the table wrapper holds the target.
+ * @returns {Object}
+ */
+function makeTarget(row, insidetable = true) {
     return {
-        addEventListener(name, fn) { listeners[name] = [...(listeners[name] || []), fn]; },
-        fire(name) { (listeners[name] || []).forEach(fn => fn({preventDefault() { /* noop */ }, key: 'Enter'})); },
-        setAttribute(name, value) { attrs[name] = value; },
-        getAttribute(name) { return attrs[name]; },
+        closest(selector) {
+            if (selector === '[data-region="compare-table-wrap"], [data-region="activities-table-wrap"]') {
+                return insidetable ? {} : null;
+            }
+            if (selector === 'tr') {
+                return row;
+            }
+            return null;
+        },
     };
 }
 
@@ -42,43 +60,14 @@ function makeCell() {
     };
 }
 
-function fixture({rows = [], header = null, matchingCell = null, cmpsorthidden = null} = {}) {
-    const dispatched = [];
-    const tbody = {
-        appendChild() { /* order tracked separately via `rows` array mutation below */ },
-        querySelectorAll(selector) {
-            assert.equal(selector, '[data-region="compare-row"]');
-            return rows;
-        },
-    };
-    const table = {
-        querySelector(selector) {
-            // The sort button and its column header share one fixture: the button takes the
-            // click, the column header carries aria-sort (task 3510).
-            if (selector.includes('compare-sort-header') || selector.includes('compare-sort-column')) {
-                return header;
-            }
-            if (selector === 'tbody') {
-                return tbody;
-            }
-            return null;
-        },
-        querySelectorAll(selector) {
-            if (selector.includes('compare-row')) {
-                return rows;
-            }
-            return [];
-        },
-    };
+function fixture({matchingCell = null, extras = {}} = {}) {
+    const listeners = [];
     const root = {
         dataset: {},
-        dispatchEvent(event) { dispatched.push(event); },
+        addEventListener(name, fn) { listeners.push([name, fn]); },
         querySelector(selector) {
-            if (selector.includes('compare-table')) {
-                return table;
-            }
-            if (selector.includes('cmpsort-hidden')) {
-                return cmpsorthidden;
+            if (extras[selector]) {
+                return extras[selector];
             }
             const match = selector.match(/data-cmid="([^"]*)"/);
             if (match && matchingCell && String(matchingCell.cmid) === match[1]) {
@@ -86,6 +75,7 @@ function fixture({rows = [], header = null, matchingCell = null, cmpsorthidden =
             }
             return null;
         },
+        click(target) { listeners.filter(([name]) => name === 'click').forEach(([, fn]) => fn({target})); },
     };
     const document = {
         querySelector(selector) {
@@ -93,16 +83,13 @@ function fixture({rows = [], header = null, matchingCell = null, cmpsorthidden =
             return root;
         },
     };
-    return {root, table, tbody, rows, dispatched, document, cmpsorthidden};
+    return {root, listeners, document};
 }
 
 const loadAmd = document => {
     let exports;
     vm.runInNewContext(runtime, {
         document,
-        CustomEvent: class {
-            constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-        },
         // Grunt's real AMD build calls the factory with an `exports` object as its first argument
         // and mutates it, rather than returning it.
         define(name, dependencies, factory) {
@@ -117,13 +104,7 @@ const loadAmd = document => {
 };
 
 const loadSource = document => {
-    const context = {
-        document,
-        CustomEvent: class {
-            constructor(type, init) { this.type = type; this.detail = init && init.detail; }
-        },
-        console,
-    };
+    const context = {document, console};
     vm.createContext(context);
     vm.runInContext(source.replace('export const init', 'const init') + '\nthis.module = {init};', context);
     return context.module;
@@ -132,113 +113,129 @@ const loadSource = document => {
 for (const [implementation, amd] of [['source', false], ['distribution', true]]) {
     const load = document => amd ? loadAmd(document) : loadSource(document);
 
-    test(`${implementation}: no-ops when the compare table is absent from the page`, () => {
-        const {document} = fixture({rows: []});
-        // fixture() above always has a table stub; simulate the "no comparison rendered" case.
-        document.querySelector = selector => {
-            assert.equal(selector, '[data-region="datacurso-heatmap-report"]');
-            return {dataset: {}, querySelector: () => null};
-        };
+    test(`${implementation}: no-ops when the report root is absent from the page`, () => {
+        const document = {querySelector: () => null};
         assert.doesNotThrow(() => load(document).init());
     });
 
     test(`${implementation}: does not wire twice on the same root`, () => {
-        const header = makeHeader();
-        const {document} = fixture({rows: [], header});
+        const {document, listeners} = fixture();
         const exportsobj = load(document);
         exportsobj.init();
         exportsobj.init();
-        header.fire('click');
-        // If wired twice, one `fire('click')` would invoke the toggle twice, ending back on
-        // 'descending' instead of the single-wire first-click 'ascending'.
-        assert.equal(header.getAttribute('aria-sort'), 'ascending');
-    });
-
-    test(`${implementation}: clicking the sort header toggles aria-sort ascending then descending`, () => {
-        const header = makeHeader();
-        const {document} = fixture({rows: [], header});
-        load(document).init();
-        header.fire('click');
-        assert.equal(header.getAttribute('aria-sort'), 'ascending');
-        header.fire('click');
-        assert.equal(header.getAttribute('aria-sort'), 'descending');
-    });
-
-    test(`${implementation}: rows the server already sorted biggest drop first toggle to descending first`, () => {
-        const header = makeHeader();
-        header.setAttribute('aria-sort', 'ascending');
-        const {document} = fixture({rows: [], header});
-        load(document).init();
-        header.fire('click');
-        assert.equal(header.getAttribute('aria-sort'), 'descending');
-    });
-
-    test(`${implementation}: sorting puts the biggest reach drop first (ascending signed pp)`, () => {
-        const rowa = makeRow(1, -5);
-        const rowb = makeRow(2, -20);
-        const header = makeHeader();
-        const appended = [];
-        const {document, tbody} = fixture({rows: [rowa, rowb], header});
-        tbody.appendChild = row => appended.push(row);
-        load(document).init();
-        header.fire('click');
-        // Ascending by signed pp: -20 (rowb, the bigger drop) sorts before -5 (rowa).
-        assert.deepEqual(appended, [rowb, rowa]);
+        assert.equal(listeners.length, 1);
     });
 
     test(`${implementation}: clicking a row with a real cmid clicks and scrolls its map cell`, () => {
         const cell = makeCell();
-        const row = makeRow(7, 10);
-        const {document} = fixture({rows: [row], matchingCell: {cmid: 7, cell}});
+        const {root, document} = fixture({matchingCell: {cmid: 7, cell}});
         load(document).init();
-        row.fire('click');
+        root.click(makeTarget(makeRow(7)));
         assert.equal(cell.clicked, 1);
         assert.equal(cell.scrolledIntoView, 1);
     });
 
-    test(`${implementation}: there is no course-page row any more: a cmid 0 row opens nothing`, () => {
-        const row = makeRow(0, -14.3);
-        const {document, dispatched} = fixture({rows: [row]});
+    test(`${implementation}: a click outside the table opens nothing`, () => {
+        const cell = makeCell();
+        const {root, document} = fixture({matchingCell: {cmid: 7, cell}});
         load(document).init();
-        row.fire('click');
-        assert.equal(dispatched.length, 0);
+        root.click(makeTarget(makeRow(7), false));
+        assert.equal(cell.clicked, 0);
+    });
+
+    test(`${implementation}: a row without an activity button opens nothing`, () => {
+        const cell = makeCell();
+        const {root, document} = fixture({matchingCell: {cmid: 7, cell}});
+        load(document).init();
+        assert.doesNotThrow(() => root.click(makeTarget(makeRow(null))));
+        assert.doesNotThrow(() => root.click(makeTarget(null)));
+        assert.equal(cell.clicked, 0);
+    });
+
+    test(`${implementation}: a cmid 0 or empty opens nothing`, () => {
+        const cell = makeCell();
+        const {root, document} = fixture({matchingCell: {cmid: 0, cell}});
+        load(document).init();
+        root.click(makeTarget(makeRow(0)));
+        root.click(makeTarget(makeRow('')));
+        assert.equal(cell.clicked, 0);
     });
 
     test(`${implementation}: a row whose cmid has no matching map cell does not throw`, () => {
-        const row = makeRow(999, 3);
-        const {document} = fixture({rows: [row]});
+        const {root, document} = fixture();
         load(document).init();
-        assert.doesNotThrow(() => row.fire('click'));
+        assert.doesNotThrow(() => root.click(makeTarget(makeRow(999))));
     });
 
-    // Report-export change: the compare tab's own "Descargar" card carries a hidden `cmpsort`
-    // input (view_state's own `''|asc|desc` whitelist) so an export reflects the CURRENT on-screen
-    // sort order, never just the default row order.
-    test(`${implementation}: sorting ascending writes 'asc' to the hidden cmpsort input`, () => {
-        const header = makeHeader();
-        const cmpsorthidden = {value: ''};
-        const {document} = fixture({rows: [], header, cmpsorthidden});
+    test(`${implementation}: the click survives a table that Report Builder replaces`, () => {
+        // The listener sits on the root, not on the rows: rows created later still answer.
+        const cell = makeCell();
+        const {root, document} = fixture({matchingCell: {cmid: 11, cell}});
         load(document).init();
-        header.fire('click');
-        assert.equal(header.getAttribute('aria-sort'), 'ascending');
-        assert.equal(cmpsorthidden.value, 'asc');
+        const replacementrow = makeRow(11);
+        root.click(makeTarget(replacementrow));
+        assert.equal(cell.clicked, 1);
     });
 
-    test(`${implementation}: toggling to descending writes 'desc' to the hidden cmpsort input`, () => {
-        const header = makeHeader();
-        const cmpsorthidden = {value: ''};
-        const {document} = fixture({rows: [], header, cmpsorthidden});
-        load(document).init();
-        header.fire('click');
-        header.fire('click');
-        assert.equal(header.getAttribute('aria-sort'), 'descending');
-        assert.equal(cmpsorthidden.value, 'desc');
+    // The map tab's "View as table" switch: the map and the activities table share one place.
+    const switchFixture = () => {
+        const buttons = ['map', 'table'].map(view => {
+            const attrs = {'aria-pressed': view === 'map' ? 'true' : 'false'};
+            const classes = new Set(view === 'map' ? ['active'] : []);
+            return {
+                dataset: {view},
+                attrs,
+                classList: {
+                    toggle(name, force) { if (force) { classes.add(name); } else { classes.delete(name); } },
+                    contains: name => classes.has(name),
+                },
+                setAttribute(name, value) { attrs[name] = value; },
+            };
+        });
+        const visual = {hidden: false};
+        const wrap = {hidden: true};
+        const group = {querySelectorAll: () => buttons};
+        const extras = {
+            '[data-region="map-visual"]': visual,
+            '[data-region="activities-table-wrap"]': wrap,
+            '[data-region="map-view-toggle"]': group,
+        };
+        return {buttons, visual, wrap, extras};
+    };
+    const clickButton = (root, button) => root.click({
+        closest(selector) {
+            return selector === '[data-region="map-view-toggle"] [data-view]' ? button : null;
+        },
     });
 
-    test(`${implementation}: no cmpsort-hidden input on the page does not throw when sorting`, () => {
-        const header = makeHeader();
-        const {document} = fixture({rows: [], header, cmpsorthidden: null});
+    test(`${implementation}: a click in the activities table opens the activity like the before/after table`, () => {
+        const cell = makeCell();
+        const {root, document} = fixture({matchingCell: {cmid: 5, cell}});
         load(document).init();
-        assert.doesNotThrow(() => header.fire('click'));
+        root.click(makeTarget(makeRow(5)));
+        assert.equal(cell.clicked, 1);
+    });
+
+    test(`${implementation}: "View as table" hides the map and shows the table, and the map button brings it back`, () => {
+        const {buttons, visual, wrap, extras} = switchFixture();
+        const {root, document} = fixture({extras});
+        load(document).init();
+        clickButton(root, buttons[1]);
+        assert.equal(visual.hidden, true);
+        assert.equal(wrap.hidden, false);
+        assert.equal(buttons[1].attrs['aria-pressed'], 'true');
+        assert.equal(buttons[0].attrs['aria-pressed'], 'false');
+        assert.equal(buttons[1].classList.contains('active'), true);
+        assert.equal(buttons[0].classList.contains('active'), false);
+        clickButton(root, buttons[0]);
+        assert.equal(visual.hidden, false);
+        assert.equal(wrap.hidden, true);
+        assert.equal(buttons[0].attrs['aria-pressed'], 'true');
+    });
+
+    test(`${implementation}: the switch does nothing when the map has no table`, () => {
+        const {root, document} = fixture();
+        load(document).init();
+        assert.doesNotThrow(() => clickButton(root, {dataset: {view: 'table'}, setAttribute() { /* noop */ }}));
     });
 }

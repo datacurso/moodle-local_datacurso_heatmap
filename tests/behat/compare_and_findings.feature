@@ -45,7 +45,7 @@ Feature: Before / after comparison and findings
     Then I should see "Comparing"
     And I should see "(−80 points, −80%)"
     And I click on "Reach change" "text" in the "#dchm-panel-compare" "css_element"
-    And I click on "Lectura 1" "button" in the "[data-region='compare-row']" "css_element"
+    And I click on "Lectura 1" "button" in the "[data-region='compare-table-wrap'] tbody tr" "css_element"
     And I should see "Figures for the map period" in the "[data-region='detail-panel']" "css_element"
 
   @MDL-E2E-008 @MDL-UNIT-031 @MDL-INT-026

@@ -73,7 +73,7 @@ final class pdf_blocks {
     private const BADGE_MM = 9.0;
 
     /** @var string[] Glyph of each tone in the closing cards' badges (regular FreeSans has all). */
-    private const TONE_GLYPH = [story_figure::GOOD => '+', story_figure::WORRY => '!', story_figure::NEUTRAL => '→'];
+    private const TONE_GLYPH = [story_figure::GOOD => '+', story_figure::WORRY => '!', story_figure::NEUTRAL => '»'];
 
     /**
      * A chapter title in the theme colour with a rule below; a new page when the chapter would
@@ -181,7 +181,7 @@ final class pdf_blocks {
 
     /**
      * The font size that fits a big figure's value on one line inside its box: 18 pt, or smaller
-     * down to 10 pt for a long value ("6 minutes 36 seconds → 8 minutes 21 seconds").
+     * down to 10 pt for a long value ("from 6 minutes 36 seconds to 8 minutes 21 seconds").
      *
      * @param \pdf $pdf Document.
      * @param string $value Value.
@@ -189,24 +189,13 @@ final class pdf_blocks {
      * @return float Points.
      */
     public static function figure_font_size(\pdf $pdf, string $value, float $width): float {
-        $style = self::figure_style($value);
+        $style = 'B';
         $room = $width - 4;
         $size = self::FIGURE_PT;
         while ($size > self::FIGURE_MIN_PT && $pdf->GetStringWidth($value, 'freesans', $style, $size) > $room) {
             $size -= 1.0;
         }
         return $size;
-    }
-
-    /**
-     * The font style of a figure's value: bold, except for a value with ▲ / ▼, which the bold
-     * FreeSans lacks (it prints a box with a question mark).
-     *
-     * @param string $value Value.
-     * @return string
-     */
-    private static function figure_style(string $value): string {
-        return preg_match('/[▲▼]/u', $value) ? '' : 'B';
     }
 
     /**
@@ -221,7 +210,7 @@ final class pdf_blocks {
      * @return void
      */
     private static function figure_value(\pdf $pdf, string $value, float $x, float $y, float $width): void {
-        $style = self::figure_style($value);
+        $style = 'B';
         $size = self::figure_font_size($pdf, $value, $width);
         $pdf->SetFont('freesans', $style, $size);
         if ($pdf->GetStringWidth($value) <= $width - 4) {

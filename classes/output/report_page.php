@@ -26,7 +26,11 @@ use local_datacurso_heatmap\local\intervention;
 use local_datacurso_heatmap\local\names;
 use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\period_change;
+use local_datacurso_heatmap\local\duration;
 use local_datacurso_heatmap\local\period_change_text;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\compare_activities;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\course_activities;
+use core_reportbuilder\system_report_factory;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
@@ -120,6 +124,14 @@ final class report_page implements \renderable, \templatable {
      */
     public function export_for_template(\renderer_base $output): array {
         $context = $this->map_context($output);
+        // The "View as table" switch: the map's activities as a Report Builder table, only when the map has data.
+        $context['hasmaptable'] = false;
+        $context['maptablehtml'] = '';
+        $parameters = $this->extra['mapreportparams'] ?? null;
+        if ($parameters !== null && $this->map_has_activities($context)) {
+            $context['maptablehtml'] = $this->report_table_html(course_activities::class, $parameters);
+            $context['hasmaptable'] = $context['maptablehtml'] !== '';
+        }
         // The Summary, the first tab, reads the map's own period and group.
         $context['summary'] = $this->summary_context();
         $context += $this->findings_context(
@@ -173,6 +185,9 @@ final class report_page implements \renderable, \templatable {
         $context['calendar']['viewbydate'] = $bydate;
         $context['compare'] = $this->compare_context($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
+        if (!empty($context['compare']['hasrows'])) {
+            $context['compare']['tablehtml'] = $this->compare_table_html();
+        }
 
         // Report snapshots: the status card's freshness line. Every tab's data has been read by
         // now (view.php fetched calendar/compare/findings, this method the map), so the OLDEST
@@ -702,14 +717,44 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Whether the comparison table opens sorted largest gain first: the sort the compare tab's
-     * export form carries ({@see filters_context}, `cmpsort`), so the table and the download
-     * always match.
+     * Whether the map shows activities: not hidden, still being prepared, empty or out of the viewer's reach.
      *
+     * @param array $mapcontext The context {@see self::map_context()} returned.
      * @return bool
      */
-    private function compare_descending(): bool {
-        return ($this->extra['cmpfilters']['cmpsort'] ?? '') === 'desc';
+    private function map_has_activities(array $mapcontext): bool {
+        return empty($mapcontext['mapnoaccess']) && empty($mapcontext['mappending']) && empty($mapcontext['mapemptystate'])
+            && empty($mapcontext['suppressed']);
+    }
+
+    /**
+     * The Before / after table: the Report Builder system report of the course with the parameters
+     * of this request (view.php), already rendered.
+     *
+     * @return string The table, or '' when the page was built without report parameters.
+     */
+    private function compare_table_html(): string {
+        $parameters = $this->extra['cmpreportparams'] ?? null;
+        return $parameters === null ? '' : $this->report_table_html(compare_activities::class, $parameters);
+    }
+
+    /**
+     * One course system report with the parameters of this request, already rendered. Report Builder
+     * reloads it by AJAX with the same parameters, so the report checks who may see it again on every load.
+     *
+     * @param string $class System report class.
+     * @param array $parameters Report parameters.
+     * @return string
+     */
+    private function report_table_html(string $class, array $parameters): string {
+        return system_report_factory::create(
+            $class,
+            \context_course::instance((int) $this->course->id),
+            'local_datacurso_heatmap',
+            'course',
+            (int) $this->course->id,
+            $parameters
+        )->output();
     }
 
     /**
@@ -1174,13 +1219,9 @@ final class report_page implements \renderable, \templatable {
      * modinfo (never stored on the raw struct, which stays cmid-keyed), plus a small KPI summary
      * the compare tab's KPI strip renders above the table.
      *
-     * Design decision: a cm's SECTION is exposed as its own
-     * plain `sectionname` COLUMN rather than grouping rows under section header rows. A column
-     * keeps every row a uniform, independently sortable unit -- amd/src/compare.js's client-side
-     * sort-by-delta only ever has to reorder a flat list of `<tr>` elements, never worry about
-     * moving/skipping interleaved, non-sortable group-header rows or re-deciding whether to sort
-     * only within a group. Group headers would have required either disabling sort entirely or a
-     * meaningfully more complex "sort within group" implementation for very little extra clarity.
+     * Design decision: a cm's SECTION is exposed as its own plain `sectionname` COLUMN rather than
+     * grouping rows under section header rows. A column keeps every row a uniform, independently
+     * sortable unit for the Report Builder table that lists them.
      *
      * @param ?array $raw {@see \local_datacurso_heatmap\local\report::compare()} result, or null
      *                    when no comparison was requested.
@@ -1262,9 +1303,13 @@ final class report_page implements \renderable, \templatable {
                     'hassectionname' => $sectionname !== null && $sectionname !== '',
                     'beforeviews' => (int) ($row['before']['views'] ?? 0),
                     'afterviews' => (int) ($row['after']['views'] ?? 0),
-                    // No student with measured time (a link, a file): "—" like the map, never "0 minutes".
-                    'beforeseconds' => $beforetimereach > 0 ? report::format_duration((int) round($beforeavg)) : '—',
-                    'afterseconds' => $aftertimereach > 0 ? report::format_duration((int) round($afteravg)) : '—',
+                    // No student with measured time (a link, a file): "No data" like the map, never "0 minutes".
+                    'beforetime' => $beforetimereach > 0
+                        ? duration::short((int) round($beforeavg)) : get_string('nodata', 'local_datacurso_heatmap'),
+                    'aftertime' => $aftertimereach > 0
+                        ? duration::short((int) round($afteravg)) : get_string('nodata', 'local_datacurso_heatmap'),
+                    'beforetimeknown' => $beforetimereach > 0,
+                    'aftertimeknown' => $aftertimereach > 0,
                     'beforeavgseconds' => (float) round($beforeavg),
                     'afteravgseconds' => (float) round($afteravg),
                     'beforereachpct' => $beforereachpct,
@@ -1277,13 +1322,8 @@ final class report_page implements \renderable, \templatable {
                     'changedown' => $changeinfo['status'] === period_change::DOWN,
                 ] + $change;
             }
-            // Largest drop first, unless the teacher sorted the table the other way before the page
-            // reloaded: the table opens in the same sort the download uses.
-            $descending = $this->compare_descending();
-            usort($rows, function (array $a, array $b) use ($descending): int {
-                $delta = $a['deltareachpp'] <=> $b['deltareachpp'];
-                return ($descending ? -$delta : $delta) ?: $a['cmid'] <=> $b['cmid'];
-            });
+            // Largest drop first, ties by activity: the order the table opens in and the downloads keep.
+            usort($rows, fn(array $a, array $b): int => ($a['deltareachpp'] <=> $b['deltareachpp']) ?: $a['cmid'] <=> $b['cmid']);
         }
 
         $rowcount = count($rows);
@@ -1303,16 +1343,20 @@ final class report_page implements \renderable, \templatable {
             'emptybefore' => $emptybefore,
             'emptyafter' => $emptyafter,
             'emptynote' => $this->compare_empty_note($emptybefore, $emptyafter),
-            // The direction applied to the rows, for the sortable header's aria-sort.
-            'sortdirection' => $this->compare_descending() ? 'descending' : 'ascending',
             'beforepopulation' => $beforepopulation,
             'afterpopulation' => $afterpopulation,
             'kpi' => $emptybefore || $emptyafter ? null : [
                 'avgreachbefore' => $avgreachbefore,
                 'avgreachafter' => $avgreachafter,
                 'avgreachchange' => self::reach_change((float) $avgreachbefore, (float) $avgreachafter),
-                'avgtimebefore' => report::format_duration($avgtimebefore),
-                'avgtimeafter' => report::format_duration($avgtimeafter),
+                'avgtimetext' => !$timebeforecount && !$timeaftercount
+                    ? get_string('nodata', 'local_datacurso_heatmap')
+                    : get_string('export:story:fromto', 'local_datacurso_heatmap', (object) [
+                        'before' => self::average_time_text($timebeforecount, $avgtimebefore),
+                        'after' => self::average_time_text($timeaftercount, $avgtimeafter),
+                    ]),
+                'avgtimebefore' => self::average_time_text($timebeforecount, $avgtimebefore),
+                'avgtimeafter' => self::average_time_text($timeaftercount, $avgtimeafter),
                 // The same averages in seconds, for the PDF's compact figure and its reading.
                 'avgtimebeforesecs' => $avgtimebefore,
                 'avgtimeaftersecs' => $avgtimeafter,
@@ -1525,7 +1569,10 @@ final class report_page implements \renderable, \templatable {
         $row = $matrixrows[$cmid] ?? null;
         foreach ($metricoptions as $metricname) {
             if ($row === null || self::metric_unmeasured($metricname, $row)) {
-                $metrics[$metricname] = ['nodata' => true, 'value' => 0, 'level' => 0, 'levelbucket' => 0, 'display' => '—'];
+                $metrics[$metricname] = [
+                    'nodata' => true, 'value' => 0, 'level' => 0, 'levelbucket' => 0,
+                    'display' => get_string('nodata', 'local_datacurso_heatmap'),
+                ];
                 continue;
             }
             [$value, $display] = self::metric_value($metricname, $row, $population);
@@ -2193,5 +2240,16 @@ final class report_page implements \renderable, \templatable {
         $bounds = self::METRIC_THRESHOLDS[$metricname] ?? self::METRIC_THRESHOLDS['alcance'];
         $top = end($bounds);
         return $top > 0 ? (int) max(0, min(100, round($domainvalue / $top * 100))) : 0;
+    }
+
+    /**
+     * An average time per student for a card: "4 min 30 s", or "No data" when no time was measured.
+     *
+     * @param int $count Activities with measured time.
+     * @param int $seconds Average in seconds.
+     * @return string
+     */
+    private static function average_time_text(int $count, int $seconds): string {
+        return $count ? duration::short($seconds) : get_string('nodata', 'local_datacurso_heatmap');
     }
 }

@@ -132,7 +132,7 @@ final class calendar_export {
      */
     private static function hour_cell(array $cellinfo): cell {
         if (!empty($cellinfo['nodata'])) {
-            return cell::nodata(export_header::NODATA_SYMBOL);
+            return cell::nodata(export_header::nodata_text());
         }
         $digits = preg_replace('/\D+/', '', (string) $cellinfo['display']);
         $count = (float) $digits;

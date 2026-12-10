@@ -193,8 +193,8 @@ final class pdf_blocks_test extends \advanced_testcase {
         $pdf = $this->pdf($canvas);
         $width = ($canvas->width - 8) / 3;
 
-        $this->assertSame(18.0, pdf_blocks::figure_font_size($pdf, '41 % → 49 %', $width), 'a value that fits keeps its size');
-        $long = '6 minutos 36 segundos → 8 minutos 21 segundos';
+        $this->assertSame(18.0, pdf_blocks::figure_font_size($pdf, 'de 41 % a 49 %', $width), 'a value that fits keeps its size');
+        $long = 'de 6 min 36 segundos a 8 min 21 segundos';
         $size = pdf_blocks::figure_font_size($pdf, $long, $width);
         $this->assertLessThan(18.0, $size);
         $pdf->SetFont('freesans', 'B', $size);

@@ -441,11 +441,11 @@ export const init = async() => {
         modalsuspended = false;
     });
 
-    // Controls that select an activity by themselves (a map cell, a finding's button, a compare
-    // row) and the dialogs above the panel: a click on them must not close the panel, or switching
+    // Controls that select an activity by themselves (a map cell, a finding's button, a row of a Report Builder
+    // table) and the dialogs above the panel: a click on them must not close the panel, or switching
     // from one activity to another would close and reopen it.
     const keepsopen = '[data-region="detail-panel"], [data-region="map-cm"], [data-region="finding-button"], ' +
-        '[data-region="compare-row"], .modal, .modal-backdrop';
+        '[data-region="compare-table-wrap"], [data-region="activities-table-wrap"], .modal, .modal-backdrop';
 
     document.addEventListener('click', event => {
         const target = event && event.target;

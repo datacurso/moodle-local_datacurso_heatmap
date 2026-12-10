@@ -239,7 +239,7 @@ final class map_export {
     }
 
     /**
-     * One metric cell: "—" without data, a heat cell for the selected metric, a plain number
+     * One metric cell: "No data" without data, a heat cell for the selected metric, a plain number
      * otherwise; Excel stores the value in its own unit (a fraction for %, days for durations).
      *
      * @param ?array $entry Metric entry, or null.
@@ -249,7 +249,7 @@ final class map_export {
      */
     private static function metric_cell(?array $entry, string $metricname, bool $coloured): cell {
         if ($entry === null || !empty($entry['nodata'])) {
-            return cell::nodata(export_header::NODATA_SYMBOL);
+            return cell::nodata(export_header::nodata_text());
         }
         $display = (string) ($entry['display'] ?? $entry['value'] ?? '');
         $divisor = self::EXCEL_DIVISORS[$metricname] ?? 1.0;

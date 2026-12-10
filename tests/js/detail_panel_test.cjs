@@ -418,16 +418,16 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(cards._children[1].context.hasbar, false);
     });
 
-    test(`${implementation}: the trend arrow uses Moodle's success and danger text colours`, async() => {
+    test(`${implementation}: the trend text uses Moodle's success and danger text colours`, async() => {
         const {root, trendbody} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
             hastrendtext: true, trendpositive: true, trendtext: 'Up.',
         }}}});
-        assert.equal(trendbody._children[0].className, 'text-success font-weight-bold fw-bold mr-1 me-1');
+        assert.equal(trendbody._children[0].className, 'text-success font-weight-bold fw-bold');
         await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {
             hastrendtext: true, trendpositive: false, trendtext: 'Down.',
         }}}});
-        assert.equal(trendbody._children[0].className, 'text-danger font-weight-bold fw-bold mr-1 me-1');
+        assert.equal(trendbody._children[0].className, 'text-danger font-weight-bold fw-bold');
     });
 
     test(`${implementation}: the panel stays hidden until a dchm:select event arrives`, async() => {
@@ -628,14 +628,14 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(cohortsection.hidden, true);
     });
 
-    test(`${implementation}: the trend section renders an arrow and text, and hides when there is no trend`, async() => {
+    test(`${implementation}: the trend section renders its text, and hides when there is no trend`, async() => {
         const {root, trendsection, trendbody} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {
             name: 'Page 1',
             detail: {hastrendtext: true, trendpositive: true, trendtext: 'Reach increased 10pp.'},
         }}});
         assert.equal(trendsection.hidden, false);
-        assert.equal(trendbody._children.length, 2, 'an arrow icon plus the trend text');
+        assert.equal(trendbody._children.length, 1, 'the trend text alone, no arrow');
 
         await root.fire('dchm:select', {detail: {cmid: '8', cm: {name: 'Page 2', detail: {hastrendtext: false}}}});
         assert.equal(trendsection.hidden, true);
@@ -700,10 +700,10 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(triggerbutton.focused, false, 'a click elsewhere keeps the focus where the user put it');
     });
 
-    test(`${implementation}: clicks inside the panel, on a cell, a finding button, a compare row or a dialog keep it open`, async() => {
+    test(`${implementation}: clicks inside the panel, on a cell, a finding button, a row of the before/after or activities table or a dialog keep it open`, async() => {
         const {root, panel, documentListeners} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {}}}});
-        for (const kind of ['detail-panel', 'map-cm', 'finding-button', 'compare-row', 'modal', 'modal-backdrop']) {
+        for (const kind of ['detail-panel', 'map-cm', 'finding-button', 'compare-table-wrap', 'activities-table-wrap', 'modal', 'modal-backdrop']) {
             documentListeners.click.forEach(fn => fn({target: elementStub([kind])}));
             assert.equal(panel.hidden, false, `a click on ${kind} must not close the panel`);
         }
@@ -960,14 +960,14 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         assert.equal(activitylink.attrs.href, undefined);
     });
 
-    test(`${implementation}: without the previous period's data the trend says so, without an arrow`, async() => {
+    test(`${implementation}: without the previous period's data the trend says so`, async() => {
         const {root, trendsection, trendbody} = await run();
         await root.fire('dchm:select', {detail: {cmid: '7', cm: {name: 'Page 1', detail: {
             hastrendtext: false, hastrendnodatatext: true,
             trendnodatatext: 'No hay datos del período anterior para comparar.',
         }}}});
         assert.equal(trendsection.hidden, false);
-        assert.equal(trendbody._children.length, 1, 'the sentence alone, no arrow');
+        assert.equal(trendbody._children.length, 1, 'the sentence alone');
         assert.equal(trendbody._children[0].textContent, 'No hay datos del período anterior para comparar.');
     });
 

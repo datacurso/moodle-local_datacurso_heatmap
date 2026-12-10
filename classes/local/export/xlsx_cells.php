@@ -157,7 +157,7 @@ final class xlsx_cells {
 
     /**
      * A legend swatch's own format: {@see self::heat_format()} for a real bucket (1-6), or the
-     * nodata grey when $level is 0 (the "— Sin datos" legend entry).
+     * nodata grey when $level is 0 (the "Sin datos" legend entry).
      *
      * @param int $level Bucket, 0 (nodata) to 6.
      * @return array

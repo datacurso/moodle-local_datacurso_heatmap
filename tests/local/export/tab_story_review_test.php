@@ -51,7 +51,7 @@ final class tab_story_review_test extends \advanced_testcase {
      * @return array
      */
     private static function cm(string $name, ?float $reach): array {
-        $entry = ['name' => 'alcance', 'nodata' => true, 'value' => 0, 'display' => '—'];
+        $entry = ['name' => 'alcance', 'nodata' => true, 'value' => 0, 'display' => 'Sin datos'];
         if ($reach !== null) {
             $entry = ['name' => 'alcance', 'nodata' => false, 'value' => $reach, 'display' => $reach . ' %'];
         }
@@ -156,7 +156,7 @@ final class tab_story_review_test extends \advanced_testcase {
 
         $story = tab_story::map($ctx);
 
-        $this->assertSame(['+', '!', '→'], array_map(fn(story_figure $card): string => $card->glyph, $story->closing));
+        $this->assertSame(['+', '!', '»'], array_map(fn(story_figure $card): string => $card->glyph, $story->closing));
         $this->assertSame(story_figure::NEUTRAL, $story->closing[0]->tone, 'nothing good found: neutral, still a "+"');
         $this->assertSame('', (new story_figure('1', 'One'))->glyph, 'a figure has no glyph of its own by default');
     }

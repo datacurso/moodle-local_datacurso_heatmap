@@ -79,6 +79,19 @@ final class duration {
     }
 
     /**
+     * The Excel number format of a duration stored as a fraction of a day: minutes and seconds with
+     * the same units as {@see self::short()} ("4 min 30 s").
+     *
+     * @return string
+     */
+    public static function excel_format(): string {
+        $component = 'local_datacurso_heatmap';
+        $min = trim(str_replace('M', '', get_string('duration:short:min', $component, 'M')));
+        $sec = trim(str_replace('S', '', get_string('duration:short:sec', $component, 'S')));
+        return '[m]" ' . $min . ' "ss" ' . $sec . '"';
+    }
+
+    /**
      * How many of each unit a duration holds, from the largest.
      *
      * @param int $seconds Seconds.

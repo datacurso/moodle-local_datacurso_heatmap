@@ -1,6 +1,6 @@
 # DataCurso Heatmap
 
-`local_datacurso_heatmap` le muestra a los docentes cómo usan los estudiantes las actividades de un curso. Registra un resumen por cada visita a una página de actividad (profundidad de scroll, tiempo activo y, si se habilitan, clics de frustración), las combina con las vistas que Moodle ya registra y las convierte en un mapa del curso, un calendario por fecha y hora, una comparación antes/después y una lista de hallazgos. Los docentes ven datos agregados y los grupos pequeños se ocultan. La única excepción es la lista de estudiantes que todavía no abrieron una actividad, que ven los docentes con permiso de edición cuando les envían un mensaje de seguimiento.
+`local_datacurso_heatmap` le muestra a los docentes cómo usan los estudiantes las actividades de un curso. Registra un resumen por cada visita a una página de actividad (profundidad de scroll, tiempo activo y, si se habilitan, clics de frustración), las combina con las vistas que Moodle ya registra y las convierte en un resumen del curso, un mapa del curso, una vista de actividad por hora, una comparación antes/después y una lista de hallazgos. Los docentes ven datos agregados y los grupos pequeños se ocultan. La única excepción es la lista de estudiantes que todavía no abrieron una actividad, que ven los docentes con permiso de edición cuando les envían un mensaje de seguimiento.
 
 [Read in English](README.md)
 
@@ -23,6 +23,8 @@
 - [Uso del plugin](#uso-del-plugin)
   - [Abrir el reporte del curso](#abrir-el-reporte-del-curso)
   - [Filtros](#filtros)
+  - [Resumen](#resumen)
+  - [Leer los gráficos](#leer-los-gráficos)
   - [Mapa del curso](#mapa-del-curso)
   - [Panel de detalle de una actividad](#panel-de-detalle-de-una-actividad)
   - [Mensajes de seguimiento](#mensajes-de-seguimiento)
@@ -253,10 +255,15 @@ No hay ajustes para encender o apagar el análisis con IA: Jedomi llega al plugi
 1. Haga clic en la pestaña **Salud de datos** (1).
 2. Lea el mensaje de arriba (2): dice si la tarea de agregación corre a tiempo o avisa, por ejemplo, que "la tarea de agregación no se está ejecutando" cuando el cron se detuvo.
 3. La tabla (3) muestra cantidades de filas, la última ejecución de la agregación y su duración, el retraso de los datos crudos y del registro, el avance del relleno histórico, si el registro estándar está habilitado, la última purga y la retención en uso.
+4. Cuando algún curso no se pudo calcular, una advertencia amarilla arriba de la pestaña dice cuántos, y una tabla lista cada uno con su **Cálculo** (**Cifras del curso** o **Vista institucional**), los **Fallos consecutivos** y el **Último fallo**. Haga clic en el nombre del curso para abrir su reporte. Un curso sale de la lista solo cuando vuelve a calcularse bien; el detalle técnico está en el registro de las tareas programadas. Los cursos que solo se omitieron porque había otro cálculo en curso se reintentan y no aparecen en la lista.
 
 En esta pestaña no hay nada que guardar. Úsela para comprobar que el plugin funciona después de instalarlo, y cada vez que el reporte parezca desactualizado.
 
 ![Pestaña Salud de datos](__docs/images/settings-data-health-es.png)
+
+Cuando hay cursos que no se pudieron calcular, la pestaña empieza con la advertencia (1) y la lista (2):
+
+![Pestaña Salud de datos con cursos que no se pudieron calcular](__docs/images/settings-data-health-failures-es.png)
 
 ### Capacidades
 
@@ -280,12 +287,21 @@ Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 40 e
 
    ![Enlace DataCurso Heatmap en la navegación del curso](__docs/images/course-navigation-link-es.png)
 
-3. El reporte abre en la vista **Mapa del curso**. Tiene tres zonas:
-   - (1) El menú lateral con las cuatro vistas: **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**. En una pantalla angosta, como la de un celular, es una lista **Vista** arriba del contenido.
-   - (2) El título de la vista con un solo botón **Descargar**, que abre un menú con **PDF** y **Excel** (en el mapa el menú incluye también la **Historia del curso**) y, cuando se ofrece el análisis con IA, **Preguntar a Jedomi**. Debajo, la antigüedad de los datos y **Actualizar ahora**.
-   - (3) El panel **Filtros** de la vista, cerrado, con los filtros aplicados escritos en su línea. Haga clic para abrirlo. Debajo van la nota de los estudiantes que deja fuera la política de privacidad (si el consentimiento está activo), la leyenda de colores (Mapa del curso y Actividad por hora) y la vista.
+3. El reporte abre en la vista **Resumen**. Tiene seis zonas:
+   - (1) El menú lateral con las cinco vistas: **Resumen**, **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**. En una pantalla angosta, como la de un celular, es una lista **Vista** arriba del contenido.
+   - (2) El título de la vista con sus botones: **Descargar**, que abre un menú con **PDF** y **Excel** (en el mapa el menú incluye también la **Historia del curso**) y, cuando se ofrece el análisis con IA, **Preguntar a Jedomi**. El Resumen no tiene botón **Descargar**.
+   - (3) Una línea con los **Filtros** de la vista, cerrados, con los filtros aplicados escritos en ella, y a su derecha la antigüedad de los datos con **Actualizar ahora**. Haga clic en **Filtros** para abrir el panel.
+   - (4) Cinco cifras del curso, cada una con una pequeña tendencia semanal.
+   - (5) **Lectura rápida**, una frase que resume el período.
+   - (6) Los gráficos del curso. Vea [Resumen](#resumen).
 
    ![Vista general del reporte](__docs/images/report-overview-es.png)
+
+En las demás vistas, debajo de la línea de filtros van la leyenda de colores (Mapa del curso y Actividad por hora), con cuántos estudiantes aportan y cuántos deja fuera la política de privacidad, y después la vista.
+
+Cuando una vista todavía no tiene datos (por ejemplo un curso nuevo, un curso sin estudiantes matriculados o con menos estudiantes que el tamaño mínimo de grupo), muestra un mensaje de bienvenida en lugar de una página vacía, con un dibujo marcado como ejemplo: qué va a ver allí, por qué todavía está vacía y qué puede hacer mientras tanto. Se llena sola cuando hay suficientes estudiantes con datos.
+
+![Vista de bienvenida de un curso sin datos](__docs/images/report-empty-view-es.png)
 
 Cuando una vista todavía no está lista, la pestaña muestra "Calculando… estamos preparando esta vista y se va a cargar sola." Espere en la página: carga sola, normalmente en pocos segundos.
 
@@ -295,21 +311,57 @@ Cada vista guarda sus propios filtros, así que cambiar una no cambia las demás
 
 1. **Período** (1): elija **Últimos 7 días**, **Últimos 30 días** o **Desde el inicio del curso** en la lista, o **Personalizado** y luego las fechas **Desde** y **Hasta**, y haga clic en **Aplicar**. Cada pestaña tiene un período máximo (180 días para el mapa y los hallazgos, 31 para la actividad por hora, 90 para antes/después); un período más largo se recorta y la pestaña lo indica.
 2. **Grupo** (2): todos los participantes o un grupo. Con grupos separados, cada docente ve solo sus grupos, salvo que tenga `moodle/site:accessallgroups`.
-3. **Nivel de calificación** (3): **Todos los participantes**, **Notas altas** o **En riesgo** (vea [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)). No está disponible si el curso no tiene total del curso. No aparece en Actividad por hora.
+3. **Nivel de calificación** (3): **Todos los participantes**, **Notas altas** o **En riesgo** (vea [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)). No está disponible si el curso no tiene total del curso. No aparece en el Resumen ni en Actividad por hora.
 4. **Métrica** (4), solo en el mapa: qué significan los colores.
+
+El Resumen usa solo **Período** y **Grupo**. La antigüedad de los datos y **Actualizar ahora** están en la misma línea que **Filtros**.
 
 ![Filtros del reporte](__docs/images/report-filters-es.png)
 
 **Ejemplo:** para ver cómo usaron el curso los estudiantes en riesgo del *Grupo Demo A* en el último mes, haga clic en **Últimos 30 días**, luego en **En riesgo** y elija *Grupo Demo A* en **Grupo**. Si la selección tiene menos estudiantes que el tamaño mínimo de grupo, el mapa se oculta con un mensaje de privacidad.
+
+### Resumen
+
+La pestaña **Resumen** es la primera vista del reporte: el curso de un vistazo, sin abrir las demás pestañas. Sigue el **Período** y el **Grupo** elegidos en sus **Filtros**, los mismos del mapa del curso, y no tiene filtro de nivel de calificación.
+
+1. Las cinco cifras (4 en la [vista general](#abrir-el-reporte-del-curso)) son **Estudiantes activos**, **Actividades visitadas** (por ejemplo `14/15`), **Alcance promedio**, **Sin visitar** y **Vs. período anterior**. Cada una tiene una pequeña línea con la tendencia semanal del período.
+2. **Lectura rápida** (5) es una línea que resume el período: fechas, estudiantes activos, actividades visitadas y sin visitar, y la más visitada. Cuando no cabe en una línea, haga clic en **más** para leerla completa y en **menos** para plegarla.
+3. **Estudiantes activos** es un gráfico de líneas con los estudiantes activos de cada día, frente al período anterior. Use **Por día** y **Por semana** para agruparlo.
+4. **Participación por tipo** es un anillo con la parte de las vistas que corresponde a cada tipo de actividad (página, tarea, cuestionario y otros).
+5. **Más y menos visitadas** ordena las cinco actividades con mayor alcance y las cinco con menor alcance, en barras horizontales. Las actividades sin datos se dibujan rayadas.
+6. **Estudiantes activos por mes** muestra los estudiantes activos de cada mes del período, en barras.
+
+Los gráficos (6 en la vista general) funcionan como se explica en [Leer los gráficos](#leer-los-gráficos).
+
+**Ejemplo:** en el curso de demostración, las cifras dicen que se visitaron 14 de 15 actividades y que *Unit 2 slides*, con 4 de 40 estudiantes, queda al final del ranking: la que conviene recordar.
+
+El período anterior es el de igual duración inmediatamente antes. Cuando no tiene datos, **Vs. período anterior** dice "Sin datos previos" y la línea de comparación del gráfico queda en cero.
+
+**Privacidad:** los gráficos nunca muestran una cifra de menos estudiantes que el tamaño mínimo de grupo (5 por defecto). Esos días, semanas, meses, porciones o barras se dibujan rayados o con la etiqueta "Sin datos", y el gráfico indica cuántos se ocultaron ("Oculto por privacidad: 11"). Si todo el curso tiene menos estudiantes activos que el mínimo, el Resumen lo dice y no muestra nada más.
+
+### Leer los gráficos
+
+Los gráficos del Resumen y de [Actividad por hora](#actividad-por-hora) funcionan igual.
+
+1. **Leyenda** (1): haga clic en un elemento de la leyenda para ocultar esa serie y vuelva a hacer clic para mostrarla. En el anillo, al ocultar un tipo los demás se reparten el círculo.
+2. **Globo de información** (2): pase el puntero sobre un punto, una barra, una porción o una celda para leer su valor exacto, por ejemplo "3 nov. · Este periodo: 23".
+3. **Ver como tabla** (3): haga clic en **Ver como tabla**, arriba a la derecha del gráfico, para ver las mismas cifras en una tabla, legible con lectores de pantalla y fácil de copiar. Haga clic en **Ver como gráfica** para volver.
+
+![Gráficos: leyenda y globo de información](__docs/images/report-charts-legend-es.png)
+
+**Ejemplo:** para ver solo las vistas de tareas, cuestionarios y otras actividades, haga clic en **Página** en la leyenda de **Participación por tipo**: la porción **Página** se oculta y el elemento de la leyenda se vuelve gris. En el ejemplo, el puntero está sobre el 3 nov. en **Estudiantes activos**, y su globo da el valor de este período y del anterior. La tabla de un gráfico se ve como en la imagen siguiente, para **Estudiantes activos por mes**.
+
+![Estudiantes activos por mes como tabla](__docs/images/report-charts-table-es.png)
 
 ### Mapa del curso
 
 El mapa muestra todas las secciones y actividades, coloreadas según la métrica elegida.
 
 1. Abra **Filtros** y elija la métrica en **Métrica** (1): **Alcance (vistas)**, **Tiempo en la actividad (promedio por estudiante)**, **Profundidad de scroll**, o **Frustración** (solo si alguna actividad del período tiene datos de frustración).
-2. Cada recuadro (2) muestra el nombre de la actividad y su valor, por ejemplo `95% (38/40)`: la abrieron 38 de los 40 estudiantes contados.
-3. La leyenda (3), arriba del mapa, explica los colores. Alcance, tiempo y scroll van del verde oscuro (bajo) al naranja intenso (alto). Frustración tiene su propia escala roja, donde más intenso es peor. Las actividades sin datos se dibujan con un rayado.
-4. Haga clic en un recuadro para abrir su [panel de detalle](#panel-de-detalle-de-una-actividad). Cada sección se pliega con un clic en su nombre.
+2. La leyenda (2), arriba del mapa, es una línea que explica los colores. Alcance, tiempo y scroll van del verde oscuro (bajo) al naranja intenso (alto). Frustración tiene su propia escala roja, donde más intenso es peor. Las actividades sin datos se dibujan con un rayado. Debajo, "40 estudiantes aportando · 22 sin autorización" dice cuántos estudiantes se cuentan y cuántos deja fuera la política de privacidad; haga clic en el botón **i** junto a esa línea para leer la nota completa.
+3. Tres tarjetas (3) en una sola franja muestran **Alcance promedio**, **Estudiantes aportando** y **Actividades sin visitar**. Cuando el período anterior tiene datos, cada una dice además su cambio frente a él (vea más abajo).
+4. Cada recuadro (4) muestra el nombre de la actividad y su valor, por ejemplo `95% (38/40)`: la abrieron 38 de los 40 estudiantes contados. Haga clic en un recuadro para abrir su [panel de detalle](#panel-de-detalle-de-una-actividad). Cada sección se pliega con un clic en su nombre.
+5. Haga clic en **Ver como tabla** (5), sobre el mapa, para ver las mismas actividades en una tabla, y en **Mapa del curso** para volver. La tabla tiene las columnas **Sección**, **Actividad**, **Tipo**, **Estudiantes alcanzados**, **Alcance**, **Vistas**, **Tiempo promedio por estudiante** y **Lectura (profundidad de desplazamiento)**; una cifra que nadie midió dice **Sin datos**. Se abre en el orden del curso con 25 filas por página. Haga clic en un encabezado para ordenar, use **Filtros** sobre la tabla para buscar una sección, una actividad o un tipo, y haga clic en una actividad para abrir su panel de detalle. La tabla sigue el período, el grupo y el nivel de calificaciones del mapa y se oculta, como el mapa, cuando el grupo es menor que el tamaño mínimo. El mapa es siempre la vista que se ve primero.
 
 ![Mapa del curso](__docs/images/report-course-map-es.png)
 
@@ -322,12 +374,28 @@ El mapa muestra todas las secciones y actividades, coloreadas según la métrica
 
 **Ejemplo:** en el curso de demostración, *Unit 2 slides* aparece en verde oscuro con `10% (4/40)`: solo 4 de 40 estudiantes la abrieron, una buena candidata para un recordatorio.
 
+**Tabla de actividades:** las mismas actividades en una tabla de Report Builder.
+
+![Mapa del curso como tabla](__docs/images/report-activities-table-es.png)
+
+1. El selector (1) entre **Mapa del curso** y **Ver como tabla**.
+2. El botón **Filtros** (2) para buscar una sección, una actividad o un tipo.
+3. La tabla (3), una fila por actividad, con su paginación y la descarga debajo.
+
+**Cambio frente al período anterior:** el mapa compara el período elegido con el de igual duración inmediatamente antes. Cuando ambos tienen suficientes estudiantes, las tarjetas lo dicen en una línea cada una (por ejemplo "35 puntos vs. los 48 días previos"), una frase debajo lo resume, y **Mostrar en el mapa** permite alternar entre **Cambio frente al período anterior**, que escribe el cambio en cada recuadro, y **Solo la cifra**. El reporte recuerda su elección. Cuando el período anterior no tiene datos, el mapa dice "El período anterior no tiene datos con los que comparar."
+
+![Mapa del curso con el cambio frente al período anterior](__docs/images/report-course-map-change-es.png)
+
+1. Las tres tarjetas (1) con su cambio.
+2. La frase de lectura (2), en una línea; pase el puntero sobre ella para leerla completa.
+3. **Mostrar en el mapa** (3): **Cambio frente al período anterior** o **Solo la cifra**.
+
 ### Panel de detalle de una actividad
 
 Haga clic en cualquier recuadro del mapa. El panel se abre a la derecha y muestra, para el período del mapa:
 
 1. **Resumen** (1): alcance, tiempo activo promedio por estudiante que la abrió, profundidad de scroll y, si la hay, frustración.
-2. Cuántos estudiantes todavía no abrieron la actividad y, para quien puede enviarlos, el botón **Enviar mensaje (N estudiantes)** (2). Si ya se enviaron mensajes, el historial de seguimiento aparece debajo del botón ("Enviado el …: N contactados, M volvieron a la actividad"). Vea [Mensajes de seguimiento](#mensajes-de-seguimiento).
+2. Cuántos estudiantes todavía no abrieron la actividad y, para quien puede enviarlos, el botón **Enviar mensaje (N estudiantes)** (2). El número es la cantidad exacta de estudiantes que recibirán el mensaje, también cuando la actividad está restringida a algunos estudiantes. Si ya se enviaron mensajes, el historial de seguimiento aparece debajo del botón ("Enviado el …: N contactados, M volvieron a la actividad"). Vea [Mensajes de seguimiento](#mensajes-de-seguimiento).
 3. **Notas altas vs. En riesgo** (3): alcance y tiempo de los dos niveles, solo cuando ambos son lo bastante grandes para mostrarse. Si no, el panel dice "Oculto para proteger la privacidad: menos del tamaño mínimo de grupo en uno de los dos niveles de calificación."
 4. **Tendencia** (4): el cambio de alcance frente al período de igual duración inmediatamente anterior.
 5. Los hallazgos relacionados.
@@ -338,14 +406,17 @@ Haga clic en cualquier recuadro del mapa. El panel se abre a la derecha y muestr
 
 ![Capítulos del libro en el panel de detalle](__docs/images/report-detail-book-chapters-es.png)
 
-Cierre el panel con **×** o **Cerrar**.
+El panel no tapa el mapa ni lo oscurece: puede seguir usando el mapa y hacer clic en otro recuadro para cambiar el panel. Cierre el panel con **×** o **Cerrar**.
 
 ### Mensajes de seguimiento
 
 Los usuarios con `local/datacurso_heatmap:intervene` (por defecto, docentes con permiso de edición y gestores) pueden escribir a los estudiantes que no abrieron una actividad en el período elegido.
 
 1. Abra el [panel de detalle](#panel-de-detalle-de-una-actividad) de la actividad.
-2. Haga clic en **Enviar mensaje (N estudiantes)**.
+2. Haga clic en **Enviar mensaje (N estudiantes)**. N es exactamente la cantidad de estudiantes de la lista de destinatarios: solo se cuentan los estudiantes que pueden ver la actividad.
+
+   ![El número en el panel de detalle](__docs/images/followup-message-count-es.png)
+
 3. En la ventana **Enviar mensaje de seguimiento**:
    - **Destinatarios** (1): los estudiantes, con nombre, todos marcados. Desmarque los que quiera dejar fuera, o use **Seleccionar todos**.
    - **Asunto** (2) y **Mensaje** (3): vienen precargados; edítelos a su gusto.
@@ -364,29 +435,35 @@ Esta ventana es el único lugar donde el plugin muestra estudiantes individuales
 
 ### Actividad por hora
 
+La pestaña tiene dos vistas, que se eligen con los botones **Semana tipo** y **Por fecha** (2). El reporte recuerda su elección y la próxima vez abre en ella. Abre en **Semana tipo**.
+
 1. Haga clic en la pestaña **Actividad por hora** (1).
-2. La cuadrícula (2) tiene una fila por fecha y una columna por hora, en su propia zona horaria. Cada celda es la cantidad de estudiantes distintos activos en esa hora: los colores más cálidos indican más actividad. Las horas anteriores a los datos más antiguos conservados se marcan como fuera del período disponible.
-3. Debajo de la cuadrícula, **Tendencia diaria** (3) muestra el gráfico de estudiantes activos distintos por día; haga clic en su título para plegarla.
+2. En **Semana tipo** (3) el primer gráfico es una cuadrícula con una fila por día de la semana y una columna por hora, en su propia zona horaria. Cada celda es el promedio de estudiantes distintos activos en esa hora, en ese día de la semana, durante el período: los colores más cálidos indican más actividad. Debajo, **Por día de la semana** y **Por hora del día** (4) muestran el mismo promedio en barras. Las celdas y barras con menos estudiantes que el tamaño mínimo de grupo se dibujan rayadas, y cada gráfico indica cuántas se ocultaron. Los gráficos funcionan como se explica en [Leer los gráficos](#leer-los-gráficos).
 
-![Actividad por hora](__docs/images/report-activity-per-hour-es.png)
+![Actividad por hora, semana tipo](__docs/images/report-activity-per-hour-es.png)
 
-**Ejemplo:** una columna siempre cálida entre las 20:00 y las 22:00 indica que los estudiantes estudian de noche, un buen momento para publicar avisos. El filtro de nivel de calificación no se aplica aquí, porque los totales por hora no guardan detalle por estudiante.
+3. En **Por fecha** la cuadrícula (3) tiene una fila por fecha y una columna por hora. Cada celda es la cantidad de estudiantes distintos activos en esa hora, en esa fecha. Las horas anteriores a los datos más antiguos conservados se marcan como fuera del período disponible.
+4. Debajo de la cuadrícula, **Tendencia diaria** (4) muestra el gráfico de estudiantes activos distintos por día; haga clic en su título para plegarla.
+
+![Actividad por hora, por fecha](__docs/images/report-activity-per-hour-by-date-es.png)
+
+**Ejemplo:** en **Semana tipo**, una columna siempre cálida entre las 20:00 y las 22:00 indica que los estudiantes estudian de noche, un buen momento para publicar avisos. En **Por fecha**, un bloque de ceros después del 18 muestra que nadie entró desde entonces. El filtro de nivel de calificación no se aplica aquí, porque los totales por hora no guardan detalle por estudiante.
 
 ### Antes / después
 
 1. Haga clic en la pestaña **Antes / después** (1).
-2. En **Comparar con** (2), deje **Período anterior** (el de igual duración inmediatamente antes) o elija **Personalizado** y defina las fechas de comparación. Los dos períodos no pueden superponerse.
-3. Las tarjetas de arriba (3) muestran el cambio promedio de alcance, el tiempo promedio en la actividad y cuántas actividades bajaron 20 puntos o más.
-4. La tabla lista cada actividad con su sección, vistas, tiempo promedio por estudiante y alcance antes → después. Haga clic en el encabezado **Cambio de alcance** para ordenar; la descarga conserva el mismo orden. Haga clic en una fila para abrir el panel de detalle de la actividad.
+2. En **Comparar con** (2), deje **Período anterior** (el de igual duración inmediatamente antes) o elija **Personalizado** y defina las fechas de comparación. Los dos períodos no pueden superponerse. Una línea debajo de los filtros dice qué dos períodos se comparan, por ejemplo "Comparando 11 de noviembre – 10 de diciembre con 12 de octubre – 10 de noviembre."
+3. Las tarjetas de arriba (3) muestran el cambio promedio de alcance, el tiempo promedio por estudiante ("de 2 min a 3 min") y cuántas actividades bajaron 20 puntos o más.
+4. La tabla (4) es una tabla de Report Builder con una fila por actividad, que se abre con la mayor caída primero y muestra 25 filas por página. Sus columnas son **Actividad**, **Sección**, **Alcance antes**, **Alcance después**, **Cambio de alcance**, **Vistas antes**, **Vistas después**, **Tiempo promedio por estudiante (antes)**, **Tiempo promedio por estudiante (después)** y **Qué significa**. Los tiempos se escriben con unidades, por ejemplo "4 min 30 s". El cambio va en puntos y con palabras ("sube 20 puntos", "baja 10 puntos", "sin cambio"). **Qué significa** es una frase corta, por ejemplo "Entraron muchos menos estudiantes; revise si todavía es visible o útil". Una nota debajo de las tarjetas explica cómo se lee el cambio, y solo se muestra cuando los dos períodos tienen al menos el tamaño mínimo de grupo de estudiantes. Haga clic en cualquier encabezado para ordenar, use el botón **Filtros** sobre la tabla para buscar una actividad o una sección y use los números de página debajo. La descarga conserva el orden por defecto de la tabla (la mayor caída primero), no el que eligió en pantalla. Haga clic en una fila para abrir el panel de detalle de la actividad. Un cambio de menos de 3 puntos cuenta como sin cambio. Una cifra que nadie midió dice **Sin datos**, nunca una raya sola.
 
 ![Antes / después](__docs/images/report-before-after-es.png)
 
-**Ejemplo:** después de reorganizar la unidad 2 a fines de septiembre, compare los últimos 30 días con los 30 anteriores: *Unit 2 reading* pasó de 23% a 55% de alcance.
+**Ejemplo:** después de reorganizar la unidad 2 a fines de septiembre, compare los últimos 30 días con los 30 anteriores: *Unit 2 reading* pasó de 23% a 55% de alcance. Si uno de los dos períodos no tiene datos, la pestaña no da cifras de crecimiento, porque no significarían nada.
 
 ### Hallazgos
 
 1. Haga clic en la pestaña **Hallazgos** (1). La insignia de la pestaña indica cuántos hallazgos tiene el período elegido (las tendencias antes/después van aparte y no se cuentan).
-2. Elija el período (2). En el ejemplo, **Desde el inicio del curso**.
+2. Abra **Filtros** y elija el período (2). En el ejemplo, **Desde el inicio del curso**.
 3. Cada tarjeta (3) enuncia un hecho medido, agrupada en **Requieren atención**, **Para revisar** e **Informativos**, con una insignia **Alta**, **Advertencia** o **Info**. Haga clic en **Ver detalle** para abrir el panel de detalle de la actividad.
 4. Despliegue **Posibles causas** (4) para ver ideas de qué hacer.
 
@@ -424,7 +501,7 @@ Las frases son textos fijos del plugin en el idioma del usuario, nunca escritos 
 
 ### Actualizar ahora
 
-La línea bajo el título de la vista muestra la antigüedad de los datos (1), por ejemplo "Datos de hace 4 minutos". El reporte se arma con totales que la tarea de agregación actualiza cada 15 minutos.
+La línea de los **Filtros**, bajo el título de la vista, muestra a su derecha la antigüedad de los datos (1), por ejemplo "Datos de hace 4 minutos". El reporte se arma con totales que la tarea de agregación actualiza cada 15 minutos.
 
 1. Haga clic en **Actualizar ahora** (2) para pedirle a Moodle que ejecute la agregación en cuanto la tome el cron.
 2. El botón se puede usar una vez cada 5 minutos por curso. El reporte recarga sus vistas cuando los datos nuevos están listos.

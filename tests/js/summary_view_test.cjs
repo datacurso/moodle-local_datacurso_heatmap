@@ -91,13 +91,14 @@ test('the header and the filters of the Summary show only with the Summary, whic
     }
 });
 
-test('five tiles with a figure, a change, an arrow that is not only a colour, and a trend', () => {
+test('five tiles with a figure, a change written in words, and a trend', () => {
     const body = withoutComments(summary);
     assert.match(body, /data-region="summary-kpis"/);
     assert.match(body, /\{\{#kpis\}\}/);
     assert.match(body, /\{\{label\}\}/);
     assert.match(body, /\{\{value\}\}/);
-    assert.match(body, /aria-hidden="true">&#9650;|aria-hidden="true">&#9660;/);
+    assert.match(body, /\{\{delta\}\}/);
+    assert.doesNotMatch(body, /&#9650;|&#9660;/, 'the sign and the words say it, no triangle');
     assert.match(body, /<svg[^>]*aria-hidden="true"/);
     assert.match(body, /\{\{#spark\}\}<path d="\{\{path\}\}"/);
 });

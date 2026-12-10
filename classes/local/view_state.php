@@ -54,14 +54,11 @@ final class view_state {
         'cmpcohort' => PARAM_ALPHA, 'comparefrom' => PARAM_RAW_TRIMMED, 'compareto' => PARAM_RAW_TRIMMED,
         'cmpcomparepreset' => PARAM_ALPHA,
         'fndfrom' => PARAM_RAW_TRIMMED, 'fndto' => PARAM_RAW_TRIMMED, 'fndgroupid' => PARAM_INT,
-        'fndcohort' => PARAM_ALPHA, 'cmpsort' => PARAM_ALPHA,
+        'fndcohort' => PARAM_ALPHA,
     ];
 
     /** @var string[] Valid cohort values. */
     private const COHORTS = ['all', 'high', 'risk'];
-
-    /** @var string[] Valid compare sorts (client-side sort by delta, synced into the export form). */
-    private const CMPSORTS = ['asc', 'desc'];
 
     /** @var \stdClass Course record. */
     private \stdClass $course;
@@ -75,9 +72,6 @@ final class view_state {
     /** @var string Requested metric (report_page validates it against the offered list). */
     private string $metric;
 
-    /** @var string ''|asc|desc. */
-    private string $cmpsort;
-
     /**
      * Use {@see self::from_request()} or {@see self::from_array()}.
      *
@@ -85,14 +79,12 @@ final class view_state {
      * @param array $tabs Resolved tabs.
      * @param array $compare Resolved compare range.
      * @param string $metric Metric.
-     * @param string $cmpsort Compare sort.
      */
-    private function __construct(\stdClass $course, array $tabs, array $compare, string $metric, string $cmpsort) {
+    private function __construct(\stdClass $course, array $tabs, array $compare, string $metric) {
         $this->course = $course;
         $this->tabs = $tabs;
         $this->compare = $compare;
         $this->metric = $metric;
-        $this->cmpsort = $cmpsort;
     }
 
     /**
@@ -114,7 +106,7 @@ final class view_state {
 
     /**
      * Resolve a state from raw param values (absent key = param not sent). The single
-     * normalisation path: legacy defaults, cohort/cmpsort whitelists, per-tab clamp, the
+     * normalisation path: legacy defaults, cohort whitelist, per-tab clamp, the
      * course-start default for map/findings, and never-fatal degradation.
      *
      * @param \stdClass $course Course record.
@@ -186,17 +178,12 @@ final class view_state {
             $tabs['compare']['dates']
         );
 
-        $cmpsort = (string) $get('cmpsort', '');
-        if (!in_array($cmpsort, self::CMPSORTS, true)) {
-            $cmpsort = '';
-        }
-
-        return new self($course, $tabs, $compare, (string) $get('metric', 'alcance'), $cmpsort);
+        return new self($course, $tabs, $compare, (string) $get('metric', 'alcance'));
     }
 
     /**
      * Every tab's own resolved params, in the canonical order view.php always used for its URL,
-     * hidden fields and reset links, plus `cmpsort` (last) only when a sort is active.
+     * hidden fields and reset links.
      *
      * @return array<string,mixed>
      */
@@ -217,9 +204,6 @@ final class view_state {
             'fndfrom' => $fnd['dates']['from'], 'fndto' => $fnd['dates']['to'],
             'fndgroupid' => $fnd['group']['groupid'], 'fndcohort' => $fnd['cohort'],
         ];
-        if ($this->cmpsort !== '') {
-            $params['cmpsort'] = $this->cmpsort;
-        }
         return $params;
     }
 
@@ -270,15 +254,6 @@ final class view_state {
      */
     public function metric(): string {
         return $this->metric;
-    }
-
-    /**
-     * Compare-table sort.
-     *
-     * @return string ''|asc|desc
-     */
-    public function cmpsort(): string {
-        return $this->cmpsort;
     }
 
     /**

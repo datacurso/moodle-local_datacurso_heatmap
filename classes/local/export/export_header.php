@@ -31,15 +31,21 @@ use local_datacurso_heatmap\output\report_page;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class export_header {
-    /** @var string Compact "no data" cell glyph; the full word is spelled out once in the legend. */
-    public const NODATA_SYMBOL = '—';
-
     /** @var string Component. */
     private const COMPONENT = 'local_datacurso_heatmap';
 
     /**
-     * Append a "— No data" entry to a set of heat-level legend swatches, so the compact
-     * {@see self::NODATA_SYMBOL} cell glyph is explained once per table.
+     * The text of a cell without data.
+     *
+     * @return string
+     */
+    public static function nodata_text(): string {
+        return get_string('nodata', self::COMPONENT);
+    }
+
+    /**
+     * Append a "No data" entry to a set of heat-level legend swatches, so the grey cell is
+     * explained once per table.
      *
      * @param array $swatches Raw legend_swatches()-shaped entries.
      *      Shape: array{bucket: int, rangelabel: string}[].
@@ -51,7 +57,7 @@ final class export_header {
             $swatches
         );
         if ($legend) {
-            $legend[] = ['level' => 0, 'text' => self::NODATA_SYMBOL . ' ' . get_string('nodata', self::COMPONENT)];
+            $legend[] = ['level' => 0, 'text' => self::nodata_text()];
         }
         return $legend;
     }
@@ -80,9 +86,6 @@ final class export_header {
         $lines[] = self::line('group', self::group_name($group, $groupid));
         if ($tab === 'map') {
             $lines[] = self::line('metric', get_string('metric:' . $state->metric(), self::COMPONENT));
-        }
-        if ($tab === 'compare' && $state->cmpsort() !== '') {
-            $lines[] = self::line('sort', get_string('export:sort:' . $state->cmpsort(), self::COMPONENT));
         }
         array_push($lines, ...self::closing_lines());
         // The same teacher-facing consent note the screen shows; none when nobody is excluded.
@@ -124,7 +127,7 @@ final class export_header {
      */
     private static function period_lines(view_state $state, string $tab, array $tabinfo): array {
         $dates = $tabinfo['dates'] ?? ['from' => '', 'to' => '', 'clamped' => false, 'maxdays' => 0];
-        $period = ($dates['from'] ?? '') . ' → ' . ($dates['to'] ?? '');
+        $period = ($dates['from'] ?? '') . ' – ' . ($dates['to'] ?? '');
         if (!empty($dates['clamped'])) {
             $period .= ' (' . get_string('period:rangeclamped', self::COMPONENT, $dates['maxdays'] ?? 0) . ')';
         }
@@ -136,7 +139,7 @@ final class export_header {
         $from = (string) ($compare['from'] ?? '');
         $to = (string) ($compare['to'] ?? '');
         if ($from !== '' || $to !== '') {
-            $lines[] = ['label' => get_string('export:compare:periodb', self::COMPONENT), 'value' => $from . ' → ' . $to];
+            $lines[] = ['label' => get_string('export:compare:periodb', self::COMPONENT), 'value' => $from . ' – ' . $to];
         }
         return $lines;
     }

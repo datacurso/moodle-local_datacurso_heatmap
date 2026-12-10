@@ -59,10 +59,10 @@ test('the change cards carry no utility padding or margins that would override t
     assert.doesNotMatch(block, /\bp-3\b|\bmb-1\b/);
 });
 
-test('the change cards keep their content: label, figure and the change with its arrow', () => {
+test('the change cards keep their content: label, figure and the change in words', () => {
     const body = withoutComments(map);
     assert.match(body, /data-region="map-change-card"[\s\S]*\{\{label\}\}[\s\S]*\{\{value\}\}/);
-    assert.match(body, /data-region="map-change-card-change"[\s\S]*\{\{arrow\}\}[\s\S]*\{\{changetext\}\}/);
+    assert.match(body, /data-region="map-change-card-change"[\s\S]*\{\{changetext\}\}/);
     assert.match(body, /data-region="map-change-sentence"/);
     assert.match(body, /data-region="map-change-toggle"/);
 });

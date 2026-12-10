@@ -44,9 +44,6 @@ use local_datacurso_heatmap\output\institutional_cards;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class institutional_exporter {
-    /** @var string Compact "no data"/suppressed cell glyph, matching {@see exporter}'s own convention. */
-    private const SUPPRESSED_SYMBOL = '—';
-
     /**
      * Handle one institutional export download: capability check, kill switch, serve-only build
      * (never inline compute, R9), then either a redirect (disabled / still pending) or a real file
@@ -304,8 +301,8 @@ final class institutional_exporter {
                 $rows[] = [
                     cell::text((string) $child['name']),
                     cell::suppressed(get_string('inst:fewdata', 'local_datacurso_heatmap')),
-                    cell::suppressed(self::SUPPRESSED_SYMBOL),
-                    cell::suppressed(self::SUPPRESSED_SYMBOL),
+                    cell::suppressed(export_header::nodata_text()),
+                    cell::suppressed(export_header::nodata_text()),
                 ];
                 continue;
             }
@@ -351,7 +348,7 @@ final class institutional_exporter {
         foreach ($courses as $course) {
             $row = [cell::text($course['fullname']), cell::text($course['statuslabel'])];
             if (!$course['aggregable']) {
-                $rows[] = array_merge($row, array_fill(0, 3, cell::suppressed(self::SUPPRESSED_SYMBOL)));
+                $rows[] = array_merge($row, array_fill(0, 3, cell::suppressed(export_header::nodata_text())));
                 continue;
             }
             $rows[] = array_merge($row, [

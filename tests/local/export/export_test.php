@@ -59,7 +59,7 @@ final class export_test extends \basic_testcase {
     }
 
     public function test_cell_nodata_factory(): void {
-        $cell = cell::nodata('—');
+        $cell = cell::nodata('Sin datos');
         $this->assertTrue($cell->nodata);
         $this->assertFalse($cell->suppressed);
         $this->assertNull($cell->number);

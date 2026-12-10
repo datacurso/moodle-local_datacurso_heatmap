@@ -82,7 +82,7 @@ final class compare_story_visuals {
     }
 
     /**
-     * "before → after".
+     * "from before to after".
      *
      * @param string $before Before.
      * @param string $after After.

@@ -22,6 +22,8 @@
     Course map. Lists the course sections and their activities, for any course format. The
     single activity and social formats show their one activity directly. A map without data
     shows the welcome of an empty tab (empty_state) instead, with the cause of the emptiness.
+    When the map has data a switch offers the same activities as a Report Builder table; the map
+    stays the default view.
 
     Example context (json):
     {
@@ -32,6 +34,8 @@
         "sections": [],
         "singlecm": null,
         "legenddirection": "better",
+        "hasmaptable": true,
+        "maptablehtml": "<div class=\"reportbuilder-report\"></div>",
         "changeavailable": true,
         "changeview": false,
         "changetoggle": {
@@ -47,7 +51,7 @@
             "hassentence": true,
             "cards": [
                 {"key": "reach", "label": "Average reach", "value": "41%", "haschange": true,
-                 "arrow": "▲", "changetext": "6 points vs the previous 4 weeks", "isbetter": true,
+                 "changetext": "6 points vs the previous 4 weeks", "isbetter": true,
                  "isworse": false, "issame": false}
             ]
         }
@@ -70,7 +74,7 @@
                             <p class="h4 font-weight-bold fw-bold">{{value}}</p>
                             {{#haschange}}
                                 <p class="small mb-0 {{#isbetter}}text-success{{/isbetter}}{{#isworse}}text-danger{{/isworse}}" data-region="map-change-card-change">
-                                    <span aria-hidden="true">{{arrow}}</span> {{changetext}}
+                                    {{changetext}}
                                 </p>
                             {{/haschange}}
                         </div>
@@ -98,6 +102,16 @@
             {{/changetoggle}}
         {{/changeavailable}}
         </div>
+        {{#hasmaptable}}
+            {{! The same activities as a Report Builder table (sort, filters, pages, download). The map stays
+                the default; amd/src/compare.js switches between the two. }}
+            <div class="local-datacurso-heatmap-viewtoggle mb-2" data-region="map-view-toggle" role="group"
+                aria-label="{{#str}}activities:view:label, local_datacurso_heatmap{{/str}}">
+                <button type="button" class="btn btn-sm btn-outline-primary active" data-view="map" aria-pressed="true">{{#str}}tab:map, local_datacurso_heatmap{{/str}}</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-view="table" aria-pressed="false">{{#str}}activities:view:table, local_datacurso_heatmap{{/str}}</button>
+            </div>
+        {{/hasmaptable}}
+        <div data-region="map-visual">
         {{#issections}}
             {{#sections}}
                 {{> local_datacurso_heatmap/map_section}}
@@ -108,6 +122,10 @@
                 {{> local_datacurso_heatmap/map_cm}}
             {{/singlecm}}
         {{/issingle}}
+        </div>
+        {{#hasmaptable}}
+            <div class="local-datacurso-heatmap-compare-scroll" data-region="activities-table-wrap" hidden>{{{maptablehtml}}}</div>
+        {{/hasmaptable}}
     {{/mapemptystate}}
     {{/mappending}}
 </section>

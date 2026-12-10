@@ -383,11 +383,6 @@ final class filters_context {
      *                             data on this tab at all). Callers pass this in once report_page
      *                             (or view_state::group_empty()) has resolved it; defaults to false
      *                             so existing callers keep working unchanged.
-     * @param string $cmpsort Report-export change, compare tab only: the CURRENT client-only sort
-     *                        order ('', 'asc' or 'desc') amd/src/compare.js keeps synced into the
-     *                        hidden `cmpsort` input, so exporting the compare tab carries the
-     *                        exact on-screen row order along (view_state's own `cmpsort()`
-     *                        whitelist). Ignored (never rendered) on every other tab.
      * @return array Context ready for templates/filterspanel.mustache and templates/tabfilters.mustache.
      */
     public static function tabfilters(
@@ -408,8 +403,7 @@ final class filters_context {
         bool $calnote,
         array $rangebounds = [],
         ?array $privacynote = null,
-        bool $exportdisabled = false,
-        string $cmpsort = ''
+        bool $exportdisabled = false
     ): array {
         $context = [
             'prefix' => $prefix,
@@ -451,7 +445,6 @@ final class filters_context {
                 ['courseid' => $courseid, 'tab' => $tabname, 'sesskey' => sesskey()]
             ))->out(false),
             'exportdisabled' => $exportdisabled,
-            'cmpsort' => $cmpsort,
         ];
         if ($cohortctx !== null) {
             $context['cohortoptions'] = $cohortctx['options'];

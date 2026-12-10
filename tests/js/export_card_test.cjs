@@ -1,7 +1,7 @@
 /* Structural tests for the "Descargar" export buttons. Their markup lives in
    templates/exportcard.mustache, ONE partial reused once per tab (map/calendar/compare/findings)
    from templates/viewheader.mustache, next to the title of the view (task 3198: there is no
-   right-hand column any more). templates/tabfilters.mustache keeps only the two hidden fields (`tab`, `cmpsort`) a button's own `form="..."`
+   right-hand column any more). templates/tabfilters.mustache keeps only the hidden field (`tab`) a button's own `form="..."`
    attribute cannot carry along. This plugin's Node toolchain has no Mustache engine or PHP
    interpreter available (see lang_parity_test.cjs's own docblock), so these are plain source-text
    assertions, the same way tests/js/mustache_comments_test.cjs inspects raw template text. */
@@ -37,17 +37,8 @@ test('tabfilters.mustache still carries the hidden tab input inside the shared <
     assert.ok(formOpen < hiddentab && hiddentab < formClose, 'it must stay INSIDE the form.');
 });
 
-test('the hidden cmpsort input only renders on the compare tab (hascomparerange), still inside the form', () => {
-    const hiddentab = tabfilters.indexOf('<input type="hidden" name="tab" value="{{tabname}}">');
-    const guardstart = tabfilters.indexOf('{{#hascomparerange}}', hiddentab);
-    const guardend = tabfilters.indexOf('{{/hascomparerange}}', hiddentab);
-    assert.notEqual(guardstart, -1);
-    assert.notEqual(guardend, -1);
-    const guarded = tabfilters.slice(guardstart, guardend);
-    assert.match(guarded, /name="cmpsort"/);
-    assert.match(guarded, /data-region="cmpsort-hidden"/);
-    const formClose = tabfilters.lastIndexOf('</form>');
-    assert.ok(guardend < formClose, 'the cmpsort hidden input must stay inside the form.');
+test('the old cmpsort hidden input is gone: the table sorts through Report Builder and the download keeps its default order', () => {
+    assert.doesNotMatch(tabfilters, /cmpsort/);
 });
 
 test('a no-group-access notice shows below the folded filters panel, always visible, using groupnoaccess', () => {
@@ -60,12 +51,12 @@ test('a no-group-access notice shows below the folded filters panel, always visi
     assert.ok(!tabfilters.includes('groupnoaccess'), 'not repeated inside the form.');
 });
 
-test('the docblock example context still documents exporturl/exportdisabled/cmpsort/noaccess', () => {
+test('the docblock example context still documents exporturl/exportdisabled/noaccess', () => {
     const docblockend = tabfilters.indexOf('}}\n<form');
     const docblock = tabfilters.slice(0, docblockend);
     assert.match(docblock, /"exporturl":/);
     assert.match(docblock, /"exportdisabled":/);
-    assert.match(docblock, /"cmpsort":/);
+    assert.doesNotMatch(docblock, /"cmpsort":/);
     assert.match(docblock, /"noaccess":/);
 });
 

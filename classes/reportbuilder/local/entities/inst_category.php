@@ -36,9 +36,6 @@ use local_datacurso_heatmap\local\percent;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class inst_category extends base {
-    /** @var string Shown in a figure cell without figures. */
-    private const NOFIGURE = '—';
-
     /** @var array<int, array> Subcategory id => {@see \local_datacurso_heatmap\local\institutional\rollup::kpis()}. */
     private array $kpis = [];
 
@@ -151,7 +148,7 @@ final class inst_category extends base {
         global $OUTPUT;
         $kpis = $this->kpis[$id] ?? null;
         if ($kpis === null || $kpis['fewdata']) {
-            return $figure === 'participation' ? get_string('inst:fewdata', 'local_datacurso_heatmap') : self::NOFIGURE;
+            return get_string($figure === 'participation' ? 'inst:fewdata' : 'nodata', 'local_datacurso_heatmap');
         }
         $percent = fn(float $value): string => percent::format($value, 1);
         switch ($figure) {

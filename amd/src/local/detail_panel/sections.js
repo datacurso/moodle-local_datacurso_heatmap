@@ -150,8 +150,8 @@ export const renderCohort = (section, body, detail, strings) => {
 };
 
 /**
- * Show the trend against the previous period with its arrow, the "no data from the previous
- * period" sentence without an arrow, or hide the section. The rule lives in PHP
+ * Show the trend against the previous period in words, the "no data from the previous
+ * period" sentence, or hide the section. The rule lives in PHP
  * (report_page::detail_trend()): this only paints what it decided.
  *
  * @param {?Element} section The trend section.
@@ -173,17 +173,9 @@ export const renderTrend = (section, body, detail) => {
         }
         return;
     }
-    const arrow = document.createElement('span');
-    arrow.className = 'text-danger font-weight-bold fw-bold mr-1 me-1';
-    arrow.textContent = '↓';
-    if (detail.trendpositive) {
-        arrow.className = 'text-success font-weight-bold fw-bold mr-1 me-1';
-        arrow.textContent = '↑';
-    }
-    arrow.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span');
+    text.className = detail.trendpositive ? 'text-success font-weight-bold fw-bold' : 'text-danger font-weight-bold fw-bold';
     text.textContent = detail.trendtext;
-    body.appendChild(arrow);
     body.appendChild(text);
     if (section) {
         section.hidden = false;

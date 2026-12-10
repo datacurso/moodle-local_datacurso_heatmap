@@ -72,7 +72,6 @@
         "hascalnote": false,
         "exporturl": "/local/datacurso_heatmap/export.php?courseid=2&tab=map",
         "exportdisabled": false,
-        "cmpsort": "",
         "noaccess": false,
         "privacynote": null
     }
@@ -204,12 +203,7 @@
     </div>
 
     {{! The download menu is in viewheader.mustache, through exportcard.mustache, and submits this
-        form through the HTML form attribute. Two hidden fields must stay inside this form because
-        the menu items cannot carry them: tab tells export.php which tab to render, and on the
-        compare tab cmpsort carries the current table sort, which amd/src/compare.js keeps in sync
-        and which is not in the URL. }}
+        form through the HTML form attribute. The hidden field must stay inside this form because
+        the menu items cannot carry it: tab tells export.php which tab to render. }}
     <input type="hidden" name="tab" value="{{tabname}}">
-    {{#hascomparerange}}
-        <input type="hidden" name="cmpsort" value="{{cmpsort}}" data-region="cmpsort-hidden">
-    {{/hascomparerange}}
 </form>

@@ -42,7 +42,7 @@ final class tab_story_visuals_test extends \advanced_testcase {
      * @return array
      */
     private static function cm(string $name, ?float $value, string $metric = 'alcance', string $modname = 'page'): array {
-        $entry = ['name' => $metric, 'nodata' => true, 'value' => 0, 'display' => '—'];
+        $entry = ['name' => $metric, 'nodata' => true, 'value' => 0, 'display' => 'Sin datos'];
         if ($value !== null) {
             $entry = ['name' => $metric, 'nodata' => false, 'value' => $value, 'display' => 'v' . $value];
         }

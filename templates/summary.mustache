@@ -21,7 +21,7 @@
 
     The Summary tab, the first of the report: five tiles (students contributing, activities visited,
     average reach, activities not visited and the change against the previous period), each with its
-    figure, the change with an arrow and a small trend; the quick read, one line with a "more" toggle
+    figure, the change in words and a small trend; the quick read, one line with a "more" toggle
     (amd/src/summary.js); the first row of charts (active students and participation by type); and,
     below, the most and least visited activities and the active students by month. The charts are
     drawn by amd/src/charts.js. Everything is at course or group level: a selection under the minimum
@@ -61,7 +61,7 @@
                         <span class="local-datacurso-heatmap-sumkpi-line">
                             <strong class="local-datacurso-heatmap-sumkpi-value{{#isnumber}}{{^hasdelta}} local-datacurso-heatmap-sumkpi-tone-{{tone}}{{/hasdelta}}{{/isnumber}}">{{value}}</strong>
                             {{#hasdelta}}
-                                <span class="local-datacurso-heatmap-sumkpi-delta local-datacurso-heatmap-sumkpi-tone-{{tone}}">{{#up}}<span aria-hidden="true">&#9650;</span>{{/up}}{{#down}}<span aria-hidden="true">&#9660;</span>{{/down}} {{delta}}</span>
+                                <span class="local-datacurso-heatmap-sumkpi-delta local-datacurso-heatmap-sumkpi-tone-{{tone}}">{{delta}}</span>
                             {{/hasdelta}}
                         </span>
                         {{#hasspark}}

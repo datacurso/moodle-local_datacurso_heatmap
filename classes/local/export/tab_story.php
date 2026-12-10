@@ -33,7 +33,7 @@ final class tab_story {
     public const COMPONENT = 'local_datacurso_heatmap';
 
     /** @var string[] Glyph of each closing card's badge, by part, whatever its tone. */
-    private const CLOSING_GLYPH = ['good' => '+', 'worry' => '!', 'step' => '→'];
+    private const CLOSING_GLYPH = ['good' => '+', 'worry' => '!', 'step' => '»'];
 
     /**
      * Course map tab.

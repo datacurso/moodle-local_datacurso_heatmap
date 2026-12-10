@@ -14,17 +14,17 @@
 // along with Moodle. If not, see <http://www.gpl.org/licenses/>.
 
 /**
- * Before/after compare table interactivity:
- * - Clicking the "Cambio de alcance" header sorts the whole table by that column's own numeric
- *   `data-delta` (ascending on first click -- biggest drop first -- then toggling), updating
- *   `aria-sort` on the column header that holds the sort button.
- *   A plain flat re-sort of `<tr>` elements is all this needs, since
- *   {@see \local_datacurso_heatmap\output\report_page::export_compare()} deliberately exposes the
- *   section as its own column rather than as group-header rows (see that method's own docblock).
- * - Clicking a row (or, below 768px, its stacked-card equivalent -- same `<tr>` element, CSS only
- *   restyles it) dispatches the same `dchm:select` custom event local_datacurso_heatmap/findings
- *   already uses for a finding card naming a real activity: a real cm's own map cell is scrolled
- *   into view and clicked (reusing map.js's own selection/keyboard wiring).
+ * Interactivity of the report's two Report Builder tables (the before/after table and the activities
+ * table of the course map). A Report Builder system report replaces its own markup on every page, sort
+ * and filter, so nothing is wired to a row: one click listener on the
+ * report root finds the row that was clicked, takes the activity button of its first cell and
+ * dispatches the same selection findings.js uses for a finding that names an activity: the
+ * activity's own map cell is scrolled into view and clicked (reusing map.js's own selection and
+ * keyboard wiring), which opens the activity detail panel.
+ *
+ * Sorting, paging and filters belong to Report Builder, with its own accessible headers. The same
+ * listener drives the "View as table" switch of the course map, which shows either the map or its
+ * activities table.
  *
  * @module     local_datacurso_heatmap/compare
  * @copyright  2026 DataCurso
@@ -32,110 +32,77 @@
  */
 
 /**
- * `element.querySelectorAll()`, tolerating an element that does not implement it at all (this
- * module's own Node tests use minimal fixtures, mirroring amd/src/filters.js's own `queryAll()`).
+ * Open the detail panel of an activity through its map cell.
  *
- * @param {Element} element Element to query within.
- * @param {string} selector CSS selector.
- * @return {Element[]} Matching elements, or an empty array.
+ * @param {Element} root Report root element.
+ * @param {string|undefined} cmid Course module id.
  */
-const queryAll = (element, selector) => (
-    typeof element.querySelectorAll === 'function' ? Array.from(element.querySelectorAll(selector)) : []
-);
-
-/**
- * Wire the "Cambio de alcance" header's click-to-sort behaviour. Also keeps the compare tab's own
- * `[data-region="cmpsort-hidden"]` input (report-export change, templates/tabfilters.mustache's
- * "Descargar" card) in sync with the CURRENT client-only sort direction, so exporting the compare
- * tab carries the exact on-screen row order along (view_state's own `cmpsort` whitelist is
- * `''|asc|desc`; this hidden input starts empty -- meaning "as loaded, no explicit sort applied
- * yet" -- and is only ever written here, never read back into this table's own state).
- *
- * @param {Element} table The compare table root (`[data-region="compare-table"]`).
- * @param {Element} root Report root element (the hidden `cmpsort` input is a SIBLING of this
- *                       table, living in the cmp tab's own filters form in the sidebar, not inside
- *                       this table itself).
- */
-const initSort = (table, root) => {
-    // The button sorts; `aria-sort` lives on its column header, where screen readers read it.
-    const header = table.querySelector('[data-region="compare-sort-header"]');
-    const column = table.querySelector('[data-region="compare-sort-column"]');
-    const tbody = table.querySelector('tbody');
-    if (!header || !column || !tbody) {
+const openActivity = (root, cmid) => {
+    if (cmid === undefined || cmid === '' || cmid === '0') {
         return;
     }
-
-    const cmpsorthidden = root.querySelector('[data-region="cmpsort-hidden"]');
-
-    // The server already renders the rows ASCENDING by the raw signed pp value -- the biggest drop
-    // first, the signal a teacher is most likely looking for -- and says so in `aria-sort`; each
-    // click toggles from the current direction. `aria-sort` always reflects the numeric direction
-    // actually applied (`ascending`/`descending` in the literal, signed-number sense).
-    let ascending = column.getAttribute('aria-sort') === 'ascending';
-
-    const activate = () => {
-        ascending = !ascending;
-        const rows = queryAll(tbody, '[data-region="compare-row"]');
-        rows.sort((rowa, rowb) => {
-            const deltaa = parseFloat(rowa.dataset.delta) || 0;
-            const deltab = parseFloat(rowb.dataset.delta) || 0;
-            return ascending ? deltaa - deltab : deltab - deltaa;
-        });
-        rows.forEach(row => tbody.appendChild(row));
-        column.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
-        if (cmpsorthidden) {
-            cmpsorthidden.value = ascending ? 'asc' : 'desc';
-        }
-    };
-
-    // A native button: Enter and Space already fire `click`.
-    header.addEventListener('click', activate);
+    const cell = root.querySelector(`[data-region="map-cm"][data-cmid="${cmid}"]`);
+    if (!cell) {
+        return;
+    }
+    if (typeof cell.scrollIntoView === 'function') {
+        cell.scrollIntoView({block: 'center'});
+    }
+    cell.click();
 };
 
 /**
- * Wire every row's click-through to the activity detail drawer, consistent with how
- * local_datacurso_heatmap/findings already jumps from a finding card to the same drawer.
+ * Show the map or its activities table.
  *
- * @param {Element} root Report root element (`dchm:select` is dispatched on this).
- * @param {Element} table The compare table root.
+ * @param {Element} root Report root element.
+ * @param {Element} button The switch button that was clicked.
  */
-const initRowSelect = (root, table) => {
-    queryAll(table, '[data-region="compare-row"]').forEach(row => {
-        const activate = () => {
-            const cmid = row.dataset.cmid;
-            if (cmid === undefined || cmid === '') {
-                return;
-            }
-            const cell = root.querySelector(`[data-region="map-cm"][data-cmid="${cmid}"]`);
-            if (!cell) {
-                return;
-            }
-            if (typeof cell.scrollIntoView === 'function') {
-                cell.scrollIntoView({block: 'center'});
-            }
-            cell.click();
-        };
-        // The whole row answers the mouse; the keyboard reaches the activity button in its row
-        // header, whose click (Enter or Space) bubbles up here.
-        row.addEventListener('click', activate);
+const showView = (root, button) => {
+    const table = root.querySelector('[data-region="activities-table-wrap"]');
+    const visual = root.querySelector('[data-region="map-visual"]');
+    const group = root.querySelector('[data-region="map-view-toggle"]');
+    if (!table || !visual || !group) {
+        return;
+    }
+    const showtable = button.dataset.view === 'table';
+    visual.hidden = showtable;
+    table.hidden = !showtable;
+    group.querySelectorAll('[data-view]').forEach(other => {
+        const pressed = other === button;
+        other.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        other.classList.toggle('active', pressed);
     });
 };
 
 /**
- * Initialise the compare table's interactivity, if the table is present on the page at all (the
- * "no comparable data"/suppressed states render no table, {@see templates/compare.mustache}).
+ * Wire the click-through of the before/after table, once per page.
  */
 export const init = () => {
     const root = document.querySelector('[data-region="datacurso-heatmap-report"]');
     if (!root || root.dataset.compareInitialised) {
         return;
     }
-    const table = root.querySelector('[data-region="compare-table"]');
-    if (!table) {
-        return;
-    }
     root.dataset.compareInitialised = '1';
 
-    initSort(table, root);
-    initRowSelect(root, table);
+    // The whole row answers the mouse; the keyboard reaches the activity button in the first cell,
+    // whose click (Enter or Space) bubbles up to this listener.
+    root.addEventListener('click', event => {
+        const target = event.target;
+        if (!target || typeof target.closest !== 'function') {
+            return;
+        }
+        const switchbutton = target.closest('[data-region="map-view-toggle"] [data-view]');
+        if (switchbutton) {
+            showView(root, switchbutton);
+            return;
+        }
+        if (!target.closest('[data-region="compare-table-wrap"], [data-region="activities-table-wrap"]')) {
+            return;
+        }
+        const row = target.closest('tr');
+        const button = row ? row.querySelector('[data-action="compare-open-activity"]') : null;
+        if (button) {
+            openActivity(root, button.dataset.cmid);
+        }
+    });
 };

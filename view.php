@@ -47,6 +47,8 @@ use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\filters_context;
 use local_datacurso_heatmap\output\report_page;
 use local_datacurso_heatmap\output\unavailable_notice;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\compare_activities;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\course_activities;
 
 $courseid = required_param('courseid', PARAM_INT);
 $course = get_course($courseid);
@@ -85,9 +87,8 @@ $compare = $state->compare();
 $dates = $map['dates'];
 $groups = $map['group'];
 
-// Every tab's own resolved params (view.php ignores `cmpsort`, which only the export form uses).
+// Every tab's own resolved params.
 $allparams = $state->to_params();
-unset($allparams['cmpsort']);
 $tabownkeys = view_state::OWNKEYS;
 
 $url = new moodle_url('/local/datacurso_heatmap/view.php', ['courseid' => $courseid] + $allparams);
@@ -196,8 +197,7 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
         // Report-export: the "Descargar" card is disabled while this tab is pending or not
         // accessible. The map's own pending state is only known inside
         // report_page::map_context(), which finalises mapfilters.exportdisabled.
-        $noaccess || $pendingbytab[$tabname] !== null,
-        $tabname === 'compare' ? $state->cmpsort() : ''
+        $noaccess || $pendingbytab[$tabname] !== null
     );
     $filters[$tabname]['noaccess'] = $noaccess;
     if ($askjedomi && !$noaccess) {
@@ -246,6 +246,9 @@ $template = [
     'cmppending' => $cmpdata['pending'],
     // The compare tab says why there is no comparison (invalid or overlapping custom range).
     'cmperror' => $cmpdata['raw']['error'],
+    // The parameters the Before / after table (a Report Builder system report) rebuilds its rows from.
+    'cmpreportparams' => compare_activities::parameters($state),
+    'mapreportparams' => course_activities::parameters($state),
     'fndpending' => $fnddata['pending'],
     // Report-export security fix: per-tab "not in any group" states (nothing was fetched).
     'mapnoaccess' => $state->group_empty('map'),

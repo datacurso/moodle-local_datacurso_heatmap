@@ -96,7 +96,7 @@ final class document_factory_test extends \advanced_testcase {
             $this->assertContains($fill, ['none', null, ''], "column $column has no fill");
         }
         // Not measured: an explicit no-data cell, never a zero.
-        $this->assertSame('—', $sheet->getCell('I3')->getValue());
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $sheet->getCell('I3')->getValue());
     }
 
     public function test_key_figures_and_report_details_come_below_the_table(): void {
@@ -127,7 +127,11 @@ final class document_factory_test extends \advanced_testcase {
             $this->assertEqualsWithDelta(0.70, $sheet->getCell('I' . $row)->getValue(), 0.0001, "row $row reads");
         }
         foreach ([5, 6, 7] as $row) {
-            $this->assertSame('—', $sheet->getCell('I' . $row)->getValue(), "row $row is not read by scrolling");
+            $this->assertSame(
+                get_string('nodata', 'local_datacurso_heatmap'),
+                $sheet->getCell('I' . $row)->getValue(),
+                "row $row is not read by scrolling"
+            );
         }
     }
 
@@ -141,17 +145,17 @@ final class document_factory_test extends \advanced_testcase {
         $column = $this->column_a($sheet);
         $row = array_search(get_string('story:fig:change', 'local_datacurso_heatmap'), $column, true) + 1;
 
-        $this->assertSame('—', $sheet->getCell('B' . $row)->getValue());
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $sheet->getCell('B' . $row)->getValue());
     }
 
     /**
-     * The change against the previous period reads like the PDF card ("▲ +278 %"), with the
+     * The change against the previous period reads like the PDF card ("up 278 %"), with the
      * percent written as the language writes it, and never starts with a sign that Excel would
      * have to protect with a literal apostrophe.
      */
     public function test_change_reads_like_the_card_without_an_apostrophe(): void {
         $this->resetAfterTest();
-        foreach ([278 => '▲ +', -6 => '▼ −'] as $change => $prefix) {
+        foreach ([278 => 'story:change:up', -6 => 'story:change:down'] as $change => $prefix) {
             $story = $this->sample_story();
             $story['previous']['change'] = $change;
             $story['previous']['views'] = 107;
@@ -160,9 +164,10 @@ final class document_factory_test extends \advanced_testcase {
             $column = $this->column_a($sheet);
             $row = array_search(get_string('story:fig:change', 'local_datacurso_heatmap'), $column, true) + 1;
 
-            $percent = \local_datacurso_heatmap\local\percent::format(abs($change));
-            $this->assertSame($prefix . $percent . ' (107)', $sheet->getCell('B' . $row)->getValue());
-            $this->assertSame($prefix . $percent, narrative::change_text($change));
+            $figure = \local_datacurso_heatmap\local\percent::format(abs($change));
+            $expected = get_string($prefix, 'local_datacurso_heatmap', $figure);
+            $this->assertSame($expected . ' (107)', $sheet->getCell('B' . $row)->getValue());
+            $this->assertSame($expected, narrative::change_text($change));
         }
         $this->assertSame(\local_datacurso_heatmap\local\percent::format(0), narrative::change_text(0));
     }
