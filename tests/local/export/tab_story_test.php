@@ -43,7 +43,7 @@ final class tab_story_test extends \advanced_testcase {
      * @return array
      */
     private static function cm(string $name, ?int $reach): array {
-        $entry = ['name' => 'alcance', 'nodata' => true, 'value' => 0, 'display' => '—', 'levelbucket' => 0];
+        $entry = ['name' => 'alcance', 'nodata' => true, 'value' => 0, 'display' => 'Sin datos', 'levelbucket' => 0];
         if ($reach !== null) {
             $entry = ['name' => 'alcance', 'nodata' => false, 'value' => $reach, 'display' => $reach . '%', 'levelbucket' => 3];
         }

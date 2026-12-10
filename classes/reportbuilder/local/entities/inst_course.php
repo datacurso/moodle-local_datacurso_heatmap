@@ -45,9 +45,6 @@ use local_datacurso_heatmap\local\percent;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class inst_course extends base {
-    /** @var string Shown in a figure cell without figures. */
-    private const NOFIGURE = '—';
-
     /** @var bool Whether the table is being downloaded (cells as plain text). */
     private bool $downloading = false;
 
@@ -285,7 +282,7 @@ final class inst_course extends base {
     }
 
     /**
-     * One figure of the course, or a dash without figures.
+     * One figure of the course, or "No data" without figures.
      *
      * @param string $figure 'population', 'reach' or 'cold'.
      * @param \stdClass $row {payload, courseid}.
@@ -295,7 +292,7 @@ final class inst_course extends base {
         global $OUTPUT;
         $course = $this->course_row($row, null);
         if (!$course['aggregable']) {
-            return self::NOFIGURE;
+            return get_string('nodata', 'local_datacurso_heatmap');
         }
         if ($figure === 'population') {
             return (string) $course['population'];

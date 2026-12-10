@@ -964,7 +964,7 @@
 }
 
 /* Numeric columns right-aligned via a class (never inline style, per coding standards). Item 9:
-   `white-space: nowrap` keeps a "before → after" numeric pair (views/time/reach) on one line --
+   `white-space: nowrap` keeps a numeric pair (views/time/reach) on one line --
    the activity/section name columns are the only ones left free to wrap. */
 .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-num {
     text-align: right;

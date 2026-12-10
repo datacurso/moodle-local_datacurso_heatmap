@@ -247,7 +247,7 @@ export const init = () => {
                 cell.setAttribute('data-bucket', String(metricdata.levelbucket));
             }
             const valuenode = cell.querySelector('.local-datacurso-heatmap-cm-value');
-            const display = metricdata.nodata ? '—' : metricdata.display;
+            const display = metricdata.nodata ? nodatalabel : metricdata.display;
             if (valuenode) {
                 valuenode.textContent = display;
             }

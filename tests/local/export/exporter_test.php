@@ -304,7 +304,7 @@ final class exporter_test extends \advanced_testcase {
         $values = array_column($document->headerlines, 'value', 'label');
         $periodb = get_string('export:compare:periodb', 'local_datacurso_heatmap');
         $this->assertArrayHasKey($periodb, $values);
-        $this->assertSame($compare['from'] . ' → ' . $compare['to'], $values[$periodb]);
+        $this->assertSame($compare['from'] . ' – ' . $compare['to'], $values[$periodb]);
     }
 
     /**
@@ -326,7 +326,7 @@ final class exporter_test extends \advanced_testcase {
         $this->assertSame('from 39% to 54% (+15 points, +38%)', $reach->text);
         $this->assertNull($reach->number, 'written as text, not as the bare number 15');
         $this->assertTrue($reach->positive, 'still coloured as a gain');
-        $this->assertSame('2 mins → 3 mins', $section->rows[1][1]->text);
+        $this->assertSame('from 2 mins to 3 mins', $section->rows[1][1]->text);
         $this->assertSame('1', $section->rows[2][1]->text);
     }
 

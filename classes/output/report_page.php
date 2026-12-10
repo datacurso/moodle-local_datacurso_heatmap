@@ -1262,9 +1262,11 @@ final class report_page implements \renderable, \templatable {
                     'hassectionname' => $sectionname !== null && $sectionname !== '',
                     'beforeviews' => (int) ($row['before']['views'] ?? 0),
                     'afterviews' => (int) ($row['after']['views'] ?? 0),
-                    // No student with measured time (a link, a file): "—" like the map, never "0 minutes".
-                    'beforeseconds' => $beforetimereach > 0 ? report::format_duration((int) round($beforeavg)) : '—',
-                    'afterseconds' => $aftertimereach > 0 ? report::format_duration((int) round($afteravg)) : '—',
+                    // No student with measured time (a link, a file): "No data" like the map, never "0 minutes".
+                    'beforeseconds' => $beforetimereach > 0 ? report::format_duration((int) round($beforeavg)) : get_string('nodata', 'local_datacurso_heatmap'),
+                    'afterseconds' => $aftertimereach > 0 ? report::format_duration((int) round($afteravg)) : get_string('nodata', 'local_datacurso_heatmap'),
+                    'beforetimeknown' => $beforetimereach > 0,
+                    'aftertimeknown' => $aftertimereach > 0,
                     'beforeavgseconds' => (float) round($beforeavg),
                     'afteravgseconds' => (float) round($afteravg),
                     'beforereachpct' => $beforereachpct,
@@ -1311,6 +1313,10 @@ final class report_page implements \renderable, \templatable {
                 'avgreachbefore' => $avgreachbefore,
                 'avgreachafter' => $avgreachafter,
                 'avgreachchange' => self::reach_change((float) $avgreachbefore, (float) $avgreachafter),
+                'avgtimetext' => get_string('export:story:fromto', 'local_datacurso_heatmap', (object) [
+                    'before' => report::format_duration($avgtimebefore),
+                    'after' => report::format_duration($avgtimeafter),
+                ]),
                 'avgtimebefore' => report::format_duration($avgtimebefore),
                 'avgtimeafter' => report::format_duration($avgtimeafter),
                 // The same averages in seconds, for the PDF's compact figure and its reading.
@@ -1525,7 +1531,7 @@ final class report_page implements \renderable, \templatable {
         $row = $matrixrows[$cmid] ?? null;
         foreach ($metricoptions as $metricname) {
             if ($row === null || self::metric_unmeasured($metricname, $row)) {
-                $metrics[$metricname] = ['nodata' => true, 'value' => 0, 'level' => 0, 'levelbucket' => 0, 'display' => '—'];
+                $metrics[$metricname] = ['nodata' => true, 'value' => 0, 'level' => 0, 'levelbucket' => 0, 'display' => get_string('nodata', 'local_datacurso_heatmap')];
                 continue;
             }
             [$value, $display] = self::metric_value($metricname, $row, $population);

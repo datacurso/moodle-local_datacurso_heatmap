@@ -103,7 +103,7 @@ final class institutional_categories_test extends \advanced_testcase {
         $this->assertSame('50.0%', $rows['Grande']['participation']);
         $this->assertStringContainsString('50.0%', $rows['Grande']['reach']);
         $this->assertSame(get_string('inst:fewdata', 'local_datacurso_heatmap'), $rows['Chica']['participation']);
-        $this->assertSame('—', $rows['Chica']['reach']);
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $rows['Chica']['reach']);
     }
 
     /**

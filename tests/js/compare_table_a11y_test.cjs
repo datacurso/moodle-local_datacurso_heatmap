@@ -37,11 +37,12 @@ test('3510: the activity name is the row header and holds the button that opens 
     assert.match(body, /<th scope="row"[^>]*role="rowheader"[^>]*>\s*<button type="button"[^>]*data-action="compare-open-activity"[^>]*>\{\{name\}\}<\/button>/);
 });
 
-test('3510: every before/after pair is read with its two periods, the arrow is hidden', () => {
+test('3510: every before/after pair is read with its two periods, the pair is written in words', () => {
     for (const column of ['views', 'seconds']) {
         const cell = body.match(new RegExp(`<td[^>]*compare:column:${column}[^>]*>([\\s\\S]*?)</td>`))[1];
         assert.match(cell, /<span class="sr-only visually-hidden">\{\{#str\}\}compare:srpair, local_datacurso_heatmap,/);
-        assert.match(cell, /<span aria-hidden="true">[\s\S]*&rarr;[\s\S]*<\/span>/);
+        assert.match(cell, /<span aria-hidden="true">\{\{#str\}\}export:story:fromto[\s\S]*<\/span>/);
+        assert.doesNotMatch(cell, /&rarr;/);
     }
     assert.match(stringsof('en'), /\{\$a->before\}[\s\S]*\{\$a->after\}/);
     assert.match(stringsof('es'), /\{\$a->before\}[\s\S]*\{\$a->after\}/);

@@ -108,7 +108,7 @@
                                 {{! nodatalabel comes from the top-level calendar context, so the
                                     string is loaded once per request instead of once per empty
                                     cell. }}
-                                {{#cells}}<td class="{{^nodata}}local-datacurso-heatmap-calendar-cell{{/nodata}}{{#nodata}}local-datacurso-heatmap-calendar-nodata{{/nodata}}{{#outofperiod}} local-datacurso-heatmap-calendar-outofperiod{{/outofperiod}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}{{#outofperiod}} data-outofperiod="1"{{/outofperiod}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}{{#outofperiod}}<span class="sr-only">{{outofperiodlabel}}</span>{{/outofperiod}}{{^outofperiod}}<span class="sr-only">{{nodatalabel}}</span>—{{/outofperiod}}{{/nodata}}</td>{{/cells}}
+                                {{#cells}}<td class="{{^nodata}}local-datacurso-heatmap-calendar-cell{{/nodata}}{{#nodata}}local-datacurso-heatmap-calendar-nodata{{/nodata}}{{#outofperiod}} local-datacurso-heatmap-calendar-outofperiod{{/outofperiod}}"{{^nodata}} data-bucket="{{bucket}}"{{/nodata}}{{#outofperiod}} data-outofperiod="1"{{/outofperiod}}>{{^nodata}}{{display}}{{/nodata}}{{#nodata}}{{#outofperiod}}<span class="sr-only">{{outofperiodlabel}}</span>{{/outofperiod}}{{^outofperiod}}<span class="sr-only">{{nodatalabel}}</span>{{/outofperiod}}{{/nodata}}</td>{{/cells}}
                             </tr>
                         {{/rows}}
                     </tbody>

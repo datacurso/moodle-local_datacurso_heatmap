@@ -29,7 +29,7 @@ final class period_change_text {
     private const COMPONENT = 'local_datacurso_heatmap';
 
     /**
-     * The short badge of a map cell or table row: "▲ 12 pts", "▼ 9 pts", "= no change", "new".
+     * The short badge of a map cell or table row: "up 12 points", "down 9 points", "no change", "new".
      *
      * @param array $change {@see period_change::activity()}.
      * @return string
@@ -116,7 +116,7 @@ final class period_change_text {
             default => '',
         };
         $cards = [
-            self::card('reach', $now['avgreach'] === null ? '—' : percent::format($now['avgreach']), $before === null
+            self::card('reach', $now['avgreach'] === null ? get_string('nodata', self::COMPONENT) : percent::format($now['avgreach']), $before === null
                 ? null : self::points_delta($now['avgreach'], $before['avgreach'], $period), true),
             self::card('students', (string) $now['students'], $before === null
                 ? null : self::count_delta($now['students'], $before['students']), true),
@@ -150,7 +150,6 @@ final class period_change_text {
             'value' => $value,
             'haschange' => $delta !== null,
             'changetext' => '',
-            'arrow' => '',
             'isbetter' => false,
             'isworse' => false,
             'issame' => false,
@@ -159,8 +158,7 @@ final class period_change_text {
             return $card;
         }
         $card['changetext'] = $delta['text'];
-        $card['arrow'] = $delta['sign'] > 0 ? '▲' : ($delta['sign'] < 0 ? '▼' : '=');
-        $card['issame'] = $delta['sign'] === 0;
+                $card['issame'] = $delta['sign'] === 0;
         $card['isbetter'] = $delta['sign'] !== 0 && ($delta['sign'] > 0) === $morebetter;
         $card['isworse'] = $delta['sign'] !== 0 && !$card['isbetter'];
         return $card;

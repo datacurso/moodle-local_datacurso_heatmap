@@ -261,16 +261,16 @@ final class period_change_test extends \advanced_testcase {
      */
     public function test_badge_label_and_meaning(): void {
         $up = ['status' => period_change::UP, 'points' => 12, 'big' => true];
-        $this->assertSame('▲ 12 pts', period_change_text::badge($up));
+        $this->assertSame('up 12 points', period_change_text::badge($up));
         $this->assertSame('Many more students reached this activity', period_change_text::meaning($up));
         $down = ['status' => period_change::DOWN, 'points' => 9, 'big' => false];
-        $this->assertSame('▼ 9 pts', period_change_text::badge($down));
+        $this->assertSame('down 9 points', period_change_text::badge($down));
         $this->assertSame(
             'Fewer students entered; check whether it is still visible or useful',
             period_change_text::meaning($down)
         );
         $same = ['status' => period_change::SAME, 'points' => 1, 'big' => false];
-        $this->assertSame('= no change', period_change_text::badge($same));
+        $this->assertSame('no change', period_change_text::badge($same));
         $this->assertSame('No significant change (less than 3 points)', period_change_text::meaning($same));
         $new = ['status' => period_change::NEW, 'points' => 0, 'big' => false];
         $this->assertSame('new', period_change_text::badge($new));

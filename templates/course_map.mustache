@@ -47,7 +47,7 @@
             "hassentence": true,
             "cards": [
                 {"key": "reach", "label": "Average reach", "value": "41%", "haschange": true,
-                 "arrow": "▲", "changetext": "6 points vs the previous 4 weeks", "isbetter": true,
+                 "changetext": "6 points vs the previous 4 weeks", "isbetter": true,
                  "isworse": false, "issame": false}
             ]
         }
@@ -70,7 +70,7 @@
                             <p class="h4 font-weight-bold fw-bold">{{value}}</p>
                             {{#haschange}}
                                 <p class="small mb-0 {{#isbetter}}text-success{{/isbetter}}{{#isworse}}text-danger{{/isworse}}" data-region="map-change-card-change">
-                                    <span aria-hidden="true">{{arrow}}</span> {{changetext}}
+                                    {{changetext}}
                                 </p>
                             {{/haschange}}
                         </div>

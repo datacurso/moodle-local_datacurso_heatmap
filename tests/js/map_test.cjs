@@ -228,7 +228,7 @@ for (const [implementation, amd] of [['source', false], ['distribution', true]])
         const {root, cells} = run();
         root.dispatchEvent({type: 'dchm:metric', detail: {metric: 'tiempo'}});
         await flush();
-        assert.equal(cells[0]._valueNode.textContent, '—');
+        assert.equal(cells[0]._valueNode.textContent, 'Sin datos');
         assert.equal(cells[0]._ariaLabel, 'Activity 1: Sin datos');
         assert.equal(cells[0].classList.has('local-datacurso-heatmap-cm-nodata'), true);
     });

@@ -24,7 +24,7 @@
     The table can be sorted by reach change, and clicking a row opens the activity detail panel.
     Screen readers keep the table semantics: the sort control is a button inside its column header,
     the activity name is a button inside its row header, and every before/after pair is read with
-    its two periods while the visible arrow is hidden from them.
+    its two periods; the pair is written in words ("from 5 to 12"), never with an arrow.
     A period without data shows the welcome of an empty tab (empty_state) instead of the table.
     Invalid or overlapping ranges are rejected on the server and shown as an error message, both
     here and in the comparison range filter card.
@@ -49,7 +49,7 @@
             "kpi": {
                 "avgreachbefore": 40, "avgreachafter": 55,
                 "avgreachchange": {"deltadisplay": "from 40% to 55% (+15 points, +38%)", "deltaup": true, "deltadown": false},
-                "avgtimebefore": "2 mins", "avgtimeafter": "3 mins",
+                "avgtimebefore": "2 mins", "avgtimeafter": "3 mins", "avgtimetext": "from 2 mins to 3 mins",
                 "bigdropcount": 1
             },
             "rows": [
@@ -57,7 +57,7 @@
                  "beforeviews": 5, "afterviews": 12, "beforeseconds": "1 min", "afterseconds": "3 mins",
                  "beforereachpct": 40, "afterreachpct": 60, "deltareachpp": 20.5, "deltadirection": "up",
                  "deltaup": true, "deltadown": false, "deltadisplay": "from 40% to 60% (+20 points, +50%)",
-                 "changestatus": "up", "changebadge": "▲ 20 pts", "changeup": true, "changedown": false,
+                 "changestatus": "up", "changebadge": "up 20 points", "changeup": true, "changedown": false,
                  "changemeaning": "Many more students reached this activity"}
             ],
             "changehelp": "Change compares the later period with the earlier one, in points of reach.",
@@ -99,7 +99,6 @@
                             <p class="small text-muted mb-1">{{#str}}compare:kpi:avgreach, local_datacurso_heatmap{{/str}}</p>
                             {{#compare.kpi.avgreachchange}}
                             <p class="mb-0 font-weight-bold fw-bold {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}">
-                                {{#deltaup}}<span aria-hidden="true">&uarr;</span>{{/deltaup}}{{#deltadown}}<span aria-hidden="true">&darr;</span>{{/deltadown}}
                                 {{deltadisplay}}
                             </p>
                             {{/compare.kpi.avgreachchange}}
@@ -108,7 +107,7 @@
                     <div class="card local-datacurso-heatmap-kpi" data-region="compare-kpi">
                         <div class="card-body p-3">
                             <p class="small text-muted mb-1">{{#str}}compare:kpi:avgtime, local_datacurso_heatmap{{/str}}</p>
-                            <p class="mb-0 font-weight-bold fw-bold">{{compare.kpi.avgtimebefore}} &rarr; {{compare.kpi.avgtimeafter}}</p>
+                            <p class="mb-0 font-weight-bold fw-bold">{{compare.kpi.avgtimetext}}</p>
                         </div>
                     </div>
                     <div class="card local-datacurso-heatmap-kpi" data-region="compare-kpi">
@@ -150,15 +149,14 @@
                                     <td role="cell" class="local-datacurso-heatmap-compare-section" data-label="{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
                                     <td role="cell" class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}">{{!
                                         }}<span class="sr-only visually-hidden">{{#str}}compare:srpair, local_datacurso_heatmap, {"before": {{#quote}}{{beforeviews}}{{/quote}}, "after": {{#quote}}{{afterviews}}{{/quote}}}{{/str}}</span>{{!
-                                        }}<span aria-hidden="true">{{beforeviews}} &rarr; {{afterviews}}</span>{{!
+                                        }}<span aria-hidden="true">{{#str}}export:story:fromto, local_datacurso_heatmap, {"before": {{#quote}}{{beforeviews}}{{/quote}}, "after": {{#quote}}{{afterviews}}{{/quote}}}{{/str}}</span>{{!
                                     }}</td>
                                     <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}">{{!
                                         }}<span class="sr-only visually-hidden">{{#str}}compare:srpair, local_datacurso_heatmap, {"before": {{#quote}}{{beforeseconds}}{{/quote}}, "after": {{#quote}}{{afterseconds}}{{/quote}}}{{/str}}</span>{{!
-                                        }}<span aria-hidden="true"><span class="local-datacurso-heatmap-compare-value">{{beforeseconds}}&nbsp;&rarr;</span> <span class="local-datacurso-heatmap-compare-value">{{afterseconds}}</span></span>{{!
+                                        }}<span aria-hidden="true">{{#str}}export:story:fromto, local_datacurso_heatmap, {"before": {{#quote}}{{beforeseconds}}{{/quote}}, "after": {{#quote}}{{afterseconds}}{{/quote}}}{{/str}}</span>{{!
                                     }}</td>
                                     <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-change {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}"
                                         data-label="{{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}">
-                                        {{#deltaup}}<span aria-hidden="true">&uarr;</span>{{/deltaup}}{{#deltadown}}<span aria-hidden="true">&darr;</span>{{/deltadown}}
                                         {{deltadisplay}}
                                     </td>
                                     <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-badge {{#changeup}}text-success{{/changeup}}{{#changedown}}text-danger{{/changedown}}"

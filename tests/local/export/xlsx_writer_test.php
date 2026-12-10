@@ -78,11 +78,11 @@ final class xlsx_writer_test extends \basic_testcase {
         $rows = [
             [cell::text('Semana 1', true, 0), cell::text('', true, 0), cell::text('', true, 0)],
             [cell::text(''), cell::text('Foro', false, 1), cell::heat('42%', 0.42, 3, '0%')],
-            [cell::text(''), cell::text('=HYPERLINK("http://evil.example")'), cell::nodata('—')],
+            [cell::text(''), cell::text('=HYPERLINK("http://evil.example")'), cell::nodata('Sin datos')],
         ];
         $map = new section('map', 'Mapa', $columns, $rows, 1, [1, 2], null, false, [
             ['level' => 3, 'text' => '20-40%'],
-            ['level' => 0, 'text' => '— Sin datos'],
+            ['level' => 0, 'text' => 'Sin datos'],
         ], 0.0, '% de estudiantes alcanzados');
         $filtros = new section('filtros', 'Filtros', [
             ['label' => 'Campo', 'width' => 20.0, 'weight' => 1.0],
@@ -102,7 +102,7 @@ final class xlsx_writer_test extends \basic_testcase {
         $kpi = new section('comparekpi', 'Resumen', [
             ['label' => '', 'width' => 40.0, 'weight' => 1.0],
             ['label' => '', 'width' => 20.0, 'weight' => 1.0],
-        ], [[cell::text('Alcance promedio', true), cell::delta('14% → 51% (+37pp)', 37.0, true)]], 0);
+        ], [[cell::text('Alcance promedio', true), cell::delta('de 14% a 51% (+37pp)', 37.0, true)]], 0);
         $compare = new section('compare', 'Antes-después', [
             ['label' => 'Actividad', 'width' => 30.0, 'weight' => 1.0],
             ['label' => 'Δ alcance', 'width' => 14.0, 'weight' => 1.0],
@@ -190,7 +190,7 @@ final class xlsx_writer_test extends \basic_testcase {
         $style = $sheet->getStyle('C4');
         $this->assertSame('E9ECEF', strtoupper($style->getFill()->getStartColor()->getRGB()));
         $this->assertTrue($style->getFont()->getItalic());
-        $this->assertSame('—', $sheet->getCell('C4')->getValue());
+        $this->assertSame('Sin datos', $sheet->getCell('C4')->getValue());
     }
 
     public function test_formula_looking_text_is_stored_as_string_not_formula(): void {
@@ -221,7 +221,7 @@ final class xlsx_writer_test extends \basic_testcase {
         $this->assertSame('7BD9A0', strtoupper($sheet->getStyle('A7')->getFill()->getStartColor()->getRGB()));
         $this->assertSame('E9ECEF', strtoupper($sheet->getStyle('B7')->getFill()->getStartColor()->getRGB()));
         $this->assertSame('20-40%', $sheet->getCell('A8')->getValue());
-        $this->assertSame('— Sin datos', $sheet->getCell('B8')->getValue());
+        $this->assertSame('Sin datos', $sheet->getCell('B8')->getValue());
     }
 
     public function test_report_details_follow_the_last_table_one_row_per_line(): void {
@@ -324,7 +324,7 @@ final class xlsx_writer_test extends \basic_testcase {
 
         $this->assertSame('No hay datos de actividad en este periodo.', $sheet->getCell('A1')->getValue());
         $values = array_merge(...$sheet->rangeToArray('A1:C' . $sheet->getHighestRow(), null, false, false));
-        $this->assertNotContains('—', $values, 'no table of dashes');
+        $this->assertNotContains('Sin datos', $values, 'no table of no-data cells');
         $this->assertNotContains('Foro', $values, 'no activity rows');
         $this->assertContains(get_string('export:reportdata', 'local_datacurso_heatmap'), $values);
         $this->assertContains('Demo', $values, 'the report details still follow');
@@ -462,6 +462,6 @@ final class xlsx_writer_test extends \basic_testcase {
         $reloaded = IOFactory::load($path);
 
         $this->assertSame('Antes-después - Demo', $reloaded->getProperties()->getTitle());
-        $this->assertStringContainsString('— Antes-después', $reloaded->getProperties()->getSubject());
+        $this->assertStringContainsString(': Antes-después', $reloaded->getProperties()->getSubject());
     }
 }

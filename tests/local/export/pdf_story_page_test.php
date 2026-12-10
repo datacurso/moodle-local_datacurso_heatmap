@@ -50,7 +50,7 @@ final class pdf_story_page_test extends \advanced_testcase {
         return [
             ['label' => $label('course'), 'value' => 'Demo course'],
             ['label' => $label('tab'), 'value' => 'Course map'],
-            ['label' => $label('period'), 'value' => '2026-10-01 → 2026-10-31'],
+            ['label' => $label('period'), 'value' => '2026-10-01 – 2026-10-31'],
             ['label' => $label('group'), 'value' => 'Everyone'],
             ['label' => $label('generated'), 'value' => '2026-11-25 10:00'],
         ];
@@ -142,7 +142,7 @@ final class pdf_story_page_test extends \advanced_testcase {
         }
         $group = get_string('export:filter:group', 'local_datacurso_heatmap') . ': Everyone';
         $this->assertSame(1, substr_count($bytes, $this->pdf_text($group)), 'the report details appear once');
-        $this->assertStringContainsString($this->pdf_text('Demo course · 2026-10-01 → 2026-10-31 · Everyone'), $bytes);
+        $this->assertStringContainsString($this->pdf_text('Demo course · 2026-10-01 – 2026-10-31 · Everyone'), $bytes);
         $titlecolour = 'q ' . sprintf('%.6F %.6F %.6F rg', 0x98 / 255, 0, 0) . ' BT';
         $this->assertStringContainsString($titlecolour, $bytes, 'titles in the theme colour');
     }
@@ -176,7 +176,7 @@ final class pdf_story_page_test extends \advanced_testcase {
         for ($day = 1; $day <= 31; $day++) {
             $rows[] = array_merge([cell::text('Day ' . $day)], array_fill(0, 24, cell::heat('3', 3.0, 2)));
         }
-        $legend = [['level' => 1, 'text' => '0'], ['level' => 0, 'text' => '— No data']];
+        $legend = [['level' => 1, 'text' => '0'], ['level' => 0, 'text' => 'No data']];
         $calendar = new section('calendar', 'Calendar', $columns, $rows, 1, [1, 1], null, false, $legend, 4.6, 'students');
         $document = new document('Export', $this->headerlines(), [$calendar], '', '', false, $this->story());
 
@@ -260,7 +260,7 @@ final class pdf_story_page_test extends \advanced_testcase {
 
         $bytes = $this->write($document);
 
-        $this->assertStringContainsString($this->pdf_text('Demo course · 2026-10-01 → 2026-10-31 · Everyone'), $bytes);
+        $this->assertStringContainsString($this->pdf_text('Demo course · 2026-10-01 – 2026-10-31 · Everyone'), $bytes);
     }
 
     public function test_document_without_story_keeps_its_story_null(): void {

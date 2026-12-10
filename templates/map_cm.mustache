@@ -38,7 +38,7 @@
         "currentnodata": false,
         "haschange": true,
         "changestatus": "up",
-        "changebadge": "▲ 12 pts",
+        "changebadge": "up 12 points",
         "changelabel": "Reach up 12 points compared with the previous period"
     }
 }}
@@ -50,7 +50,7 @@
     <span class="local-datacurso-heatmap-cm-name">{{name}}</span>
     <span class="local-datacurso-heatmap-cm-value">
         {{^currentnodata}}{{currentvalue}}{{/currentnodata}}
-        {{#currentnodata}}<span class="local-datacurso-heatmap-nodata-pattern" aria-hidden="true"></span>—{{/currentnodata}}
+        {{#currentnodata}}<span class="local-datacurso-heatmap-nodata-pattern" aria-hidden="true"></span>{{#str}}nodata, local_datacurso_heatmap{{/str}}{{/currentnodata}}
     </span>
     {{#haschange}}<span class="local-datacurso-heatmap-cm-change local-datacurso-heatmap-cm-change-{{changestatus}}" data-region="map-cm-change"><span aria-hidden="true">{{changebadge}}</span><span class="sr-only visually-hidden">{{changelabel}}</span></span>{{/haschange}}
     {{^visible}}<span class="badge badge-secondary">{{#str}}hiddenmarker, local_datacurso_heatmap{{/str}}</span>{{/visible}}

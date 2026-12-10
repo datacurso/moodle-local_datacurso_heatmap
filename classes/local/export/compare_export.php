@@ -146,15 +146,16 @@ final class compare_export {
     }
 
     /**
-     * An average time as an Excel duration, or no data when nobody's time was measured ("—").
+     * An average time as an Excel duration, or no data when nobody's time was measured.
      *
+     * @param bool $known Whether any student's time was measured.
      * @param string $text compare_context() text.
      * @param float $seconds Average seconds.
      * @return cell
      */
-    private static function time_cell(string $text, float $seconds): cell {
-        if ($text === '—') {
-            return cell::nodata($text);
+    private static function time_cell(bool $known, string $text, float $seconds): cell {
+        if (!$known) {
+            return cell::nodata(export_header::nodata_text());
         }
         return cell::number($text, $seconds / 86400.0, '[h]:mm:ss');
     }
@@ -181,8 +182,8 @@ final class compare_export {
             cell::number(percent::format($afterreach), $afterreach / 100.0, percent::excel_format()),
             cell::number((string) ($row['beforeviews'] ?? 0), (float) ($row['beforeviews'] ?? 0)),
             cell::number((string) ($row['afterviews'] ?? 0), (float) ($row['afterviews'] ?? 0)),
-            self::time_cell((string) ($row['beforeseconds'] ?? ''), $beforeseconds),
-            self::time_cell((string) ($row['afterseconds'] ?? ''), $afterseconds),
+            self::time_cell(!empty($row['beforetimeknown']), (string) ($row['beforeseconds'] ?? ''), $beforeseconds),
+            self::time_cell(!empty($row['aftertimeknown']), (string) ($row['afterseconds'] ?? ''), $afterseconds),
             cell::delta((string) ($row['deltadisplay'] ?? ''), $delta, $positive),
         ];
     }

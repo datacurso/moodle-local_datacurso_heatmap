@@ -139,9 +139,9 @@ final class report_page_change_test extends \advanced_testcase {
         $this->assertTrue($context['changeavailable']);
         $this->assertTrue($cells['Page 1']['haschange']);
         $this->assertSame('up', $cells['Page 1']['changestatus']);
-        $this->assertSame('▲ 50 pts', $cells['Page 1']['changebadge']);
+        $this->assertSame('up 50 points', $cells['Page 1']['changebadge']);
         $this->assertSame('same', $cells['Page 2']['changestatus']);
-        $this->assertSame('= no change', $cells['Page 2']['changebadge']);
+        $this->assertSame('no change', $cells['Page 2']['changebadge']);
         $this->assertSame('new', $cells['Page 3']['changestatus']);
         $this->assertSame('new', $cells['Page 3']['changebadge']);
         $this->assertSame('up', $cells['Page 1']['change']['status'], 'The island entry carries it too.');
@@ -228,7 +228,7 @@ final class report_page_change_test extends \advanced_testcase {
 
         $this->assertSame('down', $whole['changestatus'], '3 of 4 before, 2 of 4 now.');
         $this->assertSame('up', $ingroup['changestatus'], '1 of 2 before, 2 of 2 now.');
-        $this->assertSame('▲ 50 pts', $ingroup['changebadge']);
+        $this->assertSame('up 50 points', $ingroup['changebadge']);
     }
 
     /**
@@ -262,9 +262,9 @@ final class report_page_change_test extends \advanced_testcase {
         $compare = (new report_page($course, 'alcance', 'all', 0, ['start' => 0, 'end' => 1]))->compare_context($raw);
         $rows = array_column($compare['rows'], null, 'cmid');
 
-        $this->assertSame('▲ 20 pts', $rows[$cmids[0]]['changebadge']);
+        $this->assertSame('up 20 points', $rows[$cmids[0]]['changebadge']);
         $this->assertSame('Many more students reached this activity', $rows[$cmids[0]]['changemeaning']);
-        $this->assertSame('▼ 10 pts', $rows[$cmids[1]]['changebadge']);
+        $this->assertSame('down 10 points', $rows[$cmids[1]]['changebadge']);
         $this->assertSame(
             'Many fewer students entered; check whether it is still visible or useful',
             $rows[$cmids[1]]['changemeaning']

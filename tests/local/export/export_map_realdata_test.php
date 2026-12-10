@@ -122,10 +122,8 @@ final class export_map_realdata_test extends \advanced_testcase {
         $mapsection = $document->sections[0];
         $this->assertSame('map', $mapsection->key);
 
-        // The export cell shows a compact "—" glyph rather
-        // than the full localized "Sin datos" string, which used to truncate inside a narrow
-        // heat cell -- {@see \local_datacurso_heatmap\local\export\exporter::NODATA_SYMBOL}.
-        $nodatatext = '—';
+        // The export cell says "No data" in words, never a lone dash.
+        $nodatatext = get_string('nodata', 'local_datacurso_heatmap');
 
         $populatedrow = $this->find_row($mapsection->rows, 'Actividad con datos');
         $alcancecell = $populatedrow[2];

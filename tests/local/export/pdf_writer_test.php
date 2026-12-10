@@ -80,7 +80,7 @@ final class pdf_writer_test extends \advanced_testcase {
                 // output alongside colour; the rest are plain nodata cells.
                 $row[] = ($hour % 6 === 0)
                     ? cell::heat('Alto', 12.0, 6)
-                    : cell::nodata('—');
+                    : cell::nodata('Sin datos');
             }
             $rows[] = $row;
         }
@@ -236,7 +236,7 @@ final class pdf_writer_test extends \advanced_testcase {
         $kpisection = new section('comparekpi', 'Resumen', [
             ['label' => '', 'width' => 30.0, 'weight' => 1.0],
             ['label' => '', 'width' => 20.0, 'weight' => 1.0],
-        ], [[cell::text('Alcance promedio', true), cell::delta('14% → 51% (+37pp)', 37.0, true)]], 0);
+        ], [[cell::text('Alcance promedio', true), cell::delta('de 14% a 51% (+37pp)', 37.0, true)]], 0);
         $comparesection = new section('compare', 'Antes-después', [
             ['label' => 'Actividad', 'width' => 30.0, 'weight' => 1.0],
             ['label' => 'Δ alcance', 'width' => 14.0, 'weight' => 1.0],

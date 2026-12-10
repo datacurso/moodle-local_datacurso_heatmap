@@ -18,6 +18,7 @@ namespace local_datacurso_heatmap\local\story;
 
 use local_datacurso_heatmap\local\export\cell;
 use local_datacurso_heatmap\local\export\document;
+use local_datacurso_heatmap\local\export\export_header;
 use local_datacurso_heatmap\local\export\section;
 use local_datacurso_heatmap\local\export\story;
 use local_datacurso_heatmap\local\report;
@@ -43,8 +44,6 @@ final class document_factory {
     /** @var string Language component. */
     private const COMPONENT = 'local_datacurso_heatmap';
 
-    /** @var string Shown for a figure nobody measured. */
-    private const NODATA = '—';
 
     /**
      * The export document of a story.
@@ -154,7 +153,7 @@ final class document_factory {
      */
     private static function time_cell(?int $seconds): cell {
         if ($seconds === null) {
-            return cell::nodata(self::NODATA);
+            return cell::nodata(export_header::nodata_text());
         }
         $text = report::format_duration($seconds);
         return cell::number($text, $seconds / DAYSECS, '[h]:mm:ss');
@@ -170,7 +169,7 @@ final class document_factory {
      */
     private static function scroll_cell(string $type, ?int $pct): cell {
         if ($pct === null || !activity_sentences::reads($type)) {
-            return cell::nodata(self::NODATA);
+            return cell::nodata(export_header::nodata_text());
         }
         return cell::number(percent::format($pct), $pct / 100, percent::excel_format());
     }
@@ -183,7 +182,7 @@ final class document_factory {
      */
     private static function summary_section(array $story): section {
         $movement = $story['movement'];
-        $change = self::NODATA;
+        $change = export_header::nodata_text();
         if ($story['previous']['change'] !== null) {
             $change = narrative::change_text((int) $story['previous']['change']) . ' (' . $story['previous']['views'] . ')';
         }
@@ -215,7 +214,7 @@ final class document_factory {
         }
         $lines = [
             ['export:filter:course', $story['coursename']],
-            ['export:filter:period', $story['from'] . ' → ' . $story['to']],
+            ['export:filter:period', $story['from'] . ' – ' . $story['to']],
             ['export:filter:group', $group],
             ['export:filter:freshness', $story['freshness']],
             ['export:filter:generatedby', fullname($USER)],

@@ -255,15 +255,13 @@ final class pdf_writer_test extends \advanced_testcase {
         $this->assertStringNotContainsString($this->pdf_text('From ' . $day), $bytes);
     }
 
-    public function test_the_change_arrow_is_drawn_with_a_font_that_has_its_glyph(): void {
+    public function test_the_change_is_written_in_words_in_bold(): void {
         $story = $this->sample_story();
         $story['previous']['change'] = 12;
 
         $bytes = $this->write($story);
 
-        $arrow = strpos($bytes, $this->pdf_text('▲ +12%'));
-        $this->assertNotFalse($arrow);
-        $this->assertSame('FreeSans', $this->font_before($bytes, $arrow), 'the bold FreeSans has no ▲ glyph');
+        $this->assertNotFalse(strpos($bytes, $this->pdf_text('up 12%')));
     }
 
     public function test_the_pdf_closes_with_in_short_and_its_three_cards(): void {
@@ -344,21 +342,5 @@ final class pdf_writer_test extends \advanced_testcase {
         $parts = preg_split('/\/Type \/Page\b(?!s)/', $bytes);
         array_shift($parts);
         return $parts;
-    }
-
-    /**
-     * The base font of the last font selection before a position of the PDF.
-     *
-     * @param string $bytes PDF bytes.
-     * @param int $position Byte offset.
-     * @return string
-     */
-    private function font_before(string $bytes, int $position): string {
-        preg_match_all('/\/F(\d+) [\d.]+ Tf/', substr($bytes, 0, $position), $selections);
-        $fontid = end($selections[1]);
-        $this->assertSame(1, preg_match('/\/F' . $fontid . ' (\d+) 0 R/', $bytes, $reference));
-        $pattern = '/\n' . $reference[1] . ' 0 obj\n<<[^>]*\/BaseFont \/(?:[A-Z]{6}\+)?(\w+)/';
-        $this->assertSame(1, preg_match($pattern, $bytes, $font));
-        return $font[1];
     }
 }

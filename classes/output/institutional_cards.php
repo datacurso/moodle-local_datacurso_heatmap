@@ -160,7 +160,7 @@ final class institutional_cards {
             case 'cold':
                 return get_string('inst:card:cold:sub', 'local_datacurso_heatmap', (object) [
                     'cms' => (int) $kpis['cms'],
-                    'pct' => $kpis['coldpct'] === null ? '—' : self::percent((float) $kpis['coldpct']),
+                    'pct' => $kpis['coldpct'] === null ? get_string('nodata', 'local_datacurso_heatmap') : self::percent((float) $kpis['coldpct']),
                 ]);
         }
         return get_string('inst:card:meanreach:sub', 'local_datacurso_heatmap');

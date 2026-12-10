@@ -80,7 +80,7 @@ final class institutional_courses_test extends \advanced_testcase {
         $this->assertStringContainsString('data-bucket="4"', $rows['Grande']['reach']);
         $this->assertStringContainsString('50.0%', $rows['Grande']['reach']);
         foreach (['population', 'reach', 'cold'] as $figure) {
-            $this->assertSame('—', $rows['Mediano'][$figure], $figure);
+            $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $rows['Mediano'][$figure], $figure);
         }
     }
 
@@ -97,7 +97,7 @@ final class institutional_courses_test extends \advanced_testcase {
         $rows = $this->rows_by_name((int) $category->id);
         \local_datacurso_heatmap\local\consent::reset_cache();
 
-        $this->assertSame('—', $rows['Consentido']['population']);
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $rows['Consentido']['population']);
         $this->assertStringNotContainsString('data-status="active"', $rows['Consentido']['status']);
     }
 
@@ -207,7 +207,7 @@ final class institutional_courses_test extends \advanced_testcase {
         }
         $this->assertSame(['Chico', 'Grande'], array_column($rows, 'name'));
         $this->assertSame(get_string('inst:status:fewstudents', 'local_datacurso_heatmap'), $rows[0]['status']);
-        $this->assertSame('—', $rows[0]['population']);
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $rows[0]['population']);
         $this->assertSame('50.0%', $rows[1]['reach']);
     }
 

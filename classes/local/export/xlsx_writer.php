@@ -102,7 +102,7 @@ final class xlsx_writer {
             return $document->title;
         }
         $course = self::header_value($document, 'export:filter:course');
-        return $document->title . ' — ' . $main->title . ' — ' . $course;
+        return $document->title . ': ' . $main->title . ' - ' . $course;
     }
 
     /**
