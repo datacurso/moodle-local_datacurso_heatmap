@@ -50,15 +50,9 @@ test('both download groups list PDF first, then Excel', () => {
     assert.deepEqual(cardformats, ['pdf', 'xlsx']);
 });
 
-test('a before/after time value never breaks inside, so the pair stays on one line when there is room', () => {
-    const body = ruleBody('.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-value');
-    assert.match(body, /display:\s*inline-block/);
-    assert.match(body, /white-space:\s*nowrap/);
-});
-
 test('Moodle\'s fixed "?" button never covers the end of the before/after table', () => {
     assert.match(ruleBody('.local-datacurso-heatmap'), /margin-bottom:\s*4rem/);
-    assert.match(ruleBody('.local-datacurso-heatmap-compare-table td:last-child'), /padding-right:\s*2\.5rem/);
+    assert.match(ruleBody('.local-datacurso-heatmap-compare-scroll td:last-child'), /padding-right:\s*2\.5rem/);
 });
 
 test('the compare filters show one period title, "Período actual", as the label of the period select', () => {

@@ -106,7 +106,6 @@ final class view_state_test extends \advanced_testcase {
         $this->assertSame('high', $state->tab('findings')['cohort']);
         $this->assertNull($state->tab('calendar')['cohort'], 'The calendar tab has no cohort control.');
         $this->assertSame('alcance', $state->metric());
-        $this->assertSame('', $state->cmpsort());
     }
 
     /**

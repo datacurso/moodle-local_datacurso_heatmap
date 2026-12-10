@@ -87,9 +87,6 @@ final class export_header {
         if ($tab === 'map') {
             $lines[] = self::line('metric', get_string('metric:' . $state->metric(), self::COMPONENT));
         }
-        if ($tab === 'compare' && $state->cmpsort() !== '') {
-            $lines[] = self::line('sort', get_string('export:sort:' . $state->cmpsort(), self::COMPONENT));
-        }
         array_push($lines, ...self::closing_lines());
         // The same teacher-facing consent note the screen shows; none when nobody is excluded.
         $consentnote = report_page::privacy_note($course->id, $groupid);

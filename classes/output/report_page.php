@@ -28,6 +28,8 @@ use local_datacurso_heatmap\local\percent;
 use local_datacurso_heatmap\local\period_change;
 use local_datacurso_heatmap\local\duration;
 use local_datacurso_heatmap\local\period_change_text;
+use local_datacurso_heatmap\reportbuilder\local\systemreports\compare_activities;
+use core_reportbuilder\system_report_factory;
 use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\snapshot_pending;
@@ -174,6 +176,9 @@ final class report_page implements \renderable, \templatable {
         $context['calendar']['viewbydate'] = $bydate;
         $context['compare'] = $this->compare_context($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
+        if (!empty($context['compare']['hasrows'])) {
+            $context['compare']['tablehtml'] = $this->compare_table_html();
+        }
 
         // Report snapshots: the status card's freshness line. Every tab's data has been read by
         // now (view.php fetched calendar/compare/findings, this method the map), so the OLDEST
@@ -703,14 +708,25 @@ final class report_page implements \renderable, \templatable {
     }
 
     /**
-     * Whether the comparison table opens sorted largest gain first: the sort the compare tab's
-     * export form carries ({@see filters_context}, `cmpsort`), so the table and the download
-     * always match.
+     * The Before / after table: the Report Builder system report of the course with the parameters
+     * of this request (view.php), already rendered. Report Builder reloads it by AJAX with the same
+     * parameters, so the report checks who may see it again on every load.
      *
-     * @return bool
+     * @return string The table, or '' when the page was built without report parameters.
      */
-    private function compare_descending(): bool {
-        return ($this->extra['cmpfilters']['cmpsort'] ?? '') === 'desc';
+    private function compare_table_html(): string {
+        $parameters = $this->extra['cmpreportparams'] ?? null;
+        if ($parameters === null) {
+            return '';
+        }
+        return system_report_factory::create(
+            compare_activities::class,
+            \context_course::instance((int) $this->course->id),
+            'local_datacurso_heatmap',
+            'course',
+            (int) $this->course->id,
+            $parameters
+        )->output();
     }
 
     /**
@@ -1175,13 +1191,9 @@ final class report_page implements \renderable, \templatable {
      * modinfo (never stored on the raw struct, which stays cmid-keyed), plus a small KPI summary
      * the compare tab's KPI strip renders above the table.
      *
-     * Design decision: a cm's SECTION is exposed as its own
-     * plain `sectionname` COLUMN rather than grouping rows under section header rows. A column
-     * keeps every row a uniform, independently sortable unit -- amd/src/compare.js's client-side
-     * sort-by-delta only ever has to reorder a flat list of `<tr>` elements, never worry about
-     * moving/skipping interleaved, non-sortable group-header rows or re-deciding whether to sort
-     * only within a group. Group headers would have required either disabling sort entirely or a
-     * meaningfully more complex "sort within group" implementation for very little extra clarity.
+     * Design decision: a cm's SECTION is exposed as its own plain `sectionname` COLUMN rather than
+     * grouping rows under section header rows. A column keeps every row a uniform, independently
+     * sortable unit for the Report Builder table that lists them.
      *
      * @param ?array $raw {@see \local_datacurso_heatmap\local\report::compare()} result, or null
      *                    when no comparison was requested.
@@ -1282,13 +1294,8 @@ final class report_page implements \renderable, \templatable {
                     'changedown' => $changeinfo['status'] === period_change::DOWN,
                 ] + $change;
             }
-            // Largest drop first, unless the teacher sorted the table the other way before the page
-            // reloaded: the table opens in the same sort the download uses.
-            $descending = $this->compare_descending();
-            usort($rows, function (array $a, array $b) use ($descending): int {
-                $delta = $a['deltareachpp'] <=> $b['deltareachpp'];
-                return ($descending ? -$delta : $delta) ?: $a['cmid'] <=> $b['cmid'];
-            });
+            // Largest drop first, ties by activity: the order the table opens in and the downloads keep.
+            usort($rows, fn(array $a, array $b): int => ($a['deltareachpp'] <=> $b['deltareachpp']) ?: $a['cmid'] <=> $b['cmid']);
         }
 
         $rowcount = count($rows);
@@ -1308,8 +1315,6 @@ final class report_page implements \renderable, \templatable {
             'emptybefore' => $emptybefore,
             'emptyafter' => $emptyafter,
             'emptynote' => $this->compare_empty_note($emptybefore, $emptyafter),
-            // The direction applied to the rows, for the sortable header's aria-sort.
-            'sortdirection' => $this->compare_descending() ? 'descending' : 'ascending',
             'beforepopulation' => $beforepopulation,
             'afterpopulation' => $afterpopulation,
             'kpi' => $emptybefore || $emptyafter ? null : [

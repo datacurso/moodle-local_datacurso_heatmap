@@ -113,13 +113,11 @@ final class ui5_compare_export_test extends \advanced_testcase {
     }
 
     /**
-     * The table opens in the sort the teacher chose before the page reloaded (the same sort the
-     * download uses), and the sortable header says which direction is applied.
+     * The table opens with the biggest drop first, and the download keeps that order.
      *
      * Case: MDL-E2E-009.
      */
-    public function test_compare_rows_follow_the_saved_sort(): void {
-        global $PAGE;
+    public function test_compare_rows_open_with_the_biggest_drop(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
@@ -135,33 +133,13 @@ final class ui5_compare_export_test extends \advanced_testcase {
         $raw = ['before' => $side, 'after' => $side, 'rows' => [
             $gain => $row(10, 12), $drop => $row(15, 7), $flat => $row(10, 10),
         ]];
-        $extra = $this->base_extra(time() - 60, time() + 60);
+        $context = (new report_page($course, 'alcance', 'all', 0, $this->base_extra(time() - 60, time() + 60)))
+            ->compare_context($raw);
 
-        $sorted = fn(string $cmpsort): ?array => (new report_page(
-            $course,
-            'alcance',
-            'all',
-            0,
-            ['cmpfilters' => ['cmpsort' => $cmpsort]] + $extra
-        ))->compare_context($raw);
-        $descending = $sorted('desc');
-        $this->assertSame([$gain, $flat, $drop], array_column($descending['rows'], 'cmid'));
-        $this->assertSame('descending', $descending['sortdirection']);
-
-        foreach (['asc', ''] as $cmpsort) {
-            $ascending = $sorted($cmpsort);
-            $this->assertSame([$drop, $flat, $gain], array_column($ascending['rows'], 'cmid'), $cmpsort);
-            $this->assertSame('ascending', $ascending['sortdirection'], $cmpsort);
-        }
-
-        $html = $PAGE->get_renderer('core')->render_from_template('local_datacurso_heatmap/compare', [
-            'hascompare' => true,
-            'compare' => $descending,
-        ]);
-        // The direction sits on the column header that holds the sort button (task 3510).
-        $this->assertMatchesRegularExpression('/aria-sort="descending"\s+data-region="compare-sort-column"/', $html);
+        // The biggest drop first, ties by activity: the order of the table and of the downloads.
+        $this->assertSame([$drop, $flat, $gain], array_column($context['rows'], 'cmid'));
+        $this->assertArrayNotHasKey('sortdirection', $context);
     }
-
     /**
      * A real cm's section name must appear on its own compare row (a plain COLUMN, per
      * {@see report_page::export_compare()}'s own documented "column vs group headers" choice), and

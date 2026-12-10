@@ -19,12 +19,11 @@
     @copyright 2026 DataCurso
     @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Before/after comparison tab. A row of summary figures, then a table with one row per
-    activity: views, time and reach change between the current period and the comparison period.
-    The table can be sorted by reach change, and clicking a row opens the activity detail panel.
-    Screen readers keep the table semantics: the sort control is a button inside its column header,
-    the activity name is a button inside its row header, and views and time have one column for
-    each period, so no cell holds a before and after pair.
+    Before/after comparison tab. A row of summary figures, then a Report Builder table with one row per
+    activity: reach, views and average time before and after, and the change in points. Report Builder
+    sorts (biggest drop first by default), pages and filters it and writes its accessible headers
+    (scope); clicking a row opens the activity detail panel (amd/src/compare.js).
+    The context carries the table already rendered in `compare.tablehtml`.
     A period without data shows the welcome of an empty tab (empty_state) instead of the table.
     Invalid or overlapping ranges are rejected on the server and shown as an error message, both
     here and in the comparison range filter card.
@@ -61,7 +60,7 @@
                  "changemeaning": "Many more students reached this activity"}
             ],
             "changehelp": "Change compares the later period with the earlier one, in points of reach.",
-            "sortdirection": "ascending"
+            "tablehtml": "<div class=\"reportbuilder-report\"></div>"
         }
     }
 }}
@@ -119,52 +118,9 @@
                 </div>
 
                 <p class="small text-muted" data-region="compare-change-help">{{compare.changehelp}}</p>
-                <div class="local-datacurso-heatmap-compare-scroll" data-region="compare-scroll">
-                    <table class="local-datacurso-heatmap-compare-table table table-striped table-hover table-sm" data-region="compare-table" role="table">
-                        {{! Explicit roles keep the table semantics when narrow screens stack the rows as cards
-                            (display: block makes browsers drop the implicit ones). }}
-                        <caption class="sr-only visually-hidden">{{#str}}compare:heading, local_datacurso_heatmap{{/str}}</caption>
-                        <thead role="rowgroup">
-                            <tr role="row">
-                                <th scope="col" role="columnheader">{{#str}}compare:column:activity, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader">{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:viewsbefore, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:viewsafter, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:timebefore, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:timeafter, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num" aria-sort="{{compare.sortdirection}}" data-region="compare-sort-column">
-                                    <button type="button" class="btn btn-link p-0 local-datacurso-heatmap-sort-button" data-region="compare-sort-header">{{!
-                                        }}{{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}{{!
-                                        }}<span class="local-datacurso-heatmap-sort-indicator" aria-hidden="true"></span>{{!
-                                    }}</button>
-                                </th>
-                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}change:column:change, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader">{{#str}}change:column:meaning, local_datacurso_heatmap{{/str}}</th>
-                            </tr>
-                        </thead>
-                        <tbody role="rowgroup">
-                            {{#compare.rows}}
-                                <tr role="row" data-region="compare-row" data-cmid="{{cmid}}" data-delta="{{deltareachpp}}">
-                                    <th scope="row" role="rowheader" data-label="{{#str}}compare:column:activity, local_datacurso_heatmap{{/str}}">
-                                        <button type="button" class="btn btn-link p-0 local-datacurso-heatmap-compare-open" data-action="compare-open-activity">{{name}}</button>
-                                    </th>
-                                    <td role="cell" class="local-datacurso-heatmap-compare-section" data-label="{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
-                                    <td role="cell" class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:viewsbefore, local_datacurso_heatmap{{/str}}">{{beforeviews}}</td>
-                                    <td role="cell" class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:viewsafter, local_datacurso_heatmap{{/str}}">{{afterviews}}</td>
-                                    <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:timebefore, local_datacurso_heatmap{{/str}}"><span class="local-datacurso-heatmap-compare-value">{{beforetime}}</span></td>
-                                    <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:timeafter, local_datacurso_heatmap{{/str}}"><span class="local-datacurso-heatmap-compare-value">{{aftertime}}</span></td>
-                                    <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-change {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}"
-                                        data-label="{{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}">
-                                        {{deltadisplay}}
-                                    </td>
-                                    <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-badge {{#changeup}}text-success{{/changeup}}{{#changedown}}text-danger{{/changedown}}"
-                                        data-label="{{#str}}change:column:change, local_datacurso_heatmap{{/str}}" data-region="compare-change-badge">{{changebadge}}</td>
-                                    <td role="cell" class="local-datacurso-heatmap-compare-meaning" data-label="{{#str}}change:column:meaning, local_datacurso_heatmap{{/str}}" data-region="compare-meaning">{{changemeaning}}</td>
-                                </tr>
-                            {{/compare.rows}}
-                        </tbody>
-                    </table>
-                </div>
+                {{! The table is a Report Builder system report (compare_activities): it sorts, pages, filters and
+                    downloads by itself and reloads by AJAX, with its own accessible headers. }}
+                <div class="local-datacurso-heatmap-compare-scroll" data-region="compare-table-wrap">{{{compare.tablehtml}}}</div>
             {{/compare.hasrows}}
         {{/compare.suppressed}}
         {{/compare.emptystate}}

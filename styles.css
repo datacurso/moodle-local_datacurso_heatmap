@@ -944,100 +944,9 @@
     display: inline-block;
 }
 
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-badge {
-    font-weight: 600;
-}
-
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-meaning {
-    min-width: 14rem;
-}
-
-.local-datacurso-heatmap-compare-table {
-    width: 100%;
-    min-width: 32rem;
-    border-collapse: collapse;
-}
-
-.local-datacurso-heatmap-compare-table th,
-.local-datacurso-heatmap-compare-table td {
-    padding: .5rem .75rem;
-}
-
-/* Numeric columns right-aligned via a class (never inline style, per coding standards). Item 9:
-   `white-space: nowrap` keeps a numeric pair (views/time/reach) on one line --
-   the activity/section name columns are the only ones left free to wrap. */
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-num {
-    text-align: right;
-    white-space: nowrap;
-}
-
-/* The reach change reads "from 75% to 35% (−40 points, −53%)": let it wrap inside its own cell
-   instead of pushing the column past the right edge. */
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change {
-    white-space: normal;
-    min-width: 18rem;
-    max-width: 20rem;
-}
-
-/* Short section names ("New section") stay on one line. */
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section {
-    min-width: 8rem;
-}
-
-/* Long durations ("3 horas 28 minutos") kept on one line pushed the table far past the middle
-   column and hid the reach change behind a horizontal scroll: the time cell wraps, one value per
-   line, and the numeric headers may wrap too. */
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-time {
-    white-space: normal;
-}
-
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-value {
-    display: inline-block;
-    white-space: nowrap;
-}
-
-/* The reach change is the last column: keep its text clear of Moodle's fixed "?" button. */
-.local-datacurso-heatmap-compare-table td:last-child {
-    padding-right: 2.5rem;
-}
-
-.local-datacurso-heatmap-compare-table thead .local-datacurso-heatmap-num {
-    white-space: normal;
-}
-
-.local-datacurso-heatmap-compare-table th[scope="row"] {
-    white-space: normal;
-    overflow-wrap: normal;
-    min-width: 12rem;
-}
-
-.local-datacurso-heatmap-compare-table tbody tr[data-region="compare-row"] {
-    cursor: pointer;
-}
-
-/*
- * Sticky header (round-5 UX rescope): known gotcha checked -- `.local-datacurso-heatmap-compare-
- * scroll`'s own `overflow-x: auto` forces `overflow-y` to compute to `auto` too (CSS overflow
- * longhands cannot mix `visible` with a non-`visible` value), which technically makes this
- * container its own scroll container. Since it carries no `max-height`/fixed `height`, though, its
- * content never actually overflows vertically, so `position: sticky` still sticks the header
- * against the PAGE's own scroll exactly as if the container were a plain block -- verified against
- * the live render_view.php smoke test at all three viewport widths.
- */
-.local-datacurso-heatmap-compare-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--dchm-surface);
-}
-
-.local-datacurso-heatmap-compare-table [data-region="compare-sort-header"] {
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-sort-button,
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-open {
+/* The before/after table is a Report Builder table (its own striped, hover and sticky styles): only the
+   activity button, the clickable row and the end of the last column are ours. */
+.local-datacurso-heatmap-compare-scroll .local-datacurso-heatmap-compare-open {
     color: inherit;
     font: inherit;
     text-align: inherit;
@@ -1045,82 +954,22 @@
     vertical-align: baseline;
 }
 
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-sort-button:hover,
-.local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-open:hover {
+.local-datacurso-heatmap-compare-scroll .local-datacurso-heatmap-compare-open:hover {
     text-decoration: underline;
 }
 
-.local-datacurso-heatmap-sort-indicator::before {
-    content: '';
+.local-datacurso-heatmap-compare-scroll tbody tr {
+    cursor: pointer;
 }
 
-.local-datacurso-heatmap-compare-table [aria-sort="ascending"] .local-datacurso-heatmap-sort-indicator::before {
-    content: ' \25B2';
-}
-
-.local-datacurso-heatmap-compare-table [aria-sort="descending"] .local-datacurso-heatmap-sort-indicator::before {
-    content: ' \25BC';
+/* The last column is the meaning: keep its text clear of Moodle's fixed "?" button. */
+.local-datacurso-heatmap-compare-scroll td:last-child {
+    padding-right: 2.5rem;
 }
 
 @media (max-width: 767.98px) {
     .local-datacurso-heatmap-calendar-table {
         min-width: 100%;
-    }
-
-    /*
-     * Below 768px the compare table collapses into one stacked card per activity (round-5 UX
-     * rescope): each `<td>`/row-`<th>` becomes a full-width block, labelled by its own column
-     * header text via `data-label` (set server-side in templates/compare.mustache) + a `::before`
-     * pseudo-element, the standard "responsive table" CSS technique -- no separate JS-rendered
-     * markup needed, and no horizontal page overflow at this width.
-     */
-    .local-datacurso-heatmap-compare-table {
-        min-width: 100%;
-    }
-
-    .local-datacurso-heatmap-compare-table thead {
-        display: none;
-    }
-
-    .local-datacurso-heatmap-compare-table,
-    .local-datacurso-heatmap-compare-table tbody,
-    .local-datacurso-heatmap-compare-table tr,
-    .local-datacurso-heatmap-compare-table th,
-    .local-datacurso-heatmap-compare-table td {
-        display: block;
-        width: 100%;
-    }
-
-    .local-datacurso-heatmap-compare-table tbody tr[data-region="compare-row"] {
-        border: 1px solid var(--dchm-border);
-        border-radius: .375rem;
-        margin-bottom: .75rem;
-        padding: .5rem .75rem;
-    }
-
-    .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-change,
-    .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-meaning,
-    .local-datacurso-heatmap-compare-table .local-datacurso-heatmap-compare-section {
-        min-width: 0;
-        max-width: none;
-    }
-
-    .local-datacurso-heatmap-compare-table td,
-    .local-datacurso-heatmap-compare-table th {
-        text-align: left;
-        padding: .25rem 0;
-        border: 0;
-    }
-
-    .local-datacurso-heatmap-compare-table td[data-label]::before,
-    .local-datacurso-heatmap-compare-table th[data-label]::before {
-        content: attr(data-label);
-        display: block;
-        font-size: .7rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: .03em;
-        color: var(--bs-secondary-color, #6c757d);
     }
 }
 

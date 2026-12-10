@@ -141,21 +141,16 @@ final class view_state_compare_test extends \advanced_testcase {
     }
 
     /**
-     * Cmpsort whitelist and to params.
+     * The table sorts through Report Builder, so the state carries no sort of its own and an old
+     * link's `cmpsort` is ignored.
      *
      * Case: MDL-UNIT-014.
      * Case: MDL-UNIT-029.
      */
-    public function test_cmpsort_whitelist_and_to_params(): void {
+    public function test_the_old_cmpsort_param_is_ignored(): void {
         $course = $this->course();
-        $this->assertSame('asc', view_state::from_array($course, ['cmpsort' => 'asc'])->cmpsort());
-        $this->assertSame('desc', view_state::from_array($course, ['cmpsort' => 'desc'])->cmpsort());
-        $junk = view_state::from_array($course, ['cmpsort' => 'random']);
-        $this->assertSame('', $junk->cmpsort());
-        $this->assertArrayNotHasKey('cmpsort', $junk->to_params());
-        $sorted = view_state::from_array($course, ['cmpsort' => 'desc'])->to_params();
-        $this->assertSame('desc', $sorted['cmpsort']);
-        $this->assertSame('cmpsort', array_key_last($sorted));
+        $this->assertArrayNotHasKey('cmpsort', view_state::from_array($course, ['cmpsort' => 'desc'])->to_params());
+        $this->assertFalse(method_exists(view_state::class, 'cmpsort'));
     }
 
     /**

@@ -219,22 +219,21 @@ final class exporter_test extends \advanced_testcase {
     }
 
     /**
-     * The comparison download names its sort order, like the screen.
+     * The comparison download keeps the table's default order (the biggest drop first), so it names no
+     * sort order of its own: the order chosen in the on-screen table is not part of the download.
      *
      * Case: MDL-INT-031.
      * Case: MDL-UNIT-035.
      */
-    public function test_compare_filters_section_names_the_sort_order(): void {
+    public function test_compare_filters_section_names_no_sort_order(): void {
         [$course, $renderer] = $this->course_and_renderer();
         $state = view_state::from_array($course, ['cmpsort' => 'asc']);
-        $this->assertSame('asc', $state->cmpsort());
+        $this->assertArrayNotHasKey('cmpsort', $state->to_params(), 'the old sort param is ignored');
 
         $document = exporter::build($state, 'compare', $this->report_page_for($course, $state, 'compare'), $renderer);
 
-        $this->assertContains(
-            get_string('export:filter:sort', 'local_datacurso_heatmap'),
-            array_column($document->headerlines, 'label')
-        );
+        $this->assertNotEmpty($document->headerlines);
+        $this->assertStringNotContainsString('sort', implode(' ', array_column($document->headerlines, 'label')));
     }
 
     /**

@@ -25,7 +25,7 @@ use local_datacurso_heatmap\local\duration;
 use local_datacurso_heatmap\local\percent;
 
 /**
- * The before / after tab's download: the comparison table in the teacher's sort order, and the
+ * The before / after tab's download: the comparison table, the biggest drop first, and the
  * summary of the screen's cards below it (in Excel; the PDF tells it in the story).
  *
  * @package local_datacurso_heatmap
@@ -59,7 +59,7 @@ final class compare_export {
         if ($rawcompare !== null) {
             $ctx = $reportpage->compare_context($rawcompare);
         }
-        $rows = self::rows($ctx, $noaccess, $state->cmpsort());
+        $rows = self::rows($ctx, $noaccess);
 
         $sections = [];
         // The screen's summary cards, as a small table next to the results table.
@@ -131,19 +131,18 @@ final class compare_export {
     }
 
     /**
-     * The table rows, in the teacher's sort order; none without access, data or privacy.
+     * The table rows, the biggest drop first like the on-screen table opens (the order picked there
+     * is not part of the download); none without access, data or privacy.
      *
      * @param ?array $ctx Compare context, or null.
      * @param bool $noaccess Whether the viewer may see no group data.
-     * @param string $cmpsort '', 'asc' or 'desc'.
      * @return cell[][]
      */
-    private static function rows(?array $ctx, bool $noaccess, string $cmpsort): array {
+    private static function rows(?array $ctx, bool $noaccess): array {
         if ($noaccess || $ctx === null || !empty($ctx['suppressed'])) {
             return [];
         }
-        $sorted = self::apply_cmpsort($ctx['rows'] ?? [], $cmpsort);
-        return array_map([self::class, 'row_cells'], $sorted);
+        return array_map([self::class, 'row_cells'], $ctx['rows'] ?? []);
     }
 
     /**
@@ -208,37 +207,5 @@ final class compare_export {
             return (string) $ctx['emptynote'];
         }
         return get_string('nodata', self::COMPONENT);
-    }
-
-    /**
-     * Ascending order of two rows by their reach change.
-     *
-     * @param array $a Row.
-     * @param array $b Row.
-     * @return int
-     */
-    private static function delta_order(array $a, array $b): int {
-        $first = (float) ($a['deltareachpp'] ?? 0);
-        $second = (float) ($b['deltareachpp'] ?? 0);
-        return $first <=> $second;
-    }
-
-    /**
-     * Apply the delta sort server-side (a downloaded file has no script to do it).
-     *
-     * @param array $rows compare_context() rows.
-     * @param string $cmpsort '', 'asc' or 'desc'.
-     * @return array Sorted rows (unchanged order when $cmpsort is '').
-     */
-    private static function apply_cmpsort(array $rows, string $cmpsort): array {
-        if ($cmpsort === '') {
-            return $rows;
-        }
-        $sign = 1;
-        if ($cmpsort !== 'asc') {
-            $sign = -1;
-        }
-        usort($rows, fn(array $a, array $b): int => $sign * self::delta_order($a, $b));
-        return $rows;
     }
 }
