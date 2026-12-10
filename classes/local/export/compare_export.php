@@ -21,6 +21,7 @@ use local_datacurso_heatmap\local\snapshot_pending;
 use local_datacurso_heatmap\local\tab_data;
 use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\report_page;
+use local_datacurso_heatmap\local\duration;
 use local_datacurso_heatmap\local\percent;
 
 /**
@@ -157,7 +158,7 @@ final class compare_export {
         if (!$known) {
             return cell::nodata(export_header::nodata_text());
         }
-        return cell::number($text, $seconds / 86400.0, '[h]:mm:ss');
+        return cell::number($text, $seconds / 86400.0, duration::excel_format());
     }
 
     /**
@@ -182,8 +183,8 @@ final class compare_export {
             cell::number(percent::format($afterreach), $afterreach / 100.0, percent::excel_format()),
             cell::number((string) ($row['beforeviews'] ?? 0), (float) ($row['beforeviews'] ?? 0)),
             cell::number((string) ($row['afterviews'] ?? 0), (float) ($row['afterviews'] ?? 0)),
-            self::time_cell(!empty($row['beforetimeknown']), (string) ($row['beforeseconds'] ?? ''), $beforeseconds),
-            self::time_cell(!empty($row['aftertimeknown']), (string) ($row['afterseconds'] ?? ''), $afterseconds),
+            self::time_cell(!empty($row['beforetimeknown']), (string) ($row['beforetime'] ?? ''), $beforeseconds),
+            self::time_cell(!empty($row['aftertimeknown']), (string) ($row['aftertime'] ?? ''), $afterseconds),
             cell::delta((string) ($row['deltadisplay'] ?? ''), $delta, $positive),
         ];
     }

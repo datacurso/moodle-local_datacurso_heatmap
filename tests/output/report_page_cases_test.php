@@ -366,15 +366,32 @@ final class report_page_cases_test extends \advanced_testcase {
             ],
         ]];
         $row = (new report_page($course, 'alcance', 'all', 0, $this->base_extra()))->compare_context($raw)['rows'][0];
-        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $row['beforeseconds']);
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $row['beforetime']);
         $this->assertFalse($row['beforetimeknown']);
         $this->assertTrue($row['aftertimeknown']);
-        $this->assertSame(report::format_duration(60), $row['afterseconds']);
+        $this->assertSame(\local_datacurso_heatmap\local\duration::short(60), $row['aftertime']);
 
         $cells = \local_datacurso_heatmap\local\export\compare_export::row_cells($row);
         $this->assertTrue($cells[6]->nodata);
         $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $cells[6]->text);
         $this->assertFalse($cells[7]->nodata);
+    }
+
+    /**
+     * The download writes the average time like the screen ("4 min 30 s") and Excel shows its
+     * duration cell with the same units.
+     */
+    public function test_compare_download_time_cells_have_units(): void {
+        $row = [
+            'beforetimeknown' => true, 'aftertimeknown' => true,
+            'beforetime' => '4 min 30 s', 'aftertime' => '1 min',
+            'beforeavgseconds' => 270.0, 'afteravgseconds' => 60.0,
+        ];
+        $cells = \local_datacurso_heatmap\local\export\compare_export::row_cells($row);
+        $this->assertSame('4 min 30 s', $cells[6]->text);
+        $this->assertEqualsWithDelta(270 / 86400, $cells[6]->number, 0.000001);
+        $this->assertSame('[m]" min "ss" s"', $cells[6]->numformat);
+        $this->assertSame('1 min', $cells[7]->text);
     }
 
     /**
@@ -390,22 +407,23 @@ final class report_page_cases_test extends \advanced_testcase {
         $side = ['suppressed' => false, 'population' => 4, 'metrics' => []];
         $raw = ['before' => $side, 'after' => $side, 'rows' => [
             $cmid => [
-                'before' => ['reach' => 4, 'views' => 4, 'seconds' => 480, 'timereach' => 4],
+                'before' => ['reach' => 4, 'views' => 4, 'seconds' => 1080, 'timereach' => 4],
                 'after' => ['reach' => 4, 'views' => 4, 'seconds' => 240, 'timereach' => 4],
                 'deltareachpp' => 0.0,
             ],
         ]];
         $row = (new report_page($course, 'alcance', 'all', 0, $this->base_extra()))->compare_context($raw)['rows'][0];
-        $this->assertSame(report::format_duration(120), $row['beforeseconds']);
-        $this->assertSame(report::format_duration(60), $row['afterseconds']);
-        $this->assertSame(120.0, $row['beforeavgseconds']);
+        // Short form with its units: "4 min 30 s", never a bare number.
+        $this->assertSame('4 min 30 s', $row['beforetime']);
+        $this->assertSame('1 min', $row['aftertime']);
+        $this->assertSame(270.0, $row['beforeavgseconds']);
         $this->assertSame(60.0, $row['afteravgseconds']);
 
         // The table column and the download columns say it is an average per student.
         foreach (['en' => 'per student', 'es' => 'por estudiante'] as $lang => $phrase) {
             $string = [];
             include(__DIR__ . "/../../lang/$lang/local_datacurso_heatmap.php");
-            foreach (['compare:column:seconds', 'export:col:timebefore', 'export:col:timeafter'] as $key) {
+            foreach (['compare:column:timebefore', 'compare:column:timeafter', 'export:col:timebefore', 'export:col:timeafter'] as $key) {
                 $this->assertStringContainsString($phrase, $string[$key], "$lang $key");
             }
         }

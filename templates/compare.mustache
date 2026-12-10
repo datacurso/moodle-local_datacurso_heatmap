@@ -23,8 +23,8 @@
     activity: views, time and reach change between the current period and the comparison period.
     The table can be sorted by reach change, and clicking a row opens the activity detail panel.
     Screen readers keep the table semantics: the sort control is a button inside its column header,
-    the activity name is a button inside its row header, and every before/after pair is read with
-    its two periods; the pair is written in words ("from 5 to 12"), never with an arrow.
+    the activity name is a button inside its row header, and views and time have one column for
+    each period, so no cell holds a before and after pair.
     A period without data shows the welcome of an empty tab (empty_state) instead of the table.
     Invalid or overlapping ranges are rejected on the server and shown as an error message, both
     here and in the comparison range filter card.
@@ -49,12 +49,12 @@
             "kpi": {
                 "avgreachbefore": 40, "avgreachafter": 55,
                 "avgreachchange": {"deltadisplay": "from 40% to 55% (+15 points, +38%)", "deltaup": true, "deltadown": false},
-                "avgtimebefore": "2 mins", "avgtimeafter": "3 mins", "avgtimetext": "from 2 mins to 3 mins",
+                "avgtimebefore": "2 min", "avgtimeafter": "3 min", "avgtimetext": "from 2 min to 3 min",
                 "bigdropcount": 1
             },
             "rows": [
                 {"cmid": 7, "name": "Page 1", "sectionname": "Week 1", "hassectionname": true,
-                 "beforeviews": 5, "afterviews": 12, "beforeseconds": "1 min", "afterseconds": "3 mins",
+                 "beforeviews": 5, "afterviews": 12, "beforetime": "1 min", "aftertime": "3 min",
                  "beforereachpct": 40, "afterreachpct": 60, "deltareachpp": 20.5, "deltadirection": "up",
                  "deltaup": true, "deltadown": false, "deltadisplay": "from 40% to 60% (+20 points, +50%)",
                  "changestatus": "up", "changebadge": "up 20 points", "changeup": true, "changedown": false,
@@ -128,8 +128,10 @@
                             <tr role="row">
                                 <th scope="col" role="columnheader">{{#str}}compare:column:activity, local_datacurso_heatmap{{/str}}</th>
                                 <th scope="col" role="columnheader">{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}</th>
-                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:viewsbefore, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:viewsafter, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:timebefore, local_datacurso_heatmap{{/str}}</th>
+                                <th scope="col" role="columnheader" class="local-datacurso-heatmap-num">{{#str}}compare:column:timeafter, local_datacurso_heatmap{{/str}}</th>
                                 <th scope="col" role="columnheader" class="local-datacurso-heatmap-num" aria-sort="{{compare.sortdirection}}" data-region="compare-sort-column">
                                     <button type="button" class="btn btn-link p-0 local-datacurso-heatmap-sort-button" data-region="compare-sort-header">{{!
                                         }}{{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}{{!
@@ -147,14 +149,10 @@
                                         <button type="button" class="btn btn-link p-0 local-datacurso-heatmap-compare-open" data-action="compare-open-activity">{{name}}</button>
                                     </th>
                                     <td role="cell" class="local-datacurso-heatmap-compare-section" data-label="{{#str}}compare:column:section, local_datacurso_heatmap{{/str}}">{{#hassectionname}}{{sectionname}}{{/hassectionname}}</td>
-                                    <td role="cell" class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:views, local_datacurso_heatmap{{/str}}">{{!
-                                        }}<span class="sr-only visually-hidden">{{#str}}compare:srpair, local_datacurso_heatmap, {"before": {{#quote}}{{beforeviews}}{{/quote}}, "after": {{#quote}}{{afterviews}}{{/quote}}}{{/str}}</span>{{!
-                                        }}<span aria-hidden="true">{{#str}}export:story:fromto, local_datacurso_heatmap, {"before": {{#quote}}{{beforeviews}}{{/quote}}, "after": {{#quote}}{{afterviews}}{{/quote}}}{{/str}}</span>{{!
-                                    }}</td>
-                                    <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:seconds, local_datacurso_heatmap{{/str}}">{{!
-                                        }}<span class="sr-only visually-hidden">{{#str}}compare:srpair, local_datacurso_heatmap, {"before": {{#quote}}{{beforeseconds}}{{/quote}}, "after": {{#quote}}{{afterseconds}}{{/quote}}}{{/str}}</span>{{!
-                                        }}<span aria-hidden="true">{{#str}}export:story:fromto, local_datacurso_heatmap, {"before": {{#quote}}{{beforeseconds}}{{/quote}}, "after": {{#quote}}{{afterseconds}}{{/quote}}}{{/str}}</span>{{!
-                                    }}</td>
+                                    <td role="cell" class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:viewsbefore, local_datacurso_heatmap{{/str}}">{{beforeviews}}</td>
+                                    <td role="cell" class="local-datacurso-heatmap-num" data-label="{{#str}}compare:column:viewsafter, local_datacurso_heatmap{{/str}}">{{afterviews}}</td>
+                                    <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:timebefore, local_datacurso_heatmap{{/str}}"><span class="local-datacurso-heatmap-compare-value">{{beforetime}}</span></td>
+                                    <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-time" data-label="{{#str}}compare:column:timeafter, local_datacurso_heatmap{{/str}}"><span class="local-datacurso-heatmap-compare-value">{{aftertime}}</span></td>
                                     <td role="cell" class="local-datacurso-heatmap-num local-datacurso-heatmap-compare-change {{#deltaup}}text-success{{/deltaup}}{{#deltadown}}text-danger{{/deltadown}}"
                                         data-label="{{#str}}compare:column:reachdelta, local_datacurso_heatmap{{/str}}">
                                         {{deltadisplay}}

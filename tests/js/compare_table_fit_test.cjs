@@ -34,12 +34,14 @@ function ruleBody(selector) {
     return '';
 }
 
-test('the time cell renders each value in its own span', () => {
-    const cell = mustache.match(/<td[^>]*compare:column:seconds[^>]*>([\s\S]*?)<\/td>/);
-    assert.ok(cell, 'time cell found');
-    assert.match(cell[0], /local-datacurso-heatmap-compare-time/);
-    const values = cell[1].match(/class="local-datacurso-heatmap-compare-value"/g) || [];
-    assert.equal(values.length, 2, 'before and after values each in their own span');
+test('the two time columns render one value each', () => {
+    for (const column of ['timebefore', 'timeafter']) {
+        const cell = mustache.match(new RegExp(`<td[^>]*compare:column:${column}[^>]*>([\\s\\S]*?)</td>`));
+        assert.ok(cell, `${column} cell found`);
+        assert.match(cell[0], /local-datacurso-heatmap-compare-time/);
+        const values = cell[1].match(/class="local-datacurso-heatmap-compare-value"/g) || [];
+        assert.equal(values.length, 1, 'one value in its own span');
+    }
 });
 
 test('the time column wraps between values, never inside one', () => {
