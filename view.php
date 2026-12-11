@@ -194,9 +194,8 @@ foreach ([$map, $cal, $cmp, $fnd] as $tab) {
         $tabname === 'calendar',
         filters_context::range_bounds($tab['dates']['to'], $tab['maxdays']),
         $privacynote,
-        // Report-export: the "Descargar" card is disabled while this tab is pending or not
-        // accessible. The map's own pending state is only known inside
-        // report_page::map_context(), which finalises mapfilters.exportdisabled.
+        // Download card disabled while this tab is pending or not accessible (the map's own
+        // pending state is finalised in report_page::map_context()).
         $noaccess || $pendingbytab[$tabname] !== null
     );
     $filters[$tabname]['noaccess'] = $noaccess;
@@ -246,7 +245,6 @@ $template = [
     'cmppending' => $cmpdata['pending'],
     // The compare tab says why there is no comparison (invalid or overlapping custom range).
     'cmperror' => $cmpdata['raw']['error'],
-    // The parameters the Before / after table (a Report Builder system report) rebuilds its rows from.
     'cmpreportparams' => compare_activities::parameters($state),
     'mapreportparams' => course_activities::parameters($state),
     'fndpending' => $fnddata['pending'],
