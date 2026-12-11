@@ -119,6 +119,8 @@ final class compare_row extends base {
             ->add_field("{$t}.deltareachpp")
             ->add_field("{$t}.changetext")
             ->add_field("{$t}.changestatus")
+            // The tie-break must be a field of the column: Moodle 5.1 sorts the wrapped query by the column aliases.
+            ->add_field("{$t}.cmid")
             ->set_is_sortable(true, ["{$t}.deltareachpp", "{$t}.cmid"])
             ->add_callback(fn($value, \stdClass $row): string => $this->change_cell($row));
         foreach (['viewsbefore' => 'compare:column:viewsbefore', 'viewsafter' => 'compare:column:viewsafter'] as $name => $title) {

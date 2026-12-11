@@ -265,6 +265,25 @@ final class compare_activities_test extends \advanced_testcase {
     }
 
     /**
+     * The capability alone is not enough: like the report page, the table needs access to the course.
+     */
+    public function test_can_view_needs_access_to_the_course(): void {
+        [$course] = $this->three_pages();
+        $parameters = $this->parameters($course);
+        $report = $this->create_course_report(compare_activities::class, $course, $parameters);
+        $roleid = $this->getDataGenerator()->create_role();
+        $categorycontext = \context_coursecat::instance((int) $course->category);
+        assign_capability('local/datacurso_heatmap:viewreport', CAP_ALLOW, $roleid, $categorycontext->id);
+        $user = $this->getDataGenerator()->create_user();
+        role_assign($roleid, $user->id, $categorycontext->id);
+        $this->setUser($user);
+        $this->assertTrue(has_capability('local/datacurso_heatmap:viewreport', \context_course::instance((int) $course->id)));
+
+        $this->expectException(\core_reportbuilder\exception\report_access_exception::class);
+        $report->require_can_view();
+    }
+
+    /**
      * A teacher with separate groups who belongs to none fetches nothing.
      */
     public function test_a_viewer_in_no_group_sees_no_rows(): void {

@@ -85,7 +85,8 @@ final class compare_activities extends system_report {
     }
 
     /**
-     * Only with the report on for the course and the capability to read it.
+     * Only with the report on for the course, access to the course (like the report page) and the
+     * capability to read it.
      *
      * @return bool
      */
@@ -93,6 +94,7 @@ final class compare_activities extends system_report {
         $course = $this->course();
         return $course !== null
             && availability::is_enabled((int) $course->id, (int) $course->category)
+            && can_access_course($course)
             && has_capability('local/datacurso_heatmap:viewreport', \context_course::instance((int) $course->id));
     }
 

@@ -236,7 +236,8 @@ final class daily_merge_test extends \advanced_testcase {
 
         $this->assertSame($onereads, $reads);
         $this->assertLessThanOrEqual(3, $reads);
-        $this->assertSame(["$courseid|0|0|1|$day", "$courseid|0|0|600|$day"], array_keys($existing));
+        // A map: the database decides the order of its keys.
+        $this->assertEqualsCanonicalizing(["$courseid|0|0|1|$day", "$courseid|0|0|600|$day"], array_keys($existing));
         $this->assertSame([], daily_merge::existing_rows([]));
     }
 
