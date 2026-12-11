@@ -277,7 +277,7 @@ final class exporter_test extends \advanced_testcase {
     }
 
     /**
-     * A course without activity data tells its map as a single "no data" sentence.
+     * A course without students tells its map as a single "no students" sentence.
      */
     public function test_map_story_of_a_course_without_data_is_the_empty_state(): void {
         [$course, $renderer] = $this->course_and_renderer();
@@ -286,7 +286,10 @@ final class exporter_test extends \advanced_testcase {
         $document = exporter::build($state, 'map', $this->report_page_for($course, $state, 'map'), $renderer);
 
         $this->assertTrue($document->story->is_empty_state());
-        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $document->story->overview[0]->text);
+        $this->assertSame(
+            get_string('story:empty:nostudents', 'local_datacurso_heatmap'),
+            $document->story->overview[0]->text
+        );
     }
 
     /**
