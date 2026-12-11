@@ -16,6 +16,8 @@
 
 namespace local_datacurso_heatmap\local\export;
 
+use local_datacurso_heatmap\local\population;
+use local_datacurso_heatmap\local\report;
 use local_datacurso_heatmap\local\snapshot;
 use local_datacurso_heatmap\local\view_state;
 use local_datacurso_heatmap\output\report_page;
@@ -37,7 +39,9 @@ use local_datacurso_heatmap\output\report_page;
 final class exporter_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
-        snapshot::reset_request_state();
+        // Plain statics survive resetAfterTest() and course ids repeat across tests: start clean.
+        report::reset_request_cache();
+        population::reset_cache();
     }
 
     /**
