@@ -154,11 +154,14 @@ final class report_page_builders_test extends \advanced_testcase {
         $this->assertSame(['prefix' => 'fnd'], $full['fndfilters']);
         $this->assertSame('2026-01-01', $full['from']);
         $this->assertIsArray($full['summary']);
+        // The "View as table" switch is only added by the page; without report parameters it stays off.
+        $this->assertFalse($full['hasmaptable']);
+        $this->assertSame('', $full['maptablehtml']);
 
         $expectedkeys = array_unique(array_merge(
             array_keys($map),
             array_keys($findings),
-            ['summary', 'calendar', 'calendarview', 'compare', 'hascompare'],
+            ['summary', 'calendar', 'calendarview', 'compare', 'hascompare', 'hasmaptable', 'maptablehtml'],
             array_keys($freshness),
             ['start', 'end', 'from', 'to', 'mapfilters', 'cmpfilters', 'fndfilters']
         ));

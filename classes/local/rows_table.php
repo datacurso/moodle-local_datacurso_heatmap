@@ -51,9 +51,7 @@ final class rows_table {
         global $DB;
         $dbman = $DB->get_manager();
         $table = new \xmldb_table($name);
-        if ($dbman->table_exists($table)) {
-            $dbman->drop_table($table);
-        }
+        self::discard($dbman, $table);
         $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
         foreach ($fields as $field => $type) {
             match ($type) {
@@ -90,14 +88,33 @@ final class rows_table {
     public static function drop(string $name): void {
         global $DB;
         try {
-            $dbman = $DB->get_manager();
-            $table = new \xmldb_table($name);
-            if ($dbman->table_exists($table)) {
-                $dbman->drop_table($table);
-            }
+            self::discard($DB->get_manager(), new \xmldb_table($name));
         } catch (\Throwable $exception) {
             // The connection may already be closed at shutdown: Moodle drops temporary tables then.
             debugging($exception->getMessage(), DEBUG_DEVELOPER);
+        }
+    }
+
+    /**
+     * Drop the table Moodle lists as a temporary table, even when the database already lost it.
+     *
+     * PostgreSQL drops a temporary table when the transaction that created it is rolled back, while
+     * Moodle still lists it. Moodle only takes a table off its list after a drop that worked, so when
+     * the drop fails because the table is already gone, it is taken off the list here.
+     *
+     * @param \database_manager $dbman Database manager.
+     * @param \xmldb_table $table Table.
+     * @return void
+     */
+    private static function discard(\database_manager $dbman, \xmldb_table $table): void {
+        if (!$dbman->table_exists($table)) {
+            return;
+        }
+        try {
+            $dbman->drop_table($table);
+        } catch (\ddl_change_structure_exception $exception) {
+            // Already gone from the database: forget it, so it can be created again.
+            $dbman->generator->cleanup_after_drop($table);
         }
     }
 }
