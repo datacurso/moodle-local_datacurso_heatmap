@@ -701,9 +701,11 @@ final class report {
      *      Shape: array{start:int,end:int}.
      * @param int $groupid Requested group ID; 0 = whole course.
      * @param string $cohort One of 'all', 'high', 'risk'.
-     * @return array{before: array, after: array, rows: array, beforeempty: bool, afterempty: bool}
+     * @return array{before: array, after: array, rows: array, beforeempty: bool, afterempty: bool,
+     *      ranges: array{before: array, after: array}}
      *      `beforeempty` / `afterempty` say a period has no students or no activity figures: its deltas
      *      would only be growth from (or a fall to) 0 %, so callers must not present them.
+     *      `ranges` are the two periods as asked, so a message can name their dates.
      */
     public static function compare(
         \stdClass $course,
@@ -741,6 +743,7 @@ final class report {
             'rows' => $rows,
             'beforeempty' => self::period_empty($before),
             'afterempty' => self::period_empty($after),
+            'ranges' => ['before' => $rangea, 'after' => $rangeb],
         ];
     }
 

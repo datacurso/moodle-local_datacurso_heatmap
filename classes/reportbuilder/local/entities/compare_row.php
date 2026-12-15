@@ -30,8 +30,9 @@ use local_datacurso_heatmap\local\percent;
  * average time per student), the change in points and what it means.
  *
  * The figures come from {@see compare_rows}' temporary table, already at the report's minimum
- * group size, so every column sorts. A time nobody measured is empty in the table and reads
- * "No data" here, never "0 min". While the table is downloaded the cells are plain text.
+ * group size, so every column sorts. A time nobody measured, and every figure of a period without
+ * data, is empty in the table and reads "No data" here, never "0 min" or "0%". While the table is
+ * downloaded the cells are plain text.
  *
  * @package local_datacurso_heatmap
  * @copyright 2026 DataCurso
@@ -113,7 +114,8 @@ final class compare_row extends base {
         foreach (['reachbefore' => 'compare:column:reachbefore', 'reachafter' => 'compare:column:reachafter'] as $name => $title) {
             $columns[] = $make($name, $title, column::TYPE_INTEGER)
                 ->add_field("{$t}.{$name}")
-                ->add_callback(static fn($value): string => percent::format((float) $value));
+                ->add_callback(static fn($value): string => $value === null
+                    ? get_string('nodata', self::COMPONENT) : percent::format((float) $value));
         }
         $columns[] = $make('change', 'change:column:change', column::TYPE_FLOAT)
             ->add_field("{$t}.deltareachpp")
@@ -126,7 +128,8 @@ final class compare_row extends base {
         foreach (['viewsbefore' => 'compare:column:viewsbefore', 'viewsafter' => 'compare:column:viewsafter'] as $name => $title) {
             $columns[] = $make($name, $title, column::TYPE_INTEGER)
                 ->add_field("{$t}.{$name}")
-                ->add_callback(static fn($value): string => (string) (int) $value);
+                ->add_callback(static fn($value): string => $value === null
+                    ? get_string('nodata', self::COMPONENT) : (string) (int) $value);
         }
         foreach (['timebefore' => 'compare:column:timebefore', 'timeafter' => 'compare:column:timeafter'] as $name => $title) {
             $columns[] = $make($name, $title, column::TYPE_INTEGER)

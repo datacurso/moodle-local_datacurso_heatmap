@@ -245,6 +245,114 @@ final class report_page_empty_state_test extends \advanced_testcase {
     }
 
     /**
+     * A comparison with data in one period only.
+     *
+     * @param bool $emptybefore Whether the earlier period is the empty one.
+     * @param int $cmid Activity with data in the other period.
+     * @return array
+     */
+    private function one_sided_compare(bool $emptybefore, int $cmid): array {
+        $empty = ['population' => 6, 'suppressed' => false, 'metrics' => []];
+        $full = ['population' => 6, 'suppressed' => false, 'metrics' => [$cmid => ['reach' => 3]]];
+        $figures = ['reach' => 3, 'views' => 7, 'seconds' => 120, 'timereach' => 2];
+        $row = $emptybefore
+            ? ['before' => null, 'after' => $figures, 'deltaviews' => 7, 'deltaseconds' => 120.0, 'deltareachpp' => 50.0]
+            : ['before' => $figures, 'after' => null, 'deltaviews' => -7, 'deltaseconds' => -120.0, 'deltareachpp' => -50.0];
+        return [
+            'before' => $emptybefore ? $empty : $full, 'after' => $emptybefore ? $full : $empty,
+            'rows' => [$cmid => $row], 'beforeempty' => $emptybefore, 'afterempty' => !$emptybefore,
+            'ranges' => [
+                'before' => ['start' => gmmktime(0, 0, 0, 10, 17, 2026), 'end' => gmmktime(0, 0, 0, 11, 16, 2026)],
+                'after' => ['start' => gmmktime(0, 0, 0, 11, 16, 2026), 'end' => gmmktime(0, 0, 0, 12, 16, 2026)],
+            ],
+        ];
+    }
+
+    /**
+     * Only the earlier period is empty: the table keeps the figures of the later one, the empty side
+     * reads "No data", no change is computed, and a notice names the period with its dates.
+     */
+    public function test_an_empty_earlier_period_keeps_the_later_figures_without_change(): void {
+        $this->setTimezone('UTC');
+        $course = $this->course(6);
+        $cmid = (int) get_fast_modinfo($course)->get_cms()[array_key_first(get_fast_modinfo($course)->get_cms())]->id;
+        $page = new report_page($course, 'alcance', 'all', 0, $this->extra());
+
+        $compare = $page->compare_context($this->one_sided_compare(true, $cmid));
+
+        $this->assertNull($compare['emptystate'], 'no welcome screen while one period has data');
+        $this->assertTrue($compare['hastable']);
+        $this->assertCount(1, $compare['partialrows']);
+        $this->assertSame([], $compare['rows'], 'downloads keep their own rule');
+        $this->assertNull($compare['kpi'], 'no KPI change from an empty period');
+        $row = $compare['partialrows'][0];
+        $this->assertNull($row['beforereachpct']);
+        $this->assertNull($row['beforeviews']);
+        $this->assertFalse($row['beforetimeknown']);
+        $this->assertSame(50, $row['afterreachpct']);
+        $this->assertSame(7, $row['afterviews']);
+        $this->assertNull($row['deltareachpp']);
+        $this->assertSame('nodata', $row['changestatus']);
+        $this->assertSame(get_string('nodata', 'local_datacurso_heatmap'), $row['changebadge']);
+        $this->assertFalse($row['changeup']);
+        $this->assertFalse($row['changedown']);
+        $this->assertSame(
+            'The earlier period (17 Oct – 15 Nov) has no activity. Choose other dates to compare.',
+            $compare['emptynotice']
+        );
+
+        $compare['tablehtml'] = '<div data-test="the-table"></div>';
+        $html = $this->html('compare', ['hascompare' => true, 'compare' => $compare]);
+        $this->assertStringContainsString('data-region="compare-empty-note"', $html);
+        $this->assertStringContainsString('Choose other dates to compare.', $html);
+        $this->assertStringContainsString('data-test="the-table"', $html);
+        $this->assertStringNotContainsString('data-region="empty-state"', $html);
+        $this->assertStringNotContainsString('data-region="compare-kpis"', $html);
+    }
+
+    /**
+     * The mirror image: only the later period is empty.
+     */
+    public function test_an_empty_later_period_keeps_the_earlier_figures_without_change(): void {
+        $this->setTimezone('UTC');
+        $course = $this->course(6);
+        $cmid = (int) get_fast_modinfo($course)->get_cms()[array_key_first(get_fast_modinfo($course)->get_cms())]->id;
+        $page = new report_page($course, 'alcance', 'all', 0, $this->extra());
+
+        $compare = $page->compare_context($this->one_sided_compare(false, $cmid));
+
+        $this->assertTrue($compare['hastable']);
+        $row = $compare['partialrows'][0];
+        $this->assertSame(50, $row['beforereachpct']);
+        $this->assertNull($row['afterreachpct']);
+        $this->assertNull($row['afterviews']);
+        $this->assertNull($row['deltareachpp']);
+        $this->assertSame('nodata', $row['changestatus']);
+        $this->assertSame(
+            'The later period (16 Nov – 15 Dec) has no activity. Choose other dates to compare.',
+            $compare['emptynotice']
+        );
+    }
+
+    /**
+     * Both periods empty: the cause reaches the template and the welcome replaces everything; no notice
+     * and no table.
+     */
+    public function test_both_periods_empty_show_only_the_welcome(): void {
+        $course = $this->course(6);
+        $page = new report_page($course, 'alcance', 'all', 0, $this->extra(['cmpemptycause' => cause::NOACTIVITY]));
+        $side = ['population' => 6, 'suppressed' => false, 'metrics' => []];
+        $compare = $page->compare_context(
+            ['before' => $side, 'after' => $side, 'rows' => [], 'beforeempty' => true, 'afterempty' => true]
+        );
+        $this->assertFalse($compare['hastable']);
+        $this->assertSame('', $compare['emptynotice']);
+        $html = $this->html('compare', ['hascompare' => true, 'compare' => $compare]);
+        $this->assertStringContainsString('data-region="empty-state"', $html);
+        $this->assertStringNotContainsString('compare-empty-note', $html);
+    }
+
+    /**
      * The institutional view with too little data gets the welcome with the cause read off its courses.
      */
     public function test_institutional_view_with_too_little_data(): void {
