@@ -299,8 +299,8 @@ The examples below use a demo course, *Heatmap analysis course*, with 40 demo st
 
 3. The report opens on the **Summary** view. It has six areas:
    - (1) The side menu with the five views: **Summary**, **Course map**, **Activity per hour**, **Before / after** and **Findings**. On a narrow screen, such as a phone, it is a **View** list above the content.
-   - (2) The title of the view with its buttons: **Download**, which opens a menu with **PDF** and **Excel** (on the map the menu also has the **Course story**), and, when the AI analysis is offered, **Ask Jedomi**. The Summary has no **Download** button.
-   - (3) One line with the **Filters** of the view, closed, with the filters applied written on it, and the data age with **Refresh now** at its right. Click **Filters** to open the panel.
+   - (2) The title row of the view: the title on the left and, on the right, the data age with **Refresh now**, then **Download**, which opens a menu with **PDF** and **Excel** (on the map the menu also has the **Course story**), and, when the AI analysis is offered, **Ask Jedomi**. The Summary has no **Download** button. On a phone they stack under the title.
+   - (3) The **Filters** of the view at the full width, closed, with the filters applied written on it. Click **Filters** to open the panel.
    - (4) Five figures of the course, each with a small weekly trend.
    - (5) **Quick read**, one sentence that sums up the period.
    - (6) The charts of the course. See [Summary](#summary).
@@ -324,7 +324,7 @@ Each view keeps its own filters, so changing one view does not change the others
 3. **Grade level** (3): **All participants**, **High grades** or **At risk** (see [Grade levels tab](#grade-levels-tab)). Unavailable when the course has no course total. Not offered in the Summary or in Activity per hour.
 4. **Metric** (4), course map only: what the colours mean.
 
-The Summary uses only **Period** and **Group**. The data age and **Refresh now** are on the same line as **Filters**.
+The Summary uses only **Period** and **Group**. The data age and **Refresh now** are in the title row.
 
 ![Report filters](__docs/images/report-filters.png)
 
@@ -465,6 +465,7 @@ The tab has two views, chosen with the **Typical week** and **By date** buttons 
 2. In **Compare with** (2), keep **Previous period** (the period of the same length right before) or choose **Custom** and set the comparison dates. The two periods must not overlap. A line under the filters says which two periods are being compared, for example "Comparing 11 November – 10 December with 12 October – 10 November."
 3. The cards at the top (3) show the average reach change, the average time per student ("from 2 min to 3 min") and how many activities dropped 20 points or more.
 4. The table (4) is a Report Builder table with one row per activity, opened with the biggest drop first and showing 25 rows per page. Its columns are **Activity**, **Section**, **Reach before**, **Reach after**, **Reach change**, **Views before**, **Views after**, **Average time per student (before)**, **Average time per student (after)** and **What it means**. Times are written with units, for example "4 min 30 s". The change is in points and in words ("up 20 points", "down 10 points", "no change"). **What it means** is a short sentence, for example "Many fewer students entered; check whether it is still visible or useful". A note under the cards explains how the change is read, and it is shown only when both periods have at least the minimum group size of students. Click any column header to sort, use the **Filters** button above the table to look for an activity or a section, and use the page numbers under it. The download keeps the table's default order (the biggest drop first), not the order you picked on screen. Click a row to open the activity's detail panel. A change of less than 3 points counts as no change. A figure nobody measured says **No data**, never a lone dash.
+5. When only one of the two periods has no activity (for example the previous 30 days of a course in its first two months), a notice names that period and its dates, the cards are hidden and the table shows the figures of the other period with **No data** in the empty period's columns and in the change. The welcome with the example drawing appears only when both periods are empty.
 
 ![Before / after](__docs/images/report-before-after.png)
 

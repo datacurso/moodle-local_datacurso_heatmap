@@ -289,8 +289,8 @@ Los ejemplos usan un curso de demostración, *Heatmap analysis course*, con 40 e
 
 3. El reporte abre en la vista **Resumen**. Tiene seis zonas:
    - (1) El menú lateral con las cinco vistas: **Resumen**, **Mapa del curso**, **Actividad por hora**, **Antes / después** y **Hallazgos**. En una pantalla angosta, como la de un celular, es una lista **Vista** arriba del contenido.
-   - (2) El título de la vista con sus botones: **Descargar**, que abre un menú con **PDF** y **Excel** (en el mapa el menú incluye también la **Historia del curso**) y, cuando se ofrece el análisis con IA, **Preguntar a Jedomi**. El Resumen no tiene botón **Descargar**.
-   - (3) Una línea con los **Filtros** de la vista, cerrados, con los filtros aplicados escritos en ella, y a su derecha la antigüedad de los datos con **Actualizar ahora**. Haga clic en **Filtros** para abrir el panel.
+   - (2) La fila del título de la vista: el título a la izquierda y, a la derecha, la antigüedad de los datos con **Actualizar ahora**, luego **Descargar**, que abre un menú con **PDF** y **Excel** (en el mapa el menú incluye también la **Historia del curso**) y, cuando se ofrece el análisis con IA, **Preguntar a Jedomi**. El Resumen no tiene botón **Descargar**. En un teléfono se apilan debajo del título.
+   - (3) Los **Filtros** de la vista a todo el ancho, cerrados, con los filtros aplicados escritos en ellos. Haga clic en **Filtros** para abrir el panel.
    - (4) Cinco cifras del curso, cada una con una pequeña tendencia semanal.
    - (5) **Lectura rápida**, una frase que resume el período.
    - (6) Los gráficos del curso. Vea [Resumen](#resumen).
@@ -314,7 +314,7 @@ Cada vista guarda sus propios filtros, así que cambiar una no cambia las demás
 3. **Nivel de calificación** (3): **Todos los participantes**, **Notas altas** o **En riesgo** (vea [Pestaña Niveles de calificación](#pestaña-niveles-de-calificación)). No está disponible si el curso no tiene total del curso. No aparece en el Resumen ni en Actividad por hora.
 4. **Métrica** (4), solo en el mapa: qué significan los colores.
 
-El Resumen usa solo **Período** y **Grupo**. La antigüedad de los datos y **Actualizar ahora** están en la misma línea que **Filtros**.
+El Resumen usa solo **Período** y **Grupo**. La antigüedad de los datos y **Actualizar ahora** están en la fila del título.
 
 ![Filtros del reporte](__docs/images/report-filters-es.png)
 
@@ -455,6 +455,7 @@ La pestaña tiene dos vistas, que se eligen con los botones **Semana tipo** y **
 2. En **Comparar con** (2), deje **Período anterior** (el de igual duración inmediatamente antes) o elija **Personalizado** y defina las fechas de comparación. Los dos períodos no pueden superponerse. Una línea debajo de los filtros dice qué dos períodos se comparan, por ejemplo "Comparando 11 de noviembre – 10 de diciembre con 12 de octubre – 10 de noviembre."
 3. Las tarjetas de arriba (3) muestran el cambio promedio de alcance, el tiempo promedio por estudiante ("de 2 min a 3 min") y cuántas actividades bajaron 20 puntos o más.
 4. La tabla (4) es una tabla de Report Builder con una fila por actividad, que se abre con la mayor caída primero y muestra 25 filas por página. Sus columnas son **Actividad**, **Sección**, **Alcance antes**, **Alcance después**, **Cambio de alcance**, **Vistas antes**, **Vistas después**, **Tiempo promedio por estudiante (antes)**, **Tiempo promedio por estudiante (después)** y **Qué significa**. Los tiempos se escriben con unidades, por ejemplo "4 min 30 s". El cambio va en puntos y con palabras ("sube 20 puntos", "baja 10 puntos", "sin cambio"). **Qué significa** es una frase corta, por ejemplo "Entraron muchos menos estudiantes; revise si todavía es visible o útil". Una nota debajo de las tarjetas explica cómo se lee el cambio, y solo se muestra cuando los dos períodos tienen al menos el tamaño mínimo de grupo de estudiantes. Haga clic en cualquier encabezado para ordenar, use el botón **Filtros** sobre la tabla para buscar una actividad o una sección y use los números de página debajo. La descarga conserva el orden por defecto de la tabla (la mayor caída primero), no el que eligió en pantalla. Haga clic en una fila para abrir el panel de detalle de la actividad. Un cambio de menos de 3 puntos cuenta como sin cambio. Una cifra que nadie midió dice **Sin datos**, nunca una raya sola.
+5. Cuando solo uno de los dos períodos no tiene actividad (por ejemplo, los 30 días anteriores de un curso en sus dos primeros meses), un aviso nombra ese período y sus fechas, las tarjetas se ocultan y la tabla muestra las cifras del otro período con **Sin datos** en las columnas del período vacío y en el cambio. La bienvenida con el dibujo de ejemplo aparece solo cuando los dos períodos están vacíos.
 
 ![Antes / después](__docs/images/report-before-after-es.png)
 
