@@ -44,6 +44,7 @@ final class no_text_symbols_test extends \advanced_testcase {
      * @dataProvider language_provider
      * @param string $lang Language folder.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('language_provider')]
     public function test_language_strings_have_no_symbols(string $lang): void {
         $string = [];
         include(__DIR__ . '/../lang/' . $lang . '/local_datacurso_heatmap.php');
