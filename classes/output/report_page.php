@@ -1333,8 +1333,9 @@ final class report_page implements \renderable, \templatable {
             );
         }
 
-        // The rows of a one-sided comparison feed the on-screen table only: the downloads and the story keep
-        // saying that a period has no data, so they never see these rows.
+        // The rows of a one-sided comparison go to 'partialrows', read only by the Report Builder table
+        // (classes/local/compare_rows.php) and so by its own download. The PDF/Excel exports and the story
+        // read 'rows' and keep saying that a period has no data.
         $partialrows = $onesided ? $rows : [];
         if ($onesided) {
             $rows = [];
