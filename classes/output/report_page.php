@@ -1329,7 +1329,8 @@ final class report_page implements \renderable, \templatable {
             // Largest drop first, ties by activity: the order the table opens in and the downloads keep.
             usort(
                 $rows,
-                fn(array $a, array $b): int => (($a['deltareachpp'] ?? 0.0) <=> ($b['deltareachpp'] ?? 0.0)) ?: $a['cmid'] <=> $b['cmid']
+                fn(array $a, array $b): int => (($a['deltareachpp'] ?? 0.0) <=> ($b['deltareachpp'] ?? 0.0))
+                    ?: $a['cmid'] <=> $b['cmid']
             );
         }
 
