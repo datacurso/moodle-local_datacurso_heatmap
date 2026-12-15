@@ -1,7 +1,7 @@
 /*
  * Task 3457: the plugin content above the data is three one-line strips: the view header (title and
  * subtitle on the left, downloads and Ask Jedomi on the right), the filters row (the folded filters
- * summary with the data age on its right) and one compact legend with a short count and an info block.
+ * summary at the full width; the data age is in the title row since task 3636) and one compact legend with a short count and an info block.
  *
  * Plain source-text assertions, like the other template tests of this plugin.
  *
@@ -50,20 +50,21 @@ test('strip 1: the view header keeps the title and subtitle on one inline block,
     assert.match(ruleBody('.local-datacurso-heatmap-viewheader'), /align-items:\s*center/);
 });
 
-test('strip 2: the data age leaves the header and sits on the right of the filters row', () => {
-    assert.doesNotMatch(header, /data-region="freshness"/);
+test('strip 2: the data age is in the title row and the filters row holds the panels at the full width', () => {
+    assert.doesNotMatch(header.replace(/\{\{!--?[\s\S]*?\}\}/g, ''), /data-region="freshness"/);
     assert.doesNotMatch(header, /data-region="refresh-button"/);
+    assert.match(header, /\{\{> local_datacurso_heatmap\/statusline\}\}/);
     const status = read('templates/statusline.mustache');
     for (const region of ['freshness', 'freshness-text', 'refresh-button', 'refresh-status', 'freshness-stale']) {
         assert.match(status, new RegExp(`data-region="${region}"`));
     }
     const row = report.indexOf('data-region="filters-row"');
-    assert.ok(row !== -1, 'a filters row wraps the panels and the data age');
+    assert.ok(row !== -1, 'a filters row wraps the panels');
     const rowEnd = report.indexOf('sidebar-legend');
     const inside = report.slice(row, rowEnd);
     assert.match(inside, /\{\{#mapfilters\}\}\{\{> local_datacurso_heatmap\/filterspanel\}\}/);
-    assert.match(inside, /\{\{> local_datacurso_heatmap\/statusline\}\}/);
-    assert.match(ruleBody('.local-datacurso-heatmap-filtersrow'), /display:\s*flex/);
+    assert.doesNotMatch(inside, /statusline/);
+    assert.match(ruleBody('.local-datacurso-heatmap-filtersrow-panels'), /width:\s*100%/);
 });
 
 test('strip 2: the background update notice is short inline text, not a line of its own', () => {

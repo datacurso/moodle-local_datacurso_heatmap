@@ -21,8 +21,9 @@
 
     Teacher report page. A narrow side menu lists the five views: summary, course map, activity per hour,
     before/after and findings (on narrow screens a "View" select replaces it). The content column
-    has the full remaining width: the active view's header (title, downloads, Ask Jedomi and data
-    age), its folding filters panel, the view itself and its legend. Each view keeps its own
+    has the full remaining width: the active view's header (title on the left; on the right the data
+    age with "Refresh now", then downloads and Ask Jedomi), its folding filters panel at the full
+    width, the view itself and its legend. Each view keeps its own
     filters.
 
     All panels are rendered on the server. amd/src/tabs.js switches the visible panel and keeps
@@ -123,7 +124,6 @@
                     {{#cmpfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/cmpfilters}}
                     {{#fndfilters}}{{> local_datacurso_heatmap/filterspanel}}{{/fndfilters}}
                 </div>
-                {{> local_datacurso_heatmap/statusline}}
             </div>
 
             {{! Strip 3: the legends above the views, so a long course map never pushes them out of sight. The map

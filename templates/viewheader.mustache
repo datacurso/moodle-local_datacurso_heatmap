@@ -20,9 +20,11 @@
     @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
     Header of the active view, at the top of the content column: the visible title of the view
-    and its short description, with the "Download" menu (the view and the course story) and
-    "Ask Jedomi" to its right. Below it, one line with the data age and "Refresh now", shared
-    by every view. One header is rendered per view and styles.css shows only the active one.
+    and its short description on the left; on the right, in one row, the data age with "Refresh now"
+    (statusline, shared by every view and rendered once), then the "Download" menu (the view and the
+    course story) and "Ask Jedomi". One header is rendered per view and styles.css shows only the
+    active one; it lets its title and actions take part in the flex row of the container, so the
+    single statusline lines up between them. On a phone the actions wrap under the title.
 
     mapfilters, cmpfilters, fndfilters and summaryask are at the root context, while the calendar filters are
     nested under calendar. See exportcard.mustache for how the buttons submit the view's filter
@@ -92,6 +94,8 @@
             {{#fndfilters}}{{> local_datacurso_heatmap/askjedomi}}{{/fndfilters}}
         </div>
     </div>
+    {{! One data age line for every view. styles.css orders it between the active title and its actions. }}
+    {{> local_datacurso_heatmap/statusline}}
     {{#logstorepartial}}
         <p class="alert alert-warning" role="status" data-region="status-section">{{#str}}health:warning:nologstore, local_datacurso_heatmap{{/str}}</p>
     {{/logstorepartial}}
