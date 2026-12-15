@@ -172,6 +172,54 @@ final class compare_activities_test extends \advanced_testcase {
     }
 
     /**
+     * Activity only in the later period: the earlier columns read "No data" and no change is given, so
+     * there is no fake rise from 0 %.
+     */
+    public function test_a_period_without_data_reads_no_data_and_has_no_change(): void {
+        [$course, $users, $cmids] = $this->course(4, 2);
+        $this->visit($course, $cmids[0], $users[0], 2, 60);
+        $this->visit($course, $cmids[0], $users[1], 3, 60);
+        $this->visit($course, $cmids[1], $users[0], 1, 30);
+        $parameters = $this->parameters($course);
+        $report = $this->create_course_report(compare_activities::class, $course, $parameters);
+
+        $result = $this->course_report_rows($report, $parameters);
+
+        $this->assertSame(2, $result['total']);
+        $nodata = get_string('nodata', 'local_datacurso_heatmap');
+        foreach ($result['rows'] as $row) {
+            foreach (['reachbefore', 'viewsbefore', 'timebefore'] as $column) {
+                $this->assertSame($nodata, $row[$column], $column);
+            }
+            $this->assertSame($nodata, strip_tags($row['change']));
+            $this->assertNotSame($nodata, $row['reachafter']);
+            $this->assertNotSame($nodata, $row['timeafter']);
+        }
+        $this->assertSame('50%', $result['rows'][0]['reachafter']);
+    }
+
+    /**
+     * The mirror image: activity only in the earlier period.
+     */
+    public function test_the_later_period_without_data_reads_no_data_too(): void {
+        [$course, $users, $cmids] = $this->course(4, 1);
+        $this->visit($course, $cmids[0], $users[0], 15, 60);
+        $parameters = $this->parameters($course);
+        $report = $this->create_course_report(compare_activities::class, $course, $parameters);
+
+        $result = $this->course_report_rows($report, $parameters);
+
+        $nodata = get_string('nodata', 'local_datacurso_heatmap');
+        $this->assertSame(1, $result['total']);
+        $row = $result['rows'][0];
+        $this->assertSame('25%', $row['reachbefore']);
+        foreach (['reachafter', 'viewsafter', 'timeafter'] as $column) {
+            $this->assertSame($nodata, $row[$column], $column);
+        }
+        $this->assertSame($nodata, strip_tags($row['change']));
+    }
+
+    /**
      * Whatever the column, the table can be sorted by it, and ties keep the activity order.
      */
     public function test_every_column_sorts_the_rows(): void {

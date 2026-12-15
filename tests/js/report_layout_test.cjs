@@ -123,11 +123,11 @@ test('each view has its own header with its visible title, downloads and Ask Jed
         assert.match(block, /local_datacurso_heatmap\/exportcard/);
         assert.match(block, /\{\{> local_datacurso_heatmap\/askjedomi\}\}/);
     }
-    // Task 3457: the data age moved to the right of the filters row (statusline.mustache).
+    // Task 3636: the data age is in the title row, rendered once by the headers (statusline.mustache).
     const status = readTemplate('statusline.mustache');
     assert.equal((status.match(/data-region="freshness"/g) || []).length, 1, 'one data age line for every view.');
     assert.match(status, /data-region="refresh-button"/);
-    assert.match(report, /\{\{> local_datacurso_heatmap\/statusline\}\}/);
+    assert.match(header, /\{\{> local_datacurso_heatmap\/statusline\}\}/);
 });
 
 test('the course story is no longer injected by the map header: every download menu has it', () => {

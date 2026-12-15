@@ -1219,33 +1219,50 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
 /* ==== End of filters row (task 3220) =================================================== */
 
 /*
- * View header (templates/viewheader.mustache): the title of the active view on the left, its
- * downloads, the course story (map) and Ask Jedomi on the right, wrapping under the title when
- * there is no room. Then one line with the data age and "Actualizar ahora".
+ * Title row (templates/viewheader.mustache, task 3636): the title of the active view on the left;
+ * on the right, in one row, the data age with "Refresh now", then the downloads and Ask Jedomi.
+ * The container is the flex row. The active header (the others are hidden below) gives up its own
+ * box with display: contents, so its title and actions are items of the container and the single
+ * statusline can sit between them by order. Below 768px the title takes a whole line and the
+ * rest wraps under it.
  */
-.local-datacurso-heatmap-viewheader {
+.local-datacurso-heatmap-viewheaders {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: .5rem 1.5rem;
+}
+
+.local-datacurso-heatmap-viewheader {
+    display: contents;
+    align-items: center;
 }
 
 /* Task 3457, strip 1: the title and its muted subtitle share one line (they wrap on a phone). */
 .local-datacurso-heatmap-viewheader-title {
     display: flex;
+    flex: 1 1 18rem;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 .75rem;
     min-width: 0;
+    order: 0;
 }
 
 /* Ask Jedomi lines up with the "Download" menu even when a note appears under it. */
 .local-datacurso-heatmap-viewheader-actions {
     display: flex;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: .5rem .75rem;
+    order: 2;
+}
+
+@media (max-width: 767.98px) {
+    .local-datacurso-heatmap-viewheader-title {
+        flex-basis: 100%;
+    }
 }
 
 /* The "could not open" alert of Ask Jedomi sits under the button and takes no room until it has
@@ -1287,29 +1304,27 @@ body:not(.jsenabled) .local-datacurso-heatmap-periodselect {
 }
 
 .local-datacurso-heatmap-viewheaders > .alert {
+    flex: 1 1 100%;
     margin: .5rem 0 0;
+    order: 3;
 }
 
-/* Task 3457, strip 2: the folded filters panel and, on its right, the data age ("Data from ... ·
-   Refresh now"). The panel takes the free width and its summary may shrink; below 768px the data
-   age wraps under the panel. */
+/* The folded filters panel takes the full width of the content column (task 3636); when it opens, its
+   fields spread across it (see the filters row block above). The data age is in the title row. */
 .local-datacurso-heatmap-filtersrow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: .25rem 1rem;
     margin: .5rem 0 0;
 }
 
 .local-datacurso-heatmap-filtersrow-panels {
-    flex: 1 1 24rem;
+    width: 100%;
     min-width: 0;
 }
 
+/* The data age, between the title and the actions of the title row. */
 .local-datacurso-heatmap-statusline {
     flex: 0 1 auto;
     margin: 0;
-    padding: .55rem 0;
+    order: 1;
 }
 
 /*

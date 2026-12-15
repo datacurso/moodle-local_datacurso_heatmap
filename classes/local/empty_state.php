@@ -83,23 +83,31 @@ final class empty_state {
     }
 
     /**
-     * The cause of an empty comparison: the first of its periods that has none.
+     * The cause of an empty comparison: set only when EVERY period has none.
+     *
+     * With data in any period the comparison still has something to show (that period's figures), so
+     * it is not empty and gets no welcome screen. When all periods are empty the cause of the first
+     * (earliest) one is returned; causes that depend on the population (no students, too few,
+     * privacy) are the same for every period, and the aggregation state is shared too, so the first
+     * is as informative as any.
      *
      * @param \stdClass $course Course record.
      * @param int $groupid Group id; 0 is the whole course.
      * @param array $periods Periods to look at.
      *      Shape: array<int,array{start:int,end:int}>.
      * @param bool $hidden Whether the report hides the selection under the minimum group size.
-     * @return ?string One of {@see self::CAUSES}, or null when every period has data.
+     * @return ?string One of {@see self::CAUSES}, or null when any period has data.
      */
     public static function for_periods(\stdClass $course, int $groupid, array $periods, bool $hidden = false): ?string {
+        $first = null;
         foreach ($periods as $period) {
             $cause = self::for_course($course, $groupid, (int) $period['start'], (int) $period['end'], $hidden);
-            if ($cause !== null) {
-                return $cause;
+            if ($cause === null) {
+                return null;
             }
+            $first ??= $cause;
         }
-        return null;
+        return $first;
     }
 
     /**

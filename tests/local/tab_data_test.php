@@ -317,14 +317,22 @@ final class tab_data_test extends \advanced_testcase {
     }
 
     /**
-     * The comparison names the cause when either period has no data, and nothing when both do.
+     * The comparison names a cause only when BOTH periods have no data: with data in either one the tab
+     * shows that period's figures instead of the welcome screen.
      */
     public function test_compare_names_the_empty_period(): void {
         [$course] = $this->course();
         state::set('lastrun', time());
         // Today has activity; the default comparison range is the period before it, which has none.
         $state = view_state::from_array($course, ['cmpfrom' => $this->day(-6), 'cmpto' => $this->day(0)]);
-        $this->assertSame(empty_state::NOACTIVITY, tab_data::load($state, 'compare', time())['emptycause']);
+        $this->assertNull(tab_data::load($state, 'compare', time())['emptycause']);
+
+        // Both ranges without activity: now the welcome screen applies.
+        $both = view_state::from_array($course, [
+            'cmpfrom' => $this->day(-30), 'cmpto' => $this->day(-20),
+            'cmpcomparepreset' => 'custom', 'comparefrom' => $this->day(-60), 'compareto' => $this->day(-40),
+        ]);
+        $this->assertSame(empty_state::NOACTIVITY, tab_data::load($both, 'compare', time())['emptycause']);
 
         // An invalid range is an error message of its own, not an empty state.
         $overlap = view_state::from_array($course, [

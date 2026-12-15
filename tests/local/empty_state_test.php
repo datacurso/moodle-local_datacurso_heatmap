@@ -209,18 +209,33 @@ final class empty_state_test extends \advanced_testcase {
     }
 
     /**
-     * Two compared periods: the first one without data names the cause.
+     * Two compared periods: the welcome screen is for a comparison with nothing at all, so the cause is
+     * only given when BOTH periods are empty; with data in either one the tab shows that period's figures.
      */
-    public function test_two_periods_report_the_first_one_that_is_empty(): void {
+    public function test_two_periods_are_empty_only_when_both_are(): void {
         $course = $this->course(6);
         $this->add_activity($course);
         $this->aggregation_ran();
         $now = time();
         $with = ['start' => $now - 3 * DAYSECS, 'end' => $now + DAYSECS];
         $without = ['start' => $now - 30 * DAYSECS, 'end' => $now - 20 * DAYSECS];
+        $without2 = ['start' => $now - 60 * DAYSECS, 'end' => $now - 40 * DAYSECS];
         $this->assertNull(empty_state::for_periods($course, 0, [$with, $with]));
-        $this->assertSame(empty_state::NOACTIVITY, empty_state::for_periods($course, 0, [$without, $with]));
-        $this->assertSame(empty_state::NOACTIVITY, empty_state::for_periods($course, 0, [$with, $without]));
+        $this->assertNull(empty_state::for_periods($course, 0, [$without, $with]), 'only the earlier one is empty');
+        $this->assertNull(empty_state::for_periods($course, 0, [$with, $without]), 'only the later one is empty');
+        $this->assertSame(empty_state::NOACTIVITY, empty_state::for_periods($course, 0, [$without2, $without]));
+    }
+
+    /**
+     * Both periods empty for a cause that does not depend on the period (no students): that cause.
+     */
+    public function test_two_empty_periods_keep_the_cause_of_the_earlier_one(): void {
+        $course = $this->course(0);
+        $this->aggregation_ran();
+        $now = time();
+        $earlier = ['start' => $now - 30 * DAYSECS, 'end' => $now - 20 * DAYSECS];
+        $later = ['start' => $now - 3 * DAYSECS, 'end' => $now + DAYSECS];
+        $this->assertSame(empty_state::NOSTUDENTS, empty_state::for_periods($course, 0, [$earlier, $later]));
     }
 
     /**

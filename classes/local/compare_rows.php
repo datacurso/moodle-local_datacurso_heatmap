@@ -70,16 +70,19 @@ final class compare_rows {
         $page = new report_page($course, 'alcance', (string) $tab['cohort'], (int) $tab['group']['groupid'], []);
         $context = $page->compare_context($data['raw']['compare']);
         $records = [];
-        foreach ($context['rows'] ?? [] as $row) {
+        // With one period empty the table lists the figures of the other, the empty side and the change
+        // without a value (null reads "No data").
+        $int = static fn(mixed $value): ?int => $value === null ? null : (int) $value;
+        foreach (($context['rows'] ?? []) ?: ($context['partialrows'] ?? []) as $row) {
             $records[] = [
                 'cmid' => (int) $row['cmid'],
                 'name' => rows_table::fit((string) $row['name']),
                 'sectionname' => rows_table::fit($row['sectionname'] ?? null),
-                'reachbefore' => (int) $row['beforereachpct'],
-                'reachafter' => (int) $row['afterreachpct'],
-                'deltareachpp' => (float) $row['deltareachpp'],
-                'viewsbefore' => (int) $row['beforeviews'],
-                'viewsafter' => (int) $row['afterviews'],
+                'reachbefore' => $int($row['beforereachpct']),
+                'reachafter' => $int($row['afterreachpct']),
+                'deltareachpp' => $row['deltareachpp'] === null ? null : (float) $row['deltareachpp'],
+                'viewsbefore' => $int($row['beforeviews']),
+                'viewsafter' => $int($row['afterviews']),
                 'timebefore' => $row['beforetimeknown'] ? (int) $row['beforeavgseconds'] : null,
                 'timeafter' => $row['aftertimeknown'] ? (int) $row['afteravgseconds'] : null,
                 'changestatus' => (string) $row['changestatus'],

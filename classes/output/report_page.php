@@ -185,7 +185,7 @@ final class report_page implements \renderable, \templatable {
         $context['calendar']['viewbydate'] = $bydate;
         $context['compare'] = $this->compare_context($this->extra['rawcompare'] ?? null);
         $context['hascompare'] = $context['compare'] !== null;
-        if (!empty($context['compare']['hasrows'])) {
+        if (!empty($context['compare']['hastable'])) {
             $context['compare']['tablehtml'] = $this->compare_table_html();
         }
 
@@ -1247,7 +1247,10 @@ final class report_page implements \renderable, \templatable {
         $emptybefore = !$suppressed && !empty($raw['beforeempty']);
         $emptyafter = !$suppressed && !empty($raw['afterempty']);
         $comparable = !$suppressed && !$emptybefore && !$emptyafter;
-        if ($comparable) {
+        // One period with data and the other without: the table still lists the figures of the one with
+        // data (the other side reads "No data" and has no change); both empty has nothing to list.
+        $onesided = !$suppressed && ($emptybefore xor $emptyafter);
+        if ($comparable || $onesided) {
             $modinfo = get_fast_modinfo($this->course);
             foreach ($raw['rows'] as $cmid => $row) {
                 if (!isset($modinfo->cms[$cmid])) {
@@ -1296,7 +1299,7 @@ final class report_page implements \renderable, \templatable {
                 );
 
                 $changeinfo = period_change::activity($row, (int) $beforepopulation, (int) $afterpopulation);
-                $rows[] = [
+                $built = [
                     'cmid' => $cmid,
                     'name' => $name,
                     'sectionname' => $sectionname,
@@ -1321,11 +1324,24 @@ final class report_page implements \renderable, \templatable {
                     'changeup' => $changeinfo['status'] === period_change::UP,
                     'changedown' => $changeinfo['status'] === period_change::DOWN,
                 ] + $change;
+                $rows[] = $onesided ? self::without_change($built, $emptybefore) : $built;
             }
             // Largest drop first, ties by activity: the order the table opens in and the downloads keep.
-            usort($rows, fn(array $a, array $b): int => ($a['deltareachpp'] <=> $b['deltareachpp']) ?: $a['cmid'] <=> $b['cmid']);
+            usort(
+                $rows,
+                fn(array $a, array $b): int => (($a['deltareachpp'] ?? 0.0) <=> ($b['deltareachpp'] ?? 0.0))
+                    ?: $a['cmid'] <=> $b['cmid']
+            );
         }
 
+        // The rows of a one-sided comparison go to 'partialrows', read only by the Report Builder table
+        // (classes/local/compare_rows.php) and so by its own download. The PDF/Excel exports and the story
+        // read 'rows' and keep saying that a period has no data.
+        $partialrows = $onesided ? $rows : [];
+        if ($onesided) {
+            $rows = [];
+            $bigdropcount = 0;
+        }
         $rowcount = count($rows);
         $avgreachbefore = $rowcount ? (int) round($reachbeforesum / $rowcount) : 0;
         $avgreachafter = $rowcount ? (int) round($reachaftersum / $rowcount) : 0;
@@ -1339,10 +1355,13 @@ final class report_page implements \renderable, \templatable {
                 : '',
             'rows' => $rows,
             'hasrows' => (bool) $rows,
+            'partialrows' => $partialrows,
+            'hastable' => (bool) $rows || (bool) $partialrows,
             'changehelp' => get_string('change:comparehelp', 'local_datacurso_heatmap', config::min_cohort_size()),
             'emptybefore' => $emptybefore,
             'emptyafter' => $emptyafter,
             'emptynote' => $this->compare_empty_note($emptybefore, $emptyafter),
+            'emptynotice' => $this->compare_empty_notice($emptybefore, $emptyafter, $raw['ranges'] ?? []),
             'beforepopulation' => $beforepopulation,
             'afterpopulation' => $afterpopulation,
             'kpi' => $emptybefore || $emptyafter ? null : [
@@ -1379,6 +1398,63 @@ final class report_page implements \renderable, \templatable {
         }
         $key = $emptybefore ? 'export:story:compare:emptybefore' : 'export:story:compare:emptyafter';
         return get_string($key, 'local_datacurso_heatmap');
+    }
+
+    /**
+     * The notice above the table of a comparison in which one period has no data: which period it is,
+     * with its dates, and that other dates should be chosen.
+     *
+     * @param bool $emptybefore Whether the earlier period is empty.
+     * @param bool $emptyafter Whether the later period is empty.
+     * @param array $ranges {@see report::compare()}'s `ranges`, possibly missing.
+     * @return string The notice, or '' unless exactly one period is empty.
+     */
+    private function compare_empty_notice(bool $emptybefore, bool $emptyafter, array $ranges): string {
+        if ($emptybefore === $emptyafter) {
+            return '';
+        }
+        $side = $emptybefore ? 'before' : 'after';
+        $range = $ranges[$side] ?? null;
+        if (!is_array($range) || !isset($range['start'], $range['end'])) {
+            return $this->compare_empty_note($emptybefore, $emptyafter);
+        }
+        $format = '%d %b';
+        $dates = get_string('period:daterangelabel', 'local_datacurso_heatmap', (object) [
+            'from' => userdate((int) $range['start'], $format),
+            'to' => userdate(max((int) $range['start'], (int) $range['end'] - DAYSECS), $format),
+        ]);
+        return get_string('compare:emptyperiod:' . $side, 'local_datacurso_heatmap', $dates);
+    }
+
+    /**
+     * A row of the comparison with no change for the empty period: its figures read "No data" and no
+     * delta, relative change or drop is given, so nothing grows from 0 %.
+     *
+     * @param array $row Row of {@see self::export_compare()}.
+     * @param bool $emptybefore Whether the earlier period is the empty one (else the later one).
+     * @return array The row.
+     */
+    private static function without_change(array $row, bool $emptybefore): array {
+        $nodata = get_string('nodata', 'local_datacurso_heatmap');
+        $side = $emptybefore ? 'before' : 'after';
+        foreach (['views', 'reachpct'] as $figure) {
+            $row[$side . $figure] = null;
+        }
+        $row[$side . 'time'] = $nodata;
+        $row[$side . 'timeknown'] = false;
+        $row[$side . 'avgseconds'] = 0.0;
+        return [
+            'deltareachpp' => null,
+            'changestatus' => period_change::STATE_NODATA,
+            'changebadge' => $nodata,
+            'changemeaning' => '',
+            'changeup' => false,
+            'changedown' => false,
+            'deltadisplay' => $nodata,
+            'deltadirection' => 'none',
+            'deltaup' => false,
+            'deltadown' => false,
+        ] + $row;
     }
 
     /**

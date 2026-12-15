@@ -9,7 +9,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const plugin = path.resolve(__dirname, '..', '..');
-const allowed = new Set(['classes/local/legacy_adoption.php']);
+// rows_table.php checks a TEMPORARY table it created itself before dropping it (PostgreSQL loses
+// temporary tables on rollback while Moodle still lists them), not the plugin's schema.
+const allowed = new Set(['classes/local/legacy_adoption.php', 'classes/local/rows_table.php']);
 
 /**
  * Every PHP file under a directory, relative to the plugin root.

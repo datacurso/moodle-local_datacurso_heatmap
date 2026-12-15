@@ -24,7 +24,9 @@
     sorts (biggest drop first by default), pages and filters it and writes its accessible headers
     (scope); clicking a row opens the activity detail panel (amd/src/compare.js).
     The context carries the table already rendered in `compare.tablehtml`.
-    A period without data shows the welcome of an empty tab (empty_state) instead of the table.
+    Both periods without data show the welcome of an empty tab (empty_state) instead of the table. With one
+    period empty the table lists the figures of the other, a notice names the empty period and its dates, and no
+    change is shown.
     Invalid or overlapping ranges are rejected on the server and shown as an error message, both
     here and in the comparison range filter card.
 
@@ -42,6 +44,8 @@
             "emptybefore": false,
             "emptyafter": false,
             "emptynote": "",
+            "emptynotice": "",
+            "hastable": true,
             "emptystate": null,
             "beforepopulation": 10,
             "afterpopulation": 12,
@@ -82,7 +86,7 @@
             <p class="alert alert-info" role="status">{{compare.suppressedmessage}}</p>
         {{/compare.suppressed}}
         {{^compare.suppressed}}
-            {{^compare.hasrows}}
+            {{^compare.hastable}}
                 {{! A period without students or data: say so instead of listing growth from 0%. }}
                 {{#compare.emptynote}}
                     <p class="alert alert-info" role="status" data-region="compare-empty-note">{{.}}</p>
@@ -90,8 +94,14 @@
                 {{^compare.emptynote}}
                     <p>{{#str}}compare:nodata, local_datacurso_heatmap{{/str}}</p>
                 {{/compare.emptynote}}
-            {{/compare.hasrows}}
-            {{#compare.hasrows}}
+            {{/compare.hastable}}
+            {{#compare.hastable}}
+                {{! One period without data: the table keeps the figures of the other one, says which period is empty
+                    and gives no change and no summary figures. }}
+                {{#compare.emptynotice}}
+                    <p class="alert alert-info" role="status" data-region="compare-empty-note">{{.}}</p>
+                {{/compare.emptynotice}}
+                {{#compare.hasrows}}
                 <div class="local-datacurso-heatmap-compare-kpis" data-region="compare-kpis">
                     <div class="card local-datacurso-heatmap-kpi" data-region="compare-kpi">
                         <div class="card-body p-3">
@@ -117,11 +127,12 @@
                     </div>
                 </div>
 
+                {{/compare.hasrows}}
                 <p class="small text-muted" data-region="compare-change-help">{{compare.changehelp}}</p>
                 {{! The table is a Report Builder system report (compare_activities): it sorts, pages, filters and
                     downloads by itself and reloads by AJAX, with its own accessible headers. }}
                 <div class="local-datacurso-heatmap-compare-scroll" data-region="compare-table-wrap">{{{compare.tablehtml}}}</div>
-            {{/compare.hasrows}}
+            {{/compare.hastable}}
         {{/compare.suppressed}}
         {{/compare.emptystate}}
     {{/hascompare}}
