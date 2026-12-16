@@ -138,7 +138,10 @@ final class report_page_builders_test extends \advanced_testcase {
             $fullcalendar['viewbydate']
         );
         $this->assertEquals($calendar, $fullcalendar);
-        $this->assertEquals($compare, $full['compare']);
+        // The Report Builder table HTML is only added by the page, not by the export builder.
+        $fullcompare = $full['compare'];
+        unset($fullcompare['tablehtml']);
+        $this->assertEquals($compare, $fullcompare);
         $this->assertSame($compare !== null, $full['hascompare']);
         foreach ($freshness as $key => $value) {
             $this->assertEquals($value, $full[$key], "freshness[$key]");
